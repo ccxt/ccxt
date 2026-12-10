@@ -386,7 +386,7 @@ public partial class independentreserve : Exchange
                 } },
                 { "networks", new Dictionary<string, object>() {
                     { "BTC", "Bitcoin" },
-                    { "ETH", "Ethereum" },
+                    { "ERC20", "Ethereum" },
                     { "BCH", "BitcoinCash" },
                     { "LTC", "Litecoin" },
                     { "XRP", "XrpLedger" },
@@ -398,7 +398,7 @@ public partial class independentreserve : Exchange
                     { "DOT", "Polkadot" },
                     { "ADA", "Cardano" },
                     { "SOL", "Solana" },
-                    { "TRX", "Tron" },
+                    { "TRC20", "Tron" },
                 } },
             } },
         });
@@ -411,18 +411,17 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
+        var baseCurrenciesPromise = this.publicGetGetValidPrimaryCurrencyCodes(parameters);
         //     ['Xbt', 'Eth', 'Usdt', ...]
-        object quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
+        var quoteCurrenciesPromise = this.publicGetGetValidSecondaryCurrencyCodes(parameters);
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
-        object limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
-        var baseCurrenciesquoteCurrencieslimitsVariable = await promiseAll(new List<object>() {baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise});
-        var baseCurrencies = ((IList<object>) baseCurrenciesquoteCurrencieslimitsVariable)[0];
-        var quoteCurrencies = ((IList<object>) baseCurrenciesquoteCurrencieslimitsVariable)[1];
-        var limits = ((IList<object>) baseCurrenciesquoteCurrencieslimitsVariable)[2];
+        var limitsPromise = this.publicGetGetOrderMinimumVolumes(parameters);
+        await Task.WhenAll(baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise);
+        List<object> responses = new List<object> { baseCurrenciesPromise.Result, quoteCurrenciesPromise.Result, limitsPromise.Result };
+        IDictionary<string, object> limits = this.safeDict(responses, 2);
         //
         //     {
         //         "Xbt": 0.0001,
@@ -432,21 +431,25 @@ public partial class independentreserve : Exchange
         //     }
         //
         List<object> result = new List<object>() {};
-        IList<object> baseCurrencyIds = this.toArray(baseCurrencies);
-        IList<object> quoteCurrencyIds = this.toArray(quoteCurrencies);
+        IList<object> baseCurrencyIds = this.safeList(responses, 0);
+        IList<object> quoteCurrencyIds = this.safeList(responses, 1);
         for (int i = 0; i < (baseCurrencyIds?.Count ?? 0); i++)
         {
-            object baseId = baseCurrencyIds[i];
-            object bs = this.safeCurrencyCode(baseId);
+            string baseId = this.safeString(baseCurrencyIds, i, "");
+            string? bs = this.safeCurrencyCode(baseId);
             double? minAmount = this.safeNumber(limits, baseId);
             for (int j = 0; j < (quoteCurrencyIds?.Count ?? 0); j++)
             {
-                object quoteId = quoteCurrencyIds[j];
+                string? quoteId = this.safeString(quoteCurrencyIds, j, "");
                 string? quote = this.safeCurrencyCode(quoteId);
-                object id = add(add(baseId, "/"), quoteId);
-                ((IList<object>)result).Add(new Dictionary<string, object>() {
+                if (((bs == null)) || ((quote == null)))
+                {
+                    continue;
+                }
+                string id = ((baseId + "/") + quoteId);
+                result.Add(new Dictionary<string, object>() {
                     { "id", id },
-                    { "symbol", add(add(bs, "/"), quote) },
+                    { "symbol", ((bs + "/") + quote) },
                     { "base", bs },
                     { "quote", quote },
                     { "settle", null },
@@ -491,29 +494,33 @@ public partial class independentreserve : Exchange
                         } },
                     } },
                     { "created", null },
-                    { "info", id },
+                    { "info", new Dictionary<string, object>() {
+                        { "primaryCurrencyCode", baseId },
+                        { "secondaryCurrencyCode", quoteId },
+                    } },
                 });
             }
         }
         return ccxt.BaseExchange.ToMarketInterfaceList(result);
     }
 
-    public override object parseBalance(object response)
+    public virtual Dictionary<string, object> parseBalanceList(IList<object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
         };
-        for (int i = 0; i < getArrayLength(response); i++)
+        IList<object> accounts = response;
+        for (int i = 0; i < (accounts?.Count ?? 0); i++)
         {
-            object balance = getValue(response, i);
+            IDictionary<string, object> balance = this.safeDict(accounts, i);
             string? currencyId = this.safeString(balance, "CurrencyCode");
             string? code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> account = this.account();
-            ((IDictionary<string,object>)account)["free"] = this.safeString(balance, "AvailableBalance");
-            ((IDictionary<string,object>)account)["total"] = this.safeString(balance, "TotalBalance");
+            account["free"] = this.safeString(balance, "AvailableBalance");
+            account["total"] = this.safeString(balance, "TotalBalance");
             if ((code != null))
             {
-                ((IDictionary<string,object>)result)[(string)code] = account;
+                result[(string)code] = account;
             }
         }
         return this.safeBalance(result);
@@ -526,15 +533,15 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> response = await this.privatePostGetAccounts(parameters);
-        return ccxt.BaseExchange.ToBalances(this.parseBalance(response));
+        List<object> response = await this.privatePostGetAccounts(parameters);
+        return ccxt.BaseExchange.ToBalances(this.parseBalanceList(response));
     }
 
     /**
@@ -546,7 +553,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -560,10 +567,10 @@ public partial class independentreserve : Exchange
         };
         Dictionary<string, object> response = await this.publicGetGetOrderBook(this.extend(request, parameters));
         Int64? timestamp = this.parse8601(this.safeString(response, "CreatedTimestampUtc"));
-        return ccxt.BaseExchange.ToOrderBook(this.parseOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), timestamp, "BuyOrders", "SellOrders", "Price", "Volume"));
+        return this.parseOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), timestamp, "BuyOrders", "SellOrders", "Price", "Volume");
     }
 
-    public override Dictionary<string, object> parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         // {
         //     "DayHighestPrice":43489.49,
@@ -579,15 +586,15 @@ public partial class independentreserve : Exchange
         //     "CreatedTimestampUtc":"2022-01-14T22:52:29.5029223Z"
         // }
         Int64? timestamp = this.parse8601(this.safeString(ticker, "CreatedTimestampUtc"));
-        object baseId = this.safeString(ticker, "PrimaryCurrencyCode");
+        string? baseId = this.safeString(ticker, "PrimaryCurrencyCode");
         string? quoteId = this.safeString(ticker, "SecondaryCurrencyCode");
-        object defaultMarketId = null;
+        string? defaultMarketId = null;
         if (((baseId != null)) && ((quoteId != null)))
         {
-            defaultMarketId = add(add(baseId, "/"), quoteId);
+            defaultMarketId = ((baseId + "/") + quoteId);
         }
-        market = this.safeMarket(defaultMarketId, market, "/");
-        object symbol = getValue(market, "symbol");
+        Dictionary<string, object> marketResolved = this.safeMarket(defaultMarketId, market, "/");
+        string? symbol = this.safeString(marketResolved, "symbol");
         string? last = this.safeString(ticker, "LastPrice");
         return this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
@@ -610,7 +617,7 @@ public partial class independentreserve : Exchange
             { "baseVolume", this.safeString(ticker, "DayVolumeXbtInSecondaryCurrrency") },
             { "quoteVolume", null },
             { "info", ticker },
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -621,7 +628,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -647,10 +654,10 @@ public partial class independentreserve : Exchange
         //     "SecondaryCurrencyCode":"Usd",
         //     "CreatedTimestampUtc":"2022-01-14T22:52:29.5029223Z"
         // }
-        return ccxt.BaseExchange.ToTicker(this.parseTicker(response, market));
+        return this.parseTicker(response, market);
     }
 
-    public override Dictionary<string, object> parseOrder(object order, object market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // fetchOrder
@@ -701,37 +708,40 @@ public partial class independentreserve : Exchange
         //        "VolumeFilled": 0,
         //        "VolumeOrdered": 0.358
         //    }
-        object symbol = null;
+        string? symbol = null;
         string? baseId = this.safeString(order, "PrimaryCurrencyCode");
         string? quoteId = this.safeString(order, "SecondaryCurrencyCode");
-        object bs = null;
-        object quote = null;
+        string? bs = null;
+        string? quote = null;
         if (((baseId != null)) && ((quoteId != null)))
         {
             bs = this.safeCurrencyCode(baseId);
             quote = this.safeCurrencyCode(quoteId);
-            symbol = add(add(bs, "/"), quote);
+            if (((bs != null)) && ((quote != null)))
+            {
+                symbol = ((bs + "/") + quote);
+            }
         } else if ((market != null))
         {
-            symbol = getValue(market, "symbol");
-            bs = getValue(market, "base");
-            quote = getValue(market, "quote");
+            symbol = this.safeString(market, "symbol");
+            bs = this.safeString(market, "base");
+            quote = this.safeString(market, "quote");
         }
         string? orderType = this.safeString2(order, "Type", "OrderType");
         string? side = null;
         if ((orderType != null))
         {
-            if (((string)orderType).IndexOf("Bid", StringComparison.Ordinal) >= 0)
+            if (orderType.IndexOf("Bid", StringComparison.Ordinal) >= 0)
             {
                 side = "buy";
-            } else if (((string)orderType).IndexOf("Offer", StringComparison.Ordinal) >= 0)
+            } else if (orderType.IndexOf("Offer", StringComparison.Ordinal) >= 0)
             {
                 side = "sell";
             }
-            if (((string)orderType).IndexOf("Market", StringComparison.Ordinal) >= 0)
+            if (orderType.IndexOf("Market", StringComparison.Ordinal) >= 0)
             {
                 orderType = "market";
-            } else if (((string)orderType).IndexOf("Limit", StringComparison.Ordinal) >= 0)
+            } else if (orderType.IndexOf("Limit", StringComparison.Ordinal) >= 0)
             {
                 orderType = "limit";
             }
@@ -773,7 +783,7 @@ public partial class independentreserve : Exchange
         }, market);
     }
 
-    public virtual string? parseOrderStatus(object status)
+    public virtual string? parseOrderStatus(string? status)
     {
         Dictionary<string, object> statuses = new Dictionary<string, object>() {
             { "Open", "open" },
@@ -788,7 +798,7 @@ public partial class independentreserve : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public virtual string? parseTimeInForce(object timeInForce)
+    public virtual string? parseTimeInForce(string? timeInForce)
     {
         Dictionary<string, object> timeInForces = new Dictionary<string, object>() {
             { "Gtc", "GTC" },
@@ -808,7 +818,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -823,7 +833,7 @@ public partial class independentreserve : Exchange
         {
             market = this.market(symbol);
         }
-        return ccxt.BaseExchange.ToOrder(this.parseOrder(response, market));
+        return this.parseOrder(response, market);
     }
 
     /**
@@ -836,9 +846,8 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
@@ -849,18 +858,15 @@ public partial class independentreserve : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            ((IDictionary<string,object>)request)["primaryCurrencyCode"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
-            ((IDictionary<string,object>)request)["secondaryCurrencyCode"] = (market.ContainsKey("quoteId") ? market["quoteId"] : null);
+            request["primaryCurrencyCode"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
+            request["secondaryCurrencyCode"] = (market.ContainsKey("quoteId") ? market["quoteId"] : null);
         }
-        if ((limitVar == null))
-        {
-            limitVar = 50;
-        }
-        ((IDictionary<string,object>)request)["pageIndex"] = 1;
-        ((IDictionary<string,object>)request)["pageSize"] = limitVar;
+        Int64? limitResolved = ((limit == null)) ? 50 : limit;
+        request["pageIndex"] = 1;
+        request["pageSize"] = limitResolved;
         Dictionary<string, object> response = await this.privatePostGetOpenOrders(this.extend(request, parameters));
         List<object> data = this.safeList(response, "Data", new List<object>() {});
-        return ccxt.BaseExchange.ToOrderList(this.parseOrders(data, market, since, limitVar));
+        return this.parseOrders(data, market, since, limitResolved);
     }
 
     /**
@@ -873,9 +879,8 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
@@ -886,18 +891,15 @@ public partial class independentreserve : Exchange
         if ((symbol != null))
         {
             market = this.market(symbol);
-            ((IDictionary<string,object>)request)["primaryCurrencyCode"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
-            ((IDictionary<string,object>)request)["secondaryCurrencyCode"] = (market.ContainsKey("quoteId") ? market["quoteId"] : null);
+            request["primaryCurrencyCode"] = (market.ContainsKey("baseId") ? market["baseId"] : null);
+            request["secondaryCurrencyCode"] = (market.ContainsKey("quoteId") ? market["quoteId"] : null);
         }
-        if ((limitVar == null))
-        {
-            limitVar = 50;
-        }
-        ((IDictionary<string,object>)request)["pageIndex"] = 1;
-        ((IDictionary<string,object>)request)["pageSize"] = limitVar;
+        Int64? limitResolved = ((limit == null)) ? 50 : limit;
+        request["pageIndex"] = 1;
+        request["pageSize"] = limitResolved;
         Dictionary<string, object> response = await this.privatePostGetClosedOrders(this.extend(request, parameters));
         List<object> data = this.safeList(response, "Data", new List<object>() {});
-        return ccxt.BaseExchange.ToOrderList(this.parseOrders(data, market, since, limitVar));
+        return this.parseOrders(data, market, since, limitResolved);
     }
 
     /**
@@ -910,23 +912,18 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object limitVar = limit;
-        limitVar ??= 50;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         Int64? pageIndex = this.safeInteger(parameters, "pageIndex", 1);
-        if (isEqual(limitVar, null))
-        {
-            limitVar = 50;
-        }
+        Int64? limitResolved = ((limit == null)) ? 50 : limit;
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "pageIndex", pageIndex },
-            { "pageSize", limitVar },
+            { "pageSize", limitResolved },
         };
         Dictionary<string, object> response = await this.privatePostGetTrades(this.extend(request, parameters));
         IDictionary<string, object> market = null;
@@ -935,12 +932,12 @@ public partial class independentreserve : Exchange
             market = this.market(symbol);
         }
         List<object> data = this.safeList(response, "Data", new List<object>() {});
-        return ccxt.BaseExchange.ToTradeList(this.parseTrades(data, market, since, limitVar));
+        return this.parseTrades(data, market, since, limitResolved);
     }
 
-    public override Dictionary<string, object> parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
-        Int64? timestamp = this.parse8601(getValue(trade, "TradeTimestampUtc"));
+        Int64? timestamp = this.parse8601(this.safeString(trade, "TradeTimestampUtc"));
         string? id = this.safeString(trade, "TradeGuid");
         string? orderId = this.safeString(trade, "OrderGuid");
         string? priceString = this.safeString2(trade, "Price", "SecondaryCurrencyTradePrice");
@@ -948,21 +945,21 @@ public partial class independentreserve : Exchange
         double? price = this.parseNumber(priceString);
         double? amount = this.parseNumber(amountString);
         double? cost = this.parseNumber(Precise.stringMul(priceString, amountString));
-        object baseId = this.safeString(trade, "PrimaryCurrencyCode");
+        string? baseId = this.safeString(trade, "PrimaryCurrencyCode");
         string? quoteId = this.safeString(trade, "SecondaryCurrencyCode");
-        object marketId = null;
+        string? marketId = null;
         if (((baseId != null)) && ((quoteId != null)))
         {
-            marketId = add(add(baseId, "/"), quoteId);
+            marketId = ((baseId + "/") + quoteId);
         }
         string? symbol = this.safeSymbol(marketId, market, "/");
         string? side = this.safeString(trade, "OrderType");
         if ((side != null))
         {
-            if (((string)side).IndexOf("Bid", StringComparison.Ordinal) >= 0)
+            if (side.IndexOf("Bid", StringComparison.Ordinal) >= 0)
             {
                 side = "buy";
-            } else if (((string)side).IndexOf("Offer", StringComparison.Ordinal) >= 0)
+            } else if (side.IndexOf("Offer", StringComparison.Ordinal) >= 0)
             {
                 side = "sell";
             }
@@ -994,7 +991,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1009,7 +1006,7 @@ public partial class independentreserve : Exchange
         };
         Dictionary<string, object> response = await this.publicGetGetRecentTrades(this.extend(request, parameters));
         List<object> trades = this.safeList(response, "Trades", new List<object>() {});
-        return ccxt.BaseExchange.ToTradeList(this.parseTrades(trades, market, since, limit));
+        return this.parseTrades(trades, market, since, limit);
     }
 
     /**
@@ -1019,7 +1016,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public async override Task<ccxt.TradingFees> FetchTradingFees(object parameters = null)
+    public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1037,16 +1034,16 @@ public partial class independentreserve : Exchange
         //     ]
         //
         Dictionary<string, object> fees = new Dictionary<string, object>() {};
-        IList<object> rows = this.toArray(response);
+        List<object> rows = response;
         for (int i = 0; i < (rows?.Count ?? 0); i++)
         {
-            object fee = rows[i];
+            IDictionary<string, object> fee = ((IDictionary<string, object>)rows[i]);
             string? currencyId = this.safeString(fee, "CurrencyCode");
             string? code = this.safeCurrencyCode(currencyId);
             double? tradingFee = this.safeNumber(fee, "Fee");
             if ((code != null))
             {
-                ((IDictionary<string,object>)fees)[(string)code] = new Dictionary<string, object>() {
+                fees[(string)code] = new Dictionary<string, object>() {
                     { "info", fee },
                     { "fee", tradingFee },
                 };
@@ -1056,10 +1053,11 @@ public partial class independentreserve : Exchange
         List<object> symbols = this.symbols;
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
-            object symbol = symbols[i];
+            string? symbol = ((string)symbols[i]);
             Dictionary<string, object> market = this.market(symbol);
-            IDictionary<string, object> fee = this.safeDict(fees, (market.ContainsKey("base") ? market["base"] : null), new Dictionary<string, object>() {});
-            ((IDictionary<string,object>)result)[(string)symbol] = new Dictionary<string, object>() {
+            string? baseCode = this.safeString(market, "base", "");
+            IDictionary<string, object> fee = this.safeDict(fees, baseCode, new Dictionary<string, object>() {});
+            result[(string)symbol] = new Dictionary<string, object>() {
                 { "info", this.safeDict(fee, "info") },
                 { "symbol", symbol },
                 { "maker", this.safeNumber(fee, "fee") },
@@ -1068,7 +1066,7 @@ public partial class independentreserve : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -1083,7 +1081,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1098,17 +1096,17 @@ public partial class independentreserve : Exchange
             { "secondaryCurrencyCode", (market.ContainsKey("quoteId") ? market["quoteId"] : null) },
             { "orderType", orderType },
         };
-        object response = null;
-        ((IDictionary<string,object>)request)["volume"] = amount;
+        Dictionary<string, object> response = null;
+        request["volume"] = amount;
         if ((type == "limit"))
         {
-            ((IDictionary<string,object>)request)["price"] = price;
+            request["price"] = price;
             response = await this.privatePostPlaceLimitOrder(this.extend(request, parameters));
         } else
         {
             response = await this.privatePostPlaceMarketOrder(this.extend(request, parameters));
         }
-        return ccxt.BaseExchange.ToOrder(this.safeOrder(new Dictionary<string, object>() {             { "info", response },             { "id", getValue(response, "OrderGuid") },         }, market));
+        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString(response, "OrderGuid") },         }, market);
     }
 
     /**
@@ -1121,7 +1119,7 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1147,7 +1145,7 @@ public partial class independentreserve : Exchange
         //        "VolumeOrdered": 0.358
         //    }
         //
-        return ccxt.BaseExchange.ToOrder(this.parseOrder(response));
+        return this.parseOrder(response);
     }
 
     /**
@@ -1159,14 +1157,14 @@ public partial class independentreserve : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> currency = this.currency(((string)code));
+        Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "primaryCurrencyCode", (currency.ContainsKey("id") ? currency["id"] : null) },
         };
@@ -1179,10 +1177,10 @@ public partial class independentreserve : Exchange
         //        NextUpdateTimestampUtc: '2024-02-20T11:14:56.5112394Z'
         //    }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
-    public override object parseDepositAddress(object depositAddress, object currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
         //
         //    {
@@ -1211,43 +1209,42 @@ public partial class independentreserve : Exchange
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      *
      * EXCHANGE SPECIFIC PARAMETERS
      * @param {object} [params.comment] withdrawal comment, should not exceed 500 characters
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, string tag = null, object parameters = null)
+    public async override Task<ccxt.Transaction> Withdraw(string code, double amount, string address, IDictionary<string, object> parameters = null)
     {
-        object tagVar = tag;
         parameters ??= new Dictionary<string, object>();
-        IList<object> tagparametersVariable = (IList<object>)this.handleWithdrawTagAndParams(tagVar, parameters);
-        tagVar = ((IList<object>)tagparametersVariable)[0];
-        parameters = ((IList<object>)tagparametersVariable)[1];
+        IList<object> tagWithdrawTagparamsWithdrawTagVariable = (IList<object>)this.handleParamString(parameters, "tag");
+        string? tagWithdrawTag = (string)tagWithdrawTagparamsWithdrawTagVariable[0];
+        IDictionary<string, object> paramsWithdrawTag = ((IDictionary<string, object>)tagWithdrawTagparamsWithdrawTagVariable[1]);
+        this.checkAddress(address, code, tagWithdrawTag);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> currency = this.currency(((string)code));
+        Dictionary<string, object> currency = this.currency(code);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "primaryCurrencyCode", (currency.ContainsKey("id") ? currency["id"] : null) },
             { "withdrawalAddress", address },
-            { "amount", this.currencyToPrecision(((string)code), amount) },
+            { "amount", this.currencyToPrecision(code, amount) },
         };
-        if ((tagVar != null))
+        if ((tagWithdrawTag != null))
         {
-            ((IDictionary<string,object>)request)["destinationTag"] = tagVar;
+            request["destinationTag"] = tagWithdrawTag;
         }
-        string? networkCode = null;
-        IList<object> networkCodeparametersVariable = (IList<object>)this.handleNetworkCodeAndParams(parameters);
-        networkCode = (string)((IList<object>)networkCodeparametersVariable)[0];
-        parameters = ((IList<object>)networkCodeparametersVariable)[1];
+        (string?, IDictionary<string, object>) networkCodeparamsNetworkCodeVariable = this.handleNetworkCodeAndParams(paramsWithdrawTag);
+        string? networkCode = networkCodeparamsNetworkCodeVariable.Item1;
+        IDictionary<string, object> paramsNetworkCode = (networkCodeparamsNetworkCodeVariable.Item2);
         if ((networkCode != null))
         {
-            throw new BadRequest ((string)(this.id + " withdraw () does not accept params[\"networkCode\"]")) ;
+            throw new BadRequest ((this.id + " withdraw () does not accept params[\"networkCode\"]")) ;
         }
-        Dictionary<string, object> response = await this.privatePostWithdrawDigitalCurrency(this.extend(request, parameters));
+        Dictionary<string, object> response = await this.privatePostWithdrawDigitalCurrency(this.extend(request, paramsNetworkCode));
         //
         //    {
         //        "TransactionGuid": "dc932e19-562b-4c50-821e-a73fd048b93b",
@@ -1268,7 +1265,7 @@ public partial class independentreserve : Exchange
         return ccxt.BaseExchange.ToTransaction(this.parseTransaction(response, currency));
     }
 
-    public override object parseTransaction(object transaction, object currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         //    {
@@ -1322,50 +1319,72 @@ public partial class independentreserve : Exchange
         };
     }
 
-    public override object sign(object path, object api = null, object method = null, object parameters = null, object headers = null, object body = null)
+    public override Int64 nonce()
     {
-        api ??= "public";
+        // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return this.milliseconds();
+    }
+
+    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    {
+        api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object url = add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), api), "/"), path);
-        if (isEqual(api, "public"))
+        string? apiName = ((string)(api != null && 0 < api.Count ? api[0] : null));
+        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
+        if ((apiUrl == null))
+        {
+            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        string url = ((apiUrl + "/") + path);
+        if (apiName == "public")
         {
             if ((new List<object>(((IDictionary<string,object>)parameters).Keys)).Count > 0)
             {
-                url = add(url, ("?" + this.urlencode(parameters)));
+                url = url + ("?" + this.urlencode(parameters));
             }
         } else
         {
             this.checkRequiredCredentials();
-            Int64 nonce = this.nonce();
+            // independentreserve requires an increasing nonce
+            Int64? rawNonce = this.incrementingNonce();
+            Int64? nonce = this.parseToInt(rawNonce);
             List<object> auth = new List<object>() {url, ("apiKey=" + this.apiKey), ("nonce=" + ((object)nonce).ToString())};
-            List<object> keys = new List<object>(((IDictionary<string,object>)parameters).Keys);
+            Dictionary<string, object> paramsDict = this.extend(new Dictionary<string, object>() {}, parameters);
+            List<object> keys = new List<object>(paramsDict.Keys);
             for (int i = 0; i < keys.Count; i++)
             {
-                object key = keys[i];
-                string value = ((object)getValue(parameters, key)).ToString();
-                ((IList<object>)auth).Add(add(add(key, "="), value));
+                string key = ((string)keys[i]);
+                string? value = this.safeString(paramsDict, key, "");
+                auth.Add(((key + "=") + value));
             }
-            string message = String.Join(",", ((IList<object>)auth).ToArray());
-            string signature = this.hmac(this.encode(message), this.encode(this.secret), sha256);
+            string message = String.Join(",", auth.ToArray());
+            string signature = this.hmac(message, this.secret, sha256);
             Dictionary<string, object> query = new Dictionary<string, object>() {};
-            ((IDictionary<string,object>)query)["apiKey"] = this.apiKey;
-            ((IDictionary<string,object>)query)["nonce"] = nonce;
-            ((IDictionary<string,object>)query)["signature"] = signature.ToUpper();
+            query["apiKey"] = this.apiKey;
+            query["nonce"] = nonce;
+            query["signature"] = signature.ToUpper();
             for (int i = 0; i < keys.Count; i++)
             {
                 string? key = ((string)keys[i]);
-                ((IDictionary<string,object>)query)[(string)key] = getValue(parameters, key);
+                query[(string)key] = (paramsDict != null && key != null && paramsDict.ContainsKey(key) ? paramsDict[key] : null);
             }
-            body = this.json(query);
-            headers = new Dictionary<string, object>() {
+            string signedBody = this.json(query);
+            Dictionary<string, object> signedHeaders = new Dictionary<string, object>() {
                 { "Content-Type", "application/json" },
             };
+            return new Dictionary<string, object>() {
+                { "url", url },
+                { "method", method },
+                { "body", signedBody },
+                { "headers", signedHeaders },
+            };
         }
+        Dictionary<string, object> headers = new Dictionary<string, object>() {};
         return new Dictionary<string, object>() {
             { "url", url },
             { "method", method },
-            { "body", body },
+            { "body", null },
             { "headers", headers },
         };
     }

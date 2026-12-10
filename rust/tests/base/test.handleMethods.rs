@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,124 +10,168 @@ use ccxt::exchange_generated::ExchangeBase;
 fn helperTestHandleMarketTypeAndParams() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
             m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("defaultType".to_string(), Value::Str("valueFromOptions".to_string()));
+        m.insert("defaultType".to_string(), Value::Str("option".into()));
         m.insert("fetchX".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("defaultType".to_string(), Value::Str("valueFromMethodOptions".to_string()));
+        m.insert("defaultType".to_string(), Value::Str("valueFromMethodOptions".into()));
     m
 }));
     m
 }));
         m
     }));
-    let mut initialParams: Value = Value::Map({
+    let initialParams: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("defaultType".to_string(), Value::Str("valueFromParam".to_string()));
+            m.insert("defaultType".to_string(), Value::Str("valueFromParam".into()));
         m
     });
-    let mut market: Value = exchange.safe_market(&[Value::Str("TEST1/TEST2".to_string())]);
-    add_element_to_object(&mut market, &Value::Str("type".to_string()), Value::Str("spot".to_string()));
+    let mut market: Value = ccxt::types::IntoRaw::into_raw(exchange.safe_market(Some("TEST1/TEST2"), None, &[]));
+    if let Value::Dict(__d) = &mut market { std::sync::Arc::make_mut(__d).insert("type".to_string(), Value::Str("spot".into())); }
     //
     // ########### test different variations ###########
     //
     // case #1, should prevail: param
     //
-    let mut marketType1params1Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".to_string()), &[market.clone(), initialParams.clone(), Value::Str("valueDefault".to_string())]);
-    let mut marketType1: Value = get_value(&marketType1params1Variable, &Value::Int(0));
-    let mut params1: Value = get_value(&marketType1params1Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(in_op(&initialParams, &Value::Str("defaultType".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(Value::Bool(in_op(&params1, &Value::Str("defaultType".to_string())))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType1, &Value::Str("valueFromParam".to_string()))))));
+    let marketType1params1Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(market.clone()).as_ref(), &[&initialParams, &Value::Str("valueDefault".into())]);
+    let marketType1: Value = marketType1params1Variable.0;
+    let params1: Value = Value::Dict(marketType1params1Variable.1);
+    assert!((matches!(&initialParams, Value::Dict(__d) if __d.contains_key("defaultType"))));
+    assert!(!(matches!(&params1, Value::Dict(__d) if __d.contains_key("defaultType"))));
+    assert!((marketType1.as_str() == Some("valueFromParam")));
     //
     // case #2, should prevail: market.type
     //
-    let mut marketType2params2Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".to_string()), &[market.clone(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let marketType2params2Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), <Option<ccxt::types::Market> as ccxt::types::FromRaw>::from_raw(market).as_ref(), &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Str("valueDefault".to_string())]);
-    let mut marketType2: Value = get_value(&marketType2params2Variable, &Value::Int(0));
-    let mut params2: Value = get_value(&marketType2params2Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType2, &Value::Str("spot".to_string()))))));
+}), &Value::Str("valueDefault".into())]);
+    let marketType2: Value = marketType2params2Variable.0;
+    let params2: Value = Value::Dict(marketType2params2Variable.1);
+    assert!((marketType2.as_str() == Some("spot")));
     //
     // case #3, should prevail: valueDefault
     //
-    let mut marketType3params3Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".to_string()), &[Value::Null, Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let marketType3params3Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Str("valueDefault".to_string())]);
-    let mut marketType3: Value = get_value(&marketType3params3Variable, &Value::Int(0));
-    let mut params3: Value = get_value(&marketType3params3Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType3, &Value::Str("valueDefault".to_string()))))));
+}), &Value::Str("valueDefault".into())]);
+    let marketType3: Value = marketType3params3Variable.0;
+    let params3: Value = Value::Dict(marketType3params3Variable.1);
+    assert!((marketType3.as_str() == Some("valueDefault")));
     //
     // case #4, should prevail: method options
     //
-    let mut marketType4params4Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".to_string()), &[Value::Null, Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let marketType4params4Variable = exchange.handle_market_type_and_params(Value::Str("fetchX".into()), None, &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
 })]);
-    let mut marketType4: Value = get_value(&marketType4params4Variable, &Value::Int(0));
-    let mut params4: Value = get_value(&marketType4params4Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType4, &Value::Str("valueFromMethodOptions".to_string()))))));
+    let marketType4: Value = marketType4params4Variable.0;
+    let params4: Value = Value::Dict(marketType4params4Variable.1);
+    assert!((marketType4.as_str() == Some("valueFromMethodOptions")));
     //
     // case #5, should prevail: options
     //
-    let mut marketType5params5Variable = exchange.handle_market_type_and_params(Value::Str("fetchY".to_string()), &[Value::Null, Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let marketType5params5Variable = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Null]);
-    let mut marketType5: Value = get_value(&marketType5params5Variable, &Value::Int(0));
-    let mut params5: Value = get_value(&marketType5params5Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType5, &Value::Str("valueFromOptions".to_string()))))));
+}), &Value::Null]);
+    let marketType5: Value = marketType5params5Variable.0;
+    let params5: Value = Value::Dict(marketType5params5Variable.1);
+    assert!((marketType5.as_str() == Some("option")));
     //
     // case #6, should prevail: spot (because hardcoded in base)
     //
-    add_element_to_object(&mut exchange.options, &Value::Str("defaultType".to_string()), Value::Null);
-    let mut marketType6params6Variable = exchange.handle_market_type_and_params(Value::Str("fetchY".to_string()), &[Value::Null, Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    std::sync::Arc::make_mut(&mut exchange.options).insert("defaultType".to_string(), Value::Null);
+    let marketType6params6Variable = exchange.handle_market_type_and_params(Value::Str("fetchY".into()), None, &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Null]);
-    let mut marketType6: Value = get_value(&marketType6params6Variable, &Value::Int(0));
-    let mut params6: Value = get_value(&marketType6params6Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&marketType6, &Value::Str("spot".to_string()))))));
+}), &Value::Null]);
+    let marketType6: Value = marketType6params6Variable.0;
+    let params6: Value = Value::Dict(marketType6params6Variable.1);
+    assert!((marketType6.as_str() == Some("spot")));
     // fake assertion to avoid unused vars
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_equal(&params1, &Value::Null) || !is_equal(&params2, &Value::Null) || !is_equal(&params3, &Value::Null) || !is_equal(&params4, &Value::Null) || !is_equal(&params5, &Value::Null) || !is_equal(&params6, &Value::Null)))));
+    assert!((params1 != Value::Null) || (params2 != Value::Null) || (params3 != Value::Null) || (params4 != Value::Null) || (params5 != Value::Null) || (params6 != Value::Null));
 }
-fn helperTestHandleNetworkRequest() {
+fn helperTestHandleTypedOptions() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
             m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("networks".to_string(), Value::Map({
+        m.insert("marginMode".to_string(), Value::Str("isolated".into()));
+        m.insert("fetchX".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("XYZ".to_string(), Value::Str("Xyz".to_string()));
+        m.insert("uta".to_string(), Value::Bool(true));
+        m.insert("boolString".to_string(), Value::Str("false".into()));
+        m.insert("boolNumber".to_string(), Value::Int(1));
     m
 }));
     m
 }));
         m
     }));
-    // (set_value on Exchange dropped)
-    let mut currencyCode: Value = Value::Str("ETH".to_string()); // todo: in future with complex cases
-    // no-case
-    let mut request1params1Variable = exchange.handle_request_network(Value::Map({
-    let mut m = indexmap::IndexMap::new();
-        m.insert("network".to_string(), Value::Str("XYZ".to_string()));
+    let marginModeparams1Variable = exchange.handle_margin_mode_and_params(Value::Str("fetchX".into()), &[&Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+}), &Value::Str("cross".into())]);
+    let marginMode: Value = marginModeparams1Variable.0;
+    let params1: Value = Value::Dict(marginModeparams1Variable.1);
+    assert!((marginMode.as_str() == Some("isolated")));
+    let utaparams2Variable = exchange.handle_option_bool_and_params(Value::Map({
+    let m = indexmap::IndexMap::new();
     m
-}), Value::Str("chain_id".to_string()), &[currencyCode.clone(), Value::Bool(false)]);
-    let mut request1: Value = get_value(&request1params1Variable, &Value::Int(0));
-    let mut params1: Value = get_value(&request1params1Variable, &Value::Int(1));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(Value::Bool(in_op(&params1, &Value::Str("network".to_string())))))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(in_op(&request1, &Value::Str("chain_id".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&request1, &Value::Str("chain_id".to_string())), &Value::Str("Xyz".to_string()))))));
+}), Value::Str("fetchX".into()), Value::Str("uta".into()), &[Value::Bool(false)]);
+    let mut uta: Option<bool> = utaparams2Variable.0;
+    let params2: Value = Value::Dict(utaparams2Variable.1);
+    assert!(uta == Some(true));
+    let absentparams3Variable = exchange.handle_option_string_and_params(Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
+    let absent: Value = absentparams3Variable.0;
+    let params3: Value = Value::Dict(absentparams3Variable.1);
+    assert!((absent.as_str() == Some("fallback")));
+    let fromParamsparams4Variable = exchange.handle_option_string_and_params(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("absentKey".to_string(), Value::Str("p".into()));
+    m
+}), Value::Str("fetchX".into()), Value::Str("absentKey".into()), &[Value::Str("fallback".into())]);
+    let fromParams: Value = fromParamsparams4Variable.0;
+    let params4: Value = Value::Dict(fromParamsparams4Variable.1);
+    assert!((fromParams.as_str() == Some("p")));
+    assert!(!(matches!(&params4, Value::Dict(__d) if __d.contains_key("absentKey"))));
+    // "true"/"false" strings and 1/0 numbers read as booleans; any other present non-boolean throws
+    let boolStringparams5Variable = exchange.handle_option_bool_and_params(Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}), Value::Str("fetchX".into()), Value::Str("boolString".into()), &[Value::Bool(true)]);
+    let boolString: Option<bool> = boolStringparams5Variable.0;
+    let params5: Value = Value::Dict(boolStringparams5Variable.1);
+    assert!((boolString == Some(false)));
+    let boolNumberparams6Variable = exchange.handle_option_bool_and_params(Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("boolNumber".to_string(), Value::Int(1));
+    m
+}), Value::Str("fetchX".into()), Value::Str("boolNumber".into()), &[Value::Bool(false)]);
+    let boolNumber: Option<bool> = boolNumberparams6Variable.0;
+    let params6: Value = Value::Dict(boolNumberparams6Variable.1);
+    assert!((boolNumber == Some(true)));
+    assert!(!(matches!(&params6, Value::Dict(__d) if __d.contains_key("boolNumber"))));
+    let mut caught: Value = Value::Bool(false);
+    let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        exchange.check_option_bool(Value::Str("fetchX".into()), Value::Str("wrongBool".into()), Value::Str("yes".into()));
+     #[allow(unreachable_code)] { Value::Null }}));
+if _try_result.is_err() {
+        caught = Value::Bool(true);
+    }
+    assert!(caught.as_bool() == Some(true));
+    assert!((params5 != Value::Null));
+    assert!((params1 != Value::Null) || (params2 != Value::Null) || (params3 != Value::Null));
 }
 pub fn testHandleMethods() {
     helperTestHandleMarketTypeAndParams();
-    helperTestHandleNetworkRequest();
+    helperTestHandleTypedOptions();
 }

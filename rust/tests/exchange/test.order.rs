@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
@@ -11,79 +10,81 @@ use super::*;
 
 pub fn testOrder(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut symbol: Value, mut now: Value) {
     // prediction-market orders are keyed by an outcome handle, not a `symbol`
-    if is_true(&exchange.safe_bool(get_value(&exchange, &Value::Str("has".to_string())), Value::Str("prediction".to_string()), &[Value::Bool(false)])) {
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
         skippedProperties = exchange.extend(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::Bool(true));
             m
         }), &[skippedProperties.clone()]);
     }
-    let mut format: Value = Value::Map({
+    let format: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("info".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let m = indexmap::IndexMap::new();
     m
 }));
-            m.insert("id".to_string(), Value::Str("123".to_string()));
-            m.insert("clientOrderId".to_string(), Value::Str("1234".to_string()));
+            m.insert("id".to_string(), Value::Str("123".into()));
+            m.insert("clientOrderId".to_string(), Value::Str("1234".into()));
             m.insert("timestamp".to_string(), Value::Int(1649373600000));
-            m.insert("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".to_string()));
+            m.insert("datetime".to_string(), Value::Str("2022-04-07T23:20:00.000Z".into()));
             m.insert("lastTradeTimestamp".to_string(), Value::Int(1649373610000));
-            m.insert("symbol".to_string(), Value::Str("XYZ/USDT".to_string()));
-            m.insert("type".to_string(), Value::Str("limit".to_string()));
-            m.insert("timeInForce".to_string(), Value::Str("GTC".to_string()));
+            m.insert("symbol".to_string(), Value::Str("XYZ/USDT".into()));
+            m.insert("type".to_string(), Value::Str("limit".into()));
+            m.insert("timeInForce".to_string(), Value::Str("GTC".into()));
             m.insert("postOnly".to_string(), Value::Bool(true));
-            m.insert("side".to_string(), Value::Str("sell".to_string()));
-            m.insert("price".to_string(), exchange.parse_number(Value::Str("1.23456".to_string()), &[]));
-            m.insert("stopPrice".to_string(), exchange.parse_number(Value::Str("1.1111".to_string()), &[]));
-            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.23".to_string()), &[]));
-            m.insert("cost".to_string(), exchange.parse_number(Value::Str("2.34".to_string()), &[]));
-            m.insert("average".to_string(), exchange.parse_number(Value::Str("1.234".to_string()), &[]));
-            m.insert("filled".to_string(), exchange.parse_number(Value::Str("1.23".to_string()), &[]));
-            m.insert("remaining".to_string(), exchange.parse_number(Value::Str("0.123".to_string()), &[]));
-            m.insert("status".to_string(), Value::Str("ok".to_string()));
+            m.insert("side".to_string(), Value::Str("sell".into()));
+            m.insert("price".to_string(), exchange.parse_number(Value::Str("1.23456".into()), &[]));
+            m.insert("stopPrice".to_string(), exchange.parse_number(Value::Str("1.1111".into()), &[]));
+            m.insert("amount".to_string(), exchange.parse_number(Value::Str("1.23".into()), &[]));
+            m.insert("cost".to_string(), exchange.parse_number(Value::Str("2.34".into()), &[]));
+            m.insert("average".to_string(), exchange.parse_number(Value::Str("1.234".into()), &[]));
+            m.insert("filled".to_string(), exchange.parse_number(Value::Str("1.23".into()), &[]));
+            m.insert("remaining".to_string(), exchange.parse_number(Value::Str("0.123".into()), &[]));
+            m.insert("status".to_string(), Value::Str("ok".into()));
             m.insert("fee".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let m = indexmap::IndexMap::new();
     m
 }));
-            m.insert("trades".to_string(), Value::List(vec![]));
+            m.insert("trades".to_string(), Value::from(vec![]));
         m
     });
-    let mut emptyAllowedFor: Value = Value::List(vec![Value::Str("clientOrderId".to_string()), Value::Str("stopPrice".to_string()), Value::Str("trades".to_string()), Value::Str("timestamp".to_string()), Value::Str("datetime".to_string()), Value::Str("lastTradeTimestamp".to_string()), Value::Str("average".to_string()), Value::Str("type".to_string()), Value::Str("timeInForce".to_string()), Value::Str("postOnly".to_string()), Value::Str("side".to_string()), Value::Str("price".to_string()), Value::Str("amount".to_string()), Value::Str("cost".to_string()), Value::Str("filled".to_string()), Value::Str("remaining".to_string()), Value::Str("status".to_string()), Value::Str("fee".to_string())]); // there are exchanges that return only order id, so we don't need to strictly requite all props to be set.
-    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format.clone(), emptyAllowedFor.clone()]);
+    let emptyAllowedFor: Value = Value::from(vec![Value::Str("clientOrderId".into()), Value::Str("stopPrice".into()), Value::Str("trades".into()), Value::Str("timestamp".into()), Value::Str("datetime".into()), Value::Str("lastTradeTimestamp".into()), Value::Str("average".into()), Value::Str("type".into()), Value::Str("timeInForce".into()),
+        Value::Str("postOnly".into()), Value::Str("side".into()), Value::Str("price".into()), Value::Str("amount".into()), Value::Str("cost".into()), Value::Str("filled".into()), Value::Str("remaining".into()), Value::Str("status".into()), Value::Str("fee".into())]); // there are exchanges that return only order id, so we don't need to strictly requite all props to be set.
+    crate::tests_support::shared::assert_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), format, emptyAllowedFor]);
     crate::tests_support::shared::assert_timestamp_and_datetime(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), now.clone()]);
     //
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("timeInForce".to_string()).clone(), Value::List(vec![Value::Str("GTC".to_string()), Value::Str("GTK".to_string()), Value::Str("IOC".to_string()), Value::Str("FOK".to_string()), Value::Str("PO".to_string())]).clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".to_string()).clone(), Value::List(vec![Value::Str("open".to_string()), Value::Str("closed".to_string()), Value::Str("canceled".to_string())]).clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".to_string()).clone(), Value::List(vec![Value::Str("buy".to_string()), Value::Str("sell".to_string())]).clone()]);
-    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("postOnly".to_string()).clone(), Value::List(vec![Value::Bool(true), Value::Bool(false)]).clone()]);
-    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".to_string()).clone(), symbol.clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("stopPrice".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("cost".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("average".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("filled".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("remaining".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".to_string()).clone(), Value::Str("0".to_string()).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".to_string()).clone(), exchange.safe_string(entry.clone(), Value::Str("remaining".to_string()), &[]).clone()]);
-    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".to_string()).clone(), exchange.safe_string(entry.clone(), Value::Str("filled".to_string()), &[]).clone()]);
-    if !is_true(&(Value::Bool(in_op(&skippedProperties, &Value::Str("trades".to_string()))))) {
-        let mut skippedNew: Value = exchange.deep_extend(skippedProperties.clone(), &[Value::Map({
+    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("timeInForce".into()), Value::from(vec![Value::Str("GTC".into()), Value::Str("GTK".into()), Value::Str("IOC".into()), Value::Str("FOK".into()), Value::Str("PO".into())])]);
+    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("status".into()), Value::from(vec![Value::Str("open".into()), Value::Str("closed".into()), Value::Str("canceled".into())])]);
+    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("side".into()), Value::from(vec![Value::Str("buy".into()), Value::Str("sell".into())])]);
+    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("postOnly".into()), Value::from(vec![Value::Bool(true), Value::Bool(false)]).clone()]);
+    crate::tests_support::shared::assert_symbol(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("symbol".into()), symbol.clone()]);
+    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("price".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("stopPrice".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("cost".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("average".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("filled".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("remaining".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), Value::Str("0".into())]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), exchange.safe_string(&entry, Value::Str("remaining".into()), &[]).clone()]);
+    crate::tests_support::shared::assert_greater_or_equal(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("amount".into()), exchange.safe_string(&entry, Value::Str("filled".into()), &[]).clone()]);
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("trades"))) {
+        let skippedNew: Value = exchange.deep_extend(skippedProperties.clone(), &[Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("timestamp".to_string(), Value::Bool(true));
                 m.insert("datetime".to_string(), Value::Bool(true));
                 m.insert("side".to_string(), Value::Bool(true));
             m
         })]);
-        if !is_equal(&get_value(&entry, &Value::Str("trades".to_string())), &Value::Null) {
+        let trades: Value = exchange.safe_list(&entry, Value::Str("trades".into()), &[]);
+        if (trades != Value::Null) {
             {
-                                let mut i: Value = Value::Int(0);
-                let mut __for_first_1472: bool = true;
-                while { if !__for_first_1472 { i = add(&i, &Value::Int(1)); } __for_first_1472 = false; is_less_than(&i, &get_array_length(&get_value(&entry, &Value::Str("trades".to_string())))) } {
-                testTrade(exchange.clone(), skippedNew.clone(), method.clone(), get_value(&get_value(&entry, &Value::Str("trades".to_string())), &i), symbol.clone(), now.clone(), Value::Bool(false));
+                                let mut i: i64 = 0;
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (trades.len() as i64) } {
+                testTrade(exchange.clone(), skippedNew.clone(), method.clone(), trades.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), symbol.clone(), now.clone(), Value::Bool(false));
             }
             }
         }
     }
-    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method.clone(), entry.clone(), Value::Str("fee".to_string()).clone()]);
+    crate::tests_support::shared::assert_fee_structure(exchange.clone(), &[skippedProperties.clone(), method, entry, Value::Str("fee".into())]);
 }

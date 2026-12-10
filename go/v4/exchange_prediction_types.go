@@ -36,8 +36,11 @@ type PredictionTicker struct {
 	OpenInterest *float64
 }
 
-func NewPredictionTicker(data any) PredictionTicker {
-	m := data.(map[string]any)
+func NewPredictionTicker(data map[string]any) PredictionTicker {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionTicker{
 		Info:         GetInfo(m),
 		Timestamp:    SafeInt64Typed(m, "timestamp"),
@@ -105,16 +108,21 @@ type PredictionOrder struct {
 	Trades              []PredictionTrade
 }
 
-func NewPredictionOrder(data any) PredictionOrder {
-	m := data.(map[string]any)
+func NewPredictionOrder(data map[string]any) PredictionOrder {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	var trades []PredictionTrade
 	if v, ok := m["trades"]; ok {
 		if tradesData, ok := v.([]any); ok {
-			for _, tradeData := range tradesData {
-				trades = append(trades, NewPredictionTrade(tradeData))
+			for i := range tradesData {
+				tradeMap, _ := tradesData[i].(map[string]any)
+				trades = append(trades, NewPredictionTrade(tradeMap))
 			}
 		}
 	}
+	fee, _ := m["fee"].(map[string]any)
 	return PredictionOrder{
 		Info:                GetInfo(m),
 		Id:                  SafeStringTyped(m, "id"),
@@ -133,7 +141,7 @@ func NewPredictionOrder(data any) PredictionOrder {
 		Filled:              SafeFloatTyped(m, "filled"),
 		Remaining:           SafeFloatTyped(m, "remaining"),
 		Cost:                SafeFloatTyped(m, "cost"),
-		Fee:                 NewFee(SafeValue(m, "fee", map[string]any{}).(map[string]any)),
+		Fee:                 NewFee(fee),
 		ReduceOnly:          SafeBoolTyped(m, "reduceOnly"),
 		PostOnly:            SafeBoolTyped(m, "postOnly"),
 		Outcome:             SafeStringTyped(m, "outcome"),
@@ -176,8 +184,9 @@ type PredictionTrade struct {
 	RealizedPnl  *float64
 }
 
-func NewPredictionTrade(data any) PredictionTrade {
-	m := data.(map[string]any)
+func NewPredictionTrade(data map[string]any) PredictionTrade {
+	m := data
+	fee, _ := m["fee"].(map[string]any)
 	return PredictionTrade{
 		Info:         GetInfo(m),
 		Id:           SafeStringTyped(m, "id"),
@@ -190,7 +199,7 @@ func NewPredictionTrade(data any) PredictionTrade {
 		Type:         SafeStringTyped(m, "type"),
 		Side:         SafeStringTyped(m, "side"),
 		TakerOrMaker: SafeStringTyped(m, "takerOrMaker"),
-		Fee:          NewFee(SafeValue(m, "fee", map[string]any{}).(map[string]any)),
+		Fee:          NewFee(fee),
 		Outcome:      SafeStringTyped(m, "outcome"),
 		OutcomeId:    SafeStringTyped(m, "outcomeId"),
 		Label:        SafeStringTyped(m, "label"),
@@ -237,8 +246,11 @@ type PredictionPosition struct {
 	Payout         *float64
 }
 
-func NewPredictionPosition(data any) PredictionPosition {
-	m := data.(map[string]any)
+func NewPredictionPosition(data map[string]any) PredictionPosition {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionPosition{
 		Info:           GetInfo(m),
 		Id:             SafeStringTyped(m, "id"),
@@ -288,8 +300,11 @@ type PredictionFees struct {
 	Resolution *float64
 }
 
-func NewPredictionFees(data any) PredictionFees {
-	m := data.(map[string]any)
+func NewPredictionFees(data map[string]any) PredictionFees {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionFees{
 		Trading:    SafeFloatTyped(m, "trading"),
 		Resolution: SafeFloatTyped(m, "resolution"),
@@ -311,10 +326,15 @@ type PredictionOutcome struct {
 	Winner         *bool
 	SettleFraction *float64
 	Precision      *Precision
+	Id             *string
+	NegRisk        *bool
 }
 
-func NewPredictionOutcome(data any) PredictionOutcome {
-	m := data.(map[string]any)
+func NewPredictionOutcome(data map[string]any) PredictionOutcome {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	var precision *Precision
 	if p, ok := m["precision"].(map[string]any); ok {
 		prec := NewPrecision(p)
@@ -335,6 +355,8 @@ func NewPredictionOutcome(data any) PredictionOutcome {
 		Winner:         SafeBoolTyped(m, "winner"),
 		SettleFraction: SafeFloatTyped(m, "settleFraction"),
 		Precision:      precision,
+		Id:             SafeStringTyped(m, "id"),
+		NegRisk:        SafeBoolTyped(m, "negRisk"),
 	}
 }
 
@@ -384,19 +406,51 @@ type PredictionMarket struct {
 	Fees             *PredictionFees
 	ResolutionSource *string
 	Image            *string
+	Base             *string
+	Quote            *string
+	Settle           *string
+	BaseId           *string
+	QuoteId          *string
+	SettleId         *string
+	Type             *string
+	Spot             *bool
+	Margin           *bool
+	Swap             *bool
+	Future           *bool
+	Option           *bool
+	Prediction       *bool
+	Contract         *bool
+	Linear           *bool
+	Inverse          *bool
+	ContractSize     *float64
+	Expiry           *int64
+	ExpiryDatetime   *string
+	Strike           *float64
+	OptionType       *string
+	Taker            *float64
+	Maker            *float64
+	Percentage       *bool
+	TierBased        *bool
+	FeeSide          *string
+	Precision        Precision
 }
 
-func NewPredictionMarket(data any) PredictionMarket {
-	m := data.(map[string]any)
+func NewPredictionMarket(data map[string]any) PredictionMarket {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	var limits Limits
-	if v, ok := m["limits"]; ok {
-		limits = NewLimits(v)
+	if _, ok := m["limits"]; ok {
+		limitsMap, _ := m["limits"].(map[string]any)
+		limits = NewLimits(limitsMap)
 	}
 	var fees *PredictionFees
 	if f, ok := m["fees"].(map[string]any); ok {
 		feesVal := NewPredictionFees(f)
 		fees = &feesVal
 	}
+	precisionMap, _ := m["precision"].(map[string]any)
 	return PredictionMarket{
 		Info:             GetInfo(m),
 		Id:               SafeStringTyped(m, "id"),
@@ -429,6 +483,33 @@ func NewPredictionMarket(data any) PredictionMarket {
 		Fees:             fees,
 		ResolutionSource: SafeStringTyped(m, "resolutionSource"),
 		Image:            SafeStringTyped(m, "image"),
+		Base:             SafeStringTyped(m, "base"),
+		Quote:            SafeStringTyped(m, "quote"),
+		Settle:           SafeStringTyped(m, "settle"),
+		BaseId:           SafeStringTyped(m, "baseId"),
+		QuoteId:          SafeStringTyped(m, "quoteId"),
+		SettleId:         SafeStringTyped(m, "settleId"),
+		Type:             SafeStringTyped(m, "type"),
+		Spot:             SafeBoolTyped(m, "spot"),
+		Margin:           SafeBoolTyped(m, "margin"),
+		Swap:             SafeBoolTyped(m, "swap"),
+		Future:           SafeBoolTyped(m, "future"),
+		Option:           SafeBoolTyped(m, "option"),
+		Prediction:       SafeBoolTyped(m, "prediction"),
+		Contract:         SafeBoolTyped(m, "contract"),
+		Linear:           SafeBoolTyped(m, "linear"),
+		Inverse:          SafeBoolTyped(m, "inverse"),
+		ContractSize:     SafeFloatTyped(m, "contractSize"),
+		Expiry:           SafeInt64Typed(m, "expiry"),
+		ExpiryDatetime:   SafeStringTyped(m, "expiryDatetime"),
+		Strike:           SafeFloatTyped(m, "strike"),
+		OptionType:       SafeStringTyped(m, "optionType"),
+		Taker:            SafeFloatTyped(m, "taker"),
+		Maker:            SafeFloatTyped(m, "maker"),
+		Percentage:       SafeBoolTyped(m, "percentage"),
+		TierBased:        SafeBoolTyped(m, "tierBased"),
+		FeeSide:          SafeStringTyped(m, "feeSide"),
+		Precision:        NewPrecision(precisionMap),
 	}
 }
 
@@ -447,30 +528,36 @@ func NewPredictionMarketArray(data any) []PredictionMarket {
 }
 
 type PredictionEvent struct {
-	Info              map[string]any
-	Id                *string
-	Event             *string
-	Title             *string
-	Description       *string
-	Slug              *string
-	Category          *string
-	Tags              []string
-	Markets           []PredictionMarket
-	MutuallyExclusive *bool
-	Active            *bool
-	Resolved          *bool
-	Volume            *float64
-	Liquidity         *float64
-	Created           *int64
-	CreatedDatetime   *string
-	End               *int64
-	EndDatetime       *string
-	Image             *string
-	Url               *string
+	Info                  any
+	Id                    *string
+	Event                 *string
+	Title                 *string
+	Description           *string
+	Slug                  *string
+	Category              *string
+	Tags                  []string
+	Markets               []PredictionMarket
+	MutuallyExclusive     *bool
+	Active                *bool
+	Resolved              *bool
+	Volume                *float64
+	Liquidity             *float64
+	Created               *int64
+	CreatedDatetime       *string
+	End                   *int64
+	EndDatetime           *string
+	Image                 *string
+	Url                   *string
+	ResolutionSource      *string
+	LastUpdatedAt         *int64
+	LastUpdatedAtDatetime *string
 }
 
-func NewPredictionEvent(data any) PredictionEvent {
-	m := data.(map[string]any)
+func NewPredictionEvent(data map[string]any) PredictionEvent {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	var tags []string
 	if rawTags, ok := m["tags"].([]any); ok {
 		tags = make([]string, 0, len(rawTags))
@@ -482,26 +569,29 @@ func NewPredictionEvent(data any) PredictionEvent {
 	}
 	markets := NewPredictionMarketArray(m["markets"])
 	return PredictionEvent{
-		Info:              GetInfo(m),
-		Id:                SafeStringTyped(m, "id"),
-		Event:             SafeStringTyped(m, "event"),
-		Title:             SafeStringTyped(m, "title"),
-		Description:       SafeStringTyped(m, "description"),
-		Slug:              SafeStringTyped(m, "slug"),
-		Category:          SafeStringTyped(m, "category"),
-		Tags:              tags,
-		Markets:           markets,
-		MutuallyExclusive: SafeBoolTyped(m, "mutuallyExclusive"),
-		Active:            SafeBoolTyped(m, "active"),
-		Resolved:          SafeBoolTyped(m, "resolved"),
-		Volume:            SafeFloatTyped(m, "volume"),
-		Liquidity:         SafeFloatTyped(m, "liquidity"),
-		Created:           SafeInt64Typed(m, "created"),
-		CreatedDatetime:   SafeStringTyped(m, "createdDatetime"),
-		End:               SafeInt64Typed(m, "end"),
-		EndDatetime:       SafeStringTyped(m, "endDatetime"),
-		Image:             SafeStringTyped(m, "image"),
-		Url:               SafeStringTyped(m, "url"),
+		Info:                  SafeValue(m, "info", nil),
+		Id:                    SafeStringTyped(m, "id"),
+		Event:                 SafeStringTyped(m, "event"),
+		Title:                 SafeStringTyped(m, "title"),
+		Description:           SafeStringTyped(m, "description"),
+		Slug:                  SafeStringTyped(m, "slug"),
+		Category:              SafeStringTyped(m, "category"),
+		Tags:                  tags,
+		Markets:               markets,
+		MutuallyExclusive:     SafeBoolTyped(m, "mutuallyExclusive"),
+		Active:                SafeBoolTyped(m, "active"),
+		Resolved:              SafeBoolTyped(m, "resolved"),
+		Volume:                SafeFloatTyped(m, "volume"),
+		Liquidity:             SafeFloatTyped(m, "liquidity"),
+		Created:               SafeInt64Typed(m, "created"),
+		CreatedDatetime:       SafeStringTyped(m, "createdDatetime"),
+		End:                   SafeInt64Typed(m, "end"),
+		EndDatetime:           SafeStringTyped(m, "endDatetime"),
+		Image:                 SafeStringTyped(m, "image"),
+		Url:                   SafeStringTyped(m, "url"),
+		ResolutionSource:      SafeStringTyped(m, "resolutionSource"),
+		LastUpdatedAt:         SafeInt64Typed(m, "lastUpdatedAt"),
+		LastUpdatedAtDatetime: SafeStringTyped(m, "lastUpdatedAtDatetime"),
 	}
 }
 
@@ -540,8 +630,11 @@ type PredictionSettlement struct {
 	Pnl       *float64
 }
 
-func NewPredictionSettlement(data any) PredictionSettlement {
-	m := data.(map[string]any)
+func NewPredictionSettlement(data map[string]any) PredictionSettlement {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionSettlement{
 		Info:      GetInfo(m),
 		Id:        SafeStringTyped(m, "id"),
@@ -583,11 +676,7 @@ type PredictionOrderBook struct {
 	Market    *string
 }
 
-func NewPredictionOrderBook(data any) PredictionOrderBook {
-	if data == nil {
-		return PredictionOrderBook{}
-	}
-	m := data.(map[string]any)
+func NewPredictionOrderBook(m map[string]any) PredictionOrderBook {
 	return PredictionOrderBook{
 		Bids:      parseOrderBookEntries(m, "bids"),
 		Asks:      parseOrderBookEntries(m, "asks"),
@@ -626,8 +715,11 @@ type PredictionTradingFee struct {
 	Market     *string
 }
 
-func NewPredictionTradingFee(data any) PredictionTradingFee {
-	m := data.(map[string]any)
+func NewPredictionTradingFee(data map[string]any) PredictionTradingFee {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionTradingFee{
 		Info:       GetInfo(m),
 		Maker:      SafeFloatTyped(m, "maker"),
@@ -651,8 +743,11 @@ type PredictionOpenInterest struct {
 	Market             *string
 }
 
-func NewPredictionOpenInterest(data any) PredictionOpenInterest {
-	m := data.(map[string]any)
+func NewPredictionOpenInterest(data map[string]any) PredictionOpenInterest {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return PredictionOpenInterest{
 		Info:               GetInfo(m),
 		OpenInterestAmount: SafeFloatTyped(m, "openInterestAmount"),

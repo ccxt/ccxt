@@ -9,11 +9,10 @@ type Bybiteu struct {
 
 func newBybiteu() *Bybiteu {
 	p := &Bybiteu{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Bybiteu) Describe() any {
+func (this *Bybiteu) Describe() map[string]any {
 	return this.DeepExtend(this.Bybit.Describe(), map[string]any{
 		"id":        "bybiteu",
 		"name":      "Bybit EU",
@@ -60,7 +59,11 @@ func (this *Bybiteu) Describe() any {
 			"option": nil,
 		},
 		"options": map[string]any{
-			"mica": true,
+			"mica":        true,
+			"defaultType": "spot",
+			"fetchMarkets": map[string]any{
+				"types": []any{"spot"},
+			},
 		},
 	})
 }

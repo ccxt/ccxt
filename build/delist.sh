@@ -45,6 +45,7 @@ ts/src/test/static/currencies/${EXCHANGE}.json
 ts/src/test/static/markets/${EXCHANGE}.json
 ts/src/test/static/request/${EXCHANGE}.json
 ts/src/test/static/response/${EXCHANGE}.json
+ts/src/test/static/ws/${EXCHANGE}.json
 # JavaScript (tsc output)
 js/src/${EXCHANGE}.js
 js/src/${EXCHANGE}.d.ts
@@ -83,7 +84,41 @@ java/lib/src/main/java/io/github/ccxt/exchanges/${CAPITALIZED}.java
 java/lib/src/main/java/io/github/ccxt/exchanges/${CAPITALIZED}Core.java
 java/lib/src/main/java/io/github/ccxt/exchanges/pro/${CAPITALIZED}.java
 java/lib/src/main/java/io/github/ccxt/exchanges/pro/${CAPITALIZED}Core.java
+# Rust (transpiled exchanges, implicit api)
+rust/ccxt-base/src/exchanges/${EXCHANGE}.rs
+rust/ccxt-base/src/exchanges/${EXCHANGE}_api.rs
+rust/ccxt-pro/src/pro/${EXCHANGE}.rs
 EOF
+
+# drop the id from the generated Rust registries, otherwise the crates still
+# declare a module whose file is gone and `cargo build` fails (E0583) until the
+# next full transpile (rust.yml) rewrites them
+filter_lines() {
+    file="$1"
+    pattern="$2"
+    if [ ! -f "$file" ]; then
+        return
+    fi
+    if grep -qE "$pattern" "$file"; then
+        tmp=$(mktemp)
+        grep -vE "$pattern" "$file" > "$tmp"
+        mv "$tmp" "$file"
+        echo "  filtered $EXCHANGE from $file"
+        if git ls-files --error-unmatch "$file" >/dev/null 2>&1; then
+            git add "$file"
+        fi
+    fi
+}
+# module declarations: `pub mod <id>;` plus `pub mod <id>_api;` for the REST crate
+filter_lines rust/ccxt-base/src/exchanges/mod.rs "^pub mod ${EXCHANGE}(_api)?;\$"
+filter_lines rust/ccxt-pro/src/pro/mod.rs "^pub mod ${EXCHANGE};\$"
+# the test registry lists every exchange twice (REST + WS): as a `<id>::<Id>,`
+# import and as a `$cb!(<id>, <Id>);` macro arm
+filter_lines rust/tests/src/generated_cores.rs "^[[:space:]]*(${EXCHANGE}::|\\\$cb!\\(${EXCHANGE},)"
+# the venue mod.rs re-exports the struct (`pub use <id>::<Id>;`) and constructs it
+# by id in a `"<id>" => Some(visitor.visit(...))` with_exchange arm
+filter_lines rust/ccxt-base/src/exchanges/mod.rs "(^pub use ${EXCHANGE}::|^[[:space:]]*\"${EXCHANGE}\" =>)"
+filter_lines rust/ccxt-pro/src/pro/mod.rs "(^pub use ${EXCHANGE}::|^[[:space:]]*\"${EXCHANGE}\" =>)"
 
 # remove the id from exchanges.json (ids / ws / prediction / predictionWs)
 if [ -f exchanges.json ]; then

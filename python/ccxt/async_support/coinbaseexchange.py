@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinbaseexchange import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -23,7 +23,7 @@ from ccxt.base.precise import Precise
 
 class coinbaseexchange(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinbaseexchange, self).describe(), {
             'id': 'coinbaseexchange',
             'name': 'Coinbase Exchange',
@@ -404,10 +404,10 @@ class coinbaseexchange(Exchange, ImplicitAPI):
                 'networks': {
                     'BTC': 'bitcoin',
                     # LIGHTNING unsupported
-                    'ETH': 'ethereum',
-                    # TRON unsupported
+                    'ERC20': 'ethereum',
+                    # TRC20 unsupported
                     'SOL': 'solana',
-                    # BSC unsupported
+                    # BEP20 unsupported
                     'ARBITRUM': 'arbitrum',
                     'AVAXC': 'avacchain',
                     'MATIC': 'polygon',
@@ -415,7 +415,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
                     'SUI': 'sui',
                     'OP': 'optimism',
                     'NEAR': 'near',
-                    # CRONOS unsupported
+                    # CRC20 unsupported
                     # GNO unsupported
                     'APT': 'aptos',
                     # SCROLL unsupported
@@ -666,12 +666,16 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         for i in range(0, len(rawMarkets)):
             market = rawMarkets[i]
             id = self.safe_string(market, 'id')
-            baseId, quoteId = id.split('-')
+            parts = id.split('-')
+            baseId = parts[0]
+            quoteId = parts[1]
             # BTCAUCTION-USD vs BTC-USD conflict workaround, see the output sample above
             # const baseId = this.safeString (market, 'base_currency');
             # const quoteId = this.safeString (market, 'quote_currency');
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             status = self.safe_string(market, 'status')
             result.append(self.extend(self.fees['trading'], {
                 'id': id,
@@ -778,10 +782,11 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'info': account,
         }
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {'info': response}
-        for i in range(0, len(response)):
-            balance = response[i]
+        rawBalances = self.to_array(response)
+        for i in range(0, len(rawBalances)):
+            balance = self.safe_dict(rawBalances, i)
             currencyId = self.safe_string(balance, 'currency')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -804,7 +809,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         response = await self.privateGetAccounts(params)
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -889,18 +894,15 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         low = None
         open = None
         volume = None
-        symbol = None if (market is None) else market['symbol']
-        if isinstance(ticker, list):
-            last = self.safe_string(ticker, 4)
-        else:
-            timestamp = self.parse8601(self.safe_string(ticker, 'time'))
-            bid = self.safe_string(ticker, 'bid')
-            ask = self.safe_string(ticker, 'ask')
-            high = self.safe_string(ticker, 'high')
-            low = self.safe_string(ticker, 'low')
-            open = self.safe_string(ticker, 'open')
-            last = self.safe_string_2(ticker, 'price', 'last')
-            volume = self.safe_string(ticker, 'volume')
+        symbol = self.safe_string(market, 'symbol')
+        timestamp = self.parse8601(self.safe_string(ticker, 'time'))
+        bid = self.safe_string(ticker, 'bid')
+        ask = self.safe_string(ticker, 'ask')
+        high = self.safe_string(ticker, 'high')
+        low = self.safe_string(ticker, 'low')
+        open = self.safe_string(ticker, 'open')
+        last = self.safe_string_2(ticker, 'price', 'last')
+        volume = self.safe_string(ticker, 'volume')
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -924,6 +926,39 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'info': ticker,
         }, market)
 
+    def parse_ticker_list(self, ticker: list, market: Market = None) -> Ticker:
+        #
+        #      [
+        #         1639472400, // timestamp
+        #         4.26, // low
+        #         4.38, // high
+        #         4.35, // open
+        #         4.27 // close
+        #      ]
+        #
+        return self.safe_ticker({
+            'symbol': self.safe_string(market, 'symbol'),
+            'timestamp': None,
+            'datetime': None,
+            'high': None,
+            'low': None,
+            'bid': None,
+            'bidVolume': None,
+            'ask': None,
+            'askVolume': None,
+            'vwap': None,
+            'open': None,
+            'close': self.safe_string(ticker, 4),
+            'last': self.safe_string(ticker, 4),
+            'previousClose': None,
+            'change': None,
+            'percentage': None,
+            'average': None,
+            'baseVolume': None,
+            'quoteVolume': None,
+            'info': ticker,
+        }, market)
+
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
@@ -936,7 +971,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
         response = await self.publicGetProductsSparkLines(self.extend(request, params))
         #
@@ -965,11 +1000,10 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             entry = self.safe_list(response, marketId, [])
-            first = self.safe_list(entry, 0, [])
             market = self.safe_market(marketId, None, delimiter)
-            symbol = market['symbol']
-            result[symbol] = self.parse_ticker(first, market)
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+            symbol = self.safe_string(market, 'symbol', '')
+            result[symbol] = self.parse_ticker_list(self.safe_list(entry, 0, []), market)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1043,35 +1077,38 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         #
         timestamp = self.parse8601(self.safe_string_2(trade, 'time', 'created_at'))
         marketId = self.safe_string(trade, 'product_id')
-        market = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-')
         feeRate = None
         takerOrMaker = None
         cost = None
-        feeCurrencyId = self.safe_string_lower(market, 'quoteId')
+        feeCurrencyId = self.safe_string_lower(marketResolved, 'quoteId')
         if feeCurrencyId is not None:
             costField = feeCurrencyId + '_value'
             cost = self.safe_string(trade, costField)
             liquidity = self.safe_string(trade, 'liquidity')
             if liquidity is not None:
                 takerOrMaker = 'taker' if (liquidity == 'T') else 'maker'
-                feeRate = self.safe_string(market, takerOrMaker)
+                feeRate = self.safe_string(marketResolved, takerOrMaker)
         feeCost = self.safe_string_2(trade, 'fill_fees', 'fee')
         fee = {
             'cost': feeCost,
-            'currency': market['quote'],
+            'currency': marketResolved['quote'],
             'rate': feeRate,
         }
         id = self.safe_string(trade, 'trade_id')
-        side = 'sell' if (trade['side'] == 'buy') else 'buy'
+        rawSide = self.safe_string(trade, 'side')
+        side = 'buy'
+        if rawSide == 'buy':
+            side = 'sell'
         orderId = self.safe_string(trade, 'order_id')
         # Coinbase Pro returns inverted side to fetchMyTrades vs fetchTrades
         makerOrderId = self.safe_string(trade, 'maker_order_id')
         takerOrderId = self.safe_string(trade, 'taker_order_id')
         if (orderId is not None) or ((makerOrderId is not None) and (takerOrderId is not None)):
-            side = 'buy' if (trade['side'] == 'buy') else 'sell'
+            side = 'buy' if (rawSide == 'buy') else 'sell'
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'size')
-        symbol = market['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_trade({
             'id': id,
             'order': orderId,
@@ -1086,7 +1123,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'amount': amount,
             'fee': fee,
             'cost': cost,
-        }, market)
+        }, marketResolved)
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1104,10 +1141,9 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument')
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params, 100)
+            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate, 100)
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -1118,11 +1154,11 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             request['limit'] = limit
         if since is not None:
             request['start_date'] = self.iso8601(since)
-        until = self.safe_value_2(params, 'until', 'end_date')
+        until = self.safe_integer_2(paramsPaginate, 'until', 'end_date')
         if until is not None:
-            params = self.omit(params, ['until'])
             request['end_date'] = self.iso8601(until)
-        response = await self.privateGetFills(self.extend(request, params))
+        paramsUntil = self.omit(paramsPaginate, ['until']) if (until is not None) else paramsPaginate
+        response = await self.privateGetFills(self.extend(request, paramsUntil))
         return self.parse_trades(response, market, since, limit)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1181,8 +1217,9 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         maker = self.safe_number(response, 'maker_fee_rate')
         taker = self.safe_number(response, 'taker_fee_rate')
         result = {}
-        for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+        symbols = self.symbols
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -1230,10 +1267,9 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate', False)
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 300)
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 300)
         market = self.market(symbol)
         parsedTimeframe = self.safe_integer(self.timeframes, timeframe)
         request = {
@@ -1243,24 +1279,25 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             request['granularity'] = parsedTimeframe
         else:
             request['granularity'] = timeframe
-        until = self.safe_value_2(params, 'until', 'end')
-        params = self.omit(params, ['until'])
+        until = self.safe_integer_2(paramsPaginate, 'until', 'end')
+        paramsOmitted = self.omit(paramsPaginate, ['until'])
+        # https://docs.pro.coinbase.com/#get-historic-rates max = 300
+        cappedLimit = 300
+        if limit is not None:
+            cappedLimit = self.parse_to_int(min(limit, 300))
+        limitResolved = cappedLimit if (since is not None) else limit
         if since is not None:
             request['start'] = self.iso8601(since)
-            if limit is None:
-                # https://docs.pro.coinbase.com/#get-historic-rates
-                limit = 300  # max = 300
-            else:
-                limit = min(300, limit)
             if until is None:
-                parsedTimeframeMilliseconds = parsedTimeframe * 1000
-                if self.is_round_number(since % parsedTimeframeMilliseconds):
-                    request['end'] = self.iso8601(self.sum((limit - 1) * parsedTimeframeMilliseconds, since))
-                else:
-                    request['end'] = self.iso8601(self.sum(limit * parsedTimeframeMilliseconds, since))
+                if parsedTimeframe is not None:
+                    parsedTimeframeMilliseconds = parsedTimeframe * 1000
+                    if self.is_round_number(since % parsedTimeframeMilliseconds):
+                        request['end'] = self.iso8601(self.sum((cappedLimit * parsedTimeframeMilliseconds) - parsedTimeframeMilliseconds, since))
+                    else:
+                        request['end'] = self.iso8601(self.sum(cappedLimit * parsedTimeframeMilliseconds, since))
             else:
                 request['end'] = self.iso8601(until)
-        response = await self.publicGetProductsIdCandles(self.extend(request, params))
+        response = await self.publicGetProductsIdCandles(self.extend(request, paramsOmitted))
         #
         #     [
         #         [1591514160,0.02507,0.02507,0.02507,0.02507,0.02816506],
@@ -1268,7 +1305,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         #         [1591514040,0.02505,0.02507,0.02505,0.02507,0.19918178]
         #     ]
         #
-        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
+        return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limitResolved)
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
@@ -1285,7 +1322,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         #
         return self.safe_timestamp(response, 'epoch')
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'pending': 'open',
             'active': 'open',
@@ -1320,7 +1357,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         #
         timestamp = self.parse8601(self.safe_string(order, 'created_at'))
         marketId = self.safe_string(order, 'product_id')
-        market = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         doneReason = self.safe_string(order, 'done_reason')
         if (status == 'closed') and (doneReason == 'canceled'):
@@ -1334,7 +1371,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         if feeCost is not None:
             fee = {
                 'cost': feeCost,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
                 'rate': None,
             }
         id = self.safe_string(order, 'id')
@@ -1352,7 +1389,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
             'status': status,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': postOnly,
@@ -1366,7 +1403,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'fee': fee,
             'average': None,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1389,8 +1426,8 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             response = await self.privateGetOrdersId(self.extend(request, params))
         else:
             request['client_oid'] = clientOrderId
-            params = self.omit(params, ['clientOrderId', 'client_oid'])
-            response = await self.privateGetOrdersClientClientOid(self.extend(request, params))
+            paramsOmitted = self.omit(params, ['clientOrderId', 'client_oid'])
+            response = await self.privateGetOrdersClientClientOid(self.extend(request, paramsOmitted))
         return self.parse_order(response)
 
     async def fetch_order_trades(self, id: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -1448,10 +1485,9 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, params, 100)
+            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsPaginate, 100)
         request = {}
         market = None
         if symbol is not None:
@@ -1461,11 +1497,11 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             request['limit'] = limit  # default 100
         if since is not None:
             request['start_date'] = self.iso8601(since)
-        until = self.safe_value_2(params, 'until', 'end_date')
+        until = self.safe_integer_2(paramsPaginate, 'until', 'end_date')
         if until is not None:
-            params = self.omit(params, ['until'])
             request['end_date'] = self.iso8601(until)
-        response = await self.privateGetOrders(self.extend(request, params))
+        paramsUntil = self.omit(paramsPaginate, ['until']) if (until is not None) else paramsPaginate
+        response = await self.privateGetOrders(self.extend(request, paramsUntil))
         return self.parse_orders(response, market, since, limit)
 
     async def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1533,24 +1569,25 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         if timeInForce is not None:
             request['time_in_force'] = timeInForce
         postOnly = self.safe_bool_2(params, 'postOnly', 'post_only', False)
-        if postOnly is True:
+        if postOnly:
             request['post_only'] = True
-        params = self.omit(params, ['timeInForce', 'time_in_force', 'stopPrice', 'stop_price', 'clientOrderId', 'client_oid', 'postOnly', 'post_only', 'triggerPrice'])
+        paramsOmitted = self.omit(params, ['timeInForce', 'time_in_force', 'stopPrice', 'stop_price', 'clientOrderId', 'client_oid', 'postOnly', 'post_only', 'triggerPrice'])
+        costParam = self.safe_number_2(paramsOmitted, 'cost', 'funds')
+        omitCost = (type == 'market') and (costParam is not None)
+        paramsCost = paramsOmitted
+        if omitCost:
+            paramsCost = self.omit(paramsOmitted, ['cost', 'funds'])
         if type == 'limit':
             request['price'] = self.price_to_precision(symbol, price)
             request['size'] = self.amount_to_precision(symbol, amount)
         elif type == 'market':
-            cost = self.safe_number_2(params, 'cost', 'funds')
-            if cost is None:
-                if price is not None:
-                    cost = amount * price
-            else:
-                params = self.omit(params, ['cost', 'funds'])
-            if cost is not None:
-                request['funds'] = self.cost_to_precision(symbol, cost)
+            if costParam is not None:
+                request['funds'] = self.cost_to_precision(symbol, costParam)
+            elif price is not None:
+                request['funds'] = self.cost_to_precision(symbol, Precise.string_mul(self.number_to_string(amount), self.number_to_string(price)))
             else:
                 request['size'] = self.amount_to_precision(symbol, amount)
-        response = await self.privatePostOrders(self.extend(request, params))
+        response = await self.privatePostOrders(self.extend(request, paramsCost))
         #
         #     {
         #         "id": "d0c5340b-6d6c-49d9-b567-48c4bfca13d2",
@@ -1593,16 +1630,16 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             request['id'] = id
         else:
             request['client_oid'] = clientOrderId
-            params = self.omit(params, ['clientOrderId', 'client_oid'])
+        paramsOmitted = self.omit(params, ['clientOrderId', 'client_oid'])
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['product_id'] = market['symbol']  # the request will be more performant if you include it
         response = None
         if clientOrderId is None:
-            response = await self.privateDeleteOrdersId(self.extend(request, params))
+            response = await self.privateDeleteOrdersId(self.extend(request, paramsOmitted))
         else:
-            response = await self.privateDeleteOrdersClientClientOid(self.extend(request, params))
+            response = await self.privateDeleteOrdersClientClientOid(self.extend(request, paramsOmitted))
         return self.safe_order({'info': response})
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
@@ -1625,10 +1662,10 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         response = await self.privateDeleteOrders(self.extend(request, params))
         return [self.safe_order({'info': response})]
 
-    async def fetch_payment_methods(self, params: dict = {}) -> dict:
+    async def fetch_payment_methods(self, params: dict = {}) -> list[dict]:
         return await self.privateGetPaymentMethods(params)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -1638,12 +1675,12 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
@@ -1652,15 +1689,15 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'amount': amount,
         }
         response = None
-        if 'payment_method_id' in params:
-            response = await self.privatePostWithdrawalsPaymentMethod(self.extend(request, params))
-        elif 'coinbase_account_id' in params:
-            response = await self.privatePostWithdrawalsCoinbaseAccount(self.extend(request, params))
+        if 'payment_method_id' in paramsWithdrawTag:
+            response = await self.privatePostWithdrawalsPaymentMethod(self.extend(request, paramsWithdrawTag))
+        elif 'coinbase_account_id' in paramsWithdrawTag:
+            response = await self.privatePostWithdrawalsCoinbaseAccount(self.extend(request, paramsWithdrawTag))
         else:
             request['crypto_address'] = address
-            if tag is not None:
-                request['destination_tag'] = tag
-            response = await self.privatePostWithdrawalsCrypto(self.extend(request, params))
+            if tagWithdrawTag is not None:
+                request['destination_tag'] = tagWithdrawTag
+            response = await self.privatePostWithdrawalsCrypto(self.extend(request, paramsWithdrawTag))
         if response is None:
             raise ExchangeError(self.id + ' withdraw() error: ' + self.json(response))
         return self.parse_transaction(response, currency)
@@ -1782,15 +1819,16 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             request['start_date'] = self.iso8601(since)
         if limit is not None:
             request['limit'] = limit  # default 100
-        until = self.safe_value_2(params, 'until', 'end_date')
+        until = self.safe_integer_2(params, 'until', 'end_date')
         if until is not None:
-            params = self.omit(params, ['until'])
             request['end_date'] = self.iso8601(until)
-        response = await self.privateGetAccountsIdLedger(self.extend(request, params))
+        paramsUntil = self.omit(params, ['until'])
+        response = await self.privateGetAccountsIdLedger(self.extend(request, paramsUntil))
         entries = self.to_array(response)
+        entriesWithCurrency = []
         for i in range(0, len(entries)):
-            entries[i]['currency'] = code
-        return self.parse_ledger(entries, currency, since, limit)
+            entriesWithCurrency.append(self.extend(entries[i], {'currency': code}))
+        return self.parse_ledger(entriesWithCurrency, currency, since, limit)
 
     async def fetch_deposits_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1818,7 +1856,7 @@ class coinbaseexchange(Exchange, ImplicitAPI):
                 account = self.safe_dict(accountsByCurrencyCode, code)
                 if account is None:
                     raise ExchangeError(self.id + ' fetchDepositsWithdrawals() could not find account id for ' + code)
-                id = account['id']
+                id = self.safe_string(account, 'id')
         request = {}
         if id is not None:
             request['id'] = id
@@ -1855,12 +1893,14 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             #        }
             #    ]
             #
-            response = self.to_array(transfers)
-            for i in range(0, len(response)):
-                account_id = self.safe_string(response[i], 'account_id')
+            transferRows = self.to_array(transfers)
+            response = []
+            for i in range(0, len(transferRows)):
+                row = self.extend({}, transferRows[i])
+                account_id = self.safe_string(row, 'account_id')
                 account = self.safe_dict(self.accountsById, account_id)
-                codeInner = self.safe_string(account, 'code')
-                response[i]['currency'] = codeInner
+                row['currency'] = self.safe_string(account, 'code')
+                response.append(row)
         else:
             accountTransfers = await self.privateGetAccountsIdTransfers(self.extend(request, params))
             #
@@ -1889,9 +1929,12 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             #        }
             #    ]
             #
-            response = self.to_array(accountTransfers)
-            for i in range(0, len(response)):
-                response[i]['currency'] = code
+            transferRows = self.to_array(accountTransfers)
+            response = []
+            for i in range(0, len(transferRows)):
+                row = self.extend({}, transferRows[i])
+                row['currency'] = code
+                response.append(row)
         return self.parse_transactions(response, currency, since, limit)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -1925,11 +1968,11 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         return await self.fetch_deposits_withdrawals(code, since, limit, self.extend({'type': 'withdraw'}, params))
 
     def parse_transaction_status(self, transaction: dict) -> str:
-        canceled = self.safe_value(transaction, 'canceled_at')
+        canceled = self.safe_string(transaction, 'canceled_at')
         if (canceled is not None) and (canceled is not None):
             return 'canceled'
-        processed = self.safe_value(transaction, 'processed_at')
-        completed = self.safe_value(transaction, 'completed_at')
+        processed = self.safe_string(transaction, 'processed_at')
+        completed = self.safe_string(transaction, 'completed_at')
         if (completed is not None) and (completed is not None):
             return 'ok'
         elif (processed is not None) and (processed is not None):
@@ -1972,7 +2015,8 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         timestamp = self.parse8601(self.safe_string(transaction, 'created_at'))
         currencyId = self.safe_string(transaction, 'currency')
         code = self.safe_currency_code(currencyId, currency)
-        amount = self.safe_number(transaction, 'amount')
+        amountRaw = self.safe_number(transaction, 'amount')
+        amount = amountRaw
         type = self.safe_string(transaction, 'type')
         address = self.safe_string(details, 'crypto_address')
         address = self.safe_string(transaction, 'crypto_address', address)
@@ -1986,8 +2030,8 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             address = self.safe_string(details, 'sent_to_address', address)
             feeCost = self.safe_number(details, 'fee')
             if feeCost is not None:
-                if amount is not None:
-                    amount -= feeCost
+                if amountRaw is not None:
+                    amount = amountRaw - feeCost
                 fee['cost'] = feeCost
                 fee['currency'] = code
         networkId = self.safe_string(details, 'network')
@@ -2027,13 +2071,14 @@ class coinbaseexchange(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        accounts = self.safe_value(self.options, 'coinbaseAccounts')
+        accounts = self.safe_list(self.options, 'coinbaseAccounts')
         if accounts is None:
             accounts = await self.privateGetCoinbaseAccounts()
             self.options['coinbaseAccounts'] = accounts  # cache it
             self.options['coinbaseAccountsByCurrencyId'] = self.index_by(accounts, 'currency')
         currencyId = currency['id']
-        account = self.safe_dict(self.options['coinbaseAccountsByCurrencyId'], currencyId)
+        accountsByCurrencyId = self.safe_dict(self.options, 'coinbaseAccountsByCurrencyId')
+        account = self.safe_dict(accountsByCurrencyId, currencyId)
         if account is None:
             # eslint-disable-next-line quotes
             raise InvalidAddress(self.id + " createDepositAddress() could not find currency code " + code + " with id = " + currencyId + " in self.options['coinbaseAccountsByCurrencyId']")
@@ -2051,21 +2096,27 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             'info': response,
         }
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        requestHeaders = None
+        requestBody = None
         request = '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
         if method == 'GET':
             if len(query) > 0:
                 request += '?' + self.urlencode(query)
-        url = self.implode_hostname(self.urls['api'][api]) + request
-        if api == 'private':
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_hostname(apiUrl) + request
+        if apiName == 'private':
             self.check_required_credentials()
             nonce = str(self.nonce())
             payload = ''
             if method != 'GET':
                 if len(query) > 0:
-                    body = self.json(query)
-                    payload = body
+                    payload = self.json(query)
+                    requestBody = payload
             what = nonce + method + request + payload
             secret = None
             try:
@@ -2073,18 +2124,18 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             except Exception as e:
                 raise AuthenticationError(self.id + ' sign() invalid base64 secret')
             signature = self.hmac(self.encode(what), secret, hashlib.sha256, 'base64')
-            headers = {
+            requestHeaders = {
                 'CB-ACCESS-KEY': self.apiKey,
                 'CB-ACCESS-SIGN': signature,
                 'CB-ACCESS-TIMESTAMP': nonce,
                 'CB-ACCESS-PASSPHRASE': self.password,
                 'Content-Type': 'application/json',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 400) or (code == 404):
-            if body[0] == '{':
+            if body.startswith('{'):
                 message = self.safe_string(response, 'message')
                 feedback = self.id + ' ' + message
                 self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
@@ -2093,9 +2144,9 @@ class coinbaseexchange(Exchange, ImplicitAPI):
             raise ExchangeError(self.id + ' ' + body)
         return None
 
-    async def request(self, path: object, api='public', method='GET', params: dict = {}, headers: object = None, body: object = None, config: object = {}):
-        response = await self.fetch2(path, api, method, params, headers, body, config)
-        if not isinstance(response, str):
-            if 'message' in response:
-                raise ExchangeError(self.id + ' ' + self.json(response))
+    async def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}):
+        response = await self.fetch2(path, api, method, params, config)
+        message = self.safe_string(response, 'message')
+        if message is not None:
+            raise ExchangeError(self.id + ' ' + self.json(response))
         return response

@@ -205,25 +205,24 @@ public partial class paymium : Exchange
         });
     }
 
-    public override object parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
         };
-        List<object> currencies = new List<object>(((IDictionary<string,object>)this.currencies).Keys);
+        List<object> currencies = new List<object>(this.currenciesDict.Keys);
         for (int i = 0; i < currencies.Count; i++)
         {
             string? code = ((string)currencies[i]);
-            Dictionary<string, object> currency = this.currency(((string)code));
+            Dictionary<string, object> currency = this.currency(code);
             string? currencyId = ((string)(currency.ContainsKey("id") ? currency["id"] : null));
-            string free = ("balance_" + currencyId);
-            if (inOp(response, free))
+            string? freeAmount = this.safeString(response, ("balance_" + currencyId));
+            if ((freeAmount != null))
             {
                 Dictionary<string, object> account = this.account();
-                string used = ("locked_" + currencyId);
-                ((IDictionary<string,object>)account)["free"] = this.safeString(response, free);
-                ((IDictionary<string,object>)account)["used"] = this.safeString(response, used);
-                ((IDictionary<string,object>)result)[(string)code] = account;
+                account["free"] = freeAmount;
+                account["used"] = this.safeString(response, ("locked_" + currencyId));
+                result[(string)code] = account;
             }
         }
         return this.safeBalance(result);
@@ -237,7 +236,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -258,7 +257,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -270,10 +269,10 @@ public partial class paymium : Exchange
             { "currency", (market.ContainsKey("id") ? market["id"] : null) },
         };
         Dictionary<string, object> response = await this.publicGetDataCurrencyDepth(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToOrderBook(this.parseOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), null, "bids", "asks", "price", "amount"));
+        return this.parseOrderBook(response, (market.ContainsKey("symbol") ? market["symbol"] : null), null, "bids", "asks", "price", "amount");
     }
 
-    public override Dictionary<string, object> parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         // {
@@ -332,7 +331,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -362,17 +361,18 @@ public partial class paymium : Exchange
         //     "size":"0.00041087"
         // }
         //
-        return ccxt.BaseExchange.ToTicker(this.parseTicker(ticker, market));
+        return this.parseTicker(ticker, market);
     }
 
-    public override Dictionary<string, object> parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         Int64? timestamp = this.safeTimestamp(trade, "created_at_int");
         string? id = this.safeString(trade, "uuid");
-        market = this.safeMarket(null, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(((string)null), market);
         string? side = this.safeString(trade, "side");
         string? price = this.safeString(trade, "price");
-        string amountField = ("traded_" + ((string)getValue(market, "base")).ToLower());
+        string? baseId = this.safeString(marketResolved, "base", "");
+        string amountField = ("traded_" + baseId.ToLower());
         string? amount = this.safeString(trade, amountField);
         return this.safeTrade(new Dictionary<string, object>() {
             { "info", trade },
@@ -380,7 +380,7 @@ public partial class paymium : Exchange
             { "order", null },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
-            { "symbol", getValue(market, "symbol") },
+            { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
             { "type", null },
             { "side", side },
             { "takerOrMaker", null },
@@ -388,7 +388,7 @@ public partial class paymium : Exchange
             { "amount", amount },
             { "cost", null },
             { "fee", null },
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -402,7 +402,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -414,7 +414,7 @@ public partial class paymium : Exchange
             { "currency", (market.ContainsKey("id") ? market["id"] : null) },
         };
         List<object> response = await this.publicGetDataCurrencyTrades(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToTradeList(this.parseTrades(response, market, since, limit));
+        return this.parseTrades(response, market, since, limit);
     }
 
     /**
@@ -426,7 +426,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<ccxt.DepositAddress> CreateDepositAddress(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddress> CreateDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -442,7 +442,7 @@ public partial class paymium : Exchange
         //         "label": "Savings"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**
@@ -454,7 +454,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, object parameters = null)
+    public async override Task<ccxt.DepositAddress> FetchDepositAddress(string code, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -473,7 +473,7 @@ public partial class paymium : Exchange
         //         "label": "Savings"
         //     }
         //
-        return ccxt.BaseExchange.ToDepositAddress(this.parseDepositAddress(response));
+        return new ccxt.DepositAddress(this.parseDepositAddress(response));
     }
 
     /**
@@ -485,7 +485,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [address structures]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public async override Task<List<ccxt.DepositAddress>> FetchDepositAddresses(object codes = null, object parameters = null)
+    public async override Task<List<ccxt.DepositAddress>> FetchDepositAddresses(IList<object> codes = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -503,10 +503,10 @@ public partial class paymium : Exchange
         //         }
         //     ]
         //
-        return ccxt.BaseExchange.ToDepositAddressList(this.parseDepositAddresses(response, codes, false));
+        return this.parseDepositAddresses(response, codes, false);
     }
 
-    public override object parseDepositAddress(object depositAddress, object currency = null)
+    public override Dictionary<string, object> parseDepositAddress(IDictionary<string, object> depositAddress, Dictionary<string, object> currency = null)
     {
         //
         //     {
@@ -540,7 +540,7 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -556,10 +556,10 @@ public partial class paymium : Exchange
         };
         if ((type != "market"))
         {
-            ((IDictionary<string,object>)request)["price"] = price;
+            request["price"] = price;
         }
         Dictionary<string, object> response = await this.privatePostUserOrders(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToOrder(this.safeOrder(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString(response, "uuid") },         }, market));
+        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },             { "id", this.safeString(response, "uuid") },         }, market);
     }
 
     /**
@@ -572,14 +572,14 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "uuid", id },
         };
         Dictionary<string, object> response = await this.privateDeleteUserOrdersUuidCancel(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToOrder(this.safeOrder(new Dictionary<string, object>() {             { "info", response },         }));
+        return this.safeOrder(new Dictionary<string, object>() {             { "info", response },         });
     }
 
     /**
@@ -594,25 +594,25 @@ public partial class paymium : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, object parameters = null)
+    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> currency = this.currency(((string)code));
-        if (((string)toAccount).IndexOf("@", StringComparison.Ordinal) < 0)
+        Dictionary<string, object> currency = this.currency(code);
+        if (toAccount.IndexOf("@", StringComparison.Ordinal) < 0)
         {
-            throw new ExchangeError ((string)(this.id + " transfer() only allows transfers to an email address")) ;
+            throw new ExchangeError ((this.id + " transfer() only allows transfers to an email address")) ;
         }
         if ((code != "BTC") && (code != "EUR"))
         {
-            throw new ExchangeError ((string)(this.id + " transfer() only allows BTC or EUR")) ;
+            throw new ExchangeError ((this.id + " transfer() only allows BTC or EUR")) ;
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "currency", (currency.ContainsKey("id") ? currency["id"] : null) },
-            { "amount", this.currencyToPrecision(((string)code), amount) },
+            { "amount", this.currencyToPrecision(code, amount) },
             { "email", toAccount },
         };
         Dictionary<string, object> response = await this.privatePostUserEmailTransfers(this.extend(request, parameters));
@@ -648,10 +648,10 @@ public partial class paymium : Exchange
         //         ]
         //     }
         //
-        return ccxt.BaseExchange.ToTransferEntry(this.parseTransfer(response, currency));
+        return new ccxt.TransferEntry(this.parseTransfer(response, currency));
     }
 
-    public override object parseTransfer(object transfer, object currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         //     {
@@ -687,7 +687,7 @@ public partial class paymium : Exchange
         //
         string? currencyId = this.safeString(transfer, "currency");
         string? updatedAt = this.safeString(transfer, "updated_at");
-        object timetstamp = this.parseDate(updatedAt);
+        Int64? timetstamp = this.parseDate(updatedAt);
         List<object> accountOperations = this.safeList(transfer, "account_operations");
         IDictionary<string, object> firstOperation = this.safeDict(accountOperations, 0, new Dictionary<string, object>() {});
         string? status = this.safeString(transfer, "state");
@@ -704,7 +704,7 @@ public partial class paymium : Exchange
         };
     }
 
-    public virtual string? parseTransferStatus(object status)
+    public virtual string? parseTransferStatus(string? status)
     {
         Dictionary<string, object> statuses = new Dictionary<string, object>() {
             { "executed", "ok" },
@@ -712,66 +712,90 @@ public partial class paymium : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override object sign(object path, object api = null, object method = null, object parameters = null, object headers = null, object body = null)
+    public override Int64 nonce()
     {
-        api ??= "public";
+        // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return this.milliseconds();
+    }
+
+    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    {
+        api ??= new List<object>();
         method ??= "GET";
         parameters ??= new Dictionary<string, object>();
-        object url = add(add(add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "rest"), "/"), this.version), "/"), this.implodeParams(path, parameters));
-        object query = this.omit(parameters, this.extractParams(path));
-        if (isEqual(api, "public"))
+        string? baseApiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "rest");
+        if ((baseApiUrl == null))
         {
-            if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+            throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        string baseUrl = baseApiUrl;
+        string url = ((((baseUrl + "/") + this.version) + "/") + this.implodeParams(path, parameters));
+        Dictionary<string, object> query = ((Dictionary<string, object>)this.omit(parameters, this.extractParams(path)));
+        bool hasQuery = (new List<object>(query.Keys)).Count > 0;
+        if (((api != null && 0 < api.Count ? api[0] : null) is "public"))
+        {
+            if (hasQuery)
             {
-                url = add(url, ("?" + this.urlencode(query)));
+                url = url + ("?" + this.urlencode(query));
             }
         } else
         {
             this.checkRequiredCredentials();
-            string nonce = ((object)this.nonce()).ToString();
-            object auth = (nonce + (url));
-            headers = new Dictionary<string, object>() {
+            // paymium requires an increasing nonce
+            string nonce = ((object)this.incrementingNonce()).ToString();
+            string auth = (nonce + url);
+            Dictionary<string, object> signedHeaders = new Dictionary<string, object>() {
                 { "Api-Key", this.apiKey },
                 { "Api-Nonce", nonce },
             };
-            if (isEqual(method, "POST"))
+            string signedBody = "";
+            if ((method == "POST") && hasQuery)
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                signedBody = this.json(query);
+            }
+            if ((method == "POST"))
+            {
+                if (hasQuery)
                 {
-                    body = this.json(query);
-                    auth = add(auth, body);
-                    ((IDictionary<string,object>)headers)["Content-Type"] = "application/json";
+                    auth = auth + signedBody;
+                    signedHeaders["Content-Type"] = "application/json";
                 }
             } else
             {
-                if ((new List<object>(((IDictionary<string,object>)query).Keys)).Count > 0)
+                if (hasQuery)
                 {
                     string queryString = this.urlencode(query);
-                    auth = add(auth, queryString);
-                    url = add(url, ("?" + queryString));
+                    auth = ((nonce + url) + queryString);
+                    url = url + ("?" + queryString);
                 }
             }
-            ((IDictionary<string,object>)headers)["Api-Signature"] = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
+            signedHeaders["Api-Signature"] = this.hmac(auth, this.secret, sha256);
+            return new Dictionary<string, object>() {
+                { "url", url },
+                { "method", method },
+                { "body", signedBody },
+                { "headers", signedHeaders },
+            };
         }
         return new Dictionary<string, object>() {
             { "url", url },
             { "method", method },
-            { "body", body },
-            { "headers", headers },
+            { "body", null },
+            { "headers", null },
         };
     }
 
-    public override object handleErrors(object httpCode, object reason, object url, object method, object headers, object body, object response, object requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
-        object errors = this.safeValue(response, "errors");
-        if ((errors != null))
+        bool errors = (this.safeValue(response, "errors")) != null;
+        if (errors)
         {
-            throw new ExchangeError ((string)((this.id + " ") + this.json(response))) ;
+            throw new ExchangeError (((this.id + " ") + this.json(response))) ;
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

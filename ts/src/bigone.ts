@@ -16,7 +16,7 @@ import { Precise } from './base/Precise.js';
  * @augments Exchange
  */
 export default class bigone extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'bigone',
             'name': 'BigONE',
@@ -249,7 +249,7 @@ export default class bigone extends Exchange {
                     'DOGE': 'Dogecoin',
                     'XEC': 'ECash',
                     'EOS': 'EOS',
-                    'ETH': 'Ethereum',
+                    'ERC20': 'Ethereum',
                     'ETC': 'EthereumClassic',
                     'ETHW': 'EthereumPow',
                     'FTM': 'Fantom',
@@ -533,7 +533,7 @@ export default class bigone extends Exchange {
         const code = this.safeCurrencyCode (id);
         const name = this.safeString (rawCurrency, 'name');
         const networks: Dict = {};
-        const chains = this.safeList (rawCurrency, 'binding_gateways', []);
+        const chains: Dict[] = this.safeList (rawCurrency, 'binding_gateways', []);
         const currencyMaxPrecision = this.parsePrecision (this.safeString2 (rawCurrency, 'withdrawal_scale', 'scale'));
         for (let j = 0; j < chains.length; j++) {
             const chain = chains[j];
@@ -571,10 +571,11 @@ export default class bigone extends Exchange {
         }
         const chainLength = chains.length;
         let type: Str = undefined;
-        if (this.safeBool (rawCurrency, 'is_fiat') === true) {
+        if (this.safeBool (rawCurrency, 'is_fiat', false)) {
             type = 'fiat';
         } else if (chainLength === 0) {
-            if (this.isLeveragedCurrency (id)) {
+            const leveragedId: string = this.safeString (rawCurrency, 'symbol', '');
+            if (this.isLeveragedCurrency (leveragedId)) {
                 type = 'leveraged';
             } else {
                 type = 'other';
@@ -618,8 +619,8 @@ export default class bigone extends Exchange {
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
         const promises = [ this.publicGetAssetPairs (params), this.contractPublicGetSymbols (params) ];
         const promisesResult = await Promise.all (promises);
-        const response = promisesResult[0];
-        const contractResponse = promisesResult[1];
+        const response = this.safeDict (promisesResult, 0);
+        const contractMarkets: Dict[] = this.safeList (promisesResult, 1, []);
         //
         //     {
         //         "code":0,
@@ -672,7 +673,7 @@ export default class bigone extends Exchange {
         //        ...
         //    ]
         //
-        const markets = this.safeList (response, 'data', []);
+        const markets: Dict[] = this.safeList (response, 'data', []);
         const result: Market[] = [];
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
@@ -682,6 +683,9 @@ export default class bigone extends Exchange {
             const quoteId = this.safeString (quoteAsset, 'symbol');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             result.push (this.safeMarketStructure ({
                 'id': this.safeString (market, 'name'),
                 'uuid': this.safeString (market, 'id'),
@@ -733,7 +737,6 @@ export default class bigone extends Exchange {
                 'info': market,
             }));
         }
-        const contractMarkets = this.toArray (contractResponse);
         for (let i = 0; i < contractMarkets.length; i++) {
             const market = contractMarkets[i];
             const baseId = this.safeString (market, 'baseCurrency');
@@ -742,6 +745,9 @@ export default class bigone extends Exchange {
             const marketId = this.safeString (market, 'symbol');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const settle = this.safeCurrencyCode (settleId);
             const inverse = this.safeBool (market, 'isInverse');
             result.push (this.safeMarketStructure ({
@@ -843,7 +849,10 @@ export default class bigone extends Exchange {
         //        "openInterest": 1141372.0
         //    }
         //
-        const marketType = ('asset_pair_name' in ticker) ? 'spot' : 'swap';
+        let marketType: Str = 'swap';
+        if (this.safeString (ticker, 'asset_pair_name') !== undefined) {
+            marketType = 'spot';
+        }
         const marketId = this.safeString2 (ticker, 'asset_pair_name', 'symbol');
         const symbol = this.safeSymbol (marketId, market, '-', marketType);
         const close = this.safeString2 (ticker, 'close', 'latestPrice');
@@ -889,13 +898,12 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let type: Str = undefined;
-        [ type, params ] = this.handleMarketTypeAndParams ('fetchTicker', market, params);
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTicker', market, params);
         if (type === 'spot') {
             const request: Dict = {
                 'asset_pair_name': market['id'],
             };
-            const response = await this.publicGetAssetPairsAssetPairNameTicker (this.extend (request, params));
+            const response = await this.publicGetAssetPairsAssetPairNameTicker (this.extend (request, paramsMarketType));
             //
             //     {
             //         "code":0,
@@ -915,8 +923,9 @@ export default class bigone extends Exchange {
             const ticker = this.safeDict (response, 'data', {});
             return this.parseTicker (ticker, market);
         } else {
-            const tickers = await this.fetchTickers ([ symbol ], params);
-            return this.safeValue (tickers, symbol);
+            const tickers = await this.fetchTickers ([ symbol ], paramsMarketType);
+            const spotTicker = this.safeDict (tickers, symbol);
+            return spotTicker as Ticker;
         }
     }
 
@@ -938,18 +947,17 @@ export default class bigone extends Exchange {
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let type: Str = undefined;
-        [ type, params ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         const isSpot = type === 'spot';
         const request: Dict = {};
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         let data: NullableList = undefined;
         if (isSpot) {
-            if (symbols !== undefined) {
-                const ids = this.marketIds (symbols);
+            if (symbolsNormalized !== undefined) {
+                const ids = this.marketIds (symbolsNormalized);
                 request['pair_names'] = ids.join (',');
             }
-            const response = await this.publicGetAssetPairsTickers (this.extend (request, params));
+            const response = await this.publicGetAssetPairsTickers (this.extend (request, paramsMarketType));
             //
             //    {
             //        "code": 0,
@@ -979,7 +987,7 @@ export default class bigone extends Exchange {
             //
             data = this.safeList (response, 'data', []);
         } else {
-            const instruments = await this.contractPublicGetInstruments (params);
+            const instruments = await this.contractPublicGetInstruments (paramsMarketType);
             data = this.toArray (instruments);
             //
             //    [
@@ -1007,8 +1015,8 @@ export default class bigone extends Exchange {
             //    ]
             //
         }
-        const tickers = this.parseTickers (data, symbols);
-        return this.filterByArrayTickers (tickers, 'symbol', symbols);
+        const tickers = this.parseTickers (data, symbolsNormalized);
+        return this.filterByArrayTickers (tickers, 'symbol', symbolsNormalized);
     }
 
     /**
@@ -1029,11 +1037,11 @@ export default class bigone extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        const timestamp = this.safeInteger (data, 'Timestamp');
+        const timestamp = this.safeIntegerProduct (data, 'Timestamp', 0.000001);
         if (timestamp === undefined) {
             throw new ExchangeError (this.id + ' fetchTime() missing timestamp');
         }
-        return this.parseToInt (timestamp / 1000000);
+        return timestamp;
     }
 
     /**
@@ -1052,7 +1060,7 @@ export default class bigone extends Exchange {
         }
         const market = this.market (symbol);
         let response: Dict;
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             const request: Dict = {
                 'symbol': market['id'],
             };
@@ -1112,7 +1120,7 @@ export default class bigone extends Exchange {
         }
     }
 
-    parseContractBidsAsks (bidsAsks: any) {
+    parseContractBidsAsks (bidsAsks: Dict) {
         const bidsAsksKeys = Object.keys (bidsAsks);
         const result: Dict[] = [];
         for (let i = 0; i < bidsAsksKeys.length; i++) {
@@ -1123,9 +1131,9 @@ export default class bigone extends Exchange {
         return result;
     }
 
-    parseContractOrderBook (orderbook: object, symbol: string, limit: Int = undefined): OrderBook {
-        const responseBids = this.safeDict (orderbook, 'bids');
-        const responseAsks = this.safeDict (orderbook, 'asks');
+    parseContractOrderBook (orderbook: Dict, symbol: string, limit: Int = undefined): OrderBook {
+        const responseBids = this.safeDict (orderbook, 'bids', {});
+        const responseAsks = this.safeDict (orderbook, 'asks', {});
         const bids = this.parseContractBidsAsks (responseBids);
         const asks = this.parseContractBidsAsks (responseAsks);
         return {
@@ -1184,7 +1192,7 @@ export default class bigone extends Exchange {
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'amount');
         const marketId = this.safeString (trade, 'asset_pair_name');
-        market = this.safeMarket (marketId, market, '-');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-');
         let side = this.safeString (trade, 'side');
         const takerSide = this.safeString (trade, 'taker_side');
         let takerOrMaker: Str = undefined;
@@ -1215,7 +1223,7 @@ export default class bigone extends Exchange {
             'id': id,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': 'limit',
             'side': side,
@@ -1230,28 +1238,28 @@ export default class bigone extends Exchange {
         if (takerOrMaker !== undefined) {
             if (side === 'buy') {
                 if (takerOrMaker === 'maker') {
-                    makerCurrencyCode = market['base'];
-                    takerCurrencyCode = market['quote'];
+                    makerCurrencyCode = this.safeString (marketResolved, 'base');
+                    takerCurrencyCode = this.safeString (marketResolved, 'quote');
                 } else {
-                    makerCurrencyCode = market['quote'];
-                    takerCurrencyCode = market['base'];
+                    makerCurrencyCode = this.safeString (marketResolved, 'quote');
+                    takerCurrencyCode = this.safeString (marketResolved, 'base');
                 }
             } else {
                 if (takerOrMaker === 'maker') {
-                    makerCurrencyCode = market['quote'];
-                    takerCurrencyCode = market['base'];
+                    makerCurrencyCode = this.safeString (marketResolved, 'quote');
+                    takerCurrencyCode = this.safeString (marketResolved, 'base');
                 } else {
-                    makerCurrencyCode = market['base'];
-                    takerCurrencyCode = market['quote'];
+                    makerCurrencyCode = this.safeString (marketResolved, 'base');
+                    takerCurrencyCode = this.safeString (marketResolved, 'quote');
                 }
             }
         } else if (side === 'SELF_TRADING') {
             if (takerSide === 'BID') {
-                makerCurrencyCode = market['quote'];
-                takerCurrencyCode = market['base'];
+                makerCurrencyCode = this.safeString (marketResolved, 'quote');
+                takerCurrencyCode = this.safeString (marketResolved, 'base');
             } else if (takerSide === 'ASK') {
-                makerCurrencyCode = market['base'];
-                takerCurrencyCode = market['quote'];
+                makerCurrencyCode = this.safeString (marketResolved, 'base');
+                takerCurrencyCode = this.safeString (marketResolved, 'quote');
             }
         }
         const makerFeeCost = this.safeString (trade, 'maker_fee');
@@ -1259,21 +1267,19 @@ export default class bigone extends Exchange {
         if (makerFeeCost !== undefined) {
             const makerCode = makerCurrencyCode;
             if (takerFeeCost !== undefined) {
-                const takerCode = takerCurrencyCode;
                 result['fees'] = [
                     { 'cost': makerFeeCost, 'currency': makerCode },
-                    { 'cost': takerFeeCost, 'currency': takerCode },
+                    { 'cost': takerFeeCost, 'currency': takerCurrencyCode },
                 ];
             } else {
                 result['fee'] = { 'cost': makerFeeCost, 'currency': makerCode };
             }
         } else if (takerFeeCost !== undefined) {
-            const takerCode2 = takerCurrencyCode;
-            result['fee'] = { 'cost': takerFeeCost, 'currency': takerCode2 };
+            result['fee'] = { 'cost': takerFeeCost, 'currency': takerCurrencyCode };
         } else {
             result['fee'] = undefined;
         }
-        return this.safeTrade (result, market);
+        return this.safeTrade (result, marketResolved);
     }
 
     /**
@@ -1292,7 +1298,7 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             throw new NotSupported (this.id + ' fetchTrades () can only fetch trades for spot markets');
         }
         const request: Dict = {
@@ -1320,7 +1326,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const trades = this.safeList (response, 'data', []);
+        const trades: Dict[] = this.safeList (response, 'data', []);
         return this.parseTrades (trades, market, since, limit);
     }
 
@@ -1363,34 +1369,37 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             throw new NotSupported (this.id + ' fetchOHLCV () can only fetch ohlcvs for spot markets');
         }
         const until = this.safeInteger (params, 'until');
         const untilIsDefined = (until !== undefined);
         const sinceIsDefined = (since !== undefined);
-        if (limit === undefined) {
-            limit = (sinceIsDefined && untilIsDefined) ? 500 : 100; // default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        // default 100, max 500, if since and limit defined then fetch all the candles between them unless it exceeds the max of 500
+        let defaultLimit = 100;
+        if (sinceIsDefined && untilIsDefined) {
+            defaultLimit = 500;
         }
+        const limitResolved: Int = (limit === undefined) ? defaultLimit : limit;
         const request: Dict = {
             'asset_pair_name': market['id'],
             'period': this.safeString (this.timeframes, timeframe, timeframe),
-            'limit': limit,
+            'limit': limitResolved,
         };
-        if (sinceIsDefined) {
+        if (since !== undefined) {
             // const start = this.parseToInt (since / 1000);
             const duration = this.parseTimeframe (timeframe);
-            const endByLimit = this.sum (since, limit * duration * 1000);
-            if (untilIsDefined) {
+            const endByLimit = this.parseToInt (this.sum (since, limitResolved * duration * 1000));
+            if (until !== undefined) {
                 request['time'] = this.iso8601 (Math.min (endByLimit, until + 1));
             } else {
                 request['time'] = this.iso8601 (endByLimit);
             }
-        } else if (untilIsDefined) {
+        } else if (until !== undefined) {
             request['time'] = this.iso8601 (until + 1);
         }
-        params = this.omit (params, 'until');
-        const response = await this.publicGetAssetPairsAssetPairNameCandles (this.extend (request, params));
+        const paramsOmitted: Dict = this.omit (params, 'until');
+        const response = await this.publicGetAssetPairsAssetPairNameCandles (this.extend (request, paramsOmitted));
         //
         //     {
         //         "code": 0,
@@ -1415,18 +1424,18 @@ export default class bigone extends Exchange {
         //     }
         //
         const data = this.safeList (response, 'data', []);
-        return this.parseOHLCVs (data, market, timeframe, since, limit);
+        return this.parseOHLCVs (data, market, timeframe, since, limitResolved);
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
             'datetime': undefined,
         };
-        const balances = this.safeList (response, 'data', []);
+        const balances: Dict[] = this.safeList (response, 'data', []);
         for (let i = 0; i < balances.length; i++) {
-            const balance = balances[i];
+            const balance = this.safeDict (balances, i);
             const symbol = this.safeString (balance, 'asset_symbol');
             const code = this.safeCurrencyCode (symbol);
             const account = this.account ();
@@ -1453,12 +1462,12 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const type = this.safeString (params, 'type', '');
-        params = this.omit (params, 'type');
+        const paramsOmitted: Dict = this.omit (params, 'type');
         let response: Dict;
         if (type === 'funding' || type === 'fund') {
-            response = await this.privateGetFundAccounts (params);
+            response = await this.privateGetFundAccounts (paramsOmitted);
         } else {
-            response = await this.privateGetAccounts (params);
+            response = await this.privateGetAccounts (paramsOmitted);
         }
         //
         //     {
@@ -1473,7 +1482,7 @@ export default class bigone extends Exchange {
         return this.parseBalance (response);
     }
 
-    parseType (type: Str) {
+    parseType (type: Str): Str {
         const types: Dict = {
             'STOP_LIMIT': 'limit',
             'STOP_MARKET': 'market',
@@ -1517,9 +1526,9 @@ export default class bigone extends Exchange {
         if (Precise.stringEq (triggerPrice, '0')) {
             triggerPrice = undefined;
         }
-        const immediateOrCancel = this.safeBool (order, 'immediate_or_cancel');
+        const immediateOrCancel = this.safeBool (order, 'immediate_or_cancel', false);
         let timeInForce: Str = undefined;
-        if (immediateOrCancel === true) {
+        if (immediateOrCancel) {
             timeInForce = 'IOC';
         }
         const type = this.parseType (this.safeString (order, 'type'));
@@ -1573,7 +1582,7 @@ export default class bigone extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool (market, 'spot', false)) {
             throw new NotSupported (this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1607,13 +1616,17 @@ export default class bigone extends Exchange {
         }
         const market = this.market (symbol);
         const isBuy = (side === 'buy');
-        const requestSide = isBuy ? 'BID' : 'ASK';
+        let requestSide: Str = 'ASK';
+        if (isBuy) {
+            requestSide = 'BID';
+        }
         let uppercaseType = type.toUpperCase ();
         const isLimit = uppercaseType === 'LIMIT';
         const exchangeSpecificParam = this.safeBool (params, 'post_only', false);
         let postOnly: Bool = undefined;
-        [ postOnly, params ] = this.handlePostOnly (uppercaseType === 'MARKET', exchangeSpecificParam === true, params);
-        const triggerPrice = this.safeStringN (params, [ 'triggerPrice', 'stopPrice', 'stop_price' ]);
+        let query = undefined;
+        [ postOnly, query ] = this.handlePostOnly (uppercaseType === 'MARKET', exchangeSpecificParam === true, params);
+        const triggerPrice = this.safeStringN (query, [ 'triggerPrice', 'stopPrice', 'stop_price' ]);
         const request: Dict = {
             'asset_pair_name': market['id'], // asset pair name BTC-USDT, required
             'side': requestSide, // order side one of "ASK"/"BID", required
@@ -1626,11 +1639,11 @@ export default class bigone extends Exchange {
         if (isLimit || (uppercaseType === 'STOP_LIMIT')) {
             request['price'] = this.priceToPrecision (symbol, price);
             if (isLimit) {
-                const timeInForce = this.safeString (params, 'timeInForce');
+                const timeInForce = this.safeString (query, 'timeInForce');
                 if (timeInForce === 'IOC') {
                     request['immediate_or_cancel'] = true;
                 }
-                if (postOnly === true) {
+                if (postOnly) {
                     request['post_only'] = true;
                 }
             }
@@ -1638,9 +1651,9 @@ export default class bigone extends Exchange {
         } else {
             if (isBuy) {
                 let createMarketBuyOrderRequiresPrice: Bool = undefined;
-                [ createMarketBuyOrderRequiresPrice, params ] = this.handleOptionAndParams (params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                const cost = this.safeNumber (params, 'cost');
-                params = this.omit (params, 'cost');
+                [ createMarketBuyOrderRequiresPrice, query ] = this.handleOptionBoolAndParams (query, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                const cost = this.safeNumber (query, 'cost');
+                query = this.omit (query, 'cost');
                 if (createMarketBuyOrderRequiresPrice) {
                     if ((price === undefined) && (cost === undefined)) {
                         throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
@@ -1668,12 +1681,12 @@ export default class bigone extends Exchange {
             }
         }
         request['type'] = uppercaseType;
-        const clientOrderId = this.safeString (params, 'clientOrderId');
+        const clientOrderId = this.safeString (query, 'clientOrderId');
         if (clientOrderId !== undefined) {
             request['client_order_id'] = clientOrderId;
         }
-        params = this.omit (params, [ 'stop_price', 'stopPrice', 'triggerPrice', 'timeInForce', 'clientOrderId' ]);
-        const response = await this.privatePostOrders (this.extend (request, params));
+        query = this.omit (query, [ 'stop_price', 'stopPrice', 'triggerPrice', 'timeInForce', 'clientOrderId' ]);
+        const response = await this.privatePostOrders (this.extend (request, query));
         //
         //    {
         //        "id": 10,
@@ -1847,7 +1860,7 @@ export default class bigone extends Exchange {
         //        "page_token":"dxzef",
         //    }
         //
-        const orders = this.safeList (response, 'data', []);
+        const orders: Dict[] = this.safeList (response, 'data', []);
         return this.parseOrders (orders, market, since, limit);
     }
 
@@ -1912,11 +1925,11 @@ export default class bigone extends Exchange {
         //         "page_token":"dxfv"
         //     }
         //
-        const trades = this.safeList (response, 'data', []);
+        const trades: Dict[] = this.safeList (response, 'data', []);
         return this.parseTrades (trades, market, since, limit);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'PENDING': 'open',
             'FILLED': 'closed',
@@ -1961,23 +1974,30 @@ export default class bigone extends Exchange {
         return await this.fetchOrders (symbol, since, limit, this.extend (request, params));
     }
 
-    override nonce (): number {
-        const exchangeTimeCorrection = this.safeInteger (this.options, 'exchangeMillisecondsCorrection', 0) * 1000000;
+    override nonce (): int {
+        const exchangeMillisecondsCorrection = this.safeInteger (this.options, 'exchangeMillisecondsCorrection', 0);
+        const exchangeTimeCorrection = exchangeMillisecondsCorrection * 1000000;
         return this.sum (this.microseconds () * 1000, exchangeTimeCorrection);
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const apiName = api[0];
+        let bodySigned: Str = undefined;
         const query = this.omit (params, this.extractParams (path));
-        const baseUrl = this.implodeHostname (this.urls['api'][api]);
+        const apiUrl = this.safeString (this.urls['api'], apiName);
+        if (apiUrl === undefined) {
+            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        }
+        const baseUrl = this.implodeHostname (apiUrl);
         let url = baseUrl + '/' + this.implodeParams (path, params);
-        headers = {};
-        if (api === 'public' || api === 'webExchange' || api === 'contractPublic') {
+        const headersValue: NullableDict = {};
+        if (apiName === 'public' || apiName === 'webExchange' || apiName === 'contractPublic') {
             if (Object.keys (query).length > 0) {
                 url += '?' + this.urlencode (query);
             }
         } else {
             this.checkRequiredCredentials ();
-            const nonce = this.nonce ().toString ();
+            const nonce = this.numberToString (this.nonce ());
             const request: Dict = {
                 'type': 'OpenAPIV2',
                 'sub': this.apiKey,
@@ -1985,18 +2005,19 @@ export default class bigone extends Exchange {
                 // 'recv_window': '30', // default 30
             };
             const token = jwt (request, this.encode (this.secret), sha256);
-            headers['Authorization'] = 'Bearer ' + token;
+            headersValue['Authorization'] = 'Bearer ' + token;
             if (method === 'GET') {
                 if (Object.keys (query).length > 0) {
                     url += '?' + this.urlencode (query);
                 }
             } else if (method === 'POST') {
-                headers['Content-Type'] = 'application/json';
-                body = this.json (query);
+                headersValue['Content-Type'] = 'application/json';
+                bodySigned = this.json (query);
             }
         }
-        headers['User-Agent'] = 'ccxt/' + this.id + '-' + this.version;
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        headersValue['User-Agent'] = 'ccxt/' + this.id + '-' + this.version;
+        const bodyResolved: Str = bodySigned;
+        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue };
     }
 
     /**
@@ -2041,7 +2062,7 @@ export default class bigone extends Exchange {
             throw new ExchangeError (this.id + ' fetchDepositAddress() returned empty address response');
         }
         const chainsIndexedById = this.indexBy (data, 'chain');
-        const selectedNetworkId = this.selectNetworkIdFromRawNetworks (code, networkCode, chainsIndexedById);
+        const selectedNetworkId = this.selectNetworkKeyFromNetworks (code, networkCode, chainsIndexedById, false);
         const addressObject = this.safeDict (chainsIndexedById, selectedNetworkId, {});
         const address = this.safeString (addressObject, 'value');
         const tag = this.safeString (addressObject, 'memo');
@@ -2055,7 +2076,7 @@ export default class bigone extends Exchange {
         } as DepositAddress;
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             // what are other statuses here?
             'WITHHOLD': 'ok', // deposits
@@ -2129,7 +2150,10 @@ export default class bigone extends Exchange {
         const txid = this.safeString (transaction, 'txid');
         const address = this.safeString (transaction, 'target_address');
         const tag = this.safeString (transaction, 'memo');
-        const type = ('customer_id' in transaction) ? 'withdrawal' : 'deposit';
+        let type: Str = 'deposit';
+        if (this.safeString (transaction, 'customer_id') !== undefined) {
+            type = 'withdrawal';
+        }
         const internal = this.safeBool (transaction, 'is_internal');
         return {
             'info': transaction,
@@ -2206,7 +2230,7 @@ export default class bigone extends Exchange {
         //         ]
         //     }
         //
-        const deposits = this.safeList (response, 'data', []);
+        const deposits: Dict[] = this.safeList (response, 'data', []);
         return this.parseTransactions (deposits, currency, since, limit);
     }
 
@@ -2261,7 +2285,7 @@ export default class bigone extends Exchange {
         //         "page_token":"dxvf"
         //     }
         //
-        const withdrawals = this.safeList (response, 'data', []);
+        const withdrawals: Dict[] = this.safeList (response, 'data', []);
         return this.parseTransactions (withdrawals, currency, since, limit);
     }
 
@@ -2305,7 +2329,7 @@ export default class bigone extends Exchange {
         const transfer = this.parseTransfer (response, currency);
         const transferOptions = this.safeDict (this.options, 'transfer', {});
         const fillResponseFromRequest = this.safeBool (transferOptions, 'fillResponseFromRequest', true);
-        if (fillResponseFromRequest === true) {
+        if (fillResponseFromRequest) {
             transfer['fromAccount'] = fromAccount;
             transfer['toAccount'] = toAccount;
             transfer['amount'] = amount;
@@ -2350,12 +2374,13 @@ export default class bigone extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    override async withdraw (code: string, amount: number, address: string, tag: Str = undefined, params: Dict = {}): Promise<Transaction> {
-        [ tag, params ] = this.handleWithdrawTagAndParams (tag, params);
+    override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
+        const [ tagWithdrawTag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
+        this.checkAddress (address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2365,16 +2390,15 @@ export default class bigone extends Exchange {
             'target_address': address,
             'amount': this.currencyToPrecision (code, amount),
         };
-        if (tag !== undefined) {
-            request['memo'] = tag;
+        if (tagWithdrawTag !== undefined) {
+            request['memo'] = tagWithdrawTag;
         }
-        let networkCode: Str = undefined;
-        [ networkCode, params ] = this.handleNetworkCodeAndParams (params);
+        const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode !== undefined) {
-            request['gateway_name'] = this.networkCodeToId (networkCode, currency['code']);
+            request['gateway_name'] = this.networkCodeToId (networkCode, this.safeString (currency, 'code'));
         }
         // requires write permission on the wallet
-        const response = await this.privatePostWithdrawals (this.extend (request, params));
+        const response = await this.privatePostWithdrawals (this.extend (request, paramsNetworkCode));
         //
         //     {
         //         "code":0,
@@ -2400,7 +2424,7 @@ export default class bigone extends Exchange {
         return this.parseTransaction (data, currency);
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -2408,12 +2432,12 @@ export default class bigone extends Exchange {
         //      {"code":10013,"message":"Resource not found"}
         //      {"code":40004,"message":"invalid jwt"}
         //
-        const code = this.safeString (response, 'code');
+        const codeError = this.safeString (response, 'code');
         const message = this.safeString (response, 'message');
-        if ((code !== '0') && (code !== undefined)) {
+        if ((codeError !== '0') && (codeError !== undefined)) {
             const feedback = this.id + ' ' + body;
             this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
-            this.throwExactlyMatchedException (this.exceptions['exact'], code, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], codeError, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
             throw new ExchangeError (feedback); // unknown message
         }

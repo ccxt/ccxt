@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.nado import ImplicitAPI
 import asyncio
-from ccxt.base.types import Balances, Currencies, Currency, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, FundingHistory, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -35,7 +35,7 @@ from ccxt.base.precise import Precise
 
 class nado(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(nado, self).describe(), {
             'id': 'nado',
             'name': 'Nado',
@@ -109,11 +109,29 @@ class nado(Exchange, ImplicitAPI):
                     'public': {
                         'get': {
                             'symbols': {'cost': 2},
-                            'query': {'cost': 1},
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            },
                             'edge/query': {'cost': 1},
                         },
                         'post': {
-                            'query': {'cost': 1},
+                            'query': {
+                                'cost': 2,
+                                'byType': {
+                                    'status': 1,
+                                    'contracts': 1,
+                                    'order': 1,
+                                    'subaccount_orders': 2,
+                                    'subaccount_info': 2,
+                                },
+                            },
                             'edge/query': {'cost': 1},
                         },
                     },
@@ -127,23 +145,33 @@ class nado(Exchange, ImplicitAPI):
                     'public': {
                         'get': {
                             'assets': {'cost': 2},
-                            'pairs': {'cost': 1},
+                            'pairs': {'cost': 2},
                             'orderbook': {'cost': 1},
                         },
                     },
                 },
                 'archive': {
                     'post': {
-                        '': {'cost': 1},
+                        '': {
+                            'cost': 2,
+                            # [ base weight, rows per extra weight unit ]
+                            'byQuery': {
+                                'candlesticks': [2, 100],
+                                'events': [2, 10],
+                                'matches': [2, 10],
+                                'orders': [2, 20],
+                                'interest_and_funding': [5],
+                            },
+                        },
                     },
                 },
                 'archiveV2': {
                     'public': {
                         'get': {
-                            'tickers': {'cost': 1},
-                            'contracts': {'cost': 1},
-                            'trades': {'cost': 1},
-                            'symbols': {'cost': 1},
+                            'tickers': {'cost': 2},
+                            'contracts': {'cost': 2},
+                            'trades': {'cost': 4, 'byRows': [2, 50]},
+                            'symbols': {'cost': 2},
                         },
                     },
                 },
@@ -193,7 +221,93 @@ class nado(Exchange, ImplicitAPI):
                 '1w': 604800,
                 '4w': 2419200,
             },
-            'features': {},
+            'features': {
+                'default': {
+                    'sandbox': True,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': True,
+                        'triggerPriceType': None,
+                        'triggerDirection': True,
+                        'stopLossPrice': True,
+                        'takeProfitPrice': True,
+                        'attachedStopLossTakeProfit': None,
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': True,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'leverage': False,
+                        'marketBuyByCost': False,
+                        'marketBuyRequiresPrice': False,
+                        'selfTradePrevention': False,
+                        'iceberg': False,
+                    },
+                    'createOrders': None,
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': 500,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrders': {
+                        'marginMode': False,
+                        'limit': 500,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': 500,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': True,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOHLCV': {
+                        'limit': 500,
+                    },
+                },
+                'spot': {
+                    'extends': 'default',
+                    'createOrder': {
+                        # the trigger service documents spot product ids, but a spot
+                        # trigger order has not been confirmed against the venue yet
+                        'triggerPrice': False,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                    },
+                },
+                'swap': {
+                    'linear': {
+                        'extends': 'default',
+                    },
+                    'inverse': None,
+                },
+            },
             'exceptions': {
                 'exact': {
                     '1000': RateLimitExceeded,
@@ -419,15 +533,12 @@ class nado(Exchange, ImplicitAPI):
         amountX18 = self.convert_to_x18(amountString)
         if side == 'sell':
             amountX18 = Precise.string_mul(amountX18, '-1')
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'createOrder', 'subaccount', 'default')
-        expiration = None
-        expiration, params = self.handle_option_and_params(params, 'createOrder', 'expiration', '4294967295')
-        recvWindow = None
-        recvWindow, params = self.handle_option_and_params(params, 'createOrder', 'recvWindow', 5000)
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'createOrder', 'subaccount', 'default')
+        expiration, paramsExpiration = self.handle_option_string_and_params(paramsSubaccount, 'createOrder', 'expiration', '4294967295')
+        recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsExpiration, 'createOrder', 'recvWindow', 5000)
         nonce = self.create_order_nonce(recvWindow)
-        requestId = self.safe_integer(params, 'id')
-        spotLeverage = self.safe_bool_2(params, 'spotLeverage', 'spot_leverage')
+        requestId = self.safe_integer(paramsRecvWindow, 'id')
+        spotLeverage = self.safe_bool_2(paramsRecvWindow, 'spotLeverage', 'spot_leverage')
         sender = self.create_subaccount(self.walletAddress, subaccount)
         order = {
             'sender': sender,
@@ -444,20 +555,23 @@ class nado(Exchange, ImplicitAPI):
         if spotLeverage is not None:
             placeOrder['spot_leverage'] = spotLeverage
         isBuy = (side == 'buy')
-        triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
-        stopLossTriggerPrice = self.safe_string(params, 'stopLossPrice')
-        takeProfitTriggerPrice = self.safe_string(params, 'takeProfitPrice')
+        triggerPrice = self.safe_string_2(paramsRecvWindow, 'triggerPrice', 'stopPrice')
+        stopLossTriggerPrice = self.safe_string(paramsRecvWindow, 'stopLossPrice')
+        takeProfitTriggerPrice = self.safe_string(paramsRecvWindow, 'takeProfitPrice')
         isStopLossOrder = stopLossTriggerPrice is not None
         isTakeProfitOrder = takeProfitTriggerPrice is not None
         isStopOrder = triggerPrice is not None
         isTriggerOrder = isStopOrder or isStopLossOrder or isTakeProfitOrder
         if isStopOrder:
-            triggerDirection = None
-            triggerDirection, params = self.handle_trigger_direction_and_params(params)
-            directionSuffix = 'above' if (triggerDirection == 'ascending') else 'below'
+            # the final omit drops triggerDirection from the request
+            triggerDirection = self.handle_trigger_direction_and_params(paramsRecvWindow)[0]
+            directionSuffix = 'below'
+            if triggerDirection == 'ascending':
+                directionSuffix = 'above'
             triggerPriceX18 = self.convert_to_x18(triggerPrice)
             priceRequirement = {}
-            priceRequirement['oracle_price_' + directionSuffix] = triggerPriceX18
+            oracleKey = 'oracle_price_' + directionSuffix
+            priceRequirement[oracleKey] = triggerPriceX18
             trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
@@ -465,35 +579,40 @@ class nado(Exchange, ImplicitAPI):
             }
             placeOrder['trigger'] = trigger
         elif isStopLossOrder or isTakeProfitOrder:
-            triggerDirection = ''
+            oracleSide = ''
             if isBuy:
-                triggerDirection = 'above' if isStopLossOrder else 'below'
+                oracleSide = 'above' if isStopLossOrder else 'below'
             else:
-                triggerDirection = 'below' if isStopLossOrder else 'above'
-            triggerPrice = stopLossTriggerPrice if isStopLossOrder else takeProfitTriggerPrice
+                oracleSide = 'below' if isStopLossOrder else 'above'
+            if isStopLossOrder:
+                triggerPrice = stopLossTriggerPrice
+            else:
+                triggerPrice = takeProfitTriggerPrice
             triggerPriceX18 = self.convert_to_x18(triggerPrice)
             priceRequirement = {}
-            priceRequirement['oracle_price_' + triggerDirection] = triggerPriceX18
+            oracleKey = 'oracle_price_' + oracleSide
+            priceRequirement[oracleKey] = triggerPriceX18
             trigger = {
                 'price_trigger': {
                     'price_requirement': priceRequirement,
                 },
             }
             placeOrder['trigger'] = trigger
-        appendix = self.safe_string(params, 'appendix')
-        if appendix is None:
-            appendix = self.create_order_appendix(isTriggerOrder, params)
+        rawAppendix = self.safe_string(paramsRecvWindow, 'appendix')
+        appendix = rawAppendix
+        if rawAppendix is None:
+            appendix = self.create_order_appendix(isTriggerOrder, paramsRecvWindow)
         order['appendix'] = appendix
         contracts = await self.query_contracts()
         chainId = self.safe_string(contracts, 'chain_id')
         signature = self.sign_order(order, productId, chainId)
         placeOrder['order'] = order
         placeOrder['signature'] = signature
-        params = self.omit(params, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(paramsRecvWindow, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice'])
         request = {
             'place_order': placeOrder,
         }
-        return self.extend(request, params)
+        return self.extend(request, paramsOmitted)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -570,21 +689,19 @@ class nado(Exchange, ImplicitAPI):
         if side == 'sell':
             amountX18 = Precise.string_mul(amountX18, '-1')
         editOrderOptions = self.safe_dict(self.options, 'editOrder', {})
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'editOrder', 'subaccount', 'default')
-        expiration = None
-        expiration, params = self.handle_option_and_params(params, 'editOrder', 'expiration', '4294967295')
-        recvWindow = None
-        recvWindow, params = self.handle_option_and_params(params, 'editOrder', 'recvWindow', 5000)
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'editOrder', 'subaccount', 'default')
+        expiration, paramsExpiration = self.handle_option_string_and_params(paramsSubaccount, 'editOrder', 'expiration', '4294967295')
+        recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsExpiration, 'editOrder', 'recvWindow', 5000)
         cancelNonce = self.create_order_nonce(recvWindow)
         orderNonce = Precise.string_add(cancelNonce, '1')
-        appendix = self.safe_string(params, 'appendix')
-        if appendix is None:
-            appendix = self.create_order_appendix(False, params)
-        requestId = self.safe_integer(params, 'id')
-        spotLeverage = self.safe_bool_2(params, 'spotLeverage', 'spot_leverage')
-        placeRequiresUnfilled = self.safe_bool_2(params, 'placeRequiresUnfilled', 'place_requires_unfilled', self.safe_bool(editOrderOptions, 'placeRequiresUnfilled', True))
-        params = self.omit(params, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled'])
+        rawAppendix = self.safe_string(paramsRecvWindow, 'appendix')
+        appendix = rawAppendix
+        if rawAppendix is None:
+            appendix = self.create_order_appendix(False, paramsRecvWindow)
+        requestId = self.safe_integer(paramsRecvWindow, 'id')
+        spotLeverage = self.safe_bool_2(paramsRecvWindow, 'spotLeverage', 'spot_leverage')
+        placeRequiresUnfilled = self.safe_bool_2(paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', self.safe_bool(editOrderOptions, 'placeRequiresUnfilled', True))
+        paramsOmitted = self.omit(paramsRecvWindow, ['expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled'])
         sender = self.create_subaccount(self.walletAddress, subaccount)
         cancelTx = {
             'sender': sender,
@@ -625,7 +742,7 @@ class nado(Exchange, ImplicitAPI):
         request = {
             'cancel_and_place': cancelAndPlace,
         }
-        return self.extend(request, params)
+        return self.extend(request, paramsOmitted)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -642,7 +759,8 @@ class nado(Exchange, ImplicitAPI):
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         orders = await self.cancel_orders([id], symbol, params)
-        return self.safe_dict(orders, 0)
+        canceled = self.safe_dict(orders, 0)
+        return canceled
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -663,8 +781,8 @@ class nado(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        params = self.omit(params, ['stop', 'trigger'])
-        request = await self.cancel_all_orders_request(symbol, params)
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
+        request = await self.cancel_all_orders_request(symbol, paramsOmitted)
         response = None
         if trigger is True:
             response = await self.triggerPrivatePostExecute(request)
@@ -721,11 +839,9 @@ class nado(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             productIds.append(self.parse_to_int(market['id']))
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'cancelAllOrders', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'cancelAllOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
-        recvWindow = None
-        recvWindow, params = self.handle_option_and_params(params, 'cancelAllOrders', 'recvWindow', 5000)
+        recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsSubaccount, 'cancelAllOrders', 'recvWindow', 5000)
         nonce = self.create_order_nonce(recvWindow)
         tx = {
             'sender': sender,
@@ -738,8 +854,8 @@ class nado(Exchange, ImplicitAPI):
         if endpointAddress is None:
             raise ExchangeError(self.id + ' cancelAllOrders() requires endpoint_addr from contracts query')
         signature = self.sign_cancellation_products(tx, chainId, endpointAddress)
-        requestId = self.safe_integer(params, 'id')
-        params = self.omit(params, ['id'])
+        requestId = self.safe_integer(paramsRecvWindow, 'id')
+        paramsOmitted = self.omit(paramsRecvWindow, ['id'])
         cancelProductOrders = {
             'tx': tx,
             'signature': signature,
@@ -749,7 +865,7 @@ class nado(Exchange, ImplicitAPI):
         request = {
             'cancel_product_orders': cancelProductOrders,
         }
-        return self.extend(request, params)
+        return self.extend(request, paramsOmitted)
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -772,8 +888,8 @@ class nado(Exchange, ImplicitAPI):
         await self.load_markets()
         market = self.market(symbol)
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        params = self.omit(params, ['stop', 'trigger'])
-        request = await self.cancel_orders_request(ids, symbol, params)
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
+        request = await self.cancel_orders_request(ids, symbol, paramsOmitted)
         response = None
         if trigger is True:
             response = await self.triggerPrivatePostExecute(request)
@@ -829,14 +945,12 @@ class nado(Exchange, ImplicitAPI):
         """
         market = self.market(symbol)
         productId = self.parse_to_int(market['id'])
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'cancelOrders', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'cancelOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
         productIds = []
         for i in range(0, len(ids)):
             productIds.append(productId)
-        recvWindow = None
-        recvWindow, params = self.handle_option_and_params(params, 'cancelOrders', 'recvWindow', 5000)
+        recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsSubaccount, 'cancelOrders', 'recvWindow', 5000)
         nonce = self.create_order_nonce(recvWindow)
         tx = {
             'sender': sender,
@@ -850,10 +964,10 @@ class nado(Exchange, ImplicitAPI):
         if endpointAddress is None:
             raise ExchangeError(self.id + ' cancelOrders() requires endpoint_addr from contracts query')
         signature = self.sign_cancellation(tx, chainId, endpointAddress)
-        requestId = self.safe_integer(params, 'id')
-        requiredUnfilledAmountRaw = self.safe_string(params, 'required_unfilled_amount')
-        requiredUnfilledAmount = self.safe_string(params, 'requiredUnfilledAmount')
-        params = self.omit(params, ['id', 'requiredUnfilledAmount', 'required_unfilled_amount'])
+        requestId = self.safe_integer(paramsRecvWindow, 'id')
+        requiredUnfilledAmountRaw = self.safe_string(paramsRecvWindow, 'required_unfilled_amount')
+        requiredUnfilledAmount = self.safe_string(paramsRecvWindow, 'requiredUnfilledAmount')
+        paramsOmitted = self.omit(paramsRecvWindow, ['id', 'requiredUnfilledAmount', 'required_unfilled_amount'])
         cancelOrders = {
             'tx': tx,
             'signature': signature,
@@ -867,7 +981,7 @@ class nado(Exchange, ImplicitAPI):
         request = {
             'cancel_orders': cancelOrders,
         }
-        return self.extend(request, params)
+        return self.extend(request, paramsOmitted)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -931,19 +1045,17 @@ class nado(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            productIds.append(self.parse_to_int(market['id']))
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchOrders', 'subaccount', 'default')
+            productIds.append(self.parse_to_int(self.safe_string(market, 'id')))
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        params = self.omit(params, ['stop', 'trigger'])
+        trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
+        paramsOmitted = self.omit(paramsSubaccount, ['stop', 'trigger'])
         if trigger is not True:
             raise NotSupported(self.id + ' fetchOrders only support trigger')
-        recvWindow = None
-        recvWindow, params = self.handle_option_and_params(params, 'fetchOrders', 'recvWindow', 5000)
+        recvWindow, paramsRecvWindow = self.handle_option_integer_and_params(paramsOmitted, 'fetchOrders', 'recvWindow', 5000)
         tx = {
             'sender': sender,
-            'recvTime': self.number_to_string(self.milliseconds() + recvWindow),
+            'recvTime': self.number_to_string(self.sum(self.milliseconds(), recvWindow)),
         }
         request = {
             'tx': tx,
@@ -957,7 +1069,7 @@ class nado(Exchange, ImplicitAPI):
         endpointAddress = self.safe_string(contracts, 'endpoint_addr')
         signature = self.sign_fetch_trigger_orders(tx, chainId, endpointAddress)
         request['signature'] = signature
-        response = await self.triggerPrivatePostQuery(self.extend(request, params))
+        response = await self.triggerPrivatePostQuery(self.extend(request, paramsRecvWindow))
         #
         # {
         #     "status": "success",
@@ -1009,12 +1121,11 @@ class nado(Exchange, ImplicitAPI):
         if self.walletAddress is None:
             raise ArgumentsRequired(self.id + ' fetchOpenOrders() requires walletAddress')
         await self.load_markets()
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchOpenOrders', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchOpenOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
         if trigger is True:
-            return await self.fetch_orders(symbol, since, limit, self.extend(params, {
+            return await self.fetch_orders(symbol, since, limit, self.extend(paramsSubaccount, {
                 'status_types': [
                     'waiting_price', 'waiting_dependency',
                 ],
@@ -1027,7 +1138,7 @@ class nado(Exchange, ImplicitAPI):
             'type': 'subaccount_orders',
             'product_id': self.parse_to_int(market['id']),
         }
-        response = await self.gatewayPublicGetQuery(self.extend(request, params))
+        response = await self.gatewayPublicGetQuery(self.extend(request, paramsSubaccount))
         #
         # single product
         #
@@ -1081,12 +1192,11 @@ class nado(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchClosedOrders', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchClosedOrders', 'subaccount', 'default')
         sender = self.create_subaccount(self.walletAddress, subaccount)
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(paramsSubaccount, 'stop', 'trigger')
         if trigger is True:
-            return await self.fetch_orders(symbol, since, limit, self.extend(params, {
+            return await self.fetch_orders(symbol, since, limit, self.extend(paramsSubaccount, {
                 'status_types': [
                     'triggered', 'triggering', 'twap_executing', 'twap_completed',
                 ],
@@ -1097,14 +1207,14 @@ class nado(Exchange, ImplicitAPI):
             ],
         }
         if market is not None:
-            ordersRequest['product_ids'] = [self.parse_to_int(market['id'])]
-        ordersRequest, params = self.handle_until_option('max_time', ordersRequest, params, 0.001)
+            ordersRequest['product_ids'] = [self.parse_to_int(self.safe_string(market, 'id'))]
         if limit is not None:
             ordersRequest['limit'] = min(limit, 500)
+        ordersRequestUntil, paramsUntil = self.handle_until_option('max_time', ordersRequest, paramsSubaccount, 0.001)
         request = {
-            'orders': ordersRequest,
+            'orders': ordersRequestUntil,
         }
-        response = await self.archivePost(self.deep_extend(request, params))
+        response = await self.archivePost(self.deep_extend(request, paramsUntil))
         #
         #     {
         #         "orders": [
@@ -1190,22 +1300,21 @@ class nado(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchMyTrades', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchMyTrades', 'subaccount', 'default')
         matchesRequest = {
             'subaccounts': [
                 self.create_subaccount(self.walletAddress, subaccount),
             ],
         }
         if market is not None:
-            matchesRequest['product_ids'] = [self.parse_to_int(market['id'])]
-        matchesRequest, params = self.handle_until_option('max_time', matchesRequest, params, 0.001)
+            matchesRequest['product_ids'] = [self.parse_to_int(self.safe_string(market, 'id'))]
         if limit is not None:
             matchesRequest['limit'] = min(limit, 500)
+        matchesRequestUntil, paramsUntil = self.handle_until_option('max_time', matchesRequest, paramsSubaccount, 0.001)
         request = {
-            'matches': matchesRequest,
+            'matches': matchesRequestUntil,
         }
-        response = await self.archivePost(self.deep_extend(request, params))
+        response = await self.archivePost(self.deep_extend(request, paramsUntil))
         #
         #     {
         #         "matches": [
@@ -1258,13 +1367,12 @@ class nado(Exchange, ImplicitAPI):
         if self.walletAddress is None:
             raise ArgumentsRequired(self.id + ' fetchBalance() requires walletAddress')
         await self.load_markets()
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchBalance', 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchBalance', 'subaccount', 'default')
         request = {
             'type': 'subaccount_info',
             'subaccount': self.create_subaccount(self.walletAddress, subaccount),
         }
-        response = await self.gatewayPublicGetQuery(self.extend(request, params))
+        response = await self.gatewayPublicGetQuery(self.extend(request, paramsSubaccount))
         #
         #     {
         #         "status": "success",
@@ -1326,8 +1434,12 @@ class nado(Exchange, ImplicitAPI):
         currency = None
         if code is not None:
             currency = self.currency(code)
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, methodName, 'subaccount', 'default')
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, methodName, 'subaccount', 'default')
+        limitRequest = {
+            'raw': 100,
+        }
+        if limit is not None:
+            limitRequest['raw'] = min(limit, 500)
         eventsRequest = {
             'subaccounts': [
                 self.create_subaccount(self.walletAddress, subaccount),
@@ -1335,19 +1447,17 @@ class nado(Exchange, ImplicitAPI):
             'event_types': [
                 eventType,
             ],
-            'limit': {
-                'raw': 100 if (limit is None) else min(limit, 500),
-            },
+            'limit': limitRequest,
         }
         if currency is not None:
             eventsRequest['product_ids'] = [
                 self.parse_to_int(currency['id']),
             ]
-        eventsRequest, params = self.handle_until_option('max_time', eventsRequest, params, 0.001)
+        eventsRequestUntil, paramsUntil = self.handle_until_option('max_time', eventsRequest, paramsSubaccount, 0.001)
         request = {
-            'events': eventsRequest,
+            'events': eventsRequestUntil,
         }
-        response = await self.archivePost(self.deep_extend(request, params))
+        response = await self.archivePost(self.deep_extend(request, paramsUntil))
         #
         #     {
         #         "events": [
@@ -1388,10 +1498,9 @@ class nado(Exchange, ImplicitAPI):
             submissionIdx = self.safe_string(event, 'submission_idx')
             tx = {}
             for j in range(0, len(txs)):
-                rawTx = txs[j]
-                txSubmissionIdx = self.safe_string(rawTx, 'submission_idx')
+                txSubmissionIdx = self.safe_string(txs[j], 'submission_idx')
                 if txSubmissionIdx == submissionIdx:
-                    tx = rawTx
+                    tx = txs[j]
                     break
             transaction = self.extend({}, tx)
             transaction = self.extend(transaction, event)
@@ -1413,14 +1522,13 @@ class nado(Exchange, ImplicitAPI):
         if self.walletAddress is None:
             raise ArgumentsRequired(self.id + ' fetchPositions() requires walletAddress')
         await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchPositions', 'subaccount', 'default')
+        symbolsNormalized = self.market_symbols(symbols)
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchPositions', 'subaccount', 'default')
         request = {
             'type': 'subaccount_info',
             'subaccount': self.create_subaccount(self.walletAddress, subaccount),
         }
-        response = await self.gatewayPublicGetQuery(self.extend(request, params))
+        response = await self.gatewayPublicGetQuery(self.extend(request, paramsSubaccount))
         #
         #     {
         #         "status": "success",
@@ -1461,13 +1569,12 @@ class nado(Exchange, ImplicitAPI):
             productId = self.safe_string(position, 'product_id')
             product = {}
             for j in range(0, len(products)):
-                rawProduct = products[j]
-                rawProductId = self.safe_string(rawProduct, 'product_id')
+                rawProductId = self.safe_string(products[j], 'product_id')
                 if rawProductId == productId:
-                    product = rawProduct
+                    product = products[j]
                     break
             result.append(self.parse_position(self.extend({'product': product}, position)))
-        return self.filter_by_array_positions(result, 'symbol', symbols, False)
+        return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
@@ -1568,7 +1675,7 @@ class nado(Exchange, ImplicitAPI):
                 previousWithdraw = self.safe_bool(previous, 'can_withdraw', False)
                 currentDeposit = self.safe_bool(rawAsset, 'can_deposit', False)
                 currentWithdraw = self.safe_bool(rawAsset, 'can_withdraw', False)
-                if (previousDeposit is not True) and (previousWithdraw is not True) and ((currentDeposit is True) or (currentWithdraw is True)):
+                if (not previousDeposit) and (not previousWithdraw) and ((currentDeposit) or (currentWithdraw)):
                     assetsByCode[assetCode] = rawAsset
         markets = []
         for i in range(0, len(symbols)):
@@ -1577,7 +1684,9 @@ class nado(Exchange, ImplicitAPI):
             pair = self.safe_dict(pairsById, id, {})
             asset = self.safe_dict(assetsById, id, {})
             rawType = self.safe_string(market, 'type')
-            type = 'swap' if (rawType == 'perp') else rawType
+            type = rawType
+            if rawType == 'perp':
+                type = 'swap'
             contract = (type == 'swap')
             tickerId = self.safe_string_2(pair, 'ticker_id', 'tickerId')
             if tickerId is None:
@@ -1586,6 +1695,8 @@ class nado(Exchange, ImplicitAPI):
             rawQuoteId = self.safe_string(pair, 'quote', 'USDT0')
             base = self.safe_currency_code(self.remove_market_suffix(rawBaseId))
             quote = self.safe_currency_code(rawQuoteId)
+            if (base is None) or (quote is None):
+                continue
             baseAsset = self.safe_dict(assetsByCode, base, asset)
             quoteAsset = self.safe_dict(assetsByCode, quote)
             baseId = self.safe_string(baseAsset, 'product_id', rawBaseId)
@@ -1594,13 +1705,13 @@ class nado(Exchange, ImplicitAPI):
             settle = quote if contract else None
             symbol = base + '/' + quote
             if contract:
-                symbol += ':' + settle
+                symbol = base + '/' + quote + ':' + quote
             tradingStatus = self.safe_string(market, 'trading_status')
             active = (tradingStatus != 'not_tradable')
             priceIncrement = self.parse_x18(self.safe_string(market, 'price_increment_x18'))
             amountIncrement = self.parse_x18(self.safe_string(market, 'size_increment'))
             minCost = self.parse_x18(self.safe_string(market, 'min_size'))
-            markets.append(self.safe_market_structure({
+            marketEntry = {
                 'id': id,
                 'lowercaseId': None,
                 'symbol': symbol,
@@ -1618,11 +1729,11 @@ class nado(Exchange, ImplicitAPI):
                 'option': False,
                 'active': active,
                 'contract': contract,
-                'linear': True if contract else None,
-                'inverse': False if contract else None,
+                'linear': None,
+                'inverse': None,
                 'taker': self.parse_x18(self.safe_string(market, 'taker_fee_rate_x18')),
                 'maker': self.parse_x18(self.safe_string(market, 'maker_fee_rate_x18')),
-                'contractSize': 1 if contract else None,
+                'contractSize': None,
                 'expiry': None,
                 'expiryDatetime': None,
                 'strike': None,
@@ -1656,7 +1767,12 @@ class nado(Exchange, ImplicitAPI):
                     'v2Pair': pair,
                     'v2Asset': asset,
                 }),
-            }))
+            }
+            if contract:
+                marketEntry['linear'] = True
+                marketEntry['inverse'] = False
+                marketEntry['contractSize'] = 1
+            markets.append(self.safe_market_structure(marketEntry))
         return markets
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -1672,7 +1788,7 @@ class nado(Exchange, ImplicitAPI):
         result = {}
         assets = self.to_array(response)
         for i in range(0, len(assets)):
-            currency = assets[i]
+            currency = self.safe_value(assets, i)
             parsed = self.parse_currency(currency)
             code = self.safe_string(parsed, 'code')
             if code is None:
@@ -1685,7 +1801,7 @@ class nado(Exchange, ImplicitAPI):
             else:
                 previousDeposit = self.safe_bool(previous, 'deposit', False)
                 previousWithdraw = self.safe_bool(previous, 'withdraw', False)
-                if (previousDeposit is not True) and (previousWithdraw is not True) and ((canDeposit is True) or (canWithdraw is True)):
+                if (not previousDeposit) and (not previousWithdraw) and ((canDeposit) or (canWithdraw)):
                     result[code] = parsed
         return result
 
@@ -1700,7 +1816,7 @@ class nado(Exchange, ImplicitAPI):
         :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = await self.archiveV2PublicGetTickers(params)
         #
         #     {
@@ -1717,7 +1833,7 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         tickers = self.to_array(response)
-        return self.parse_tickers(tickers, symbols)
+        return self.parse_tickers(tickers, symbolsNormalized)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1731,14 +1847,14 @@ class nado(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        tickers = await self.fetch_tickers([symbol], params)
-        ticker = self.safe_dict(tickers, symbol)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        tickers = await self.fetch_tickers([symbolValue], params)
+        ticker = self.safe_dict(tickers, symbolValue)
         if ticker is None:
-            raise BadSymbol(self.id + ' fetchTicker() ticker not found for ' + symbol)
+            raise BadSymbol(self.id + ' fetchTicker() ticker not found for ' + symbolValue)
         return ticker
 
-    async def fetch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
 
@@ -1751,7 +1867,7 @@ class nado(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         tickerId = self.safe_string(market['info'], 'ticker_id')
         response = await self.archiveV2PublicGetContracts(params)
@@ -1800,20 +1916,22 @@ class nado(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires walletAddress')
         await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingHistory() supports swap contracts only')
-        subaccount = None
-        subaccount, params = self.handle_option_and_params(params, 'fetchFundingHistory', 'subaccount', 'default')
-        request = {
-            'interest_and_funding': {
-                'subaccount': self.create_subaccount(self.walletAddress, subaccount),
-                'product_ids': [
-                    self.parse_to_int(market['id']),
-                ],
-                'limit': 100 if (limit is None) else min(limit, 100),
-            },
+        subaccount, paramsSubaccount = self.handle_option_string_and_params(params, 'fetchFundingHistory', 'subaccount', 'default')
+        fundingRequest = {
+            'subaccount': self.create_subaccount(self.walletAddress, subaccount),
+            'product_ids': [
+                self.parse_to_int(market['id']),
+            ],
+            'limit': 100,
         }
-        response = await self.archivePost(self.deep_extend(request, params))
+        if limit is not None:
+            fundingRequest['limit'] = min(limit, 100)
+        request = {
+            'interest_and_funding': fundingRequest,
+        }
+        response = await self.archivePost(self.deep_extend(request, paramsSubaccount))
         #
         #     {
         #         "interest_payments": [],
@@ -1850,7 +1968,7 @@ class nado(Exchange, ImplicitAPI):
         :returns dict: a dictionary of `funding rate structures <https://docs.ccxt.com/?id=funding-rates-structure>`, indexed by market symbols
         """
         await self.load_markets()
-        symbols = self.market_symbols(symbols, 'swap', True)
+        symbolsNormalized = self.market_symbols(symbols, 'swap', True)
         response = await self.archiveV2PublicGetContracts(params)
         #
         #     {
@@ -1880,7 +1998,7 @@ class nado(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             ticker = tickers[i]
             rates.append(self.safe_dict(response, ticker, {}))
-        return self.parse_funding_rates(rates, symbols)
+        return self.parse_funding_rates(rates, symbolsNormalized)
 
     async def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -1895,7 +2013,7 @@ class nado(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchOpenInterest() supports swap contracts only')
         tickerId = self.safe_string(market['info'], 'ticker_id')
         response = await self.archiveV2PublicGetContracts(params)
@@ -1937,7 +2055,7 @@ class nado(Exchange, ImplicitAPI):
         :returns dict: a dictionary of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
         await self.load_markets()
-        symbols = self.market_symbols(symbols, 'swap', True)
+        symbolsNormalized = self.market_symbols(symbols, 'swap', True)
         response = await self.archiveV2PublicGetContracts(params)
         #
         #     {
@@ -1967,7 +2085,7 @@ class nado(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             ticker = tickers[i]
             interests.append(self.safe_dict(response, ticker, {}))
-        return self.parse_open_interests(interests, symbols)
+        return self.parse_open_interests(interests, symbolsNormalized)
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -2061,18 +2179,19 @@ class nado(Exchange, ImplicitAPI):
         await self.load_markets()
         market = self.market(symbol)
         until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
-        request = {
-            'candlesticks': {
-                'product_id': self.parse_to_int(market['id']),
-                'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
-            },
+        paramsOmitted = self.omit(params, 'until')
+        candlesticks = {
+            'product_id': self.parse_to_int(market['id']),
+            'granularity': self.safe_integer(self.timeframes, timeframe, self.parse_timeframe(timeframe)),
         }
         if limit is not None:
-            request['candlesticks']['limit'] = min(limit, 500)
+            candlesticks['limit'] = min(limit, 500)
         if until is not None:
-            request['candlesticks']['max_time'] = self.parse_to_int(until / 1000)
-        response = await self.archivePost(self.deep_extend(request, params))
+            candlesticks['max_time'] = self.parse_to_int(until / 1000)
+        request = {
+            'candlesticks': candlesticks,
+        }
+        response = await self.archivePost(self.deep_extend(request, paramsOmitted))
         #
         #     {
         #         "candlesticks": [
@@ -2147,7 +2266,7 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(trade, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_timestamp(trade, 'timestamp')
         rawOrder = self.safe_dict(trade, 'order')
         isArchiveMatch = rawOrder is not None
@@ -2161,10 +2280,12 @@ class nado(Exchange, ImplicitAPI):
                 side = 'sell'
             else:
                 side = 'buy'
-        price = self.safe_string(trade, 'price')
-        if price is None:
-            parsedPrice = self.parse_x18(self.safe_string(order, 'priceX18'))
-            price = None if (parsedPrice is None) else self.number_to_string(parsedPrice)
+        tradePrice = self.safe_string(trade, 'price')
+        price = tradePrice
+        if tradePrice is None:
+            orderPriceX18 = self.safe_string(order, 'priceX18')
+            if orderPriceX18 is not None:
+                price = self.number_to_string(self.parse_x18(orderPriceX18))
         takerOrMaker = None
         isTaker = self.safe_bool(trade, 'is_taker')
         if isTaker is not None:
@@ -2182,7 +2303,7 @@ class nado(Exchange, ImplicitAPI):
         if feeCost is not None:
             fee = {
                 'cost': feeCost,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             }
         parsedAmount = None
         if amountString is not None:
@@ -2202,7 +2323,7 @@ class nado(Exchange, ImplicitAPI):
             'info': trade,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'id': self.safe_string_2(trade, 'trade_id', 'submission_idx'),
             'order': self.safe_string(trade, 'digest'),
             'type': None,
@@ -2212,9 +2333,9 @@ class nado(Exchange, ImplicitAPI):
             'amount': parsedAmount,
             'cost': parsedCost,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "product_id": 1,
@@ -2237,11 +2358,11 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(contract, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         fundingTimestamp = self.safe_timestamp(contract, 'next_funding_rate_timestamp')
         return {
             'info': contract,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'markPrice': self.safe_number(contract, 'mark_price'),
             'indexPrice': self.safe_number(contract, 'index_price'),
             'interestRate': None,
@@ -2260,7 +2381,7 @@ class nado(Exchange, ImplicitAPI):
             'interval': '24h',
         }
 
-    def parse_funding_history(self, funding: dict, market: Market = None):
+    def parse_funding_history(self, funding: dict, market: Market = None) -> dict:
         #
         #     {
         #         "product_id": 2,
@@ -2273,19 +2394,19 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(funding, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_timestamp(funding, 'timestamp')
         return {
             'info': funding,
-            'symbol': market['symbol'],
-            'code': self.safe_string(market, 'settle'),
+            'symbol': marketResolved['symbol'],
+            'code': self.safe_string(marketResolved, 'settle'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'id': self.safe_string(funding, 'idx'),
             'amount': self.parse_x18(self.safe_string(funding, 'amount')),
         }
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "product_id": 1,
@@ -2308,23 +2429,23 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(interest, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         return self.safe_open_interest({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'openInterestAmount': self.safe_number(interest, 'open_interest'),
             'openInterestValue': self.safe_number(interest, 'open_interest_usd'),
             'timestamp': None,
             'datetime': None,
             'info': interest,
-        }, market)
+        }, marketResolved)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = None
         last = self.safe_string(ticker, 'last_price')
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'high': None,
@@ -2344,7 +2465,7 @@ class nado(Exchange, ImplicitAPI):
             'baseVolume': self.safe_string(ticker, 'base_volume'),
             'quoteVolume': self.safe_string(ticker, 'quote_volume'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     def parse_currency(self, rawCurrency: dict) -> Currency:
         canDeposit = self.safe_bool(rawCurrency, 'can_deposit', False)
@@ -2376,7 +2497,7 @@ class nado(Exchange, ImplicitAPI):
             'info': rawCurrency,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         #     {
         #         "subaccount": "0x8d7d64d6cf1d4f018dd101482ac71ad49e30c56064656661756c740000000000",
@@ -2397,14 +2518,14 @@ class nado(Exchange, ImplicitAPI):
         }
         balances = self.safe_list(response, 'spot_balances', [])
         for i in range(0, len(balances)):
-            rawBalance = balances[i]
+            rawBalance = self.safe_dict(balances, i)
             currencyId = self.safe_string(rawBalance, 'product_id')
             code = self.safe_currency_code(currencyId)
             if code == '0':
                 code = 'USDT0'
             elif code == currencyId:
                 market = self.safe_market(currencyId, None, None, 'spot')
-                if self.safe_bool(market, 'spot') is True:
+                if self.safe_bool(market, 'spot', False):
                     code = self.safe_string(market, 'base', code)
             balance = self.safe_dict(rawBalance, 'balance', {})
             amount = Precise.string_div(self.safe_string(balance, 'amount'), '1000000000000000000')
@@ -2495,7 +2616,7 @@ class nado(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(position, 'product_id')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         balance = self.safe_dict(position, 'balance', {})
         amountString = self.safe_string(balance, 'amount')
         product = self.safe_dict(position, 'product', {})
@@ -2523,14 +2644,14 @@ class nado(Exchange, ImplicitAPI):
         return self.safe_position({
             'info': position,
             'id': None,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': None,
             'datetime': None,
             'isolated': None,
             'hedged': False,
             'side': side,
             'contracts': contracts,
-            'contractSize': self.safe_number(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'entryPrice': entryPrice,
             'markPrice': markPrice,
             'notional': notional,
@@ -2636,19 +2757,21 @@ class nado(Exchange, ImplicitAPI):
         lastTradeTimestamp = None
         lastUpdateTimestamp = None
         status = None
+        marketResolved = None
         cancelOrderDigest = self.safe_string(order, 'digest')
         archiveFilled = self.safe_string(order, 'base_filled')
         if archiveFilled is not None:
             id = cancelOrderDigest
             marketId = self.safe_string(order, 'product_id')
-            market = self.safe_market(marketId, market)
+            marketResolved = self.safe_market(marketId, market)
             amountString = self.safe_string(order, 'amount')
             if amountString is not None:
                 side = 'sell' if Precise.string_lt(amountString, '0') else 'buy'
                 amount = self.parse_x18(Precise.string_abs(amountString))
             filled = self.parse_x18(Precise.string_abs(archiveFilled))
             costString = self.safe_string(order, 'quote_filled')
-            cost = None if (costString is None) else self.parse_x18(Precise.string_abs(costString))
+            if costString is not None:
+                cost = self.parse_x18(Precise.string_abs(costString))
             if (filled is not None) and (cost is not None):
                 average = Precise.string_div(self.number_to_string(cost), self.number_to_string(filled))
             if (amountString is not None) and (archiveFilled is not None):
@@ -2664,12 +2787,12 @@ class nado(Exchange, ImplicitAPI):
             if feeCost is not None:
                 fee = {
                     'cost': feeCost,
-                    'currency': market['quote'],
+                    'currency': self.safe_string(marketResolved, 'quote'),
                 }
         elif cancelOrderDigest is not None:
             id = cancelOrderDigest
             marketId = self.safe_string(order, 'product_id')
-            market = self.safe_market(marketId, market)
+            marketResolved = self.safe_market(marketId, market)
             amountString = self.safe_string(order, 'amount')
             if amountString is not None:
                 side = 'sell' if Precise.string_lt(amountString, '0') else 'buy'
@@ -2687,7 +2810,7 @@ class nado(Exchange, ImplicitAPI):
             placeOrder = self.safe_dict_2(order, 'place_order', 'order', {})
             rawOrder = self.safe_dict(placeOrder, 'order', {})
             marketId = self.safe_string(placeOrder, 'product_id')
-            market = self.safe_market(marketId, market)
+            marketResolved = self.safe_market(marketId, market)
             data = self.safe_dict(order, 'data', {})
             id = self.safe_string(data, 'digest')
             if id is None:
@@ -2706,8 +2829,9 @@ class nado(Exchange, ImplicitAPI):
                 else:
                     status = 'canceled'
             else:
-                status = self.safe_string(order, 'status', 'rejected')
-                if (status == 'success') or (status.find('waiting') >= 0):
+                rawStatus = self.safe_string(order, 'status', 'rejected')
+                status = rawStatus
+                if (rawStatus == 'success') or (rawStatus.find('waiting') >= 0):
                     status = 'open'
             price = self.parse_x18(self.safe_string(rawOrder, 'priceX18'))
         return self.safe_order({
@@ -2718,7 +2842,7 @@ class nado(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': lastTradeTimestamp,
             'lastUpdateTimestamp': lastUpdateTimestamp,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': 'limit',
             'timeInForce': timeInForce,
             'postOnly': postOnly,
@@ -2734,9 +2858,9 @@ class nado(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def parse_order_time_in_force(self, timeInForce: Str):
+    def parse_order_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'default': 'GTC',
             'ioc': 'IOC',
@@ -2745,12 +2869,12 @@ class nado(Exchange, ImplicitAPI):
         }
         return self.safe_string(timeInForces, timeInForce, timeInForce)
 
-    def convert_to_x18(self, value: Str):
+    def convert_to_x18(self, value: Str) -> Str:
         if value is None:
             raise ArgumentsRequired(self.id + ' convertToX18() requires a value')
         return Precise.string_div(Precise.string_mul(value, '1000000000000000000'), '1', 0)
 
-    def parse_x18(self, value: Str):
+    def parse_x18(self, value: Str) -> Num:
         if value is None:
             return None
         return self.parse_number(Precise.string_div(value, '1000000000000000000'))
@@ -2769,7 +2893,7 @@ class nado(Exchange, ImplicitAPI):
         # | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         # | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         reduceOnly = self.safe_bool(params, 'reduceOnly', False)
-        postOnly = self.is_post_only(False, None, params)
+        postOnly = self.is_post_only(False, False, params)
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         orderType = 0
         if timeInForce == 'IOC':
@@ -2783,55 +2907,52 @@ class nado(Exchange, ImplicitAPI):
         appendix = '1'  # version
         if orderType != 0:
             appendix = Precise.string_add(appendix, Precise.string_mul(self.number_to_string(orderType), '512'))
-        if reduceOnly is True:
+        if reduceOnly:
             appendix = Precise.string_add(appendix, '2048')
         buildFee = self.safe_bool(self.options, 'builderFee', True)
-        if buildFee is True:
+        if buildFee:
             builder = self.safe_string(self.options, 'builder', '4500')
             builderFeeRate = self.safe_string(self.options, 'feeRate', '10')  # 10 units = 0.01%
             appendix = Precise.string_add(appendix, Precise.string_mul(builder, '281474976710656'))  # 1<<48
             appendix = Precise.string_add(appendix, Precise.string_mul(builderFeeRate, '274877906944'))  # 1<<32
-        if isTriggerOrder is True:
+        if isTriggerOrder:
             appendix = Precise.string_add(appendix, '4096')
         return appendix
 
-    def create_subaccount(self, walletAddress: Str, subaccount: Str = 'default'):
+    def create_subaccount(self, walletAddress: Str, subaccount: Str = 'default') -> str:
         if walletAddress is None:
             raise ArgumentsRequired(self.id + ' createSubaccount() requires walletAddress')
-        if subaccount is None:
-            subaccount = 'default'
+        subaccountName = 'default' if (subaccount is None) else subaccount
         address = self.remove0x_prefix(walletAddress).lower()
         if len(address) != 40:
             raise BadRequest(self.id + ' createOrder() requires a 20-byte walletAddress')
-        encoded = self.remove0x_prefix(self.string_to_base16(subaccount))
+        encoded = self.remove0x_prefix(self.string_to_base16(subaccountName))
         if len(encoded) > 24:
             raise BadRequest(self.id + ' createOrder() subaccount must fit in 12 bytes')
         return '0x' + address + self.pad_hex(encoded, 24, False)
 
     async def query_contracts(self, params: dict = {}) -> dict:
-        cachedContracts = self.safe_dict(self.options, 'gatewayContracts')
-        if cachedContracts is not None:
-            return cachedContracts
-        request = {
-            'type': 'contracts',
-        }
-        response = await self.gatewayPublicGetQuery(self.extend(request, params))
-        data = self.safe_dict(response, 'data', {})
-        self.options['gatewayContracts'] = data
-        return data
+        gatewayContracts = self.safe_dict(self.options, 'gatewayContracts')
+        if gatewayContracts is None:
+            request = {
+                'type': 'contracts',
+            }
+            response = await self.gatewayPublicGetQuery(self.extend(request, params))
+            self.options['gatewayContracts'] = self.safe_dict(response, 'data', {})
+        return self.safe_dict(self.options, 'gatewayContracts', {})
 
-    def order_verifying_contract(self, productId: Int):
+    def order_verifying_contract(self, productId: Int) -> str:
         return '0x' + self.pad_hex(self.int_to_base16(productId), 40)
 
-    def pad_hex(self, value: str, length: Int, left: bool = True) -> str:
-        if length is None:
-            raise ArgumentsRequired(self.id + ' padHex() requires length')
+    def pad_hex(self, value: str, length: int, left: bool = True) -> str:
         zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
-        padded = (zeros + value) if left else (value + zeros)
         if left:
-            start = len(padded) - length
-            return padded[start:len(padded)]
-        return padded[0:length]
+            paddedLeft = zeros + value
+            start = len(paddedLeft) - length
+            return paddedLeft[start:]
+        paddedRight = value + zeros
+        end = self.parse_to_int(length)
+        return paddedRight[0:end]
 
     def sign_order(self, order: dict, productId: Int, chainId: Str) -> str:
         domain = {
@@ -2851,8 +2972,7 @@ class nado(Exchange, ImplicitAPI):
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, order)
-        hash = '0x' + self.hash(encoded, 'keccak', 'hex')
-        return self.sign_hash(hash, self.privateKey)
+        return self.sign_hash(self.hash(encoded, 'keccak', 'hex'), self.privateKey)
 
     def sign_cancellation(self, cancellation: dict, chainId: Str, endpointAddress: Str) -> str:
         domain = {
@@ -2870,8 +2990,7 @@ class nado(Exchange, ImplicitAPI):
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, cancellation)
-        hash = '0x' + self.hash(encoded, 'keccak', 'hex')
-        return self.sign_hash(hash, self.privateKey)
+        return self.sign_hash(self.hash(encoded, 'keccak', 'hex'), self.privateKey)
 
     def sign_cancellation_products(self, cancellation: dict, chainId: Str, endpointAddress: Str) -> str:
         domain = {
@@ -2888,8 +3007,7 @@ class nado(Exchange, ImplicitAPI):
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, cancellation)
-        hash = '0x' + self.hash(encoded, 'keccak', 'hex')
-        return self.sign_hash(hash, self.privateKey)
+        return self.sign_hash(self.hash(encoded, 'keccak', 'hex'), self.privateKey)
 
     def sign_fetch_trigger_orders(self, tx: dict, chainId: Str, endpointAddress: Str) -> str:
         domain = {
@@ -2905,45 +3023,86 @@ class nado(Exchange, ImplicitAPI):
             ],
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, tx)
-        hash = '0x' + self.hash(encoded, 'keccak', 'hex')
-        return self.sign_hash(hash, self.privateKey)
+        return self.sign_hash(self.hash(encoded, 'keccak', 'hex'), self.privateKey)
 
-    def sign_hash(self, hash: str, privateKey: Str):
+    def sign_hash(self, hash: str, privateKey: Str) -> str:
         if privateKey is None:
             raise ArgumentsRequired(self.id + ' signHash() requires privateKey')
-        signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
-        r = signature['r']
-        s = signature['s']
+        signature = self.ecdsa(hash, privateKey[-64:], 'secp256k1', None)
+        r = self.safe_string(signature, 'r', '')
+        s = self.safe_string(signature, 's', '')
         v = self.int_to_base16(self.sum(27, signature['v'])).lower()
         return '0x' + self.pad_hex(r, 64) + self.pad_hex(s, 64) + v
 
-    def remove_market_suffix(self, marketId: Str):
+    def remove_market_suffix(self, marketId: Str) -> Str:
         if marketId is None:
             return None
         if marketId.endswith('-PERP'):
             return marketId[0:-5]
         return marketId
 
-    def sign(self, path: object, api: object = [], method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}):
+        # the gateway weighs a query by its 'type' param, the archive by the query key of the
+        # body, and every archive weight grows with the number of rows requested
+        if 'byType' in config:
+            byType = config['byType']
+            queryType = self.safe_string(params, 'type')
+            if queryType is not None:
+                typeCost = self.safe_integer(byType, queryType)
+                if typeCost is not None:
+                    return typeCost
+        byQuery = self.safe_dict(config, 'byQuery')
+        if byQuery is not None:
+            queryNames = list(byQuery.keys())
+            for i in range(0, len(queryNames)):
+                queryName = queryNames[i]
+                if queryName in params:
+                    weights = self.safe_list(byQuery, queryName, [])
+                    baseWeight = self.safe_integer(weights, 0, 2)
+                    rowsPerWeight = self.safe_integer(weights, 1)
+                    if (rowsPerWeight is None) or (rowsPerWeight <= 0):
+                        return baseWeight
+                    query = self.safe_dict(params, queryName, {})
+                    rows = self.safe_integer(query, 'limit', 100)  # the archive default page
+                    nestedLimit = self.safe_dict(query, 'limit')  # the events query sends { 'raw': 100 }
+                    if nestedLimit is not None:
+                        rows = self.safe_integer(nestedLimit, 'raw', 100)
+                    return self.sum(baseWeight, self.parse_to_int(rows / rowsPerWeight))
+        byRows = self.safe_list(config, 'byRows')
+        if byRows is not None:
+            # distinct local names: the C# emitter rejects a name already used in a sibling block
+            rowsBaseWeight = self.safe_integer(byRows, 0, 2)
+            rowsDivisor = self.safe_integer(byRows, 1, 50)
+            if rowsDivisor <= 0:
+                return rowsBaseWeight
+            rowCount = self.safe_integer(params, 'limit', 100)  # the v2 default page
+            return self.sum(rowsBaseWeight, self.parse_to_int(rowCount / rowsDivisor))
+        return self.safe_value(config, 'cost', 1)
+
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
+        requestBody = None
         endpoint = api[0]
-        if isinstance(api, str):
-            endpoint = api
-        url = self.urls['api'][endpoint]
+        baseApiUrl = self.safe_string(self.urls['api'], endpoint)
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        pathSuffix = ''
         if path != '':
-            url += '/' + self.implode_params(path, params)
+            pathSuffix = '/' + self.implode_params(path, params)
+        url = baseApiUrl + pathSuffix
         query = self.omit(params, self.extract_params(path))
-        headers = {}
+        headersValue = {}
         if (endpoint == 'gateway') or (endpoint == 'archive'):
-            headers['Accept-Encoding'] = 'gzip, br, deflate'
+            headersValue['Accept-Encoding'] = 'gzip, br, deflate'
         if method == 'GET':
             if len(query) > 0:
-                url += '?' + self.urlencode(query)
+                url = baseApiUrl + pathSuffix + '?' + self.urlencode(query)
         else:
-            headers['Content-Type'] = 'application/json'
-            body = self.json(query)
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            headersValue['Content-Type'] = 'application/json'
+            requestBody = self.json(query)
+        bodyResult = requestBody
+        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersValue}
 
-    def handle_errors(self, httpCode: Int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         #

@@ -1,5 +1,4 @@
 package tests.exchange;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.BaseExchange;
@@ -35,8 +34,8 @@ public class TestMain extends BaseTest
     public boolean sandbox = false;
     public List<Object> onlySpecificTests = new ArrayList<Object>(Arrays.asList());
     public Object skippedSettingsForExchange = new HashMap<String, Object>() {{}};
-    public Object skippedMethods = new HashMap<String, Object>() {{}};
-    public Object checkedPublicTests = new HashMap<String, Object>() {{}};
+    public Map<String, Object> skippedMethods = new HashMap<String, Object>() {{}};
+    public Map<String, Object> checkedPublicTests = new HashMap<String, Object>() {{}};
     public Map<String, Object> testFiles = new HashMap<String, Object>() {{}};
     public Object publicTests = new HashMap<String, Object>() {{}};
     public String ext = "";
@@ -45,9 +44,9 @@ public class TestMain extends BaseTest
 
     public void parseCliArgsAndProps()
     {
-        this.responseTests = Helpers.isTrue(getCliArgValue("--responseTests")) || Helpers.isTrue(getCliArgValue("--response"));
+        this.responseTests = getCliArgValue("--responseTests") || getCliArgValue("--response");
         this.idTests = getCliArgValue("--idTests");
-        this.requestTests = Helpers.isTrue(getCliArgValue("--requestTests")) || Helpers.isTrue(getCliArgValue("--request"));
+        this.requestTests = getCliArgValue("--requestTests") || getCliArgValue("--request");
         this.info = getCliArgValue("--info");
         this.verbose = getCliArgValue("--verbose");
         this.debug = getCliArgValue("--debug");
@@ -63,7 +62,7 @@ public class TestMain extends BaseTest
         this.ext = getExt();
     }
 
-    public CompletableFuture<Object> init(Object exchangeId, Object symbolArgv, Object methodArgv)
+    public CompletableFuture<Boolean> init(Object exchangeId, Object symbolArgv, String methodArgv)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -81,34 +80,34 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> initInner(Object exchangeId, Object symbolArgv, Object methodArgv)
+    public CompletableFuture<Boolean> initInner(Object exchangeId, Object symbolArgv, String methodArgv)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
             this.parseCliArgsAndProps();
-            if (Helpers.isTrue(this.requestTests) && Helpers.isTrue(this.responseTests))
+            if (this.requestTests && this.responseTests)
             {
                 (this.runStaticRequestTests(exchangeId, symbolArgv)).join();
                 (this.runStaticResponseTests(exchangeId, symbolArgv)).join();
                 return true;
             }
-            if (Helpers.isTrue(this.responseTests))
+            if (this.responseTests)
             {
                 (this.runStaticResponseTests(exchangeId, symbolArgv)).join();
                 return true;
             }
-            if (Helpers.isTrue(this.staticWsTests))
+            if (this.staticWsTests)
             {
                 (this.runStaticWsTests(exchangeId, symbolArgv)).join();
                 return true;
             }
-            if (Helpers.isTrue(this.requestTests))
+            if (this.requestTests)
             {
                 (this.runStaticRequestTests(exchangeId, symbolArgv)).join(); // symbol here is the testname
                 return true;
             }
-            if (Helpers.isTrue(this.idTests))
+            if (this.idTests)
             {
                 (this.runBrokerIdTests()).join();
                 return true;
@@ -127,16 +126,16 @@ public class TestMain extends BaseTest
                 put( "enableRateLimit", true );
                 put( "timeout", 30000 );
             }};
-            BaseExchange exchange = initExchange(exchangeId, exchangeArgs, this.wsTests);
+            BaseExchange exchange = initExchange((String) (exchangeId), exchangeArgs, this.wsTests);
             setExchangeProp(exchange, "fetchHistoryCacheSize", 5);
-            if (Helpers.isTrue(exchange.alias))
+            if (exchange.alias)
             {
                 dump(this.addPadding("[INFO] skipping alias", 25));
                 exitScript(0);
             }
             (this.importFiles(exchange)).join();
             // ensure test files are found & filled
-            Assert(((List<?>)Helpers.objectKeys(this.testFiles)).size() > 0, "Test files were not loaded");
+            Assert((this.testFiles == null ? 0 : this.testFiles.size()) > 0, "Test files were not loaded");
             this.expandSettings(exchange);
             this.checkIfSpecificTestIsChosen(methodArgv);
             (this.startTest(exchange, symbolArgv)).join();
@@ -146,21 +145,21 @@ public class TestMain extends BaseTest
 
     }
 
-    public void checkIfSpecificTestIsChosen(Object methodArgv)
+    public void checkIfSpecificTestIsChosen(String methodArgv)
     {
         if (!java.util.Objects.equals(methodArgv, null))
         {
-            List<Object> testFileNames = Helpers.objectKeys(this.testFiles);
-            List<Object> possibleMethodNames = (List<Object>) Helpers.split(methodArgv, ","); // i.e. `test.ts binance fetchBalance,fetchDeposits`
+            List<String> testFileNames = (this.testFiles == null ? new ArrayList<String>() : new ArrayList<String>(this.testFiles.keySet()));
+            List<String> possibleMethodNames = new ArrayList<String>(Arrays.asList(methodArgv.split(java.util.regex.Pattern.quote(",")))); // i.e. `test.ts binance fetchBalance,fetchDeposits`
             if ((possibleMethodNames == null ? 0 : possibleMethodNames.size()) >= 1)
             {
-                for (var i = 0; i < ((List<?>)testFileNames).size(); i++)
+                for (var i = 0; i < testFileNames.size(); i++)
                 {
-                    Object testFileName = (testFileNames == null || i < 0 || i >= testFileNames.size() ? null : testFileNames.get(i));
+                    String testFileName = (testFileNames == null || i < 0 || i >= testFileNames.size() ? null : testFileNames.get(i));
                     for (var j = 0; j < (possibleMethodNames == null ? 0 : possibleMethodNames.size()); j++)
                     {
-                        Object methodName = Helpers.GetValue(possibleMethodNames, j);
-                        methodName = Helpers.replace(((String)methodName), "()", "");
+                        String methodName = possibleMethodNames.get(j);
+                        methodName = methodName.replaceFirst(java.util.regex.Pattern.quote("()"), "");
                         if (java.util.Objects.equals(testFileName, methodName))
                         {
                             ((List<Object>)this.onlySpecificTests).add(testFileName);
@@ -171,15 +170,15 @@ public class TestMain extends BaseTest
         }
     }
 
-    public CompletableFuture<Object> importFiles(BaseExchange exchange)
+    public CompletableFuture<Boolean> importFiles(BaseExchange exchange)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            List<Object> properties = Helpers.objectKeys(exchange.has);
-            ((List<Object>)properties).add("loadMarkets");
-            ((List<Object>)properties).add("afterConstruct");
-            if (Helpers.isTrue(isSync()))
+            List<Object> properties = (exchange.has == null ? new ArrayList<Object>() : new ArrayList<Object>(exchange.has.keySet()));
+            properties.add("loadMarkets");
+            properties.add("afterConstruct");
+            if (isSync())
             {
                 this.testFiles = getTestFilesSync(properties, this.wsTests);
             } else
@@ -194,18 +193,18 @@ public class TestMain extends BaseTest
     public void loadCredentialsFromEnv(BaseExchange exchange)
     {
         Object exchangeId = exchange.id;
-        Object reqCreds = getExchangeProp(exchange, ("re" + "quiredCredentials")); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
-        List<Object> objkeys = Helpers.objectKeys(reqCreds);
-        for (var i = 0; i < ((List<?>)objkeys).size(); i++)
+        Map<String, Object> reqCreds = exchange.extend(getExchangeProp(exchange, ("re" + "quiredCredentials")), new HashMap<String, Object>() {{}}); // dont glue the r-e-q-u-i-r-e phrase, because leads to messed up transpilation
+        List<String> objkeys = (reqCreds == null ? new ArrayList<String>() : new ArrayList<String>(reqCreds.keySet()));
+        for (var i = 0; i < objkeys.size(); i++)
         {
-            Object credential = (objkeys == null || i < 0 || i >= objkeys.size() ? null : objkeys.get(i));
-            Object isRequired = Helpers.GetValue(reqCreds, credential);
-            if ((java.util.Objects.equals(isRequired, true)) && (java.util.Objects.equals(getExchangeProp(exchange, credential), null)))
+            String credential = (objkeys == null || i < 0 || i >= objkeys.size() ? null : objkeys.get(i));
+            boolean isRequired = Boolean.TRUE.equals((reqCreds == null || credential == null ? null : reqCreds.get(credential)));
+            if ((isRequired) && (java.util.Objects.equals(getExchangeProp(exchange, credential), null)))
             {
-                Object fullKey = Helpers.add(Helpers.add(exchangeId, "_"), credential);
-                Object credentialEnvName = ((String)fullKey).toUpperCase(); // example: KRAKEN_APIKEY
-                Object envVars = getEnvVars();
-                Object credentialValue = (((Helpers.inOp(envVars, credentialEnvName)))) ? Helpers.GetValue(envVars, credentialEnvName) : null;
+                String fullKey = ((exchangeId + "_") + credential);
+                String credentialEnvName = fullKey.toUpperCase(); // example: KRAKEN_APIKEY
+                Map<String, String> envVars = System.getenv();
+                String credentialValue = exchange.safeString2(envVars, ("CCXT_" + credentialEnvName), credentialEnvName);
                 if (!java.util.Objects.equals(credentialValue, null) && !java.util.Objects.equals(credentialValue, ""))
                 {
                     setExchangeProp(exchange, credential, credentialValue);
@@ -217,52 +216,52 @@ public class TestMain extends BaseTest
     public void expandSettings(BaseExchange exchange)
     {
         Object exchangeId = exchange.id;
-        Object keysGlobal = Helpers.add(getRootDir(), "keys.json");
-        Object keysLocal = Helpers.add(getRootDir(), "keys.local.json");
-        Object keysGlobalExists = ioFileExists(keysGlobal);
-        Object keysLocalExists = ioFileExists(keysLocal);
+        String keysGlobal = (getRootDir() + "keys.json");
+        String keysLocal = (getRootDir() + "keys.local.json");
+        boolean keysGlobalExists = ioFileExists(keysGlobal);
+        boolean keysLocalExists = ioFileExists(keysLocal);
         Object globalSettings = new HashMap<String, Object>() {{}};
-        if (Helpers.isTrue(keysGlobalExists))
+        if (keysGlobalExists)
         {
             globalSettings = ioFileRead(keysGlobal);
         }
         Object localSettings = new HashMap<String, Object>() {{}};
-        if (Helpers.isTrue(keysLocalExists))
+        if (keysLocalExists)
         {
             localSettings = ioFileRead(keysLocal);
         }
-        Object allSettings = exchange.deepExtend(globalSettings, localSettings);
-        Object exchangeSettings = exchange.safeValue(allSettings, exchangeId, new HashMap<String, Object>() {{}});
+        Map<String, Object> allSettings = exchange.deepExtend(globalSettings, localSettings);
+        Map<String, Object> exchangeSettings = exchange.safeDict(allSettings, exchangeId, new HashMap<String, Object>() {{}});
         if (!java.util.Objects.equals(exchangeSettings, null))
         {
-            List<Object> settingKeys = Helpers.objectKeys(exchangeSettings);
-            for (var i = 0; i < ((List<?>)settingKeys).size(); i++)
+            List<String> settingKeys = (exchangeSettings == null ? new ArrayList<String>() : new ArrayList<String>(exchangeSettings.keySet()));
+            for (var i = 0; i < settingKeys.size(); i++)
             {
-                Object key = (settingKeys == null || i < 0 || i >= settingKeys.size() ? null : settingKeys.get(i));
-                Object settingValue = Helpers.GetValue(exchangeSettings, key);
-                Boolean settingIsEmpty = (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, "")) || (java.util.Objects.equals(settingValue, false)) || (Helpers.isEqual(settingValue, 0));
+                String key = (settingKeys == null || i < 0 || i >= settingKeys.size() ? null : settingKeys.get(i));
+                Object settingValue = (exchangeSettings == null || key == null ? null : exchangeSettings.get(key));
+                Boolean settingIsEmpty = (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, null)) || (java.util.Objects.equals(settingValue, "")) || (java.util.Objects.equals(settingValue, false)) || (java.util.Objects.equals(settingValue, 0));
                 if (!Boolean.TRUE.equals(settingIsEmpty))
                 {
                     Object finalValue = null;
-                    if (Helpers.isTrue(exchange.isDictionary(Helpers.GetValue(exchangeSettings, key))))
+                    if (exchange.isDictionary((exchangeSettings == null || key == null ? null : exchangeSettings.get(key))))
                     {
                         Object existing = getExchangeProp(exchange, key, new HashMap<String, Object>() {{}});
-                        finalValue = exchange.deepExtend(existing, Helpers.GetValue(exchangeSettings, key));
+                        finalValue = exchange.deepExtend(existing, (exchangeSettings == null || key == null ? null : exchangeSettings.get(key)));
                     } else
                     {
-                        finalValue = Helpers.GetValue(exchangeSettings, key);
+                        finalValue = (exchangeSettings == null || key == null ? null : exchangeSettings.get(key));
                     }
                     setExchangeProp(exchange, key, finalValue);
                 }
             }
         }
         // credentials
-        if (Helpers.isTrue(this.loadKeys))
+        if (this.loadKeys)
         {
             this.loadCredentialsFromEnv(exchange);
         }
         // skipped tests
-        Object skippedFile = Helpers.add(getRootDir(), "skip-tests.json");
+        String skippedFile = (getRootDir() + "skip-tests.json");
         Object skippedSettings = ioFileRead(skippedFile);
         this.skippedSettingsForExchange = exchange.safeValue(skippedSettings, exchangeId, new HashMap<String, Object>() {{}});
         Object skippedSettingsForExchange = this.skippedSettingsForExchange;
@@ -272,45 +271,45 @@ public class TestMain extends BaseTest
         {
             exchange.timeout = exchange.parseToInt(timeout);
         }
-        if (Helpers.isTrue(getCliArgValue("--useProxy")))
+        if (getCliArgValue("--useProxy"))
         {
             exchange.httpProxy = exchange.safeString(skippedSettingsForExchange, "httpProxy");
             exchange.httpsProxy = exchange.safeString(skippedSettingsForExchange, "httpsProxy");
             exchange.wsProxy = exchange.safeString(skippedSettingsForExchange, "wsProxy");
             exchange.wssProxy = exchange.safeString(skippedSettingsForExchange, "wssProxy");
         }
-        this.skippedMethods = exchange.safeValue(skippedSettingsForExchange, "skipMethods", new HashMap<String, Object>() {{}});
+        this.skippedMethods = exchange.safeDict(skippedSettingsForExchange, "skipMethods", new HashMap<String, Object>() {{}});
         this.checkedPublicTests = new HashMap<String, Object>() {{}};
     }
 
-    public Object addPadding(Object message, Object size)
+    public Object addPadding(String message, int size)
     {
         // has to be transpilable
-        Object res = "";
-        Object messageLength = ((String)message).length(); // avoid php transpilation issue
-        Object missingSpace = Helpers.subtract(Helpers.subtract(size, messageLength), 0); // - 0 is added just to trick transpile to treat the .length as a string for php
-        if (Helpers.isGreaterThan(missingSpace, 0))
+        String res = "";
+        Integer messageLength = message.length(); // avoid php transpilation issue
+        Long missingSpace = ((((long) size) - messageLength) - 0L); // - 0 is added just to trick transpile to treat the .length as a string for php
+        if ((missingSpace != null && missingSpace > 0))
         {
-            for (var i = 0; Helpers.isLessThan(i, missingSpace); i++)
+            for (var i = 0; (missingSpace != null && i < missingSpace); i++)
             {
                 res = (res + " ");
             }
         }
-        return Helpers.add(message, res);
+        return (message + res);
     }
 
-    public CompletableFuture<Object> testMethod(Object methodName2, BaseExchange exchange, Object args, Object isPublic)
+    public CompletableFuture<Boolean> testMethod(String methodName, BaseExchange exchange, Object args, boolean isPublic)
     {
-        final Object methodName3 = methodName2;
+
         return BaseExchange.supplyAsync(() -> {
-            Object methodName = methodName3;
+
             // todo: temporary skip for c#
-            if (((String)methodName).indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "cs"))
+            if (methodName.indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "cs"))
             {
-                Helpers.addElementToObject(exchange.options, "checksum", false);
+                exchange.options.put("checksum", false);
             }
             // todo: temporary skip for php
-            if (((String)methodName).indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "php"))
+            if (methodName.indexOf("OrderBook") >= 0 && java.util.Objects.equals(this.ext, "php"))
             {
                 return true;
             }
@@ -321,13 +320,13 @@ public class TestMain extends BaseTest
             Boolean isConstructorTest = (java.util.Objects.equals(methodName, "afterConstruct"));
             Boolean isFeatureTest = (java.util.Objects.equals(methodName, "features"));
             // if this is a private test, and the implementation was already tested in public, then no need to re-test it in private test (exception is fetchCurrencies, because our approach in base exchange)
-            if (!Helpers.isTrue(isPublic) && (Helpers.inOp(this.checkedPublicTests, methodName)) && !Boolean.TRUE.equals(isFetchCurrencies))
+            if (!isPublic && ((this.checkedPublicTests != null && this.checkedPublicTests.containsKey(methodName))) && !Boolean.TRUE.equals(isFetchCurrencies))
             {
                 return true;
             }
             String skipMessage = null;
-            Boolean supportedByExchange = (Helpers.inOp(exchange.has, methodName)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, methodName), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, methodName), false));
-            if (!Boolean.TRUE.equals(isLoadMarkets) && ((((List<?>)this.onlySpecificTests).size() > 0) && (!java.util.Objects.equals(exchange.inArray(methodName, this.onlySpecificTests), true))))
+            Boolean supportedByExchange = ((exchange.has != null && exchange.has.containsKey(methodName))) && (!java.util.Objects.equals((exchange.has == null || methodName == null ? null : exchange.has.get(methodName)), null)) && (!java.util.Objects.equals((exchange.has == null || methodName == null ? null : exchange.has.get(methodName)), false));
+            if (!Boolean.TRUE.equals(isLoadMarkets) && ((((List<?>)this.onlySpecificTests).size() > 0) && !exchange.inArray(methodName, this.onlySpecificTests)))
             {
                 skipMessage = "[INFO] IGNORED_TEST";
             } else if (!Boolean.TRUE.equals(isLoadMarkets) && !Boolean.TRUE.equals(supportedByExchange) && !Boolean.TRUE.equals(isProxyTest) && !Boolean.TRUE.equals(isFeatureTest) && !Boolean.TRUE.equals(isConstructorTest))
@@ -336,7 +335,7 @@ public class TestMain extends BaseTest
             } else if ((skippedPropertiesForMethod instanceof String))
             {
                 skipMessage = "[INFO] SKIPPED_TEST";
-            } else if (!(Helpers.inOp(this.testFiles, methodName)))
+            } else if (!((this.testFiles != null && this.testFiles.containsKey(methodName))))
             {
                 skipMessage = "[INFO] UNIMPLEMENTED_TEST";
             }
@@ -348,20 +347,20 @@ public class TestMain extends BaseTest
             if (Boolean.TRUE.equals(isLoadMarkets))
             {
                 dump(this.addPadding("[INFO] TESTING", 25), name, methodName);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{true})).join();
+                (exchange.loadMarkets(true, new HashMap<String, Object>() {{}})).join();
                 dump(this.addPadding("[INFO] TESTING DONE", 25), name, methodName);
             }
             if (!java.util.Objects.equals(skipMessage, null) && !java.util.Objects.equals(skipMessage, ""))
             {
-                if (Helpers.isTrue(this.info))
+                if (this.info)
                 {
                     dump(this.addPadding(skipMessage, 25), name, methodName);
                 }
                 return true;
             }
-            String argsStringified = (Helpers.add("(", exchange.json(args)) + ")"); // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
+            String argsStringified = (("(" + exchange.json(args)) + ")"); // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
             dump(this.addPadding("[INFO] TESTING", 25), name, methodName, argsStringified);
-            if (Helpers.isTrue(isSync()))
+            if (isSync())
             {
                 callMethodSync(this.testFiles, methodName, exchange, skippedPropertiesForMethod, args);
             } else
@@ -370,32 +369,32 @@ public class TestMain extends BaseTest
             }
             dump(this.addPadding("[INFO] TESTING DONE", 25), name, methodName);
             // add to the list of successed tests
-            if (Helpers.isTrue(isPublic))
+            if (isPublic)
             {
-                Helpers.addElementToObject(this.checkedPublicTests, methodName, true);
+                this.checkedPublicTests.put(methodName, true);
             }
             return true;
         });
 
     }
 
-    public Object getSkips(BaseExchange exchange, Object methodName)
+    public Object getSkips(BaseExchange exchange, String methodName)
     {
-        Object finalSkips = new HashMap<String, Object>() {{}};
+        Map<String, Object> finalSkips = new HashMap<String, Object>() {{}};
         // check the exact method (i.e. `fetchTrades`) and language-specific (i.e. `fetchTrades.php`)
-        List<Object> methodNames = new ArrayList<Object>(Arrays.asList(methodName, ((methodName + ".") + this.ext)));
-        for (var i = 0; i < ((List<?>)methodNames).size(); i++)
+        List<String> methodNames = new ArrayList<String>(Arrays.asList(methodName, ((methodName + ".") + this.ext)));
+        for (var i = 0; i < methodNames.size(); i++)
         {
-            Object mName = (methodNames == null || i < 0 || i >= methodNames.size() ? null : methodNames.get(i));
-            if (Helpers.inOp(this.skippedMethods, mName))
+            String mName = (methodNames == null || i < 0 || i >= methodNames.size() ? null : methodNames.get(i));
+            if ((this.skippedMethods != null && this.skippedMethods.containsKey(mName)))
             {
                 // if whole method is skipped, by assigning a string to it, i.e. "fetchOrders":"blabla"
-                if ((Helpers.GetValue(this.skippedMethods, mName) instanceof String))
+                if (((this.skippedMethods == null || mName == null ? null : this.skippedMethods.get(mName)) instanceof String))
                 {
-                    return Helpers.GetValue(this.skippedMethods, mName);
+                    return (this.skippedMethods == null || mName == null ? null : this.skippedMethods.get(mName));
                 } else
                 {
-                    finalSkips = exchange.deepExtend(finalSkips, Helpers.GetValue(this.skippedMethods, mName));
+                    finalSkips = exchange.deepExtend(finalSkips, (this.skippedMethods == null || mName == null ? null : this.skippedMethods.get(mName)));
                 }
             }
         }
@@ -409,80 +408,78 @@ public class TestMain extends BaseTest
             put( "depositWithdraw", new ArrayList<Object>(Arrays.asList("fetchDepositsWithdrawals", "fetchDeposits", "fetchWithdrawals")) );
             put( "depositWithdrawFee", new ArrayList<Object>(Arrays.asList("fetchDepositWithdrawFee", "fetchDepositWithdrawFees")) );
         }};
-        List<Object> objectNames = new ArrayList<Object>(objectSkips.keySet());
-        for (var i = 0; i < ((List<?>)objectNames).size(); i++)
+        List<String> objectNames = new ArrayList<String>(objectSkips.keySet());
+        for (var i = 0; i < objectNames.size(); i++)
         {
-            Object objectName = (objectNames == null || i < 0 || i >= objectNames.size() ? null : objectNames.get(i));
+            String objectName = (objectNames == null || i < 0 || i >= objectNames.size() ? null : objectNames.get(i));
             Object objectMethods = (objectSkips == null || objectName == null ? null : objectSkips.get(objectName));
-            if (Helpers.isTrue(exchange.inArray(methodName, objectMethods)))
+            if (exchange.inArray(methodName, objectMethods))
             {
                 // if whole object is skipped, by assigning a string to it, i.e. "orderBook":"blabla"
-                if ((Helpers.inOp(this.skippedMethods, objectName)) && ((Helpers.GetValue(this.skippedMethods, objectName) instanceof String)))
+                if (((this.skippedMethods != null && this.skippedMethods.containsKey(objectName))) && (((this.skippedMethods == null || objectName == null ? null : this.skippedMethods.get(objectName)) instanceof String)))
                 {
-                    return Helpers.GetValue(this.skippedMethods, objectName);
+                    return (this.skippedMethods == null || objectName == null ? null : this.skippedMethods.get(objectName));
                 }
-                Object extraSkips = exchange.safeDict(this.skippedMethods, objectName, new HashMap<String, Object>() {{}});
+                Map<String, Object> extraSkips = exchange.safeDict(this.skippedMethods, objectName, new HashMap<String, Object>() {{}});
                 finalSkips = exchange.deepExtend(finalSkips, extraSkips);
             }
         }
         // extend related skips
         // - if 'timestamp' is skipped, we should do so for 'datetime' too
         // - if 'bid' is skipped, skip 'ask' too
-        if ((Helpers.inOp(finalSkips, "timestamp")) && !(Helpers.inOp(finalSkips, "datetime")))
+        if (((finalSkips != null && finalSkips.containsKey("timestamp"))) && !((finalSkips != null && finalSkips.containsKey("datetime"))))
         {
-            Helpers.addElementToObject(finalSkips, "datetime", Helpers.GetValue(finalSkips, "timestamp"));
+            finalSkips.put("datetime", finalSkips.get("timestamp"));
         }
-        if ((Helpers.inOp(finalSkips, "bid")) && !(Helpers.inOp(finalSkips, "ask")))
+        if (((finalSkips != null && finalSkips.containsKey("bid"))) && !((finalSkips != null && finalSkips.containsKey("ask"))))
         {
-            Helpers.addElementToObject(finalSkips, "ask", Helpers.GetValue(finalSkips, "bid"));
+            finalSkips.put("ask", finalSkips.get("bid"));
         }
-        if ((Helpers.inOp(finalSkips, "baseVolume")) && !(Helpers.inOp(finalSkips, "quoteVolume")))
+        if (((finalSkips != null && finalSkips.containsKey("baseVolume"))) && !((finalSkips != null && finalSkips.containsKey("quoteVolume"))))
         {
-            Helpers.addElementToObject(finalSkips, "quoteVolume", Helpers.GetValue(finalSkips, "baseVolume"));
+            finalSkips.put("quoteVolume", finalSkips.get("baseVolume"));
         }
         return finalSkips;
     }
 
-    public CompletableFuture<Object> testSafe(Object methodName2, BaseExchange exchange, Object... optionalArgs)
+    public CompletableFuture<Boolean> testSafe(Object methodName, BaseExchange exchange, Object args, boolean isPublic)
     {
-        final Object methodName3 = methodName2;
+
         return BaseExchange.supplyAsync(() -> {
-            Object methodName = methodName3;
+
             // `testSafe` method does not throw an exception, instead mutes it. The reason we
             // mute the thrown exceptions here is because we don't want to stop the whole
             // tests queue if any single test-method fails. Instead, they are echoed with
             // formatted message "[TEST_FAILURE] ..." and that output is then regex-matched by
             // run-tests.js, so the exceptions are still printed out to console from there.
-            Object args = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new ArrayList<Object>(Arrays.asList());
-            Object isPublic = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : false;
             Integer maxRetries = 3;
             Object argsStringified = exchange.json(args); // args.join() breaks when we provide a list of symbols or multidimensional array; "args.toString()" breaks bcz of "array to string conversion"
-            for (var i = 0; Helpers.isLessThan(i, maxRetries); i++)
+            for (var i = 0; (maxRetries != null && i < maxRetries); i++)
             {
                 try
                 {
-                    (this.testMethod(methodName, exchange, args, isPublic)).join();
+                    (this.testMethod((String) (methodName), exchange, args, isPublic)).join();
                     return true;
                 } catch(Exception ex)
                 {
                     // close the TESTING marker (pairs with the dump in `testMethod`), so on a
                     // RUNTEST_TIMED_OUT run-tests.js doesn't misreport a failed method as hung
                     dump(this.addPadding("[INFO] TESTING FAILED", 25), exchange.id, methodName);
-                    Object e = getRootException(ex);
+                    Throwable e = io.github.ccxt.BaseExchange.unwrap(ex);
                     Boolean isLoadMarkets = (java.util.Objects.equals(methodName, "loadMarkets"));
-                    Boolean isAuthError = (Helpers.isInstance(e, AuthenticationError.class));
-                    Boolean isNotSupported = (Helpers.isInstance(e, NotSupported.class));
-                    Boolean isOperationFailed = (Helpers.isInstance(e, OperationFailed.class)); // includes "DDoSProtection", "RateLimitExceeded", "RequestTimeout", "ExchangeNotAvailable", "OperationFailed", "InvalidNonce", ...
-                    Object lastUrlMsg = ((Helpers.isTrue(this.wsTests))) ? "" : ((" (Last url: " + this.getLastRequestUrl(exchange)) + " )");
+                    Boolean isAuthError = ((e instanceof AuthenticationError));
+                    Boolean isNotSupported = ((e instanceof NotSupported));
+                    Boolean isOperationFailed = ((e instanceof OperationFailed)); // includes "DDoSProtection", "RateLimitExceeded", "RequestTimeout", "ExchangeNotAvailable", "OperationFailed", "InvalidNonce", ...
+                    String lastUrlMsg = ((this.wsTests)) ? "" : ((" (Last url: " + this.getLastRequestUrl(exchange)) + " )");
                     if (Boolean.TRUE.equals(isOperationFailed))
                     {
                         // if last retry was gone with same `tempFailure` error, then let's eventually return false
-                        if ((i == (((long) maxRetries) - 1L)))
+                        if ((i == (maxRetries - 1L)))
                         {
-                            Boolean isOnMaintenance = (Helpers.isInstance(e, OnMaintenance.class));
-                            Boolean isExchangeNotAvailable = (Helpers.isInstance(e, ExchangeNotAvailable.class));
-                            Object shouldFail = null;
-                            Object retSuccess = null;
+                            Boolean isOnMaintenance = ((e instanceof OnMaintenance));
+                            Boolean isExchangeNotAvailable = ((e instanceof ExchangeNotAvailable));
+                            Boolean shouldFail = null;
+                            Boolean retSuccess = null;
                             if (Boolean.TRUE.equals(isLoadMarkets))
                             {
                                 // if "loadMarkets" does not succeed, we must return "false" to caller method, to stop tests continual
@@ -511,14 +508,14 @@ public class TestMain extends BaseTest
                                 }
                             }
                             // output the message
-                            String failType = ((Helpers.isTrue(shouldFail))) ? "[TEST_FAILURE]" : "[TEST_WARNING]";
+                            String failType = ((Boolean.TRUE.equals(shouldFail))) ? "[TEST_FAILURE]" : "[TEST_WARNING]";
                             dump(failType, exchange.id, methodName, argsStringified, lastUrlMsg, "Method could not be tested due to a repeated Network/Availability issues", " | ", exceptionMessage(e));
                             return retSuccess;
                         } else
                         {
                             // wait and retry again
                             // (increase wait time on every retry)
-                            (exchange.sleep(Helpers.multiply(((((long) i) + 1L)), 1000))).join();
+                            (exchange.sleep((((i + 1L)) * 1000L))).join();
                         }
                     } else
                     {
@@ -532,16 +529,16 @@ public class TestMain extends BaseTest
                         // then let's don't fail the test
                         if (Boolean.TRUE.equals(isNotSupported))
                         {
-                            if (Helpers.isTrue(this.info))
+                            if (this.info)
                             {
                                 dump("[INFO] NOT_SUPPORTED", exchange.id, methodName, argsStringified, lastUrlMsg, exceptionMessage(e));
                             }
                             return true;
                         }
                         // If public test faces authentication error, we don't break (see comments under `testSafe` method)
-                        if (Helpers.isTrue(isPublic) && Boolean.TRUE.equals(isAuthError))
+                        if (isPublic && Boolean.TRUE.equals(isAuthError))
                         {
-                            if (Helpers.isTrue(this.info))
+                            if (this.info)
                             {
                                 // todo - turn into warning
                                 dump("[INFO]", exchange.id, methodName, argsStringified, lastUrlMsg, "Authentication problem for public method", exceptionMessage(e));
@@ -562,12 +559,12 @@ public class TestMain extends BaseTest
 
     public Object getLastRequestUrl(BaseExchange exchange)
     {
-        Object fetchCache = exchange.getFetchCache();
+        List<Map<String, Object>> fetchCache = exchange.getFetchCache();
         Object url = "";
-        if (Helpers.getArrayLength(fetchCache) > 0)
+        if ((fetchCache == null ? 0 : fetchCache.size()) > 0)
         {
-            Object lastEntry = Helpers.GetValue(fetchCache, Helpers.subtract(Helpers.getArrayLength(fetchCache), 1));
-            Object lastRequest = Helpers.GetValue(lastEntry, "request");
+            Map<String, Object> lastEntry = (Map<String, Object>) ((fetchCache == null || fetchCache.size() < 1 ? null : fetchCache.get(fetchCache.size() - 1)));
+            Object lastRequest = lastEntry.get("request");
             if (!java.util.Objects.equals(lastRequest, null))
             {
                 url = exchange.safeString(lastRequest, "url", "");
@@ -576,12 +573,12 @@ public class TestMain extends BaseTest
         return url;
     }
 
-    public CompletableFuture<Object> runPublicTests(BaseExchange exchange, Object symbols)
+    public CompletableFuture<Boolean> runPublicTests(BaseExchange exchange, Object symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object primarySymbol = Helpers.GetValue(symbols, 0);
+            String primarySymbol = exchange.safeString(symbols, 0);
             Map<String, Object> tests = new HashMap<String, Object>() {{
                 put( "features", new ArrayList<Object>(Arrays.asList()) );
                 put( "afterConstruct", new ArrayList<Object>(Arrays.asList()) );
@@ -597,7 +594,7 @@ public class TestMain extends BaseTest
                 put( "fetchStatus", new ArrayList<Object>(Arrays.asList()) );
                 put( "fetchTime", new ArrayList<Object>(Arrays.asList()) );
             }};
-            if (Helpers.isTrue(this.wsTests))
+            if (this.wsTests)
             {
                 tests = new HashMap<String, Object>() {{
                     put( "watchOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)) );
@@ -611,21 +608,21 @@ public class TestMain extends BaseTest
                     put( "watchTradesForSymbols", new ArrayList<Object>(Arrays.asList(symbols)) );
                 }};
             }
-            Object market = exchange.market(primarySymbol);
-            Object isSpot = Helpers.GetValue(market, "spot");
-            if (!Helpers.isTrue(this.wsTests))
+            Map<String, Object> market = exchange.market(primarySymbol);
+            boolean isSpot = Boolean.TRUE.equals(market.get("spot"));
+            if (!this.wsTests)
             {
-                if (java.util.Objects.equals(isSpot, true))
+                if (isSpot)
                 {
-                    Helpers.addElementToObject(tests, "fetchCurrencies", new ArrayList<Object>(Arrays.asList()));
+                    tests.put("fetchCurrencies", new ArrayList<Object>(Arrays.asList()));
                 } else
                 {
-                    Helpers.addElementToObject(tests, "fetchFundingRates", new ArrayList<Object>(Arrays.asList(primarySymbol)));
-                    Helpers.addElementToObject(tests, "fetchFundingRate", new ArrayList<Object>(Arrays.asList(primarySymbol)));
-                    Helpers.addElementToObject(tests, "fetchFundingRateHistory", new ArrayList<Object>(Arrays.asList(primarySymbol)));
-                    Helpers.addElementToObject(tests, "fetchIndexOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
-                    Helpers.addElementToObject(tests, "fetchMarkOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
-                    Helpers.addElementToObject(tests, "fetchPremiumIndexOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchFundingRates", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchFundingRate", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchFundingRateHistory", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchIndexOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchMarkOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
+                    tests.put("fetchPremiumIndexOHLCV", new ArrayList<Object>(Arrays.asList(primarySymbol)));
                 }
             }
             this.publicTests = tests;
@@ -635,68 +632,68 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> runTests(BaseExchange exchange, Object tests, Object isPublicTest)
+    public CompletableFuture<Boolean> runTests(BaseExchange exchange, Map<String, Object> tests, boolean isPublicTest)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            List<Object> testNames = Helpers.objectKeys(tests);
-            List<Object> promises = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)testNames).size(); i++)
+            List<String> testNames = (tests == null ? new ArrayList<String>() : new ArrayList<String>(tests.keySet()));
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
+            for (var i = 0; i < testNames.size(); i++)
             {
-                Object testName = (testNames == null || i < 0 || i >= testNames.size() ? null : testNames.get(i));
-                Object testArgs = Helpers.GetValue(tests, testName);
-                ((List<Object>)promises).add(this.testSafe(testName, exchange, testArgs, isPublicTest));
+                String testName = (testNames == null || i < 0 || i >= testNames.size() ? null : testNames.get(i));
+                Object testArgs = (tests == null || testName == null ? null : tests.get(testName));
+                promises.add(this.testSafe(testName, exchange, testArgs, isPublicTest));
             }
             // todo - not yet ready in other langs too
             // promises.push (testThrottle ());
-            Object results = (Helpers.promiseAll(promises)).join();
+            List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
             // now count which test-methods retuned `false` from "testSafe" and dump that info below
             Object failedMethods = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)testNames).size(); i++)
+            for (var i = 0; i < testNames.size(); i++)
             {
-                Object testName = (testNames == null || i < 0 || i >= testNames.size() ? null : testNames.get(i));
-                Object testReturnedValue = Helpers.GetValue(results, i);
-                if (!java.util.Objects.equals(testReturnedValue, true))
+                String testName = (testNames == null || i < 0 || i >= testNames.size() ? null : testNames.get(i));
+                boolean testReturnedValue = Boolean.TRUE.equals((results == null || i < 0 || i >= results.size() ? null : results.get(i)));
+                if (!testReturnedValue)
                 {
                     ((List<Object>)failedMethods).add(testName);
                 }
             }
-            String testPrefixString = ((Helpers.isTrue(isPublicTest))) ? "PUBLIC_TESTS" : "PRIVATE_TESTS";
+            String testPrefixString = ((isPublicTest)) ? "PUBLIC_TESTS" : "PRIVATE_TESTS";
             if (((List<?>)failedMethods).size() > 0)
             {
-                Object errorsString = String.join(", ", (List<String>)failedMethods);
+                String errorsString = String.join(", ", (List<String>)failedMethods);
                 dump("[TEST_FAILURE]", exchange.id, testPrefixString, ("Failed methods : " + errorsString));
             }
-            if (Helpers.isTrue(this.info))
+            if (this.info)
             {
-                dump(this.addPadding(Helpers.add((("[INFO] END " + testPrefixString) + " "), exchange.id), 25));
+                dump(this.addPadding(((("[INFO] END " + testPrefixString) + " ") + exchange.id), 25));
             }
             return true;
         });
 
     }
 
-    public CompletableFuture<Object> loadExchange(BaseExchange exchange)
+    public CompletableFuture<Boolean> loadExchange(BaseExchange exchange)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object result = (this.testSafe("loadMarkets", exchange, new ArrayList<Object>(Arrays.asList()), true)).join();
-            if (!Helpers.isTrue(result))
+            Boolean result = (this.testSafe("loadMarkets", exchange, new ArrayList<Object>(Arrays.asList()), true)).join();
+            if (!Boolean.TRUE.equals(result))
             {
                 return false;
             }
-            Object exchangeSymbolsLength = Helpers.getArrayLength(exchange.symbols);
+            Integer exchangeSymbolsLength = (exchange.symbols == null ? 0 : exchange.symbols.size());
             dump("[INFO:MAIN] Exchange loaded", exchangeSymbolsLength, "symbols");
             return true;
         });
 
     }
 
-    public Object getTestSymbol(BaseExchange exchange, Object isSpot, Object symbols)
+    public String getTestSymbol(BaseExchange exchange, Object isSpot, List<?> symbols)
     {
-        Object symbol = null;
+        String symbol = null;
         String preferredSpotSymbol = exchange.safeString(this.skippedSettingsForExchange, "preferredSpotSymbol");
         String preferredSwapSymbol = exchange.safeString(this.skippedSettingsForExchange, "preferredSwapSymbol");
         if ((java.util.Objects.equals(isSpot, true)) && (!java.util.Objects.equals(preferredSpotSymbol, null)) && (!java.util.Objects.equals(preferredSpotSymbol, "")))
@@ -706,9 +703,9 @@ public class TestMain extends BaseTest
         {
             return preferredSwapSymbol;
         }
-        for (var i = 0; i < Helpers.getArrayLength(symbols); i++)
+        for (var i = 0; i < (symbols == null ? 0 : symbols.size()); i++)
         {
-            Object s = Helpers.GetValue(symbols, i);
+            String s = exchange.safeString(symbols, i);
             Object market = exchange.safeValue(exchange.markets, s);
             if (!java.util.Objects.equals(market, null))
             {
@@ -723,67 +720,64 @@ public class TestMain extends BaseTest
         return symbol;
     }
 
-    public Object getExchangeCode(BaseExchange exchange, Object... optionalArgs)
+    public Object getExchangeCode(BaseExchange exchange, Object codes)
     {
-        Object codes = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         if (java.util.Objects.equals(codes, null))
         {
             codes = new ArrayList<Object>(Arrays.asList("BTC", "ETH", "XRP", "LTC", "BCH", "EOS", "BNB", "BSV", "USDT"));
         }
-        Object code = Helpers.GetValue(codes, 0);
-        for (var i = 0; i < Helpers.getArrayLength(codes); i++)
+        Object code = (codes == null || 0 >= ((List<?>)codes).size() ? null : ((List<?>)codes).get(0));
+        for (var i = 0; i < ((List<?>)codes).size(); i++)
         {
-            if (Helpers.inOp(exchange.currencies, Helpers.GetValue(codes, i)))
+            if ((exchange.currencies != null && exchange.currencies.containsKey((codes == null || i < 0 || i >= ((List<?>)codes).size() ? null : ((List<?>)codes).get(i)))))
             {
-                return Helpers.GetValue(codes, i);
+                return (codes == null || i < 0 || i >= ((List<?>)codes).size() ? null : ((List<?>)codes).get(i));
             }
         }
         return code;
     }
 
-    public Object getMarketsFromExchange(BaseExchange exchange, Object... optionalArgs)
+    public Map<String, Object> getMarketsFromExchange(BaseExchange exchange, Object spot)
     {
-        Object spot = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
         Map<String, Object> res = new HashMap<String, Object>() {{}};
-        Object markets = exchange.markets;
-        List<Object> keys = Helpers.objectKeys(markets);
-        for (var i = 0; i < ((List<?>)keys).size(); i++)
+        Map<String, Object> markets = exchange.markets;
+        List<String> keys = (markets == null ? new ArrayList<String>() : new ArrayList<String>(markets.keySet()));
+        for (var i = 0; i < keys.size(); i++)
         {
-            Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object market = Helpers.GetValue(markets, key);
-            if (Helpers.isTrue(spot) && (java.util.Objects.equals(Helpers.GetValue(market, "spot"), true)))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Map<String, Object> market = exchange.safeDict(markets, key, new HashMap<String, Object>() {{}});
+            if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (java.util.Objects.equals(market.get("spot"), true)))
             {
-                Helpers.addElementToObject(res, Helpers.GetValue(market, "symbol"), market);
-            } else if (!Helpers.isTrue(spot) && (!java.util.Objects.equals(Helpers.GetValue(market, "spot"), true)))
+                ((Map<Object, Object>) (Map<?, ?>) res).put(market.get("symbol"), market);
+            } else if (!Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)) && (!java.util.Objects.equals(market.get("spot"), true)))
             {
-                Helpers.addElementToObject(res, Helpers.GetValue(market, "symbol"), market);
+                ((Map<Object, Object>) (Map<?, ?>) res).put(market.get("symbol"), market);
             }
         }
         return res;
     }
 
-    public Object getValidSymbol(BaseExchange exchange, Object... optionalArgs)
+    public String getValidSymbol(BaseExchange exchange, Object spot)
     {
-        Object spot = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        Object currentTypeMarkets = this.getMarketsFromExchange(exchange, spot);
-        List<Object> codes = new ArrayList<Object>(Arrays.asList("BTC", "ETH", "XRP", "LTC", "BNB", "DASH", "DOGE", "ETC", "TRX", "USDT", "USDC", "USD", "GUSD", "EUR", "TUSD", "CNY", "JPY", "BRL"));
-        List<Object> spotSymbols = new ArrayList<Object>(Arrays.asList("BTC/USDT", "BTC/USDC", "BTC/USD", "BTC/CNY", "BTC/EUR", "BTC/AUD", "BTC/BRL", "BTC/JPY", "ETH/USDT", "ETH/USDC", "ETH/USD", "ETH/CNY", "ETH/EUR", "ETH/AUD", "ETH/BRL", "ETH/JPY", "EUR/USDT", "EUR/USD", "EUR/USDC", "USDT/EUR", "USD/EUR", "USDC/EUR", "BTC/ETH", "ETH/BTC"));
-        List<Object> swapSymbols = new ArrayList<Object>(Arrays.asList("BTC/USDT:USDT", "BTC/USD:USDT", "BTC/USDC:USDC", "BTC/USD:USDC", "BTC/USD:USD", "ETH/USDT:USDT", "ETH/USD:USDT", "ETH/USDC:USDC", "ETH/USD:USDC", "ETH/USD:USD", "BTC/USD:BTC", "ETH/USD:ETH"));
-        List<Object> targetSymbols = ((Helpers.isTrue(spot))) ? spotSymbols : swapSymbols;
-        Object symbol = this.getTestSymbol(exchange, spot, targetSymbols);
+        Map<String, Object> currentTypeMarkets = this.getMarketsFromExchange(exchange, java.util.Objects.requireNonNullElse(spot, true));
+        List<String> codes = new ArrayList<String>(Arrays.asList("BTC", "ETH", "XRP", "LTC", "BNB", "DASH", "DOGE", "ETC", "TRX", "USDT", "USDC", "USD", "GUSD", "EUR", "TUSD", "CNY", "JPY", "BRL"));
+        List<String> spotSymbols = new ArrayList<String>(Arrays.asList("BTC/USDT", "BTC/USDC", "BTC/USD", "BTC/CNY", "BTC/EUR", "BTC/AUD", "BTC/BRL", "BTC/JPY", "ETH/USDT", "ETH/USDC", "ETH/USD", "ETH/CNY", "ETH/EUR", "ETH/AUD", "ETH/BRL", "ETH/JPY", "EUR/USDT", "EUR/USD", "EUR/USDC", "USDT/EUR", "USD/EUR", "USDC/EUR", "BTC/ETH", "ETH/BTC"));
+        List<String> swapSymbols = new ArrayList<String>(Arrays.asList("BTC/USDT:USDT", "BTC/USD:USDT", "BTC/USDC:USDC", "BTC/USD:USDC", "BTC/USD:USD", "ETH/USDT:USDT", "ETH/USD:USDT", "ETH/USDC:USDC", "ETH/USD:USDC", "ETH/USD:USD", "BTC/USD:BTC", "ETH/USD:ETH"));
+        List<String> targetSymbols = ((Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(spot, true)))) ? spotSymbols : swapSymbols;
+        String symbol = this.getTestSymbol(exchange, java.util.Objects.requireNonNullElse(spot, true), targetSymbols);
         // if symbols wasn't found from above hardcoded list, then try to locate any symbol which has our target hardcoded 'base' code
         if (java.util.Objects.equals(symbol, null))
         {
-            for (var i = 0; i < ((List<?>)codes).size(); i++)
+            for (var i = 0; i < codes.size(); i++)
             {
-                String currentCode = (String) Helpers.GetValue(codes, i);
-                Object marketsArrayForCurrentCode = exchange.filterBy(currentTypeMarkets, "base", currentCode);
-                Object indexedMkts = exchange.indexBy(marketsArrayForCurrentCode, "symbol");
-                List<Object> symbolsArrayForCurrentCode = Helpers.objectKeys(indexedMkts);
-                Object symbolsLength = ((List<?>)symbolsArrayForCurrentCode).size();
-                if (Helpers.isGreaterThan(symbolsLength, 0))
+                String currentCode = (codes == null || i < 0 || i >= codes.size() ? null : codes.get(i));
+                List<Object> marketsArrayForCurrentCode = exchange.filterBy(currentTypeMarkets, "base", currentCode);
+                Map<String, Object> indexedMkts = exchange.indexBy(marketsArrayForCurrentCode, "symbol");
+                List<String> symbolsArrayForCurrentCode = (indexedMkts == null ? new ArrayList<String>() : new ArrayList<String>(indexedMkts.keySet()));
+                Integer symbolsLength = symbolsArrayForCurrentCode.size();
+                if ((symbolsLength != null && symbolsLength > 0))
                 {
-                    symbol = this.getTestSymbol(exchange, spot, symbolsArrayForCurrentCode);
+                    symbol = this.getTestSymbol(exchange, java.util.Objects.requireNonNullElse(spot, true), symbolsArrayForCurrentCode);
                     break;
                 }
             }
@@ -791,50 +785,54 @@ public class TestMain extends BaseTest
         // if there wasn't found any symbol with our hardcoded 'base' code, then just try to find symbols that are 'active'
         if (java.util.Objects.equals(symbol, null))
         {
-            Object activeMarkets = exchange.filterBy(currentTypeMarkets, "active", true);
-            List<Object> activeSymbols = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < Helpers.getArrayLength(activeMarkets); i++)
+            List<Object> activeMarkets = exchange.filterBy(currentTypeMarkets, "active", true);
+            List<String> activeSymbols = new ArrayList<String>(Arrays.asList());
+            for (var i = 0; i < (activeMarkets == null ? 0 : activeMarkets.size()); i++)
             {
-                ((List<Object>)activeSymbols).add(Helpers.GetValue(Helpers.GetValue(activeMarkets, i), "symbol"));
+                String activeSymbol = exchange.safeString((activeMarkets == null || i < 0 || i >= activeMarkets.size() ? null : activeMarkets.get(i)), "symbol");
+                if (!java.util.Objects.equals(activeSymbol, null))
+                {
+                    activeSymbols.add(activeSymbol);
+                }
             }
-            symbol = this.getTestSymbol(exchange, spot, activeSymbols);
+            symbol = this.getTestSymbol(exchange, java.util.Objects.requireNonNullElse(spot, true), activeSymbols);
         }
         if (java.util.Objects.equals(symbol, null))
         {
-            Object values = Helpers.objectValues(currentTypeMarkets);
-            Object valuesLength = ((List<?>)values).size();
-            if (Helpers.isGreaterThan(valuesLength, 0))
+            List<Object> values = (currentTypeMarkets == null ? new ArrayList<Object>() : new ArrayList<Object>(currentTypeMarkets.values()));
+            Integer valuesLength = values.size();
+            if ((valuesLength != null && valuesLength > 0))
             {
-                Object first = (values == null || 0 >= ((List<?>)values).size() ? null : ((List<?>)values).get(0));
+                Object first = (values == null || 0 >= values.size() ? null : values.get(0));
                 if (!java.util.Objects.equals(first, null))
                 {
-                    symbol = Helpers.GetValue(first, "symbol");
+                    symbol = exchange.safeString(first, "symbol");
                 }
             }
         }
         return symbol;
     }
 
-    public Object getTickerVolume(BaseExchange exchange, Object ticker)
+    public Double getTickerVolume(BaseExchange exchange, Object ticker)
     {
         // all candidates compared with this helper share the same quote currency,
         // so `quoteVolume` is directly comparable between them. fall back to the
         // base volume converted with the last price, then to the raw base volume,
         // because not every exchange populates `quoteVolume`.
-        Object quoteVolume = exchange.safeNumber(ticker, "quoteVolume");
+        Double quoteVolume = exchange.safeNumber(ticker, "quoteVolume", (Object) null);
         if (!java.util.Objects.equals(quoteVolume, null))
         {
             return quoteVolume;
         }
-        Object baseVolume = exchange.safeNumber(ticker, "baseVolume");
+        Double baseVolume = exchange.safeNumber(ticker, "baseVolume", (Object) null);
         if (java.util.Objects.equals(baseVolume, null))
         {
-            return 0;
+            return 0.0;
         }
-        Object last = exchange.safeNumber(ticker, "last");
+        Double last = exchange.safeNumber(ticker, "last", (Object) null);
         if (!java.util.Objects.equals(last, null))
         {
-            return Helpers.multiply(baseVolume, last);
+            return (baseVolume * last);
         }
         return baseVolume;
     }
@@ -853,14 +851,14 @@ public class TestMain extends BaseTest
             // volumes denominated in different quote currencies are not) and keeps a
             // per-exchange `preferredSpotSymbol`/`preferredSwapSymbol` meaningful.
             Object defaultSymbol = (defaultSymbols == null || 0 >= ((List<?>)defaultSymbols).size() ? null : ((List<?>)defaultSymbols).get(0));
-            Object defaultMarket = exchange.safeDict(exchange.markets, defaultSymbol);
+            Map<String, Object> defaultMarket = exchange.safeDict(exchange.markets, defaultSymbol, null);
             if (java.util.Objects.equals(defaultMarket, null))
             {
                 return defaultSymbols;
             }
             // an explicit per-exchange pin is a deliberate maintainer choice (it usually
             // works around a venue-specific quirk), so never rank around it
-            Object isSpot = exchange.safeBool(defaultMarket, "spot", false);
+            Boolean isSpot = exchange.safeBool(defaultMarket, "spot", false);
             String preferredKey = (((java.util.Objects.equals(isSpot, true)))) ? "preferredSpotSymbol" : "preferredSwapSymbol";
             String preferredSymbol = exchange.safeString(this.skippedSettingsForExchange, preferredKey);
             if (!java.util.Objects.equals(preferredSymbol, null))
@@ -890,57 +888,57 @@ public class TestMain extends BaseTest
             String quote = exchange.safeString(defaultMarket, "quote");
             String settle = exchange.safeString(defaultMarket, "settle");
             List<Object> candidates = new ArrayList<Object>(Arrays.asList());
-            List<Object> tickerSymbols = Helpers.objectKeys(tickers);
-            for (var i = 0; i < ((List<?>)tickerSymbols).size(); i++)
+            Map<String, Object> tickersDict = exchange.extend(tickers, new HashMap<String, Object>() {{}});
+            List<String> tickerSymbols = (tickersDict == null ? new ArrayList<String>() : new ArrayList<String>(tickersDict.keySet()));
+            for (var i = 0; i < tickerSymbols.size(); i++)
             {
-                Object tickerSymbol = (tickerSymbols == null || i < 0 || i >= tickerSymbols.size() ? null : tickerSymbols.get(i));
-                Object market = exchange.safeDict(exchange.markets, tickerSymbol);
+                String tickerSymbol = (tickerSymbols == null || i < 0 || i >= tickerSymbols.size() ? null : tickerSymbols.get(i));
+                Map<String, Object> market = exchange.safeDict(exchange.markets, tickerSymbol, null);
                 if (!java.util.Objects.equals(market, null))
                 {
                     // exchanges keep returning tickers for delisted markets, and those
                     // never push a websocket update at all, so skip inactive markets
-                    Object isActive = exchange.safeBool(market, "active", true);
+                    Boolean isActive = exchange.safeBool(market, "active", true);
                     Boolean sameType = java.util.Objects.equals(exchange.safeString(market, "type"), marketType);
                     Boolean sameQuote = java.util.Objects.equals(exchange.safeString(market, "quote"), quote);
                     Boolean sameSettle = java.util.Objects.equals(exchange.safeString(market, "settle"), settle);
                     if ((java.util.Objects.equals(isActive, true)) && Boolean.TRUE.equals(sameType) && Boolean.TRUE.equals(sameQuote) && Boolean.TRUE.equals(sameSettle))
                     {
-                        Object ticker = exchange.safeDict(tickers, tickerSymbol, new HashMap<String, Object>() {{}});
-                        Object volume = this.getTickerVolume(exchange, ticker);
-                        if (Helpers.isGreaterThan(volume, 0))
+                        Map<String, Object> ticker = exchange.safeDict(tickers, tickerSymbol, new HashMap<String, Object>() {{}});
+                        Double volume = this.getTickerVolume(exchange, ticker);
+                        if ((volume != null && volume > 0))
                         {
                             Map<String, Object> entry = new HashMap<String, Object>() {{}};
-                            ((Map<String, Object>)entry).put("symbol", tickerSymbol);
-                            ((Map<String, Object>)entry).put("volume", volume);
-                            ((List<Object>)candidates).add(entry);
+                            entry.put("symbol", tickerSymbol);
+                            entry.put("volume", volume);
+                            candidates.add(entry);
                         }
                     }
                 }
             }
-            Object ranked = exchange.sortBy(candidates, "volume", true);
-            Object rankedLength = Helpers.getArrayLength(ranked);
-            if (Helpers.isEqual(rankedLength, 0))
+            List<Object> ranked = exchange.sortBy(candidates, "volume", true);
+            Integer rankedLength = (ranked == null ? 0 : ranked.size());
+            if ((rankedLength != null && rankedLength == 0))
             {
                 return defaultSymbols;
             }
-            List<Object> result = new ArrayList<Object>(Arrays.asList(exchange.safeString(Helpers.GetValue(ranked, 0), "symbol")));
-            if (Helpers.isGreaterThan(rankedLength, 1))
+            List<Object> result = new ArrayList<Object>(Arrays.asList(exchange.safeString((ranked == null || 0 >= ranked.size() ? null : ranked.get(0)), "symbol")));
+            if ((rankedLength != null && rankedLength > 1))
             {
-                ((List<Object>)result).add(exchange.safeString(Helpers.GetValue(ranked, 1), "symbol"));
+                result.add(exchange.safeString((ranked == null || 1 >= ranked.size() ? null : ranked.get(1)), "symbol"));
             }
             return result;
         });
 
     }
 
-    public CompletableFuture<Object> testExchange(BaseExchange exchange, Object... optionalArgs)
+    public CompletableFuture<Boolean> testExchange(BaseExchange exchange, Object providedSymbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
             // prediction-market exchanges have no spot/swap markets and address methods by an
             // outcome handle (not a market symbol), so they take a dedicated test flow
-            Object providedSymbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
             if (java.util.Objects.equals(exchange.safeBool(exchange.has, "prediction", false), true))
             {
                 (this.runPredictionTests(exchange)).join();
@@ -949,12 +947,12 @@ public class TestMain extends BaseTest
             Object spotSymbols = null;
             Object swapSymbols = null;
             // `has` values can be true, false, undefined or 'emulated', so only false/undefined mean unsupported
-            Boolean hasSpot = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "spot"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "spot"), false));
-            Boolean hasSwap = (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "swap"), null)) && (!java.util.Objects.equals(Helpers.GetValue(exchange.has, "swap"), false));
+            Boolean hasSpot = (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("spot")), null)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("spot")), false));
+            Boolean hasSwap = (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("swap")), null)) && (!java.util.Objects.equals((exchange.has == null ? null : exchange.has.get("swap")), false));
             if (!java.util.Objects.equals(providedSymbol, null))
             {
-                Object market = exchange.market(providedSymbol);
-                if (java.util.Objects.equals(Helpers.GetValue(market, "spot"), true))
+                Map<String, Object> market = exchange.market(providedSymbol);
+                if (java.util.Objects.equals(market.get("spot"), true))
                 {
                     spotSymbols = new ArrayList<Object>(Arrays.asList(providedSymbol));
                 } else
@@ -965,16 +963,16 @@ public class TestMain extends BaseTest
             {
                 if (Boolean.TRUE.equals(hasSpot))
                 {
-                    Object primarySymbol = this.getValidSymbol(exchange, true);
+                    String primarySymbol = this.getValidSymbol(exchange, true);
                     if (!java.util.Objects.equals(primarySymbol, null))
                     {
-                        Object secondarySymbol = Helpers.replace(((String)primarySymbol), "BTC", "ETH"); // this should work any exchange
+                        String secondarySymbol = primarySymbol.replaceFirst("BTC", "ETH"); // this should work any exchange
                         spotSymbols = new ArrayList<Object>(Arrays.asList(primarySymbol, secondarySymbol));
                     }
                 }
                 if (Boolean.TRUE.equals(hasSwap))
                 {
-                    Object primarySymbol = this.getValidSymbol(exchange, false);
+                    String primarySymbol = this.getValidSymbol(exchange, false);
                     // some exchanges advertise has['swap']=true via describe() but
                     // the live market list contains no swap entries (e.g. bequant
                     // inherits hitbtc swap support but exposes only spot pairs).
@@ -989,7 +987,7 @@ public class TestMain extends BaseTest
                 // ws tests subscribe with `watch*`, which only resolves on an update,
                 // so re-target them at the most actively traded markets to avoid the
                 // harness timing out on a quiet book. rest tests keep the static choice.
-                if (Helpers.isTrue(this.wsTests))
+                if (this.wsTests)
                 {
                     if (!java.util.Objects.equals(spotSymbols, null))
                     {
@@ -1009,38 +1007,38 @@ public class TestMain extends BaseTest
             {
                 dump("[INFO:MAIN] Selected SWAP SYMBOL:", exchange.json(swapSymbols));
             }
-            if (!Helpers.isTrue(this.privateTestOnly))
+            if (!this.privateTestOnly)
             {
                 // note, spot & swap tests should run sequentially, because of conflicting `exchange.options['defaultType']` setting
                 if (Boolean.TRUE.equals(hasSpot) && (!java.util.Objects.equals(spotSymbols, null)))
                 {
-                    if (Helpers.isTrue(this.info))
+                    if (this.info)
                     {
                         dump("[INFO] ### SPOT TESTS ###");
                     }
-                    Helpers.addElementToObject(exchange.options, "defaultType", "spot");
+                    exchange.options.put("defaultType", "spot");
                     (this.runPublicTests(exchange, spotSymbols)).join();
                 }
                 if (Boolean.TRUE.equals(hasSwap) && (!java.util.Objects.equals(swapSymbols, null)))
                 {
-                    if (Helpers.isTrue(this.info))
+                    if (this.info)
                     {
                         dump("[INFO] ### SWAP TESTS ###");
                     }
-                    Helpers.addElementToObject(exchange.options, "defaultType", "swap");
+                    exchange.options.put("defaultType", "swap");
                     (this.runPublicTests(exchange, swapSymbols)).join();
                 }
             }
-            if (Helpers.isTrue(this.privateTest) || Helpers.isTrue(this.privateTestOnly))
+            if (this.privateTest || this.privateTestOnly)
             {
                 if (Boolean.TRUE.equals(hasSpot) && (!java.util.Objects.equals(spotSymbols, null)))
                 {
-                    Helpers.addElementToObject(exchange.options, "defaultType", "spot");
+                    exchange.options.put("defaultType", "spot");
                     (this.runPrivateTests(exchange, spotSymbols)).join();
                 }
                 if (Boolean.TRUE.equals(hasSwap) && (!java.util.Objects.equals(swapSymbols, null)))
                 {
-                    Helpers.addElementToObject(exchange.options, "defaultType", "swap");
+                    exchange.options.put("defaultType", "swap");
                     (this.runPrivateTests(exchange, swapSymbols)).join();
                 }
             }
@@ -1049,7 +1047,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> runPredictionTests(BaseExchange exchange)
+    public CompletableFuture<Boolean> runPredictionTests(BaseExchange exchange)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1066,14 +1064,14 @@ public class TestMain extends BaseTest
                 // validate the pin against the live listing - venues can rotate ids/handles
                 // (hyperliquid re-assigns outcome ids), which would strand a stale pin
                 Boolean pinFound = false;
-                List<Object> pinnedKeys = Helpers.objectKeys(exchange.markets);
-                for (var i = 0; i < ((List<?>)pinnedKeys).size(); i++)
+                List<String> pinnedKeys = (exchange.markets == null ? new ArrayList<String>() : new ArrayList<String>(exchange.markets.keySet()));
+                for (var i = 0; i < pinnedKeys.size(); i++)
                 {
-                    Object pinnedMarket = Helpers.GetValue(exchange.markets, (pinnedKeys == null || i < 0 || i >= pinnedKeys.size() ? null : pinnedKeys.get(i)));
-                    Object pinnedOutcomes = exchange.safeList(pinnedMarket, "outcomes", new ArrayList<Object>(Arrays.asList()));
-                    for (var j = 0; j < Helpers.getArrayLength(pinnedOutcomes); j++)
+                    Object pinnedMarket = (exchange.markets == null || (pinnedKeys == null || i < 0 || i >= pinnedKeys.size() ? null : pinnedKeys.get(i)) == null ? null : exchange.markets.get((pinnedKeys == null || i < 0 || i >= pinnedKeys.size() ? null : pinnedKeys.get(i))));
+                    List<Object> pinnedOutcomes = exchange.safeList(pinnedMarket, "outcomes", new ArrayList<Object>(Arrays.asList()));
+                    for (var j = 0; j < (pinnedOutcomes == null ? 0 : pinnedOutcomes.size()); j++)
                     {
-                        if (java.util.Objects.equals(exchange.safeString(Helpers.GetValue(pinnedOutcomes, j), "outcome"), outcomeSymbol))
+                        if (java.util.Objects.equals(exchange.safeString((pinnedOutcomes == null || j < 0 || j >= pinnedOutcomes.size() ? null : pinnedOutcomes.get(j)), "outcome"), outcomeSymbol))
                         {
                             pinFound = true;
                             break;
@@ -1092,15 +1090,15 @@ public class TestMain extends BaseTest
             }
             if (java.util.Objects.equals(outcomeSymbol, null))
             {
-                List<Object> marketKeys = Helpers.objectKeys(exchange.markets);
-                for (var i = 0; i < ((List<?>)marketKeys).size(); i++)
+                List<String> marketKeys = (exchange.markets == null ? new ArrayList<String>() : new ArrayList<String>(exchange.markets.keySet()));
+                for (var i = 0; i < marketKeys.size(); i++)
                 {
-                    Object market = Helpers.GetValue(exchange.markets, (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i)));
-                    Object outcomesList = exchange.safeList(market, "outcomes", new ArrayList<Object>(Arrays.asList()));
-                    Object outcomesListLength = Helpers.getArrayLength(outcomesList);
-                    if (Helpers.isGreaterThan(outcomesListLength, 0))
+                    Object market = (exchange.markets == null || (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i)) == null ? null : exchange.markets.get((marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i))));
+                    List<Object> outcomesList = exchange.safeList(market, "outcomes", new ArrayList<Object>(Arrays.asList()));
+                    Integer outcomesListLength = (outcomesList == null ? 0 : outcomesList.size());
+                    if ((outcomesListLength != null && outcomesListLength > 0))
                     {
-                        outcomeSymbol = exchange.safeString(Helpers.GetValue(outcomesList, 0), "outcome");
+                        outcomeSymbol = exchange.safeString((outcomesList == null || 0 >= outcomesList.size() ? null : outcomesList.get(0)), "outcome");
                         if (!java.util.Objects.equals(outcomeSymbol, null))
                         {
                             break;
@@ -1116,8 +1114,8 @@ public class TestMain extends BaseTest
             // fetchEvents/fetchEvent are prediction-only and not on every language's typed base
             // (Go's ICoreExchange / C# Exchange), so invoke them dynamically by name and validate
             // inline rather than through a per-method test file
-            Object eventId = null;
-            if (!Helpers.isTrue(this.wsTests))
+            String eventId = null;
+            if (!this.wsTests)
             {
                 try
                 {
@@ -1125,7 +1123,7 @@ public class TestMain extends BaseTest
                     // every prediction venue — Assert it so the contract can't silently regress.
                     // venues with bounded listings may opt out via options['allowUnscopedFetchEvents']
                     Object exchangeOptions = getExchangeProp(exchange, "options", new HashMap<String, Object>() {{}});
-                    Object allowUnscopedFetchEvents = exchange.safeBool(exchangeOptions, "allowUnscopedFetchEvents", false);
+                    Boolean allowUnscopedFetchEvents = exchange.safeBool(exchangeOptions, "allowUnscopedFetchEvents", false);
                     if (!java.util.Objects.equals(allowUnscopedFetchEvents, true))
                     {
                         Object unscopedError = "";
@@ -1136,7 +1134,7 @@ public class TestMain extends BaseTest
                         {
                             unscopedError = exceptionMessage(e);
                         }
-                        Assert(((String)unscopedError).indexOf("requires at least one of") >= 0, Helpers.add(Helpers.add(exchange.id, " fetchEvents () without a scope must throw ArgumentsRequired, got: "), unscopedError));
+                        Assert(((String)unscopedError).indexOf("requires at least one of") >= 0, ((exchange.id + " fetchEvents () without a scope must throw ArgumentsRequired, got: ") + unscopedError));
                     }
                     // every venue requires fetchEvents to be scoped; a skip-tests.json
                     // preferredEventQuery supplies a query known to match the venue's markets
@@ -1145,29 +1143,28 @@ public class TestMain extends BaseTest
                     {
                         // derive one from the selected outcome handle (the market words with
                         // separators as spaces) so the scoped contract holds even without a pin
-                        List<Object> handleParts = (List<Object>) Helpers.split(outcomeSymbol, ":");
-                        String marketPart = (String) Helpers.GetValue(handleParts, 0);
-                        Object lowerPart = marketPart.toLowerCase();
-                        Object dedashed = (lowerPart == null ? null : ((String)lowerPart).replace("-", " "));
+                        List<String> handleParts = new ArrayList<String>(Arrays.asList(outcomeSymbol.split(java.util.regex.Pattern.quote(":"))));
+                        String marketPart = exchange.safeString(handleParts, 0, "");
+                        String lowerPart = marketPart.toLowerCase();
+                        String dedashed = (lowerPart == null ? null : ((String)lowerPart).replace("-", " "));
                         eventQuery = (dedashed == null ? null : ((String)dedashed).replace("_", " "));
                     }
                     Map<String, Object> eventParams = new HashMap<String, Object>() {{}};
                     if (!java.util.Objects.equals(eventQuery, null))
                     {
-                        ((Map<String, Object>)eventParams).put("query", eventQuery);
+                        eventParams.put("query", eventQuery);
                     }
                     Object events = (callExchangeMethodDynamically(exchange, "fetchEvents", new ArrayList<Object>(Arrays.asList(eventParams)))).join();
-                    Assert(!java.util.Objects.equals(events, null), Helpers.add(exchange.id, " fetchEvents returned undefined"));
+                    Assert(!java.util.Objects.equals(events, null), (exchange.id + " fetchEvents returned undefined"));
                     // coerce the dynamic (any) result to a typed list via safeList (on the core interface)
-                    final Object finalEvents = events;
-                    Object eventsList = exchange.safeList(new HashMap<String, Object>() {{
-                        put( "events", finalEvents );
-                    }}, "events", new ArrayList<Object>(Arrays.asList()));
+                    HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                    mapLiteral1.put("events", events);
+                    List<Object> eventsList = exchange.safeList(mapLiteral1, "events", new ArrayList<Object>(Arrays.asList()));
                     this.AssertPredictionEvents(exchange, eventsList);
-                    Object eventsLength = Helpers.getArrayLength(eventsList);
-                    if (Helpers.isGreaterThan(eventsLength, 0))
+                    Integer eventsLength = (eventsList == null ? 0 : eventsList.size());
+                    if ((eventsLength != null && eventsLength > 0))
                     {
-                        eventId = exchange.safeString(Helpers.GetValue(eventsList, 0), "id");
+                        eventId = exchange.safeString((eventsList == null || 0 >= eventsList.size() ? null : eventsList.get(0)), "id");
                     }
                     if ((!java.util.Objects.equals(eventId, null)) && (java.util.Objects.equals(exchange.safeBool(exchange.has, "fetchEvent", false), true)))
                     {
@@ -1184,45 +1181,44 @@ public class TestMain extends BaseTest
                     {
                         // copy to a const so the dict capture is effectively-final (Java inner-class rule),
                         // since eventId is reassigned above. every venue must refetch an event by its own id
-                        Object eventIdScope = eventId;
-                        ((List<Object>)scopesToTest).add(new HashMap<String, Object>() {{
+                        String eventIdScope = eventId;
+                        scopesToTest.add(new HashMap<String, Object>() {{
                             put( "eventId", eventIdScope );
                         }});
                     }
                     // optional exchange-specific server-side scopes (e.g. kalshi series_ticker / tags /
                     // category) declared in skip-tests.json preferredEventScopes as an array of param dicts
-                    Object extraScopes = exchange.safeList(this.skippedSettingsForExchange, "preferredEventScopes", new ArrayList<Object>(Arrays.asList()));
-                    Object extraScopesLength = Helpers.getArrayLength(extraScopes);
-                    for (var si = 0; Helpers.isLessThan(si, extraScopesLength); si++)
+                    List<Object> extraScopes = exchange.safeList(this.skippedSettingsForExchange, "preferredEventScopes", new ArrayList<Object>(Arrays.asList()));
+                    Integer extraScopesLength = (extraScopes == null ? 0 : extraScopes.size());
+                    for (var si = 0; (extraScopesLength != null && si < extraScopesLength); si++)
                     {
-                        ((List<Object>)scopesToTest).add(Helpers.GetValue(extraScopes, si));
+                        scopesToTest.add((extraScopes == null || si < 0 || si >= extraScopes.size() ? null : extraScopes.get(si)));
                     }
-                    Object scopesToTestLength = ((List<?>)scopesToTest).size();
-                    for (var sj = 0; Helpers.isLessThan(sj, scopesToTestLength); sj++)
+                    Integer scopesToTestLength = scopesToTest.size();
+                    for (var sj = 0; (scopesToTestLength != null && sj < scopesToTestLength); sj++)
                     {
                         Object scope = (scopesToTest == null || sj < 0 || sj >= scopesToTest.size() ? null : scopesToTest.get(sj));
                         // fetchEvents scoped by a single parameter must return a non-empty, valid list
                         Object scopedEvents = (callExchangeMethodDynamically(exchange, "fetchEvents", new ArrayList<Object>(Arrays.asList(scope)))).join();
-                        Object scopedList = exchange.safeList(new HashMap<String, Object>() {{
+                        List<Object> scopedList = exchange.safeList(new HashMap<String, Object>() {{
                             put( "events", scopedEvents );
                         }}, "events", new ArrayList<Object>(Arrays.asList()));
-                        Object scopedListLength = Helpers.getArrayLength(scopedList);
-                        Assert(Helpers.isGreaterThan(scopedListLength, 0), (Helpers.add(Helpers.add(exchange.id, " fetchEvents scoped by "), exchange.json(scope)) + " returned no events - the parameter path may be broken"));
+                        Integer scopedListLength = (scopedList == null ? 0 : scopedList.size());
+                        Assert((scopedListLength != null && scopedListLength > 0), (((exchange.id + " fetchEvents scoped by ") + exchange.json(scope)) + " returned no events - the parameter path may be broken"));
                         this.AssertPredictionEvents(exchange, scopedList);
                     }
                     if (!java.util.Objects.equals(eventQuery, null))
                     {
                         // limit must bound the number of events returned (applied by applyEventFetchParams)
-                        final Object finalEventQuery = eventQuery;
-                        Object limited = (callExchangeMethodDynamically(exchange, "fetchEvents", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "query", finalEventQuery );
-        put( "limit", 1 );
-    }})))).join();
-                        Object limitedList = exchange.safeList(new HashMap<String, Object>() {{
+                        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+                        mapLiteral2.put("query", eventQuery);
+                        mapLiteral2.put("limit", 1);
+                        Object limited = (callExchangeMethodDynamically(exchange, "fetchEvents", new ArrayList<Object>(Arrays.asList(mapLiteral2)))).join();
+                        List<Object> limitedList = exchange.safeList(new HashMap<String, Object>() {{
                             put( "events", limited );
                         }}, "events", new ArrayList<Object>(Arrays.asList()));
-                        Object limitedListLength = Helpers.getArrayLength(limitedList);
-                        Assert(Helpers.isLessThanOrEqual(limitedListLength, 1), Helpers.add(exchange.id, " fetchEvents did not honour limit=1"));
+                        Integer limitedListLength = (limitedList == null ? 0 : limitedList.size());
+                        Assert((limitedListLength == null || limitedListLength <= 1), (exchange.id + " fetchEvents did not honour limit=1"));
                     }
                 } catch(Exception e)
                 {
@@ -1232,7 +1228,7 @@ public class TestMain extends BaseTest
                 // no-arg fetchTickers honesty: a venue that cannot serve every ticker without an
                 // unbounded scan (options.loadAllOutcomes false) must throw ArgumentsRequired
                 // instead of silently returning a capped subset
-                Object canServeAllTickers = exchange.safeBool(exchange.options, "loadAllOutcomes", false);
+                Boolean canServeAllTickers = exchange.safeBool(exchange.options, "loadAllOutcomes", false);
                 if ((!java.util.Objects.equals(canServeAllTickers, true)) && (java.util.Objects.equals(exchange.safeBool(exchange.has, "fetchTickers", false), true)))
                 {
                     Object tickersError = "";
@@ -1243,49 +1239,47 @@ public class TestMain extends BaseTest
                     {
                         tickersError = exceptionMessage(e);
                     }
-                    Assert(((String)tickersError).indexOf("requires an outcomes argument") >= 0, Helpers.add(Helpers.add(exchange.id, " fetchTickers () without outcomes must throw ArgumentsRequired, got: "), tickersError));
+                    Assert(((String)tickersError).indexOf("requires an outcomes argument") >= 0, ((exchange.id + " fetchTickers () without outcomes must throw ArgumentsRequired, got: ") + tickersError));
                 }
             }
             dump("[INFO:MAIN] Selected prediction OUTCOME:", outcomeSymbol, "| EVENT:", exchange.json(eventId));
-            final Object finalOutcomeSymbol = outcomeSymbol;
-            Map<String, Object> publicTests = new HashMap<String, Object>() {{
-                put( "fetchStatus", new ArrayList<Object>(Arrays.asList()) );
-                put( "fetchTime", new ArrayList<Object>(Arrays.asList()) );
-                put( "fetchTradingFee", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchOpenInterest", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchTicker", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchTickers", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchOrderBook", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchOHLCV", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                put( "fetchTrades", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-            }};
-            if (Helpers.isTrue(this.wsTests))
+            Map<String, Object> publicTests = new HashMap<String, Object>();
+            publicTests.put("fetchStatus", new ArrayList<Object>(Arrays.asList()));
+            publicTests.put("fetchTime", new ArrayList<Object>(Arrays.asList()));
+            publicTests.put("fetchTradingFee", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchOpenInterest", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchTicker", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchTickers", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchOrderBook", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchOHLCV", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            publicTests.put("fetchTrades", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+            if (this.wsTests)
             {
-                publicTests = new HashMap<String, Object>() {{
-                    put( "watchTicker", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                    put( "watchOrderBook", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                    put( "watchTrades", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol)) );
-                }};
+                {
+                    HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
+                    hx4NewMap0.put("watchTicker", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                    hx4NewMap0.put("watchOrderBook", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                    hx4NewMap0.put("watchTrades", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                    publicTests = hx4NewMap0;
+                }
             }
-            if (!Helpers.isTrue(this.privateTestOnly))
+            if (!this.privateTestOnly)
             {
                 (this.runTests(exchange, publicTests, true)).join();
             }
-            if ((Helpers.isTrue(this.privateTest) || Helpers.isTrue(this.privateTestOnly)) && !Helpers.isTrue(this.wsTests))
+            if ((this.privateTest || this.privateTestOnly) && !this.wsTests)
             {
-                final Object finalOutcomeSymbol_2 = outcomeSymbol;
-                Map<String, Object> privateTests = new HashMap<String, Object>() {{
-                    put( "fetchBalance", new ArrayList<Object>(Arrays.asList()) );
-                    put( "fetchPositions", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                    put( "fetchMyTrades", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                    put( "fetchOrders", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                    put( "fetchOpenOrders", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                    put( "fetchClosedOrders", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                    put( "fetchOrder", new ArrayList<Object>(Arrays.asList(finalOutcomeSymbol_2)) );
-                }};
+                Map<String, Object> privateTests = new HashMap<String, Object>();
+                privateTests.put("fetchBalance", new ArrayList<Object>(Arrays.asList()));
+                privateTests.put("fetchPositions", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                privateTests.put("fetchMyTrades", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                privateTests.put("fetchOrders", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                privateTests.put("fetchOpenOrders", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                privateTests.put("fetchClosedOrders", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
+                privateTests.put("fetchOrder", new ArrayList<Object>(Arrays.asList(outcomeSymbol)));
                 (this.runTests(exchange, privateTests, false)).join();
                 // order placement is real money — gated behind --fundedTests, like crypto createOrder
-                if (Helpers.isTrue(getCliArgValue("--fundedTests")))
+                if (getCliArgValue("--fundedTests"))
                 {
                     (this.testPredictionCreateCancelOrder(exchange, outcomeSymbol)).join();
                 }
@@ -1297,11 +1291,11 @@ public class TestMain extends BaseTest
 
     public Object AssertPredictionEvents(BaseExchange exchange, Object events)
     {
-        Assert((events instanceof List), Helpers.add(exchange.id, " fetchEvents/fetchEvent should return a list"));
-        Object eventsLength = Helpers.getArrayLength(events);
-        for (var i = 0; Helpers.isLessThan(i, eventsLength); i++)
+        Assert((events instanceof List), (exchange.id + " fetchEvents/fetchEvent should return a list"));
+        Integer eventsLength = ((List<?>)events).size();
+        for (var i = 0; (eventsLength != null && i < eventsLength); i++)
         {
-            this.AssertPredictionEvent(exchange, Helpers.GetValue(events, i));
+            this.AssertPredictionEvent(exchange, (events == null || i < 0 || i >= ((List<?>)events).size() ? null : ((List<?>)events).get(i)));
         }
         return true;
     }
@@ -1310,27 +1304,27 @@ public class TestMain extends BaseTest
     {
         // validates one PredictionEvent structure (id, event handle, markets each carrying an
         // outcomes list, and the optional typed fields when present)
-        String logText = Helpers.add(" event: ", exchange.json(eventVar));
-        Assert(java.util.Objects.equals(exchange.isDictionary(eventVar), true), (Helpers.add(exchange.id, " event should be a dict") + logText));
-        Assert(!java.util.Objects.equals(exchange.safeString(eventVar, "id"), null), (Helpers.add(exchange.id, " event missing id") + logText));
-        Assert(!java.util.Objects.equals(exchange.safeString(eventVar, "event"), null), (Helpers.add(exchange.id, " event missing the unified event handle") + logText));
-        Object markets = exchange.safeList(eventVar, "markets");
-        Assert(!java.util.Objects.equals(markets, null), (Helpers.add(exchange.id, " event missing markets") + logText));
-        Object marketsLength = Helpers.getArrayLength(markets);
-        Assert(java.util.Objects.equals(exchange.safeString(eventVar, "symbol"), null), (Helpers.add(exchange.id, " event must not carry the deprecated symbol key") + logText));
-        for (var i = 0; Helpers.isLessThan(i, marketsLength); i++)
+        String logText = (" event: " + exchange.json(eventVar));
+        Assert(java.util.Objects.equals(exchange.isDictionary(eventVar), true), ((exchange.id + " event should be a dict") + logText));
+        Assert(!java.util.Objects.equals(exchange.safeString(eventVar, "id"), null), ((exchange.id + " event missing id") + logText));
+        Assert(!java.util.Objects.equals(exchange.safeString(eventVar, "event"), null), ((exchange.id + " event missing the unified event handle") + logText));
+        List<Object> markets = exchange.safeList(eventVar, "markets", null);
+        Assert(!java.util.Objects.equals(markets, null), ((exchange.id + " event missing markets") + logText));
+        Integer marketsLength = (markets == null ? 0 : markets.size());
+        Assert(java.util.Objects.equals(exchange.safeString(eventVar, "symbol"), null), ((exchange.id + " event must not carry the deprecated symbol key") + logText));
+        for (var i = 0; (marketsLength != null && i < marketsLength); i++)
         {
-            Object market = Helpers.GetValue(markets, i);
-            Assert(java.util.Objects.equals(exchange.isDictionary(market), true), (Helpers.add(exchange.id, " event market should be a dict") + logText));
-            Assert(!java.util.Objects.equals(exchange.safeString(market, "market"), null), (Helpers.add(exchange.id, " event market missing the unified market handle") + logText));
+            Object market = (markets == null || i < 0 || i >= markets.size() ? null : markets.get(i));
+            Assert(java.util.Objects.equals(exchange.isDictionary(market), true), ((exchange.id + " event market should be a dict") + logText));
+            Assert(!java.util.Objects.equals(exchange.safeString(market, "market"), null), ((exchange.id + " event market missing the unified market handle") + logText));
             // 'symbol' is deprecated on prediction structures — the unified 'market' handle is the identity
-            Assert(java.util.Objects.equals(exchange.safeString(market, "symbol"), null), (Helpers.add(exchange.id, " event market must not carry the deprecated symbol key") + logText));
-            Object outcomes = exchange.safeList(market, "outcomes");
-            Assert(!java.util.Objects.equals(outcomes, null), (Helpers.add(exchange.id, " event market missing outcomes") + logText));
-            Object outcomesLength = Helpers.getArrayLength(outcomes);
-            for (var j = 0; Helpers.isLessThan(j, outcomesLength); j++)
+            Assert(java.util.Objects.equals(exchange.safeString(market, "symbol"), null), ((exchange.id + " event market must not carry the deprecated symbol key") + logText));
+            List<Object> outcomes = exchange.safeList(market, "outcomes", null);
+            Assert(!java.util.Objects.equals(outcomes, null), ((exchange.id + " event market missing outcomes") + logText));
+            Integer outcomesLength = (outcomes == null ? 0 : outcomes.size());
+            for (var j = 0; (outcomesLength != null && j < outcomesLength); j++)
             {
-                Assert(java.util.Objects.equals(exchange.safeString(Helpers.GetValue(outcomes, j), "symbol"), null), (Helpers.add(exchange.id, " event outcome must not carry the deprecated symbol key") + logText));
+                Assert(java.util.Objects.equals(exchange.safeString((outcomes == null || j < 0 || j >= outcomes.size() ? null : outcomes.get(j)), "symbol"), null), ((exchange.id + " event outcome must not carry the deprecated symbol key") + logText));
             }
         }
         // optional typed fields must have the right type when present
@@ -1339,19 +1333,19 @@ public class TestMain extends BaseTest
         {
             // typeof check, not `=== true || === false` — the latter transpiles to `== False`
             // in Python, which ruff rejects (E712)
-            Assert((active instanceof Boolean), (Helpers.add(exchange.id, " event active must be a bool") + logText));
+            Assert((active instanceof Boolean), ((exchange.id + " event active must be a bool") + logText));
         }
         Object tags = exchange.safeValue(eventVar, "tags");
         if (!java.util.Objects.equals(tags, null))
         {
-            Assert((tags instanceof List), (Helpers.add(exchange.id, " event tags must be a list") + logText));
+            Assert((tags instanceof List), ((exchange.id + " event tags must be a list") + logText));
         }
-        Object info = exchange.safeValue(eventVar, "info");
-        Assert(!java.util.Objects.equals(info, null), (Helpers.add(exchange.id, " event missing info") + logText));
+        boolean info = (exchange.safeValue(eventVar, "info")) != null;
+        Assert(info, ((exchange.id + " event missing info") + logText));
         return true;
     }
 
-    public CompletableFuture<Object> testPredictionCreateCancelOrder(BaseExchange exchange, Object outcome)
+    public CompletableFuture<Boolean> testPredictionCreateCancelOrder(BaseExchange exchange, Object outcome)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1403,17 +1397,17 @@ public class TestMain extends BaseTest
             // no try/finally and no re-throw from the catch (the typed-lang async lambdas can't do
             // either): record any failure, ALWAYS attempt the cancel, then report the failure
             Object order = null;
-            Object placedId = null;
+            String placedId = null;
             Object failure = null;
             try
             {
                 order = (callExchangeMethodDynamically(exchange, "createOrder", new ArrayList<Object>(Arrays.asList(outcome, "limit", "buy", amount, price)))).join();
-                Assert(!java.util.Objects.equals(order, null), Helpers.add("createOrder returned undefined for ", exchange.id));
-                Assert(java.util.Objects.equals(exchange.isDictionary(order), true), Helpers.add("createOrder did not return an order structure for ", exchange.id));
+                Assert(!java.util.Objects.equals(order, null), ("createOrder returned undefined for " + exchange.id));
+                Assert(java.util.Objects.equals(exchange.isDictionary(order), true), ("createOrder did not return an order structure for " + exchange.id));
                 placedId = exchange.safeString(order, "id");
-                Assert(!java.util.Objects.equals(placedId, null), Helpers.add("createOrder returned no order id for ", exchange.id));
+                Assert(!java.util.Objects.equals(placedId, null), ("createOrder returned no order id for " + exchange.id));
                 String returnedOutcome = exchange.safeString(order, "outcome");
-                Assert((java.util.Objects.equals(returnedOutcome, null)) || (java.util.Objects.equals(returnedOutcome, outcome)), Helpers.add((Helpers.add((Helpers.add("createOrder outcome \"", exchange.json(returnedOutcome)) + "\" should match requested \""), outcome) + "\" for "), exchange.id));
+                Assert((java.util.Objects.equals(returnedOutcome, null)) || (java.util.Objects.equals(returnedOutcome, outcome)), ((((("createOrder outcome \"" + exchange.json(returnedOutcome)) + "\" should match requested \"") + outcome) + "\" for ") + exchange.id));
             } catch(Exception e)
             {
                 failure = exceptionMessage(e);
@@ -1430,11 +1424,11 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> cancelPredictionOrder(BaseExchange exchange, Object orderId2, Object outcome)
+    public CompletableFuture<Boolean> cancelPredictionOrder(BaseExchange exchange, Object orderId, Object outcome)
     {
-        final Object orderId3 = orderId2;
+
         return BaseExchange.supplyAsync(() -> {
-            Object orderId = orderId3;
+
             if (java.util.Objects.equals(orderId, null))
             {
                 return true;
@@ -1458,7 +1452,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> runPrivateTests(BaseExchange exchange, Object symbols)
+    public CompletableFuture<Boolean> runPrivateTests(BaseExchange exchange, Object symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1466,13 +1460,13 @@ public class TestMain extends BaseTest
             // mirrors runPublicTests: the caller always passes the selected symbols as an array
             // (even a CLI-provided symbol arrives as a one-element array), and private tests run
             // on the primary symbol per market type
-            Object symbol = Helpers.GetValue(symbols, 0);
+            String symbol = exchange.safeString(symbols, 0);
             if (!java.util.Objects.equals(exchange.checkRequiredCredentials(false), true))
             {
                 dump("[INFO] Skipping private tests", "Keys not found");
                 return true;
             }
-            Object code = this.getExchangeCode(exchange);
+            Object code = this.getExchangeCode(exchange, (Object) null);
             // if (exchange.deepExtendedTest) {
             //     await test ('InvalidNonce', exchange, symbol);
             //     await test ('OrderNotFound', exchange, symbol);
@@ -1509,11 +1503,11 @@ public class TestMain extends BaseTest
                 put( "fetchBorrowRateHistory", new ArrayList<Object>(Arrays.asList(code)) );
                 put( "fetchLedgerEntry", new ArrayList<Object>(Arrays.asList(code)) );
             }};
-            if (Helpers.isTrue(getCliArgValue("--fundedTests")))
+            if (getCliArgValue("--fundedTests"))
             {
-                Helpers.addElementToObject(tests, "createOrder", new ArrayList<Object>(Arrays.asList(symbol)));
+                tests.put("createOrder", new ArrayList<Object>(Arrays.asList(symbol)));
             }
-            if (Helpers.isTrue(this.wsTests))
+            if (this.wsTests)
             {
                 tests = new HashMap<String, Object>() {{
                     put( "watchBalance", new ArrayList<Object>(Arrays.asList(code)) );
@@ -1523,24 +1517,24 @@ public class TestMain extends BaseTest
                     put( "watchPositions", new ArrayList<Object>(Arrays.asList(symbol)) );
                 }};
             }
-            Object market = exchange.market(symbol);
-            Object isSpot = Helpers.GetValue(market, "spot");
-            if (!Helpers.isTrue(this.wsTests))
+            Map<String, Object> market = exchange.market(symbol);
+            boolean isSpot = Boolean.TRUE.equals(market.get("spot"));
+            if (!this.wsTests)
             {
-                if (java.util.Objects.equals(isSpot, true))
+                if (isSpot)
                 {
-                    Helpers.addElementToObject(tests, "fetchCurrencies", new ArrayList<Object>(Arrays.asList()));
+                    tests.put("fetchCurrencies", new ArrayList<Object>(Arrays.asList()));
                 } else
                 {
                     // derivatives only
-                    Helpers.addElementToObject(tests, "fetchPositions", new ArrayList<Object>(Arrays.asList(symbol))); // this test fetches all positions for 1 symbol
-                    Helpers.addElementToObject(tests, "fetchPosition", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "fetchPositionRisk", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "setPositionMode", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "setMarginMode", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "fetchOpenInterestHistory", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "fetchFundingRateHistory", new ArrayList<Object>(Arrays.asList(symbol)));
-                    Helpers.addElementToObject(tests, "fetchFundingHistory", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("fetchPositions", new ArrayList<Object>(Arrays.asList(symbol))); // this test fetches all positions for 1 symbol
+                    tests.put("fetchPosition", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("fetchPositionRisk", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("setPositionMode", new ArrayList<Object>(Arrays.asList(false, symbol)));
+                    tests.put("setMarginMode", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("fetchOpenInterestHistory", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("fetchFundingRateHistory", new ArrayList<Object>(Arrays.asList(symbol)));
+                    tests.put("fetchFundingHistory", new ArrayList<Object>(Arrays.asList(symbol)));
                 }
             }
             // const combinedTests = exchange.deepExtend (this.publicTests, privateTests);
@@ -1550,7 +1544,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testProxies(BaseExchange exchange)
+    public CompletableFuture<Boolean> testProxies(BaseExchange exchange)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1558,29 +1552,29 @@ public class TestMain extends BaseTest
             // these tests should be synchronously executed, because of conflicting nature of proxy settings
             Object proxyTestName = this.proxyTestFileName;
             // todo: temporary skip for sync py
-            if (Helpers.isTrue(java.util.Objects.equals(this.ext, "py") && Helpers.isTrue(isSync())))
+            if (java.util.Objects.equals(this.ext, "py") && isSync())
             {
                 return true;
             }
             // try proxy several times
             Integer maxRetries = 3;
             Object exceptionMessageString = null;
-            for (var j = 0; Helpers.isLessThan(j, maxRetries); j++)
+            for (var j = 0; (maxRetries != null && j < maxRetries); j++)
             {
                 try
                 {
-                    (this.testMethod(proxyTestName, exchange, new ArrayList<Object>(Arrays.asList()), true)).join();
+                    (this.testMethod((String) (proxyTestName), exchange, new ArrayList<Object>(Arrays.asList()), true)).join();
                     return true;  // if successfull, then end the test
                 } catch(Exception e)
                 {
                     exceptionMessageString = exceptionMessage(e);
-                    (exchange.sleep(Helpers.multiply(j, 1000))).join();
+                    (exchange.sleep((j * 1000L))).join();
                 }
             }
             // if exception was set, then throw it
             if (!java.util.Objects.equals(exceptionMessageString, null))
             {
-                Object errorMessage = Helpers.add((("[TEST_FAILURE] Failed " + proxyTestName) + " : "), exceptionMessageString);
+                String errorMessage = ((("[TEST_FAILURE] Failed " + proxyTestName) + " : ") + exceptionMessageString);
                 // temporary comment the below, because c# transpilation failure
                 // throw new Exchange Error (errorMessage.toString ());
                 dump(("[TEST_WARNING]" + errorMessage));
@@ -1596,16 +1590,20 @@ public class TestMain extends BaseTest
         if (java.util.Objects.equals(exchange.id, "binance"))
         {
             Assert(java.util.Objects.equals(exchange.hostname, null) || java.util.Objects.equals(exchange.hostname, ""), "binance.com hostname should be empty");
-            Assert(java.util.Objects.equals(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://api.binance.com/api/v3"), Helpers.add("https://api.binance.com/api/v3 does not match: ", Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public")));
-            Assert((Helpers.inOp(Helpers.GetValue(Helpers.GetValue(exchange.api, "sapi"), "get"), "lending/union/account")), Helpers.add("SAPI should contain the endpoint lending/union/account, ", jsonStringify(Helpers.GetValue(Helpers.GetValue(exchange.api, "sapi"), "get"))));
+            Map<String, Object> apiUrls = exchange.safeDict(exchange.urls, "api", new HashMap<String, Object>() {{}});
+            Assert(java.util.Objects.equals(apiUrls.get("public"), "https://api.binance.com/api/v3"), ("https://api.binance.com/api/v3 does not match: " + apiUrls.get("public")));
+            Map<String, Object> sapiApi = exchange.safeDict(exchange.api, "sapi", new HashMap<String, Object>() {{}});
+            Map<String, Object> sapiGet = exchange.safeDict(sapiApi, "get", new HashMap<String, Object>() {{}});
+            Assert(((sapiGet != null && sapiGet.containsKey("lending/union/account"))), ("SAPI should contain the endpoint lending/union/account, " + io.github.ccxt.base.Functions.json(sapiGet)));
         } else if (java.util.Objects.equals(exchange.id, "binanceus"))
         {
-            Assert(java.util.Objects.equals(exchange.hostname, "binance.us"), Helpers.add("binance.us hostname does not match ", exchange.hostname));
-            Assert(java.util.Objects.equals(Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public"), "https://api.binance.us/api/v3"), Helpers.add("https://api.binance.us/api/v3 does not match: ", Helpers.GetValue(Helpers.GetValue(exchange.urls, "api"), "public")));
+            Assert(java.util.Objects.equals(exchange.hostname, "binance.us"), ("binance.us hostname does not match " + exchange.hostname));
+            Map<String, Object> apiUrlsUs = exchange.safeDict(exchange.urls, "api", new HashMap<String, Object>() {{}});
+            Assert(java.util.Objects.equals(apiUrlsUs.get("public"), "https://api.binance.us/api/v3"), ("https://api.binance.us/api/v3 does not match: " + apiUrlsUs.get("public")));
         }
     }
 
-    public CompletableFuture<Object> testReturnResponseHeaders(Exchange exchange)
+    public CompletableFuture<Boolean> testReturnResponseHeaders(Exchange exchange)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1615,20 +1613,20 @@ public class TestMain extends BaseTest
                 return false;  // this test is only for binance exchange for now
             }
             exchange.returnResponseHeaders = true;
-            Object ticker = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/USDT"})).join();
-            Object info = Helpers.GetValue(ticker, "info");
-            Object headers = Helpers.GetValue(info, "responseHeaders");
-            List<Object> headersKeys = Helpers.objectKeys(headers);
-            Assert(((List<?>)headersKeys).size() > 0, "Response headers should not be empty");
-            Object headerValues = Helpers.objectValues(headers);
-            Assert(((List<?>)headerValues).size() > 0, "Response headers values should not be empty");
+            Object ticker = (exchange.fetchTicker("BTC/USDT", new HashMap<String, Object>() {{}})).join();
+            Object info = ((Map<String, Object>)ticker).get("info");
+            Map<String, Object> headers = exchange.safeDict(info, "responseHeaders", new HashMap<String, Object>() {{}});
+            List<Object> headersKeys = (headers == null ? new ArrayList<Object>() : new ArrayList<Object>(headers.keySet()));
+            Assert(headersKeys.size() > 0, "Response headers should not be empty");
+            List<Object> headerValues = (headers == null ? new ArrayList<Object>() : new ArrayList<Object>(headers.values()));
+            Assert(headerValues.size() > 0, "Response headers values should not be empty");
             exchange.returnResponseHeaders = false;
             return true;
         });
 
     }
 
-    public CompletableFuture<Object> startTest(BaseExchange exchange, Object symbolArgv)
+    public CompletableFuture<Boolean> startTest(BaseExchange exchange, Object symbolArgv)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -1640,17 +1638,17 @@ public class TestMain extends BaseTest
             }
             this.checkConstructor(exchange);
             // await this.testReturnResponseHeaders (exchange);
-            if (Helpers.isTrue(this.sandbox) || (java.util.Objects.equals(getExchangeProp(exchange, "sandbox"), true)))
+            if (this.sandbox || (java.util.Objects.equals(getExchangeProp(exchange, "sandbox"), true)))
             {
                 exchange.setSandboxMode(true);
             }
             this.testHasProps(exchange);
             try
             {
-                Object result = (this.loadExchange(exchange)).join();
-                if (!Helpers.isTrue(result))
+                Boolean result = (this.loadExchange(exchange)).join();
+                if (!Boolean.TRUE.equals(result))
                 {
-                    if (!Helpers.isTrue(isSync()))
+                    if (!isSync())
                     {
                         (close(exchange)).join();
                     }
@@ -1661,13 +1659,13 @@ public class TestMain extends BaseTest
                 //     // await this.testProxies (exchange);
                 // }
                 (this.testExchange(exchange, symbolArgv)).join();
-                if (!Helpers.isTrue(isSync()))
+                if (!isSync())
                 {
                     (close(exchange)).join();
                 }
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(isSync()))
+                if (!isSync())
                 {
                     (close(exchange)).join();
                 }
@@ -1683,18 +1681,18 @@ public class TestMain extends BaseTest
         Object watchOrderBookSkips = this.getSkips(exchange, "watchOrderBook");
         Object fetchOrderBookSkips = this.getSkips(exchange, "fetchOrderBook");
         // ensure with hardcoded list of required methods
-        if (Helpers.isTrue(this.wsTests) && (!java.util.Objects.equals(exchange.safeBool(exchange.has, "watchOrderBook", false), true)) && !(watchOrderBookSkips instanceof String))
+        if (this.wsTests && (!Boolean.TRUE.equals(exchange.safeBool(exchange.has, "watchOrderBook", false))) && !(watchOrderBookSkips instanceof String))
         {
             dump("[TEST_FAILURE] Method \"watchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange");
             exitScript(1);
-        } else if (!Helpers.isTrue(this.wsTests) && (!java.util.Objects.equals(exchange.safeBool(exchange.has, "fetchOrderBook", false), true)) && !(fetchOrderBookSkips instanceof String))
+        } else if (!this.wsTests && (!Boolean.TRUE.equals(exchange.safeBool(exchange.has, "fetchOrderBook", false))) && !(fetchOrderBookSkips instanceof String))
         {
             dump("[TEST_FAILURE] Method \"fetchOrderBook\" is not set in \"has\", please check the \"has\" property of exchange");
             exitScript(1);
         }
     }
 
-    public void AssertStaticError(Object cond, Object message, Object calculatedOutput, Object storedOutput, Object... optionalArgs)
+    public void AssertStaticError(boolean cond, String message, Object calculatedOutput, Object storedOutput, Object key)
     {
         //  -----------------------------------------------------------------------------
         //  --- Init of static tests functions------------------------------------------
@@ -1705,72 +1703,70 @@ public class TestMain extends BaseTest
         // That is cheap in JS but O(tree²) in the Rust port (each level
         // re-serialises its whole subtree) — it made `--responseTests`
         // take minutes. Bail out before stringifying when the check holds.
-        Object key = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        if (Helpers.isTrue(cond))
+        if (cond)
         {
             return;
         }
-        Object calculatedString = jsonStringify(calculatedOutput);
-        Object storedString = jsonStringify(storedOutput);
-        Object errorMessage = message;
+        String calculatedString = io.github.ccxt.base.Functions.json(calculatedOutput);
+        String storedString = io.github.ccxt.base.Functions.json(storedOutput);
+        String errorMessage = message;
         if (!java.util.Objects.equals(key, null))
         {
-            errorMessage = (Helpers.add("[", key) + "]");
+            errorMessage = (("[" + key) + "]");
         }
-        errorMessage = Helpers.add(errorMessage, Helpers.add((Helpers.add(" computed: ", storedString) + " stored: "), calculatedString));
+        errorMessage = (errorMessage + (((" computed: " + storedString) + " stored: ") + calculatedString));
         Assert(cond, errorMessage);
     }
 
-    public Object loadMarketsFromFile(Object id)
+    public Object loadMarketsFromFile(String id)
     {
         // load markets from file
         // to make this test as fast as possible
         // and basically independent from the exchange
         // so we can run it offline
-        String filename = (Helpers.add(Helpers.add(getRootDir(), "./ts/src/test/static/markets/"), id) + ".json");
+        String filename = (((getRootDir() + "./ts/src/test/static/markets/") + id) + ".json");
         Object content = ioFileRead(filename);
         return content;
     }
 
-    public Object loadEventsFromFile(Object id)
+    public Object loadEventsFromFile(String id)
     {
         // prediction fixtures are cached as an event -> markets -> outcomes hierarchy under
         // static/events/<id>.json; returns undefined when the exchange has no events fixture
-        String filename = (Helpers.add(Helpers.add(getRootDir(), "./ts/src/test/static/events/"), id) + ".json");
-        if (!Helpers.isTrue(ioFileExists(filename)))
+        String filename = (((getRootDir() + "./ts/src/test/static/events/") + id) + ".json");
+        if (!ioFileExists(filename))
         {
             return null;
         }
         return ioFileRead(filename);
     }
 
-    public Object loadCurrenciesFromFile(Object id)
+    public Object loadCurrenciesFromFile(String id)
     {
-        String filename = (Helpers.add(Helpers.add(getRootDir(), "./ts/src/test/static/currencies/"), id) + ".json");
+        String filename = (((getRootDir() + "./ts/src/test/static/currencies/") + id) + ".json");
         Object content = ioFileRead(filename);
         return content;
     }
 
-    public Object loadStaticData(Object folder, Object... optionalArgs)
+    public Map<String, Object> loadStaticData(String folder, Object targetExchange)
     {
-        Object targetExchange = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Map<String, Object> result = new HashMap<String, Object>() {{}};
         if (!java.util.Objects.equals(targetExchange, null) && !java.util.Objects.equals(targetExchange, ""))
         {
             // read a single exchange
-            String path = (Helpers.add(folder, targetExchange) + ".json");
-            if (!Helpers.isTrue(ioFileExists(path)))
+            String path = ((folder + targetExchange) + ".json");
+            if (!ioFileExists(path))
             {
                 dump(("[WARN] tests not found: " + path));
                 return null;
             }
-            Helpers.addElementToObject(result, targetExchange, ioFileRead(path));
+            result.put((String)targetExchange, ioFileRead(path));
             return result;
         }
         Object files = ioDirRead(folder);
-        for (var i = 0; i < Helpers.getArrayLength(files); i++)
+        for (var i = 0; i < ((List<?>)files).size(); i++)
         {
-            Object file = Helpers.GetValue(files, i);
+            Object file = (files == null || i < 0 || i >= ((List<?>)files).size() ? null : ((List<?>)files).get(i));
             // the only non-json entry in the static dirs is the prediction/ subfolder (prediction
             // fixtures live under static/<type>/prediction/). skip it by name — a string-equality
             // check the AST transpiler renders correctly in every language (indexOf/slice on this
@@ -1779,32 +1775,32 @@ public class TestMain extends BaseTest
             {
                 continue;
             }
-            Object exchangeName = Helpers.replace(((String)file), ".json", "");
-            Object content = ioFileRead(Helpers.add(folder, file));
-            ((Map<String, Object>)result).put((String)exchangeName, content);
+            String exchangeName = (file == null ? null : ((String)file).replaceFirst(java.util.regex.Pattern.quote(".json"), ""));
+            Object content = ioFileRead((folder + file));
+            result.put(exchangeName, content);
         }
         return result;
     }
 
-    public Object removeHostnamefromUrl(Object url)
+    public Object removeHostnamefromUrl(String url)
     {
         if (java.util.Objects.equals(url, null))
         {
             return null;
         }
-        Object urlParts = new ArrayList<Object>(Arrays.asList(((String)url).split(java.util.regex.Pattern.quote("/"))));
-        Object res = "";
-        for (var i = 0; i < ((List<?>)urlParts).size(); i++)
+        List<String> urlParts = new ArrayList<String>(Arrays.asList(url.split(java.util.regex.Pattern.quote("/"))));
+        String res = "";
+        for (var i = 0; i < urlParts.size(); i++)
         {
-            if (Helpers.isGreaterThan(i, 2))
+            if (i > 2)
             {
-                String current = (String) Helpers.GetValue(urlParts, i);
-                if (Helpers.isGreaterThan(((String)current).indexOf("?"), -1))
+                String current = (String) urlParts.get(i);
+                if (current.indexOf("?") > -1)
                 {
                     // handle urls like this: /v1/account/accounts?AccessK
-                    Object currentParts = new ArrayList<Object>(Arrays.asList(((String)current).split(java.util.regex.Pattern.quote("?"))));
+                    List<String> currentParts = new ArrayList<String>(Arrays.asList(current.split(java.util.regex.Pattern.quote("?"))));
                     res = (res + "/");
-                    res = Helpers.add(res, Helpers.GetValue(currentParts, 0));
+                    res = (res + currentParts.get(0));
                     break;
                 }
                 res = (res + "/");
@@ -1814,27 +1810,31 @@ public class TestMain extends BaseTest
         return res;
     }
 
-    public Object urlencodedToDict(Object url)
+    public Object urlencodedToDict(String url)
     {
         Map<String, Object> result = new HashMap<String, Object>() {{}};
-        Object parts = new ArrayList<Object>(Arrays.asList(((String)url).split(java.util.regex.Pattern.quote("&"))));
-        for (var i = 0; i < ((List<?>)parts).size(); i++)
+        if (java.util.Objects.equals(url, null))
         {
-            String part = (String) Helpers.GetValue(parts, i);
-            Object keyValue = new ArrayList<Object>(Arrays.asList(((String)part).split(java.util.regex.Pattern.quote("="))));
-            Object keysLength = ((List<?>)keyValue).size();
+            return result;
+        }
+        List<String> parts = new ArrayList<String>(Arrays.asList(url.split(java.util.regex.Pattern.quote("&"))));
+        for (var i = 0; i < parts.size(); i++)
+        {
+            String part = (String) parts.get(i);
+            List<String> keyValue = new ArrayList<String>(Arrays.asList(part.split(java.util.regex.Pattern.quote("="))));
+            Integer keysLength = keyValue.size();
             if (!java.util.Objects.equals(keysLength, 2))
             {
                 continue;
             }
-            String key = (String) Helpers.GetValue(keyValue, 0);
-            Object value = Helpers.GetValue(keyValue, 1);
-            if ((!java.util.Objects.equals(value, null)) && (Helpers.isTrue((((String)value).startsWith("["))) || Helpers.isTrue((((String)value).startsWith("{")))))
+            String key = (String) keyValue.get(0);
+            Object value = keyValue.get(1);
+            if ((!java.util.Objects.equals(value, null)) && ((((String)value).startsWith("[")) || (((String)value).startsWith("{"))))
             {
                 // some exchanges might return something like this: timestamp=1699382693405&batchOrders=[{\"symbol\":\"LTCUSDT\",\"side\":\"BUY\",\"newClientOrderI
-                value = jsonParse(value);
+                value = io.github.ccxt.base.JsonHelper.deserialize((keyValue == null || 1 >= keyValue.size() ? null : keyValue.get(1)));
             }
-            ((Map<String, Object>)result).put((String)key, value);
+            result.put(key, value);
         }
         return result;
     }
@@ -1844,11 +1844,11 @@ public class TestMain extends BaseTest
     // computed float zero would not be treated as empty and would mismatch a stored null (#30082)
     public Object isEmptyOutputValue(BaseExchange exchange, Object value)
     {
-        if ((java.util.Objects.equals(value, null)) || (java.util.Objects.equals(value, false)) || (java.util.Objects.equals(value, "")))
+        if ((java.util.Objects.equals(value, null)) || java.util.Objects.equals(value, null) || (java.util.Objects.equals(value, false)) || (java.util.Objects.equals(value, "")))
         {
             return true;
         }
-        if (Helpers.isTrue(Helpers.isTrue(exchange.isDictionary(value)) || (value instanceof List)))
+        if (exchange.isDictionary(value) || (value instanceof List))
         {
             return false;  // a non-empty container, `!value` is false for containers in js
         }
@@ -1858,12 +1858,13 @@ public class TestMain extends BaseTest
         }
         // whatever is left is numeric - compare with inequalities so that int and float zero
         // are both detected in every language
-        return (Helpers.isLessThanOrEqual(value, 0)) && (Helpers.isGreaterThanOrEqual(value, 0));
+        Double numericValue = exchange.parseNumber(exchange.numberToString(value));
+        return (!java.util.Objects.equals(numericValue, null)) && ((numericValue <= 0)) && ((numericValue >= 0));
     }
 
     public Object isVacantValue(BaseExchange exchange, Object value)
     {
-        // C# only. The unified types are structs, so the two sides of the comparison
+        // C# and Go only. The unified types are structs, so the two sides of the comparison
         // carry different key sets for reasons that are structural, not behavioural:
         //   - a struct field the venue never populated is still a field, and comes
         //     back as an explicit null the fixture may not carry (Balance.debt);
@@ -1872,7 +1873,7 @@ public class TestMain extends BaseTest
         //     stored value is `[]` or a list of all-null Fee objects).
         // Neither direction is recoverable from the struct, so a key that is absent
         // on one side counts as a difference only when it actually carries data.
-        if (Helpers.isTrue(isNullValue(value)))
+        if (java.util.Objects.equals(value, null))
         {
             return true;
         }
@@ -1887,12 +1888,13 @@ public class TestMain extends BaseTest
             }
             return true;
         }
-        if (Helpers.isTrue(exchange.isDictionary(value)))
+        if (exchange.isDictionary(value))
         {
-            List<Object> keys = Helpers.objectKeys(value);
-            for (var i = 0; i < ((List<?>)keys).size(); i++)
+            Map<String, Object> valueDict = exchange.extend(value, new HashMap<String, Object>() {{}});
+            List<String> keys = (valueDict == null ? new ArrayList<String>() : new ArrayList<String>(valueDict.keySet()));
+            for (var i = 0; i < keys.size(); i++)
             {
-                if (!Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(value, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))))))
+                if (!Boolean.TRUE.equals(this.isVacantValue(exchange, exchange.safeValue(valueDict, (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i))))))
                 {
                     return false;
                 }
@@ -1902,29 +1904,45 @@ public class TestMain extends BaseTest
         return false;
     }
 
-    public Object countSignificantKeys(BaseExchange exchange, Object target, Object otherKeys)
+    public long countSignificantKeys(BaseExchange exchange, Map<String, Object> target, Object otherKeys)
     {
         // count the keys of `target`, skipping those the other side does not have at
         // all and which carry no data here (see isVacantValue)
-        List<Object> keys = Helpers.objectKeys(target);
-        Object count = 0;
-        for (var i = 0; i < ((List<?>)keys).size(); i++)
+        List<String> keys = (target == null ? new ArrayList<String>() : new ArrayList<String>(target.keySet()));
+        long count = 0;
+        for (var i = 0; i < keys.size(); i++)
         {
-            Object key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            if (!Helpers.isTrue((exchange.inArray(key, otherKeys))) && Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(target, key))))
+            String key = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            if (!exchange.inArray(key, otherKeys) && Boolean.TRUE.equals(this.isVacantValue(exchange, exchange.safeValue(target, key))))
             {
                 continue;
             }
-            count = Helpers.add(count, 1);
+            count = (count + 1L);
         }
         return count;
     }
 
-    public Object AssertNewAndStoredOutputInner(BaseExchange exchange, Object skipKeys, Object newOutput, Object storedOutput, Object... optionalArgs)
+    public Object effectiveSkipKeys(BaseExchange exchange, Object exchangeData, Object entry)
     {
-        Object strictTypeCheck = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        Object AssertingKey = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-        if (Helpers.isTrue(Helpers.isTrue(isNullValue(newOutput)) && Helpers.isTrue(isNullValue(storedOutput))))
+        // 'forceCheckKeys' re-enables the full comparison (both presence and value)
+        // for the listed keys in this one entry, overriding the file-level 'skipKeys'
+        List<Object> rawSkipKeys = exchange.safeList(exchangeData, "skipKeys", new ArrayList<Object>(Arrays.asList()));
+        List<Object> forceCheckKeys = exchange.safeList(entry, "forceCheckKeys", new ArrayList<Object>(Arrays.asList()));
+        List<Object> skipKeys = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < rawSkipKeys.size(); i++)
+        {
+            Object key = (rawSkipKeys == null || i < 0 || i >= rawSkipKeys.size() ? null : rawSkipKeys.get(i));
+            if (!exchange.inArray(key, forceCheckKeys))
+            {
+                skipKeys.add(key);
+            }
+        }
+        return skipKeys;
+    }
+
+    public Object AssertNewAndStoredOutputInner(BaseExchange exchange, Object skipKeys, Object newOutput, Object storedOutput, Object strictTypeCheck, Object AssertingKey)
+    {
+        if (java.util.Objects.equals(newOutput, null) && java.util.Objects.equals(storedOutput, null))
         {
             return true;
         }
@@ -1934,7 +1952,7 @@ public class TestMain extends BaseTest
         {
             return true;
         }
-        if (java.util.Objects.equals(this.lang, "C#"))
+        if ((java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO")))
         {
             // a struct is never null: an absent `fee` comes back as a Fee whose every
             // field is null, and an absent `fees` as []. The stored fixture writes the
@@ -1946,44 +1964,46 @@ public class TestMain extends BaseTest
             }
         }
         // if needed convert stringified jsons to objects
-        if (((storedOutput instanceof String)) && ((newOutput instanceof String)) && Helpers.isTrue(((String)storedOutput).startsWith("{")) && Helpers.isTrue(((String)newOutput).startsWith("{")))
+        if (((storedOutput instanceof String)) && ((newOutput instanceof String)) && ((String)storedOutput).startsWith("{") && ((String)newOutput).startsWith("{"))
         {
-            storedOutput = jsonParse(storedOutput);
-            newOutput = jsonParse(newOutput);
+            storedOutput = exchange.parseJson(storedOutput);
+            newOutput = exchange.parseJson(newOutput);
         }
-        if (Helpers.isTrue(Helpers.isTrue(exchange.isDictionary(storedOutput)) && Helpers.isTrue(exchange.isDictionary(newOutput))))
+        if (exchange.isDictionary(storedOutput) && exchange.isDictionary(newOutput))
         {
-            List<Object> storedOutputKeys = Helpers.objectKeys(storedOutput);
-            List<Object> newOutputKeys = Helpers.objectKeys(newOutput);
-            Object storedKeysLength = ((List<?>)storedOutputKeys).size();
-            Object newKeysLength = ((List<?>)newOutputKeys).size();
-            if (java.util.Objects.equals(this.lang, "C#"))
+            Map<String, Object> storedOutputDict = exchange.extend(storedOutput, new HashMap<String, Object>() {{}});
+            Map<String, Object> newOutputDict = exchange.extend(newOutput, new HashMap<String, Object>() {{}});
+            List<String> storedOutputKeys = (storedOutputDict == null ? new ArrayList<String>() : new ArrayList<String>(storedOutputDict.keySet()));
+            List<String> newOutputKeys = (newOutputDict == null ? new ArrayList<String>() : new ArrayList<String>(newOutputDict.keySet()));
+            long storedKeysLength = storedOutputKeys.size();
+            long newKeysLength = newOutputKeys.size();
+            if ((java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO")))
             {
                 // the unified types are structs there, so an unpopulated field still
                 // comes back (as an explicit null) and a unified key with no struct
                 // field cannot come back at all; count only the keys that carry data
-                storedKeysLength = this.countSignificantKeys(exchange, storedOutput, newOutputKeys);
-                newKeysLength = this.countSignificantKeys(exchange, newOutput, storedOutputKeys);
+                storedKeysLength = this.countSignificantKeys(exchange, storedOutputDict, newOutputKeys);
+                newKeysLength = this.countSignificantKeys(exchange, newOutputDict, storedOutputKeys);
             }
-            this.AssertStaticError(Helpers.isEqual(storedKeysLength, newKeysLength), "output length mismatch", storedOutput, newOutput);
+            this.AssertStaticError((storedKeysLength == newKeysLength), "output length mismatch", storedOutput, newOutput, null);
             // iterate over the keys
-            for (var i = 0; i < ((List<?>)storedOutputKeys).size(); i++)
+            for (var i = 0; i < storedOutputKeys.size(); i++)
             {
-                Object key = (storedOutputKeys == null || i < 0 || i >= storedOutputKeys.size() ? null : storedOutputKeys.get(i));
-                if (Helpers.isTrue(exchange.inArray(key, skipKeys)))
+                String key = (storedOutputKeys == null || i < 0 || i >= storedOutputKeys.size() ? null : storedOutputKeys.get(i));
+                if (!exchange.inArray(key, newOutputKeys))
                 {
-                    continue;
-                }
-                if (!Helpers.isTrue((exchange.inArray(key, newOutputKeys))))
-                {
-                    if ((java.util.Objects.equals(this.lang, "C#")) && Boolean.TRUE.equals(this.isVacantValue(exchange, Helpers.GetValue(storedOutput, key))))
+                    if (((java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO"))) && Boolean.TRUE.equals(this.isVacantValue(exchange, exchange.safeValue(storedOutput, key))))
                     {
                         continue;
                     }
-                    this.AssertStaticError(false, ("output key missing: " + key), storedOutput, newOutput);
+                    this.AssertStaticError(false, ("output key missing: " + key), storedOutput, newOutput, null);
                 }
-                Object storedValue = Helpers.GetValue(storedOutput, key);
-                Object newValue = Helpers.GetValue(newOutput, key);
+                if (exchange.inArray(key, skipKeys))
+                {
+                    continue;
+                }
+                Object storedValue = exchange.safeValue(storedOutput, key);
+                Object newValue = exchange.safeValue(newOutput, key);
                 // Recurse into the *inner* (non-try/catch) variant: the
                 // wrapper's try/catch is only for top-level failure
                 // reporting, and in the Rust port it transpiles to a
@@ -1991,35 +2011,35 @@ public class TestMain extends BaseTest
                 // of a result's thousands of nodes made `--responseTests`
                 // take minutes. A failure still unwinds to the single
                 // top-level wrapper.
-                this.AssertNewAndStoredOutputInner(exchange, skipKeys, newValue, storedValue, strictTypeCheck, key);
+                this.AssertNewAndStoredOutputInner(exchange, skipKeys, newValue, storedValue, java.util.Objects.requireNonNullElse(strictTypeCheck, true), key);
             }
-        } else if ((!java.util.Objects.equals(storedOutput, null)) && (!java.util.Objects.equals(newOutput, null)) && (storedOutput instanceof List) && (newOutput instanceof List))
+        } else if ((!java.util.Objects.equals(storedOutput, null)) && (!java.util.Objects.equals(newOutput, null)) && (storedOutput instanceof List) && ((newOutput instanceof List)))
         {
-            Object storedArrayLength = ((List<?>)storedOutput).size();
-            Object newArrayLength = ((List<?>)newOutput).size();
-            this.AssertStaticError(java.util.Objects.equals(storedArrayLength, newArrayLength), "output length mismatch", storedOutput, newOutput);
+            Integer storedArrayLength = ((List<?>)storedOutput).size();
+            Integer newArrayLength = ((List<?>)newOutput).size();
+            this.AssertStaticError(java.util.Objects.equals(storedArrayLength, newArrayLength), "output length mismatch", storedOutput, newOutput, null);
             for (var i = 0; i < ((List<?>)storedOutput).size(); i++)
             {
                 Object storedItem = (storedOutput == null || i < 0 || i >= ((List<?>)storedOutput).size() ? null : ((List<?>)storedOutput).get(i));
                 Object newItem = (newOutput == null || i < 0 || i >= ((List<?>)newOutput).size() ? null : ((List<?>)newOutput).get(i));
-                this.AssertNewAndStoredOutputInner(exchange, skipKeys, newItem, storedItem, strictTypeCheck);
+                this.AssertNewAndStoredOutputInner(exchange, skipKeys, newItem, storedItem, java.util.Objects.requireNonNullElse(strictTypeCheck, true), null);
             }
         } else
         {
             // built-in types like strings, numbers, booleans
-            Object sanitizedNewOutput = ((Helpers.isTrue((isNullValue(newOutput))))) ? null : newOutput; // we store undefined as nulls in the json file so we need to convert it back
-            Object sanitizedStoredOutput = ((Helpers.isTrue((isNullValue(storedOutput))))) ? null : storedOutput;
+            Object sanitizedNewOutput = ((java.util.Objects.equals(newOutput, null))) ? null : newOutput; // we store undefined as nulls in the json file so we need to convert it back
+            Object sanitizedStoredOutput = ((java.util.Objects.equals(storedOutput, null))) ? null : storedOutput;
             // a truthiness test here turns a real 0 / 0.0 / "" into "undefined", which a
             // typed core hits constantly (its Num fields are real doubles, so an unset
             // cost arrives as 0.0 rather than as a string). Test for undefined instead.
-            Object newOutputString = (((!java.util.Objects.equals(sanitizedNewOutput, null)))) ? String.valueOf(sanitizedNewOutput) : "undefined";
-            Object storedOutputString = (((!java.util.Objects.equals(sanitizedStoredOutput, null)))) ? String.valueOf(sanitizedStoredOutput) : "undefined";
-            Object messageError = Helpers.add((Helpers.add("output value mismatch:", newOutputString) + " != "), storedOutputString);
-            if (Helpers.isTrue(strictTypeCheck) && (!java.util.Objects.equals(this.lang, "C#")))
+            String newOutputString = (((!java.util.Objects.equals(sanitizedNewOutput, null)))) ? String.valueOf(sanitizedNewOutput) : "undefined";
+            String storedOutputString = (((!java.util.Objects.equals(sanitizedStoredOutput, null)))) ? String.valueOf(sanitizedStoredOutput) : "undefined";
+            String messageError = ((("output value mismatch:" + newOutputString) + " != ") + storedOutputString);
+            if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(strictTypeCheck, true)) && (!java.util.Objects.equals(this.lang, "C#")))
             {
                 // upon building the request we want strict type check to make sure all the types are correct
                 // when comparing the response we want to allow some flexibility, because a 50.0 can be equal to 50 after saving it to the json file
-                this.AssertStaticError(Helpers.isEqual(sanitizedNewOutput, sanitizedStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
+                this.AssertStaticError(java.util.Objects.equals(sanitizedNewOutput, sanitizedStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
             } else
             {
                 Boolean isComputedBool = ((sanitizedNewOutput instanceof Boolean));
@@ -2029,13 +2049,13 @@ public class TestMain extends BaseTest
                 Boolean isComputedUndefined = (java.util.Objects.equals(sanitizedNewOutput, null));
                 Boolean isStoredUndefined = (java.util.Objects.equals(sanitizedStoredOutput, null));
                 Boolean shouldBeSame = (java.util.Objects.equals(isComputedBool, isStoredBool)) && (java.util.Objects.equals(isComputedString, isStoredString)) && (java.util.Objects.equals(isComputedUndefined, isStoredUndefined));
-                if (!Boolean.TRUE.equals(shouldBeSame) && ((java.util.Objects.equals(this.lang, "PY")) || (java.util.Objects.equals(this.lang, "C#"))) && !Boolean.TRUE.equals(isComputedBool) && !Boolean.TRUE.equals(isStoredBool) && !Boolean.TRUE.equals(isComputedUndefined) && !Boolean.TRUE.equals(isStoredUndefined))
+                if (!Boolean.TRUE.equals(shouldBeSame) && ((java.util.Objects.equals(this.lang, "PY")) || (java.util.Objects.equals(this.lang, "C#")) || (java.util.Objects.equals(this.lang, "GO"))) && !Boolean.TRUE.equals(isComputedBool) && !Boolean.TRUE.equals(isStoredBool) && !Boolean.TRUE.equals(isComputedUndefined) && !Boolean.TRUE.equals(isStoredUndefined))
                 {
                     // python parses json numbers natively (arbitrary-precision ints), while fixtures
                     // captured under number-quoting store them as strings - compare numerically like C#/GO
                     // c#: a typed core returns the unified `Num` fields as a real double, whereas the
                     // fixture was captured through the untyped path and kept the venue's quoted string
-                    // (cost "0.02" vs 0.02) - same value, different json spelling
+                    // (cost "0.02" vs 0.02) - same value, different json spelling; go structs likewise
                     // pass the sanitized VALUES, not their string forms: C# renders a small
                     // double as "6.79E-05", which parseToNumeric cannot parse. And only the
                     // STRING side needs parsing - parseToNumeric round-trips a double through
@@ -2061,7 +2081,7 @@ public class TestMain extends BaseTest
                     }
                     if (Boolean.TRUE.equals(isNumber))
                     {
-                        this.AssertStaticError(Helpers.isEqual(computedNumeric, storedNumeric), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(java.util.Objects.equals(computedNumeric, storedNumeric), messageError, storedOutput, newOutput, AssertingKey);
                         return true;
                     }
                 }
@@ -2086,16 +2106,16 @@ public class TestMain extends BaseTest
                         }
                         if (Boolean.TRUE.equals(isNumber))
                         {
-                            this.AssertStaticError(Helpers.isEqual(exchange.parseToNumeric(sanitizedNewOutput), exchange.parseToNumeric(sanitizedStoredOutput)), messageError, storedOutput, newOutput, AssertingKey);
+                            this.AssertStaticError((exchange.parseToNumeric(sanitizedNewOutput).doubleValue() == exchange.parseToNumeric(sanitizedStoredOutput).doubleValue()), messageError, storedOutput, newOutput, AssertingKey);
                             return true;
                         } else
                         {
-                            this.AssertStaticError(Helpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                            this.AssertStaticError(java.util.Objects.equals(newOutputString, storedOutputString), messageError, storedOutput, newOutput, AssertingKey);
                             return true;
                         }
                     } else
                     {
-                        this.AssertStaticError(Helpers.isEqual(convertAscii(newOutputString), convertAscii(storedOutputString)), messageError, storedOutput, newOutput, AssertingKey);
+                        this.AssertStaticError(java.util.Objects.equals(newOutputString, storedOutputString), messageError, storedOutput, newOutput, AssertingKey);
                         return true;
                     }
                 } else
@@ -2107,9 +2127,9 @@ public class TestMain extends BaseTest
                         this.AssertStaticError(java.util.Objects.equals(String.valueOf(stringifiedNewOutput), String.valueOf(stringifiedStoredOutput)), messageError, storedOutput, newOutput, AssertingKey);
                     } else
                     {
-                        Object numericNewOutput = exchange.parseToNumeric(newOutputString);
-                        Object numericStoredOutput = exchange.parseToNumeric(storedOutputString);
-                        this.AssertStaticError(Helpers.isEqual(numericNewOutput, numericStoredOutput), messageError, storedOutput, newOutput, AssertingKey);
+                        Number numericNewOutput = exchange.parseToNumeric(newOutputString);
+                        Number numericStoredOutput = exchange.parseToNumeric(storedOutputString);
+                        this.AssertStaticError((numericNewOutput.doubleValue() == numericStoredOutput.doubleValue()), messageError, storedOutput, newOutput, AssertingKey);
                     }
                 }
             }
@@ -2117,19 +2137,17 @@ public class TestMain extends BaseTest
         return true;  // c# requ
     }
 
-    public Object AssertNewAndStoredOutput(BaseExchange exchange, Object skipKeys, Object newOutput, Object storedOutput, Object... optionalArgs)
+    public Object AssertNewAndStoredOutput(BaseExchange exchange, Object skipKeys, Object newOutput, Object storedOutput, Object strictTypeCheck, Object AssertingKey)
     {
-        Object strictTypeCheck = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
-        Object AssertingKey = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
         Object res = true;
         try
         {
-            res = this.AssertNewAndStoredOutputInner(exchange, skipKeys, newOutput, storedOutput, strictTypeCheck, AssertingKey);
+            res = this.AssertNewAndStoredOutputInner(exchange, skipKeys, newOutput, storedOutput, java.util.Objects.requireNonNullElse(strictTypeCheck, true), AssertingKey);
         } catch(Exception e)
         {
-            if (Helpers.isTrue(this.info))
+            if (this.info)
             {
-                String errorMessage = (Helpers.add((Helpers.add(this.varToString(newOutput), "(calculated)") + " != "), this.varToString(storedOutput)) + "(stored)");
+                String errorMessage = ((((this.varToString(newOutput) + "(calculated)") + " != ") + this.varToString(storedOutput)) + "(stored)");
                 dump(("[TEST_FAILURE_DETAIL]" + errorMessage));
             }
             throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
@@ -2137,31 +2155,30 @@ public class TestMain extends BaseTest
         return res;
     }
 
-    public Object varToString(Object... optionalArgs)
+    public Object varToString(Object obj)
     {
-        Object obj = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Object newString = null;
         if (java.util.Objects.equals(obj, null))
         {
             newString = "undefined";
-        } else if (Helpers.isTrue(isNullValue(obj)))
+        } else if (java.util.Objects.equals(obj, null))
         {
             newString = "null";
         } else
         {
-            newString = jsonStringify(obj);
+            newString = io.github.ccxt.base.Functions.json(obj);
         }
         return newString;
     }
 
-    public Object AssertStaticRequestOutput(BaseExchange exchange, Object type, Object skipKeys, Object storedUrl, Object requestUrl, Object storedOutput, Object newOutput)
+    public Object AssertStaticRequestOutput(BaseExchange exchange, String type, Object skipKeys, String storedUrl, String requestUrl, Object storedOutput, String newOutput, String storedOutputStr)
     {
         if (!java.util.Objects.equals(storedUrl, requestUrl))
         {
             // remove the host part from the url
             Object firstPath = this.removeHostnamefromUrl(storedUrl);
             Object secondPath = this.removeHostnamefromUrl(requestUrl);
-            this.AssertStaticError(java.util.Objects.equals(firstPath, secondPath), "url mismatch", firstPath, secondPath);
+            this.AssertStaticError(java.util.Objects.equals(firstPath, secondPath), "url mismatch", firstPath, secondPath, null);
         }
         // body (aka storedOutput and newOutput) is not defined and information is in the url
         // example: "https://open-api.bingx.com/openApi/spot/v1/trade/order?quoteOrderQty=5&side=BUY&symbol=LTC-USDT&timestamp=1698777135343&type=MARKET&signature=d55a7e4f7f9dbe56c4004c9f3ab340869d3cb004e2f0b5b861e5fbd1762fd9a0
@@ -2169,10 +2186,10 @@ public class TestMain extends BaseTest
         {
             if ((!java.util.Objects.equals(storedUrl, null)) && (!java.util.Objects.equals(requestUrl, null)))
             {
-                Object storedUrlParts = new ArrayList<Object>(Arrays.asList(((String)storedUrl).split(java.util.regex.Pattern.quote("?"))));
-                Object newUrlParts = new ArrayList<Object>(Arrays.asList(((String)requestUrl).split(java.util.regex.Pattern.quote("?"))));
-                Object storedUrlQuery = exchange.safeValue(storedUrlParts, 1);
-                Object newUrlQuery = exchange.safeValue(newUrlParts, 1);
+                List<String> storedUrlParts = new ArrayList<String>(Arrays.asList(storedUrl.split(java.util.regex.Pattern.quote("?"))));
+                List<String> newUrlParts = new ArrayList<String>(Arrays.asList(requestUrl.split(java.util.regex.Pattern.quote("?"))));
+                String storedUrlQuery = exchange.safeString(storedUrlParts, 1);
+                String newUrlQuery = exchange.safeString(newUrlParts, 1);
                 if ((java.util.Objects.equals(storedUrlQuery, null)) && (java.util.Objects.equals(newUrlQuery, null)))
                 {
                     // might be a get request without any query parameters
@@ -2181,46 +2198,142 @@ public class TestMain extends BaseTest
                 }
                 Object storedUrlParams = this.urlencodedToDict(storedUrlQuery);
                 Object newUrlParams = this.urlencodedToDict(newUrlQuery);
-                this.AssertNewAndStoredOutput(exchange, skipKeys, newUrlParams, storedUrlParams);
+                this.AssertNewAndStoredOutput(exchange, skipKeys, newUrlParams, storedUrlParams, true, null);
                 return true;
             }
+        }
+        Object newOutputVal = null;
+        if (!java.util.Objects.equals(newOutput, null))
+        {
+            newOutputVal = newOutput;
         }
         if (java.util.Objects.equals(type, "json") && (!java.util.Objects.equals(storedOutput, null)) && (!java.util.Objects.equals(newOutput, null)))
         {
             if ((storedOutput instanceof String))
             {
-                storedOutput = jsonParse(storedOutput);
+                storedOutput = exchange.parseJson(storedOutput);
             }
             if ((newOutput instanceof String))
             {
-                newOutput = jsonParse(newOutput);
+                newOutputVal = io.github.ccxt.base.JsonHelper.deserialize(newOutput);
             }
         } else if (java.util.Objects.equals(type, "urlencoded") && (!java.util.Objects.equals(storedOutput, null)) && (!java.util.Objects.equals(newOutput, null)))
         {
-            storedOutput = this.urlencodedToDict(storedOutput);
-            newOutput = this.urlencodedToDict(newOutput);
+            storedOutput = this.urlencodedToDict(storedOutputStr);
+            newOutputVal = this.urlencodedToDict(newOutput);
         } else if (java.util.Objects.equals(type, "both"))
         {
-            if ((java.util.Objects.equals(((String)storedOutput).startsWith("{"), true)) || (java.util.Objects.equals(((String)storedOutput).startsWith("["), true)))
+            if ((!java.util.Objects.equals(storedOutputStr, null)) && ((java.util.Objects.equals(storedOutputStr.startsWith("{"), true)) || (java.util.Objects.equals(storedOutputStr.startsWith("["), true))))
             {
-                storedOutput = jsonParse(storedOutput);
-                newOutput = jsonParse(newOutput);
+                storedOutput = exchange.parseJson(storedOutput);
+                newOutputVal = io.github.ccxt.base.JsonHelper.deserialize(newOutput);
             } else
             {
-                storedOutput = this.urlencodedToDict(storedOutput);
-                newOutput = this.urlencodedToDict(newOutput);
+                storedOutput = this.urlencodedToDict(storedOutputStr);
+                newOutputVal = this.urlencodedToDict(newOutput);
             }
         }
-        this.AssertNewAndStoredOutput(exchange, skipKeys, newOutput, storedOutput);
+        this.AssertNewAndStoredOutput(exchange, skipKeys, newOutputVal, storedOutput, true, null);
+        return true;
+    }
+
+    public Object AssertStaticIsolatedPosition(BaseExchange exchange, Object entry)
+    {
+        if (!exchange.isDictionary(entry))
+        {
+            return true;
+        }
+        String marginMode = exchange.safeString(entry, "marginMode");
+        if (!java.util.Objects.equals(marginMode, "isolated"))
+        {
+            return true;
+        }
+        String side = exchange.safeString(entry, "side");
+        Double entryPrice = exchange.safeNumber(entry, "entryPrice", (Object) null);
+        Double liquidationPrice = exchange.safeNumber(entry, "liquidationPrice", (Object) null);
+        Double contracts = exchange.safeNumber(entry, "contracts", (Object) null);
+        Double contractSize = exchange.safeNumber(entry, "contractSize", (Object) null);
+        Double maintenanceMargin = exchange.safeNumber(entry, "maintenanceMargin", (Object) null);
+        Double collateral = exchange.safeNumber(entry, "collateral", (Object) null);
+        Double initialMargin = exchange.safeNumber(entry, "initialMargin", (Object) null);
+        Double unrealizedPnl = exchange.safeNumber(entry, "unrealizedPnl", (Object) null);
+        if ((!java.util.Objects.equals(entryPrice, null)) && (!java.util.Objects.equals(liquidationPrice, null)) && ((entryPrice != null && entryPrice > 0)) && ((liquidationPrice != null && liquidationPrice > 0)))
+        {
+            if (java.util.Objects.equals(side, "long"))
+            {
+                this.AssertStaticError((liquidationPrice < entryPrice), "isolated long liquidationPrice should be less than entryPrice", entryPrice, liquidationPrice, null);
+            } else if (java.util.Objects.equals(side, "short"))
+            {
+                this.AssertStaticError((liquidationPrice != null && (entryPrice == null || liquidationPrice > entryPrice)), "isolated short liquidationPrice should be greater than entryPrice", entryPrice, liquidationPrice, null);
+            }
+        }
+        Double entryMargin = null;
+        if (!java.util.Objects.equals(collateral, null))
+        {
+            if ((!java.util.Objects.equals(unrealizedPnl, null)) && (!(collateral == null ? initialMargin == null : (initialMargin != null && collateral.doubleValue() == initialMargin.doubleValue()))))
+            {
+                entryMargin = (collateral - unrealizedPnl);
+            } else
+            {
+                entryMargin = collateral;
+            }
+        } else if (!java.util.Objects.equals(initialMargin, null))
+        {
+            entryMargin = initialMargin;
+        }
+        if ((!java.util.Objects.equals(entryMargin, null)) && (!java.util.Objects.equals(entryPrice, null)) && (!java.util.Objects.equals(liquidationPrice, null)) && (!java.util.Objects.equals(contracts, null)) && (!java.util.Objects.equals(contractSize, null)) && (!java.util.Objects.equals(maintenanceMargin, null)))
+        {
+            if (((entryMargin != null && entryMargin > 0)) && ((entryPrice != null && entryPrice > 0)) && ((liquidationPrice != null && liquidationPrice > 0)) && ((contracts != null && contracts > 0)) && ((contractSize != null && contractSize > 0)) && ((maintenanceMargin != null && maintenanceMargin > 0)))
+            {
+                String symbol = exchange.safeString(entry, "symbol");
+                Map<String, Object> market = (((!java.util.Objects.equals(symbol, null)))) ? exchange.safeDict(exchange.markets, symbol, null) : null;
+                Boolean isInverse = (!java.util.Objects.equals(market, null)) && Boolean.TRUE.equals(exchange.safeBool(market, "inverse", false));
+                Double priceDiff = 0.0;
+                if (Boolean.TRUE.equals(isInverse))
+                {
+                    Double invEntry = (1.0 / entryPrice);
+                    Double invLiq = (1.0 / liquidationPrice);
+                    priceDiff = ((((invEntry != null && (invLiq == null || invEntry > invLiq))))) ? ((invEntry - invLiq)) : ((invLiq - invEntry));
+                } else
+                {
+                    priceDiff = ((((entryPrice != null && (liquidationPrice == null || entryPrice > liquidationPrice))))) ? ((entryPrice - liquidationPrice)) : ((liquidationPrice - entryPrice));
+                }
+                Double lossFromEntry = ((priceDiff * contracts) * contractSize);
+                Double calculatedMm = (entryMargin - lossFromEntry);
+                this.AssertStaticError((calculatedMm != null && calculatedMm > 0), "isolated position remaining collateral at liquidationPrice should be greater than 0", maintenanceMargin, calculatedMm, null);
+                Double mmDiff = ((((calculatedMm != null && (maintenanceMargin == null || calculatedMm > maintenanceMargin))))) ? ((calculatedMm - maintenanceMargin)) : ((maintenanceMargin - calculatedMm));
+                Double maxTolerance = (entryMargin * 0.05);
+                this.AssertStaticError((mmDiff == null || mmDiff <= maxTolerance), "isolated position maintenanceMargin does not match remaining collateral at liquidationPrice", maintenanceMargin, calculatedMm, null);
+            }
+        }
+        return true;
+    }
+
+    public Object AssertStaticIsolatedPositions(BaseExchange exchange, String method, Object output)
+    {
+        if ((java.util.Objects.equals(method, "fetchPosition")) || (java.util.Objects.equals(method, "fetchPositions")) || (java.util.Objects.equals(method, "fetchPositionsForSymbol")) || (java.util.Objects.equals(method, "fetchPositionsRisk")))
+        {
+            if ((output instanceof List))
+            {
+                Integer outputLength = ((List<?>)output).size();
+                for (var i = 0; (outputLength != null && i < outputLength); i++)
+                {
+                    this.AssertStaticIsolatedPosition(exchange, (output == null || i < 0 || i >= ((List<?>)output).size() ? null : ((List<?>)output).get(i)));
+                }
+            } else if (exchange.isDictionary(output))
+            {
+                this.AssertStaticIsolatedPosition(exchange, output);
+            }
+        }
         return true;
     }
 
     public void AssertStaticResponseOutput(BaseExchange exchange, Object skipKeys, Object computedResult, Object storedResult)
     {
-        this.AssertNewAndStoredOutput(exchange, skipKeys, computedResult, storedResult, false);
+        this.AssertNewAndStoredOutput(exchange, skipKeys, computedResult, storedResult, false, null);
     }
 
-    public Object sanitizeDataInput(Object input)
+    public Object sanitizeDataInput(List<Object> input)
     {
         // remove nulls and replace with unefined instead
         if (java.util.Objects.equals(input, null))
@@ -2228,43 +2341,45 @@ public class TestMain extends BaseTest
             return null;
         }
         List<Object> newInput = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < Helpers.getArrayLength(input); i++)
+        for (var i = 0; i < (input == null ? 0 : input.size()); i++)
         {
-            Object current = Helpers.GetValue(input, i);
-            if (Helpers.isTrue(isNullValue(current)))
+            Object current = (input == null || i < 0 || i >= input.size() ? null : input.get(i));
+            if (java.util.Objects.equals(current, null))
             {
-                ((List<Object>)newInput).add(null);
+                newInput.add(null);
             } else
             {
-                ((List<Object>)newInput).add(current);
+                newInput.add(current);
             }
         }
         return newInput;
     }
 
-    public CompletableFuture<Object> testRequestStatically(BaseExchange exchange, Object method, Object data, Object type, Object skipKeys)
+    public CompletableFuture<Boolean> testRequestStatically(BaseExchange exchange, String method, Map<String, Object> data, String type, Object skipKeys)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
             Object output = null;
             Object requestUrl = null;
-            if (Helpers.isTrue(this.info))
+            if (this.info)
             {
-                dump("[INFO] STATIC REQUEST TEST:", method, ":", Helpers.GetValue(data, "description"));
+                dump("[INFO] STATIC REQUEST TEST:", method, ":", data.get("description"));
             }
             try
             {
-                if (!Helpers.isTrue(isSync()))
+                List<Object> inputArgs = exchange.safeList(data, "input", null);
+                if (!isSync())
                 {
-                    (callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(Helpers.GetValue(data, "input")))).join();
+                    (callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(inputArgs))).join();
                 } else
                 {
-                    callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(Helpers.GetValue(data, "input")));
+                    callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(inputArgs));
                 }
             } catch(Exception e)
             {
-                if (!(Helpers.isInstance(e, InvalidProxySettings.class)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!((eCause instanceof InvalidProxySettings)))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -2274,28 +2389,30 @@ public class TestMain extends BaseTest
             try
             {
                 Object callOutput = exchange.safeValue(data, "output");
-                this.AssertStaticRequestOutput(exchange, type, skipKeys, Helpers.GetValue(data, "url"), ((String)requestUrl), callOutput, output);
+                String callOutputStr = exchange.safeString(data, "output");
+                String storedUrl = exchange.safeString(data, "url");
+                this.AssertStaticRequestOutput(exchange, type, skipKeys, (String) (storedUrl), (String) (((String)requestUrl)), callOutput, (String) (output), callOutputStr);
                 // optional per-test header pinning. only the keys the fixture lists are compared, so a
                 // fixture can pin one auth header without freezing the whole header set. this is the
                 // only cross-language Assertion on header *names*, which the php transpiler can
                 // silently corrupt when a header literal contains a local/parameter name of sign ()
-                Object storedHeaders = exchange.safeDict(data, "headers");
+                Map<String, Object> storedHeaders = exchange.safeDict(data, "headers", null);
                 if (!java.util.Objects.equals(storedHeaders, null))
                 {
                     Object sentHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
-                    List<Object> storedHeaderKeys = Helpers.objectKeys(storedHeaders);
-                    for (var i = 0; i < ((List<?>)storedHeaderKeys).size(); i++)
+                    List<String> storedHeaderKeys = (storedHeaders == null ? new ArrayList<String>() : new ArrayList<String>(storedHeaders.keySet()));
+                    for (var i = 0; i < storedHeaderKeys.size(); i++)
                     {
-                        Object headerKey = (storedHeaderKeys == null || i < 0 || i >= storedHeaderKeys.size() ? null : storedHeaderKeys.get(i));
-                        Object storedHeaderValue = Helpers.GetValue(storedHeaders, headerKey);
+                        String headerKey = (storedHeaderKeys == null || i < 0 || i >= storedHeaderKeys.size() ? null : storedHeaderKeys.get(i));
+                        Object storedHeaderValue = (storedHeaders == null || headerKey == null ? null : storedHeaders.get(headerKey));
                         String sentHeaderValue = exchange.safeString(sentHeaders, headerKey);
-                        this.AssertStaticError(java.util.Objects.equals(sentHeaderValue, storedHeaderValue), ("header mismatch for " + headerKey), storedHeaderValue, sentHeaderValue);
+                        this.AssertStaticError(java.util.Objects.equals(sentHeaderValue, storedHeaderValue), ("header mismatch for " + headerKey), storedHeaderValue, sentHeaderValue, null);
                     }
                 }
             } catch(Exception e)
             {
                 this.requestTestsFailed = true;
-                Object errorMessage = Helpers.add((Helpers.add((((((Helpers.add(((("[" + this.lang) + "][STATIC_REQUEST]") + "["), exchange.id) + "]") + "[") + method) + "]") + "["), Helpers.GetValue(data, "description")) + "]"), exceptionMessage(e));
+                String errorMessage = (((((((((((("[" + this.lang) + "][STATIC_REQUEST]") + "[") + exchange.id) + "]") + "[") + method) + "]") + "[") + data.get("description")) + "]") + exceptionMessage(e));
                 dump(("[TEST_FAILURE]" + errorMessage));
             }
             return true;
@@ -2303,7 +2420,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testResponseStatically(BaseExchange exchange, Object method, Object skipKeys, Object data)
+    public CompletableFuture<Boolean> testResponseStatically(BaseExchange exchange, String method, Object skipKeys, Map<String, Object> data)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -2312,34 +2429,37 @@ public class TestMain extends BaseTest
             // 'httpResponseByUrl' serves a body per url fragment for methods that call several
             // endpoints; the typed ports narrow each body to the shape its api leaf declares,
             // so one shared 'httpResponse' cannot cover two differently-shaped endpoints
-            Object responsesByUrl = exchange.safeDict(data, "httpResponseByUrl");
+            Map<String, Object> responsesByUrl = exchange.safeDict(data, "httpResponseByUrl", null);
             var mockedExchange = exchange;
             if (!java.util.Objects.equals(responsesByUrl, null))
             {
                 mockedExchange = setFetchResponseByUrl(exchange, responsesByUrl);
             } else
             {
-                mockedExchange = setFetchResponse(exchange, Helpers.GetValue(data, "httpResponse"));
+                mockedExchange = setFetchResponse(exchange, data.get("httpResponse"));
             }
-            if (Helpers.isTrue(this.info))
+            if (this.info)
             {
-                dump("[INFO] STATIC RESPONSE TEST:", method, ":", Helpers.GetValue(data, "description"));
+                dump("[INFO] STATIC RESPONSE TEST:", method, ":", data.get("description"));
             }
             try
             {
-                if (!Helpers.isTrue(isSync()))
+                List<Object> inputArgs = exchange.safeList(data, "input", null);
+                if (!isSync())
                 {
-                    Object unifiedResult = (callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(Helpers.GetValue(data, "input")))).join();
+                    Object unifiedResult = (callExchangeMethodDynamically(exchange, method, this.sanitizeDataInput(inputArgs))).join();
                     this.AssertStaticResponseOutput(mockedExchange, skipKeys, unifiedResult, expectedResult);
+                    this.AssertStaticIsolatedPositions(mockedExchange, method, expectedResult);
                 } else
                 {
-                    Object unifiedResultSync = callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(Helpers.GetValue(data, "input")));
+                    Object unifiedResultSync = callExchangeMethodDynamicallySync(exchange, method, this.sanitizeDataInput(inputArgs));
                     this.AssertStaticResponseOutput(mockedExchange, skipKeys, unifiedResultSync, expectedResult);
+                    this.AssertStaticIsolatedPositions(mockedExchange, method, expectedResult);
                 }
             } catch(Exception e)
             {
                 this.responseTestsFailed = true;
-                Object errorMessage = Helpers.add((Helpers.add((((((Helpers.add(((("[" + this.lang) + "][STATIC_RESPONSE]") + "["), exchange.id) + "]") + "[") + method) + "]") + "["), Helpers.GetValue(data, "description")) + "]"), exceptionMessage(e));
+                String errorMessage = (((((((((((("[" + this.lang) + "][STATIC_RESPONSE]") + "[") + exchange.id) + "]") + "[") + method) + "]") + "[") + data.get("description")) + "]") + exceptionMessage(e));
                 dump(("[TEST_FAILURE]" + errorMessage));
             }
             setFetchResponse(exchange, null); // reset state
@@ -2348,7 +2468,20 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> injectWsMessages(BaseExchange exchange, Object url, Object messages, Object... optionalArgs)
+    public Object wsRequestWasSent(BaseExchange exchange, String url, String id)
+    {
+        List<Object> sentMessages = getWsSentMessages(exchange, url);
+        for (var i = 0; i < (sentMessages == null ? 0 : sentMessages.size()); i++)
+        {
+            if (java.util.Objects.equals(exchange.safeString((sentMessages == null || i < 0 || i >= sentMessages.size() ? null : sentMessages.get(i)), "id"), id))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public CompletableFuture<Boolean> injectWsMessages(BaseExchange exchange, String url, Object messages, Object sequential)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -2356,30 +2489,44 @@ public class TestMain extends BaseTest
             // before every frame, wait until the watch flow is actually awaiting
             // something — a fixed head-start sleep is not enough on slow ci
             // runners and the frame's resolution would be dropped
-            // threaded runtimes resolve futures on another thread — wait for
-            // the consumed frame to settle so the pending check above does not
-            // observe a stale future and burn the next frame early; frames
-            // that resolve nothing (e.g. subscribe acks) fall through on the
-            // timeout
-            Object sequential = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : false;
-            for (var i = 0; i < Helpers.getArrayLength(messages); i++)
+            for (var i = 0; i < ((List<?>)messages).size(); i++)
             {
-                Object waited = 0;
-                while (!Helpers.isTrue(wsClientHasPendingFutures(exchange, url)) && (Helpers.isLessThan(waited, 5000)))
+                long waited = 0;
+                while (!wsClientHasPendingFutures(exchange, url) && ((waited < 5000)))
                 {
                     (exchange.sleep(50)).join();
-                    waited = Helpers.add(waited, 50);
+                    waited = (waited + 50L);
                 }
-                injectWsMessage(exchange, url, Helpers.GetValue(messages, i));
-                Object settled = 0;
-                while (Helpers.isTrue(wsClientHasPendingFutures(exchange, url)) && (Helpers.isLessThan(settled, 500)))
+                // a reply frame must not arrive before its request was sent, or it is dropped
+                String frameId = exchange.safeString((messages == null || i < 0 || i >= ((List<?>)messages).size() ? null : ((List<?>)messages).get(i)), "id");
+                long waitedSent = 0;
+                while ((!java.util.Objects.equals(frameId, null)) && !Boolean.TRUE.equals(this.wsRequestWasSent(exchange, url, frameId)) && ((waitedSent < 5000)))
+                {
+                    (exchange.sleep(50)).join();
+                    waitedSent = (waitedSent + 50L);
+                }
+                // a frame given as { "binary": "<base16>" } is replayed as a binary frame (e.g. SBE)
+                Object frame = (messages == null || i < 0 || i >= ((List<?>)messages).size() ? null : ((List<?>)messages).get(i));
+                String binaryFrame = exchange.safeString(frame, "binary");
+                if (!java.util.Objects.equals(binaryFrame, null))
+                {
+                    frame = exchange.base16ToBinary(binaryFrame);
+                }
+                injectWsMessage(exchange, url, frame);
+                // threaded runtimes resolve futures on another thread — wait for
+                // the consumed frame to settle so the pending check above does not
+                // observe a stale future and burn the next frame early; frames
+                // that resolve nothing (e.g. subscribe acks) fall through on the
+                // timeout
+                long settled = 0;
+                while (wsClientHasPendingFutures(exchange, url) && ((settled < 500)))
                 {
                     (exchange.sleep(20)).join();
-                    settled = Helpers.add(settled, 20);
+                    settled = (settled + 20L);
                 }
             }
             (exchange.sleep(50)).join();
-            if (Helpers.isTrue(sequential))
+            if (Boolean.TRUE.equals(java.util.Objects.requireNonNullElse(sequential, false)))
             {
                 // a watch call of a sequence can register its future after every
                 // frame was already consumed — keep rejecting until the watch side
@@ -2388,12 +2535,12 @@ public class TestMain extends BaseTest
                 // executed inline on a stack that blocks the watch side (forkjoin
                 // work stealing): give up eventually so the stack unwinds instead
                 // of deadlocking
-                Object waitedDone = 0;
-                while (!Helpers.isTrue(isWsTestCompleted(exchange, url)) && (Helpers.isLessThan(waitedDone, 30000)))
+                long waitedDone = 0;
+                while (!isWsTestCompleted(exchange, url) && ((waitedDone < 30000)))
                 {
                     rejectPendingWsFutures(exchange, url);
                     (exchange.sleep(50)).join();
-                    waitedDone = Helpers.add(waitedDone, 50);
+                    waitedDone = (waitedDone + 50L);
                 }
             }
             // reject anything still pending so a wrong fixture fails fast
@@ -2404,21 +2551,21 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> watchAndAssertSequence(BaseExchange exchange, Object url, Object method, Object input, Object skipKeys, Object expectedResults)
+    public CompletableFuture<Boolean> watchAndAssertSequence(BaseExchange exchange, String url, String method, Object input, Object skipKeys, Object expectedResults)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
             try
             {
-                for (var i = 0; i < Helpers.getArrayLength(expectedResults); i++)
+                for (var i = 0; i < ((List<?>)expectedResults).size(); i++)
                 {
                     Object result = (callExchangeMethodDynamically(exchange, method, input)).join();
                     // ws structures can be live typed objects (e.g. orderbooks) in some
                     // runtimes — roundtrip through json so the deep-compare sees plain
                     // dicts in every language
-                    Object unifiedResult = jsonParse(jsonStringify(result));
-                    this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, Helpers.GetValue(expectedResults, i));
+                    Object unifiedResult = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json(result));
+                    this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, (expectedResults == null || i < 0 || i >= ((List<?>)expectedResults).size() ? null : ((List<?>)expectedResults).get(i)));
                 }
             } catch(Exception e)
             {
@@ -2434,30 +2581,30 @@ public class TestMain extends BaseTest
 
     }
 
-    public void AssertWsSentMessages(BaseExchange exchange, Object url, Object data)
+    public void AssertWsSentMessages(BaseExchange exchange, String url, Map<String, Object> data)
     {
         // the ws analog of the static request tests: Assert the frames the
         // watch method sent over the mocked transport (subscribe requests etc)
-        Object expectedSent = exchange.safeList(data, "sentMessages");
+        List<Object> expectedSent = exchange.safeList(data, "sentMessages", null);
         if (java.util.Objects.equals(expectedSent, null))
         {
             return;
         }
         // ids/signatures/timestamps inside outgoing frames can be volatile —
         // exclude them per entry without touching the response skipKeys
-        Object sentSkipKeys = exchange.safeList(data, "sentSkipKeys", new ArrayList<Object>(Arrays.asList()));
-        Object sentMessages = getWsSentMessages(exchange, url);
-        Object sentLength = Helpers.getArrayLength(sentMessages);
-        Object expectedLength = Helpers.getArrayLength(expectedSent);
-        Assert(Helpers.isEqual(sentLength, expectedLength), Helpers.add((Helpers.add((Helpers.add("sent ws messages count mismatch: sent ", String.valueOf(sentLength)) + ", expected "), String.valueOf(expectedLength)) + " "), jsonStringify(sentMessages)));
-        for (var i = 0; Helpers.isLessThan(i, expectedLength); i++)
+        List<Object> sentSkipKeys = exchange.safeList(data, "sentSkipKeys", new ArrayList<Object>(Arrays.asList()));
+        List<Object> sentMessages = getWsSentMessages(exchange, url);
+        Integer sentLength = (sentMessages == null ? 0 : sentMessages.size());
+        Integer expectedLength = (expectedSent == null ? 0 : expectedSent.size());
+        Assert(java.util.Objects.equals(sentLength, expectedLength), ((((("sent ws messages count mismatch: sent " + String.valueOf(sentLength)) + ", expected ") + String.valueOf(expectedLength)) + " ") + io.github.ccxt.base.Functions.json(sentMessages)));
+        for (var i = 0; (expectedLength != null && i < expectedLength); i++)
         {
-            Object unifiedSent = jsonParse(jsonStringify(Helpers.GetValue(sentMessages, i)));
-            this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, Helpers.GetValue(expectedSent, i));
+            Object unifiedSent = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json((sentMessages == null || i < 0 || i >= sentMessages.size() ? null : sentMessages.get(i))));
+            this.AssertStaticResponseOutput(exchange, sentSkipKeys, unifiedSent, (expectedSent == null || i < 0 || i >= expectedSent.size() ? null : expectedSent.get(i)));
         }
     }
 
-    public CompletableFuture<Object> testWsStatically(BaseExchange exchange, Object method, Object skipKeys, Object data)
+    public CompletableFuture<Boolean> testWsStatically(BaseExchange exchange, String method, Object skipKeys, Map<String, Object> data)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -2470,15 +2617,15 @@ public class TestMain extends BaseTest
                 // some watch methods fetch a rest snapshot (e.g. watchOrderBook)
                 setFetchResponse(exchange, httpResponse);
             }
-            if (Helpers.isTrue(this.info))
+            if (this.info)
             {
-                dump("[INFO] STATIC WS TEST:", method, ":", Helpers.GetValue(data, "description"));
+                dump("[INFO] STATIC WS TEST:", method, ":", data.get("description"));
             }
             try
             {
-                Object messages = exchange.safeList(data, "messages", new ArrayList<Object>(Arrays.asList()));
-                Object input = this.sanitizeDataInput(Helpers.GetValue(data, "input"));
-                Object expectedResults = exchange.safeList(data, "parsedResponses");
+                List<Object> messages = exchange.safeList(data, "messages", new ArrayList<Object>(Arrays.asList()));
+                Object input = this.sanitizeDataInput(exchange.safeList(data, "input", null));
+                List<Object> expectedResults = exchange.safeList(data, "parsedResponses", null);
                 if (!java.util.Objects.equals(expectedResults, null))
                 {
                     // 'parsedResponses' Asserts one result per successive watch
@@ -2488,24 +2635,24 @@ public class TestMain extends BaseTest
                     // worker could execute it inline on the blocked stack and the
                     // rejection loop would then wait on the very watch side it is
                     // buried on top of
-                    List<Object> promises = new ArrayList<Object>(Arrays.asList(this.injectWsMessages(exchange, url, messages, true), this.watchAndAssertSequence(exchange, url, method, input, skipKeys, expectedResults)));
-                    (Helpers.promiseAll(promises)).join();
+                    List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.injectWsMessages(exchange, url, messages, true), this.watchAndAssertSequence(exchange, url, method, input, skipKeys, expectedResults)));
+                    (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0]))).join();
                     this.AssertWsSentMessages(exchange, url, data);
                 } else
                 {
                     // 'parsedResponse' Asserts the final state after every frame
                     // was replayed — live structures like orderbooks keep updating
                     // after the first resolution, so serialize only at the end
-                    List<Object> promises = new ArrayList<Object>(Arrays.asList(callExchangeMethodDynamically(exchange, method, input), this.injectWsMessages(exchange, url, messages)));
-                    Object results = (Helpers.promiseAll(promises)).join();
-                    Object unifiedResult = jsonParse(jsonStringify(Helpers.GetValue(results, 0)));
-                    this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, Helpers.GetValue(data, "parsedResponse"));
+                    List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(callExchangeMethodDynamically(exchange, method, input), this.injectWsMessages(exchange, url, messages, false)));
+                    List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+                    Object unifiedResult = io.github.ccxt.base.JsonHelper.deserialize(io.github.ccxt.base.Functions.json((results == null || 0 >= results.size() ? null : results.get(0))));
+                    this.AssertStaticResponseOutput(exchange, skipKeys, unifiedResult, data.get("parsedResponse"));
                     this.AssertWsSentMessages(exchange, url, data);
                 }
             } catch(Exception e)
             {
                 this.staticWsTestsFailed = true;
-                Object errorMessage = Helpers.add((Helpers.add((((((Helpers.add(((("[" + this.lang) + "][STATIC_WS]") + "["), exchange.id) + "]") + "[") + method) + "]") + "["), Helpers.GetValue(data, "description")) + "]"), exceptionMessage(e));
+                String errorMessage = (((((((((((("[" + this.lang) + "][STATIC_WS]") + "[") + exchange.id) + "]") + "[") + method) + "]") + "[") + data.get("description")) + "]") + exceptionMessage(e));
                 dump(("[TEST_FAILURE]" + errorMessage));
             }
             setFetchResponse(exchange, null); // reset state
@@ -2514,33 +2661,33 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testExchangeWsStatically(Object exchangeName, Object exchangeData, Object... optionalArgs)
+    public CompletableFuture<Boolean> testExchangeWsStatically(String exchangeName, Map<String, Object> exchangeData, Object testName)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object testName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object globalOptions = ((java.util.Objects.equals(Helpers.GetValue(exchangeData, "options"), null))) ? new HashMap<String, Object>() {{}} : Helpers.GetValue(exchangeData, "options");
-            Object methods = ((java.util.Objects.equals(Helpers.GetValue(exchangeData, "methods"), null))) ? new HashMap<String, Object>() {{}} : Helpers.GetValue(exchangeData, "methods");
-            List<Object> methodsNames = Helpers.objectKeys(methods);
-            for (var i = 0; i < ((List<?>)methodsNames).size(); i++)
+            BaseExchange exchange = this.initOfflineExchange(exchangeName, true);
+            Map<String, Object> globalOptions = exchange.safeDict(exchangeData, "options", new HashMap<String, Object>() {{}});
+            Map<String, Object> methods = exchange.safeDict(exchangeData, "methods", new HashMap<String, Object>() {{}});
+            List<String> methodsNames = (methods == null ? new ArrayList<String>() : new ArrayList<String>(methods.keySet()));
+            for (var i = 0; i < methodsNames.size(); i++)
             {
-                Object method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
-                for (var j = 0; j < Helpers.getArrayLength(results); j++)
+                String method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
+                List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
+                for (var j = 0; j < results.size(); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
-                    Object description = Helpers.GetValue(result, "description");
-                    if ((!java.util.Objects.equals(testName, null)) && (!Helpers.isEqual(testName, description)))
+                    Map<String, Object> result = exchange.safeDict(results, j, new HashMap<String, Object>() {{}});
+                    Object description = result.get("description");
+                    if ((!java.util.Objects.equals(testName, null)) && (!java.util.Objects.equals(testName, description)))
                     {
                         continue;
                     }
                     // a fresh exchange per entry: ws caches (trades, orderbooks,
                     // ohlcvs) and request-id counters survive between watch calls
                     // and would leak state across entries otherwise
-                    BaseExchange exchange = this.initOfflineExchange(exchangeName, true);
-                    Object isDisabled = exchange.safeBool(result, "disabled", false);
-                    if (java.util.Objects.equals(isDisabled, true))
+                    exchange = this.initOfflineExchange(exchangeName, true);
+                    Boolean isDisabled = exchange.safeBool(result, "disabled", false);
+                    if (Boolean.TRUE.equals(isDisabled))
                     {
                         continue;
                     }
@@ -2576,10 +2723,20 @@ public class TestMain extends BaseTest
                     }
                     exchange.extendExchangeOptions(globalOptions);
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
-                    exchange.extendExchangeOptions(testExchangeOptions);
-                    Object skipKeys = exchange.safeValue(exchangeData, "skipKeys", new ArrayList<Object>(Arrays.asList()));
+                    exchange.extendExchangeOptions((Map<String, Object>) (testExchangeOptions));
+                    String apiKey = exchange.safeString(result, "apiKey");
+                    if (!Boolean.TRUE.equals(exchange.isEmptyString(apiKey)))
+                    {
+                        exchange.apiKey = String.valueOf(apiKey);
+                    }
+                    String secret = exchange.safeString(result, "secret");
+                    if (!Boolean.TRUE.equals(exchange.isEmptyString(secret)))
+                    {
+                        exchange.secret = String.valueOf(secret);
+                    }
+                    Object skipKeys = this.effectiveSkipKeys(exchange, exchangeData, result);
                     (this.testWsStatically(exchange, method, skipKeys, result)).join();
-                    if (!Helpers.isTrue(isSync()))
+                    if (!isSync())
                     {
                         (close(exchange)).join();
                     }
@@ -2590,7 +2747,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public BaseExchange initOfflineExchange(Object exchangeName, Object... optionalArgs)
+    public BaseExchange initOfflineExchange(String exchangeName, Object isWs)
     {
         // prediction exchanges load their outcome markets from an event -> markets -> outcomes
         // fixture (static/events/<id>.json) instead of the markets/currencies fixtures. this is the
@@ -2598,9 +2755,8 @@ public class TestMain extends BaseTest
         // is required for ids present in both namespaces (e.g. hyperliquid), whose markets/<id>.json
         // holds the crypto markets. when a fixture is present, skip markets/currencies entirely so
         // setMarkets rebuilds cleanly from the outcome markets
-        Object isWs = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : false;
         Object predictionEvents = null;
-        if (Helpers.isTrue(this.predictionTests))
+        if (this.predictionTests)
         {
             predictionEvents = this.loadEventsFromFile(exchangeName);
         }
@@ -2611,13 +2767,13 @@ public class TestMain extends BaseTest
             markets = this.loadMarketsFromFile(exchangeName);
             currencies = this.loadCurrenciesFromFile(exchangeName);
         }
-        Object wasmExecPath = null;
-        Object libraryPath = null;
+        String wasmExecPath = null;
+        String libraryPath = null;
         // const wasmExecPath = getRootDir () + '/src/test/static/binaries/wasm_exec.js';
         // const ligherWasmPath = getRootDir () + 'ts/src/test/static/binaries/lighter-signer.wasm';
         // const binaryPath = getRootDir () + '/ts/src/test/static/binaries/lighter-signer-linux-amd64.so';
         // const librarypath = (this.lang === 'JS') ? ligherWasmPath : binaryPath;
-        Object basePath = Helpers.add(getRootDir(), "ts/src/test/static/binaries/");
+        String basePath = (getRootDir() + "ts/src/test/static/binaries/");
         if (java.util.Objects.equals(exchangeName, "lighter"))
         {
             if (java.util.Objects.equals(this.lang, "JS"))
@@ -2626,12 +2782,12 @@ public class TestMain extends BaseTest
                 libraryPath = (basePath + "lighter-signer.wasm");
             } else
             {
-                if (Helpers.isTrue(isWindows()))
+                if (isWindows())
                 {
                     libraryPath = (basePath + "lighter-signer-windows-amd64.dll");
-                } else if (Helpers.isTrue(isLinux()))
+                } else if (System.getProperty("os.name").toLowerCase().contains("linux"))
                 {
-                    if (Helpers.isTrue(isAmd64()))
+                    if (isAmd64())
                     {
                         libraryPath = (basePath + "lighter-signer-linux-amd64.so");
                     } else
@@ -2640,7 +2796,7 @@ public class TestMain extends BaseTest
                     }
                 } else
                 {
-                    if (Helpers.isTrue(isAmd64()))
+                    if (isAmd64())
                     {
                         libraryPath = (basePath + "lighter-signer-darwin-x86.dylib");
                     } else
@@ -2650,52 +2806,52 @@ public class TestMain extends BaseTest
                 }
             }
         }
-        final Object finalMarkets = markets;
-        final Object finalCurrencies = currencies;
-        final Object finalLibraryPath = libraryPath;
-        final Object finalWasmExecPath = wasmExecPath;
-        Map<String, Object> options = new HashMap<String, Object>() {{
-            put( "markets", finalMarkets );
-            put( "currencies", finalCurrencies );
-            put( "enableRateLimit", false );
-            put( "rateLimit", 1 );
-            put( "httpProxy", "http://fake:8080" );
-            put( "httpsProxy", "http://fake:8080" );
-            put( "apiKey", "key" );
-            put( "secret", "secretsecret" );
-            put( "password", "password" );
-            put( "walletAddress", "wallet" );
-            put( "privateKey", "0xff3bdd43534543d421f05aec535965b5050ad6ac15345435345435453495e771" );
-            put( "uid", "uid" );
-            put( "token", "token" );
-            put( "login", "login" );
-            put( "accountId", "12345" );
-            put( "accounts", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        Map<String, Object> options = new HashMap<String, Object>();
+        options.put("markets", markets);
+        options.put("currencies", currencies);
+        options.put("enableRateLimit", false);
+        options.put("rateLimit", 1);
+        options.put("httpProxy", "http://fake:8080");
+        options.put("httpsProxy", "http://fake:8080");
+        options.put("apiKey", "key");
+        options.put("secret", "secretsecret");
+        options.put("password", "password");
+        options.put("walletAddress", "wallet");
+        options.put("privateKey", "0xff3bdd43534543d421f05aec535965b5050ad6ac15345435345435453495e771");
+        options.put("uid", "uid");
+        options.put("token", "token");
+        options.put("login", "login");
+        options.put("accountId", "12345");
+        options.put("accounts", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "id", "myAccount" );
     put( "code", "USDT" );
 }}, new HashMap<String, Object>() {{
     put( "id", "myAccount" );
     put( "code", "USDC" );
-}})) );
-            put( "options", new HashMap<String, Object>() {{
-                put( "enableUnifiedAccount", true );
-                put( "enableUnifiedMargin", false );
-                put( "accessToken", "token" );
-                put( "expires", 999999999999999L );
-                put( "leverageBrackets", new HashMap<String, Object>() {{}} );
-                put( "libraryPath", finalLibraryPath );
-                put( "wasmExecPath", finalWasmExecPath );
-            }} );
-        }};
+}})));
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("enableUnifiedAccount", true);
+        mapLiteral3.put("enableUnifiedMargin", false);
+        mapLiteral3.put("accessToken", "token");
+        mapLiteral3.put("expires", 999999999999999L);
+        mapLiteral3.put("leverageBrackets", new HashMap<String, Object>() {{}});
+        mapLiteral3.put("libraryPath", libraryPath);
+        mapLiteral3.put("wasmExecPath", wasmExecPath);
+        options.put("options", mapLiteral3);
         if (java.util.Objects.equals(exchangeName, "grvt"))
         {
-            ((Map<String, Object>)options).put("apiKey", "");
-            ((Map<String, Object>)options).put("secret", "");
+            options.put("apiKey", "");
+            options.put("secret", "");
         }
-        BaseExchange exchange = initExchange(exchangeName, options, isWs);
+        if (java.util.Objects.equals(exchangeName, "backpack"))
+        {
+            // Ed25519 requires a base64-encoded 32-byte seed, not the generic dummy secret.
+            options.put("secret", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=");
+        }
+        BaseExchange exchange = initExchange(exchangeName, options, java.util.Objects.requireNonNullElse(isWs, false));
         if (!java.util.Objects.equals(currencies, null))
         {
-            exchange.currencies = currencies;
+            exchange.currencies = (Map<String, Object>) currencies;
         }
         // rebuild this.markets from the events' nested markets (event -> markets -> outcomes) so
         // outcome-addressed methods (fetchOrderBook/fetchTrades/createOrder/...) resolve offline
@@ -2704,89 +2860,89 @@ public class TestMain extends BaseTest
             List<Object> eventMarkets = new ArrayList<Object>(Arrays.asList());
             for (var i = 0; i < ((List<?>)predictionEvents).size(); i++)
             {
-                Object evMarkets = exchange.safeList((predictionEvents == null || i < 0 || i >= ((List<?>)predictionEvents).size() ? null : ((List<?>)predictionEvents).get(i)), "markets", new ArrayList<Object>(Arrays.asList()));
-                for (var j = 0; j < Helpers.getArrayLength(evMarkets); j++)
+                List<Object> evMarkets = exchange.safeList((predictionEvents == null || i < 0 || i >= ((List<?>)predictionEvents).size() ? null : ((List<?>)predictionEvents).get(i)), "markets", new ArrayList<Object>(Arrays.asList()));
+                for (var j = 0; j < evMarkets.size(); j++)
                 {
-                    Object evMarket = Helpers.GetValue(evMarkets, j);
+                    Object evMarket = (evMarkets == null || j < 0 || j >= evMarkets.size() ? null : evMarkets.get(j));
                     // every market row must carry the unified market handle (PredictionMarket
                     // declares it required) — enforce it on the fixtures so a venue that stops
                     // setting it fails offline, not just in live tests. 'symbol' is deprecated
                     // on prediction structures and must be absent
                     Assert(!java.util.Objects.equals(exchange.safeString(evMarket, "market"), null), (exchangeName + " static events fixture: market row missing the unified market handle"));
                     Assert(java.util.Objects.equals(exchange.safeString(evMarket, "symbol"), null), (exchangeName + " static events fixture: market row must not carry the deprecated symbol key"));
-                    ((List<Object>)eventMarkets).add(evMarket);
+                    eventMarkets.add(evMarket);
                 }
             }
-            if (((List<?>)eventMarkets).size() > 0)
+            if (eventMarkets.size() > 0)
             {
-                exchange.setMarkets(eventMarkets);
+                exchange.setMarkets(eventMarkets, (Object) null);
             }
         }
         // not working in python if assigned  in the config dict
         return exchange;
     }
 
-    public CompletableFuture<Object> testExchangeRequestStatically(Object exchangeName, Object exchangeData, Object... optionalArgs)
+    public CompletableFuture<Boolean> testExchangeRequestStatically(String exchangeName, Object exchangeData, Object testName)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
             // instantiate the exchange and make sure that we sink the requests to avoid an actual request
-            Object testName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            BaseExchange exchange = this.initOfflineExchange(exchangeName);
-            Object globalOptions = exchange.safeDict(exchangeData, "options", new HashMap<String, Object>() {{}});
+            BaseExchange exchange = this.initOfflineExchange(exchangeName, false);
+            Map<String, Object> globalOptions = exchange.safeDict(exchangeData, "options", new HashMap<String, Object>() {{}});
             // read apiKey/secret from the test file
             String apiKey = exchange.safeString(exchangeData, "apiKey");
-            if (!Helpers.isTrue(exchange.isEmptyString(apiKey)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(apiKey)))
             {
                 // c# to string requirement
                 exchange.apiKey = String.valueOf(apiKey);
             }
             String secret = exchange.safeString(exchangeData, "secret");
-            if (!Helpers.isTrue(exchange.isEmptyString(secret)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(secret)))
             {
                 // c# to string requirement
                 exchange.secret = String.valueOf(secret);
             }
             String privateKey = exchange.safeString(exchangeData, "privateKey");
-            if (!Helpers.isTrue(exchange.isEmptyString(privateKey)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(privateKey)))
             {
                 // c# to string requirement
                 exchange.privateKey = String.valueOf(privateKey);
             }
             String walletAddress = exchange.safeString(exchangeData, "walletAddress");
-            if (!Helpers.isTrue(exchange.isEmptyString(walletAddress)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(walletAddress)))
             {
                 // c# to string requirement
                 exchange.walletAddress = String.valueOf(walletAddress);
             }
-            Object accounts = exchange.safeList(exchangeData, "accounts");
-            if (!java.util.Objects.equals(accounts, null) && !java.util.Objects.equals(accounts, null))
+            boolean accounts = (exchange.safeList(exchangeData, "accounts", null)) != null;
+            if (accounts && accounts)
             {
-                exchange.accounts = accounts;
+                // the field is a List<object>: assign the call, not the untyped local
+                exchange.accounts = exchange.safeList(exchangeData, "accounts", null);
             }
             // exchange.options = exchange.deepExtend (exchange.options, globalOptions); // custom options to be used in the tests
             exchange.extendExchangeOptions(globalOptions);
-            Object methods = exchange.safeValue(exchangeData, "methods", new HashMap<String, Object>() {{}});
-            List<Object> methodsNames = Helpers.objectKeys(methods);
-            for (var i = 0; i < ((List<?>)methodsNames).size(); i++)
+            Map<String, Object> methods = exchange.safeDict(exchangeData, "methods", new HashMap<String, Object>() {{}});
+            List<String> methodsNames = (methods == null ? new ArrayList<String>() : new ArrayList<String>(methods.keySet()));
+            for (var i = 0; i < methodsNames.size(); i++)
             {
-                Object method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
-                for (var j = 0; j < Helpers.getArrayLength(results); j++)
+                String method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
+                List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
+                for (var j = 0; j < results.size(); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
-                    Object oldExchangeOptions = exchange.options; // snapshot options;
+                    Map<String, Object> result = exchange.safeDict(results, j, new HashMap<String, Object>() {{}});
+                    Map<String, Object> oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
                     exchange.extendExchangeOptions(exchange.deepExtend(oldExchangeOptions, testExchangeOptions));
                     Object description = exchange.safeValue(result, "description");
-                    if ((!java.util.Objects.equals(testName, null)) && (!Helpers.isEqual(testName, description)))
+                    if ((!java.util.Objects.equals(testName, null)) && (!java.util.Objects.equals(testName, description)))
                     {
                         continue;
                     }
-                    Object isDisabled = exchange.safeBool(result, "disabled", false);
-                    if (java.util.Objects.equals(isDisabled, true))
+                    Boolean isDisabled = exchange.safeBool(result, "disabled", false);
+                    if (Boolean.TRUE.equals(isDisabled))
                     {
                         continue;
                     }
@@ -2795,34 +2951,34 @@ public class TestMain extends BaseTest
                     {
                         continue;
                     }
-                    Object isDisabledCSharp = exchange.safeBool(result, "disabledCS", false);
-                    if ((java.util.Objects.equals(isDisabledCSharp, true)) && (java.util.Objects.equals(this.lang, "C#")))
+                    Boolean isDisabledCSharp = exchange.safeBool(result, "disabledCS", false);
+                    if (Boolean.TRUE.equals(isDisabledCSharp) && (java.util.Objects.equals(this.lang, "C#")))
                     {
                         continue;
                     }
-                    Object isDisabledGo = exchange.safeBool(result, "disabledGO", false);
-                    if ((java.util.Objects.equals(isDisabledGo, true)) && (java.util.Objects.equals(this.lang, "GO")))
+                    Boolean isDisabledGo = exchange.safeBool(result, "disabledGO", false);
+                    if (Boolean.TRUE.equals(isDisabledGo) && (java.util.Objects.equals(this.lang, "GO")))
                     {
                         continue;
                     }
-                    Object isDisabledRust = exchange.safeBool(result, "disabledRS", false);
-                    if (Helpers.isTrue(Helpers.isTrue(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST"))))
+                    Boolean isDisabledRust = exchange.safeBool(result, "disabledRS", false);
+                    if (Boolean.TRUE.equals(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST")))
                     {
                         continue;
                     }
-                    Object isDisabledJava = exchange.safeBool(result, "disabledJava", false);
-                    if ((java.util.Objects.equals(isDisabledJava, true)) && (java.util.Objects.equals(this.lang, "java")))
+                    Boolean isDisabledJava = exchange.safeBool(result, "disabledJava", false);
+                    if (Boolean.TRUE.equals(isDisabledJava) && (java.util.Objects.equals(this.lang, "java")))
                     {
                         continue;
                     }
                     String type = exchange.safeString(exchangeData, "outputType");
-                    Object skipKeys = exchange.safeValue(exchangeData, "skipKeys", new ArrayList<Object>(Arrays.asList()));
+                    Object skipKeys = this.effectiveSkipKeys(exchange, exchangeData, result);
                     (this.testRequestStatically(exchange, method, result, type, skipKeys)).join();
                     // reset options
                     exchange.options = exchange.convertToSafeDictionary(exchange.deepExtend(oldExchangeOptions, new HashMap<String, Object>() {{}}));
                 }
             }
-            if (!Helpers.isTrue(isSync()))
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -2831,97 +2987,96 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testExchangeResponseStatically(Object exchangeName, Object exchangeData, Object... optionalArgs)
+    public CompletableFuture<Boolean> testExchangeResponseStatically(String exchangeName, Object exchangeData, Object testName)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object testName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            BaseExchange exchange = this.initOfflineExchange(exchangeName);
+            BaseExchange exchange = this.initOfflineExchange(exchangeName, false);
             // read apiKey/secret from the test file
             String apiKey = exchange.safeString(exchangeData, "apiKey");
-            if (!Helpers.isTrue(exchange.isEmptyString(apiKey)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(apiKey)))
             {
                 // c# to string requirement
                 exchange.apiKey = String.valueOf(apiKey);
             }
             String secret = exchange.safeString(exchangeData, "secret");
-            if (!Helpers.isTrue(exchange.isEmptyString(secret)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(secret)))
             {
                 // c# to string requirement
                 exchange.secret = String.valueOf(secret);
             }
             String privateKey = exchange.safeString(exchangeData, "privateKey");
-            if (!Helpers.isTrue(exchange.isEmptyString(privateKey)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(privateKey)))
             {
                 // c# to string requirement
                 exchange.privateKey = String.valueOf(privateKey);
             }
             String walletAddress = exchange.safeString(exchangeData, "walletAddress");
-            if (!Helpers.isTrue(exchange.isEmptyString(walletAddress)))
+            if (!Boolean.TRUE.equals(exchange.isEmptyString(walletAddress)))
             {
                 // c# to string requirement
                 exchange.walletAddress = String.valueOf(walletAddress);
             }
-            Object methods = exchange.safeValue(exchangeData, "methods", new HashMap<String, Object>() {{}});
+            Map<String, Object> methods = exchange.safeDict(exchangeData, "methods", new HashMap<String, Object>() {{}});
             Object options = exchange.safeValue(exchangeData, "options", new HashMap<String, Object>() {{}});
             // exchange.options = exchange.deepExtend (exchange.options, options); // custom options to be used in the tests
-            exchange.extendExchangeOptions(options);
-            List<Object> methodsNames = Helpers.objectKeys(methods);
-            for (var i = 0; i < ((List<?>)methodsNames).size(); i++)
+            exchange.extendExchangeOptions((Map<String, Object>) (options));
+            List<String> methodsNames = (methods == null ? new ArrayList<String>() : new ArrayList<String>(methods.keySet()));
+            for (var i = 0; i < methodsNames.size(); i++)
             {
-                Object method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-                Object results = Helpers.GetValue(methods, method);
-                for (var j = 0; j < Helpers.getArrayLength(results); j++)
+                String method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
+                List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
+                for (var j = 0; j < results.size(); j++)
                 {
-                    Object result = Helpers.GetValue(results, j);
+                    Map<String, Object> result = exchange.safeDict(results, j, new HashMap<String, Object>() {{}});
                     Object description = exchange.safeValue(result, "description");
-                    Object oldExchangeOptions = exchange.options; // snapshot options;
+                    Map<String, Object> oldExchangeOptions = exchange.options; // snapshot options;
                     Object testExchangeOptions = exchange.safeValue(result, "options", new HashMap<String, Object>() {{}});
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, testExchangeOptions); // custom options to be used in the tests
                     exchange.extendExchangeOptions(exchange.deepExtend(oldExchangeOptions, testExchangeOptions));
-                    Object isDisabled = exchange.safeBool(result, "disabled", false);
-                    if (java.util.Objects.equals(isDisabled, true))
+                    Boolean isDisabled = exchange.safeBool(result, "disabled", false);
+                    if (Boolean.TRUE.equals(isDisabled))
                     {
                         continue;
                     }
-                    Object isDisabledCSharp = exchange.safeBool(result, "disabledCS", false);
-                    if ((java.util.Objects.equals(isDisabledCSharp, true)) && (java.util.Objects.equals(this.lang, "C#")))
+                    Boolean isDisabledCSharp = exchange.safeBool(result, "disabledCS", false);
+                    if (Boolean.TRUE.equals(isDisabledCSharp) && (java.util.Objects.equals(this.lang, "C#")))
                     {
                         continue;
                     }
-                    Object isDisabledPHP = exchange.safeBool(result, "disabledPHP", false);
-                    if ((java.util.Objects.equals(isDisabledPHP, true)) && (java.util.Objects.equals(this.lang, "PHP")))
+                    Boolean isDisabledPHP = exchange.safeBool(result, "disabledPHP", false);
+                    if (Boolean.TRUE.equals(isDisabledPHP) && (java.util.Objects.equals(this.lang, "PHP")))
                     {
                         continue;
                     }
-                    if ((!java.util.Objects.equals(testName, null)) && (!Helpers.isEqual(testName, description)))
+                    if ((!java.util.Objects.equals(testName, null)) && (!java.util.Objects.equals(testName, description)))
                     {
                         continue;
                     }
-                    Object isDisabledGO = exchange.safeBool(result, "disabledGO", false);
-                    if ((java.util.Objects.equals(isDisabledGO, true)) && (java.util.Objects.equals(this.lang, "GO")))
+                    Boolean isDisabledGO = exchange.safeBool(result, "disabledGO", false);
+                    if (Boolean.TRUE.equals(isDisabledGO) && (java.util.Objects.equals(this.lang, "GO")))
                     {
                         continue;
                     }
-                    Object isDisabledRust = exchange.safeBool(result, "disabledRS", false);
-                    if (Helpers.isTrue(Helpers.isTrue(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST"))))
+                    Boolean isDisabledRust = exchange.safeBool(result, "disabledRS", false);
+                    if (Boolean.TRUE.equals(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST")))
                     {
                         continue;
                     }
-                    Object isDisabledJava = exchange.safeBool(result, "disabledJava", false);
-                    if ((java.util.Objects.equals(isDisabledJava, true)) && (java.util.Objects.equals(this.lang, "java")))
+                    Boolean isDisabledJava = exchange.safeBool(result, "disabledJava", false);
+                    if (Boolean.TRUE.equals(isDisabledJava) && (java.util.Objects.equals(this.lang, "java")))
                     {
                         continue;
                     }
-                    Object skipKeys = exchange.safeValue(exchangeData, "skipKeys", new ArrayList<Object>(Arrays.asList()));
+                    Object skipKeys = this.effectiveSkipKeys(exchange, exchangeData, result);
                     (this.testResponseStatically(exchange, method, skipKeys, result)).join();
                     // reset options
                     // exchange.options = exchange.deepExtend (oldExchangeOptions, {});
                     exchange.extendExchangeOptions(exchange.deepExtend(oldExchangeOptions, new HashMap<String, Object>() {{}}));
                 }
             }
-            if (!Helpers.isTrue(isSync()))
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -2930,69 +3085,68 @@ public class TestMain extends BaseTest
 
     }
 
-    public Object getNumberOfTestsFromExchange(BaseExchange exchange, Object exchangeData, Object... optionalArgs)
+    public Object getNumberOfTestsFromExchange(BaseExchange exchange, Map<String, Object> exchangeData, Object testName)
     {
-        Object testName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         if (!java.util.Objects.equals(testName, null))
         {
             return 1;
         }
         Object sum = 0;
-        Object methods = Helpers.GetValue(exchangeData, "methods");
-        List<Object> methodsNames = Helpers.objectKeys(methods);
-        for (var i = 0; i < ((List<?>)methodsNames).size(); i++)
+        Map<String, Object> methods = exchange.safeDict(exchangeData, "methods", new HashMap<String, Object>() {{}});
+        List<String> methodsNames = (methods == null ? new ArrayList<String>() : new ArrayList<String>(methods.keySet()));
+        for (var i = 0; i < methodsNames.size(); i++)
         {
-            Object method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
-            Object results = Helpers.GetValue(methods, method);
-            Object resultsLength = Helpers.getArrayLength(results);
+            String method = (methodsNames == null || i < 0 || i >= methodsNames.size() ? null : methodsNames.get(i));
+            List<Object> results = exchange.safeList(methods, method, new ArrayList<Object>(Arrays.asList()));
+            Integer resultsLength = (results == null ? 0 : results.size());
             sum = exchange.sum(sum, resultsLength);
         }
         return sum;
     }
 
-    public Object checkIfExchangeIsDisabled(Object exchangeName, Object exchangeData)
+    public Object checkIfExchangeIsDisabled(String exchangeName, Object exchangeData)
     {
         Exchange exchange = ((Exchange)initExchange("Exchange", new HashMap<String, Object>() {{}}));
         // prediction-market exchanges exist only in the async namespaces in python/php,
         // so their fixtures declare asyncOnly and the sync harness skips them
-        Object isAsyncOnly = exchange.safeBool(exchangeData, "asyncOnly", false);
-        if (Helpers.isTrue((java.util.Objects.equals(isAsyncOnly, true)) && Helpers.isTrue(isSync())))
+        Boolean isAsyncOnly = exchange.safeBool(exchangeData, "asyncOnly", false);
+        if (Boolean.TRUE.equals(isAsyncOnly) && isSync())
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is async-only, skipped by the sync test harness"));
             return true;
         }
-        Object isDisabledPy = exchange.safeBool(exchangeData, "disabledPy", false);
-        if ((java.util.Objects.equals(isDisabledPy, true)) && (java.util.Objects.equals(this.lang, "PY")))
+        Boolean isDisabledPy = exchange.safeBool(exchangeData, "disabledPy", false);
+        if (Boolean.TRUE.equals(isDisabledPy) && (java.util.Objects.equals(this.lang, "PY")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in python"));
             return true;
         }
-        Object isDisabledPHP = exchange.safeBool(exchangeData, "disabledPHP", false);
-        if ((java.util.Objects.equals(isDisabledPHP, true)) && (java.util.Objects.equals(this.lang, "PHP")))
+        Boolean isDisabledPHP = exchange.safeBool(exchangeData, "disabledPHP", false);
+        if (Boolean.TRUE.equals(isDisabledPHP) && (java.util.Objects.equals(this.lang, "PHP")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in php"));
             return true;
         }
-        Object isDisabledCSharp = exchange.safeBool(exchangeData, "disabledCS", false);
-        if ((java.util.Objects.equals(isDisabledCSharp, true)) && (java.util.Objects.equals(this.lang, "C#")))
+        Boolean isDisabledCSharp = exchange.safeBool(exchangeData, "disabledCS", false);
+        if (Boolean.TRUE.equals(isDisabledCSharp) && (java.util.Objects.equals(this.lang, "C#")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in c#"));
             return true;
         }
-        Object isDisabledGO = exchange.safeBool(exchangeData, "disabledGO", false);
-        if ((java.util.Objects.equals(isDisabledGO, true)) && (java.util.Objects.equals(this.lang, "GO")))
+        Boolean isDisabledGO = exchange.safeBool(exchangeData, "disabledGO", false);
+        if (Boolean.TRUE.equals(isDisabledGO) && (java.util.Objects.equals(this.lang, "GO")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in go"));
             return true;
         }
-        Object isDisabledRust = exchange.safeBool(exchangeData, "disabledRS", false);
-        if (Helpers.isTrue(Helpers.isTrue(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST"))))
+        Boolean isDisabledRust = exchange.safeBool(exchangeData, "disabledRS", false);
+        if (Boolean.TRUE.equals(isDisabledRust) && (java.util.Objects.equals(this.lang, "RUST")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in rust"));
             return true;
         }
-        Object isDisabledJava = exchange.safeBool(exchangeData, "disabledJava", false);
-        if ((java.util.Objects.equals(isDisabledJava, true)) && (java.util.Objects.equals(this.lang, "java")))
+        Boolean isDisabledJava = exchange.safeBool(exchangeData, "disabledJava", false);
+        if (Boolean.TRUE.equals(isDisabledJava) && (java.util.Objects.equals(this.lang, "java")))
         {
             dump((("[TEST_WARNING] Exchange " + exchangeName) + " is disabled in java"));
             return true;
@@ -3000,75 +3154,71 @@ public class TestMain extends BaseTest
         return false;
     }
 
-    public CompletableFuture<Object> runStaticRequestTests(Object... optionalArgs)
+    public CompletableFuture<Boolean> runStaticRequestTests(Object targetExchange, Object testName)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Object targetExchange = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object testName = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
             (this.runStaticTests("request", targetExchange, testName)).join();
             return true;
         });
 
     }
 
-    public CompletableFuture<Object> runStaticTests(Object type2, Object... optionalArgs)
+    public CompletableFuture<Boolean> runStaticTests(String type, Object targetExchange, Object testName)
     {
-        final Object type3 = type2;
+
         return BaseExchange.supplyAsync(() -> {
-            Object type = type3;
+
             // prediction-market exchanges keep their fixtures under static/<type>/prediction/ and are
             // run separately via the --prediction flag (npm run request-ts-prediction / response-ts-prediction)
-            Object targetExchange = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object testName = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            String folder = (Helpers.add(Helpers.add(getRootDir(), "./ts/src/test/static/"), type) + "/");
-            if (Helpers.isTrue(this.predictionTests))
+            String folder = (((getRootDir() + "./ts/src/test/static/") + type) + "/");
+            if (this.predictionTests)
             {
                 folder = (folder + "prediction/");
             }
-            Object staticData = this.loadStaticData(folder, targetExchange);
+            Map<String, Object> staticData = this.loadStaticData(folder, targetExchange);
             if (java.util.Objects.equals(staticData, null))
             {
                 return true;
             }
-            List<Object> exchanges = Helpers.objectKeys(staticData);
+            List<String> exchanges = (staticData == null ? new ArrayList<String>() : new ArrayList<String>(staticData.keySet()));
             Exchange exchange = ((Exchange)initExchange("Exchange", new HashMap<String, Object>() {{}})); // tmp to do the calculations until we have the ast-transpiler transpiling this code
-            List<Object> promises = new ArrayList<Object>(Arrays.asList());
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
             Object sum = 0;
             if (!java.util.Objects.equals(targetExchange, null) && !java.util.Objects.equals(targetExchange, ""))
             {
-                dump(Helpers.add("[INFO:MAIN] Exchange to test: ", targetExchange));
+                dump(("[INFO:MAIN] Exchange to test: " + targetExchange));
             }
             if (!java.util.Objects.equals(testName, null) && !java.util.Objects.equals(testName, ""))
             {
-                dump(Helpers.add("[INFO:MAIN] Testing only: ", testName));
+                dump(("[INFO:MAIN] Testing only: " + testName));
             }
-            for (var i = 0; i < ((List<?>)exchanges).size(); i++)
+            for (var i = 0; i < exchanges.size(); i++)
             {
-                Object exchangeName = (exchanges == null || i < 0 || i >= exchanges.size() ? null : exchanges.get(i));
-                Object exchangeData = Helpers.GetValue(staticData, exchangeName);
+                String exchangeName = (exchanges == null || i < 0 || i >= exchanges.size() ? null : exchanges.get(i));
+                Object exchangeData = (staticData == null || exchangeName == null ? null : staticData.get(exchangeName));
                 Object disabled = this.checkIfExchangeIsDisabled(exchangeName, exchangeData);
                 if (Boolean.TRUE.equals(disabled))
                 {
                     continue;
                 }
-                Object numberOfTests = this.getNumberOfTestsFromExchange(exchange, exchangeData, testName);
+                Object numberOfTests = this.getNumberOfTestsFromExchange(exchange, (Map<String, Object>) (exchangeData), testName);
                 sum = exchange.sum(sum, numberOfTests);
                 if (java.util.Objects.equals(type, "request"))
                 {
-                    ((List<Object>)promises).add(this.testExchangeRequestStatically(exchangeName, exchangeData, testName));
+                    promises.add(this.testExchangeRequestStatically(exchangeName, exchangeData, testName));
                 } else if (java.util.Objects.equals(type, "ws"))
                 {
-                    ((List<Object>)promises).add(this.testExchangeWsStatically(exchangeName, exchangeData, testName));
+                    promises.add(this.testExchangeWsStatically(exchangeName, (Map<String, Object>) (exchangeData), testName));
                 } else
                 {
-                    ((List<Object>)promises).add(this.testExchangeResponseStatically(exchangeName, exchangeData, testName));
+                    promises.add(this.testExchangeResponseStatically(exchangeName, exchangeData, testName));
                 }
             }
             try
             {
-                (Helpers.promiseAll(promises)).join();
+                (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0]))).join();
             } catch(Exception e)
             {
                 if (java.util.Objects.equals(type, "request"))
@@ -3081,15 +3231,15 @@ public class TestMain extends BaseTest
                 {
                     this.responseTestsFailed = true;
                 }
-                Object errorMessage = Helpers.add((("[" + this.lang) + "][STATIC_REQUEST]"), exceptionMessage(e));
+                String errorMessage = ((("[" + this.lang) + "][STATIC_REQUEST]") + exceptionMessage(e));
                 dump(("[TEST_FAILURE]" + errorMessage));
             }
-            if (Helpers.isTrue(this.requestTestsFailed) || Helpers.isTrue(this.responseTestsFailed) || Helpers.isTrue(this.staticWsTestsFailed))
+            if (this.requestTestsFailed || this.responseTestsFailed || this.staticWsTestsFailed)
             {
                 exitScript(1);
             } else
             {
-                String prefix = ((Helpers.isTrue((isSync())))) ? "[SYNC]" : "";
+                String prefix = ((isSync())) ? "[SYNC]" : "";
                 String successMessage = (((((((("[" + this.lang) + "]") + prefix) + "[TEST_SUCCESS] ") + String.valueOf(sum)) + " static ") + type) + " tests passed.");
                 dump(("[INFO]" + successMessage));
             }
@@ -3098,7 +3248,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> runStaticResponseTests(Object... optionalArgs)
+    public CompletableFuture<Boolean> runStaticResponseTests(Object exchangeName, Object test)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -3106,15 +3256,13 @@ public class TestMain extends BaseTest
             //  -----------------------------------------------------------------------------
             //  --- Init of mockResponses tests functions------------------------------------
             //  -----------------------------------------------------------------------------
-            Object exchangeName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object test = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
             (this.runStaticTests("response", exchangeName, test)).join();
             return true;
         });
 
     }
 
-    public CompletableFuture<Object> runStaticWsTests(Object... optionalArgs)
+    public CompletableFuture<Boolean> runStaticWsTests(Object exchangeName, Object test)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -3122,12 +3270,10 @@ public class TestMain extends BaseTest
             //  -----------------------------------------------------------------------------
             //  --- static ws tests: replay canned frames into the ws message handlers ------
             //  -----------------------------------------------------------------------------
-            // watch methods are async-only, there is nothing to test in the
-            // synchronous python/php flavours
-            Object exchangeName = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object test = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            if (Helpers.isTrue(isSync()))
+            if (isSync())
             {
+                // watch methods are async-only, there is nothing to test in the
+                // synchronous python/php flavours
                 return true;
             }
             (this.runStaticTests("ws", exchangeName, test)).join();
@@ -3136,7 +3282,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> runBrokerIdTests()
+    public CompletableFuture<Boolean> runBrokerIdTests()
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -3144,8 +3290,8 @@ public class TestMain extends BaseTest
             //  -----------------------------------------------------------------------------
             //  --- Init of brokerId tests functions-----------------------------------------
             //  -----------------------------------------------------------------------------
-            List<Object> promises = new ArrayList<Object>(Arrays.asList(this.testBinance(), this.testOkx(), this.testCryptocom(), this.testBybit(), this.testKucoin(), this.testKucoinfutures(), this.testBitget(), this.testMexc(), this.testHtx(), this.testWoo(), this.testCoinex(), this.testBingx(), this.testPhemex(), this.testBlofin(), this.testCoinbaseinternational(), this.testCoinbaseAdvanced(), this.testWoofiPro(), this.testXT(), this.testParadex(), this.testHashkey(), this.testCryptomus(), this.testDerive(), this.testModeTrade(), this.testBackpack(), this.testToobit(), this.testWeex(), this.testFoxbit(), this.testBithumb()));
-            (Helpers.promiseAll(promises)).join();
+            List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.testBinance(), this.testOkx(), this.testCryptocom(), this.testBybit(), this.testKucoin(), this.testKucoinfutures(), this.testBitget(), this.testMexc(), this.testHtx(), this.testWoo(), this.testBingx(), this.testPhemex(), this.testBlofin(), this.testHyperliquid(), this.testCoinbaseinternational(), this.testCoinbaseAdvanced(), this.testWoofiPro(), this.testXT(), this.testParadex(), this.testHashkey(), this.testCryptomus(), this.testDerive(), this.testModeTrade(), this.testBackpack(), this.testToobit(), this.testWeex(), this.testFoxbit(), this.testBithumb(), this.testExtended(), this.testBit2me()));
+            (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0]))).join();
             String successMessage = (("[" + this.lang) + "][TEST_SUCCESS] brokerId tests passed.");
             dump(("[INFO]" + successMessage));
             exitScript(0);
@@ -3154,66 +3300,160 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBinance()
+    public CompletableFuture<Boolean> testBit2me()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("binance"));
+            BaseExchange exchange = this.initOfflineExchange("bit2me", false);
+            String id = "CCXT";
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("brokerId")), id), "bit2me - brokerId not in options");
+            Object request = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Object clientOrderId = ((Map<String, Object>)request).get("clientOrderId");
+            Assert(((String)clientOrderId).startsWith((id + "-")), ((("bit2me - clientOrderId: " + clientOrderId) + " does not start with the broker id ") + id));
+            try
+            {
+                (exchange.createOrder("BTC/USDC", "limit", "buy", (Double) (0.0001), 36000.0, new HashMap<String, Object>() {{
+                    put( "clientOrderId", "my-order" );
+                }})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Object customClientOrderId = ((Map<String, Object>)request).get("clientOrderId");
+            Assert(java.util.Objects.equals(customClientOrderId, "my-order"), (("bit2me - custom clientOrderId: " + customClientOrderId) + " should be sent as given, the broker id is only added when none is provided"));
+            if (!isSync())
+            {
+                (close(exchange)).join();
+            }
+            return true;
+        });
+
+    }
+
+    public CompletableFuture<Boolean> testBinance()
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            BaseExchange exchange = this.initOfflineExchange("binance", false);
             String spotId = "x-TKT5PX2F";
             String swapId = "x-cvBPrNm9";
             String inverseSwapId = "x-xcKtGhcu";
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = this.urlencodedToDict(exchange.last_request_body);
+                spotOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
             }
-            Object clientOrderId = Helpers.GetValue(spotOrderRequest, "newClientOrderId");
-            Object spotIdString = String.valueOf(spotId);
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)spotIdString)), true), ((Helpers.add("binance - spot clientOrderId: ", clientOrderId) + " does not start with spotId") + spotIdString));
+            Object clientOrderId = ((Map<String, Object>)spotOrderRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(spotId), true), ((("binance - spot clientOrderId: " + clientOrderId) + " does not start with spotId") + spotId));
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = this.urlencodedToDict(exchange.last_request_body);
+                swapOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
             }
             Object swapInverseOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapInverseOrderRequest = this.urlencodedToDict(exchange.last_request_body);
+                swapInverseOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
             }
             // linear swap
-            Object clientOrderIdSwap = Helpers.GetValue(swapOrderRequest, "newClientOrderId");
-            Object swapIdString = String.valueOf(swapId);
-            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(((String)swapIdString)), true), ((Helpers.add("binance - swap clientOrderId: ", clientOrderIdSwap) + " does not start with swapId") + swapIdString));
+            Object clientOrderIdSwap = ((Map<String, Object>)swapOrderRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(swapId), true), ((("binance - swap clientOrderId: " + clientOrderIdSwap) + " does not start with swapId") + swapId));
             // inverse swap
-            Object clientOrderIdInverse = Helpers.GetValue(swapInverseOrderRequest, "newClientOrderId");
-            Assert(java.util.Objects.equals(((String)clientOrderIdInverse).startsWith(inverseSwapId), true), ((Helpers.add("binance - swap clientOrderIdInverse: ", clientOrderIdInverse) + " does not start with swapId") + inverseSwapId));
+            Object clientOrderIdInverse = ((Map<String, Object>)swapInverseOrderRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdInverse).startsWith(inverseSwapId), true), ((("binance - swap clientOrderIdInverse: " + clientOrderIdInverse) + " does not start with swapId") + inverseSwapId));
+            // defaultType swap routes spot-style symbols by defaultSubType: unset or linear -> USDⓈ-M, inverse -> COIN-M
+            exchange.extendExchangeOptions(new HashMap<String, Object>() {{
+                put( "defaultType", "swap" );
+            }});
+            Object swapNoSubTypeRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                swapNoSubTypeRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object swapNoSubTypeId = ((Map<String, Object>)swapNoSubTypeRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)swapNoSubTypeId).startsWith(swapId), true), ((("binance - defaultType swap without subType clientOrderId: " + swapNoSubTypeId) + " does not start with swapId") + swapId));
+            exchange.extendExchangeOptions(new HashMap<String, Object>() {{
+                put( "defaultSubType", "linear" );
+            }});
+            Object swapLinearRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                swapLinearRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object swapLinearId = ((Map<String, Object>)swapLinearRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)swapLinearId).startsWith(swapId), true), ((("binance - defaultType swap linear clientOrderId: " + swapLinearId) + " does not start with swapId") + swapId));
+            exchange.extendExchangeOptions(new HashMap<String, Object>() {{
+                put( "defaultSubType", "inverse" );
+            }});
+            Object swapInverseRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USD", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                swapInverseRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object swapInverseId = ((Map<String, Object>)swapInverseRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)swapInverseId).startsWith(inverseSwapId), true), ((("binance - defaultType swap inverse clientOrderId: " + swapInverseId) + " does not start with inverseSwapId") + inverseSwapId));
+            exchange.extendExchangeOptions(new HashMap<String, Object>() {{
+                put( "defaultType", "spot" );
+            }});
+            exchange.extendExchangeOptions(new HashMap<String, Object>() {{
+                put( "defaultSubType", "linear" );
+            }});
             // linear swap conditional order
             Object swapAlgoOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 0.002, 102000, new HashMap<String, Object>() {{
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", (Double) (0.002), 102000.0, new HashMap<String, Object>() {{
                     put( "triggerPrice", 101000 );
-                }}})).join();
-                Object checkOrderRequest = this.urlencodedToDict(exchange.last_request_body);
-                Boolean algoOrderIdDefined = (!java.util.Objects.equals(Helpers.GetValue(checkOrderRequest, "algoOrderId"), null));
-                Assert(algoOrderIdDefined, "binance - swap clientOrderId needs to be sent as algoOrderId but algoOrderId is not defined");
-                Object clientAlgoIdSwap = Helpers.GetValue(swapAlgoOrderRequest, "clientAlgoId");
-                Object swapAlgoIdString = String.valueOf(swapId);
-                Assert(java.util.Objects.equals(((String)clientAlgoIdSwap).startsWith(((String)swapAlgoIdString)), true), ((Helpers.add("binance - swap clientOrderId: ", clientAlgoIdSwap) + " does not start with swapId") + swapAlgoIdString));
+                }})).join();
             } catch(Exception e)
             {
-                swapAlgoOrderRequest = this.urlencodedToDict(exchange.last_request_body);
+                swapAlgoOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
             }
+            Object clientAlgoIdSwap = ((Map<String, Object>)swapAlgoOrderRequest).get("clientAlgoId");
+            Assert(!java.util.Objects.equals(clientAlgoIdSwap, null), "binance - swap conditional order must send clientAlgoId");
+            Assert(java.util.Objects.equals(((String)clientAlgoIdSwap).startsWith(swapId), true), ((("binance - swap clientAlgoId: " + clientAlgoIdSwap) + " does not start with swapId") + swapId));
+            // inverse swap conditional order
+            Object inverseAlgoOrderRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                    put( "triggerPrice", 21000 );
+                }})).join();
+            } catch(Exception e)
+            {
+                inverseAlgoOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object clientAlgoIdInverse = ((Map<String, Object>)inverseAlgoOrderRequest).get("clientAlgoId");
+            Assert(!java.util.Objects.equals(clientAlgoIdInverse, null), "binance - inverse swap conditional order must send clientAlgoId");
+            Assert(java.util.Objects.equals(((String)clientAlgoIdInverse).startsWith(inverseSwapId), true), ((("binance - inverse swap clientAlgoId: " + clientAlgoIdInverse) + " does not start with inverseSwapId") + inverseSwapId));
             Object createOrdersRequest = new HashMap<String, Object>() {{}};
             try
             {
@@ -3229,19 +3469,560 @@ public class TestMain extends BaseTest
         put( "side", "buy" );
         put( "amount", 1 );
     }}));
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrders", new Object[]{orders})).join();
+                (exchange.createOrders(orders, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                createOrdersRequest = this.urlencodedToDict(exchange.last_request_body);
+                createOrdersRequest = this.urlencodedToDict((String) (exchange.last_request_body));
             }
-            Object batchOrders = Helpers.GetValue(createOrdersRequest, "batchOrders");
-            for (var i = 0; i < Helpers.getArrayLength(batchOrders); i++)
+            List<Object> batchOrders = exchange.safeList(createOrdersRequest, "batchOrders", new ArrayList<Object>(Arrays.asList()));
+            for (var i = 0; i < batchOrders.size(); i++)
             {
-                Object current = Helpers.GetValue(batchOrders, i);
-                Object currentClientOrderId = Helpers.GetValue(current, "newClientOrderId");
-                Assert(java.util.Objects.equals(((String)currentClientOrderId).startsWith(((String)swapIdString)), true), ((Helpers.add("binance createOrders - clientOrderId: ", currentClientOrderId) + " does not start with swapId") + swapIdString));
+                Map<String, Object> current = exchange.safeDict(batchOrders, i, new HashMap<String, Object>() {{}});
+                Object currentClientOrderId = current.get("newClientOrderId");
+                Assert(java.util.Objects.equals(((String)currentClientOrderId).startsWith(swapId), true), ((("binance createOrders - clientOrderId: " + currentClientOrderId) + " does not start with swapId") + swapId));
             }
-            if (!Helpers.isTrue(isSync()))
+            // linear conditional orders cannot be batched
+            Boolean linearConditionalBatchNotSupported = false;
+            try
+            {
+                List<Object> linearConditionalOrders = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTC/USDT:USDT" );
+        put( "type", "limit" );
+        put( "side", "buy" );
+        put( "amount", 1 );
+        put( "price", 20000 );
+        put( "params", new HashMap<String, Object>() {{
+            put( "triggerPrice", 21000 );
+        }} );
+    }}));
+                (exchange.createOrders(linearConditionalOrders, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                linearConditionalBatchNotSupported = ((eCause instanceof NotSupported));
+            }
+            Assert(linearConditionalBatchNotSupported, "binance createOrders - linear conditional order must throw NotSupported");
+            // inverse conditional orders are batched in the regular (non-algo) format
+            Object inverseConditionalBatchRequest = new HashMap<String, Object>() {{}};
+            Boolean inverseConditionalBatchNotSupported = false;
+            try
+            {
+                List<Object> inverseConditionalOrders = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTC/USD:BTC" );
+        put( "type", "limit" );
+        put( "side", "buy" );
+        put( "amount", 1 );
+        put( "price", 20000 );
+        put( "params", new HashMap<String, Object>() {{
+            put( "triggerPrice", 21000 );
+        }} );
+    }}));
+                (exchange.createOrders(inverseConditionalOrders, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                inverseConditionalBatchNotSupported = ((eCause instanceof NotSupported));
+                inverseConditionalBatchRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Assert(!Boolean.TRUE.equals(inverseConditionalBatchNotSupported), "binance createOrders - inverse conditional order must not throw NotSupported");
+            List<Object> inverseConditionalBatchOrders = exchange.safeList(inverseConditionalBatchRequest, "batchOrders", new ArrayList<Object>(Arrays.asList()));
+            Map<String, Object> inverseConditionalBatchOrder = exchange.safeDict(inverseConditionalBatchOrders, 0, new HashMap<String, Object>() {{}});
+            String inverseConditionalClientOrderId = exchange.safeString(inverseConditionalBatchOrder, "newClientOrderId");
+            Assert(!java.util.Objects.equals(inverseConditionalClientOrderId, null), "binance createOrders - inverse conditional order must send newClientOrderId");
+            Assert(inverseConditionalClientOrderId.startsWith(inverseSwapId), ((("binance createOrders - inverse conditional clientOrderId: " + inverseConditionalClientOrderId) + " does not start with inverseSwapId") + inverseSwapId));
+            // quarterly futures use the prefix of their fapi/dapi side, not the inverse one
+            Object linearFutureOrderRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("ETH/USDT:USDT-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                linearFutureOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object clientOrderIdLinearFuture = ((Map<String, Object>)linearFutureOrderRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdLinearFuture).startsWith(swapId), true), ((("binance - linear future clientOrderId: " + clientOrderIdLinearFuture) + " does not start with swapId") + swapId));
+            Object inverseFutureOrderRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("ETH/USD:ETH-261225", "limit", "buy", 1.0, 2000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                inverseFutureOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            Object clientOrderIdInverseFuture = ((Map<String, Object>)inverseFutureOrderRequest).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdInverseFuture).startsWith(inverseSwapId), true), ((("binance - inverse future clientOrderId: " + clientOrderIdInverseFuture) + " does not start with inverseSwapId") + inverseSwapId));
+            // the option api takes clientOrderId instead of newClientOrderId
+            Object optionOrderRequest = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("ETH/USDT:USDT-231229-800-C", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                optionOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+            }
+            String optionClientOrderId = exchange.safeString(optionOrderRequest, "clientOrderId");
+            Assert(!java.util.Objects.equals(optionClientOrderId, null), "binance - option order must send clientOrderId");
+            Assert(optionClientOrderId.startsWith(inverseSwapId), ((("binance - option clientOrderId: " + optionClientOrderId) + " does not start with the option broker id ") + inverseSwapId));
+            // the implicit order endpoints inject the broker id of their api section
+            // skipped in the sync flavours: callExchangeMethodDynamically is async-only there
+            if (!isSync())
+            {
+                Object implicitDapiOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "dapiPrivatePostOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSD_PERP" );
+        put( "side", "SELL" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitDapiOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                Object implicitDapiClientOrderId = ((Map<String, Object>)implicitDapiOrderRequest).get("newClientOrderId");
+                Assert(java.util.Objects.equals(((String)implicitDapiClientOrderId).startsWith(inverseSwapId), true), ((("binance - implicit dapi clientOrderId: " + implicitDapiClientOrderId) + " does not start with inverseSwapId") + inverseSwapId));
+                Object implicitDapiBatchRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "dapiPrivatePostBatchOrders", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "batchOrders", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSD_PERP" );
+        put( "side", "SELL" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "timeInForce", "GTC" );
+    }})) );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitDapiBatchRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                List<Object> implicitDapiBatchOrders = exchange.safeList(implicitDapiBatchRequest, "batchOrders", new ArrayList<Object>(Arrays.asList()));
+                Map<String, Object> implicitDapiBatchOrder = exchange.safeDict(implicitDapiBatchOrders, 0, new HashMap<String, Object>() {{}});
+                String implicitDapiBatchClientOrderId = exchange.safeString(implicitDapiBatchOrder, "newClientOrderId");
+                Assert(!java.util.Objects.equals(implicitDapiBatchClientOrderId, null), "binance - implicit dapi batch order must inject newClientOrderId");
+                Assert(implicitDapiBatchClientOrderId.startsWith(inverseSwapId), ((("binance - implicit dapi batch clientOrderId: " + implicitDapiBatchClientOrderId) + " does not start with inverseSwapId") + inverseSwapId));
+                // the implicit algo order endpoints take clientAlgoId instead of newClientOrderId
+                Object implicitFapiAlgoOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "fapiPrivatePostAlgoOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSDT" );
+        put( "side", "SELL" );
+        put( "type", "STOP" );
+        put( "algoType", "CONDITIONAL" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "triggerPrice", "4200" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitFapiAlgoOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitFapiClientAlgoId = exchange.safeString(implicitFapiAlgoOrderRequest, "clientAlgoId");
+                Assert(!java.util.Objects.equals(implicitFapiClientAlgoId, null), "binance - implicit fapi algo order must inject clientAlgoId");
+                Assert(implicitFapiClientAlgoId.startsWith(swapId), ((("binance - implicit fapi clientAlgoId: " + implicitFapiClientAlgoId) + " does not start with swapId") + swapId));
+                // the papi order endpoints resolve the broker id from the path, not from the api section
+                Object implicitPapiUmOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostUmOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSDT" );
+        put( "side", "SELL" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiUmOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiUmClientOrderId = exchange.safeString(implicitPapiUmOrderRequest, "newClientOrderId");
+                Assert(!java.util.Objects.equals(implicitPapiUmClientOrderId, null), "binance - implicit papi um order must inject newClientOrderId");
+                Assert(implicitPapiUmClientOrderId.startsWith(swapId), ((("binance - implicit papi um clientOrderId: " + implicitPapiUmClientOrderId) + " does not start with swapId") + swapId));
+                Object implicitPapiCmOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostCmOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSD_PERP" );
+        put( "side", "SELL" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiCmOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiCmClientOrderId = exchange.safeString(implicitPapiCmOrderRequest, "newClientOrderId");
+                Assert(!java.util.Objects.equals(implicitPapiCmClientOrderId, null), "binance - implicit papi cm order must inject newClientOrderId");
+                Assert(implicitPapiCmClientOrderId.startsWith(inverseSwapId), ((("binance - implicit papi cm clientOrderId: " + implicitPapiCmClientOrderId) + " does not start with inverseSwapId") + inverseSwapId));
+                Object implicitPapiMarginOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostMarginOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "BUY" );
+        put( "type", "LIMIT" );
+        put( "quantity", "0.001" );
+        put( "price", "20000" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiMarginOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiMarginClientOrderId = exchange.safeString(implicitPapiMarginOrderRequest, "newClientOrderId");
+                Assert(!java.util.Objects.equals(implicitPapiMarginClientOrderId, null), "binance - implicit papi margin order must inject newClientOrderId");
+                Assert(implicitPapiMarginClientOrderId.startsWith(spotId), ((("binance - implicit papi margin clientOrderId: " + implicitPapiMarginClientOrderId) + " does not start with spotId") + spotId));
+                Object implicitSapiMarginOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "sapiPostMarginOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "BUY" );
+        put( "type", "LIMIT" );
+        put( "quantity", "0.001" );
+        put( "price", "20000" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitSapiMarginOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitSapiMarginClientOrderId = exchange.safeString(implicitSapiMarginOrderRequest, "newClientOrderId");
+                Assert(!java.util.Objects.equals(implicitSapiMarginClientOrderId, null), "binance - implicit sapi margin order must inject newClientOrderId");
+                Assert(implicitSapiMarginClientOrderId.startsWith(spotId), ((("binance - implicit sapi margin clientOrderId: " + implicitSapiMarginClientOrderId) + " does not start with spotId") + spotId));
+                // the papi um algo order endpoint takes clientAlgoId
+                Object implicitPapiUmAlgoOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostUmAlgoOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSDT" );
+        put( "side", "SELL" );
+        put( "algoType", "CONDITIONAL" );
+        put( "type", "STOP" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "triggerPrice", "4200" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiUmAlgoOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiUmClientAlgoId = exchange.safeString(implicitPapiUmAlgoOrderRequest, "clientAlgoId");
+                Assert(!java.util.Objects.equals(implicitPapiUmClientAlgoId, null), "binance - implicit papi um algo order must inject clientAlgoId");
+                Assert(implicitPapiUmClientAlgoId.startsWith(swapId), ((("binance - implicit papi um clientAlgoId: " + implicitPapiUmClientAlgoId) + " does not start with swapId") + swapId));
+                // the papi cm conditional order endpoint takes newClientStrategyId
+                Object implicitPapiCmConditionalOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostCmConditionalOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSD_PERP" );
+        put( "side", "SELL" );
+        put( "strategyType", "STOP" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "stopPrice", "4200" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiCmConditionalOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiCmStrategyId = exchange.safeString(implicitPapiCmConditionalOrderRequest, "newClientStrategyId");
+                Assert(!java.util.Objects.equals(implicitPapiCmStrategyId, null), "binance - implicit papi cm conditional order must inject newClientStrategyId");
+                Assert(implicitPapiCmStrategyId.startsWith(inverseSwapId), ((("binance - implicit papi cm newClientStrategyId: " + implicitPapiCmStrategyId) + " does not start with inverseSwapId") + inverseSwapId));
+                Object implicitPapiUmConditionalOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostUmConditionalOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETHUSDT" );
+        put( "side", "SELL" );
+        put( "strategyType", "STOP" );
+        put( "quantity", "1" );
+        put( "price", "4100" );
+        put( "stopPrice", "4200" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiUmConditionalOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitPapiUmStrategyId = exchange.safeString(implicitPapiUmConditionalOrderRequest, "newClientStrategyId");
+                Assert(!java.util.Objects.equals(implicitPapiUmStrategyId, null), "binance - implicit papi um conditional order must inject newClientStrategyId");
+                Assert(implicitPapiUmStrategyId.startsWith(swapId), ((("binance - implicit papi um newClientStrategyId: " + implicitPapiUmStrategyId) + " does not start with swapId") + swapId));
+                // the eapi order endpoints take clientOrderId
+                Object implicitEapiOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "eapiPrivatePostOrder", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETH-231229-800-C" );
+        put( "side", "BUY" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "100" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitEapiOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitEapiClientOrderId = exchange.safeString(implicitEapiOrderRequest, "clientOrderId");
+                Assert(!java.util.Objects.equals(implicitEapiClientOrderId, null), "binance - implicit eapi order must inject clientOrderId");
+                Assert(implicitEapiClientOrderId.startsWith(inverseSwapId), ((("binance - implicit eapi clientOrderId: " + implicitEapiClientOrderId) + " does not start with the option broker id ") + inverseSwapId));
+                Object implicitEapiBatchRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "eapiPrivatePostBatchOrders", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "batchOrders", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "ETH-231229-800-C" );
+        put( "side", "BUY" );
+        put( "type", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "100" );
+    }})) );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitEapiBatchRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                List<Object> implicitEapiBatchOrders = exchange.safeList(implicitEapiBatchRequest, "batchOrders", new ArrayList<Object>(Arrays.asList()));
+                Map<String, Object> implicitEapiBatchOrder = exchange.safeDict(implicitEapiBatchOrders, 0, new HashMap<String, Object>() {{}});
+                String implicitEapiBatchClientOrderId = exchange.safeString(implicitEapiBatchOrder, "clientOrderId");
+                Assert(!java.util.Objects.equals(implicitEapiBatchClientOrderId, null), "binance - implicit eapi batch order must inject clientOrderId");
+                Assert(implicitEapiBatchClientOrderId.startsWith(inverseSwapId), ((("binance - implicit eapi batch clientOrderId: " + implicitEapiBatchClientOrderId) + " does not start with the option broker id ") + inverseSwapId));
+                // the equity order endpoint takes clientOrderId
+                Object implicitEquityOrderRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "sapiPostEquityOrderPlace", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "AAPLUSDC" );
+        put( "side", "BUY" );
+        put( "orderType", "LIMIT" );
+        put( "quantity", "1" );
+        put( "price", "100" );
+        put( "timeInForce", "GTC" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitEquityOrderRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String implicitEquityClientOrderId = exchange.safeString(implicitEquityOrderRequest, "clientOrderId");
+                Assert(!java.util.Objects.equals(implicitEquityClientOrderId, null), "binance - implicit equity order must inject clientOrderId");
+                Assert(implicitEquityClientOrderId.startsWith(spotId), ((("binance - implicit equity clientOrderId: " + implicitEquityClientOrderId) + " does not start with spotId") + spotId));
+                // the order list endpoints inject a listClientOrderId and one client order id per leg
+                Object implicitOcoListRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderListOco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "SELL" );
+        put( "quantity", "0.001" );
+        put( "abovePrice", "110000" );
+        put( "aboveType", "LIMIT_MAKER" );
+        put( "belowType", "STOP_LOSS" );
+        put( "belowStopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitOcoListRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String ocoListClientOrderId = exchange.safeString(implicitOcoListRequest, "listClientOrderId");
+                String ocoAboveClientOrderId = exchange.safeString(implicitOcoListRequest, "aboveClientOrderId");
+                String ocoBelowClientOrderId = exchange.safeString(implicitOcoListRequest, "belowClientOrderId");
+                Assert(!java.util.Objects.equals(ocoListClientOrderId, null), "binance - implicit oco list must inject listClientOrderId");
+                Assert(ocoListClientOrderId.startsWith(spotId), ((("binance - implicit oco listClientOrderId: " + ocoListClientOrderId) + " does not start with spotId") + spotId));
+                Assert((!java.util.Objects.equals(ocoAboveClientOrderId, null)) && (ocoAboveClientOrderId.startsWith(spotId)), "binance - implicit oco aboveClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(ocoBelowClientOrderId, null)) && (ocoBelowClientOrderId.startsWith(spotId)), "binance - implicit oco belowClientOrderId must inject the spot broker id");
+                Object implicitOtocoListRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderListOtoco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "workingType", "LIMIT" );
+        put( "workingSide", "BUY" );
+        put( "workingPrice", "100000" );
+        put( "workingQuantity", "0.001" );
+        put( "pendingSide", "SELL" );
+        put( "pendingQuantity", "0.001" );
+        put( "pendingAboveType", "LIMIT_MAKER" );
+        put( "pendingAbovePrice", "110000" );
+        put( "pendingBelowType", "STOP_LOSS" );
+        put( "pendingBelowStopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitOtocoListRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String otocoWorkingClientOrderId = exchange.safeString(implicitOtocoListRequest, "workingClientOrderId");
+                String otocoPendingAboveClientOrderId = exchange.safeString(implicitOtocoListRequest, "pendingAboveClientOrderId");
+                String otocoPendingBelowClientOrderId = exchange.safeString(implicitOtocoListRequest, "pendingBelowClientOrderId");
+                Assert((!java.util.Objects.equals(otocoWorkingClientOrderId, null)) && (otocoWorkingClientOrderId.startsWith(spotId)), "binance - implicit otoco workingClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(otocoPendingAboveClientOrderId, null)) && (otocoPendingAboveClientOrderId.startsWith(spotId)), "binance - implicit otoco pendingAboveClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(otocoPendingBelowClientOrderId, null)) && (otocoPendingBelowClientOrderId.startsWith(spotId)), "binance - implicit otoco pendingBelowClientOrderId must inject the spot broker id");
+                Object implicitSapiMarginOcoRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "sapiPostMarginOrderOco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "SELL" );
+        put( "quantity", "0.001" );
+        put( "price", "110000" );
+        put( "stopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitSapiMarginOcoRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String sapiMarginOcoLimitClientOrderId = exchange.safeString(implicitSapiMarginOcoRequest, "limitClientOrderId");
+                String sapiMarginOcoStopClientOrderId = exchange.safeString(implicitSapiMarginOcoRequest, "stopClientOrderId");
+                Assert((!java.util.Objects.equals(sapiMarginOcoLimitClientOrderId, null)) && (sapiMarginOcoLimitClientOrderId.startsWith(spotId)), "binance - implicit sapi margin oco limitClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(sapiMarginOcoStopClientOrderId, null)) && (sapiMarginOcoStopClientOrderId.startsWith(spotId)), "binance - implicit sapi margin oco stopClientOrderId must inject the spot broker id");
+                Object implicitPapiMarginOcoRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "papiPostMarginOrderOco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "SELL" );
+        put( "quantity", "0.001" );
+        put( "price", "110000" );
+        put( "stopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitPapiMarginOcoRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String papiMarginOcoListClientOrderId = exchange.safeString(implicitPapiMarginOcoRequest, "listClientOrderId");
+                Assert((!java.util.Objects.equals(papiMarginOcoListClientOrderId, null)) && (papiMarginOcoListClientOrderId.startsWith(spotId)), "binance - implicit papi margin oco listClientOrderId must inject the spot broker id");
+                String papiMarginOcoLimitClientOrderId = exchange.safeString(implicitPapiMarginOcoRequest, "limitClientOrderId");
+                String papiMarginOcoStopClientOrderId = exchange.safeString(implicitPapiMarginOcoRequest, "stopClientOrderId");
+                Assert((!java.util.Objects.equals(papiMarginOcoLimitClientOrderId, null)) && (papiMarginOcoLimitClientOrderId.startsWith(spotId)), "binance - implicit papi margin oco limitClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(papiMarginOcoStopClientOrderId, null)) && (papiMarginOcoStopClientOrderId.startsWith(spotId)), "binance - implicit papi margin oco stopClientOrderId must inject the spot broker id");
+                Object implicitLegacyOcoRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderOco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "SELL" );
+        put( "quantity", "0.001" );
+        put( "price", "110000" );
+        put( "stopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitLegacyOcoRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String legacyOcoListClientOrderId = exchange.safeString(implicitLegacyOcoRequest, "listClientOrderId");
+                String legacyOcoLimitClientOrderId = exchange.safeString(implicitLegacyOcoRequest, "limitClientOrderId");
+                String legacyOcoStopClientOrderId = exchange.safeString(implicitLegacyOcoRequest, "stopClientOrderId");
+                Assert((!java.util.Objects.equals(legacyOcoListClientOrderId, null)) && (legacyOcoListClientOrderId.startsWith(spotId)), "binance - implicit legacy oco listClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(legacyOcoLimitClientOrderId, null)) && (legacyOcoLimitClientOrderId.startsWith(spotId)), "binance - implicit legacy oco limitClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(legacyOcoStopClientOrderId, null)) && (legacyOcoStopClientOrderId.startsWith(spotId)), "binance - implicit legacy oco stopClientOrderId must inject the spot broker id");
+                Object implicitOtoListRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderListOto", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "workingType", "LIMIT" );
+        put( "workingSide", "BUY" );
+        put( "workingPrice", "100000" );
+        put( "workingQuantity", "0.001" );
+        put( "pendingType", "MARKET" );
+        put( "pendingSide", "SELL" );
+        put( "pendingQuantity", "0.001" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitOtoListRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String otoListClientOrderId = exchange.safeString(implicitOtoListRequest, "listClientOrderId");
+                String otoWorkingClientOrderId = exchange.safeString(implicitOtoListRequest, "workingClientOrderId");
+                String otoPendingClientOrderId = exchange.safeString(implicitOtoListRequest, "pendingClientOrderId");
+                Assert((!java.util.Objects.equals(otoListClientOrderId, null)) && (otoListClientOrderId.startsWith(spotId)), "binance - implicit oto listClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(otoWorkingClientOrderId, null)) && (otoWorkingClientOrderId.startsWith(spotId)), "binance - implicit oto workingClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(otoPendingClientOrderId, null)) && (otoPendingClientOrderId.startsWith(spotId)), "binance - implicit oto pendingClientOrderId must inject the spot broker id");
+                Object implicitOpoListRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderListOpo", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "workingType", "LIMIT" );
+        put( "workingSide", "BUY" );
+        put( "workingPrice", "100000" );
+        put( "workingQuantity", "0.001" );
+        put( "pendingType", "MARKET" );
+        put( "pendingSide", "SELL" );
+        put( "pendingQuantity", "0.001" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitOpoListRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String opoListClientOrderId = exchange.safeString(implicitOpoListRequest, "listClientOrderId");
+                String opoWorkingClientOrderId = exchange.safeString(implicitOpoListRequest, "workingClientOrderId");
+                String opoPendingClientOrderId = exchange.safeString(implicitOpoListRequest, "pendingClientOrderId");
+                Assert((!java.util.Objects.equals(opoListClientOrderId, null)) && (opoListClientOrderId.startsWith(spotId)), "binance - implicit opo listClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(opoWorkingClientOrderId, null)) && (opoWorkingClientOrderId.startsWith(spotId)), "binance - implicit opo workingClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(opoPendingClientOrderId, null)) && (opoPendingClientOrderId.startsWith(spotId)), "binance - implicit opo pendingClientOrderId must inject the spot broker id");
+                Object implicitOpocoListRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderListOpoco", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "workingType", "LIMIT" );
+        put( "workingSide", "BUY" );
+        put( "workingPrice", "100000" );
+        put( "workingQuantity", "0.001" );
+        put( "pendingSide", "SELL" );
+        put( "pendingQuantity", "0.001" );
+        put( "pendingAboveType", "LIMIT_MAKER" );
+        put( "pendingAbovePrice", "110000" );
+        put( "pendingBelowType", "STOP_LOSS" );
+        put( "pendingBelowStopPrice", "95000" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitOpocoListRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String opocoListClientOrderId = exchange.safeString(implicitOpocoListRequest, "listClientOrderId");
+                String opocoWorkingClientOrderId = exchange.safeString(implicitOpocoListRequest, "workingClientOrderId");
+                String opocoPendingAboveClientOrderId = exchange.safeString(implicitOpocoListRequest, "pendingAboveClientOrderId");
+                String opocoPendingBelowClientOrderId = exchange.safeString(implicitOpocoListRequest, "pendingBelowClientOrderId");
+                Assert((!java.util.Objects.equals(opocoListClientOrderId, null)) && (opocoListClientOrderId.startsWith(spotId)), "binance - implicit opoco listClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(opocoWorkingClientOrderId, null)) && (opocoWorkingClientOrderId.startsWith(spotId)), "binance - implicit opoco workingClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(opocoPendingAboveClientOrderId, null)) && (opocoPendingAboveClientOrderId.startsWith(spotId)), "binance - implicit opoco pendingAboveClientOrderId must inject the spot broker id");
+                Assert((!java.util.Objects.equals(opocoPendingBelowClientOrderId, null)) && (opocoPendingBelowClientOrderId.startsWith(spotId)), "binance - implicit opoco pendingBelowClientOrderId must inject the spot broker id");
+                // the cancel-replace endpoint creates a new order and takes newClientOrderId for it
+                Object implicitCancelReplaceRequest = new HashMap<String, Object>() {{}};
+                try
+                {
+                    (callExchangeMethodDynamically(exchange, "privatePostOrderCancelReplace", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+        put( "symbol", "BTCUSDT" );
+        put( "side", "BUY" );
+        put( "type", "LIMIT" );
+        put( "quantity", "0.001" );
+        put( "price", "20000" );
+        put( "timeInForce", "GTC" );
+        put( "cancelReplaceMode", "STOP_ON_FAILURE" );
+        put( "cancelOrderId", "12345" );
+    }})))).join();
+                } catch(Exception e)
+                {
+                    implicitCancelReplaceRequest = this.urlencodedToDict((String) (exchange.last_request_body));
+                }
+                String cancelReplaceClientOrderId = exchange.safeString(implicitCancelReplaceRequest, "newClientOrderId");
+                Assert(!java.util.Objects.equals(cancelReplaceClientOrderId, null), "binance - implicit cancel-replace must inject newClientOrderId");
+                Assert(cancelReplaceClientOrderId.startsWith(spotId), ((("binance - implicit cancel-replace newClientOrderId: " + cancelReplaceClientOrderId) + " does not start with spotId") + spotId));
+            }
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3250,39 +4031,41 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testOkx()
+    public CompletableFuture<Boolean> testOkx()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("okx"));
+            BaseExchange exchange = this.initOfflineExchange("okx", false);
             String id = "6b9ad766b55dBCDE";
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(Helpers.GetValue(spotOrderRequest, 0), "clOrdId"); // returns order inside array
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)idString)), true), ((Helpers.add("okx - spot clientOrderId: ", clientOrderId) + " does not start with id: ") + idString));
-            Object spotTag = Helpers.GetValue(Helpers.GetValue(spotOrderRequest, 0), "tag");
-            Assert(java.util.Objects.equals(spotTag, id), Helpers.add((("okx - id: " + id) + " different from spot tag: "), spotTag));
+            Map<String, Object> spotOrder = exchange.safeDict(spotOrderRequest, 0, new HashMap<String, Object>() {{}});
+            Object clientOrderId = spotOrder.get("clOrdId"); // returns order inside array
+            String idString = String.valueOf(id);
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(idString), true), ((("okx - spot clientOrderId: " + clientOrderId) + " does not start with id: ") + idString));
+            Object spotTag = spotOrder.get("tag");
+            Assert(java.util.Objects.equals(spotTag, id), ((("okx - id: " + id) + " different from spot tag: ") + spotTag));
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderIdSwap = Helpers.GetValue(Helpers.GetValue(swapOrderRequest, 0), "clOrdId");
-            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(((String)idString)), true), ((Helpers.add("okx - swap clientOrderId: ", clientOrderIdSwap) + " does not start with id: ") + idString));
-            Object swapTag = Helpers.GetValue(Helpers.GetValue(swapOrderRequest, 0), "tag");
-            Assert(java.util.Objects.equals(swapTag, id), Helpers.add((("okx - id: " + id) + " different from swap tag: "), swapTag));
-            if (!Helpers.isTrue(isSync()))
+            Map<String, Object> swapOrder = exchange.safeDict(swapOrderRequest, 0, new HashMap<String, Object>() {{}});
+            Object clientOrderIdSwap = swapOrder.get("clOrdId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(idString), true), ((("okx - swap clientOrderId: " + clientOrderIdSwap) + " does not start with id: ") + idString));
+            Object swapTag = swapOrder.get("tag");
+            Assert(java.util.Objects.equals(swapTag, id), ((("okx - id: " + id) + " different from swap tag: ") + swapTag));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3291,25 +4074,26 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testCryptocom()
+    public CompletableFuture<Boolean> testCryptocom()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("cryptocom"));
+            BaseExchange exchange = this.initOfflineExchange("cryptocom", false);
             String id = "CCXT";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{})).join();
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(Helpers.GetValue(request, "params"), "broker_id");
-            Assert(java.util.Objects.equals(brokerId, id), Helpers.add((("cryptocom - id: " + id) + " different from  broker_id: "), brokerId));
-            if (!Helpers.isTrue(isSync()))
+            Map<String, Object> requestParams = exchange.safeDict(request, "params", new HashMap<String, Object>() {{}});
+            Object brokerId = requestParams.get("broker_id");
+            Assert(java.util.Objects.equals(brokerId, id), ((("cryptocom - id: " + id) + " different from  broker_id: ") + brokerId));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3318,25 +4102,25 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBybit()
+    public CompletableFuture<Boolean> testBybit()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("bybit"));
+            BaseExchange exchange = this.initOfflineExchange("bybit", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "brokerId"), id), "id not in options");
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("brokerId")), id), "id not in options");
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "Referer"), id), (("bybit - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("Referer"), id), (("bybit - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3345,47 +4129,47 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBithumb()
+    public CompletableFuture<Boolean> testBithumb()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("bithumb"));
+            BaseExchange exchange = this.initOfflineExchange("bithumb", false);
             String id = "CCXT";
             Object reqHeaders = new HashMap<String, Object>() {{}};
             try
             {
                 // default path: generation 2, the versioned (jwt-signed) endpoints
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (v2 endpoints)."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (v2 endpoints)."));
             reqHeaders = new HashMap<String, Object>() {{}};
             try
             {
                 // legacy path: generation 1, the hmac-signed endpoints
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/KRW", "limit", "buy", 1, 20000, new HashMap<String, Object>() {{
+                (exchange.createOrder("BTC/KRW", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "generation", 1 );
-                }}})).join();
+                }})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (legacy endpoints)."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (legacy endpoints)."));
             reqHeaders = new HashMap<String, Object>() {{}};
             try
             {
                 // public endpoints carry the partner header as well
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchTicker", new Object[]{"BTC/KRW"})).join();
+                (exchange.fetchTicker("BTC/KRW", new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (public endpoints)."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("OPEN-API-PARTNER"), id), (("bithumb - id: " + id) + " not in headers (public endpoints)."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3394,62 +4178,144 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testKucoin()
+    public CompletableFuture<Boolean> testExtended()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("kucoin"));
-            Helpers.addElementToObject(exchange.options, "uta", false); // prevents fetching account mode inside createOrder
-            Object reqHeaders = new HashMap<String, Object>() {{}};
-            Object spotId = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "spot"), "id");
-            Object spotKey = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "spot"), "key");
-            Assert(java.util.Objects.equals(spotId, "ccxt"), (Helpers.add("kucoin - id: ", spotId) + " not in options"));
-            Assert(java.util.Objects.equals(spotKey, "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), (Helpers.add("kucoin - key: ", spotKey) + " not in options."));
-            Object futureId = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "future"), "id");
-            Object futureKey = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "future"), "key");
-            Assert(java.util.Objects.equals(futureId, "ccxtfutures"), (Helpers.add("kucoin - id: ", futureId) + " not in options."));
-            Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (Helpers.add("kucoin - key: ", futureKey) + " not in options."));
+            if (java.util.Objects.equals(this.lang, "RUST"))
+            {
+                return false;  // the extended static request suite is disabledRS as well
+            }
+            BaseExchange exchange = this.initOfflineExchange("extended", false);
+            exchange.privateKey = "0x12345";
+            ((Map<String, Object>)exchange.options).put("account", new HashMap<String, Object>() {{
+        put( "l2Key", "0x2c8d6a606f3b2752584aadc186f7034db784dd59ed60ff1dc50695257fc61cf" );
+        put( "l2Vault", "123456" );
+    }});
+            String builderId = "257624";
+            String builderFeeRate = "0.0001";
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("builderFee")), true), "extended - builderFee is not enabled in options");
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("builderId")), builderId), (("extended - builderId: " + builderId) + " not in options"));
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("builderFeeRate")), builderFeeRate), (("extended - builderFeeRate: " + builderFeeRate) + " not in options"));
+            // default: the builder code and fee rate come from options
+            Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), builderId), ((("extended - builderId: " + ((Map<String, Object>)request).get("builderId")) + " different from options: ") + builderId));
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), builderFeeRate), ((("extended - builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " different from options: ") + builderFeeRate));
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("fee"), "0.0005"), (("extended - fee: " + ((Map<String, Object>)request).get("fee")) + " should stay the base fee, the builder fee is a separate field"));
+            // params override the fee rate, the builder code stays
+            request = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                    put( "builderFeeRate", "0.0002" );
+                }})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), "0.0002"), (("extended - builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " does not take the params value 0.0002"));
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), builderId), (("extended - builderId: " + ((Map<String, Object>)request).get("builderId")) + " changed by a builderFeeRate param"));
+            Assert(!(((Map<?, ?>)request).containsKey("builderFeeRate")), "extended - builderFeeRate param leaked into the request");
+            // sandbox: the builder is only attached when passed explicitly in params
+            exchange.setSandboxMode(true);
+            request = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Assert(!(((Map<?, ?>)request).containsKey("builderId")), "extended - sandbox attached builderId from options");
+            request = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
+                    put( "builderId", "999" );
+                    put( "builderFeeRate", "0.0003" );
+                }})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderId"), "999"), (("extended - sandbox builderId: " + ((Map<String, Object>)request).get("builderId")) + " does not take the params value 999"));
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("builderFee"), "0.0003"), (("extended - sandbox builderFee: " + ((Map<String, Object>)request).get("builderFee")) + " does not take the params value 0.0003"));
+            if (!isSync())
+            {
+                (close(exchange)).join();
+            }
+            return true;
+        });
+
+    }
+
+    public CompletableFuture<Boolean> testKucoin()
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            BaseExchange exchange = this.initOfflineExchange("kucoin", false);
+            ((Map<String, Object>)exchange.options).put("uta", false); // prevents fetching account mode inside createOrder
+            Object reqHeaders = new HashMap<String, Object>() {{}};
+            Map<String, Object> partner = exchange.safeDict(exchange.options, "partner", new HashMap<String, Object>() {{}});
+            Map<String, Object> partnerSpot = exchange.safeDict(partner, "spot", new HashMap<String, Object>() {{}});
+            Map<String, Object> partnerFuture = exchange.safeDict(partner, "future", new HashMap<String, Object>() {{}});
+            Object spotId = partnerSpot.get("id");
+            Object spotKey = partnerSpot.get("key");
+            Assert(java.util.Objects.equals(spotId, "ccxt"), (("kucoin - id: " + spotId) + " not in options"));
+            Assert(java.util.Objects.equals(spotKey, "9e58cc35-5b5e-4133-92ec-166e3f077cb8"), (("kucoin - key: " + spotKey) + " not in options."));
+            Object futureId = partnerFuture.get("id");
+            Object futureKey = partnerFuture.get("key");
+            Assert(java.util.Objects.equals(futureId, "ccxtfutures"), (("kucoin - id: " + futureId) + " not in options."));
+            Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (("kucoin - key: " + futureKey) + " not in options."));
+            try
+            {
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
             String id = "ccxt";
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for spot orders."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for spot orders."));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000, new HashMap<String, Object>() {{
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "uta", true );
-                }}})).join();
+                }})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for spot uta orders."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for spot uta orders."));
             id = "ccxtfutures";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for swap orders."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for swap orders."));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000, new HashMap<String, Object>() {{
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "uta", true );
-                }}})).join();
+                }})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for swap uta orders."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoin - id: " + id) + " not in headers for swap uta orders."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3458,37 +4324,39 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testKucoinfutures()
+    public CompletableFuture<Boolean> testKucoinfutures()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("kucoinfutures"));
+            BaseExchange exchange = this.initOfflineExchange("kucoinfutures", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "ccxtfutures";
-            Object futureId = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "future"), "id");
-            Object futureKey = Helpers.GetValue(Helpers.GetValue(Helpers.GetValue(exchange.options, "partner"), "future"), "key");
-            Assert(java.util.Objects.equals(futureId, id), (Helpers.add("kucoinfutures - id: ", futureId) + " not in options."));
-            Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (Helpers.add("kucoinfutures - key: ", futureKey) + " not in options."));
+            Map<String, Object> partner = exchange.safeDict(exchange.options, "partner", new HashMap<String, Object>() {{}});
+            Map<String, Object> partnerFuture = exchange.safeDict(partner, "future", new HashMap<String, Object>() {{}});
+            Object futureId = partnerFuture.get("id");
+            Object futureKey = partnerFuture.get("key");
+            Assert(java.util.Objects.equals(futureId, id), (("kucoinfutures - id: " + futureId) + " not in options."));
+            Assert(java.util.Objects.equals(futureKey, "1b327198-f30c-4f14-a0ac-918871282f15"), (("kucoinfutures - key: " + futureKey) + " not in options."));
             try
             {
-                Helpers.addElementToObject(exchange.options, "uta", false);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                ((Map<String, Object>)exchange.options).put("uta", false);
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoinfutures - id: " + id) + " not in headers."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoinfutures - id: " + id) + " not in headers."));
             try
             {
-                Helpers.addElementToObject(exchange.options, "uta", true);
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                ((Map<String, Object>)exchange.options).put("uta", true);
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "KC-API-PARTNER"), id), (("kucoinfutures - id: " + id) + " not in headers for uta orders."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("KC-API-PARTNER"), id), (("kucoinfutures - id: " + id) + " not in headers for uta orders."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3497,24 +4365,24 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBitget()
+    public CompletableFuture<Boolean> testBitget()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("bitget"));
+            BaseExchange exchange = this.initOfflineExchange("bitget", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "p4sve";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "broker"), id), (("bitget - id: " + id) + " not in options"));
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("broker")), id), (("bitget - id: " + id) + " not in options"));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "X-CHANNEL-API-CODE"), id), (("bitget - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-CHANNEL-API-CODE"), id), (("bitget - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3523,25 +4391,25 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testMexc()
+    public CompletableFuture<Boolean> testMexc()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("mexc"));
+            BaseExchange exchange = this.initOfflineExchange("mexc", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "broker"), id), (("mexc - id: " + id) + " not in options"));
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{})).join();
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("broker")), id), (("mexc - id: " + id) + " not in options"));
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "source"), id), (("mexc - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("source"), id), (("mexc - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3550,47 +4418,47 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testHtx()
+    public CompletableFuture<Boolean> testHtx()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("htx"));
+            BaseExchange exchange = this.initOfflineExchange("htx", false);
             // spot test
             String id = "AA03022abc";
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(spotOrderRequest, "client-order-id");
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)idString)), true), ((Helpers.add("htx - spot clientOrderId ", clientOrderId) + " does not start with id: ") + idString));
+            Object clientOrderId = ((Map<String, Object>)spotOrderRequest).get("client-order-id");
+            String idString = String.valueOf(id);
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(idString), true), ((("htx - spot clientOrderId " + clientOrderId) + " does not start with id: ") + idString));
             // swap test
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
             Object swapInverseOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:BTC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USD:BTC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapInverseOrderRequest = jsonParse(exchange.last_request_body);
+                swapInverseOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderIdSwap = Helpers.GetValue(swapOrderRequest, "channel_code");
-            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(((String)idString)), true), ((Helpers.add("htx - swap channel_code ", clientOrderIdSwap) + " does not start with id: ") + idString));
-            Object clientOrderIdInverse = Helpers.GetValue(swapInverseOrderRequest, "channel_code");
-            Assert(java.util.Objects.equals(((String)clientOrderIdInverse).startsWith(((String)idString)), true), ((Helpers.add("htx - swap inverse channel_code ", clientOrderIdInverse) + " does not start with id: ") + idString));
-            if (!Helpers.isTrue(isSync()))
+            Object clientOrderIdSwap = ((Map<String, Object>)swapOrderRequest).get("channel_code");
+            Assert(java.util.Objects.equals(((String)clientOrderIdSwap).startsWith(idString), true), ((("htx - swap channel_code " + clientOrderIdSwap) + " does not start with id: ") + idString));
+            Object clientOrderIdInverse = ((Map<String, Object>)swapInverseOrderRequest).get("channel_code");
+            Assert(java.util.Objects.equals(((String)clientOrderIdInverse).startsWith(idString), true), ((("htx - swap inverse channel_code " + clientOrderIdInverse) + " does not start with id: ") + idString));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3599,39 +4467,39 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testWoo()
+    public CompletableFuture<Boolean> testWoo()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("woo"));
+            BaseExchange exchange = this.initOfflineExchange("woo", false);
             // spot test
             String id = "bc830de7-50f3-460b-9ee0-f430f83f9dad";
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(spotOrderRequest, "broker_id");
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)brokerId).startsWith(((String)idString)), true), ((Helpers.add("woo - broker_id: ", brokerId) + " does not start with id: ") + idString));
+            Object brokerId = ((Map<String, Object>)spotOrderRequest).get("broker_id");
+            String idString = String.valueOf(id);
+            Assert(java.util.Objects.equals(((String)brokerId).startsWith(idString), true), ((("woo - broker_id: " + brokerId) + " does not start with id: ") + idString));
             // swap test
             Object stopOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000, new HashMap<String, Object>() {{
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{
                     put( "stopPrice", 30000 );
-                }}})).join();
+                }})).join();
             } catch(Exception e)
             {
-                stopOrderRequest = jsonParse(exchange.last_request_body);
+                stopOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderIdStop = Helpers.GetValue(stopOrderRequest, "brokerId");
-            Assert(java.util.Objects.equals(((String)clientOrderIdStop).startsWith(((String)idString)), true), ((Helpers.add("woo - brokerId: ", clientOrderIdStop) + " does not start with id: ") + idString));
-            if (!Helpers.isTrue(isSync()))
+            Object clientOrderIdStop = ((Map<String, Object>)stopOrderRequest).get("brokerId");
+            Assert(java.util.Objects.equals(((String)clientOrderIdStop).startsWith(idString), true), ((("woo - brokerId: " + clientOrderIdStop) + " does not start with id: ") + idString));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3640,53 +4508,25 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testCoinex()
+    public CompletableFuture<Boolean> testBingx()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("coinex"));
-            String id = "x-167673045";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "brokerId"), id), (("coinex - id: " + id) + " not in options"));
-            Object spotOrderRequest = new HashMap<String, Object>() {{}};
-            try
-            {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
-            } catch(Exception e)
-            {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
-            }
-            Object clientOrderId = Helpers.GetValue(spotOrderRequest, "client_id");
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)idString)), true), ((Helpers.add("coinex - clientOrderId: ", clientOrderId) + " does not start with id: ") + idString));
-            if (!Helpers.isTrue(isSync()))
-            {
-                (close(exchange)).join();
-            }
-            return true;
-        });
-
-    }
-
-    public CompletableFuture<Object> testBingx()
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            Exchange exchange = ((Exchange)this.initOfflineExchange("bingx"));
+            BaseExchange exchange = this.initOfflineExchange("bingx", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "broker"), id), (("bingx - id: " + id) + " not in options"));
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("broker")), id), (("bingx - id: " + id) + " not in options"));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "X-SOURCE-KEY"), id), (("bingx - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-SOURCE-KEY"), id), (("bingx - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3695,25 +4535,25 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testPhemex()
+    public CompletableFuture<Boolean> testPhemex()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("phemex"));
+            BaseExchange exchange = this.initOfflineExchange("phemex", false);
             String id = "CCXT123456";
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(request, "clOrdID");
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)idString)), true), ((Helpers.add("phemex - clOrdID: ", clientOrderId) + " does not start with id: ") + idString));
-            if (!Helpers.isTrue(isSync()))
+            Object clientOrderId = ((Map<String, Object>)request).get("clOrdID");
+            String idString = String.valueOf(id);
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(idString), true), ((("phemex - clOrdID: " + clientOrderId) + " does not start with id: ") + idString));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3722,25 +4562,25 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBlofin()
+    public CompletableFuture<Boolean> testBlofin()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("blofin"));
+            BaseExchange exchange = this.initOfflineExchange("blofin", false);
             String id = "ec6dd3a7dd982d0b";
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"LTC/USDT:USDT", "market", "buy", 1})).join();
+                (exchange.createOrder("LTC/USDT:USDT", "market", "buy", 1.0, (Double) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(request, "brokerId");
-            Object idString = String.valueOf(id);
-            Assert(java.util.Objects.equals(((String)brokerId).startsWith(((String)idString)), true), ((Helpers.add("blofin - brokerId: ", brokerId) + " does not start with id: ") + idString));
-            if (!Helpers.isTrue(isSync()))
+            Object brokerId = ((Map<String, Object>)request).get("brokerId");
+            String idString = String.valueOf(id);
+            Assert(java.util.Objects.equals(((String)brokerId).startsWith(idString), true), ((("blofin - brokerId: " + brokerId) + " does not start with id: ") + idString));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3749,42 +4589,27 @@ public class TestMain extends BaseTest
 
     }
 
-    // async testHyperliquid () {
-    //     const exchange = this.initOfflineExchange ('hyperliquid');
-    //     const id = '1';
-    //     let request: NullableDict = undefined;
-    //     try {
-    //         await exchange.createOrder ('SOL/USDC:USDC', 'limit', 'buy', 1, 100);
-    //     } catch (e) {
-    //         request = jsonParse (exchange.last_request_body);
-    //     }
-    //     const brokerId = (request['action']['brokerCode']).toString ();
-    //     Assert (brokerId === id, 'hyperliquid - brokerId: ' + brokerId + ' does not start with id: ' + id);
-    //     if (!isSync ()) {
-    //         await close (exchange);
-    //     }
-    //     return true;
-    // }
-    public CompletableFuture<Object> testCoinbaseinternational()
+    public CompletableFuture<Boolean> testHyperliquid()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("coinbaseinternational"));
-            Helpers.addElementToObject(exchange.options, "portfolio", "random");
-            String id = "nfqkvdjp";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "brokerId"), id), "id not in options");
+            BaseExchange exchange = this.initOfflineExchange("hyperliquid", false);
+            ((Map<String, Object>)exchange.options).put("approvedBuilderFee", true);
+            String id = "0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6".toLowerCase();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("SOL/USDC:USDC", "limit", "buy", 1.0, 100.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(request, "client_order_id");
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)String.valueOf(id))), true), "clientOrderId does not start with id");
-            if (!Helpers.isTrue(isSync()))
+            Map<String, Object> action = exchange.safeDict(request, "action", new HashMap<String, Object>() {{}});
+            Map<String, Object> builder = exchange.safeDict(action, "builder", new HashMap<String, Object>() {{}});
+            String brokerId = String.valueOf((builder.get("b")));
+            Assert(java.util.Objects.equals(brokerId, id), ((("hyperliquid - brokerId: " + brokerId) + " does not start with id: ") + id));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3793,25 +4618,39 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testCoinbaseAdvanced()
+    public CompletableFuture<Boolean> testCoinbaseinternational()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("coinbase"));
+            BaseExchange exchange = this.initOfflineExchange("coinbaseinternational", false);
+            // ECDSA (P-256) auth-token signing needs a hex-encoded secret, unlike the generic dummy one
+            exchange.secret = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+            // pre-seed the gateway access token so createOrder signs the order directly instead of
+            // making a prior (offline-unreachable) public/auth network call
+            exchange.token = "token";
+            Long tokenExpires = (exchange.milliseconds() + 100000L);
+            ((Map<String, Object>)exchange.options).put("v2TokenExpires", tokenExpires);
+            ((Map<String, Object>)exchange.options).put("portfolio", "random");
             String id = "ccxt";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "brokerId"), id), "id not in options");
-            Object request = new HashMap<String, Object>() {{}};
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("brokerId")), id), "id not in options");
+            Object clientOrderId = null;
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                // buy/sell are GET endpoints, so the label is in the query string, not a JSON body
+                String url = ((String)exchange.last_request_url);
+                List<Object> urlParts = new ArrayList<Object>(Arrays.asList(url.split(java.util.regex.Pattern.quote("?"))));
+                Assert(urlParts.size() > 1, ("last_request_url has no query string: " + url));
+                String queryStr = exchange.safeString(urlParts, 1);
+                Object query = this.urlencodedToDict(queryStr);
+                clientOrderId = ((Map<String, Object>)query).get("label");
             }
-            Object clientOrderId = Helpers.GetValue(request, "client_order_id");
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)String.valueOf(id))), true), "clientOrderId does not start with id");
-            if (!Helpers.isTrue(isSync()))
+            // the label is built as "<brokerId>-<uuid22>", so Assert the hyphenated prefix to ensure the uuid suffix was appended after the ccxt broker id
+            Assert(!java.util.Objects.equals(clientOrderId, null) && java.util.Objects.equals(((String)clientOrderId).startsWith((id + "-")), true), (((("clientOrderId " + clientOrderId) + " does not start with the brokerId prefix ") + id) + "-"));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3820,7 +4659,34 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testWoofiPro()
+    public CompletableFuture<Boolean> testCoinbaseAdvanced()
+    {
+
+        return BaseExchange.supplyAsync(() -> {
+
+            BaseExchange exchange = this.initOfflineExchange("coinbase", false);
+            String id = "ccxt";
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("brokerId")), id), "id not in options");
+            Object request = new HashMap<String, Object>() {{}};
+            try
+            {
+                (exchange.createOrder("BTC/USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
+            } catch(Exception e)
+            {
+                request = exchange.parseJson(exchange.last_request_body);
+            }
+            Object clientOrderId = ((Map<String, Object>)request).get("client_order_id");
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(((String)String.valueOf(id))), true), "clientOrderId does not start with id");
+            if (!isSync())
+            {
+                (close(exchange)).join();
+            }
+            return true;
+        });
+
+    }
+
+    public CompletableFuture<Boolean> testWoofiPro()
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -3829,21 +4695,21 @@ public class TestMain extends BaseTest
             {
                 return false;
             }
-            Exchange exchange = ((Exchange)this.initOfflineExchange("woofipro"));
+            BaseExchange exchange = this.initOfflineExchange("woofipro", false);
             exchange.secret = "secretsecretsecretsecretsecretsecretsecrets";
             String id = "CCXT";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{})).join();
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(request, "order_tag");
-            Assert(java.util.Objects.equals(brokerId, id), Helpers.add((("woofipro - id: " + id) + " different from  broker_id: "), brokerId));
-            if (!Helpers.isTrue(isSync()))
+            Object brokerId = ((Map<String, Object>)request).get("order_tag");
+            Assert(java.util.Objects.equals(brokerId, id), ((("woofipro - id: " + id) + " different from  broker_id: ") + brokerId));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3852,34 +4718,34 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testXT()
+    public CompletableFuture<Boolean> testXT()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("xt"));
+            BaseExchange exchange = this.initOfflineExchange("xt", false);
             String id = "CCXT";
             Object spotOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                spotOrderRequest = jsonParse(exchange.last_request_body);
+                spotOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object spotMedia = Helpers.GetValue(spotOrderRequest, "media");
-            Assert(java.util.Objects.equals(spotMedia, id), Helpers.add((("xt - id: " + id) + " different from swap tag: "), spotMedia));
+            Object spotMedia = ((Map<String, Object>)spotOrderRequest).get("media");
+            Assert(java.util.Objects.equals(spotMedia, id), ((("xt - id: " + id) + " different from swap tag: ") + spotMedia));
             Object swapOrderRequest = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                swapOrderRequest = jsonParse(exchange.last_request_body);
+                swapOrderRequest = exchange.parseJson(exchange.last_request_body);
             }
-            Object swapMedia = Helpers.GetValue(swapOrderRequest, "clientMedia");
-            Assert(java.util.Objects.equals(swapMedia, id), Helpers.add((("xt - id: " + id) + " different from swap tag: "), swapMedia));
-            if (!Helpers.isTrue(isSync()))
+            Object swapMedia = ((Map<String, Object>)swapOrderRequest).get("clientMedia");
+            Assert(java.util.Objects.equals(swapMedia, id), ((("xt - id: " + id) + " different from swap tag: ") + swapMedia));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3888,7 +4754,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testParadex()
+    public CompletableFuture<Boolean> testParadex()
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -3897,11 +4763,11 @@ public class TestMain extends BaseTest
             {
                 return false;
             }
-            Exchange exchange = ((Exchange)this.initOfflineExchange("paradex"));
+            BaseExchange exchange = this.initOfflineExchange("paradex", false);
             exchange.walletAddress = "0xc751489d24a33172541ea451bc253d7a9e98c781";
             exchange.privateKey = "c33b1eb4b53108bf52e10f636d8c1236c04c33a712357ba3543ab45f48a5cb0b";
-            Helpers.addElementToObject(exchange.options, "authToken", "token");
-            Helpers.addElementToObject(exchange.options, "systemConfig", new HashMap<String, Object>() {{
+            ((Map<String, Object>)exchange.options).put("authToken", "token");
+            ((Map<String, Object>)exchange.options).put("systemConfig", new HashMap<String, Object>() {{
         put( "starknet_gateway_url", "https://potc-testnet-sepolia.starknet.io" );
         put( "starknet_fullnode_rpc_url", "https://pathfinder.api.testnet.paradex.trade/rpc/v0_7" );
         put( "starknet_chain_id", "PRIVATE_SN_POTC_SEPOLIA" );
@@ -3927,17 +4793,17 @@ public class TestMain extends BaseTest
     }});
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "CCXT";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "broker"), id), (("paradex - id: " + id) + " not in options"));
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{})).join();
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("broker")), id), (("paradex - id: " + id) + " not in options"));
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USD:USDC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USD:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "PARADEX-PARTNER"), id), (("paradex - id: " + id) + " not in headers"));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("PARADEX-PARTNER"), id), (("paradex - id: " + id) + " not in headers"));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3946,24 +4812,24 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testHashkey()
+    public CompletableFuture<Boolean> testHashkey()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("hashkey"));
+            BaseExchange exchange = this.initOfflineExchange("hashkey", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "10000700011";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "INPUT-SOURCE"), id), (("hashkey - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("INPUT-SOURCE"), id), (("hashkey - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3972,23 +4838,23 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testCryptomus()
+    public CompletableFuture<Boolean> testCryptomus()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("cryptomus"));
+            BaseExchange exchange = this.initOfflineExchange("cryptomus", false);
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "sell", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "sell", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
             String tag = "ccxt";
-            Assert(java.util.Objects.equals(Helpers.GetValue(request, "tag"), tag), (("cryptomus - tag: " + tag) + " not in request."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("tag"), tag), (("cryptomus - tag: " + tag) + " not in request."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -3997,7 +4863,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testDerive()
+    public CompletableFuture<Boolean> testDerive()
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -4006,9 +4872,9 @@ public class TestMain extends BaseTest
             {
                 return false;
             }
-            Exchange exchange = ((Exchange)this.initOfflineExchange("derive"));
+            BaseExchange exchange = this.initOfflineExchange("derive", false);
             String id = "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "id"), id), (("derive - id: " + id) + " not in options"));
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("id")), id), (("derive - id: " + id) + " not in options"));
             Object request = new HashMap<String, Object>() {{}};
             try
             {
@@ -4019,13 +4885,13 @@ public class TestMain extends BaseTest
                 }};
                 exchange.walletAddress = "0x0ad42b8e602c2d3d475ae52d678cf63d84ab2749";
                 exchange.privateKey = "0x7b77bb7b20e92bbb85f2a22b330b896959229a5790e35f2f290922de3fb22ad5";
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"LBTC/USDC", "limit", "sell", 0.01, 3000, parameters})).join();
+                (exchange.createOrder("LBTC/USDC", "limit", "sell", (Double) (0.01), 3000.0, parameters)).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(request, "referral_code"), id), (("derive - referral_code: " + id) + " not in request."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)request).get("referral_code"), id), (("derive - referral_code: " + id) + " not in request."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -4034,7 +4900,7 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testModeTrade()
+    public CompletableFuture<Boolean> testModeTrade()
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -4043,21 +4909,21 @@ public class TestMain extends BaseTest
             {
                 return false;
             }
-            Exchange exchange = ((Exchange)this.initOfflineExchange("modetrade"));
+            BaseExchange exchange = this.initOfflineExchange("modetrade", false);
             exchange.secret = "secretsecretsecretsecretsecretsecretsecrets";
             String id = "CCXTMODE";
-            ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "loadMarkets", new Object[]{})).join();
+            (exchange.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDC:USDC", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDC:USDC", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object brokerId = Helpers.GetValue(request, "order_tag");
-            Assert(java.util.Objects.equals(brokerId, id), Helpers.add((("modetrade - id: " + id) + " different from  broker_id: "), brokerId));
-            if (!Helpers.isTrue(isSync()))
+            Object brokerId = ((Map<String, Object>)request).get("order_tag");
+            Assert(java.util.Objects.equals(brokerId, id), ((("modetrade - id: " + id) + " different from  broker_id: ") + brokerId));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -4066,26 +4932,26 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testBackpack()
+    public CompletableFuture<Boolean> testBackpack()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("backpack"));
+            BaseExchange exchange = this.initOfflineExchange("backpack", false);
             exchange.apiKey = "Jcj3vxDMAIrx0G5YYfydzS/le/owoQ+VSS164zC1RXo=";
             exchange.secret = "sRkC124Iazob0QYvaFj9dm63MXEVY48lDNt+/GVDVAU=";
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "1400";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"ETH/USDC", "limit", "buy", 1, 5000})).join();
+                (exchange.createOrder("ETH/USDC", "limit", "buy", 1.0, 5000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "X-Broker-Id"), id), (("backpack - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-Broker-Id"), id), (("backpack - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -4094,24 +4960,24 @@ public class TestMain extends BaseTest
 
     }
 
-    public CompletableFuture<Object> testToobit()
+    public CompletableFuture<Boolean> testToobit()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("toobit"));
+            BaseExchange exchange = this.initOfflineExchange("toobit", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "177321641268789";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "X-BB-API-PLATFORM"), id), (("toobit - id: " + id) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-BB-API-PLATFORM"), id), (("toobit - id: " + id) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }
@@ -4125,53 +4991,53 @@ public class TestMain extends BaseTest
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("weex"));
+            BaseExchange exchange = this.initOfflineExchange("weex", false);
             String id = "b-WEEX111125";
-            Assert(java.util.Objects.equals(Helpers.GetValue(exchange.options, "partner"), id), (("weex - id: " + id) + " not in options"));
+            Assert(java.util.Objects.equals((exchange.options == null ? null : exchange.options.get("partner")), id), (("weex - id: " + id) + " not in options"));
             Object request = new HashMap<String, Object>() {{}};
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            Object clientOrderId = Helpers.GetValue(request, "newClientOrderId");
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((Helpers.add("weex - newClientOrderId: ", clientOrderId) + " for spot order does not start with id: ") + id));
+            Object clientOrderId = ((Map<String, Object>)request).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((("weex - newClientOrderId: " + clientOrderId) + " for spot order does not start with id: ") + id));
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/USDT:USDT", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/USDT:USDT", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                request = jsonParse(exchange.last_request_body);
+                request = exchange.parseJson(exchange.last_request_body);
             }
-            clientOrderId = Helpers.GetValue(request, "newClientOrderId");
-            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((Helpers.add("weex - newClientOrderId: ", clientOrderId) + " for swap order does not start with id: ") + id));
+            clientOrderId = ((Map<String, Object>)request).get("newClientOrderId");
+            Assert(java.util.Objects.equals(((String)clientOrderId).startsWith(id), true), ((("weex - newClientOrderId: " + clientOrderId) + " for swap order does not start with id: ") + id));
             return null;
         });
 
     }
 
-    public CompletableFuture<Object> testFoxbit()
+    public CompletableFuture<Boolean> testFoxbit()
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-            Exchange exchange = ((Exchange)this.initOfflineExchange("foxbit"));
+            BaseExchange exchange = this.initOfflineExchange("foxbit", false);
             Object reqHeaders = new HashMap<String, Object>() {{}};
             String id = "ccxt";
             try
             {
-                ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "createOrder", new Object[]{"BTC/BRL", "limit", "buy", 1, 20000})).join();
+                (exchange.createOrder("BTC/BRL", "limit", "buy", 1.0, 20000.0, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
                 // we expect an error here, we're only interested in the headers
                 reqHeaders = (((!java.util.Objects.equals(exchange.last_request_headers, null) && !java.util.Objects.equals(exchange.last_request_headers, null)))) ? exchange.last_request_headers : new HashMap<String, Object>() {{}};
             }
-            Assert(java.util.Objects.equals(Helpers.GetValue(reqHeaders, "X-FB-CLIENT"), id), (("foxbit - id: " + id) + " not in headers."));
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-FB-CLIENT"), id), (("foxbit - id: " + id) + " not in headers."));
             Object version = exchange.getCcxtVersion();
-            Assert(Helpers.isEqual(Helpers.GetValue(reqHeaders, "X-FB-CLIENT-VERSION"), version), (Helpers.add("foxbit - version: ", version) + " not in headers."));
-            if (!Helpers.isTrue(isSync()))
+            Assert(java.util.Objects.equals(((Map<String, Object>)reqHeaders).get("X-FB-CLIENT-VERSION"), version), (("foxbit - version: " + version) + " not in headers."));
+            if (!isSync())
             {
                 (close(exchange)).join();
             }

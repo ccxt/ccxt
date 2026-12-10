@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\hibachi as Exchange;
 
 class hibachi extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'hibachi',
             'name' => 'Hibachi',
@@ -126,6 +126,7 @@ class hibachi extends Exchange {
                     'private' => 'https://api.hibachi.xyz',
                 ),
                 'www' => 'https://www.hibachi.xyz/',
+                'doc' => 'https://api-doc.hibachi.xyz/',
                 'referral' => array(
                     'url' => 'https://hibachi.xyz/r/ZBL2YFWIHU',
                 ),
@@ -270,7 +271,7 @@ class hibachi extends Exchange {
         ));
     }
 
-    public function get_account_id() {
+    public function get_account_id(): float {
         $this->check_required_credentials();
         $id = $this->parse_to_int($this->accountId);
         return $id;
@@ -286,6 +287,9 @@ class hibachi extends Exchange {
         $quote = $this->safe_currency_code($quoteId);
         $settleId = $this->safe_string($market, 'settlementSymbol');
         $settle = $this->safe_currency_code($settleId);
+        if (($base === null) || ($quote === null) || ($settle === null)) {
+            return null;
+        }
         $symbol = $base . '/' . $quote . ':' . $settle;
         $created = $this->safe_integer_product($market, 'marketCreationTimestamp', 1000);
         return $this->safe_market_structure(array(
@@ -315,7 +319,7 @@ class hibachi extends Exchange {
             'optionType' => null,
             'precision' => array(
                 'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'underlyingDecimals'))),
-                'price' => $this->parse_number($this->safe_value($this->safe_list($market, 'orderbookGranularities', array()), 0)) / 10000.0,
+                'price' => $this->parse_number(Precise::string_div($this->safe_string($this->safe_list($market, 'orderbookGranularities', array()), 0), '10000')),
             ),
             'limits' => array(
                 'leverage' => array(
@@ -375,7 +379,7 @@ class hibachi extends Exchange {
         //     "underlyingDecimals": 9,
         //     "underlyingSymbol": "ETH"
         // },
-        $rows = $this->safe_list($response, 'futureContracts');
+        $rows = $this->safe_list($response, 'futureContracts', array());
         return $this->parse_markets($rows);
     }
 
@@ -432,7 +436,7 @@ class hibachi extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array(
             'info' => $response,
         );
@@ -538,8 +542,8 @@ class hibachi extends Exchange {
         //          "timestamp": 1752543391
         //      }
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'id');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string($trade, 'quantity');
@@ -579,7 +583,7 @@ class hibachi extends Exchange {
             'type' => $orderType,
             'fee' => $fee,
             'info' => $trade,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -644,8 +648,7 @@ class hibachi extends Exchange {
             $this->publicGetMarketDataPrices($this->extend($request, $params)),
             $this->publicGetMarketDataStats($this->extend($request, $params)),
         );
-        $promises = $rawPromises;
-        $pricesResponse = $promises[0];
+        list($pricesResponse, $statsResponse) = $rawPromises;
         // {
         //     "askPrice": "3514.650296",
         //     "bidPrice": "3513.596112",
@@ -658,7 +661,6 @@ class hibachi extends Exchange {
         //     "symbol": "ETH/USDT-P",
         //     "tradePrice": "2372.746570"
         // }
-        $statsResponse = $promises[1];
         // {
         //     "high24h": "3819.507827",
         //     "low24h": "3754.474162",
@@ -690,7 +692,7 @@ class hibachi extends Exchange {
 
     public function parse_order(array $order, ?array $market = null): array {
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $status = $this->safe_string($order, 'status');
         $type = $this->safe_string_lower($order, 'orderType');
         $price = $this->safe_string_2($order, 'price', 'avgFillPrice');
@@ -739,7 +741,7 @@ class hibachi extends Exchange {
             'lastTradeTimestamp' => null,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
             'status' => $this->parse_order_status($status),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $type,
             'timeInForce' => $timeInForce,
             'side' => $side,
@@ -754,7 +756,7 @@ class hibachi extends Exchange {
             'reduceOnly' => $reduceOnly,
             'postOnly' => $postOnly,
             'triggerPrice' => $this->safe_number($order, 'triggerPrice'),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -821,12 +823,6 @@ class hibachi extends Exchange {
     }
 
     public function order_message(array $market, float $nonce, float $feeRate, ?string $type, ?string $side, ?float $amount, ?float $price = null) {
-        if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
-        }
-        if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
-        }
         $sideInternal = 0;
         if ($side === 'sell') {
             $sideInternal = 0;
@@ -840,8 +836,7 @@ class hibachi extends Exchange {
         $amountStr = $this->amount_to_precision($this->safe_string($market, 'symbol'), $amount);
         $feeRateStr = $this->number_to_string($feeRate);
         $info = $this->safe_dict($market, 'info');
-        $underlying = '1e' . $this->safe_string($info, 'underlyingDecimals');
-        $settlement = '1e' . $this->safe_string($info, 'settlementDecimals');
+        $underlying = '1e' . $this->safe_string($info, 'underlyingDecimals', '');
         $one = '1';
         $feeRateFactor = '100000000'; // 10^8
         $priceFactor = '4294967296'; // 2^32
@@ -866,7 +861,7 @@ class hibachi extends Exchange {
         $encodedPrice = $this->binary_concat();
         if ($type === 'limit') {
             $priceStr = $this->price_to_precision($this->safe_string($market, 'symbol'), $price);
-            $priceInternal = Precise::string_div(Precise::string_div(Precise::string_mul(Precise::string_mul($priceStr, $priceFactor), $settlement), $underlying), $one, 0);
+            $priceInternal = Precise::string_div(Precise::string_div(Precise::string_mul(Precise::string_mul($priceStr, $priceFactor), '1e' . $this->safe_string($info, 'settlementDecimals', '')), $underlying), $one, 0);
             $price16 = $this->int_to_base16($this->parse_to_int($priceInternal));
             $pricePadded = str_pad($price16, 16, '0', STR_PAD_LEFT);
             // @ts-expect-error
@@ -878,17 +873,17 @@ class hibachi extends Exchange {
 
     public function create_order_request(float $nonce, ?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         $takerFee = $this->safe_number($market, 'taker', $this->safe_number($this->options, 'defaultTakerFee', 0.00045));
         $makerFee = $this->safe_number($market, 'maker', $this->safe_number($this->options, 'defaultMakerFee', 0.00015));
         $takerFeeValue = ($takerFee === null) ? 0 : $takerFee;
         $makerFeeValue = ($makerFee === null) ? 0 : $makerFee;
-        $feeRate = max($takerFeeValue, $makerFeeValue);
+        $feeRate = $this->parse_number(Precise::string_max($this->number_to_string($takerFeeValue), $this->number_to_string($makerFeeValue)));
         $sideInternal = '';
         if ($side === 'sell') {
             $sideInternal = 'ASK';
@@ -911,7 +906,7 @@ class hibachi extends Exchange {
             'signature' => $signature,
             'maxFeesPercent' => $this->number_to_string($feeRate),
         );
-        $postOnly = $this->is_post_only(strtoupper($type) === 'MARKET', null, $params);
+        $postOnly = $this->is_post_only(strtoupper($type) === 'MARKET', false, $params);
         $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
         $timeInForce = $this->safe_string_lower($params, 'timeInForce');
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
@@ -925,8 +920,8 @@ class hibachi extends Exchange {
         if ($triggerPrice !== null) {
             $request['triggerPrice'] = $triggerPrice;
         }
-        $params = $this->omit($params, array( 'reduceOnly', 'reduce_only', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice' ));
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($params, array( 'reduceOnly', 'reduce_only', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice' ));
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
@@ -946,7 +941,7 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $nonce = $this->nonce();
+        $nonce = $this->incrementing_nonce();
         $request = $this->create_order_request($nonce, $symbol, $type, $side, $amount, $price, $params);
         $request['accountId'] = $this->get_account_id();
         $response = $this->privatePostTradeOrder($request);
@@ -974,10 +969,11 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $nonce = $this->nonce();
+        $nonceValue = $this->incrementing_nonce();
+        $nonce = $this->parse_to_int($nonceValue);
         $requestOrders = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($rawOrder, 'symbol');
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
@@ -1011,17 +1007,15 @@ class hibachi extends Exchange {
 
     public function edit_order_request(float $nonce, ?string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         $takerFee = $this->safe_number($market, 'taker', 0);
         $makerFee = $this->safe_number($market, 'maker', 0);
-        $takerFeeValue = ($takerFee === null) ? 0 : $takerFee;
-        $makerFeeValue = ($makerFee === null) ? 0 : $makerFee;
-        $feeRate = max($takerFeeValue, $makerFeeValue);
+        $feeRate = $this->parse_number(Precise::string_max($this->number_to_string($takerFee), $this->number_to_string($makerFee)));
         $message = $this->order_message($market, $nonce, $feeRate, $type, $side, $amount, $price);
         $signature = $this->sign_message($message, $this->privateKey);
         $request = array(
@@ -1053,7 +1047,7 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $nonce = $this->nonce();
+        $nonce = $this->incrementing_nonce();
         $request = $this->edit_order_request($nonce, $id, $symbol, $type, $side, $amount, $price, $params);
         $request['accountId'] = $this->get_account_id();
         $this->privatePutTradeOrder($request);
@@ -1080,10 +1074,11 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $nonce = $this->nonce();
+        $nonceValue = $this->incrementing_nonce();
+        $nonce = $this->parse_to_int($nonceValue);
         $requestOrders = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $id = $this->safe_string($rawOrder, 'id');
             $symbol = $this->safe_string($rawOrder, 'symbol');
             $type = $this->safe_string($rawOrder, 'type');
@@ -1116,7 +1111,7 @@ class hibachi extends Exchange {
         return $ret;
     }
 
-    public function cancel_order_request(string $id) {
+    public function cancel_order_request(string $id): array {
         $bigid = $this->convert_to_big_int($id);
         $idbase16 = $this->int_to_base16($bigid);
         $idPadded = str_pad($idbase16, 16, '0', STR_PAD_LEFT);
@@ -1166,7 +1161,7 @@ class hibachi extends Exchange {
          */
         $orders = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $orderRequest = $this->cancel_order_request($ids[$i]);
+            $orderRequest = $this->cancel_order_request($this->safe_string($ids, $i, ''));
             $orderRequest['action'] = 'cancel';
             $orders[] = $orderRequest;
         }
@@ -1204,7 +1199,7 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $nonce = $this->nonce();
+        $nonce = $this->incrementing_nonce();
         $nonce16 = $this->int_to_base16($nonce);
         $noncePadded = str_pad($nonce16, 16, '0', STR_PAD_LEFT);
         $message = $this->base16_to_binary($noncePadded);
@@ -1257,7 +1252,7 @@ class hibachi extends Exchange {
         return $message;
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -1266,8 +1261,8 @@ class hibachi extends Exchange {
          * @param {string} $code unified currency $code, only support USDT
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
         $withdrawAddress = mb_substr($address, -40);
@@ -1326,7 +1321,7 @@ class hibachi extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
@@ -1338,8 +1333,8 @@ class hibachi extends Exchange {
             // For Trustless account, the key length is 66 including '0x' and we use ECDSA to sign the message
             $hash = $this->hash($message, 'sha256', 'hex');
             $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-            $r = $signature['r'];
-            $s = $signature['s'];
+            $r = $this->safe_string($signature, 'r', '');
+            $s = $this->safe_string($signature, 's', '');
             $v = $this->int_to_base16($signature['v']);
             return str_pad($r, 64, '0', STR_PAD_LEFT) . str_pad($s, 64, '0', STR_PAD_LEFT) . str_pad($v, 2, '0', STR_PAD_LEFT);
         }
@@ -1536,7 +1531,7 @@ class hibachi extends Exchange {
         return $this->parse_orders($response, $market, $since, $limit);
     }
 
-    public function fetch_orders_by_status(mixed $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
+    public function fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         /**
          * @ignore
          * fetch $orders filtered by terminal $status
@@ -1568,12 +1563,11 @@ class hibachi extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
-        $until = null;
-        list($until, $params) = $this->handle_option_and_params($params, 'fetchOrdersByStatus', 'until');
+        list($until, $paramsUntil) = $this->handle_option_integer_and_params($params, 'fetchOrdersByStatus', 'until');
         if ($until !== null) {
             $request['endTime'] = $until;
         }
-        $response = $this->privateGetTradeOrdersHistory($this->extend($request, $params));
+        $response = $this->privateGetTradeOrdersHistory($this->extend($request, $paramsUntil));
         //
         //     {
         //         "hasMore": false,
@@ -1661,20 +1655,19 @@ class hibachi extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $timeframe = $this->safe_string($this->timeframes, $timeframe, $timeframe);
+        $timeframeValue = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $request = array(
             'symbol' => $market['id'],
-            'interval' => $timeframe,
+            'interval' => $timeframeValue,
         );
         if ($since !== null) {
             $request['fromMs'] = $since;
         }
-        $until = null;
-        list($until, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'until');
+        list($until, $paramsUntil) = $this->handle_option_integer_and_params($params, 'fetchOHLCV', 'until');
         if ($until !== null) {
             $request['toMs'] = $until;
         }
-        $response = $this->publicGetMarketDataKlines($this->extend($request, $params));
+        $response = $this->publicGetMarketDataKlines($this->extend($request, $paramsUntil));
         //
         // [
         //     {
@@ -1689,7 +1682,7 @@ class hibachi extends Exchange {
         //   ]
         //
         $klines = $this->safe_list($response, 'klines', array());
-        return $this->parse_ohlcvs($klines, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($klines, $market, $timeframeValue, $since, $limit);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
@@ -1705,7 +1698,7 @@ class hibachi extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array(
             'accountId' => $this->get_account_id(),
         );
@@ -1753,7 +1746,7 @@ class hibachi extends Exchange {
         //   }
         //
         $data = $this->safe_list($response, 'positions', array());
-        return $this->parse_positions($data, $symbols);
+        return $this->parse_positions($data, $symbolsNormalized);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -1769,8 +1762,8 @@ class hibachi extends Exchange {
         // }
         //
         $marketId = $this->safe_string($position, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $marketResolved['symbol'];
         $side = $this->safe_string_lower($position, 'direction');
         $quantity = $this->safe_string($position, 'quantity');
         $unrealizedFunding = $this->safe_string($position, 'unrealizedFundingPnl', '0');
@@ -1780,11 +1773,11 @@ class hibachi extends Exchange {
             'info' => $position,
             'id' => null,
             'symbol' => $symbol,
-            'entryPrice' => $this->safe_string($position, 'average_entry_price'),
+            'entryPrice' => $this->safe_number($position, 'average_entry_price'),
             'markPrice' => null,
-            'notional' => $this->safe_string($position, 'notionalValue'),
+            'notional' => $this->safe_number($position, 'notionalValue'),
             'collateral' => null,
-            'unrealizedPnl' => $unrealizedPnl,
+            'unrealizedPnl' => $this->parse_number($unrealizedPnl),
             'side' => $side,
             'contracts' => $this->parse_number($quantity),
             'contractSize' => null,
@@ -1803,10 +1796,15 @@ class hibachi extends Exchange {
         ));
     }
 
-    public function sign(mixed $path, $api = 'public', mixed $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         $endpoint = '/' . $this->implode_params($path, $params);
-        $url = $this->urls['api'][$api] . $endpoint;
-        $headers = array( 'Hibachi-Client' => 'HibachiCCXT/unversioned' );
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $endpoint;
+        $headersValue = array( 'Hibachi-Client' => 'HibachiCCXT/unversioned' );
         if ($method === 'GET') {
             $request = $this->omit($params, $this->extract_params($path));
             $query = $this->urlencode($request);
@@ -1814,31 +1812,35 @@ class hibachi extends Exchange {
                 $url .= '?' . $query;
             }
         }
-        if ($method === 'POST' || $method === 'PUT' || $method === 'DELETE') {
-            $headers['Content-Type'] = 'application/json';
-            $body = $this->json($params);
+        $hasJsonBody = ($method === 'POST' || $method === 'PUT' || $method === 'DELETE');
+        if ($hasJsonBody) {
+            $headersValue['Content-Type'] = 'application/json';
         }
-        if ($api === 'private') {
+        $bodyResult = null;
+        if ($hasJsonBody) {
+            $bodyResult = $this->json($params);
+        }
+        if ($apiName === 'private') {
             $this->check_required_credentials();
-            $headers['Authorization'] = $this->apiKey;
+            $headersValue['Authorization'] = $this->apiKey;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersValue );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
-        if (is_array($response) && array_key_exists('status' ?? '', $response)) {
-            //
-            //     {"errorCode":4,"message":"Invalid input: Invalid quantity: 0","status":"failed"}
-            //
-            $status = $this->safe_string($response, 'status');
+        $status = $this->safe_string($response, 'status');
+        //
+        //     {"errorCode":4,"message":"Invalid input: Invalid quantity: 0","status":"failed"}
+        //
+        if ($status !== null) {
             if ($status === 'failed') {
-                $code = $this->safe_string($response, 'errorCode');
+                $codeError = $this->safe_string($response, 'errorCode');
                 $feedback = $this->id . ' ' . $body;
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
-                $this->throw_exactly_matched_exception($this->exceptions['exact'], $code, $feedback);
+                $this->throw_exactly_matched_exception($this->exceptions['exact'], $codeError, $feedback);
                 $message = $this->safe_string($response, 'message');
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
                 throw new ExchangeError($feedback);
@@ -1857,7 +1859,7 @@ class hibachi extends Exchange {
         return $this->safe_string($types, $type, $type);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'pending' => 'pending',
             'claimable' => 'pending',
@@ -1907,7 +1909,7 @@ class hibachi extends Exchange {
         }
         return $this->safe_ledger_entry(array(
             'id' => $this->safe_string($item, 'id'),
-            'currency' => $this->currency('USDT'),
+            'currency' => 'USDT',
             'account' => $this->number_to_string($this->accountId),
             'referenceAccount' => $referenceAccount,
             'referenceId' => $referenceId,
@@ -1946,7 +1948,7 @@ class hibachi extends Exchange {
             $this->privateGetTradeAccountTradingHistory($this->extend($request, $params)),
         );
         $promises = $rawPromises;
-        $responseCapitalHistory = $promises[0];
+        $responseCapitalHistory = $this->safe_dict($promises, 0);
         //
         // {
         //     "transactions": [
@@ -2001,7 +2003,7 @@ class hibachi extends Exchange {
         // }
         //
         $rowsCapitalHistory = $this->safe_list($responseCapitalHistory, 'transactions', array());
-        $responseTradingHistory = $promises[1];
+        $responseTradingHistory = $this->safe_dict($promises, 1);
         //
         // {
         //     "tradingHistory": [
@@ -2204,7 +2206,8 @@ class hibachi extends Exchange {
     public function parse_settlements(array $settlements, ?array $market = null): array {
         $result = array();
         for ($i = 0; $i < count($settlements); $i++) {
-            $result[] = $this->parse_settlement($settlements[$i], $market);
+            $settlementRow = $this->extend(array(), $settlements[$i]);
+            $result[] = $this->parse_settlement($settlementRow, $market);
         }
         return $result;
     }
@@ -2227,10 +2230,11 @@ class hibachi extends Exchange {
         $request = array(
             'accountId' => $this->get_account_id(),
         );
+        $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['contractId'] = $market['numericId'];
-            $symbol = $market['symbol'];
+            $symbolResolved = $this->safe_string($market, 'symbol');
         }
         if ($since !== null) {
             $request['startTime'] = $this->parse_to_int($since / 1000);
@@ -2238,12 +2242,11 @@ class hibachi extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $until = null;
-        list($until, $params) = $this->handle_option_and_params($params, 'fetchMySettlementHistory', 'until');
+        list($until, $paramsUntil) = $this->handle_option_integer_and_params($params, 'fetchMySettlementHistory', 'until');
         if ($until !== null) {
             $request['endTime'] = $this->parse_to_int($until / 1000);
         }
-        $response = $this->privateGetTradeAccountSettlementsHistory($this->extend($request, $params));
+        $response = $this->privateGetTradeAccountSettlementsHistory($this->extend($request, $paramsUntil));
         //
         //     {
         //         "settlements": [
@@ -2262,7 +2265,7 @@ class hibachi extends Exchange {
         $data = $this->safe_list($response, 'settlements', array());
         $settlements = $this->parse_settlements($data, $market);
         $sorted = $this->sort_by($settlements, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $symbolResolved, $since, $limit);
     }
 
     public function fetch_time($params = array()): ?int {

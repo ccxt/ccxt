@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitflyer as Exchange;
 
 class bitflyer extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitflyer',
             'name' => 'bitFlyer',
@@ -220,10 +220,10 @@ class bitflyer extends Exchange {
         ));
     }
 
-    public function parse_expiry_date(mixed $expiry) {
+    public function parse_expiry_date(string $expiry): ?int {
         $day = mb_substr($expiry, 0, 2 - 0);
         $monthName = mb_substr($expiry, 2, 5 - 2);
-        $year = mb_substr($expiry, 5, 9 - 5);
+        $expiryYear = mb_substr($expiry, 5, 9 - 5);
         $months = array(
             'JAN' => '01',
             'FEB' => '02',
@@ -239,7 +239,10 @@ class bitflyer extends Exchange {
             'DEC' => '12',
         );
         $month = $this->safe_string($months, $monthName);
-        return $this->parse8601($year . '-' . $month . '-' . $day . 'T00:00:00Z');
+        if ($month === null) {
+            return null;
+        }
+        return $this->parse8601($expiryYear . '-' . $month . '-' . $day . 'T00:00:00Z');
     }
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
@@ -330,15 +333,24 @@ class bitflyer extends Exchange {
                     $quoteId = mb_substr($currencyIds, -3);
                     $splitId = explode($currencyIds, $id);
                     $expiryDate = $this->safe_string($splitId, 1);
+                    if ($expiryDate === null) {
+                        continue;
+                    }
                     $expiry = $this->parse_expiry_date($expiryDate);
+                }
+                if ($expiry === null) {
+                    continue;
                 }
                 $type = 'future';
             }
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $symbol = $base . '/' . $quote;
-            $taker = $this->fees['trading']['taker'];
-            $maker = $this->fees['trading']['maker'];
+            $taker = $this->safe_number($this->fees['trading'], 'taker');
+            $maker = $this->safe_number($this->fees['trading'], 'maker');
             $contract = $swap || $future;
             if ($contract) {
                 $maker = 0.0;
@@ -404,10 +416,10 @@ class bitflyer extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($response); $i++) {
-            $balance = $response[$i];
+            $balance = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($balance, 'currency_code');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -452,7 +464,7 @@ class bitflyer extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -561,10 +573,7 @@ class bitflyer extends Exchange {
         }
         $order = null;
         if ($side !== null) {
-            $idInner = $side . '_child_order_acceptance_id';
-            if (is_array($trade) && array_key_exists($idInner ?? '', $trade)) {
-                $order = $trade[$idInner];
-            }
+            $order = $this->safe_string($trade, $side . '_child_order_acceptance_id');
         }
         if ($order === null) {
             $order = $this->safe_string($trade, 'child_order_acceptance_id');
@@ -573,13 +582,13 @@ class bitflyer extends Exchange {
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'size');
         $id = $this->safe_string($trade, 'id');
-        $market = $this->safe_market(null, $market);
+        $marketResolved = $this->safe_market(null, $market);
         return $this->safe_trade(array(
             'id' => $id,
             'info' => $trade,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'order' => $order,
             'type' => null,
             'side' => $side,
@@ -588,7 +597,7 @@ class bitflyer extends Exchange {
             'amount' => $amountString,
             'cost' => null,
             'fee' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -709,7 +718,7 @@ class bitflyer extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -727,7 +736,7 @@ class bitflyer extends Exchange {
         ));
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'ACTIVE' => 'open',
             'COMPLETED' => 'closed',
@@ -786,18 +795,18 @@ class bitflyer extends Exchange {
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = 100, $params = array()): array {
         /**
-         * fetches information on multiple $orders made by the user
+         * fetches information on multiple orders made by the user
          *
-         * @see https://lightning.bitflyer.com/docs?lang=en#list-$orders
+         * @see https://lightning.bitflyer.com/docs?lang=en#list-orders
          *
-         * @param {string} $symbol unified $market $symbol of the $market $orders were made in
-         * @param {int} [$since] the earliest time in ms to fetch $orders for
+         * @param {string} $symbol unified $market $symbol of the $market orders were made in
+         * @param {int} [$since] the earliest time in ms to fetch orders for
          * @param {int} [$limit] the maximum number of order structures to retrieve
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -808,11 +817,8 @@ class bitflyer extends Exchange {
             'count' => $limit,
         );
         $response = $this->privateGetGetchildorders($this->extend($request, $params));
-        $orders = $this->parse_orders($response, $market, $since, $limit);
-        if ($symbol !== null) {
-            $orders = $this->filter_by($orders, 'symbol', $symbol);
-        }
-        return $orders;
+        $marketSymbol = $this->safe_string($market, 'symbol');
+        return $this->filter_by($this->parse_orders($response, $market, $since, $limit), 'symbol', $marketSymbol);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = 100, $params = array()): array {
@@ -863,14 +869,15 @@ class bitflyer extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         $orders = $this->fetch_orders($symbol);
         $ordersById = $this->index_by($orders, 'id');
-        if (is_array($ordersById) && array_key_exists($id ?? '', $ordersById)) {
-            return $ordersById[$id];
+        $found = $this->safe_dict($ordersById, $id);
+        if ($found !== null) {
+            return $found;
         }
-        throw new OrderNotFound($this->id . ' No order found with $id ' . $id);
+        throw new OrderNotFound($this->id . ' No order found with id ' . $id);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -886,7 +893,7 @@ class bitflyer extends Exchange {
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -927,7 +934,7 @@ class bitflyer extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
          */
         if ($symbols === null) {
-            throw new ArgumentsRequired($this->id . ' fetchPositions() requires a `$symbols` argument, exactly one symbol in an array');
+            throw new ArgumentsRequired($this->id . ' fetchPositions() requires a `symbols` argument, exactly one symbol in an array');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -957,7 +964,7 @@ class bitflyer extends Exchange {
         return $response;
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -966,8 +973,8 @@ class bitflyer extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
         $this->check_address($address);
@@ -1139,10 +1146,10 @@ class bitflyer extends Exchange {
         $type = null;
         $status = null;
         $fee = null;
-        if (is_array($transaction) && array_key_exists('fee' ?? '', $transaction)) {
+        $feeCost = $this->safe_string($transaction, 'fee');
+        if ($feeCost !== null) {
             $type = 'withdrawal';
             $status = $this->parse_withdrawal_status($rawStatus);
-            $feeCost = $this->safe_string($transaction, 'fee');
             $additionalFee = $this->safe_string($transaction, 'additional_fee');
             $fee = array( 'currency' => $code, 'cost' => $this->parse_number(Precise::string_add($feeCost, $additionalFee)) );
         } else {
@@ -1200,7 +1207,7 @@ class bitflyer extends Exchange {
         return $this->parse_funding_rate($response, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //    {
         //        "current_funding_rate": -0.003750000000
@@ -1231,48 +1238,57 @@ class bitflyer extends Exchange {
         );
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $bodySigned = null;
+        $headersSigned = null;
         $request = '/' . $this->version . '/';
-        if ($api === 'private') {
+        if ($apiName === 'private') {
             $request .= 'me/';
         }
         $request .= $path;
         if ($method === 'GET') {
-            if (count($params) > 0) {
-                $request .= '?' . $this->urlencode($params);
+            $query = $this->urlencode($params);
+            if ($query !== '') {
+                $request .= '?' . $query;
             }
         }
-        $baseUrl = $this->implode_hostname($this->urls['api']['rest']);
-        $url = $baseUrl . $request;
-        if ($api === 'private') {
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $this->implode_hostname($apiUrl) . $request;
+        if ($apiName === 'private') {
             $this->check_required_credentials();
             $nonce = (string) $this->nonce();
-            $content = array( $nonce, $method, $request );
-            $auth = implode('', $content);
+            $auth = $nonce . $method . $request;
             if (count($params) > 0) {
                 if ($method !== 'GET') {
                     $body = $this->json($params);
+                    $bodySigned = $body;
                     $auth .= $body;
                 }
             }
-            $headers = array(
+            $headersSigned = array(
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-TIMESTAMP' => $nonce,
                 'ACCESS-SIGN' => $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'),
                 'Content-Type' => 'application/json',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $headersResolved = $headersSigned;
+        $bodyResolved = $bodySigned;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to the default error handler
         }
         $feedback = $this->id . ' ' . $body;
         // i.e. {"status":-2,"error_message":"Under maintenance","data":null}
         $errorMessage = $this->safe_string($response, 'error_message');
-        $statusCode = $this->safe_integer($response, 'status');
+        $statusCode = $this->safe_string($response, 'status');
         if ($errorMessage !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $statusCode, $feedback);
             throw new ExchangeError($feedback);

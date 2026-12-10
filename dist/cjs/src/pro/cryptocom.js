@@ -81,8 +81,8 @@ class cryptocom extends cryptocom$1["default"] {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -95,8 +95,8 @@ class cryptocom extends cryptocom$1["default"] {
      * @param {int} [params.bookUpdateFrequency] Book update interval in ms. Allowed values: 100 for snapshot subscription 10 for delta subscription
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol, params = {}) {
-        return this.unWatchOrderBookForSymbols([symbol], params);
+    async unWatchOrderBook(symbol, params = {}) {
+        return await this.unWatchOrderBookForSymbols([symbol], params);
     }
     /**
      * @method
@@ -114,37 +114,37 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const topics = [];
         const messageHashes = [];
-        if ((limit === undefined) || (limit === 0)) {
-            limit = 50;
+        let limitResolved = 50;
+        if ((limit !== undefined) && (limit !== 0)) {
+            limitResolved = limit;
         }
-        const topicParams = this.safeValue(params, 'params');
+        const topicParams = this.safeDict(params, 'params');
         if (topicParams === undefined) {
             params['params'] = {};
         }
-        let bookSubscriptionType = undefined;
-        let bookSubscriptionType2 = undefined;
-        [bookSubscriptionType, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'bookSubscriptionType', 'SNAPSHOT_AND_UPDATE');
-        [bookSubscriptionType2, params] = this.handleOptionAndParams(params, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType);
-        params['params']['bookSubscriptionType'] = bookSubscriptionType2;
-        let bookUpdateFrequency = undefined;
-        let bookUpdateFrequency2 = undefined;
-        [bookUpdateFrequency, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'bookUpdateFrequency');
-        [bookUpdateFrequency2, params] = this.handleOptionAndParams(params, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency);
+        const [bookSubscriptionType, paramsBookSubscriptionType] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'bookSubscriptionType', 'SNAPSHOT_AND_UPDATE');
+        const [bookSubscriptionType2, paramsBookSubscriptionType2] = this.handleOptionStringAndParams(paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType);
+        const bookParams = this.safeDict(paramsBookSubscriptionType2, 'params', {});
+        bookParams['bookSubscriptionType'] = bookSubscriptionType2;
+        const paramsWithBook = this.extend(paramsBookSubscriptionType2, { 'params': bookParams });
+        const [bookUpdateFrequency, paramsBookUpdateFrequency] = this.handleOptionStringAndParams(paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency');
+        const [bookUpdateFrequency2, paramsBookUpdateFrequency2] = this.handleOptionStringAndParams(paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency);
+        const frequencyParams = this.safeDict(paramsBookUpdateFrequency2, 'params', {});
         if (bookUpdateFrequency2 !== undefined) {
-            params['params']['bookSubscriptionType'] = bookUpdateFrequency2;
+            frequencyParams['bookSubscriptionType'] = bookUpdateFrequency2;
         }
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        const paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, { 'params': frequencyParams });
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const currentTopic = 'book' + '.' + market['id'] + '.' + limit.toString();
-            const messageHash = 'orderbook:' + market['symbol'];
-            messageHashes.push(messageHash);
-            topics.push(currentTopic);
+            const limitString = this.numberToString(limitResolved);
+            messageHashes.push('orderbook:' + market['symbol']);
+            topics.push('book.' + this.safeString(market, 'id', '') + '.' + limitString);
         }
-        const orderbook = await this.watchPublicMultiple(messageHashes, topics, params);
+        const orderbook = await this.watchPublicMultiple(messageHashes, topics, paramsWithFrequency);
         return orderbook.limit();
     }
     /**
@@ -163,37 +163,35 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const topics = [];
         const subMessageHashes = [];
         const messageHashes = [];
         const limit = this.safeInteger(params, 'limit', 50);
-        const topicParams = this.safeValue(params, 'params');
+        const topicParams = this.safeDict(params, 'params');
         if (topicParams === undefined) {
             params['params'] = {};
         }
-        let bookSubscriptionType = undefined;
-        let bookSubscriptionType2 = undefined;
-        [bookSubscriptionType, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'bookSubscriptionType', 'SNAPSHOT_AND_UPDATE');
-        [bookSubscriptionType2, params] = this.handleOptionAndParams(params, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType);
-        params['params']['bookSubscriptionType'] = bookSubscriptionType2;
-        let bookUpdateFrequency = undefined;
-        let bookUpdateFrequency2 = undefined;
-        [bookUpdateFrequency, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'bookUpdateFrequency');
-        [bookUpdateFrequency2, params] = this.handleOptionAndParams(params, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency);
+        const [bookSubscriptionType, paramsBookSubscriptionType] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'bookSubscriptionType', 'SNAPSHOT_AND_UPDATE');
+        const [bookSubscriptionType2, paramsBookSubscriptionType2] = this.handleOptionStringAndParams(paramsBookSubscriptionType, 'watchOrderBookForSymbols', 'bookSubscriptionType', bookSubscriptionType);
+        const bookParams = this.safeDict(paramsBookSubscriptionType2, 'params', {});
+        bookParams['bookSubscriptionType'] = bookSubscriptionType2;
+        const paramsWithBook = this.extend(paramsBookSubscriptionType2, { 'params': bookParams });
+        const [bookUpdateFrequency, paramsBookUpdateFrequency] = this.handleOptionStringAndParams(paramsWithBook, 'watchOrderBook', 'bookUpdateFrequency');
+        const [bookUpdateFrequency2, paramsBookUpdateFrequency2] = this.handleOptionStringAndParams(paramsBookUpdateFrequency, 'watchOrderBookForSymbols', 'bookUpdateFrequency', bookUpdateFrequency);
+        const frequencyParams = this.safeDict(paramsBookUpdateFrequency2, 'params', {});
         if (bookUpdateFrequency2 !== undefined) {
-            params['params']['bookSubscriptionType'] = bookUpdateFrequency2;
+            frequencyParams['bookSubscriptionType'] = bookUpdateFrequency2;
         }
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        const paramsWithFrequency = this.extend(paramsBookUpdateFrequency2, { 'params': frequencyParams });
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const currentTopic = 'book' + '.' + market['id'] + '.' + limit.toString();
-            const messageHash = 'orderbook:' + market['symbol'];
-            subMessageHashes.push(messageHash);
-            messageHashes.push('unsubscribe:' + messageHash);
-            topics.push(currentTopic);
+            subMessageHashes.push('orderbook:' + market['symbol']);
+            messageHashes.push('unsubscribe:orderbook:' + market['symbol']);
+            topics.push('book.' + this.safeString(market, 'id', '') + '.' + limit.toString());
         }
-        return await this.unWatchPublicMultiple('orderbook', symbols, messageHashes, subMessageHashes, topics, params);
+        return await this.unWatchPublicMultiple('orderbook', symbolsNormalized, messageHashes, subMessageHashes, topics, paramsWithFrequency);
     }
     handleDelta(bookside, delta) {
         const price = this.safeFloat(delta, 0);
@@ -203,7 +201,7 @@ class cryptocom extends cryptocom$1["default"] {
     }
     handleDeltas(bookside, deltas) {
         for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta(bookside, deltas[i]);
+            this.handleDelta(bookside, this.safeList(deltas, i));
         }
     }
     handleOrderBook(client, message) {
@@ -264,9 +262,8 @@ class cryptocom extends cryptocom$1["default"] {
         //
         const marketId = this.safeString(message, 'instrument_name');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        let data = this.safeValue(message, 'data');
-        data = this.safeDict(data, 0);
+        const symbol = this.safeString(market, 'symbol', '');
+        const data = this.safeDict(this.safeList(message, 'data'), 0);
         const timestamp = this.safeInteger(data, 't');
         if (!(symbol in this.orderbooks)) {
             const limit = this.safeInteger(message, 'depth');
@@ -286,7 +283,7 @@ class cryptocom extends cryptocom$1["default"] {
         else {
             books = this.safeDict(data, 'update', {});
             const previousNonce = this.safeInteger(data, 'pu');
-            const currentNonce = orderbook['nonce'];
+            const currentNonce = this.safeInteger(orderbook, 'nonce');
             if (currentNonce !== previousNonce) {
                 const checksum = this.handleOption('watchOrderBook', 'checksum', true);
                 if (checksum === true) {
@@ -312,8 +309,8 @@ class cryptocom extends cryptocom$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -324,8 +321,8 @@ class cryptocom extends cryptocom$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol, params = {}) {
-        return this.unWatchTradesForSymbols([symbol], params);
+    async unWatchTrades(symbol, params = {}) {
+        return await this.unWatchTradesForSymbols([symbol], params);
     }
     /**
      * @method
@@ -342,21 +339,21 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const topics = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const currentTopic = 'trade' + '.' + market['id'];
-            topics.push(currentTopic);
+            topics.push('trade.' + this.safeString(market, 'id', ''));
         }
         const trades = await this.watchPublicMultiple(topics, topics, params);
+        const first = this.safeDict(trades, 0);
+        const tradeSymbol = this.safeString(first, 'symbol');
+        let limitResolved = limit;
         if (this.newUpdates) {
-            const first = this.safeDict(trades, 0);
-            const tradeSymbol = this.safeString(first, 'symbol');
-            limit = trades.getLimit(tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method
@@ -371,17 +368,17 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const topics = [];
         const messageHashes = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market(symbol);
-            const currentTopic = 'trade' + '.' + market['id'];
+            const currentTopic = 'trade.' + this.safeString(market, 'id', '');
             messageHashes.push('unsubscribe:trades:' + market['symbol']);
             topics.push(currentTopic);
         }
-        return await this.unWatchPublicMultiple('trades', symbols, messageHashes, topics, topics, params);
+        return await this.unWatchPublicMultiple('trades', symbolsNormalized, messageHashes, topics, topics, params);
     }
     handleTrades(client, message) {
         //
@@ -413,7 +410,7 @@ class cryptocom extends cryptocom$1["default"] {
         const marketId = this.safeString(message, 'instrument_name');
         const symbolSpecificMessageHash = this.safeString(message, 'subscription');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         let stored = this.safeValue(this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -427,9 +424,11 @@ class cryptocom extends cryptocom$1["default"] {
         }
         const parsedTrades = this.parseTrades(data, market);
         for (let j = 0; j < parsedTrades.length; j++) {
-            stored.append(parsedTrades[j]);
+            stored.append(this.safeDict(parsedTrades, j));
         }
-        const channelReplaced = channel.replace('.' + marketId, '');
+        const channelName = this.safeString(message, 'channel', '');
+        const marketIdName = this.safeString(message, 'instrument_name', '');
+        const channelReplaced = channelName.replace('.' + marketIdName, '');
         client.resolve(stored, symbolSpecificMessageHash);
         client.resolve(stored, channelReplaced);
     }
@@ -449,17 +448,21 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         let market = undefined;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbol = market['symbol'];
+            symbolResolved = this.safeString(market, 'symbol');
         }
         let messageHash = 'user.trade';
-        messageHash = (market !== undefined) ? (messageHash + '.' + market['id']) : messageHash;
-        const trades = await this.watchPrivateSubscribe(messageHash, params);
-        if (this.newUpdates) {
-            limit = trades.getLimit(symbol, limit);
+        if (market !== undefined) {
+            messageHash = 'user.trade.' + this.safeString(market, 'id', '');
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limit, true);
+        const trades = await this.watchPrivateSubscribe(messageHash, params);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = trades.getLimit(symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     /**
      * @method
@@ -475,8 +478,7 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'ticker' + '.' + market['id'];
-        return await this.watchPublic(messageHash, params);
+        return await this.watchPublic('ticker.' + this.safeString(market, 'id', ''), params);
     }
     /**
      * @method
@@ -492,7 +494,7 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const subMessageHash = 'ticker' + '.' + market['id'];
+        const subMessageHash = 'ticker.' + this.safeString(market, 'id', '');
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
         return await this.unWatchPublicMultiple('ticker', [market['symbol']], [messageHash], [subMessageHash], [subMessageHash], params);
     }
@@ -509,15 +511,14 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
-        const marketIds = this.marketIds(symbols);
-        for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            messageHashes.push('ticker.' + marketId);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            messageHashes.push('ticker.' + this.safeString(this.market(symbol), 'id', ''));
         }
         const url = this.urls['api']['ws']['public'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -528,10 +529,13 @@ class cryptocom extends cryptocom$1["default"] {
         const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
         if (this.newUpdates) {
             const result = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString(ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -546,17 +550,15 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
         const subMessageHashes = [];
-        const marketIds = this.marketIds(symbols);
-        for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            const symbol = symbols[i];
-            subMessageHashes.push('ticker.' + marketId);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            subMessageHashes.push('ticker.' + this.safeString(this.market(symbol), 'id', ''));
             messageHashes.push('unsubscribe:ticker:' + symbol);
         }
-        return await this.unWatchPublicMultiple('ticker', symbols, messageHashes, subMessageHashes, subMessageHashes, params);
+        return await this.unWatchPublicMultiple('ticker', symbolsNormalized, messageHashes, subMessageHashes, subMessageHashes, params);
     }
     handleTicker(client, message) {
         //
@@ -589,9 +591,9 @@ class cryptocom extends cryptocom$1["default"] {
         const market = this.safeMarket(marketId);
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const ticker = data[i];
+            const ticker = this.safeDict(data, i, {});
             const parsed = this.parseWsTicker(ticker, market);
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString(parsed, 'symbol');
             if (symbol !== undefined) {
                 this.tickers[symbol] = parsed;
             }
@@ -618,11 +620,11 @@ class cryptocom extends cryptocom$1["default"] {
         //
         const timestamp = this.safeInteger(ticker, 't');
         const marketId = this.safeString(ticker, 'i');
-        market = this.safeMarket(marketId, market, '_');
-        const quote = this.safeString(market, 'quote');
+        const marketResolved = this.safeMarket(marketId, market, '_');
+        const quote = this.safeString(marketResolved, 'quote');
         const last = this.safeString(ticker, 'a');
         return this.safeTicker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'high': this.safeNumber(ticker, 'h'),
@@ -642,7 +644,7 @@ class cryptocom extends cryptocom$1["default"] {
             'baseVolume': this.safeString(ticker, 'v'),
             'quoteVolume': (quote === 'USD') ? this.safeString(ticker, 'vv') : undefined,
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -657,17 +659,16 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
         const topics = [];
-        const marketIds = this.marketIds(symbols);
-        for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            messageHashes.push('bidask.' + symbols[i]);
-            topics.push('ticker.' + marketId);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            messageHashes.push('bidask.' + symbol);
+            topics.push('ticker.' + this.safeString(this.market(symbol), 'id', ''));
         }
         const url = this.urls['api']['ws']['public'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -678,17 +679,20 @@ class cryptocom extends cryptocom$1["default"] {
         const newTickers = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
         if (this.newUpdates) {
             const tickers = {};
-            tickers[newTickers['symbol']] = newTickers;
+            const newTickersSymbol = this.safeString(newTickers, 'symbol');
+            if (newTickersSymbol !== undefined) {
+                tickers[newTickersSymbol] = newTickers;
+            }
             return tickers;
         }
-        return this.filterByArray(this.bidsasks, 'symbol', symbols);
+        return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized);
     }
     handleBidAsk(client, message) {
         const data = this.safeList(message, 'data', []);
         const ticker = this.safeDict(data, 0, {});
         const parsedTicker = this.parseWsBidAsk(ticker);
-        const symbol = parsedTicker['symbol'];
-        if (symbol !== undefined) {
+        const symbol = this.safeString(parsedTicker, 'symbol', '');
+        if (symbol !== '') {
             this.bidsasks[symbol] = parsedTicker;
         }
         const messageHash = 'bidask.' + symbol;
@@ -696,8 +700,8 @@ class cryptocom extends cryptocom$1["default"] {
     }
     parseWsBidAsk(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'i');
-        market = this.safeMarket(marketId, market);
-        const symbol = this.safeString(market, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 't');
         return this.safeTicker({
             'symbol': symbol,
@@ -708,7 +712,7 @@ class cryptocom extends cryptocom$1["default"] {
             'bid': this.safeString(ticker, 'b'),
             'bidVolume': this.safeString(ticker, 'bs'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -727,14 +731,13 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const messageHash = 'candlestick' + '.' + interval + '.' + market['id'];
-        const ohlcv = await this.watchPublic(messageHash, params);
+        const ohlcv = await this.watchPublic('candlestick.' + interval + '.' + this.safeString(market, 'id', ''), params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit(symbol, limit);
+            limitResolved = ohlcv.getLimit(market['symbol'], limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
     }
     /**
      * @method
@@ -751,9 +754,8 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
-        const subMessageHash = 'candlestick' + '.' + interval + '.' + market['id'];
+        const subMessageHash = 'candlestick.' + interval + '.' + this.safeString(market, 'id', '');
         const messageHash = 'unsubscribe:ohlcv:' + market['symbol'] + ':' + timeframe;
         const subExtend = {
             'symbolsAndTimeframes': [[market['symbol'], timeframe]],
@@ -778,7 +780,7 @@ class cryptocom extends cryptocom$1["default"] {
         const interval = this.safeString(message, 'interval');
         const timeframe = this.findTimeframe(interval);
         this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
-        let stored = this.safeValue(this.safeValue(this.ohlcvs, symbol), timeframe);
+        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
         if (stored === undefined) {
             const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
             stored = new Cache.ArrayCacheByTimestamp(limit);
@@ -786,9 +788,9 @@ class cryptocom extends cryptocom$1["default"] {
                 this.ohlcvs[symbol][timeframe] = stored;
             }
         }
-        const data = this.safeValue(message, 'data');
+        const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const tick = data[i];
+            const tick = this.safeDict(data, i);
             const parsed = this.parseOHLCV(tick, market);
             stored.append(parsed);
         }
@@ -810,17 +812,21 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         let market = undefined;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            symbol = market['symbol'];
+            symbolResolved = this.safeString(market, 'symbol');
         }
         let messageHash = 'user.order';
-        messageHash = (market !== undefined) ? (messageHash + '.' + market['id']) : messageHash;
-        const orders = await this.watchPrivateSubscribe(messageHash, params);
-        if (this.newUpdates) {
-            limit = orders.getLimit(symbol, limit);
+        if (market !== undefined) {
+            messageHash = 'user.order.' + this.safeString(market, 'id', '');
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, true);
+        const orders = await this.watchPrivateSubscribe(messageHash, params);
+        let limitResolved = limit;
+        if (this.newUpdates) {
+            limitResolved = orders.getLimit(symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
     }
     handleOrders(client, message, subscription = undefined) {
         //
@@ -890,7 +896,7 @@ class cryptocom extends cryptocom$1["default"] {
         }
         await this.authenticate();
         const url = this.urls['api']['ws']['private'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -899,26 +905,26 @@ class cryptocom extends cryptocom$1["default"] {
             'nonce': id,
         };
         let messageHash = 'positions';
-        symbols = this.marketSymbols(symbols);
-        if (!this.isEmpty(symbols)) {
-            if (symbols === undefined) {
+        const symbolsNormalized = this.marketSymbols(symbols);
+        if (!this.isEmpty(symbolsNormalized)) {
+            if (symbolsNormalized === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' watchPositions() symbols is required');
             }
-            messageHash = 'positions::' + symbols.join(',');
+            messageHash = 'positions::' + symbolsNormalized.join(',');
         }
         const client = this.client(url);
-        this.setPositionsCache(client, symbols);
+        this.setPositionsCache(client, symbolsNormalized);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (this.positions === undefined)) {
             const snapshot = await client.future('fetchPositionsSnapshot');
-            return this.filterBySymbolsSinceLimit(snapshot, symbols, since, limit, true);
+            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watch(url, messageHash, this.extend(request, params));
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
     }
     setPositionsCache(client, type, symbols = undefined) {
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', false);
@@ -1065,10 +1071,10 @@ class cryptocom extends cryptocom$1["default"] {
         //
         const messageHash = this.safeString(message, 'subscription');
         const data = this.safeList(message, 'data', []);
-        const positionBalances = this.safeList(data[0], 'position_balances', []);
+        const positionBalances = this.safeList(this.safeDict(data, 0), 'position_balances', []);
         this.balance['info'] = data;
         for (let i = 0; i < positionBalances.length; i++) {
-            const balance = positionBalances[i];
+            const balance = this.safeDict(positionBalances, i);
             const currencyId = this.safeString(balance, 'instrument_name');
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
@@ -1102,12 +1108,12 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        params = this.createOrderRequest(symbol, type, side, amount, price, params);
+        const paramsValue = this.createOrderRequest(symbol, type, side, amount, price, params);
         const request = {
             'method': 'private/create-order',
-            'params': params,
+            'params': paramsValue,
         };
-        const messageHash = this.nonce();
+        const messageHash = this.incrementingNonce();
         return await this.watchPrivateRequest(messageHash, request);
     }
     /**
@@ -1129,12 +1135,12 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        params = this.editOrderRequest(id, symbol, amount, price, params);
+        const paramsValue = this.editOrderRequest(id, symbol, amount, price, params);
         const request = {
             'method': 'private/amend-order',
-            'params': params,
+            'params': paramsValue,
         };
-        const messageHash = this.nonce();
+        const messageHash = this.incrementingNonce();
         return await this.watchPrivateRequest(messageHash, request);
     }
     handleOrder(client, message) {
@@ -1168,14 +1174,14 @@ class cryptocom extends cryptocom$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        params = this.extend({
+        const paramsExtended = this.extend({
             'order_id': id,
         }, params);
         const request = {
             'method': 'private/cancel-order',
-            'params': params,
+            'params': paramsExtended,
         };
-        const messageHash = this.nonce();
+        const messageHash = this.incrementingNonce();
         return await this.watchPrivateRequest(messageHash, request);
     }
     /**
@@ -1192,15 +1198,16 @@ class cryptocom extends cryptocom$1["default"] {
             await this.loadMarkets();
         }
         let market = undefined;
-        const request = {
-            'method': 'private/cancel-all-orders',
-            'params': this.extend({}, params),
-        };
+        const requestParams = this.extend({}, params);
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['params']['instrument_name'] = market['id'];
+            requestParams['instrument_name'] = market['id'];
         }
-        const messageHash = this.nonce();
+        const request = {
+            'method': 'private/cancel-all-orders',
+            'params': requestParams,
+        };
+        const messageHash = this.incrementingNonce();
         return await this.watchPrivateRequest(messageHash, request);
     }
     handleCancelAllOrders(client, message) {
@@ -1216,7 +1223,7 @@ class cryptocom extends cryptocom$1["default"] {
     }
     async watchPublic(messageHash, params = {}) {
         const url = this.urls['api']['ws']['public'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -1229,7 +1236,7 @@ class cryptocom extends cryptocom$1["default"] {
     }
     async watchPublicMultiple(messageHashes, topics, params = {}) {
         const url = this.urls['api']['ws']['public'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -1237,29 +1244,27 @@ class cryptocom extends cryptocom$1["default"] {
             },
             'nonce': id,
         };
-        const message = this.deepExtend(request, params);
-        return await this.watchMultiple(url, messageHashes, message, messageHashes);
+        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), messageHashes);
     }
     async unWatchPublicMultiple(topic, symbols, messageHashes, subMessageHashes, topics, params = {}, subExtend = {}) {
         const url = this.urls['api']['ws']['public'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'unsubscribe',
             'params': {
                 'channels': topics,
             },
             'nonce': id,
-            'id': id.toString(),
+            'id': this.numberToString(id),
         };
         const subscription = {
-            'id': id.toString(),
+            'id': this.numberToString(id),
             'topic': topic,
             'symbols': symbols,
             'subMessageHashes': subMessageHashes,
             'messageHashes': messageHashes,
         };
-        const message = this.deepExtend(request, params);
-        return await this.watchMultiple(url, messageHashes, message, messageHashes, this.extend(subscription, subExtend));
+        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, params), messageHashes, this.extend(subscription, subExtend));
     }
     async watchPrivateRequest(nonce, params = {}) {
         await this.authenticate();
@@ -1269,12 +1274,12 @@ class cryptocom extends cryptocom$1["default"] {
             'nonce': nonce,
         };
         const message = this.extend(request, params);
-        return await this.watch(url, nonce.toString(), message, true);
+        return await this.watch(url, this.numberToString(nonce), message, true);
     }
     async watchPrivateSubscribe(messageHash, params = {}) {
         await this.authenticate();
         const url = this.urls['api']['ws']['private'];
-        const id = this.nonce();
+        const id = this.incrementingNonce();
         const request = {
             'method': 'subscribe',
             'params': {
@@ -1334,7 +1339,7 @@ class cryptocom extends cryptocom$1["default"] {
             'user.balance': this.handleBalance,
             'user.position_balance': this.handlePositions,
         };
-        const result = this.safeValue2(message, 'result', 'info');
+        const result = this.safeDict2(message, 'result', 'info', {});
         const channel = this.safeString(result, 'channel');
         if ((channel !== undefined) && channel.indexOf('user.trade') > -1) {
             // channel might be user.trade.BTC_USDT
@@ -1383,7 +1388,7 @@ class cryptocom extends cryptocom$1["default"] {
         // handle unsubscribe
         // {"id":1725448572836,"method":"unsubscribe","code":0}
         //
-        if (this.handleErrorMessage(client, message) === true) {
+        if (this.handleErrorMessage(client, message)) {
             return;
         }
         const method = this.safeString(message, 'method');
@@ -1413,7 +1418,8 @@ class cryptocom extends cryptocom$1["default"] {
         const authenticated = this.safeValue(client.subscriptions, messageHash);
         if (authenticated === undefined) {
             const method = 'public/auth';
-            const nonce = this.nonce().toString();
+            const nonceValue = this.incrementingNonce();
+            const nonce = this.numberToString(nonceValue);
             const auth = method + nonce + this.apiKey + nonce;
             const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
             const request = {
@@ -1448,17 +1454,19 @@ class cryptocom extends cryptocom$1["default"] {
                 // the previous iteration can have deleted the messageHash from the subscriptions
             }
             if (messageHash.startsWith('unsubscribe')) {
-                const subscription = client.subscriptions[messageHash];
+                const subscription = this.safeValue(client.subscriptions, messageHash);
                 const subId = this.safeString(subscription, 'id');
                 if (id !== subId) {
                     continue;
                 }
-                const messageHashes = this.safeList(subscription, 'messageHashes', []);
+                const messageHashes = this.safeStringList(subscription, ['messageHashes']);
                 const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-                for (let j = 0; j < messageHashes.length; j++) {
-                    const unsubHash = messageHashes[j];
-                    const subHash = subMessageHashes[j];
-                    this.cleanUnsubscription(client, subHash, unsubHash);
+                if (messageHashes !== undefined) {
+                    for (let j = 0; j < messageHashes.length; j++) {
+                        const unsubHash = messageHashes[j];
+                        const subHash = this.safeString(subMessageHashes, j, '');
+                        this.cleanUnsubscription(client, subHash, unsubHash);
+                    }
                 }
                 this.cleanCache(subscription);
             }

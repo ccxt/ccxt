@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinspot import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
@@ -16,7 +16,7 @@ from ccxt.base.precise import Precise
 
 class coinspot(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinspot, self).describe(), {
             'id': 'coinspot',
             'name': 'CoinSpot',
@@ -238,7 +238,7 @@ class coinspot(Exchange, ImplicitAPI):
                 'DRK': 'DASH',
             },
             'options': {
-                'fetchBalance': 'private_post_my_balances',
+                'fetchBalance': 'privatePostMyBalances',
             },
             'features': {
                 'spot': {
@@ -291,25 +291,28 @@ class coinspot(Exchange, ImplicitAPI):
             'precisionMode': TICK_SIZE,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {'info': response}
         balances = self.safe_value_2(response, 'balance', 'balances')
         if isinstance(balances, list):
-            for i in range(0, len(balances)):
-                currencies = balances[i]
-                currencyIds = list(currencies.keys())
-                for j in range(0, len(currencyIds)):
-                    currencyId = currencyIds[j]
-                    balance = currencies[currencyId]
+            rows = self.safe_list_2(response, 'balance', 'balances', [])
+            numRows = len(rows)
+            for i in range(0, numRows):
+                currencies = self.safe_dict(rows, i, {})
+                currencyIdsList = list(currencies.keys())
+                for j in range(0, len(currencyIdsList)):
+                    currencyId = currencyIdsList[j]
+                    balance = self.safe_dict(currencies, currencyId)
                     code = self.safe_currency_code(currencyId)
                     account = self.account()
                     account['total'] = self.safe_string(balance, 'balance')
                     if code is not None:
                         result[code] = account
         else:
-            currencyIds = list(balances.keys())
-            for i in range(0, len(currencyIds)):
-                currencyId = currencyIds[i]
+            balancesDict = self.safe_dict_2(response, 'balance', 'balances', {})
+            currencyIdsMap = list(balancesDict.keys())
+            for i in range(0, len(currencyIdsMap)):
+                currencyId = currencyIdsMap[i]
                 code = self.safe_currency_code(currencyId)
                 account = self.account()
                 account['total'] = self.safe_string(balances, currencyId)
@@ -328,7 +331,7 @@ class coinspot(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        method = self.safe_string(self.options, 'fetchBalance', 'private_post_my_balances')
+        method = self.safe_string(self.options, 'fetchBalance', 'privatePostMyBalances')
         response = None
         if (method == 'private_post_ro_my_balances') or (method == 'privatePostRoMyBalances'):
             response = await self.privatePostRoMyBalances(params)
@@ -475,10 +478,9 @@ class coinspot(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             id = ids[i]
             market = self.safe_market(id)
-            if market['spot'] is True:
-                symbol = market['symbol']
-                ticker = prices[id]
-                result[symbol] = self.parse_ticker(ticker, market)
+            if self.safe_bool(market, 'spot', False):
+                symbol = self.safe_string(market, 'symbol', '')
+                result[symbol] = self.parse_ticker(self.safe_dict(prices, id, {}), market)
         return self.filter_by_array_tickers(result, 'symbol', symbols)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -651,8 +653,7 @@ class coinspot(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        if side is None:
-            raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
+        self.check_required_argument('createOrder', side, 'side')
         sideUpper = side.upper()
         if type == 'market':
             raise ExchangeError(self.id + ' createOrder() allows limit orders only')
@@ -691,15 +692,15 @@ class coinspot(Exchange, ImplicitAPI):
         side = self.safe_string(params, 'side')
         if side != 'buy' and side != 'sell':
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a side parameter, "buy" or "sell"')
-        params = self.omit(params, 'side')
+        paramsOmitted = self.omit(params, 'side')
         request = {
             'id': id,
         }
         response: dict
         if side == 'buy':
-            response = await self.privatePostMyBuyCancel(self.extend(request, params))
+            response = await self.privatePostMyBuyCancel(self.extend(request, paramsOmitted))
         else:
-            response = await self.privatePostMySellCancel(self.extend(request, params))
+            response = await self.privatePostMySellCancel(self.extend(request, paramsOmitted))
         #
         # status - ok, error
         #
@@ -707,7 +708,7 @@ class coinspot(Exchange, ImplicitAPI):
             'info': response,
         })
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         status = self.safe_string(response, 'status')
@@ -716,20 +717,34 @@ class coinspot(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        isVersionedApi = isinstance(api, list)
-        version = api[0] if isVersionedApi else None
-        accessType = api[1] if isVersionedApi else api
+    def nonce(self) -> int:
+        # the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return self.milliseconds()
+
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        requestHeaders = None
+        requestBody = None
+        apiLength = len(api)
+        isVersionedApi = apiLength > 1
+        accessType = api[0]
+        if isVersionedApi:
+            accessType = api[1]
         endpoint = '/' + self.implode_params(path, params)
-        fullPath = '/' + version + endpoint if (version is not None) else endpoint
-        url = self.urls['api'][accessType] + fullPath
+        fullPath = endpoint
+        if isVersionedApi:
+            fullPath = '/' + api[0] + endpoint
+        apiUrl = self.safe_string(self.urls['api'], accessType)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + fullPath
         if accessType == 'private':
             self.check_required_credentials()
-            nonce = self.nonce()
-            body = self.json(self.extend({'nonce': nonce}, params))
-            headers = {
+            # coinspot requires an increasing nonce
+            nonce = self.incrementing_nonce()
+            requestBody = self.json(self.extend({'nonce': nonce}, params))
+            requestHeaders = {
                 'Content-Type': 'application/json',
                 'key': self.apiKey,
-                'sign': self.hmac(self.encode(body), self.encode(self.secret), hashlib.sha512),
+                'sign': self.hmac(self.encode(requestBody), self.encode(self.secret), hashlib.sha512),
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}

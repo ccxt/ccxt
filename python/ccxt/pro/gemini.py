@@ -16,7 +16,7 @@ from ccxt.base.precise import Precise
 
 class gemini(ccxt.async_support.gemini):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(gemini, self).describe(), {
             'has': {
                 'ws': True,
@@ -57,8 +57,8 @@ class gemini(ccxt.async_support.gemini):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'trades:' + market['symbol']
-        marketId = market['id']
+        messageHash = 'trades:' + self.safe_string(market, 'symbol', '')
+        marketId = self.safe_string(market, 'id')
         if marketId is None:
             raise ArgumentsRequired(self.id + ' watchTrades() marketId is required')
         request = {
@@ -72,12 +72,16 @@ class gemini(ccxt.async_support.gemini):
                 },
             ],
         }
-        subscribeHash = 'l2:' + market['symbol']
-        url = self.urls['api']['ws'] + '/v2/marketdata'
+        subscribeHash = 'l2:' + self.safe_string(market, 'symbol', '')
+        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' watchTrades() has no websocket url')
+        url = wsUrl + '/v2/marketdata'
         trades = await self.watch(url, messageHash, request, subscribeHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(market['symbol'], limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(market['symbol'], limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -92,11 +96,12 @@ class gemini(ccxt.async_support.gemini):
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
         trades = await self.helper_for_watch_multiple_construct('trades', symbols, params)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_list(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -165,7 +170,7 @@ class gemini(ccxt.async_support.gemini):
         #     }
         #
         trade = self.parse_ws_trade(message)
-        symbol = trade['symbol']
+        symbol = self.safe_string(trade, 'symbol')
         tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
         stored = self.safe_value(self.trades, symbol)
         if stored is None:
@@ -173,7 +178,7 @@ class gemini(ccxt.async_support.gemini):
             if symbol is not None:
                 self.trades[symbol] = stored
         stored.append(trade)
-        messageHash = 'trades:' + symbol
+        messageHash = 'trades:' + self.safe_string(trade, 'symbol', '')
         client.resolve(stored, messageHash)
 
     def handle_trades(self, client: Client, message: dict):
@@ -218,41 +223,41 @@ class gemini(ccxt.async_support.gemini):
         market = self.safe_market(marketId)
         trades = self.safe_list(message, 'trades')
         if trades is not None:
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = self.safe_value(self.trades, symbol)
             if stored is None:
                 stored = ArrayCache(tradesLimit)
                 self.trades[symbol] = stored
             for i in range(0, len(trades)):
-                trade = self.parse_ws_trade(trades[i], market)
+                trade = self.parse_ws_trade(self.safe_value(trades, i), market)
                 stored.append(trade)
             messageHash = 'trades:' + symbol
             client.resolve(stored, messageHash)
 
     def handle_trades_for_multidata(self, client: Client, trades: list[object], timestamp: Int):
-        if trades is not None:
-            tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            storesForSymbols = {}
-            for i in range(0, len(trades)):
-                marketId = trades[i]['symbol']
-                market = self.safe_market(marketId.lower())
-                symbol = market['symbol']
-                trade = self.parse_ws_trade(trades[i], market)
-                trade['timestamp'] = timestamp
-                trade['datetime'] = self.iso8601(timestamp)
-                stored = self.safe_value(self.trades, symbol)
-                if stored is None:
-                    stored = ArrayCache(tradesLimit)
-                    self.trades[symbol] = stored
-                stored.append(trade)
-                storesForSymbols[symbol] = stored
-            symbols = list(storesForSymbols.keys())
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
-                stored = storesForSymbols[symbol]
-                messageHash = 'trades:' + symbol
-                client.resolve(stored, messageHash)
+        tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
+        storesForSymbols = {}
+        for i in range(0, len(trades)):
+            rawTrade = self.safe_dict(trades, i, {})
+            marketId = self.safe_string(rawTrade, 'symbol', '').lower()
+            market = self.safe_market(marketId)
+            symbol = self.safe_string(market, 'symbol', '')
+            trade = self.parse_ws_trade(rawTrade, market)
+            trade['timestamp'] = timestamp
+            trade['datetime'] = self.iso8601(timestamp)
+            stored = self.safe_value(self.trades, symbol)
+            if stored is None:
+                stored = ArrayCache(tradesLimit)
+                self.trades[symbol] = stored
+            stored.append(trade)
+            storesForSymbols[symbol] = stored
+        symbols = list(storesForSymbols.keys())
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
+            symbolStore = storesForSymbols[symbol]
+            messageHash = 'trades:' + symbol
+            client.resolve(symbolStore, messageHash)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -282,12 +287,16 @@ class gemini(ccxt.async_support.gemini):
                 },
             ],
         }
-        messageHash = 'ohlcv:' + market['symbol'] + ':' + timeframeId
-        url = self.urls['api']['ws'] + '/v2/marketdata'
+        messageHash = 'ohlcv:' + self.safe_string(market, 'symbol', '') + ':' + timeframeId
+        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' watchOHLCV() has no websocket url')
+        url = wsUrl + '/v2/marketdata'
         ohlcv = await self.watch(url, messageHash, request, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbol, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     def handle_ohlcv(self, client: Client, message: dict) -> dict:
         #
@@ -316,16 +325,15 @@ class gemini(ccxt.async_support.gemini):
         #     }
         #
         type = self.safe_string(message, 'type', '')
-        timeframeId = type[8:]
-        timeframeEndIndex = timeframeId.find('_')
-        timeframeId = timeframeId[0:timeframeEndIndex]
+        timeframeIdFull = type[8:]
+        timeframeEndIndex = timeframeIdFull.find('_')
+        timeframeId = timeframeIdFull[0:timeframeEndIndex]
         marketId = self.safe_string(message, 'symbol', '').lower()
         market = self.safe_market(marketId)
         symbol = self.safe_symbol(marketId, market)
         changes = self.safe_list(message, 'changes', [])
         timeframe = self.find_timeframe(timeframeId)
-        ohlcvsBySymbol = self.safe_dict(self.ohlcvs, symbol)
-        if ohlcvsBySymbol is None:
+        if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
         stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
         if stored is None:
@@ -336,9 +344,7 @@ class gemini(ccxt.async_support.gemini):
         changesLength = len(changes)
         # reverse order of array to store candles in ascending order
         for i in range(0, changesLength):
-            index = changesLength - i - 1
-            parsed = self.parse_ohlcv(changes[index], market)
-            stored.append(parsed)
+            stored.append(self.parse_ohlcv(self.safe_value(changes, changesLength - i - 1), market))
         messageHash = 'ohlcv:' + symbol + ':' + timeframeId
         client.resolve(stored, messageHash)
         return message
@@ -357,8 +363,8 @@ class gemini(ccxt.async_support.gemini):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = 'orderbook:' + market['symbol']
-        marketId = market['id']
+        messageHash = 'orderbook:' + self.safe_string(market, 'symbol', '')
+        marketId = self.safe_string(market, 'id')
         if marketId is None:
             raise ArgumentsRequired(self.id + ' watchOrderBook() marketId is required')
         request = {
@@ -372,8 +378,11 @@ class gemini(ccxt.async_support.gemini):
                 },
             ],
         }
-        subscribeHash = 'l2:' + market['symbol']
-        url = self.urls['api']['ws'] + '/v2/marketdata'
+        subscribeHash = 'l2:' + self.safe_string(market, 'symbol', '')
+        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' watchOrderBook() has no websocket url')
+        url = wsUrl + '/v2/marketdata'
         orderbook = await self.watch(url, messageHash, request, subscribeHash)
         return orderbook.limit()
 
@@ -382,25 +391,36 @@ class gemini(ccxt.async_support.gemini):
         changes = self.safe_list(message, 'changes', [])
         marketId = self.safe_string_lower(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook:' + symbol
-        # let orderbook = this.safeValue (this.orderbooks, symbol);
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
-        elif isInitial:
-            # handle https://github.com/ccxt/ccxt/issues/29210
-            if symbol in self.orderbooks:
-                del self.orderbooks[symbol]
-            self.orderbooks[symbol] = self.order_book()
         orderbook = self.orderbooks[symbol]
+        if isInitial:
+            # the initial message carries the full book (https://github.com/ccxt/ccxt/issues/29210)
+            bidsSnapshot = []
+            asksSnapshot = []
+            for i in range(0, len(changes)):
+                delta = changes[i]
+                bidAsk = [self.safe_number(delta, 1), self.safe_number(delta, 2)]
+                if self.safe_string(delta, 0) == 'buy':
+                    bidsSnapshot.append(bidAsk)
+                else:
+                    asksSnapshot.append(bidAsk)
+            snapshot = self.parse_order_book({'bids': bidsSnapshot, 'asks': asksSnapshot}, symbol)
+            orderbook.reset(snapshot)
+            client.resolve(orderbook, messageHash)
+            return
         for i in range(0, len(changes)):
             delta = changes[i]
             price = self.safe_number(delta, 1)
             size = self.safe_number(delta, 2)
-            side = 'bids' if (delta[0] == 'buy') else 'asks'
-            bookside = orderbook[side]
-            bookside.store(price, size)
-            orderbook[side] = bookside
+            if self.safe_string(delta, 0) == 'buy':
+                bids = orderbook['bids']
+                bids.store(price, size)
+            else:
+                asks = orderbook['asks']
+                asks.store(price, size)
         orderbook['symbol'] = symbol
         self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
@@ -419,7 +439,7 @@ class gemini(ccxt.async_support.gemini):
         orderbook = await self.helper_for_watch_multiple_construct('orderbook', symbols, params)
         return orderbook.limit()
 
-    def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         watches best bid & ask for symbols
 
@@ -429,7 +449,7 @@ class gemini(ccxt.async_support.gemini):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.helper_for_watch_multiple_construct('bidsasks', symbols, params)
+        return await self.helper_for_watch_multiple_construct('bidsasks', symbols, params)
 
     def handle_bids_asks_for_multidata(self, client: Client, rawBidAskChanges: list[object], timestamp: Int, nonce: Int):
         #
@@ -459,17 +479,22 @@ class gemini(ccxt.async_support.gemini):
         #     type: 'update'
         # }
         #
-        marketId = rawBidAskChanges[0]['symbol']
-        market = self.safe_market(marketId.lower())
-        symbol = market['symbol']
-        if not (symbol in self.bidsasks):
-            self.bidsasks[symbol] = self.parse_ticker({})
-            self.bidsasks[symbol]['symbol'] = symbol
-        currentBidAsk = self.bidsasks[symbol]
+        firstBidAsk = rawBidAskChanges[0]
+        marketId = self.safe_string(firstBidAsk, 'symbol', '').lower()
+        market = self.safe_market(marketId)
+        symbol = self.safe_string(market, 'symbol', '')
+        # read-modify-write: the cached entry is copied out, updated, and stored back whole
+        currentBidAsk = {}
+        if symbol in self.bidsasks:
+            cachedBidAsk = self.bidsasks[symbol]
+            currentBidAsk = self.extend({}, cachedBidAsk)
+        else:
+            currentBidAsk = self.extend(self.parse_ticker({}))
+            currentBidAsk['symbol'] = symbol
         messageHash = 'bidsasks:' + symbol
         # last update always overwrites the previous state and is the latest state
         for i in range(0, len(rawBidAskChanges)):
-            entry = rawBidAskChanges[i]
+            entry = self.safe_dict(rawBidAskChanges, i)
             rawSide = self.safe_string(entry, 'side')
             price = self.safe_number(entry, 'price')
             sizeString = self.safe_string(entry, 'remaining')
@@ -495,20 +520,24 @@ class gemini(ccxt.async_support.gemini):
             await self.load_markets()
         if symbols is None:
             raise NotSupported(self.id + ' watchMultiple requires at least one symbol')
-        symbols = self.market_symbols(symbols, None, False, True, True)
-        firstMarket = self.market(symbols[0])
-        if (firstMarket['spot'] is not True) and (firstMarket['linear'] is not True):
+        symbolsNormalized = self.market_symbols(symbols, None, False, True, True)
+        firstMarket = self.market(symbolsNormalized[0])
+        if (not self.safe_bool(firstMarket, 'spot', False)) and (not self.safe_bool(firstMarket, 'linear', False)):
             raise NotSupported(self.id + ' watchMultiple supports only spot or linear-swap symbols')
         messageHashes = []
         marketIds = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = self.safe_string(symbolsNormalized, i, '')
             messageHash = itemHashName + ':' + symbol
             messageHashes.append(messageHash)
             market = self.market(symbol)
-            marketIds.append(market['id'])
+            marketId = self.safe_string(market, 'id', '')
+            marketIds.append(marketId)
         queryStr = ','.join(marketIds)
-        url = self.urls['api']['ws'] + '/v1/multimarketdata?symbols=' + queryStr + '&heartbeat=true&'
+        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' helperForWatchMultipleConstruct() has no websocket url')
+        url = wsUrl + '/v1/multimarketdata?symbols=' + queryStr + '&heartbeat=true&'
         if itemHashName == 'orderbook':
             url += 'trades=false&bids=true&offers=true'
         elif itemHashName == 'bidsasks':
@@ -533,9 +562,10 @@ class gemini(ccxt.async_support.gemini):
         #   },
         #   ...
         #
-        marketId = rawOrderBookChanges[0]['symbol']
-        market = self.safe_market(marketId.lower())
-        symbol = market['symbol']
+        firstChange = rawOrderBookChanges[0]
+        marketId = self.safe_string(firstChange, 'symbol', '').lower()
+        market = self.safe_market(marketId)
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'orderbook:' + symbol
         if not (symbol in self.orderbooks):
             ob = self.order_book()
@@ -544,7 +574,7 @@ class gemini(ccxt.async_support.gemini):
         bids = orderbook['bids']
         asks = orderbook['asks']
         for i in range(0, len(rawOrderBookChanges)):
-            entry = rawOrderBookChanges[i]
+            entry = self.safe_dict(rawOrderBookChanges, i)
             price = self.safe_number(entry, 'price')
             size = self.safe_number(entry, 'remaining')
             rawSide = self.safe_string(entry, 'side')
@@ -552,8 +582,6 @@ class gemini(ccxt.async_support.gemini):
                 bids.store(price, size)
             else:
                 asks.store(price, size)
-        orderbook['bids'] = bids
-        orderbook['asks'] = asks
         orderbook['symbol'] = symbol
         orderbook['nonce'] = nonce
         orderbook['timestamp'] = timestamp
@@ -614,21 +642,26 @@ class gemini(ccxt.async_support.gemini):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        url = self.urls['api']['ws'] + '/v1/order/events?eventTypeFilter=initial&eventTypeFilter=accepted&eventTypeFilter=rejected&eventTypeFilter=fill&eventTypeFilter=cancelled&eventTypeFilter=booked'
+        wsUrl = self.safe_string(self.urls['api'], 'ws')
+        if wsUrl is None:
+            raise ExchangeError(self.id + ' watchOrders() has no websocket url')
+        url = wsUrl + '/v1/order/events?eventTypeFilter=initial&eventTypeFilter=accepted&eventTypeFilter=rejected&eventTypeFilter=fill&eventTypeFilter=cancelled&eventTypeFilter=booked'
         if self.markets is None:
             await self.load_markets()
         authParams = {
             'url': url,
         }
         await self.authenticate(authParams)
+        market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
         messageHash = 'orders'
         orders = await self.watch(url, messageHash, None, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     def handle_heartbeat(self, client: Client, message: dict) -> dict:
         #
@@ -686,7 +719,7 @@ class gemini(ccxt.async_support.gemini):
             self.orders = ArrayCacheBySymbolById(limit)
         orders = self.orders
         for i in range(0, len(message)):
-            order = self.parse_ws_order(message[i])
+            order = self.parse_ws_order(self.safe_dict(message, i, {}))
             orders.append(order)
         client.resolve(self.orders, messageHash)
 
@@ -778,7 +811,10 @@ class gemini(ccxt.async_support.gemini):
         #
         raise ExchangeError(self.json(message))
 
-    def handle_message(self, client: Client, message: object):
+    def handle_list_message(self, client: Client, message: list):
+        self.handle_order(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         #
         #  public
         #     {
@@ -814,10 +850,6 @@ class gemini(ccxt.async_support.gemini):
         #         }
         #     ]
         #
-        isArray = isinstance(message, list)
-        if isArray:
-            self.handle_order(client, message)
-            return
         reason = self.safe_string(message, 'reason')
         if reason == 'error':
             self.handle_error(client, message)
@@ -846,9 +878,10 @@ class gemini(ccxt.async_support.gemini):
             collectedEventsOfTrades = []
             eventsLength = len(events)
             for i in range(0, len(events)):
-                event = events[i]
+                event = self.safe_dict(events, i, {})
                 eventType = self.safe_string(event, 'type')
-                isOrderBook = (eventType == 'change') and ('side' in event) and self.in_array(event['side'], ['ask', 'bid'])
+                side = self.safe_string(event, 'side')
+                isOrderBook = (eventType == 'change') and (side is not None) and self.in_array(side, ['ask', 'bid'])
                 eventReason = self.safe_string(event, 'reason')
                 isBidAsk = (eventReason == 'top-of-book') or (isOrderBook and (eventReason == 'initial') and eventsLength == 2)
                 if isBidAsk:
@@ -856,7 +889,7 @@ class gemini(ccxt.async_support.gemini):
                 elif isOrderBook:
                     orderBookItems.append(event)
                 elif eventType == 'trade':
-                    collectedEventsOfTrades.append(events[i])
+                    collectedEventsOfTrades.append(event)
             lengthBa = len(bidaskItems)
             if lengthBa > 0:
                 self.handle_bids_asks_for_multidata(client, bidaskItems, ts, eventId)
@@ -874,14 +907,15 @@ class gemini(ccxt.async_support.gemini):
         if (self.clients is not None) and (url in self.clients):
             return
         self.check_required_credentials()
-        startIndex = len(self.urls['api']['ws'])
+        wsBaseUrl = self.safe_string(self.urls['api'], 'ws', '')
+        startIndex = len(wsBaseUrl) - 0
         urlParamsIndex = url.find('?')
-        urlLength = len(url)
+        urlLength = len(url) - 0
         endIndex = urlParamsIndex if (urlParamsIndex >= 0) else urlLength
         request = url[startIndex:endIndex]
         payload = {
             'request': request,
-            'nonce': self.nonce(),
+            'nonce': self.incrementing_nonce(),  # must be greater than the previously used nonce, shared with the REST counter
         }
         b64 = self.string_to_base64(self.json(payload))
         signature = self.hmac(self.encode(b64), self.encode(self.secret), hashlib.sha384, 'hex')
@@ -894,12 +928,12 @@ class gemini(ccxt.async_support.gemini):
         }
         # this.options = this.extend (defaultOptions, this.options);
         self.extend_exchange_options(defaultOptions)
-        originalHeaders = self.options['ws']['options']['headers']
+        wsOptions = self.safe_dict(self.options, 'ws', {})
         headers = {
             'X-GEMINI-APIKEY': self.apiKey,
             'X-GEMINI-PAYLOAD': b64,
             'X-GEMINI-SIGNATURE': signature,
         }
-        self.options['ws']['options']['headers'] = headers
+        self.options['ws'] = self.extend(wsOptions, {'options': self.extend(self.safe_dict(wsOptions, 'options'), {'headers': headers})})
         self.client(url)
-        self.options['ws']['options']['headers'] = originalHeaders
+        self.options['ws'] = wsOptions

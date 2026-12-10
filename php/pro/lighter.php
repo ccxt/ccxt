@@ -13,9 +13,10 @@ use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
+use ccxt\pro\ArrayCacheBySymbolById;
 
 class lighter extends \ccxt\async\lighter {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -66,7 +67,7 @@ class lighter extends \ccxt\async\lighter {
         ));
     }
 
-    public function get_message_hash(string $unifiedChannel, ?string $symbol = null, ?string $extra = null) {
+    public function get_message_hash(string $unifiedChannel, ?string $symbol = null, ?string $extra = null): string {
         $hash = $unifiedChannel;
         if ($symbol !== null) {
             $hash .= '::' . $symbol;
@@ -95,7 +96,7 @@ class lighter extends \ccxt\async\lighter {
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
     }
 
-    public function subscribe_public_multiple(array $messageHashes, $params = array()) {
+    public function subscribe_public_multiple(array $messageHashes, $params = array()): PromiseInterface {
         return Async\async(self::do_subscribe_public_multiple(...))($messageHashes, $params);
     }
 
@@ -133,8 +134,8 @@ class lighter extends \ccxt\async\lighter {
 
     private function do_subscribe_private(string $messageHash, $params = array()) {
         Async\await($this->preLoadLighterLibrary());
-        $params['auth'] = $this->createAuth($params);
-        return Async\await($this->subscribe_public($messageHash, $params));
+        $request = $this->extend($params, array( 'auth' => $this->createAuth($params) ));
+        return Async\await($this->subscribe_public($messageHash, $request));
     }
 
     public function handle_delta(mixed $bookside, mixed $delta) {
@@ -143,7 +144,7 @@ class lighter extends \ccxt\async\lighter {
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -189,9 +190,9 @@ class lighter extends \ccxt\async\lighter {
         $data = $this->safe_dict($message, 'order_book', array());
         $channel = $this->safe_string($message, 'channel', '');
         $parts = explode(':', $channel);
-        $marketId = $parts[1];
+        $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $timestamp = $this->safe_integer($message, 'timestamp');
         if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
             $this->orderbooks[$symbol] = $this->order_book();
@@ -228,11 +229,11 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $request = array(
-            'channel' => 'order_book/' . $market['id'],
+            'channel' => 'order_book/' . $this->safe_string($market, 'id', ''),
         );
-        $messageHash = $this->get_message_hash('orderbook', $symbol);
+        $messageHash = $this->get_message_hash('orderbook', $symbolValue);
         $orderbook = Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
         return $orderbook->limit();
     }
@@ -255,11 +256,11 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $request = array(
-            'channel' => 'order_book/' . $market['id'],
+            'channel' => 'order_book/' . $this->safe_string($market, 'id', ''),
         );
-        $subMessageHash = $this->get_message_hash('orderbook', $symbol);
+        $subMessageHash = $this->get_message_hash('orderbook', $symbolValue);
         $messageHash = 'unsubscribe:' . $subMessageHash;
         return Async\await($this->unsubscribe($messageHash, $this->extend($request, $params)));
     }
@@ -324,7 +325,7 @@ class lighter extends \ccxt\async\lighter {
                 $marketId = $marketIds[$i];
                 $market = $this->safe_market($marketId);
                 $symbol = $market['symbol'];
-                $ticker = $this->parse_ticker($data[$marketId], $market);
+                $ticker = $this->parse_ticker($this->safe_dict($data, $marketId, array()), $market);
                 $this->tickers[$symbol] = $ticker;
                 $client->resolve($ticker, $this->get_message_hash('ticker', $symbol));
                 $client->resolve($ticker, $this->get_message_hash('ticker'));
@@ -357,14 +358,14 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        if ($market['swap'] !== true) {
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new NotSupported($this->id . ' watchTicker() is only supported for swap markets');
         }
         $request = array(
-            'channel' => 'market_stats/' . $market['id'],
+            'channel' => 'market_stats/' . $this->safe_string($market, 'id', ''),
         );
-        $messageHash = $this->get_message_hash('ticker', $symbol);
+        $messageHash = $this->get_message_hash('ticker', $symbolValue);
         return Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
     }
 
@@ -386,14 +387,14 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        if ($market['swap'] !== true) {
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new NotSupported($this->id . ' unWatchTicker() is only supported for swap markets');
         }
         $request = array(
-            'channel' => 'market_stats/' . $market['id'],
+            'channel' => 'market_stats/' . $this->safe_string($market, 'id', ''),
         );
-        $subMessageHash = $this->get_message_hash('ticker', $symbol);
+        $subMessageHash = $this->get_message_hash('ticker', $symbolValue);
         $messageHash = 'unsubscribe:' . $subMessageHash;
         return Async\await($this->unsubscribe($messageHash, $this->extend($request, $params)));
     }
@@ -415,9 +416,9 @@ class lighter extends \ccxt\async\lighter {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
-        $firstMarket = $this->get_market_from_symbols($symbols);
-        if (($firstMarket !== null) && ($firstMarket['swap'] !== true)) {
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        if (($firstMarket !== null) && (!$this->safe_bool($firstMarket, 'swap', false))) {
             throw new NotSupported($this->id . ' watchTickers() is only supported for swap markets');
         }
         $request = array(
@@ -425,24 +426,27 @@ class lighter extends \ccxt\async\lighter {
         );
         $messageHashes = array();
         $symbolsLength = 0;
-        if ($symbols !== null) {
-            $symbolsLength = count($symbols);
+        if ($symbolsNormalized !== null) {
+            $symbolsLength = count($symbolsNormalized);
         }
-        if (($symbols === null) || ($symbolsLength === 0)) {
+        if (($symbolsNormalized === null) || ($symbolsLength === 0)) {
             $messageHashes[] = $this->get_message_hash('ticker');
         } else {
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = $this->get_message_hash('ticker', $symbol);
             }
         }
         $newTicker = Async\await($this->subscribe_public_multiple($messageHashes, $this->extend($request, $params)));
         if ($this->newUpdates) {
             $result = array();
-            $result[$newTicker['symbol']] = $newTicker;
+            $newTickerSymbol = $this->safe_string($newTicker, 'symbol');
+            if ($newTickerSymbol !== null) {
+                $result[$newTickerSymbol] = $newTicker;
+            }
             return $result;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -462,9 +466,9 @@ class lighter extends \ccxt\async\lighter {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
-        $firstMarket = $this->get_market_from_symbols($symbols);
-        if (($firstMarket !== null) && ($firstMarket['swap'] !== true)) {
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $firstMarket = $this->get_market_from_symbols($symbolsNormalized);
+        if (($firstMarket !== null) && (!$this->safe_bool($firstMarket, 'swap', false))) {
             throw new NotSupported($this->id . ' unWatchTickers() is only supported for swap markets');
         }
         $request = array(
@@ -476,6 +480,10 @@ class lighter extends \ccxt\async\lighter {
     }
 
     public function watch_mark_price(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_mark_price(...))($symbol, $params);
+    }
+
+    private function do_watch_mark_price(string $symbol, $params = array()) {
         /**
          *
          * @see https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -485,10 +493,14 @@ class lighter extends \ccxt\async\lighter {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->watch_ticker($symbol, $params);
+        return Async\await($this->watch_ticker($symbol, $params));
     }
 
     public function watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_mark_prices(...))($symbols, $params);
+    }
+
+    private function do_watch_mark_prices(?array $symbols = null, $params = array()) {
         /**
          *
          * @see https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -498,10 +510,14 @@ class lighter extends \ccxt\async\lighter {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->watch_tickers($symbols, $params);
+        return Async\await($this->watch_tickers($symbols, $params));
     }
 
     public function un_watch_mark_price(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_mark_price(...))($symbol, $params);
+    }
+
+    private function do_un_watch_mark_price(string $symbol, $params = array()) {
         /**
          *
          * @see https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -511,10 +527,14 @@ class lighter extends \ccxt\async\lighter {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->un_watch_ticker($symbol, $params);
+        return Async\await($this->un_watch_ticker($symbol, $params));
     }
 
     public function un_watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_mark_prices(...))($symbols, $params);
+    }
+
+    private function do_un_watch_mark_prices(?array $symbols = null, $params = array()) {
         /**
          *
          * @see https://apidocs.lighter.xyz/docs/websocket-reference#market-stats
@@ -524,7 +544,7 @@ class lighter extends \ccxt\async\lighter {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->un_watch_tickers($symbols, $params);
+        return Async\await($this->un_watch_tickers($symbols, $params));
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -560,8 +580,11 @@ class lighter extends \ccxt\async\lighter {
         $tradeId = $this->safe_string($trade, 'trade_id');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'size');
-        $isMakerAsk = $this->safe_bool($trade, 'is_maker_ask');
-        $side = ($isMakerAsk === true) ? 'buy' : 'sell';
+        $isMakerAsk = $this->safe_bool($trade, 'is_maker_ask', false);
+        $side = 'sell';
+        if ($isMakerAsk) {
+            $side = 'buy';
+        }
         return $this->safe_trade(array(
             'info' => $trade,
             'id' => $tradeId,
@@ -624,18 +647,20 @@ class lighter extends \ccxt\async\lighter {
         $data = $this->safe_list($message, 'trades', array());
         $channel = $this->safe_string($message, 'channel', '');
         $parts = explode(':', $channel);
-        $marketId = $parts[1];
+        $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
-            $stored = new ArrayCache($limit);
+            // keyed by trade id so a trade resent by the exchange (e.g. in the
+            // subscribed/trade snapshot after a resubscribe) is not stored twice
+            $stored = new ArrayCacheBySymbolById($limit);
             $this->trades[$symbol] = $stored;
         }
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
-            $iReversed = $dataLength - 1 - $i;
+            $iReversed = $this->parse_to_int($dataLength - 1 - $i);
             $trade = $this->parse_ws_trade($data[$iReversed], $market);
             $stored->append($trade);
         }
@@ -663,12 +688,17 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $request = array(
-            'channel' => 'trade/' . $market['id'],
+            'channel' => 'trade/' . $this->safe_string($market, 'id', ''),
         );
-        $messageHash = $this->get_message_hash('trade', $market['symbol']);
+        $messageHash = $this->get_message_hash('trade', $symbolValue);
         $trades = Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
-        return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $trades->getLimit($symbolValue, $limit);
+        }
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
@@ -690,9 +720,9 @@ class lighter extends \ccxt\async\lighter {
         }
         $market = $this->market($symbol);
         $request = array(
-            'channel' => 'trade/' . $market['id'],
+            'channel' => 'trade/' . $this->safe_string($market, 'id', ''),
         );
-        $subMessageHash = $this->get_message_hash('trade', $market['symbol']);
+        $subMessageHash = $this->get_message_hash('trade', $this->safe_string($market, 'symbol'));
         $messageHash = 'unsubscribe:' . $subMessageHash;
         return Async\await($this->unsubscribe($messageHash, $this->extend($request, $params)));
     }
@@ -731,7 +761,7 @@ class lighter extends \ccxt\async\lighter {
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'size');
         $costString = $this->safe_string($trade, 'usd_amount');
-        $isMakerAsk = $this->safe_bool($trade, 'is_maker_ask');
+        $isMakerAsk = $this->safe_bool($trade, 'is_maker_ask', false);
         $accountIndex = $this->safe_integer($trade, 'accountIndex');
         $bidAccountId = $this->safe_integer($trade, 'bid_account_id');
         $askAccountId = $this->safe_integer($trade, 'ask_account_id');
@@ -743,20 +773,25 @@ class lighter extends \ccxt\async\lighter {
                 // Own trades should use the account's order side
                 $side = 'buy';
                 $order = $this->safe_string($trade, 'bid_id');
-                $takerOrMaker = ($isMakerAsk === true) ? 'taker' : 'maker';
+                $takerOrMaker = $isMakerAsk ? 'taker' : 'maker';
             } elseif ($askAccountId === $accountIndex) {
                 $side = 'sell';
                 $order = $this->safe_string($trade, 'ask_id');
-                $takerOrMaker = ($isMakerAsk === true) ? 'maker' : 'taker';
+                $takerOrMaker = $isMakerAsk ? 'maker' : 'taker';
             }
         }
         // public trades use Lighter's taker-side convention
         if ($side === null) {
-            $side = ($isMakerAsk === true) ? 'buy' : 'sell';
+            $side = $isMakerAsk ? 'buy' : 'sell';
         }
         $fee = null;
         if ($takerOrMaker !== null) {
-            $feeRateRaw = ($takerOrMaker === 'maker') ? $this->safe_string($trade, 'maker_fee') : $this->safe_string($trade, 'taker_fee');
+            $feeRateRaw = null;
+            if ($takerOrMaker === 'maker') {
+                $feeRateRaw = $this->safe_string($trade, 'maker_fee');
+            } else {
+                $feeRateRaw = $this->safe_string($trade, 'taker_fee');
+            }
             $feeRate = ($feeRateRaw !== null) ? Precise::string_div($feeRateRaw, '1000000') : '0';
             $feeAmount = Precise::string_mul($costString, $feeRate);
             $fee = array(
@@ -782,7 +817,7 @@ class lighter extends \ccxt\async\lighter {
         ), $market);
     }
 
-    public function handle_my_trades(Client $client, mixed $message): bool {
+    public function handle_my_trades(Client $client, array $message): bool {
         //
         //     {
         //         "channel": "account_all_trades:723310",
@@ -819,7 +854,7 @@ class lighter extends \ccxt\async\lighter {
         //
         $channel = $this->safe_string($message, 'channel', '');
         $parts = explode(':', $channel);
-        $accountIndex = $parts[1];
+        $accountIndex = $this->safe_string($parts, 1);
         $data = $this->safe_dict($message, 'trades', array());
         $marketIds = is_array($data) ? array_keys($data) : array();
         $idsLength = count($marketIds);
@@ -839,11 +874,11 @@ class lighter extends \ccxt\async\lighter {
             $tradesLength = count($trades);
             for ($j = 0; $j < $tradesLength; $j++) {
                 $jReversed = $tradesLength - 1 - $j;
-                $tradeRaw = $trades[$jReversed];
+                $tradeRaw = $this->safe_dict($trades, $jReversed, array());
                 $tradeRaw['accountIndex'] = $accountIndex;
                 $trade = $this->parse_ws_order_trade($tradeRaw, $market);
                 $stored->append($trade);
-                $symbol = $trade['symbol'];
+                $symbol = $this->safe_string($trade, 'symbol');
                 if ($symbol !== null) {
                     $symbolSpecificMessageHash = $this->get_message_hash('myTrades', $symbol);
                     $client->resolve($stored, $symbolSpecificMessageHash);
@@ -873,22 +908,23 @@ class lighter extends \ccxt\async\lighter {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accountIndex = null;
-        list($accountIndex, $params) = Async\await($this->handleAccountIndex($params, 'watchMyTrades', 'accountIndex', 'account_index'));
+        list($accountIndex, $paramsAccountIndex) = Async\await($this->handleAccountIndex($params, 'watchMyTrades', 'accountIndex', 'account_index'));
         $messageHash = $this->get_message_hash('myTrades');
+        $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $messageHash = $this->get_message_hash('myTrades', $symbol);
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $messageHash = $this->get_message_hash('myTrades', $symbolResolved);
         }
         $request = array(
             'channel' => 'account_all_trades/' . $this->number_to_string($accountIndex),
         );
-        $trades = Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
+        $trades = Async\await($this->subscribe_public($messageHash, $this->extend($request, $paramsAccountIndex)));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function un_watch_my_trades(?string $symbol = null, $params = array()): PromiseInterface {
@@ -907,16 +943,15 @@ class lighter extends \ccxt\async\lighter {
          * @return {any} status of the unwatch $request
          */
         if ($symbol !== null) {
-            throw new NotSupported($this->id . ' unWatchMyTrades() does not support a $symbol argument, the account trades channel covers every market, unWatch from all markets only');
+            throw new NotSupported($this->id . ' unWatchMyTrades() does not support a symbol argument, the account trades channel covers every market, unWatch from all markets only');
         }
-        $accountIndex = null;
-        list($accountIndex, $params) = Async\await($this->handleAccountIndex($params, 'unWatchMyTrades', 'accountIndex', 'account_index'));
+        list($accountIndex, $paramsAccountIndex) = Async\await($this->handleAccountIndex($params, 'unWatchMyTrades', 'accountIndex', 'account_index'));
         $subMessageHash = $this->get_message_hash('myTrades');
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $request = array(
             'channel' => 'account_all_trades/' . $this->number_to_string($accountIndex),
         );
-        return Async\await($this->unsubscribe($messageHash, $this->extend($request, $params)));
+        return Async\await($this->unsubscribe($messageHash, $this->extend($request, $paramsAccountIndex)));
     }
 
     public function parse_ws_liquidation(array $liquidation, ?array $market = null) {
@@ -949,8 +984,11 @@ class lighter extends \ccxt\async\lighter {
         //     }
         //
         $timestamp = $this->safe_integer($liquidation, 'timestamp');
-        $isMakerAsk = $this->safe_bool($liquidation, 'is_maker_ask');
-        $side = ($isMakerAsk === true) ? 'buy' : 'sell';
+        $isMakerAsk = $this->safe_bool($liquidation, 'is_maker_ask', false);
+        $side = 'sell';
+        if ($isMakerAsk) {
+            $side = 'buy';
+        }
         $contracts = $this->safe_string($liquidation, 'size');
         $contractSize = $this->safe_string($market, 'contractSize');
         $price = $this->safe_string($liquidation, 'price');
@@ -1013,9 +1051,9 @@ class lighter extends \ccxt\async\lighter {
         $data = $this->safe_list($message, 'liquidation_trades', array());
         $channel = $this->safe_string($message, 'channel', '');
         $parts = explode(':', $channel);
-        $marketId = $parts[1];
+        $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         $stored = $this->safe_value($this->liquidations, $symbol);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'liquidationsLimit', 1000);
@@ -1024,8 +1062,8 @@ class lighter extends \ccxt\async\lighter {
         }
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
-            $iReversed = $dataLength - 1 - $i;
-            $liquidation = $this->parse_ws_liquidation($data[$iReversed], $market);
+            $iReversed = $this->parse_to_int($dataLength - 1 - $i);
+            $liquidation = $this->parse_ws_liquidation($this->safe_dict($data, $iReversed, array()), $market);
             $stored->append($liquidation);
         }
         $messageHash = $this->get_message_hash('liquidations', $symbol);
@@ -1053,7 +1091,7 @@ class lighter extends \ccxt\async\lighter {
         }
         $market = $this->market($symbol);
         $request = array(
-            'channel' => 'trade/' . $market['id'],
+            'channel' => 'trade/' . $this->safe_string($market, 'id', ''),
         );
         $messageHash = $this->get_message_hash('liquidations', $symbol);
         return Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
@@ -1077,22 +1115,20 @@ class lighter extends \ccxt\async\lighter {
             Async\await($this->load_markets());
         }
         $defaultType = $this->safe_string_2($this->options, 'watchBalance', 'defaultType', 'spot');
-        $type = null;
-        list($type, $params) = $this->handle_param_string($params, 'type', $defaultType);
-        $accountIndex = null;
-        list($accountIndex, $params) = Async\await($this->handleAccountIndex($params, 'watchBalance', 'accountIndex', 'account_index'));
+        list($type, $paramsType) = $this->handle_param_string($params, 'type', $defaultType);
+        list($accountIndex, $paramsAccountIndex) = Async\await($this->handleAccountIndex($paramsType, 'watchBalance', 'accountIndex', 'account_index'));
         $messageHash = $this->get_message_hash('balances', null, $type);
         $request = array();
         if ($type === 'spot') {
             $request['channel'] = 'account_all_assets/' . $this->number_to_string($accountIndex);
-            return Async\await($this->subscribe_private($messageHash, $this->extend($request, $params)));
+            return Async\await($this->subscribe_private($messageHash, $this->extend($request, $paramsAccountIndex)));
         } else {
             $request['channel'] = 'user_stats/' . $this->number_to_string($accountIndex);
-            return Async\await($this->subscribe_public($messageHash, $this->extend($request, $params)));
+            return Async\await($this->subscribe_public($messageHash, $this->extend($request, $paramsAccountIndex)));
         }
     }
 
-    public function handle_balance(Client $client, mixed $message): bool {
+    public function handle_balance(Client $client, array $message): bool {
         //
         //    spot balance
         //    {
@@ -1158,7 +1194,7 @@ class lighter extends \ccxt\async\lighter {
             $assetIds = is_array($assets) ? array_keys($assets) : array();
             for ($i = 0; $i < count($assetIds); $i++) {
                 $assetId = $assetIds[$i];
-                $asset = $assets[$assetId];
+                $asset = $this->safe_dict($assets, $assetId, array());
                 $codeId = $this->safe_string($asset, 'symbol');
                 $code = $this->safe_currency_code($codeId);
                 $account = $this->account();
@@ -1204,23 +1240,23 @@ class lighter extends \ccxt\async\lighter {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accountIndex = null;
-        list($accountIndex, $params) = Async\await($this->handleAccountIndex($params, 'watchOrders', 'accountIndex', 'account_index'));
+        list($accountIndex, $paramsAccountIndex) = Async\await($this->handleAccountIndex($params, 'watchOrders', 'accountIndex', 'account_index'));
         $messageHash = null;
         $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $messageHash = $this->get_message_hash('orders', $market['symbol']);
-            $request['channel'] = 'account_orders/' . $market['id'] . '/' . $this->number_to_string($accountIndex);
+            $messageHash = $this->get_message_hash('orders', $this->safe_string($market, 'symbol'));
+            $request['channel'] = 'account_orders/' . $this->safe_string($market, 'id', '') . '/' . $this->number_to_string($accountIndex);
         } else {
             $messageHash = $this->get_message_hash('orders');
             $request['channel'] = 'account_all_orders/' . $this->number_to_string($accountIndex);
         }
-        $orders = Async\await($this->subscribe_private($messageHash, $this->extend($request, $params)));
+        $orders = Async\await($this->subscribe_private($messageHash, $this->extend($request, $paramsAccountIndex)));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbol, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limitResolved, true);
     }
 
     public function un_watch_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1240,28 +1276,28 @@ class lighter extends \ccxt\async\lighter {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accountIndex = null;
-        list($accountIndex, $params) = Async\await($this->handleAccountIndex($params, 'unWatchOrders', 'accountIndex', 'account_index'));
+        list($accountIndex, $paramsAccountIndex) = Async\await($this->handleAccountIndex($params, 'unWatchOrders', 'accountIndex', 'account_index'));
         $subMessageHash = null;
         $request = array();
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $subMessageHash = $this->get_message_hash('orders', $market['symbol']);
-            $request['channel'] = 'account_orders/' . $market['id'] . '/' . $this->number_to_string($accountIndex);
+            $subMessageHash = $this->get_message_hash('orders', $this->safe_string($market, 'symbol'));
+            $request['channel'] = 'account_orders/' . $this->safe_string($market, 'id', '') . '/' . $this->number_to_string($accountIndex);
         } else {
             $subMessageHash = $this->get_message_hash('orders');
             $request['channel'] = 'account_all_orders/' . $this->number_to_string($accountIndex);
         }
         $messageHash = 'unsubscribe:' . $subMessageHash;
-        return Async\await($this->unsubscribe($messageHash, $this->extend($request, $params)));
+        return Async\await($this->unsubscribe($messageHash, $this->extend($request, $paramsAccountIndex)));
     }
 
-    public function request_id(string $url): string {
-        $options = $this->safe_dict($this->options, 'requestId', $this->create_safe_dictionary());
+    public function request_id(string $url): int {
+        $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
-        return $this->number_to_string($newValue);
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
+        return $newValue;
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1291,9 +1327,12 @@ class lighter extends \ccxt\async\lighter {
          * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
          */
         $url = $this->urls['api']['ws'];
-        $requestId = $this->request_id($url);
+        $nextId = $this->request_id($url);
+        // the venue takes a string request id
+        $requestId = (string) $nextId;
         $messageHash = 'jsonapi/sendtx:' . $requestId;
-        list($txType, $txInfo, $order, $market) = Async\await($this->signAndCreateOrder('createOrderWs', $symbol, $type, $side, $amount, $price, $params));
+        list($txType, $txInfo, $order) = Async\await($this->signAndCreateOrder('createOrderWs', $symbol, $type, $side, $amount, $price, $params));
+        $market = $this->market($symbol);
         $parsedTx = $this->parse_json($txInfo);
         $message = array(
             'type' => 'jsonapi/sendtx',
@@ -1307,7 +1346,7 @@ class lighter extends \ccxt\async\lighter {
             'id' => $requestId,
         );
         $rawMessage = Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
-        return $this->parse_order($this->deep_extend($rawMessage, $order), $market);
+        return $this->parse_order($this->extend(array(), $this->deep_extend($rawMessage, $order)), $market);
     }
 
     public function cancel_order_ws(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1328,9 +1367,12 @@ class lighter extends \ccxt\async\lighter {
          * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
          */
         $url = $this->urls['api']['ws'];
-        $requestId = $this->request_id($url);
+        $nextId = $this->request_id($url);
+        // the venue takes a string request id
+        $requestId = (string) $nextId;
         $messageHash = 'jsonapi/sendtx:' . $requestId;
-        list($txType, $txInfo, $market) = Async\await($this->signAndCancelOrder('cancelOrderWs', $id, $symbol, $params));
+        list($txType, $txInfo) = Async\await($this->signAndCancelOrder('cancelOrderWs', $id, $symbol, $params));
+        $market = $this->market($symbol);
         $parsedTx = $this->parse_json($txInfo);
         $message = array(
             'type' => 'jsonapi/sendtx',
@@ -1344,7 +1386,7 @@ class lighter extends \ccxt\async\lighter {
             'id' => $requestId,
         );
         $rawMessage = Async\await($this->watch($url, $messageHash, $message, $messageHash, $subscription));
-        return $this->parse_order($rawMessage, $market);
+        return $this->parse_order($this->extend(array(), $rawMessage), $market);
     }
 
     public function cancel_all_orders_ws(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1364,7 +1406,9 @@ class lighter extends \ccxt\async\lighter {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         $url = $this->urls['api']['ws'];
-        $requestId = $this->request_id($url);
+        $nextId = $this->request_id($url);
+        // the venue takes a string request id
+        $requestId = (string) $nextId;
         $messageHash = 'jsonapi/sendtx:' . $requestId;
         list($txType, $txInfo) = Async\await($this->signAndCancelAllOrders('cancelAllOrdersWs', $symbol, $params));
         $parsedTx = $this->parse_json($txInfo);
@@ -1387,11 +1431,11 @@ class lighter extends \ccxt\async\lighter {
         //
         //     {"code":200,"id":"1786459718284","predicted_execution_time_ms":1786459719662,"tx_hash":"9959d3feb30d0a89fcfd4532f071ac99a98ee1202aa2a7f2c1299932b1e540b6ecdabd2b92616a14","type":"jsonapi/sendtx"}
         //
-        $id = $this->safe_string($message, 'id');
+        $id = $this->safe_string($message, 'id', '');
         $client->resolve($message, 'jsonapi/sendtx:' . $id);
     }
 
-    public function handle_orders(Client $client, mixed $message): bool {
+    public function handle_orders(Client $client, array $message): bool {
         //
         //    {
         //        "account": {ACCOUNT_INDEX},
@@ -1428,9 +1472,9 @@ class lighter extends \ccxt\async\lighter {
             $market = $this->safe_market($marketId);
             $orders = $this->safe_list($data, $marketId, array());
             for ($j = 0; $j < count($orders); $j++) {
-                $order = $this->parse_order($orders[$j], $market);
+                $order = $this->parse_order($this->safe_dict($orders, $j, array()), $market);
                 $stored->append($order);
-                $symbol = $order['symbol'];
+                $symbol = $this->safe_string($order, 'symbol');
                 if ($symbol !== null) {
                     $symbolSpecificMessageHash = $this->get_message_hash('orders', $symbol);
                     $client->resolve($stored, $symbolSpecificMessageHash);
@@ -1441,7 +1485,7 @@ class lighter extends \ccxt\async\lighter {
         return true;
     }
 
-    public function handle_error_message(Client $client, mixed $message): bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "error": {
@@ -1450,7 +1494,45 @@ class lighter extends \ccxt\async\lighter {
         //         }
         //     }
         //
+        //
+        //     {
+        //         "error": {
+        //             "code": 30003,
+        //             "message": "Already Subscribed to : market_stats:all"
+        //         }
+        //     }
+        //
+        //     {
+        //         "error": {
+        //             "code": 30002,
+        //             "message": "Not Subscribed to : order_book:0"
+        //         }
+        //     }
+        //
         $error = $this->safe_dict($message, 'error');
+        $errorCode = $this->safe_string($error, 'code');
+        if ($errorCode === '30003') {
+            // a duplicate subscribe is harmless - the server-side subscription is intact and
+            // data keeps flowing, while the generic reject below would hit every pending
+            // future on the connection because the venue echoes no request id,
+            // same handling for the same notice on hyperliquid, apex and krakenfutures
+            return true;
+        }
+        if ($errorCode === '30002') {
+            // the requested state is already reached, so the unWatch call resolves and only
+            // its own channel gets cleaned up. The channel is available solely inside the
+            // message text, a changed text format falls through to the generic reject below
+            $notSubscribedMessage = $this->safe_string($error, 'message', '');
+            $messageParts = explode(' : ', $notSubscribedMessage);
+            $notSubscribedChannel = $this->safe_string($messageParts, 1);
+            if ($notSubscribedChannel !== null) {
+                $unsubscribed = array(
+                    'channel' => $notSubscribedChannel,
+                );
+                $this->handle_un_subscription($client, $unsubscribed);
+                return true;
+            }
+        }
         try {
             if ($error !== null) {
                 $code = $this->safe_string($error, 'code');
@@ -1605,8 +1687,8 @@ class lighter extends \ccxt\async\lighter {
             for ($i = 0; $i < count($subscriptionHashes); $i++) {
                 $subscriptionHash = $subscriptionHashes[$i];
                 if (str_starts_with($subscriptionHash, 'ticker')) {
-                    $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
-                    $subscriptionParams = $this->safe_dict($subscription, 'params');
+                    $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash, array());
+                    $subscriptionParams = $this->safe_dict($subscription, 'params', array());
                     $subscribedChannel = $this->safe_string($subscriptionParams, 'channel');
                     if ($subscribedChannel === 'market_stats/all') {
                         unset($client->subscriptions[$subscriptionHash]);
@@ -1676,7 +1758,7 @@ class lighter extends \ccxt\async\lighter {
         $this->clean_cache($ordersStructure);
     }
 
-    public function handle_ping(Client $client, mixed $message) {
+    public function handle_ping(Client $client, array $message) {
         //
         //     { "type": "ping" }
         //

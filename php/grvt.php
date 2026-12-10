@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\grvt as Exchange;
 
 class grvt extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         $rlOthers = 40;
         $rlOrders = 20;
         return $this->deep_extend(parent::describe(), array(
@@ -192,12 +192,11 @@ class grvt extends Exchange {
                     'ARBITRUM' => '42161',
                     'AVAXC' => '43114',
                     'BASE' => '8453',
-                    'BSC' => '56',
-                    'ETH' => '1',
+                    'BEP20' => '56',
                     'ERC20' => '1',
                     'OP' => '10',
                     'SOL' => '900',
-                    'TRX' => '728126428',
+                    'TRC20' => '728126428',
                     'ZKSYNCERA' => '324',
                     'KAIA' => '8217',
                 ),
@@ -407,7 +406,7 @@ class grvt extends Exchange {
         ));
     }
 
-    public function eip_definitions() {
+    public function eip_definitions(): array {
         return array(
             'EIP712_ORDER_TYPE' => array(
                 'Order' => array(
@@ -558,8 +557,7 @@ class grvt extends Exchange {
             'address' => $walletAddress,
             'signature' => $this->default_signature(),
         );
-        $request = $this->create_signed_request($request, 'EIP712_WALLETLOGIN_TYPE');
-        $response = $this->privateEdgePostAuthWalletLogin($this->extend($request, $params));
+        $response = $this->privateEdgePostAuthWalletLogin($this->extend($this->create_signed_request($request, 'EIP712_WALLETLOGIN_TYPE'), $params));
         //
         //    {
         //        "location": "",
@@ -572,14 +570,15 @@ class grvt extends Exchange {
 
     public function initialize_client($params = array()): ?bool {
         $builderFee = $this->safe_bool($params, 'builderFee', $this->safe_bool($this->options, 'builderFee', true)); // we shouldn't omit here
-        if ($builderFee !== true) {
+        if (!$builderFee) {
             return false; // skip if builder fee is not enabled
         }
         $approvedBuilderFee = $this->safe_bool($this->options, 'approvedBuilderFee', false);
-        if ($approvedBuilderFee === true) {
+        if ($approvedBuilderFee) {
             return true; // skip if builder fee is already approved
         }
-        $results = array( $this->privateTradingPostFullV1GetAuthorizedBuilders(), $this->load_account_infos() );
+        $this->load_account_infos();
+        $results = array( $this->privateTradingPostFullV1GetAuthorizedBuilders() );
         //
         // {
         //     "results": [{
@@ -589,14 +588,15 @@ class grvt extends Exchange {
         //     }]
         // }
         //
-        $currentBuilders = $results[0];
+        $currentBuilders = $this->safe_dict($results, 0);
         $approvedBuilder = $this->safe_list($currentBuilders, 'results', array());
         $length = count($approvedBuilder);
         $found = false;
+        $builderId = $this->safe_string($this->options, 'builder');
         for ($i = 0; $i < $length; $i++) {
             $builderInfo = $this->safe_dict($approvedBuilder, $i, array());
             $builderAccountId = $this->safe_string($builderInfo, 'builder_account_id');
-            if ($builderAccountId === $this->safe_string($this->options, 'builder')) {
+            if ($builderAccountId === $builderId) {
                 $found = true;
                 break;
             }
@@ -613,8 +613,7 @@ class grvt extends Exchange {
                     'max_spot_fee_rate' => $this->safe_string($this->options, 'builderRate'),
                     'signature' => $this->default_signature(),
                 );
-                $request = $this->create_signed_request($request, 'EIP712_BUILDER_APPROVAL_TYPE');
-                $authResponse = $this->privateTradingPostFullV1AuthorizeBuilder($this->extend($request, $params));
+                $authResponse = $this->privateTradingPostFullV1AuthorizeBuilder($this->extend($this->create_signed_request($request, 'EIP712_BUILDER_APPROVAL_TYPE'), $params));
                 //
                 // {
                 //     "result": {
@@ -624,8 +623,8 @@ class grvt extends Exchange {
                 // }
                 //
                 $authResult = $this->safe_dict($authResponse, 'result');
-                $ack = $this->safe_bool($authResult, 'ack');
-                if ($ack !== true) {
+                $ack = $this->safe_bool($authResult, 'ack', false);
+                if (!$ack) {
                     throw new ExchangeError('Builder authorization failed, ' . $this->json($authResponse));
                 }
                 $this->options['approvedBuilderFee'] = true;
@@ -677,7 +676,7 @@ class grvt extends Exchange {
             $promises[] = $this->sign_in();
         }
         $results = $promises;
-        $response = $results[0];
+        $response = $this->safe_dict($results, 0);
         $result = $this->safe_list($response, 'result', array());
         return $this->parse_markets($result);
     }
@@ -713,8 +712,11 @@ class grvt extends Exchange {
         $settleId = $quoteId;
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $settle = $this->safe_currency_code($settleId);
-        $symbol = $base . '/' . $quote . ':' . $settle;
+        $symbol = $base . '/' . $quote . ':' . $quote;
         $type = null;
         $typeRaw = $this->safe_string($market, 'kind');
         if ($typeRaw === 'PERPETUAL') {
@@ -931,6 +933,8 @@ class grvt extends Exchange {
         //
         $marketId = $this->safe_string($ticker, 'instrument');
         $timestamp = $this->safe_integer_product($ticker, 'event_time', 0.000001);
+        $baseVolume = Precise::string_add($this->safe_string($ticker, 'buy_volume_24h_b'), $this->safe_string($ticker, 'sell_volume_24h_b'));
+        $quoteVolume = Precise::string_add($this->safe_string($ticker, 'buy_volume_24h_q'), $this->safe_string($ticker, 'sell_volume_24h_q'));
         return $this->safe_ticker(array(
             'info' => $ticker,
             'symbol' => $this->safe_symbol($marketId, $market),
@@ -946,8 +950,8 @@ class grvt extends Exchange {
             'askVolume' => $this->safe_string($ticker, 'best_ask_size'),
             'change' => null,
             'percentage' => null,
-            'baseVolume' => $this->safe_string($ticker, 'buy_volume_24h_b'),
-            'quoteVolume' => $this->safe_string($ticker, 'buy_volume_24h_q'),
+            'baseVolume' => $baseVolume,
+            'quoteVolume' => $quoteVolume,
             'markPrice' => $this->safe_string($ticker, 'mark_price'),
             'indexPrice' => $this->safe_string($ticker, 'index_price'),
             'vwap' => null,
@@ -974,11 +978,12 @@ class grvt extends Exchange {
         $request = array(
             'instrument' => $this->market_id($symbol),
         );
-        if ($limit === null) {
-            $limit = 100;
+        $limitResolved = 100;
+        if ($limit !== null) {
+            $limitResolved = $limit;
         }
-        if ($limit <= 500) {
-            $request['depth'] = $this->find_nearest_ceiling(array( 10, 50, 100, 500 ), $limit);
+        if ($limit === null || $limit <= 500) {
+            $request['depth'] = $this->find_nearest_ceiling(array( 10, 50, 100, 500 ), $limitResolved);
         }
         $response = $this->publicMarketPostFullV1Book($this->extend($request, $params));
         //
@@ -1026,11 +1031,11 @@ class grvt extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->publicMarketPostFullV1TradeHistory($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
+        $response = $this->publicMarketPostFullV1TradeHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "next": "eyJ0cmFkZUlkIjo2NDc5MTAyMywidHJhZGVJbmRleCI6MX0",
@@ -1101,7 +1106,7 @@ class grvt extends Exchange {
         //            }
         //
         $marketId = $this->safe_string($trade, 'instrument');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer_product($trade, 'event_time', 0.000001);
         $takerOrMaker = null;
         $isTakerBuyer = $this->safe_bool($trade, 'is_taker_buyer');
@@ -1110,8 +1115,8 @@ class grvt extends Exchange {
             $side = $isTakerBuyer ? 'buy' : 'sell';
             $takerOrMaker = 'taker';
         } else {
-            $isTaker = ($this->safe_bool($trade, 'is_taker') === true);
-            $isBuyer = ($this->safe_bool($trade, 'is_buyer') === true);
+            $isTaker = $this->safe_bool($trade, 'is_taker', false);
+            $isBuyer = $this->safe_bool($trade, 'is_buyer', false);
             $takerOrMaker = $isTaker ? 'taker' : 'maker';
             $side = $isBuyer ? 'buy' : 'sell';
         }
@@ -1120,7 +1125,7 @@ class grvt extends Exchange {
         if ($feeString !== null) {
             $fee = array(
                 'cost' => $this->parse_number($feeString),
-                'currency' => $market['quote'],
+                'currency' => $marketResolved['quote'],
                 'rate' => $this->safe_number($trade, 'fee_rate'),
             );
         }
@@ -1129,7 +1134,7 @@ class grvt extends Exchange {
             'id' => $this->safe_string($trade, 'trade_id'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'side' => $side,
             'takerOrMaker' => $takerOrMaker,
             'price' => $this->safe_string($trade, 'price'),
@@ -1137,7 +1142,7 @@ class grvt extends Exchange {
             'cost' => null,
             'fee' => $fee,
             'order' => $this->safe_string($trade, 'order_id'),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1159,10 +1164,9 @@ class grvt extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, $maxLimit);
+            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit);
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1175,16 +1179,16 @@ class grvt extends Exchange {
             'index' => 'INDEX',
             // 'median': 'MEDIAN',
         );
-        $selectedPriceType = $this->safe_string($params, 'priceType', 'last');
+        $selectedPriceType = $this->safe_string($paramsPaginate, 'priceType', 'last');
         $request['type'] = $this->safe_string($priceTypeMap, $selectedPriceType);
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->publicMarketPostFullV1Kline($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        $response = $this->publicMarketPostFullV1Kline($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -1248,15 +1252,14 @@ class grvt extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingRateHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $params);
+            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate);
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1265,11 +1268,11 @@ class grvt extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->publicMarketPostFullV1Funding($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        $response = $this->publicMarketPostFullV1Funding($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -1290,7 +1293,7 @@ class grvt extends Exchange {
         return $this->parse_funding_rate_histories($result, $market);
     }
 
-    public function parse_funding_rate_history(mixed $rawItem, ?array $market = null): array {
+    public function parse_funding_rate_history(array $rawItem, ?array $market = null): array {
         //
         //            {
         //                "instrument": "BTC_USDT_Perp",
@@ -1316,10 +1319,9 @@ class grvt extends Exchange {
     }
 
     public function get_sub_account_id(array $params): string {
-        $subAccountId = null;
-        list($subAccountId, $params) = $this->handle_option_and_params($params, 'getSubAccountId', 'accountId');
+        $subAccountId = $this->safe_string($this->handle_option_and_params($params, 'getSubAccountId', 'accountId'), 0);
         if ($subAccountId === null) {
-            throw new ArgumentsRequired($this->id . ' you should set "accountId" in options or $params, which can be found in the grvt dashboard, under Api-Keys page');
+            throw new ArgumentsRequired($this->id . ' you should set "accountId" in options or params, which can be found in the grvt dashboard, under Api-Keys page');
         }
         return (string) $subAccountId;
     }
@@ -1370,7 +1372,7 @@ class grvt extends Exchange {
         return $this->parse_balance($result);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //        {
         //            "event_time": "1764863116142428457",
@@ -1406,7 +1408,7 @@ class grvt extends Exchange {
         $spotBalances = $this->safe_list($response, 'spot_balances', array());
         $availableBalance = $this->safe_string($response, 'available_balance');
         for ($i = 0; $i < count($spotBalances); $i++) {
-            $balance = $spotBalances[$i];
+            $balance = $this->safe_dict($spotBalances, $i);
             $currencyId = $this->safe_string($balance, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1442,18 +1444,17 @@ class grvt extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         $useTransfersEndpoint = $this->safe_bool($this->options, 'useTransfersEndpointForDepositsWithdrawals', true);
-        if ($useTransfersEndpoint === true) {
-            $transfers = $this->internal_fetch_transfers($this->extend($request, $params), $currency, $since, $limit);
-            $filteredResults = $this->filter_transfers_by_type($transfers, 'deposit', true);
-            $transactions = $this->get_list_from_object_values($filteredResults[0], 'info');
+        if ($useTransfersEndpoint) {
+            $transfers = $this->internal_fetch_transfers($this->extend($requestUntilOptionString, $paramsUntilOptionString), $currency, $since, $limit);
+            $transactions = $this->get_list_from_object_values($this->safe_list($this->filter_transfers_by_type($transfers, 'deposit', true), 0, array()), 'info');
             return $this->parse_transactions($transactions, $currency, $since, $limit);
         } else {
-            $response = $this->privateTradingPostFullV1DepositHistory($this->extend($request, $params));
+            $response = $this->privateTradingPostFullV1DepositHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
             //
             // {
             //     "result": [{
@@ -1499,18 +1500,17 @@ class grvt extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         $useTransfersEndpoint = $this->safe_bool($this->options, 'useTransfersEndpointForDepositsWithdrawals', true);
-        if ($useTransfersEndpoint === true) {
-            $transfers = $this->internal_fetch_transfers($this->extend($request, $params), $currency, $since, $limit);
-            $filteredResults = $this->filter_transfers_by_type($transfers, 'withdrawal', true);
-            $transactions = $this->get_list_from_object_values($filteredResults[0], 'info');
+        if ($useTransfersEndpoint) {
+            $transfers = $this->internal_fetch_transfers($this->extend($requestUntilOptionString, $paramsUntilOptionString), $currency, $since, $limit);
+            $transactions = $this->get_list_from_object_values($this->safe_list($this->filter_transfers_by_type($transfers, 'withdrawal', true), 0, array()), 'info');
             return $this->parse_transactions($transactions, $currency, $since, $limit);
         } else {
-            $response = $this->privateTradingPostFullV1WithdrawalHistory($this->extend($request, $params));
+            $response = $this->privateTradingPostFullV1WithdrawalHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
             //
             // {
             //     "result": [{
@@ -1652,18 +1652,16 @@ class grvt extends Exchange {
         $addressTo = $this->safe_string($transaction, 'to_account_id');
         $currencyId = $this->safe_string($transaction, 'currency');
         $code = $this->safe_currency_code($currencyId, $currency);
-        if (is_array($transaction) && array_key_exists('transfer_metadata' ?? '', $transaction)) {
-            $metaData = $this->omit_zero($this->safe_string($transaction, 'transfer_metadata'));
-            if ($metaData !== null) {
-                $parsedMeta = $this->parse_json($metaData);
-                $direction = $this->safe_string_lower($parsedMeta, 'direction');
-                $txId = $this->safe_string($parsedMeta, 'provider_tx_id');
-                $networkCode = $this->network_id_to_code($this->safe_string($parsedMeta, 'chainid'), $code);
-                if ($direction === 'withdrawal') {
-                    $addressTo = $this->safe_string($parsedMeta, 'endpoint');
-                } elseif ($direction === 'deposit') {
-                    $addressFrom = $this->safe_string($parsedMeta, 'endpoint');
-                }
+        $metaData = $this->omit_zero($this->safe_string($transaction, 'transfer_metadata'));
+        if ($metaData !== null) {
+            $parsedMeta = $this->parse_json($metaData);
+            $direction = $this->safe_string_lower($parsedMeta, 'direction');
+            $txId = $this->safe_string($parsedMeta, 'provider_tx_id');
+            $networkCode = $this->network_id_to_code($this->safe_string($parsedMeta, 'chainid'), $code);
+            if ($direction === 'withdrawal') {
+                $addressTo = $this->safe_string($parsedMeta, 'endpoint');
+            } elseif ($direction === 'deposit') {
+                $addressFrom = $this->safe_string($parsedMeta, 'endpoint');
             }
         }
         $timestamp = $this->safe_integer_product_2($transaction, 'event_time', 'initiated_time', 0.000001);
@@ -1704,25 +1702,24 @@ class grvt extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transfer-structure transfer structures~
          */
         if ($code === null) {
-            throw new ArgumentsRequired($this->id . ' fetchTransfers() requires a $code argument');
+            throw new ArgumentsRequired($this->id . ' fetchTransfers() requires a code argument');
         }
         $this->load_markets_and_sign_in();
         $request = array();
         $currency = $this->currency($code);
         $maxLimit = 1000;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTransfers', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTransfers', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchTransfers', null, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchTransfers', null, $since, $limit, $paramsPaginate, $maxLimit);
         }
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->privateTradingPostFullV1TransferHistory($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        $response = $this->privateTradingPostFullV1TransferHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -1754,17 +1751,18 @@ class grvt extends Exchange {
         //
         $rows = $this->safe_list($response, 'result', array());
         $transfers = $this->parse_transfers($rows, $currency, $since, $limit);
-        $filteredResults = $this->filter_transfers_by_type($transfers, 'internal', false);
-        return $filteredResults[1];
+        return $this->to_array($this->safe_list($this->filter_transfers_by_type($transfers, 'internal', false), 1, array()));
     }
 
-    public function filter_transfers_by_type(mixed $transfers, string $transferType, $onlyMainAccount = true): mixed {
+    public function filter_transfers_by_type(array $transfers, string $transferType, $onlyMainAccount = true): array {
         $matchedResults = array();
         $nonMatchedResults = array();
         for ($i = 0; $i < count($transfers); $i++) {
             $transfer = $transfers[$i];
-            if (($onlyMainAccount && $transfer['fromAccount'] === '0' && $transfer['toAccount'] === '0') || (!$onlyMainAccount && ($transfer['fromAccount'] !== '0' || $transfer['toAccount'] !== '0'))) {
-                $metadata = $this->safe_string($transfer['info'], 'transfer_metadata');
+            $fromAccount = $this->safe_string($transfer, 'fromAccount', '');
+            $toAccount = $this->safe_string($transfer, 'toAccount', '');
+            if (($onlyMainAccount && $fromAccount === '0' && $toAccount === '0') || (!$onlyMainAccount && ($fromAccount !== '0' || $toAccount !== '0'))) {
+                $metadata = $this->safe_string($this->safe_dict($transfer, 'info', array()), 'transfer_metadata');
                 $parsedMetadata = $this->parse_json($metadata);
                 $direction = $this->safe_string($parsedMetadata, 'direction');
                 if ($direction === $transferType) {
@@ -1793,35 +1791,51 @@ class grvt extends Exchange {
         $this->load_markets_and_sign_in();
         $currency = $this->currency($code);
         $defaultFromAccountId = $this->safe_string($this->options, 'userMainAccountId');
-        if ($this->in_array($fromAccount, array( 'trading', 'funding' )) && $this->in_array($toAccount, array( 'trading', 'funding' ))) {
-            $tradingAccountId = null;
-            list($tradingAccountId, $params) = $this->handle_option_and_params($params, 'transfer', 'tradingAccountId');
-            $fundingAccountId = null;
-            list($fundingAccountId, $params) = $this->handle_option_and_params($params, 'transfer', 'fundingAccountId');
+        $isInternal = $this->in_array($fromAccount, array( 'trading', 'funding' )) && $this->in_array($toAccount, array( 'trading', 'funding' ));
+        $fromSubAccount = null;
+        $toSubAccount = null;
+        $paramsFundingAccountId = $params;
+        if ($isInternal) {
+            list($tradingAccountId, $paramsTradingAccountId) = $this->handle_option_string_and_params($params, 'transfer', 'tradingAccountId');
+            list($fundingAccountId, $paramsFunding) = $this->handle_option_string_and_params($paramsTradingAccountId, 'transfer', 'fundingAccountId');
             if ($tradingAccountId === null || $fundingAccountId === null) {
-                throw new ArgumentsRequired($this->id . ' transfer() => you should set (in the options or $params) "tradingAccountId" and "fundingAccountId" (you can use "0" as a main funding account id)');
+                throw new ArgumentsRequired($this->id . ' transfer() => you should set (in the options or params) "tradingAccountId" and "fundingAccountId" (you can use "0" as a main funding account id)');
             }
-            $fromAccount = ($fromAccount === 'trading') ? $tradingAccountId : $fundingAccountId;
-            $toAccount = ($toAccount === 'trading') ? $tradingAccountId : $fundingAccountId;
+            if ($fromAccount === 'trading') {
+                $fromSubAccount = $tradingAccountId;
+            } else {
+                $fromSubAccount = $fundingAccountId;
+            }
+            if ($toAccount === 'trading') {
+                $toSubAccount = $tradingAccountId;
+            } else {
+                $toSubAccount = $fundingAccountId;
+            }
+            $paramsFundingAccountId = $paramsFunding;
         }
+        $isFromFundingAccount = ($fromSubAccount === 'funding') || (($fromSubAccount === null) && ($fromAccount === 'funding'));
         $request = array(
-            'from_account_id' => $this->safe_string($params, 'from_account_id', $defaultFromAccountId),
-            'from_sub_account_id' => $this->safe_string($params, 'from_sub_account_id', $fromAccount),
-            'to_account_id' => $this->safe_string($params, 'to_account_id', $defaultFromAccountId),
-            'to_sub_account_id' => $this->safe_string($params, 'to_sub_account_id', $toAccount),
+            'from_account_id' => $this->safe_string($paramsFundingAccountId, 'from_account_id', $defaultFromAccountId),
+            'from_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'from_sub_account_id', $fromAccount),
+            'to_account_id' => $this->safe_string($paramsFundingAccountId, 'to_account_id', $defaultFromAccountId),
+            'to_sub_account_id' => $this->safe_string($paramsFundingAccountId, 'to_sub_account_id', $toAccount),
             'currency' => $currency['id'],
             'num_tokens' => $this->currency_to_precision($code, $amount),
             'signature' => $this->default_signature(),
             'transfer_type' => 'STANDARD',
             'transfer_metadata' => null,
         );
-        $request = $this->create_signed_request($request, 'EIP712_TRANSFER_TYPE', $currency);
+        if (($fromSubAccount !== null) && ($this->safe_string($paramsFundingAccountId, 'from_sub_account_id') === null)) {
+            $request['from_sub_account_id'] = $fromSubAccount;
+        }
+        if (($toSubAccount !== null) && ($this->safe_string($paramsFundingAccountId, 'to_sub_account_id') === null)) {
+            $request['to_sub_account_id'] = $toSubAccount;
+        }
         $response = null;
         try {
-            $response = $this->privateTradingPostFullV1Transfer($this->extend($request, $params));
+            $response = $this->privateTradingPostFullV1Transfer($this->extend($this->create_signed_request($request, 'EIP712_TRANSFER_TYPE', $currency), $paramsFundingAccountId));
         } catch (Exception $error) {
             $msg = $this->exception_message($error);
-            $isFromFundingAccount = $fromAccount === 'funding';
             if ($isFromFundingAccount && (mb_strpos($msg, 'You are not authorized') !== false)) {
                 throw new PermissionDenied($this->id . ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts => ' . $msg);
             }
@@ -1888,7 +1902,7 @@ class grvt extends Exchange {
         );
     }
 
-    public function load_account_infos() {
+    public function load_account_infos(): bool {
         if ($this->safe_string($this->options, 'userMainAccountId') !== null) {
             return false;
         }
@@ -1946,7 +1960,7 @@ class grvt extends Exchange {
         return true;
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -1955,8 +1969,8 @@ class grvt extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @param {string} $params->network the network to withdraw on (mandatory)
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
@@ -1964,21 +1978,21 @@ class grvt extends Exchange {
         $this->load_markets_and_sign_in();
         $defaultFromAccountId = $this->safe_string($this->options, 'userMainAccountId');
         $currency = $this->currency($code);
-        $request = array(
-            'to_eth_address' => $address,
-            'from_account_id' => $defaultFromAccountId,
-            'currency' => $currency['id'],
-            'num_tokens' => $this->currency_to_precision($code, $amount),
-            'signature' => $this->default_signature(),
-        );
         list($networkCode, $query) = $this->handle_network_code_and_params($params);
         $networkId = $this->network_code_to_id($networkCode, $code);
         if ($networkId === null) {
             throw new BadRequest($this->id . ' withdraw() requires a network parameter');
         }
-        $request['signature']['chain_id'] = $networkId;
-        $request = $this->create_signed_request($request, 'EIP712_WITHDRAWAL_TYPE', $currency);
-        $response = $this->privateTradingPostFullV1Withdrawal($this->extend($request, $query));
+        $withdrawSignature = $this->default_signature();
+        $withdrawSignature['chain_id'] = $networkId;
+        $request = array(
+            'to_eth_address' => $address,
+            'from_account_id' => $defaultFromAccountId,
+            'currency' => $currency['id'],
+            'num_tokens' => $this->currency_to_precision($code, $amount),
+            'signature' => $withdrawSignature,
+        );
+        $response = $this->privateTradingPostFullV1Withdrawal($this->extend($this->create_signed_request($request, 'EIP712_WITHDRAWAL_TYPE', $currency), $query));
         //
         // {
         //     "result": {
@@ -2027,32 +2041,33 @@ class grvt extends Exchange {
         } elseif ($side === 'buy') {
             $orderLeg['is_buying_asset'] = true;
         } else {
-            throw new InvalidOrder($this->id . ' createOrder() => order $side must be either "buy" or "sell"');
+            throw new InvalidOrder($this->id . ' createOrder() => order side must be either "buy" or "sell"');
         }
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         if ($clientOrderId === null) {
             $clientOrderId = (string) $this->nonce() . '000' . (string) $this->request_id();
         }
-        $params = $this->omit($params, array( 'clientOrderId' ));
+        $paramsOmitted3 = $this->omit($params, array( 'clientOrderId' ));
         $isMarketOrder = ($type === 'market');
-        $subAccountId = $this->get_sub_account_id($params);
-        $isReduceOnly = $this->safe_bool($params, 'reduceOnly', false);
+        $subAccountId = $this->get_sub_account_id($paramsOmitted3);
+        $isReduceOnly = $this->safe_bool($paramsOmitted3, 'reduceOnly', false);
+        $orderMetadata = array(
+            'client_order_id' => $clientOrderId,
+        );
         $orderRequest = array(
             'sub_account_id' => $subAccountId,
             'time_in_force' => null,
             'legs' => array( $orderLeg ),
             'signature' => $this->default_signature(),
-            'metadata' => array(
-                'client_order_id' => $clientOrderId,
-            ),
+            'metadata' => $orderMetadata,
             'is_market' => $isMarketOrder,
             'post_only' => false,
             'reduce_only' => $isReduceOnly,
             // 'order_id': null,
             // 'state': null,
         );
-        $timeInForce = $this->safe_string_upper($params, 'timeInForce', 'GOOD_TILL_TIME');
-        $postOnly = $this->is_post_only($isMarketOrder, null, $params);
+        $timeInForce = $this->safe_string_upper($paramsOmitted3, 'timeInForce', 'GOOD_TILL_TIME');
+        $postOnly = $this->is_post_only($isMarketOrder, false, $paramsOmitted3);
         if ($postOnly) {
             $orderRequest['post_only'] = true;
         }
@@ -2074,13 +2089,11 @@ class grvt extends Exchange {
                 $timeInForce = 'IMMEDIATE_OR_CANCEL';
             }
         }
-        $params = $this->omit($params, array( 'reduceOnly', 'postOnly', 'timeInForce' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted3, array( 'reduceOnly', 'postOnly', 'timeInForce' ));
         // Trigger & SL & TP
-        $triggerPrice = null;
-        $stopLossPrice = null;
-        $takeProfitPrice = null;
-        list($triggerPrice, $stopLossPrice, $takeProfitPrice, $params) = $this->handle_trigger_prices_and_params($symbol, $params);
-        if ($triggerPrice !== null || $stopLossPrice !== null || $takeProfitPrice !== null) {
+        list($triggerPrice, $stopLossPrice, $takeProfitPrice, $paramsTriggerPrices) = $this->handle_trigger_prices_and_params($symbol, $paramsOmitted2);
+        $isTriggerOrder = ($triggerPrice !== null || $stopLossPrice !== null || $takeProfitPrice !== null);
+        if ($isTriggerOrder) {
             // trigger price
             $selectedPrice = null;
             if ($triggerPrice !== null) {
@@ -2098,9 +2111,9 @@ class grvt extends Exchange {
             } elseif ($takeProfitPrice !== null) {
                 $selectedType = $isBuy ? 'TAKE_PROFIT' : 'STOP_LOSS';
             } else {
-                $triggerDirection = $this->safe_string($params, 'triggerDirection');
+                $triggerDirection = $this->safe_string($paramsTriggerPrices, 'triggerDirection');
                 if ($triggerDirection === null) {
-                    throw new ArgumentsRequired($this->id . ' createOrder() requires a $triggerDirection parameter when $triggerPrice is specified, must be "ascending" or "descending"');
+                    throw new ArgumentsRequired($this->id . ' createOrder() requires a triggerDirection parameter when triggerPrice is specified, must be "ascending" or "descending"');
                 }
                 if ($triggerDirection !== null) {
                     if ($triggerDirection === 'ascending') {
@@ -2111,30 +2124,34 @@ class grvt extends Exchange {
                 }
             }
             // trigger by
-            $triggerPriceType = $this->safe_string_upper($params, 'triggerPriceType', 'LAST');
-            $orderRequest['metadata']['trigger'] = array(
+            $triggerPriceType = $this->safe_string_upper($paramsTriggerPrices, 'triggerPriceType', 'LAST');
+            $orderMetadata['trigger'] = array(
                 'trigger_type' => $selectedType,
                 'tpsl' => array(
                     'trigger_by' => $triggerPriceType,
                     'trigger_price' => $selectedPrice,
-                    'close_position' => $this->safe_bool($params, 'closePosition', false),
+                    'close_position' => $this->safe_bool($paramsTriggerPrices, 'closePosition', false),
                 ),
             );
-            $params = $this->omit($params, array( 'triggerDirection', 'triggerPriceType', 'closePosition' ));
+            $orderRequest['metadata'] = $orderMetadata;
+        }
+        $paramsTrigger = $paramsTriggerPrices;
+        if ($isTriggerOrder) {
+            $paramsTrigger = $this->omit($paramsTriggerPrices, array( 'triggerDirection', 'triggerPriceType', 'closePosition' ));
         }
         $eipType = 'EIP712_ORDER_TYPE';
-        $builderFee = $this->safe_bool($params, 'builderFee', $this->safe_bool($this->options, 'builderFee', true));
-        if ($builderFee === true) {
+        $builderFee = $this->safe_bool($paramsTrigger, 'builderFee', $this->safe_bool($this->options, 'builderFee', true));
+        if ($builderFee) {
             $eipType = 'EIP712_ORDER_WITH_BUILDER_TYPE';
             $orderRequest['builder'] = $this->safe_string($this->options, 'builder');
             $orderRequest['builder_fee'] = $this->safe_string($this->options, 'builderRate');
         }
-        $params = $this->omit($params, array( 'builderFee' ));
+        $paramsOmitted = $this->omit($paramsTrigger, array( 'builderFee' ));
         $signedOrderRequest = $this->create_signed_request($orderRequest, $eipType);
         $request = array(
             'order' => $signedOrderRequest,
         );
-        $response = $this->privateTradingPostFullV1CreateOrder($this->extend($request, $params));
+        $response = $this->privateTradingPostFullV1CreateOrder($this->extend($request, $paramsOmitted));
         //
         //    {
         //        "result": {
@@ -2199,47 +2216,51 @@ class grvt extends Exchange {
         return $this->parse_order($data, $market);
     }
 
-    public function convert_to_big_int_custom(mixed $x) {
-        return intval($x);
+    public function convert_to_big_int_custom(mixed $x): int {
+        return $this->parse_to_int($x);
     }
 
     public function eip_message_for_order(array $order, ?string $structureType): array {
-        $priceMultiplier = '1000000000';
+        $priceMultiplier = 1000000000;
         $orderLegs = $this->safe_list($order, 'legs', array());
         $legs = array();
         for ($i = 0; $i < count($orderLegs); $i++) {
             $leg = $orderLegs[$i];
-            $market = $this->market($leg['instrument']);
-            $bigInt10 = $this->convert_to_big_int_custom('10');
+            $instrument = $this->safe_string($leg, 'instrument');
+            $market = $this->market($instrument);
             $precisionValue = $this->precision_from_string($this->safe_string($market['precision'], 'base'));
-            $precisionValueStr = (string) $precisionValue;
-            $sizeMultiplier = pow($bigInt10, $this->convert_to_big_int_custom($precisionValueStr));
-            $size = $leg['size'];
+            $sizeMultiplier = pow(10, $precisionValue);
+            $size = $this->safe_string($leg, 'size');
+            if ($size === null) {
+                throw new ArgumentsRequired($this->id . ' order leg requires a size');
+            }
             $sizeParts = explode('.', $size);
             $sizeDec = $this->safe_string($sizeParts, 1, '');
             $sizeDecLength = strlen($sizeDec) + 0; // php tr
-            $sizeDecLengthStr = (string) $sizeDecLength;
-            $sizeInteger = $this->convert_to_big_int_custom(str_replace('.', '', $size)) * $sizeMultiplier / (pow($bigInt10, $this->convert_to_big_int_custom($sizeDecLengthStr)));
+            $sizeDigits = $this->parse_to_int(str_replace('.', '', $size));
+            $sizeDenominator = pow(10, $sizeDecLength);
+            $sizeInteger = $sizeDigits * $sizeMultiplier / $sizeDenominator;
             $legOrder = array(
-                'assetID' => $market['info']['instrument_hash'],
+                'assetID' => $this->safe_string($market['info'], 'instrument_hash'),
                 'contractSize' => $this->parse_to_int($sizeInteger),
                 'isBuyingContract' => $leg['is_buying_asset'],
             );
             $limitPrice = $this->safe_string($leg, 'limit_price');
-            if ($this->omit_zero($limitPrice) !== null) {
-                $price = $leg['limit_price'];
+            if (($limitPrice !== null) && ($this->omit_zero($limitPrice) !== null)) {
+                $price = $limitPrice;
                 $limitParts = explode('.', $price);
                 $limitDec = $this->safe_string($limitParts, 1, '');
                 $limitDecLength = strlen($limitDec) + 0; // php tr
-                $limitDecLengthStr = (string) $limitDecLength;
-                $powerNum = ($limitDecLengthStr === '0') ? 0 : $this->convert_to_big_int_custom($limitDecLengthStr);
-                $priceInteger = ($this->convert_to_big_int_custom(str_replace('.', '', $price)) * $this->convert_to_big_int_custom($priceMultiplier) / (pow($bigInt10, $powerNum)));
+                $priceDigits = $this->parse_to_int(str_replace('.', '', $price));
+                $priceDenominator = pow(10, $limitDecLength);
+                $priceInteger = $priceDigits * $priceMultiplier / $priceDenominator;
                 $legOrder['limitPrice'] = $this->parse_to_int($priceInteger);
             } else {
                 $legOrder['limitPrice'] = 0; // should be zero to validate type-check
             }
             $legs[] = $legOrder;
         }
+        $orderSignature = $this->safe_dict($order, 'signature', array());
         $returnValue = array(
             'subAccountID' => $order['sub_account_id'],
             'isMarket' => $order['is_market'],
@@ -2247,12 +2268,12 @@ class grvt extends Exchange {
             'postOnly' => $order['post_only'],
             'reduceOnly' => $order['reduce_only'],
             'legs' => $legs,
-            'nonce' => $order['signature']['nonce'],
-            'expiration' => $order['signature']['expiration'],
+            'nonce' => $orderSignature['nonce'],
+            'expiration' => $orderSignature['expiration'],
         );
         if ($structureType === 'EIP712_ORDER_WITH_BUILDER_TYPE' && $this->safe_bool($this->options, 'builderFee', true)) {
             $returnValue['builder'] = $order['builder'];
-            $returnValue['builderFee'] = $this->parse_to_int($this->convert_to_big_int_custom($this->fee_amount_multiplier()) * floatval($order['builder_fee'])); // the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            $returnValue['builderFee'] = $this->parse_to_int(Precise::string_mul($this->number_to_string($this->fee_amount_multiplier()), $this->safe_string($order, 'builder_fee', '0')));
         }
         return $returnValue;
     }
@@ -2272,30 +2293,27 @@ class grvt extends Exchange {
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         $this->load_markets_and_sign_in();
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params);
+            return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate);
         }
         $request = array(
-            'sub_account_id' => $this->get_sub_account_id($params),
+            'sub_account_id' => $this->get_sub_account_id($paramsPaginate),
         );
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['base'] = array();
-            $request['base'][] = $market['baseId'];
-            $request['quote'] = array();
-            $request['quote'][] = $market['quoteId'];
+            $request['base'] = array( $market['baseId'] );
+            $request['quote'] = array( $market['quoteId'] );
         }
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->privateTradingPostFullV1FillHistory($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        $response = $this->privateTradingPostFullV1FillHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -2345,19 +2363,21 @@ class grvt extends Exchange {
         $request = array(
             'sub_account_id' => $this->get_sub_account_id($params),
         );
-        if ($symbols !== null) {
-            $symbols = $this->market_symbols($symbols);
-            $request['base'] = array();
-            $request['quote'] = array();
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($symbolsNormalized !== null) {
+            $baseIds = array();
+            $quoteIds = array();
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $market = $this->market($symbol);
-                if ($market['contract'] !== true) {
+                if (!$this->safe_bool($market, 'contract', false)) {
                     throw new BadRequest($this->id . ' fetchPositions() supports contract markets only');
                 }
-                $request['base'][] = $market['baseId'];
-                $request['quote'][] = $market['quoteId'];
+                $baseIds[] = $market['baseId'];
+                $quoteIds[] = $market['quoteId'];
             }
+            $request['base'] = $baseIds;
+            $request['quote'] = $quoteIds;
         }
         $response = $this->privateTradingPostFullV1Positions($this->extend($request, $params));
         //
@@ -2386,7 +2406,7 @@ class grvt extends Exchange {
         //    }
         //
         $result = $this->safe_list($response, 'result', array());
-        return $this->parse_positions($result, $symbols);
+        return $this->parse_positions($result, $symbolsNormalized);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -2415,13 +2435,22 @@ class grvt extends Exchange {
         $timestamp = $this->safe_integer_product($position, 'event_time', 0.000001);
         $sizeRaw = $this->safe_string($position, 'size');
         $isLong = (Precise::string_ge($sizeRaw, '0'));
-        $side = $isLong ? 'long' : 'short';
+        $side = 'short';
+        if ($isLong) {
+            $side = 'long';
+        }
+        // isolated_balance is the wallet balance reserved for the isolated position
+        $marginMode = $this->safe_string_lower($position, 'margin_type');
+        $positionMargin = null;
+        if ($marginMode === 'isolated') {
+            $positionMargin = $this->safe_number($position, 'isolated_balance');
+        }
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
             'symbol' => $this->safe_symbol($marketId, $market),
             'notional' => $this->parse_number(Precise::string_abs($this->safe_string($position, 'notional'))),
-            'marginMode' => null,
+            'marginMode' => $marginMode,
             'liquidationPrice' => $this->safe_number($position, 'est_liquidation_price'),
             'entryPrice' => $this->safe_number($position, 'entry_price'),
             'unrealizedPnl' => $this->safe_number($position, 'unrealized_pnl'),
@@ -2435,10 +2464,11 @@ class grvt extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'lastUpdateTimestamp' => $this->safe_integer($position, 'lastUpdateTime'),
-            'maintenanceMargin' => $this->safe_number($position, 'maintenanceMargin'),
+            'maintenanceMargin' => $this->safe_number_2($position, 'isolated_mm', 'maintenanceMargin'),
             'maintenanceMarginPercentage' => null,
+            'positionMargin' => $positionMargin,
             'collateral' => null,
-            'initialMargin' => $this->safe_number($position, 'initialMargin'),
+            'initialMargin' => $this->safe_number_2($position, 'isolated_im', 'initialMargin'),
             'initialMarginPercentage' => null,
             'leverage' => $this->safe_number($position, 'leverage'),
             'marginRatio' => null,
@@ -2489,7 +2519,7 @@ class grvt extends Exchange {
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         $this->load_markets_and_sign_in();
         $market = $this->market($symbol);
@@ -2602,30 +2632,27 @@ class grvt extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structure~
          */
         $this->load_markets_and_sign_in();
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchFundingHistory', $symbol, $since, $limit, $params, 1000);
+            return $this->fetch_paginated_call_dynamic('fetchFundingHistory', $symbol, $since, $limit, $paramsPaginate, 1000);
         }
         $request = array(
-            'sub_account_id' => $this->get_sub_account_id($params),
+            'sub_account_id' => $this->get_sub_account_id($paramsPaginate),
         );
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['base'] = array();
-            $request['base'][] = $market['baseId'];
-            $request['quote'] = array();
-            $request['quote'][] = $market['quoteId'];
+            $request['base'] = array( $market['baseId'] );
+            $request['quote'] = array( $market['quoteId'] );
         }
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->privateTradingPostFullV1FundingPaymentHistory($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $paramsPaginate, 1000000);
+        $response = $this->privateTradingPostFullV1FundingPaymentHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -2646,7 +2673,7 @@ class grvt extends Exchange {
         return $this->parse_incomes($result, $market, $since, $limit);
     }
 
-    public function parse_income(mixed $income, ?array $market = null) {
+    public function parse_income(array $income, ?array $market = null) {
         //
         //            {
         //                "event_time": "1765267200004987902",
@@ -2692,19 +2719,17 @@ class grvt extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['base'] = array();
-            $request['base'][] = $market['baseId'];
-            $request['quote'] = array();
-            $request['quote'][] = $market['quoteId'];
+            $request['base'] = array( $market['baseId'] );
+            $request['quote'] = array( $market['quoteId'] );
         }
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        list($request, $params) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
         if ($since !== null) {
             $request['start_time'] = $this->number_to_string($since * 1000000);
         }
-        $response = $this->privateTradingPostFullV1OrderHistory($this->extend($request, $params));
+        list($requestUntilOptionString, $paramsUntilOptionString) = $this->handle_until_option_string('end_time', $request, $params, 1000000);
+        $response = $this->privateTradingPostFullV1OrderHistory($this->extend($requestUntilOptionString, $paramsUntilOptionString));
         //
         //    {
         //        "result": [
@@ -2871,12 +2896,12 @@ class grvt extends Exchange {
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_order_id');
         if ($clientOrderId !== null) {
-            $params = $this->omit($params, 'clientOrderId', 'client_order_id');
             $request['client_order_id'] = $clientOrderId;
         } else {
             $request['order_id'] = $id;
         }
-        $response = $this->privateTradingPostFullV1Order($this->extend($request, $params));
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, 'clientOrderId', 'client_order_id') : $params;
+        $response = $this->privateTradingPostFullV1Order($this->extend($request, $paramsOmitted));
         //
         //    {
         //        "result": {
@@ -3006,14 +3031,17 @@ class grvt extends Exchange {
         //        "ack": true
         //    }
         //
-        if (is_array($order) && array_key_exists('ack' ?? '', $order)) {
+        if ($this->safe_bool($order, 'ack') !== null) {
             return $this->safe_order(array(
                 'info' => $order,
                 'id' => null,
             ));
         }
-        $isMarket = $this->safe_bool($order, 'is_market');
-        $orderType = ($isMarket === true) ? 'market' : 'limit';
+        $isMarket = $this->safe_bool($order, 'is_market', false);
+        $orderType = 'limit';
+        if ($isMarket) {
+            $orderType = 'market';
+        }
         $isPostOnly = $this->safe_bool($order, 'post_only');
         $isReduceOnly = $this->safe_bool($order, 'reduce_only');
         $timeInForceRaw = $this->safe_string($order, 'time_in_force');
@@ -3029,12 +3057,14 @@ class grvt extends Exchange {
         $filledAmounts = $this->safe_list($stateObj, 'traded_size', array());
         $avgPrices = $this->safe_list($stateObj, 'avg_fill_price', array());
         $primaryOrderIndex = 0;
-        $firstLeg = $this->safe_dict($legs, $primaryOrderIndex);
-        if ($firstLeg !== null) {
-            $marketId = $this->safe_string($firstLeg, 'instrument');
-            $market = $this->safe_market($marketId, $market);
+        $firstLeg = $this->safe_dict($legs, 0, array());
+        $numLegs = count($legs);
+        $hasLeg = $numLegs > 0;
+        $legMarketId = $this->safe_string($firstLeg, 'instrument');
+        $marketResolved = $hasLeg ? $this->safe_market($legMarketId, $market) : $market;
+        if ($hasLeg) {
             $size = $this->safe_string($firstLeg, 'size');
-            $isBuyingAsset = ($this->safe_bool($firstLeg, 'is_buying_asset') === true);
+            $isBuyingAsset = $this->safe_bool($firstLeg, 'is_buying_asset', false);
             $side = $isBuyingAsset ? 'buy' : 'sell';
             $price = $this->safe_string($firstLeg, 'limit_price');
             $filled = $this->safe_string($filledAmounts, $primaryOrderIndex);
@@ -3042,9 +3072,7 @@ class grvt extends Exchange {
         }
         $timestamp = $this->safe_integer_product($metadata, 'create_time', 0.000001);
         // const triggerDetails = this.safeDict (metadata, 'trigger', {});
-        $legsLength = count($legs);
         return $this->safe_order(array(
-            'isMultiLeg' => ($legsLength > 1),
             'id' => $this->safe_string($order, 'order_id'),
             'clientOrderId' => $this->safe_string($metadata, 'client_order_id'),
             'timestamp' => $timestamp,
@@ -3052,7 +3080,7 @@ class grvt extends Exchange {
             'lastTradeTimestamp' => null,
             'lastUpdateTimestamp' => $this->safe_integer_product($stateObj, 'update_time', 0.000001),
             'status' => $this->parse_order_status($this->safe_string($stateObj, 'status')),
-            'symbol' => $this->safe_string($market, 'symbol'),
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'type' => $orderType,
             'timeInForce' => $timeInForce,
             'postOnly' => $isPostOnly,
@@ -3068,7 +3096,7 @@ class grvt extends Exchange {
             'fees' => null,
             'reduceOnly' => $isReduceOnly,
             'info' => $order,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_time_in_force(?string $type): ?string {
@@ -3094,7 +3122,7 @@ class grvt extends Exchange {
         return $this->safe_integer($timeInForces, $timeInForce, 0);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'PENDING' => 'pending',
             'OPEN' => 'open',
@@ -3121,10 +3149,8 @@ class grvt extends Exchange {
         );
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['base'] = array();
-            $request['base'][] = $market['baseId'];
-            $request['quote'] = array();
-            $request['quote'][] = $market['quoteId'];
+            $request['base'] = array( $market['baseId'] );
+            $request['quote'] = array( $market['quoteId'] );
         }
         $response = $this->privateTradingPostFullV1CancelAllOrders($this->extend($request, $params));
         //
@@ -3157,12 +3183,12 @@ class grvt extends Exchange {
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'client_order_id');
         if ($clientOrderId !== null) {
-            $params = $this->omit($params, 'clientOrderId');
             $request['client_order_id'] = $clientOrderId;
         } else {
             $request['order_id'] = $id;
         }
-        $response = $this->privateTradingPostFullV1CancelOrder($this->extend($request, $params));
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, 'clientOrderId') : $params;
+        $response = $this->privateTradingPostFullV1CancelOrder($this->extend($request, $paramsOmitted));
         //
         //    {
         //        "result": {
@@ -3174,7 +3200,7 @@ class grvt extends Exchange {
         return $this->parse_order($result);
     }
 
-    public function eip_domain_data() {
+    public function eip_domain_data(): array {
         //     GrvtEnv.DEV.value: 327,
         //     GrvtEnv.STAGING.value: 327,
         //     GrvtEnv.TESTNET.value: 326,
@@ -3186,15 +3212,16 @@ class grvt extends Exchange {
         );
     }
 
-    public function fee_amount_multiplier() {
+    public function fee_amount_multiplier(): int {
         return $this->convert_to_big_int_custom('10000'); // multiply needed https://t.me/c/3396937126/88
     }
 
-    public function create_signed_request(mixed $request, string $structureType, ?array $currencyObj = null, ?string $signerAddress = null): array {
+    public function create_signed_request(array $request, string $structureType, ?array $currencyObj = null, ?string $signerAddress = null): array {
         $messageData = null;
+        $requestSignature = $this->safe_dict($request, 'signature', array());
         if ($structureType === 'EIP712_TRANSFER_TYPE') {
             $amountMultiplier = $this->convert_to_big_int_custom('1000000');
-            $amountInt = $request['num_tokens'] * $amountMultiplier;
+            $amountInt = Precise::string_mul($this->safe_string($request, 'num_tokens', '0'), $this->number_to_string($amountMultiplier));
             if ($currencyObj === null) {
                 throw new ExchangeError($this->id . ' createSignedRequest() missing currencyObj');
             }
@@ -3205,8 +3232,8 @@ class grvt extends Exchange {
                 'toSubAccount' => $request['to_sub_account_id'],
                 'tokenCurrency' => $currencyObj['numericId'],
                 'numTokens' => $this->parse_to_int($amountInt),
-                'nonce' => $request['signature']['nonce'],
-                'expiration' => $request['signature']['expiration'],
+                'nonce' => $requestSignature['nonce'],
+                'expiration' => $requestSignature['expiration'],
             );
         } elseif ($structureType === 'EIP712_WITHDRAWAL_TYPE') {
             $amountMultiplier = $this->convert_to_big_int_custom('1000000');
@@ -3217,9 +3244,9 @@ class grvt extends Exchange {
                 'fromAccount' => $request['from_account_id'],
                 'toEthAddress' => $request['to_eth_address'],
                 'tokenCurrency' => $currencyObj['numericId'],
-                'numTokens' => $this->parse_to_int($request['num_tokens'] * $amountMultiplier),
-                'nonce' => $request['signature']['nonce'],
-                'expiration' => $request['signature']['expiration'],
+                'numTokens' => $this->parse_to_int(Precise::string_mul($this->safe_string($request, 'num_tokens', '0'), $this->number_to_string($amountMultiplier))),
+                'nonce' => $requestSignature['nonce'],
+                'expiration' => $requestSignature['expiration'],
             );
         } elseif ($structureType === 'EIP712_ORDER_TYPE' || $structureType === 'EIP712_ORDER_WITH_BUILDER_TYPE') {
             $messageData = $this->eip_message_for_order($request, $structureType);
@@ -3228,34 +3255,46 @@ class grvt extends Exchange {
             $messageData = array(
                 'mainAccountID' => $request['main_account_id'],
                 'builderAccountID' => $request['builder_account_id'],
-                'maxFutureFeeRate' => $this->parse_to_int(floatval($request['max_futures_fee_rate']) * $amountMultiplier),
-                'maxSpotFeeRate' => $this->parse_to_int(floatval($request['max_spot_fee_rate']) * $amountMultiplier),
-                'nonce' => $request['signature']['nonce'],
-                'expiration' => $request['signature']['expiration'],
+                'maxFutureFeeRate' => $this->parse_to_int(Precise::string_mul($this->safe_string($request, 'max_futures_fee_rate', '0'), $this->number_to_string($amountMultiplier))),
+                'maxSpotFeeRate' => $this->parse_to_int(Precise::string_mul($this->safe_string($request, 'max_spot_fee_rate', '0'), $this->number_to_string($amountMultiplier))),
+                'nonce' => $requestSignature['nonce'],
+                'expiration' => $requestSignature['expiration'],
             );
         } elseif ($structureType === 'EIP712_WALLETLOGIN_TYPE') {
             $messageData = array(
                 'signer' => $request['address'],
-                'nonce' => $request['signature']['nonce'],
-                'expiration' => $request['signature']['expiration'],
+                'nonce' => $requestSignature['nonce'],
+                'expiration' => $requestSignature['expiration'],
             );
         }
         $domainData = $this->eip_domain_data();
         $definitions = $this->eip_definitions();
         $ethEncodedMessage = $this->eth_encode_structured_data($domainData, $definitions[$structureType], $messageData);
-        $ethEncodedMessageHashed = '0x' . $this->hash($ethEncodedMessage, 'keccak', 'hex');
         $usesPrivKey = $this->uses_private_key(); // py transpiler needs this line separated
         $secretOrPrivkey = $usesPrivKey ? $this->privateKey : $this->secret;
         $privateKeyWithoutZero = $this->remove0x_prefix($secretOrPrivkey);
-        $signature = $this->ecdsa($this->remove0x_prefix($ethEncodedMessageHashed), $privateKeyWithoutZero, 'secp256k1', null);
-        $request['signature']['r'] = $this->format_signature_rs($signature['r']);
-        $request['signature']['s'] = $this->format_signature_rs($signature['s']);
-        $request['signature']['v'] = $this->sum(27, $signature['v']);
-        $request['signature']['signer'] = ($signerAddress === null) ? $this->eth_get_address_from_private_key('0x' . $privateKeyWithoutZero) : $signerAddress;
+        $signature = $this->ecdsa($this->hash($ethEncodedMessage, 'keccak', 'hex'), $privateKeyWithoutZero, 'secp256k1', null);
+        $rHex = $this->safe_string($signature, 'r', '');
+        $sHex = $this->safe_string($signature, 's', '');
+        $signatureEntry = array(
+            'signer' => null,
+            'r' => $this->format_signature_rs($rHex),
+            's' => $this->format_signature_rs($sHex),
+            'v' => $this->sum(27, $signature['v']),
+            'expiration' => $requestSignature['expiration'],
+            'nonce' => $requestSignature['nonce'],
+            'chain_id' => $requestSignature['chain_id'],
+        );
+        if ($signerAddress === null) {
+            $signatureEntry['signer'] = $this->eth_get_address_from_private_key('0x' . $privateKeyWithoutZero);
+        } else {
+            $signatureEntry['signer'] = $signerAddress;
+        }
+        $request['signature'] = $signatureEntry;
         return $request;
     }
 
-    public function format_signature_rs(string $value) {
+    public function format_signature_rs(string $value): string {
         $padded = str_pad($value, 64, '0', STR_PAD_LEFT);
         if (str_starts_with($padded, '0x')) {
             return $padded;
@@ -3264,8 +3303,9 @@ class grvt extends Exchange {
         }
     }
 
-    public function default_signature() {
-        $expiration = $this->milliseconds() * 1000000 + 1000000 * $this->safe_integer($this->options, 'expirationSeconds', 30) * 1000;
+    public function default_signature(): array {
+        $expirationSeconds = $this->safe_integer($this->options, 'expirationSeconds', 30);
+        $expiration = $this->milliseconds() * 1000000 + 1000000 * $expirationSeconds * 1000;
         return array(
             'signer' => '',
             'r' => '',
@@ -3277,24 +3317,32 @@ class grvt extends Exchange {
         );
     }
 
-    public function handle_until_option_string(string $key, array $request, ?array $params = null, float $multiplier = 1): array {
+    public function handle_until_option_string(string $key, array $request, $params = array(), int $multiplier = 1): array {
         $until = $this->safe_integer_2($params, 'until', 'till');
         if ($until !== null) {
             $request[$key] = $this->number_to_string($this->parse_to_int($until * $multiplier));
-            $params = $this->omit($params, array( 'until', 'till' ));
+            return array( $request, $this->omit($params, array( 'until', 'till' )) );
         }
         return array( $request, $params );
     }
 
-    public function request_id() {
+    public function request_id(): int {
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $query = $this->omit($params, $this->extract_params($path));
-        $url = $this->urls['api'][$api] . $path;
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $requestHeaders = null;
+        $requestBody = null;
+        $requestPath = $path;
+        $query = $this->omit($params, $this->extract_params($requestPath));
+        $apiName = $api[0];
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $requestPath;
         $queryString = '';
         if ($method === 'GET') {
             if (count($query) > 0) {
@@ -3304,54 +3352,54 @@ class grvt extends Exchange {
         } elseif ($method === 'POST') {
             // the venue rejects json POSTs without an explicit content type with 1003 malformed syntax,
             // the private branch below sets its own headers, this covers the public market-data endpoints
-            $headers = array(
+            $requestHeaders = array(
                 'Content-Type' => 'application/json',
             );
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            $paramsKeys = is_array($params) ? array_keys($params) : array();
-            $paramsKeysLength = count($paramsKeys);
-            if ($paramsKeysLength === 0) {
-                $body = '{}';
+            if (count($params) === 0) {
+                $requestBody = '{}';
             } else {
-                $body = $this->json($params);
+                $requestBody = $this->json($params);
             }
         }
-        $isPrivate = str_starts_with($api, 'private');
-        if ($isPrivate === true) {
+        $isPrivate = str_starts_with($apiName, 'private');
+        if ($isPrivate) {
             $this->check_required_credentials();
             if ($queryString !== '') {
-                $path = $path . '?' . $queryString;
+                $requestPath = $path . '?' . $queryString;
             }
-            $headers = array(
-                'Content-Type' => 'application/json',
-            );
-            if ((str_ends_with($path, 'auth/api_key/login') === true) || (str_ends_with($path, 'auth/wallet/login') === true)) {
-                $headers['Cookie'] = 'rm=true;';
+            if (str_ends_with($requestPath, 'auth/api_key/login') || str_ends_with($requestPath, 'auth/wallet/login')) {
+                $requestHeaders = array(
+                    'Content-Type' => 'application/json',
+                    'Cookie' => 'rm=true;',
+                );
             } else {
                 $accountId = $this->safe_string($this->options, 'AuthAccountId');
                 $cookieValue = $this->safe_string($this->options, 'AuthCookieValue');
                 if ($cookieValue === null || $accountId === null) {
-                    throw new AuthenticationError($this->id . ' : at first, you need to authenticate with exchange using signIn() $method->');
+                    throw new AuthenticationError($this->id . ' : at first, you need to authenticate with exchange using signIn() method.');
                 }
-                $headers['Cookie'] = $cookieValue;
-                $headers['X-Grvt-Account-Id'] = $accountId;
+                $requestHeaders = array(
+                    'Content-Type' => 'application/json',
+                    'Cookie' => $cookieValue,
+                    'X-Grvt-Account-Id' => $accountId,
+                );
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (str_ends_with($url, 'auth/api_key/login') || str_ends_with($url, 'auth/wallet/login')) {
             $accountId = $this->safe_string_2($headers, 'X-Grvt-Account-Id', 'x-grvt-account-id');
             $this->options['AuthAccountId'] = $accountId;
             $cookie = $this->safe_string_2($headers, 'Set-Cookie', 'set-cookie');
             if ($cookie !== null) {
-                $cookieValue = explode(';', $cookie)[0];
-                $this->options['AuthCookieValue'] = $cookieValue;
+                $this->options['AuthCookieValue'] = $this->safe_string(explode(';', $cookie), 0, '');
             }
-            if ($this->options['AuthCookieValue'] === null || $this->options['AuthAccountId'] === null) {
-                throw new AuthenticationError($this->id . ' signIn() failed to receive auth-$cookie or account-id');
+            if ($this->safe_string($this->options, 'AuthCookieValue') === null || $this->safe_string($this->options, 'AuthAccountId') === null) {
+                throw new AuthenticationError($this->id . ' signIn() failed to receive auth-cookie or account-id');
             }
         } else {
             $errorCode = $this->safe_string($response, 'code');

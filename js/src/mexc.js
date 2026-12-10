@@ -23,7 +23,7 @@ export default class mexc extends Exchange {
             'countries': ['SC'], // Seychelles
             'rateLimit': 50, // default rate limit is 20 times per second
             'version': 'v3',
-            'certified': true,
+            'certified': false,
             'pro': true,
             'has': {
                 'CORS': undefined,
@@ -82,7 +82,7 @@ export default class mexc extends Exchange {
                 'fetchFundingIntervals': false,
                 'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
-                'fetchFundingRates': false,
+                'fetchFundingRates': true,
                 'fetchIndexOHLCV': true,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
@@ -297,6 +297,7 @@ export default class mexc extends Exchange {
                             'depth_commits/{symbol}/{limit}': { 'cost': 2 },
                             'index_price/{symbol}': { 'cost': 2 },
                             'fair_price/{symbol}': { 'cost': 2 },
+                            'funding_rate': { 'cost': 2 },
                             'funding_rate/{symbol}': { 'cost': 2 },
                             'kline/{symbol}': { 'cost': 2 },
                             'kline/index_price/{symbol}': { 'cost': 2 },
@@ -481,8 +482,8 @@ export default class mexc extends Exchange {
                 'trading': {
                     'tierBased': false,
                     'percentage': true,
-                    'maker': this.parseNumber('0.002'), // maker / taker
-                    'taker': this.parseNumber('0.002'),
+                    'maker': this.parseNumber('0.00'),
+                    'taker': this.parseNumber('0.0005'),
                 },
             },
             'options': {
@@ -524,9 +525,9 @@ export default class mexc extends Exchange {
                     },
                 },
                 'defaultType': 'spot', // spot, swap
-                'defaultNetwork': 'ETH',
+                'defaultNetwork': 'ERC20',
                 'defaultNetworks': {
-                    'ETH': 'ETH',
+                    'ETH': 'ERC20',
                     'USDT': 'ERC20',
                     'USDC': 'ERC20',
                     'BTC': 'BTC',
@@ -726,9 +727,9 @@ export default class mexc extends Exchange {
                     // OKB <> OKT (for usdt it's exception) for OKC, PMEER, FLARE, STRD, ZEL, FUND, "NONE", CRING, FREETON, QTZ  (probably unique network is meant), HT, BSC(RACAV1), BSC(RACAV2), AMBROSUS, BAJUN, NOM. their individual info is at https://www.mexc.com/api/platform/asset/spot/{COINNAME}
                 },
                 'networksById': {
-                    'BNB Smart Chain(BEP20-RACAV1)': 'BSC',
-                    'BNB Smart Chain(BEP20-RACAV2)': 'BSC',
-                    'BNB Smart Chain(BEP20)': 'BSC',
+                    'BNB Smart Chain(BEP20-RACAV1)': 'BEP20',
+                    'BNB Smart Chain(BEP20-RACAV2)': 'BEP20',
+                    'BNB Smart Chain(BEP20)': 'BEP20',
                     'Ethereum(ERC20)': 'ERC20',
                     // TODO: unified names undecided for PEPE COIN BSC, SMART BLOCKCHAIN, f(x)Core, Syscoin Rollux, Syscoin UTXO,
                     // zkSync Era, zkSync Lite, Darwinia Smart Chain, Arbitrum One(ARB-Bridged), Optimism(OP-Bridged), Polygon(MATIC-Bridged)
@@ -827,7 +828,7 @@ export default class mexc extends Exchange {
                             'mark': true,
                             'index': true,
                         },
-                        'triggerDirection': true, // todo
+                        'triggerDirection': true,
                         'stopLossPrice': false, // todo
                         'takeProfitPrice': false, // todo
                         'hedged': true,
@@ -1065,11 +1066,13 @@ export default class mexc extends Exchange {
         let status = undefined;
         let updated = undefined;
         if (marketType === 'spot') {
-            response = await this.spotPublicGetPing(query);
+            const spotResponse = await this.spotPublicGetPing(query);
+            response = spotResponse;
             //
             //     {}
             //
-            const keys = Object.keys(response);
+            const spotResponseCopy = this.extend({}, spotResponse);
+            const keys = Object.keys(spotResponseCopy);
             const length = keys.length;
             status = (length > 0) ? this.json(response) : 'ok';
         }
@@ -1078,7 +1081,7 @@ export default class mexc extends Exchange {
             //
             //     {"success":true,"code":"0","data":"1648124374985"}
             //
-            const success = (this.safeBool(response, 'success') === true);
+            const success = this.safeBool(response, 'success', false);
             status = success ? 'ok' : this.json(response);
             updated = this.safeInteger(response, 'data');
         }
@@ -1234,7 +1237,7 @@ export default class mexc extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchMarkets(params = {}) {
-        if (this.options['adjustForTimeDifference'] === true) {
+        if (this.safeBool(this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference();
         }
         const spotMarketPromise = this.fetchSpotMarkets(params);
@@ -1304,6 +1307,9 @@ export default class mexc extends Exchange {
             const quoteId = this.safeString(market, 'quoteAsset');
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const status = this.safeString(market, 'status');
             const isSpotTradingAllowed = this.safeBool(market, 'isSpotTradingAllowed');
             let active = false;
@@ -1436,6 +1442,9 @@ export default class mexc extends Exchange {
             const settleId = this.safeString(market, 'settleCoin');
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const settle = this.safeCurrencyCode(settleId);
             const state = this.safeString(market, 'state');
             const isLinear = quote === settle;
@@ -1515,8 +1524,7 @@ export default class mexc extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        let orderbook = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             const response = await this.spotPublicGetDepth(this.extend(request, params));
             //
             //     {
@@ -1532,10 +1540,11 @@ export default class mexc extends Exchange {
             //     }
             //
             const spotTimestamp = this.safeInteger(response, 'timestamp');
-            orderbook = this.parseOrderBook(response, symbol, spotTimestamp);
-            orderbook['nonce'] = this.safeInteger(response, 'lastUpdateId');
+            const spotOrderbook = this.parseOrderBook(response, symbol, spotTimestamp);
+            spotOrderbook['nonce'] = this.safeInteger(response, 'lastUpdateId');
+            return spotOrderbook;
         }
-        else if (market['swap'] === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             const response = await this.contractPublicGetDepthSymbol(this.extend(request, params));
             //
             //     {
@@ -1557,10 +1566,11 @@ export default class mexc extends Exchange {
             //
             const data = this.safeDict(response, 'data');
             const timestamp = this.safeInteger(data, 'timestamp');
-            orderbook = this.parseOrderBook(data, symbol, timestamp);
-            orderbook['nonce'] = this.safeInteger(data, 'version');
+            const swapOrderbook = this.parseOrderBook(data, symbol, timestamp);
+            swapOrderbook['nonce'] = this.safeInteger(data, 'version');
+            return swapOrderbook;
         }
-        return orderbook;
+        throw new NotSupported(this.id + ' fetchOrderBook() does not support ' + this.safeString(market, 'type', '') + ' markets');
     }
     parseOrderBookBidAsk(bidask, priceKey = 0, amountKey = 1, countOrIdKey = 2) {
         const countKey = 2;
@@ -1598,7 +1608,7 @@ export default class mexc extends Exchange {
             request['limit'] = limit;
         }
         let trades = [];
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             const until = this.safeInteger2(params, 'endTime', 'until');
             if (since !== undefined) {
                 request['startTime'] = since;
@@ -1614,15 +1624,15 @@ export default class mexc extends Exchange {
             }
             let method = this.safeString(this.options, 'fetchTradesMethod', 'spotPublicGetAggTrades');
             method = this.safeString(params, 'method', method); // AggTrades, HistoricalTrades, Trades
-            params = this.omit(params, ['method']);
+            const paramsOmitted = this.omit(params, ['method']);
             if (method === 'spotPublicGetAggTrades') {
-                trades = await this.spotPublicGetAggTrades(this.extend(request, params));
+                trades = await this.spotPublicGetAggTrades(this.extend(request, paramsOmitted));
             }
             else if (method === 'spotPublicGetHistoricalTrades') {
-                trades = await this.spotPublicGetHistoricalTrades(this.extend(request, params));
+                trades = await this.spotPublicGetHistoricalTrades(this.extend(request, paramsOmitted));
             }
             else if (method === 'spotPublicGetTrades') {
-                trades = await this.spotPublicGetTrades(this.extend(request, params));
+                trades = await this.spotPublicGetTrades(this.extend(request, paramsOmitted));
             }
             else {
                 throw new NotSupported(this.id + ' fetchTrades() not support this method');
@@ -1658,7 +1668,7 @@ export default class mexc extends Exchange {
             //     ]
             //
         }
-        else if (market['swap'] === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             const response = await this.contractPublicGetDealsSymbol(this.extend(request, params));
             //
             //     {
@@ -1686,14 +1696,15 @@ export default class mexc extends Exchange {
         let orderId = undefined;
         let symbol = undefined;
         let fee = undefined;
-        const type = undefined;
         let side = undefined;
         let takerOrMaker = undefined;
         let priceString = undefined;
         let amountString = undefined;
         let costString = undefined;
+        let marketResolved = undefined;
         // if swap
-        if ('v' in trade) {
+        const swapVolume = this.safeString(trade, 'v');
+        if (swapVolume !== undefined) {
             //
             // swap: fetchTrades
             //
@@ -1707,8 +1718,8 @@ export default class mexc extends Exchange {
             //     }
             //
             timestamp = this.safeInteger(trade, 't');
-            market = this.safeMarket(undefined, market);
-            symbol = market['symbol'];
+            marketResolved = this.safeMarket(undefined, market);
+            symbol = this.safeString(marketResolved, 'symbol');
             priceString = this.safeString(trade, 'p');
             amountString = this.safeString(trade, 'v');
             side = this.parseOrderSide(this.safeString(trade, 'T'));
@@ -1766,21 +1777,22 @@ export default class mexc extends Exchange {
             //         }
             //
             const marketId = this.safeString(trade, 'symbol');
-            market = this.safeMarket(marketId, market);
-            symbol = market['symbol'];
+            marketResolved = this.safeMarket(marketId, market);
+            symbol = this.safeString(marketResolved, 'symbol');
             id = this.safeString2(trade, 'id', 'a');
             priceString = this.safeString2(trade, 'price', 'p');
             orderId = this.safeString(trade, 'orderId');
             // if swap
-            if ('positionMode' in trade) {
+            const positionMode = this.safeString(trade, 'positionMode');
+            if (positionMode !== undefined) {
                 timestamp = this.safeInteger(trade, 'timestamp');
                 amountString = this.safeString(trade, 'vol');
-                side = this.parseOrderSide(this.safeString(trade, 'side'));
+                side = this.parseContractOrderSide(this.safeString(trade, 'side'));
                 fee = {
                     'cost': this.safeString(trade, 'fee'),
                     'currency': this.safeCurrencyCode(this.safeString(trade, 'feeCurrency')),
                 };
-                const isTaker = (this.safeBool(trade, 'taker') === true);
+                const isTaker = this.safeBool2(trade, 'isTaker', 'taker', false);
                 takerOrMaker = isTaker ? 'taker' : 'maker';
             }
             else {
@@ -1791,13 +1803,13 @@ export default class mexc extends Exchange {
                 const isMaker = this.safeBool(trade, 'isMaker');
                 const buyerMaker = this.safeBool2(trade, 'isBuyerMaker', 'm');
                 if (isMaker !== undefined) {
-                    takerOrMaker = (isMaker === true) ? 'maker' : 'taker';
+                    takerOrMaker = (isMaker) ? 'maker' : 'taker';
                 }
                 if (isBuyer !== undefined) {
-                    side = (isBuyer === true) ? 'buy' : 'sell';
+                    side = (isBuyer) ? 'buy' : 'sell';
                 }
                 if (buyerMaker !== undefined) {
-                    side = (buyerMaker === true) ? 'sell' : 'buy';
+                    side = (buyerMaker) ? 'sell' : 'buy';
                     takerOrMaker = 'taker';
                 }
                 const feeAsset = this.safeString(trade, 'commissionAsset');
@@ -1818,7 +1830,7 @@ export default class mexc extends Exchange {
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'symbol': symbol,
-            'type': type,
+            'type': undefined,
             'side': side,
             'takerOrMaker': takerOrMaker,
             'price': priceString,
@@ -1826,7 +1838,7 @@ export default class mexc extends Exchange {
             'cost': costString,
             'fee': fee,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -1850,11 +1862,10 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const maxLimit = (market['spot'] === true) ? 500 : 2000; // docs say 1000 for spot, but in practice it's 500
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchOHLCV', 'paginate', false);
+        const maxLimit = (this.safeBool(market, 'spot', false)) ? 500 : 2000; // docs say 1000 for spot, but in practice it's 500
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, params, maxLimit);
+            return await this.fetchPaginatedCallDeterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit);
         }
         const options = this.safeDict(this.options, 'timeframes', {});
         const timeframes = this.safeDict(options, market['type'], {});
@@ -1865,21 +1876,30 @@ export default class mexc extends Exchange {
             'interval': timeframeValue,
         };
         let candles = [];
-        const until = this.safeInteger2(params, 'until', 'endTime');
-        let start = since;
-        if ((until !== undefined) && (since === undefined)) {
-            params = this.omit(params, ['until']);
-            const usedLimit = (limit !== undefined && limit !== null && limit !== 0) ? limit : maxLimit;
-            start = until - (usedLimit * duration);
+        const until = this.safeInteger2(paramsPaginate, 'until', 'endTime');
+        const omitUntil = (until !== undefined) && (since === undefined);
+        let paramsUntil = paramsPaginate;
+        if (omitUntil) {
+            paramsUntil = this.omit(paramsPaginate, ['until']);
         }
-        if (market['spot'] === true) {
-            if (start !== undefined) {
-                request['startTime'] = start;
-                if (until === undefined) {
-                    // we have to calculate it assuming we can get at most 2000 entries per request
-                    const end = this.sum(since, maxLimit * duration);
-                    const now = this.milliseconds();
-                    request['endTime'] = Math.min(end, now);
+        if (this.safeBool(market, 'spot', false)) {
+            if (since !== undefined) {
+                request['startTime'] = since;
+            }
+            if ((since !== undefined) && (until === undefined)) {
+                // we have to calculate it assuming we can get at most 2000 entries per request
+                const spotWindow = 500 * duration; // maxLimit is 500 for spot
+                const now = this.milliseconds();
+                const latestStart = now - spotWindow;
+                request['endTime'] = (since < latestStart) ? this.sum(since, spotWindow) : now;
+            }
+            if (omitUntil && (until !== undefined)) {
+                if (limit !== undefined && limit !== null && limit !== 0) {
+                    request['startTime'] = until - (limit * duration);
+                }
+                else {
+                    const spotWindow = 500 * duration; // maxLimit is 500 for spot
+                    request['startTime'] = until - spotWindow;
                 }
             }
             if (limit !== undefined) {
@@ -1888,7 +1908,7 @@ export default class mexc extends Exchange {
             if (until !== undefined) {
                 request['endTime'] = until + 1; // mexc's endTime is not inclusive, so we add 1 ms to avoid missing the last candle in the results
             }
-            const response = await this.spotPublicGetKlines(this.extend(request, params));
+            const response = await this.spotPublicGetKlines(this.extend(request, paramsUntil));
             //
             //     [
             //       [
@@ -1905,27 +1925,33 @@ export default class mexc extends Exchange {
             //
             candles = this.toArray(response);
         }
-        else if (market['swap'] === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             if (since !== undefined) {
                 request['start'] = this.parseToInt(since / 1000);
             }
             if (until !== undefined) {
                 request['end'] = this.parseToInt(until / 1000);
                 if (since === undefined) {
-                    request['start'] = this.parseToInt(start / 1000);
+                    if (limit !== undefined && limit !== null && limit !== 0) {
+                        request['start'] = this.parseToInt((until - (limit * duration)) / 1000);
+                    }
+                    else {
+                        const swapWindow = 2000 * duration; // maxLimit is 2000 for swap
+                        request['start'] = this.parseToInt((until - swapWindow) / 1000);
+                    }
                 }
             }
-            const priceType = this.safeString(params, 'price', 'default');
-            params = this.omit(params, 'price');
-            let response;
+            const priceType = this.safeString(paramsUntil, 'price', 'default');
+            const paramsOmitted = this.omit(paramsUntil, 'price');
+            let swapResponse;
             if (priceType === 'default') {
-                response = await this.contractPublicGetKlineSymbol(this.extend(request, params));
+                swapResponse = await this.contractPublicGetKlineSymbol(this.extend(request, paramsOmitted));
             }
             else if (priceType === 'index') {
-                response = await this.contractPublicGetKlineIndexPriceSymbol(this.extend(request, params));
+                swapResponse = await this.contractPublicGetKlineIndexPriceSymbol(this.extend(request, paramsOmitted));
             }
             else if (priceType === 'mark') {
-                response = await this.contractPublicGetKlineFairPriceSymbol(this.extend(request, params));
+                swapResponse = await this.contractPublicGetKlineFairPriceSymbol(this.extend(request, paramsOmitted));
             }
             else {
                 throw new NotSupported(this.id + ' fetchOHLCV() not support this price type, [default, index, mark]');
@@ -1945,7 +1971,7 @@ export default class mexc extends Exchange {
             //         }
             //     }
             //
-            const data = this.safeValue(response, 'data');
+            const data = this.safeDict(swapResponse, 'data');
             candles = this.convertTradingViewToOHLCV(data, 'time', 'open', 'high', 'low', 'close', 'vol');
         }
         return this.parseOHLCVs(candles, market, timeframe, since, limit);
@@ -1980,8 +2006,7 @@ export default class mexc extends Exchange {
         if (symbols !== undefined) {
             const length = symbols.length;
             isSingularMarket = length === 1;
-            const firstSymbol = this.safeString(symbols, 0);
-            market = this.market(firstSymbol);
+            market = this.market(symbols[0]);
         }
         const [marketType, query] = this.handleMarketTypeAndParams('fetchTickers', market, params);
         let tickers = undefined;
@@ -2044,7 +2069,12 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            tickers = this.safeList(response, 'data', []);
+            if (isSingularMarket) {
+                tickers = this.safeDict(response, 'data', {}); // when queried with a symbol, "data" holds a single ticker object, like in fetchTicker
+            }
+            else {
+                tickers = this.safeList(response, 'data', []);
+            }
         }
         // when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
         if (isSingularMarket) {
@@ -2127,11 +2157,11 @@ export default class mexc extends Exchange {
             ticker = this.safeDict(response, 'data', {});
         }
         // when it's single symbol request, the returned structure is different (singular object) for both spot & swap, thus we need to wrap inside array
-        return this.parseTicker(ticker, market);
+        return this.parseTicker(this.extend({}, ticker), market);
     }
     parseTicker(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'symbol');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         let timestamp = undefined;
         let bid = undefined;
         let ask = undefined;
@@ -2145,9 +2175,9 @@ export default class mexc extends Exchange {
         let changePcnt = undefined;
         let changeValue = undefined;
         let prevClose = undefined;
-        const isSwap = this.safeBool(market, 'swap');
+        const isSwap = this.safeBool(marketResolved, 'swap', false);
         // if swap
-        if ((isSwap === true) || ('timestamp' in ticker)) {
+        if (isSwap || (this.safeString(ticker, 'timestamp') !== undefined)) {
             //
             //     {
             //         "symbol": "ETH_USDT",
@@ -2174,6 +2204,18 @@ export default class mexc extends Exchange {
             ask = this.safeString(ticker, 'ask1');
             baseVolume = this.safeString(ticker, 'volume24');
             quoteVolume = this.safeString(ticker, 'amount24');
+            const contractSize = this.safeString(marketResolved, 'contractSize');
+            if (isSwap && (contractSize !== undefined)) {
+                // volume24 counts contracts, amount24 is in the settle currency
+                const contractVolume = Precise.stringMul(baseVolume, contractSize);
+                if (this.safeBool(marketResolved, 'inverse', false)) {
+                    baseVolume = quoteVolume;
+                    quoteVolume = contractVolume;
+                }
+                else {
+                    baseVolume = contractVolume;
+                }
+            }
             high = this.safeString(ticker, 'high24Price');
             low = this.safeString(ticker, 'lower24Price');
             changeValue = this.safeString(ticker, 'riseFallValue');
@@ -2225,7 +2267,7 @@ export default class mexc extends Exchange {
             changePcnt = Precise.stringMul(changePcnt, '100');
         }
         return this.safeTicker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'open': open,
@@ -2244,7 +2286,7 @@ export default class mexc extends Exchange {
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -2306,7 +2348,7 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         const req = {
@@ -2329,8 +2371,8 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
-            throw new NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
+        if (!this.safeBool(market, 'spot', false)) {
+            throw new NotSupported(this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         const req = {
             'cost': cost,
@@ -2352,6 +2394,7 @@ export default class mexc extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.marginMode] only 'isolated' is supported for spot-margin trading
      * @param {float} [params.triggerPrice] The price at which a trigger order is triggered at
+     * @param {string} [params.triggerDirection] *swap only* 'ascending' triggers when the price rises to triggerPrice, 'descending' when it falls to it, default is 'ascending'
      * @param {bool} [params.postOnly] if true, the order will only be posted if it will be a maker order
      * @param {bool} [params.reduceOnly] *contract only* indicates if this order is to reduce the size of a position
      * @param {bool} [params.hedged] *swap only* true for hedged mode, false for one way mode, default is false
@@ -2370,7 +2413,7 @@ export default class mexc extends Exchange {
         }
         const market = this.market(symbol);
         const [marginMode, query] = this.handleMarginModeAndParams('createOrder', params);
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             return await this.createSpotOrder(market, type, side, amount, price, marginMode, query);
         }
         else {
@@ -2378,7 +2421,10 @@ export default class mexc extends Exchange {
         }
     }
     createSpotOrderRequest(market, type, side, amount, price = undefined, marginMode = undefined, params = {}) {
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        if ((type === undefined) || (side === undefined)) {
+            throw new ArgumentsRequired(this.id + ' createOrder() requires a type and a side argument');
+        }
         const orderSide = side.toUpperCase();
         const request = {
             'symbol': market['id'],
@@ -2387,10 +2433,8 @@ export default class mexc extends Exchange {
         };
         if (type === 'market') {
             const cost = this.safeNumber2(params, 'cost', 'quoteOrderQty');
-            params = this.omit(params, 'cost');
             if (cost !== undefined) {
-                amount = cost;
-                request['quoteOrderQty'] = this.costToPrecision(symbol, amount);
+                request['quoteOrderQty'] = this.costToPrecision(symbol, cost);
             }
             else {
                 if (price === undefined) {
@@ -2400,8 +2444,7 @@ export default class mexc extends Exchange {
                     const amountString = this.numberToString(amount);
                     const priceString = this.numberToString(price);
                     const quoteAmount = Precise.stringMul(amountString, priceString);
-                    amount = quoteAmount;
-                    request['quoteOrderQty'] = this.costToPrecision(symbol, amount);
+                    request['quoteOrderQty'] = this.costToPrecision(symbol, quoteAmount);
                 }
             }
         }
@@ -2411,24 +2454,24 @@ export default class mexc extends Exchange {
         if (price !== undefined) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
-        const clientOrderId = this.safeString(params, 'clientOrderId');
+        const paramsWithoutCost = (type === 'market') ? this.omit(params, 'cost') : params;
+        const clientOrderId = this.safeString(paramsWithoutCost, 'clientOrderId');
         if (clientOrderId !== undefined) {
             request['newClientOrderId'] = clientOrderId;
-            params = this.omit(params, ['type', 'clientOrderId']);
         }
+        const paramsWithoutClientOrderId = (clientOrderId !== undefined) ? this.omit(paramsWithoutCost, ['type', 'clientOrderId']) : paramsWithoutCost;
         if (marginMode !== undefined) {
             if (marginMode !== 'isolated') {
                 throw new BadRequest(this.id + ' createOrder() does not support marginMode ' + marginMode + ' for spot-margin trading');
             }
         }
-        let postOnly = undefined;
-        [postOnly, params] = this.handlePostOnly(type === 'market', type === 'LIMIT_MAKER', params);
-        if (postOnly === true) {
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(type === 'market', type === 'LIMIT_MAKER', paramsWithoutClientOrderId);
+        if (postOnly) {
             request['type'] = 'LIMIT_MAKER';
         }
-        const tif = this.safeString(params, 'timeInForce');
+        const tif = this.safeString(paramsPostOnly, 'timeInForce');
+        const paramsWithoutTif = (tif !== undefined) ? this.omit(paramsPostOnly, 'timeInForce') : paramsPostOnly;
         if (tif !== undefined) {
-            params = this.omit(params, 'timeInForce');
             if (tif === 'IOC') {
                 request['type'] = 'IMMEDIATE_OR_CANCEL';
             }
@@ -2436,7 +2479,7 @@ export default class mexc extends Exchange {
                 request['type'] = 'FILL_OR_KILL';
             }
         }
-        return this.extend(request, params);
+        return this.extend(request, paramsWithoutTif);
     }
     /**
      * @ignore
@@ -2459,10 +2502,10 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const test = this.safeBool(params, 'test', false);
-        params = this.omit(params, 'test');
-        const request = this.createSpotOrderRequest(market, type, side, amount, price, marginMode, params);
+        const paramsOmitted = this.omit(params, 'test');
+        const request = this.createSpotOrderRequest(market, type, side, amount, price, marginMode, paramsOmitted);
         let response;
-        if (test === true) {
+        if (test) {
             response = await this.spotPrivatePostOrderTest(request);
         }
         else {
@@ -2528,8 +2571,8 @@ export default class mexc extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const symbol = market['symbol'];
-        let openType = undefined;
+        const symbol = this.safeString(market, 'symbol', '');
+        let openType = this.safeInteger(params, 'openType', 2); // defaulting to cross margin
         if (marginMode !== undefined) {
             if (marginMode === 'cross') {
                 openType = 2;
@@ -2541,22 +2584,22 @@ export default class mexc extends Exchange {
                 throw new ArgumentsRequired(this.id + ' createSwapOrder() marginMode parameter should be either "cross" or "isolated"');
             }
         }
-        else {
-            openType = this.safeInteger(params, 'openType', 2); // defaulting to cross margin
-        }
-        if ((type !== 'limit') && (type !== 'market') && (type !== 1) && (type !== 2) && (type !== 3) && (type !== 4) && (type !== 5) && (type !== 6)) {
+        if ((type !== 'limit') && (type !== 'market') && (!this.inArray(type, [1, 2, 3, 4, 5, 6]))) {
             throw new InvalidOrder(this.id + ' createSwapOrder() order type must either limit, market, or 1 for limit orders, 2 for post-only orders, 3 for IOC orders, 4 for FOK orders, 5 for market orders or 6 to convert market price to current price');
         }
-        let postOnly = undefined;
-        [postOnly, params] = this.handlePostOnly(type === 'market', type === 2, params);
-        if (postOnly === true) {
-            type = 2;
-        }
-        else if (type === 'limit') {
-            type = 1;
+        let orderType = 0; // typed seed, every branch below assigns it
+        if (type === 'limit') {
+            orderType = 1;
         }
         else if (type === 'market') {
-            type = 6;
+            orderType = 6;
+        }
+        else {
+            orderType = this.parseToInt(type);
+        }
+        const [postOnly, paramsPostOnly] = this.handlePostOnly(type === 'market', orderType === 2, params);
+        if (postOnly) {
+            orderType = 2;
         }
         let volString = this.amountToPrecision(symbol, amount);
         if (volString === undefined) {
@@ -2565,11 +2608,11 @@ export default class mexc extends Exchange {
         const request = {
             'symbol': market['id'],
             // 'price': parseFloat (this.priceToPrecision (symbol, price)),
-            'vol': parseFloat(volString),
+            'vol': this.parseNumber(volString),
             // 'leverage': int, // required for isolated margin
             // 'side': side, // 1 open long, 2 close short, 3 open short, 4 close long
             // order types: 1 limit, 2 post only (PO), 3 IOC, 4 FOK, 5 market, 6 convert market price to current price
-            'type': type,
+            'type': orderType,
             'openType': openType, // 1 isolated, 2 cross
             // 'positionId': 1394650, // long, filling in this parameter when closing a position is recommended
             // 'externalOid': clientOrderId,
@@ -2579,25 +2622,24 @@ export default class mexc extends Exchange {
             // 'trend': 1, // Required for trigger order 1: latest price, 2: fair price, 3: index price
             // 'orderType': 1, // Required for trigger order 1: limit order,2:Post Only Maker,3: close or cancel instantly ,4: close or cancel completely,5: Market order
         };
-        if ((type !== 5) && (type !== 6) && (type !== 'market')) {
+        if ((orderType !== 5) && (orderType !== 6)) {
             let priceString = this.priceToPrecision(symbol, price);
             if (priceString === undefined) {
                 priceString = '0';
             }
-            request['price'] = parseFloat(priceString);
+            request['price'] = this.parseNumber(priceString);
         }
         if (openType === 1) {
-            const leverage = this.safeInteger(params, 'leverage');
+            const leverage = this.safeInteger(paramsPostOnly, 'leverage');
             if (leverage === undefined) {
                 throw new ArgumentsRequired(this.id + ' createSwapOrder() requires a leverage parameter for isolated margin orders');
             }
         }
-        const reduceOnly = this.safeBool(params, 'reduceOnly', false);
-        const hedged = this.safeBool(params, 'hedged', false);
+        const reduceOnly = this.safeBool(paramsPostOnly, 'reduceOnly', false);
+        const hedged = this.safeBool(paramsPostOnly, 'hedged', false);
         let sideInteger = undefined;
-        if (hedged === true) {
-            if (reduceOnly === true) {
-                params = this.omit(params, 'reduceOnly'); // hedged mode does not accept this parameter
+        if (hedged) {
+            if (reduceOnly) {
                 sideInteger = (side === 'buy') ? 4 : 2; // close short, close long
             }
             else {
@@ -2606,32 +2648,47 @@ export default class mexc extends Exchange {
             request['positionMode'] = 1;
         }
         else {
-            if (reduceOnly === true) {
+            if (reduceOnly) {
                 sideInteger = (side === 'buy') ? 2 : 4;
-                params = this.omit(params, 'reduceOnly');
             }
             else {
                 sideInteger = (side === 'buy') ? 1 : 3;
             }
         }
         request['side'] = sideInteger;
-        const clientOrderId = this.safeString2(params, 'clientOrderId', 'externalOid');
+        const paramsReduceOnly = (reduceOnly) ? this.omit(paramsPostOnly, 'reduceOnly') : paramsPostOnly; // hedged mode does not accept this parameter
+        const clientOrderId = this.safeString2(paramsReduceOnly, 'clientOrderId', 'externalOid');
         if (clientOrderId !== undefined) {
             request['externalOid'] = clientOrderId;
         }
-        const triggerPrice = this.safeNumber2(params, 'triggerPrice', 'stopPrice');
-        params = this.omit(params, ['clientOrderId', 'externalOid', 'postOnly', 'stopPrice', 'triggerPrice', 'hedged']);
+        const triggerPrice = this.safeNumber2(paramsReduceOnly, 'triggerPrice', 'stopPrice');
+        const paramsOmitted = this.omit(paramsReduceOnly, ['clientOrderId', 'externalOid', 'postOnly', 'stopPrice', 'triggerPrice', 'hedged']);
         let response;
         if ((triggerPrice !== undefined) && (triggerPrice !== 0)) {
             request['triggerPrice'] = this.priceToPrecision(symbol, triggerPrice);
-            request['triggerType'] = this.safeInteger(params, 'triggerType', 1);
-            request['executeCycle'] = this.safeInteger(params, 'executeCycle', 1);
-            request['trend'] = this.safeInteger(params, 'trend', 1);
-            request['orderType'] = this.safeInteger(params, 'orderType', 1);
-            response = await this.contractPrivatePostPlanorderPlace(this.extend(request, params));
+            const [triggerDirection, paramsTriggerDirection] = this.handleTriggerDirectionAndParams(paramsOmitted, 'triggerType', true);
+            let triggerType = this.safeInteger(paramsTriggerDirection, 'triggerType', 1);
+            if (triggerDirection === 'ascending') {
+                triggerType = 1;
+            }
+            else if (triggerDirection === 'descending') {
+                triggerType = 2;
+            }
+            else if (triggerDirection !== undefined) {
+                throw new BadRequest(this.id + ' createOrder() triggerDirection must be either "ascending" or "descending"');
+            }
+            request['triggerType'] = triggerType;
+            request['executeCycle'] = this.safeInteger(paramsOmitted, 'executeCycle', 1);
+            request['trend'] = this.safeInteger(paramsOmitted, 'trend', 1);
+            let planOrderType = orderType;
+            if (orderType === 6) {
+                planOrderType = 5; // 6 (convert to current price) does not exist for trigger orders, 5 is their market type
+            }
+            request['orderType'] = this.safeInteger(paramsOmitted, 'orderType', planOrderType);
+            response = await this.contractPrivatePostPlanorderPlace(this.extend(request, paramsTriggerDirection));
         }
         else {
-            response = await this.contractPrivatePostOrderCreate(this.extend(request, params));
+            response = await this.contractPrivatePostOrderCreate(this.extend(request, paramsOmitted));
         }
         //
         // Swap
@@ -2643,7 +2700,14 @@ export default class mexc extends Exchange {
         // {"success":true,"code":0,"data":{"orderId":"814218083416790528","ts":1779795118533}}
         //
         const data = this.safeDict(response, 'data');
-        return this.safeOrder({ 'id': this.safeString(data, 'orderId'), 'timestamp': this.safeInteger(data, 'ts') }, market);
+        let id = undefined;
+        if (data === undefined) {
+            id = this.safeString(response, 'data'); // planorder/place answers with the bare trigger order id
+        }
+        else {
+            id = this.safeString(data, 'orderId');
+        }
+        return this.safeOrder({ 'id': id, 'timestamp': this.safeInteger(data, 'ts') }, market);
     }
     /**
      * @method
@@ -2660,11 +2724,12 @@ export default class mexc extends Exchange {
         }
         const ordersRequests = [];
         let symbol = undefined;
+        let paramsLoop = params;
         for (let i = 0; i < orders.length; i++) {
-            const rawOrder = orders[i];
+            const rawOrder = this.safeDict(orders, i);
             const marketId = this.safeString(rawOrder, 'symbol');
             const market = this.market(marketId);
-            if (market['spot'] !== true) {
+            if (!this.safeBool(market, 'spot', false)) {
                 throw new NotSupported(this.id + ' createOrders() is only supported for spot markets');
             }
             if (symbol === undefined) {
@@ -2677,11 +2742,11 @@ export default class mexc extends Exchange {
             }
             const type = this.safeString(rawOrder, 'type');
             const side = this.safeString(rawOrder, 'side');
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('createOrder', params);
+            [marginMode, paramsLoop] = this.handleMarginModeAndParams('createOrder', paramsLoop);
             const orderRequest = this.createSpotOrderRequest(market, type, side, amount, price, marginMode, orderParams);
             ordersRequests.push(orderRequest);
         }
@@ -2735,16 +2800,16 @@ export default class mexc extends Exchange {
             'symbol': market['id'],
         };
         let data = {};
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             const clientOrderId = this.safeString(params, 'clientOrderId');
             if (clientOrderId !== undefined) {
-                params = this.omit(params, 'clientOrderId');
                 request['origClientOrderId'] = clientOrderId;
             }
             else {
                 request['orderId'] = id;
             }
-            const [marginMode, query] = this.handleMarginModeAndParams('fetchOrder', params);
+            const paramsOmitted = (clientOrderId !== undefined) ? this.omit(params, 'clientOrderId') : params;
+            const [marginMode, query] = this.handleMarginModeAndParams('fetchOrder', paramsOmitted);
             if (marginMode !== undefined) {
                 if (marginMode !== 'isolated') {
                     throw new BadRequest(this.id + ' fetchOrder() does not support marginMode ' + marginMode + ' for spot-margin trading');
@@ -2799,7 +2864,7 @@ export default class mexc extends Exchange {
             //     }
             //
         }
-        else if (market['swap'] === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             request['order_id'] = id;
             const response = await this.contractPrivateGetOrderGetOrderId(this.extend(request, params));
             //
@@ -2834,9 +2899,9 @@ export default class mexc extends Exchange {
             //         }
             //     }
             //
-            data = this.safeValue(response, 'data');
+            data = this.safeDict(response, 'data', {});
         }
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -2861,16 +2926,16 @@ export default class mexc extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString(market, 'id');
         }
         const until = this.safeInteger(params, 'until');
-        params = this.omit(params, 'until');
-        const [marketType, query] = this.handleMarketTypeAndParams('fetchOrders', market, params);
+        const paramsOmitted = this.omit(params, 'until');
+        const [marketType, query] = this.handleMarketTypeAndParams('fetchOrders', market, paramsOmitted);
         if (marketType === 'spot') {
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' fetchOrders() requires a symbol argument for spot market');
             }
-            const [marginMode, queryInner] = this.handleMarginModeAndParams('fetchOrders', params);
+            const [marginMode, queryInner] = this.handleMarginModeAndParams('fetchOrders', paramsOmitted);
             if (since !== undefined) {
                 request['startTime'] = since;
             }
@@ -2880,15 +2945,15 @@ export default class mexc extends Exchange {
             if (limit !== undefined) {
                 request['limit'] = limit;
             }
-            let response;
+            let spotResponse;
             if (marginMode !== undefined) {
                 if (marginMode !== 'isolated') {
                     throw new BadRequest(this.id + ' fetchOrders() does not support marginMode ' + marginMode + ' for spot-margin trading');
                 }
-                response = await this.spotPrivateGetMarginAllOrders(this.extend(request, queryInner));
+                spotResponse = await this.spotPrivateGetMarginAllOrders(this.extend(request, queryInner));
             }
             else {
-                response = await this.spotPrivateGetAllOrders(this.extend(request, queryInner));
+                spotResponse = await this.spotPrivateGetAllOrders(this.extend(request, queryInner));
             }
             //
             // spot
@@ -2938,17 +3003,21 @@ export default class mexc extends Exchange {
             //         }
             //     ]
             //
-            return this.parseOrders(response, market, since, limit);
+            return this.parseOrders(spotResponse, market, since, limit);
         }
         else {
             if (since !== undefined) {
                 request['start_time'] = since;
-                const end = this.safeInteger(params, 'end_time', until);
+                const maxTimeTillEnd = this.safeInteger(this.options, 'maxTimeTillEnd');
+                if (maxTimeTillEnd === undefined) {
+                    throw new ExchangeError(this.id + ' fetchOrders() requires a numeric options["maxTimeTillEnd"]');
+                }
+                const end = this.safeInteger(paramsOmitted, 'end_time', until);
                 if (end === undefined) {
-                    request['end_time'] = this.sum(since, this.options['maxTimeTillEnd']);
+                    request['end_time'] = this.sum(since, maxTimeTillEnd);
                 }
                 else {
-                    if ((end - since) > this.options['maxTimeTillEnd']) {
+                    if ((maxTimeTillEnd !== undefined) && ((end - since) > maxTimeTillEnd)) {
                         throw new BadRequest(this.id + ' end is invalid, i.e. exceeds allowed 90 days.');
                     }
                     else {
@@ -2957,7 +3026,11 @@ export default class mexc extends Exchange {
                 }
             }
             else if (until !== undefined) {
-                request['start_time'] = this.sum(until, this.options['maxTimeTillEnd'] * -1);
+                const maxTimeTillEnd = this.safeInteger(this.options, 'maxTimeTillEnd');
+                if (maxTimeTillEnd === undefined) {
+                    throw new ExchangeError(this.id + ' fetchOrders() requires a numeric options["maxTimeTillEnd"]');
+                }
+                request['start_time'] = until - maxTimeTillEnd;
                 request['end_time'] = until;
             }
             if (limit !== undefined) {
@@ -3037,7 +3110,7 @@ export default class mexc extends Exchange {
                 ordersOfTrigger = this.safeValue(response, 'data');
             }
             const merged = this.arrayConcat(ordersOfTrigger, ordersOfRegular);
-            return this.parseOrders(merged, market, since, limit, params);
+            return this.parseOrders(merged, market, since, limit, paramsOmitted);
         }
     }
     async fetchOrdersByIds(ids, symbol = undefined, params = {}) {
@@ -3048,11 +3121,11 @@ export default class mexc extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString(market, 'id');
         }
         const [marketType, query] = this.handleMarketTypeAndParams('fetchOrdersByIds', market, params);
         if (marketType === 'spot') {
-            throw new BadRequest(this.id + ' fetchOrdersByIds() is not supported for ' + marketType);
+            throw new NotSupported(this.id + ' fetchOrdersByIds() is not supported for ' + marketType);
         }
         else {
             request['order_ids'] = ids.join(',');
@@ -3106,6 +3179,7 @@ export default class mexc extends Exchange {
      * @param {int} [since] the earliest time in ms to fetch open orders for
      * @param {int} [limit] the maximum number of  open orders structures to retrieve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.trigger] set to true for fetching trigger orders
      * @param {string} [params.marginMode] only 'isolated' is supported, for spot-margin trading
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -3115,16 +3189,15 @@ export default class mexc extends Exchange {
         }
         const request = {};
         let market = undefined;
-        let marketType = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        [marketType, params] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchOpenOrders', market, params);
         if (marketType === 'spot') {
             if (symbol !== undefined) {
                 request['symbol'] = this.safeString(market, 'id');
             }
-            const [marginMode, query] = this.handleMarginModeAndParams('fetchOpenOrders', params);
+            const [marginMode, query] = this.handleMarginModeAndParams('fetchOpenOrders', paramsMarketType);
             let response;
             if (marginMode !== undefined) {
                 if (marginMode !== 'isolated') {
@@ -3186,12 +3259,22 @@ export default class mexc extends Exchange {
             return this.parseOrders(response, market, since, limit);
         }
         else {
+            const trigger = this.safeBool2(paramsMarketType, 'stop', 'trigger');
+            const swapParams = this.omit(paramsMarketType, ['stop', 'trigger']);
             if (limit === undefined) {
                 request['page_size'] = 100; // max
             }
-            const swapResponse = await this.contractPrivateGetOrderListOpenOrders(this.extend(request, params));
-            const data = this.safeList(swapResponse, 'data', []);
-            return this.parseOrders(data, market, since, limit, params);
+            let data = [];
+            if (trigger === true) {
+                request['states'] = 1; // untriggered
+                const triggerResponse = await this.contractPrivateGetPlanorderListOrders(this.extend(request, swapParams));
+                data = this.safeList(triggerResponse, 'data', []);
+            }
+            else {
+                const swapResponse = await this.contractPrivateGetOrderListOpenOrders(this.extend(request, swapParams));
+                data = this.safeList(swapResponse, 'data', []);
+            }
+            return this.parseOrders(data, market, since, limit, swapParams);
         }
     }
     /**
@@ -3254,6 +3337,7 @@ export default class mexc extends Exchange {
      * @param {string} id order id
      * @param {string} symbol unified symbol of the market the order was made in
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.trigger] set to true for canceling trigger orders
      * @param {string} [params.marginMode] only 'isolated' is supported for spot-margin trading
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
@@ -3265,11 +3349,10 @@ export default class mexc extends Exchange {
         let market = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString(market, 'id');
         }
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('cancelOrder', market, params);
-        const [marginMode, query] = this.handleMarginModeAndParams('cancelOrder', params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrder', market, params);
+        const [marginMode, query] = this.handleMarginModeAndParams('cancelOrder', paramsMarketType);
         let data;
         if (marketType === 'spot') {
             if (symbol === undefined) {
@@ -3278,9 +3361,8 @@ export default class mexc extends Exchange {
             const requestInner = {
                 'symbol': this.safeString(market, 'id'),
             };
-            const clientOrderId = this.safeString(params, 'clientOrderId');
+            const clientOrderId = this.safeString(paramsMarketType, 'clientOrderId');
             if (clientOrderId !== undefined) {
-                params = this.omit(query, 'clientOrderId');
                 requestInner['origClientOrderId'] = clientOrderId;
             }
             else {
@@ -3290,7 +3372,8 @@ export default class mexc extends Exchange {
                 if (marginMode !== 'isolated') {
                     throw new BadRequest(this.id + ' cancelOrder() does not support marginMode ' + marginMode + ' for spot-margin trading');
                 }
-                data = await this.spotPrivateDeleteMarginOrder(this.extend(requestInner, query));
+                const marginRows = await this.spotPrivateDeleteMarginOrder(this.extend(requestInner, query));
+                return this.parseOrder(this.safeDict(marginRows, 0, {}), market);
             }
             else {
                 data = await this.spotPrivateDeleteOrder(this.extend(requestInner, query));
@@ -3331,15 +3414,22 @@ export default class mexc extends Exchange {
             //
         }
         else {
-            // TODO: PlanorderCancel endpoint has bug atm. waiting for fix.
+            const trigger = this.safeBool2(query, 'stop', 'trigger');
             let method = this.safeString(this.options, 'cancelOrder', 'contractPrivatePostOrderCancel'); // contractPrivatePostOrderCancel, contractPrivatePostPlanorderCancel
             method = this.safeString(query, 'method', method);
+            if (trigger === true) {
+                method = 'contractPrivatePostPlanorderCancel';
+            }
             let response;
             if (method === 'contractPrivatePostOrderCancel') {
                 response = await this.contractPrivatePostOrderCancel([id]); // the request cannot be changed or extended. This is the only way to send.
             }
             else if (method === 'contractPrivatePostPlanorderCancel') {
-                response = await this.contractPrivatePostPlanorderCancel([id]); // the request cannot be changed or extended. This is the only way to send.
+                if (symbol === undefined) {
+                    throw new ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument for trigger orders');
+                }
+                const cancelRequest = { 'symbol': this.safeString(market, 'id'), 'orderId': id };
+                response = await this.contractPrivatePostPlanorderCancel([cancelRequest]); // the request cannot be changed or extended. This is the only way to send.
             }
             else {
                 throw new NotSupported(this.id + ' cancelOrder() not support this method');
@@ -3357,14 +3447,17 @@ export default class mexc extends Exchange {
             //         ]
             //     }
             //
-            data = this.safeValue(response, 'data');
-            const order = this.safeDict(data, 0);
-            const errorMsg = this.safeString(order, 'errorMsg', '');
+            if (method === 'contractPrivatePostPlanorderCancel') {
+                return this.safeOrder({ 'id': id, 'symbol': this.safeString(market, 'symbol'), 'info': response }, market); // planorder/cancel answers without data, failures are raised by handleErrors
+            }
+            const rows = this.safeList(response, 'data', []);
+            data = this.safeDict(rows, 0, {});
+            const errorMsg = this.safeString(data, 'errorMsg', '');
             if (errorMsg !== 'success') {
                 throw new InvalidOrder(this.id + ' cancelOrder() the order with id ' + id + ' cannot be cancelled: ' + errorMsg);
             }
         }
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend({}, data), market);
     }
     /**
      * @method
@@ -3383,7 +3476,7 @@ export default class mexc extends Exchange {
         const market = (symbol !== undefined) ? this.market(symbol) : undefined;
         const [marketType] = this.handleMarketTypeAndParams('cancelOrders', market, params);
         if (marketType === 'spot') {
-            throw new BadRequest(this.id + ' cancelOrders() is not supported for ' + marketType);
+            throw new NotSupported(this.id + ' cancelOrders() is not supported for ' + marketType);
         }
         else {
             const response = await this.contractPrivatePostOrderCancel(ids); // the request cannot be changed or extended. The only way to send.
@@ -3425,11 +3518,10 @@ export default class mexc extends Exchange {
             market = this.market(symbol);
         }
         const request = {};
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('cancelAllOrders', market, params);
         if (marketType === 'spot') {
             if (symbol === undefined) {
-                await this.spotPrivateDeleteOrderAll(params);
+                await this.spotPrivateDeleteOrderAll(paramsMarketType);
                 //
                 //     {
                 //         "code": 200,
@@ -3440,7 +3532,7 @@ export default class mexc extends Exchange {
                 return [];
             }
             request['symbol'] = this.safeString(market, 'id');
-            const response = await this.spotPrivateDeleteOpenOrders(this.extend(request, params));
+            const response = await this.spotPrivateDeleteOpenOrders(this.extend(request, paramsMarketType));
             //
             // spot
             //
@@ -3464,13 +3556,13 @@ export default class mexc extends Exchange {
             // method can be either: contractPrivatePostOrderCancelAll or contractPrivatePostPlanorderCancelAll
             // the Planorder endpoints work not only for stop-market orders but also for stop-limit orders that are supposed to have separate endpoint
             let method = this.safeString(this.options, 'cancelAllOrders', 'contractPrivatePostOrderCancelAll');
-            method = this.safeString(params, 'method', method);
-            let response = {};
+            method = this.safeString(paramsMarketType, 'method', method);
+            let swapResponse = {};
             if (method === 'contractPrivatePostOrderCancelAll') {
-                response = await this.contractPrivatePostOrderCancelAll(this.extend(request, params));
+                swapResponse = await this.contractPrivatePostOrderCancelAll(this.extend(request, paramsMarketType));
             }
             else if (method === 'contractPrivatePostPlanorderCancelAll') {
-                response = await this.contractPrivatePostPlanorderCancelAll(this.extend(request, params));
+                swapResponse = await this.contractPrivatePostPlanorderCancelAll(this.extend(request, paramsMarketType));
             }
             //
             //     {
@@ -3478,7 +3570,7 @@ export default class mexc extends Exchange {
             //         "code": "0"
             //     }
             //
-            const data = this.safeList(response, 'data', []);
+            const data = this.safeList(swapResponse, 'data', []);
             return this.parseOrders(data, market);
         }
     }
@@ -3662,20 +3754,17 @@ export default class mexc extends Exchange {
                 'clientOrderId': this.safeString(order, 'newClientOrderId'),
             });
         }
-        let id = undefined;
-        if (typeof order === 'string') {
-            id = order;
-        }
-        else {
-            id = this.safeString2(order, 'orderId', 'id');
-        }
+        const id = this.safeString2(order, 'orderId', 'id');
         let timeInForce = this.parseOrderTimeInForce(this.safeString(order, 'timeInForce'));
         const typeRaw = this.safeString(order, 'type');
         if (timeInForce === undefined) {
             timeInForce = this.getTifFromRawOrderType(typeRaw);
         }
         const marketId = this.safeString(order, 'symbol');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
+        const isContract = marketResolved['contract'];
+        const sideRaw = this.safeString(order, 'side');
+        const side = (isContract === true) ? this.parseContractOrderSide(sideRaw) : this.parseOrderSide(sideRaw);
         const timestamp = this.safeIntegerN(order, ['time', 'createTime', 'transactTime']);
         let fee = undefined;
         const feeCurrency = this.safeString(order, 'feeCurrency');
@@ -3696,10 +3785,10 @@ export default class mexc extends Exchange {
             'lastTradeTimestamp': undefined,
             'lastUpdateTimestamp': this.safeInteger(order, 'updateTime'),
             'status': this.parseOrderStatus(this.safeString2(order, 'status', 'state')),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': this.parseOrderType(typeRaw),
             'timeInForce': timeInForce,
-            'side': this.parseOrderSide(this.safeString(order, 'side')),
+            'side': side,
             'price': this.safeNumber(order, 'price'),
             'triggerPrice': this.safeNumber2(order, 'stopPrice', 'triggerPrice'),
             'average': this.safeNumber(order, 'dealAvgPrice'),
@@ -3710,7 +3799,7 @@ export default class mexc extends Exchange {
             'fee': fee,
             'trades': undefined,
             'info': order,
-        }, market);
+        }, marketResolved);
     }
     parseOrderSide(status) {
         const statuses = {
@@ -3718,9 +3807,17 @@ export default class mexc extends Exchange {
             'SELL': 'sell',
             '1': 'buy',
             '2': 'sell',
-            // contracts v1 : TODO
         };
         return this.safeString(statuses, status, status);
+    }
+    parseContractOrderSide(side) {
+        const sides = {
+            '1': 'buy', // open long
+            '2': 'buy', // close short
+            '3': 'sell', // open short
+            '4': 'sell', // close long
+        };
+        return this.safeString(sides, side, side);
     }
     parseOrderType(status) {
         const statuses = {
@@ -3741,7 +3838,7 @@ export default class mexc extends Exchange {
             'PARTIALLY_FILLED': 'open',
             'PARTIALLY_CANCELED': 'canceled',
             // contracts v1
-            // '1': 'uninformed', // TODO: wt?
+            '1': 'open', // regular: uninformed, trigger: untriggered
             '2': 'open',
             '3': 'closed',
             '4': 'canceled',
@@ -3872,8 +3969,8 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
-            throw new BadRequest(this.id + ' fetchTradingFee() supports spot markets only');
+        if (!this.safeBool(market, 'spot', false)) {
+            throw new NotSupported(this.id + ' fetchTradingFee() supports spot markets only');
         }
         const request = {
             'symbol': market['id'],
@@ -3961,20 +4058,22 @@ export default class mexc extends Exchange {
         //         "tradeEnabled": true
         //     }
         //
+        const isMarginType = marketType === 'margin';
+        const isSwapType = marketType === 'swap';
         let wallet;
-        if (marketType === 'margin') {
+        if (isMarginType) {
             wallet = this.safeList(response, 'assets', []);
         }
-        else if (marketType === 'swap') {
+        else if (isSwapType) {
             wallet = this.safeList(response, 'data', []);
         }
         else {
             wallet = this.safeList(response, 'balances', []);
         }
         let result = { 'info': response };
-        if (marketType === 'margin') {
+        if (isMarginType) {
             for (let i = 0; i < wallet.length; i++) {
-                const entry = wallet[i];
+                const entry = this.safeDict(wallet, i);
                 const base = this.safeDict(entry, 'baseAsset', {});
                 const quote = this.safeDict(entry, 'quoteAsset', {});
                 const baseCode = this.safeCurrencyCode(this.safeString(base, 'asset'));
@@ -3988,9 +4087,9 @@ export default class mexc extends Exchange {
             }
             return this.safeBalance(result);
         }
-        else if (marketType === 'swap') {
+        else if (isSwapType) {
             for (let i = 0; i < wallet.length; i++) {
-                const entry = wallet[i];
+                const entry = this.safeDict(wallet, i);
                 const currencyId = this.safeString(entry, 'currency');
                 const code = this.safeCurrencyCode(currencyId);
                 const account = this.account();
@@ -4004,7 +4103,7 @@ export default class mexc extends Exchange {
         }
         else {
             for (let i = 0; i < wallet.length; i++) {
-                const entry = wallet[i];
+                const entry = this.safeDict(wallet, i);
                 const currencyId = this.safeString(entry, 'asset');
                 const code = this.safeCurrencyCode(currencyId);
                 const account = this.account();
@@ -4044,38 +4143,37 @@ export default class mexc extends Exchange {
         }
         let marketType = undefined;
         const request = {};
-        [marketType, params] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
-        const marginMode = this.safeString(params, 'marginMode');
-        const isMargin = this.safeBool(params, 'margin', false);
-        params = this.omit(params, ['margin', 'marginMode']);
+        let paramsMarketType = undefined;
+        [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchBalance', undefined, params);
+        const marginMode = this.safeString(paramsMarketType, 'marginMode');
+        const isMargin = this.safeBool(paramsMarketType, 'margin', false);
+        const paramsOmitted2 = this.omit(paramsMarketType, ['margin', 'marginMode']);
         let response;
-        if ((marginMode !== undefined) || (isMargin === true) || (marketType === 'margin')) {
+        if ((marginMode !== undefined) || (isMargin) || (marketType === 'margin')) {
             let parsedSymbols = undefined;
-            const symbol = this.safeString(params, 'symbol');
+            const symbol = this.safeString(paramsOmitted2, 'symbol');
             if (symbol === undefined) {
-                const symbols = this.safeList(params, 'symbols');
+                const symbols = this.safeList(paramsOmitted2, 'symbols');
                 if (symbols !== undefined) {
                     const symbolIds = this.marketIds(symbols);
-                    if (symbolIds !== undefined) {
-                        parsedSymbols = symbolIds.join(',');
-                    }
+                    parsedSymbols = symbolIds.join(',');
                 }
             }
             else {
                 const market = this.market(symbol);
-                parsedSymbols = market['id'];
+                parsedSymbols = this.safeString(market, 'id');
             }
             this.checkRequiredArgument('fetchBalance', parsedSymbols, 'symbol or symbols');
             marketType = 'margin';
             request['symbols'] = parsedSymbols;
-            params = this.omit(params, ['symbol', 'symbols']);
-            response = await this.spotPrivateGetMarginIsolatedAccount(this.extend(request, params));
+            const paramsOmitted = this.omit(paramsOmitted2, ['symbol', 'symbols']);
+            response = await this.spotPrivateGetMarginIsolatedAccount(this.extend(request, paramsOmitted));
         }
         else if (marketType === 'spot') {
-            response = await this.spotPrivateGetAccount(this.extend(request, params));
+            response = await this.spotPrivateGetAccount(this.extend(request, paramsOmitted2));
         }
         else if (marketType === 'swap') {
-            response = await this.contractPrivateGetAccountAssets(this.extend(request, params));
+            response = await this.contractPrivateGetAccountAssets(this.extend(request, paramsOmitted2));
         }
         else {
             throw new NotSupported(this.id + ' fetchBalance() not support this method');
@@ -4187,8 +4285,7 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchMyTrades', market, params);
         const request = {
             'symbol': market['id'],
         };
@@ -4200,12 +4297,12 @@ export default class mexc extends Exchange {
             if (limit !== undefined) {
                 request['limit'] = limit;
             }
-            const until = this.safeInteger(params, 'until');
+            const until = this.safeInteger(paramsMarketType, 'until');
             if (until !== undefined) {
-                params = this.omit(params, 'until');
                 request['endTime'] = until;
             }
-            trades = await this.spotPrivateGetMyTrades(this.extend(request, params));
+            const paramsUntil = (until !== undefined) ? this.omit(paramsMarketType, 'until') : paramsMarketType;
+            trades = await this.spotPrivateGetMyTrades(this.extend(request, paramsUntil));
             //
             // spot
             //
@@ -4231,7 +4328,7 @@ export default class mexc extends Exchange {
         else {
             if (since !== undefined) {
                 request['start_time'] = since;
-                const end = this.safeInteger(params, 'end_time');
+                const end = this.safeInteger(paramsMarketType, 'end_time');
                 if (end === undefined) {
                     request['end_time'] = this.sum(since, this.options['maxTimeTillEnd']);
                 }
@@ -4239,7 +4336,7 @@ export default class mexc extends Exchange {
             if (limit !== undefined) {
                 request['page_size'] = limit;
             }
-            const response = await this.contractPrivateGetOrderListOrderDeals(this.extend(request, params));
+            const response = await this.contractPrivateGetOrderListOrderDeals(this.extend(request, paramsMarketType));
             //
             //     {
             //         "success": true,
@@ -4418,13 +4515,16 @@ export default class mexc extends Exchange {
         if (positionId === undefined) {
             const openType = this.safeNumber(params, 'openType'); // 1 or 2
             const positionType = this.safeNumber(params, 'positionType'); // 1 or 2
-            const market = (symbol !== undefined) ? this.market(symbol) : undefined;
+            let market = undefined;
+            if (symbol !== undefined) {
+                market = this.market(symbol);
+            }
             if ((openType === undefined) || (positionType === undefined) || (market === undefined)) {
                 throw new ArgumentsRequired(this.id + ' setLeverage() requires a positionId parameter or a symbol argument with openType and positionType parameters, use openType 1 or 2 for isolated or cross margin respectively, use positionType 1 or 2 for long or short positions');
             }
             else {
                 request['openType'] = openType;
-                request['symbol'] = market['id'];
+                request['symbol'] = this.safeString(market, 'id');
                 request['positionType'] = positionType;
             }
         }
@@ -4457,7 +4557,7 @@ export default class mexc extends Exchange {
         };
         if (symbol !== undefined) {
             market = this.market(symbol);
-            request['symbol'] = market['id'];
+            request['symbol'] = this.safeString(market, 'id');
         }
         if (limit !== undefined) {
             request['page_size'] = limit;
@@ -4614,6 +4714,44 @@ export default class mexc extends Exchange {
     }
     /**
      * @method
+     * @name mexc#fetchFundingRates
+     * @description fetch the current funding rates of multiple swap markets
+     * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate
+     * @param {string[]} [symbols] unified market symbols, all swap markets are returned if not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
+     */
+    async fetchFundingRates(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const symbolsNormalized = this.marketSymbols(symbols, 'swap');
+        const response = await this.contractPublicGetFundingRate(params);
+        //
+        //     {
+        //         "success": true,
+        //         "code": 0,
+        //         "data": [
+        //             {
+        //                 "symbol": "BTC_USDT",
+        //                 "fundingRate": 0.0001,
+        //                 "maxFundingRate": 0.0018,
+        //                 "minFundingRate": -0.0018,
+        //                 "collectCycle": 8,
+        //                 "nextSettleTime": 1796227200000,
+        //                 "timestamp": 1796216384081,
+        //                 "idxPrice": 60007.2,
+        //                 "fairPrice": 59983.7,
+        //                 "fundingType": 0
+        //             }
+        //         ]
+        //     }
+        //
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRates(data, symbolsNormalized);
+    }
+    /**
+     * @method
      * @name mexc#fetchFundingRateHistory
      * @description fetches historical funding rate prices
      * @see https://www.mexc.com/api-docs/futures/market-endpoints/get-funding-rate-history
@@ -4681,7 +4819,7 @@ export default class mexc extends Exchange {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, market['symbol'], since, limit);
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
     }
     /**
      * @method
@@ -4696,7 +4834,7 @@ export default class mexc extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, 'swap', true, true);
+        const symbolsNormalized = this.marketSymbols(symbols, 'swap', true, true);
         const response = await this.contractPublicGetDetail(params);
         //
         //     {
@@ -4744,7 +4882,7 @@ export default class mexc extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data');
-        return this.parseLeverageTiers(data, symbols, 'symbol');
+        return this.parseLeverageTiers(data, symbolsNormalized, 'symbol');
     }
     parseMarketLeverageTiers(info, market = undefined) {
         //
@@ -4811,16 +4949,14 @@ export default class mexc extends Exchange {
         }
         while (Precise.stringLt(floor, maxVol)) {
             const cap = Precise.stringAdd(floor, riskIncrVol);
-            const minNotional = this.parseNumber(floor);
-            const mainMarginRate = this.parseNumber(maintenanceMarginRate);
             const maxLev = this.parseNumber(Precise.stringDiv('1', initialMarginRate));
             tiers.push({
                 'tier': this.parseNumber(Precise.stringDiv(cap, riskIncrVol)),
                 'symbol': this.safeSymbol(marketId, market, undefined, 'contract'),
                 'currency': this.safeCurrencyCode(quoteId),
-                'minNotional': minNotional,
+                'minNotional': this.parseNumber(floor),
                 'maxNotional': this.parseNumber(cap),
-                'maintenanceMarginRate': mainMarginRate,
+                'maintenanceMarginRate': this.parseNumber(maintenanceMarginRate),
                 'maxLeverage': maxLev,
                 'info': info,
             });
@@ -4836,7 +4972,8 @@ export default class mexc extends Exchange {
         //        coin: "USDT",
         //        network: "BNB Smart Chain(BEP20)",
         //        address: "0x0d48003e0c27c5de62b97c9b4cdb31fdd29da619",
-        //        memo:  null
+        //        memo:  null,
+        //        netWork: "BSC"
         //    }
         //
         const address = this.safeString(depositAddress, 'address');
@@ -4875,7 +5012,7 @@ export default class mexc extends Exchange {
             const networkUnified = this.networkIdToCode(networkCode, code);
             const networks = this.safeDict(currency, 'networks', {});
             if ((networkUnified !== undefined) && (networkUnified in networks)) {
-                const network = (networkUnified === undefined) ? {} : this.safeDict(networks, networkUnified, {});
+                const network = this.safeDict(networks, networkUnified, {});
                 const networkInfo = this.safeDict(network, 'info', {});
                 networkId = this.safeString(networkInfo, 'network');
             }
@@ -4886,15 +5023,16 @@ export default class mexc extends Exchange {
         if (networkId !== undefined) {
             request['network'] = networkId;
         }
-        params = this.omit(params, 'network');
-        const response = await this.spotPrivateGetCapitalDepositAddress(this.extend(request, params));
+        const paramsOmitted = this.omit(params, 'network');
+        const response = await this.spotPrivateGetCapitalDepositAddress(this.extend(request, paramsOmitted));
         //
         //    [
         //        {
         //            coin: "USDT",
         //            network: "BNB Smart Chain(BEP20)",
         //            address: "0x0d48003e0c27c5de62b97c9b4cdb31fdd29da619",
-        //            memo:  null
+        //            memo:  null,
+        //            netWork: "BSC"
         //        }
         //        ...
         //    ]
@@ -4929,7 +5067,7 @@ export default class mexc extends Exchange {
         const networkUnified = this.networkIdToCode(networkCode, code);
         const networks = this.safeDict(currency, 'networks', {});
         if ((networkUnified !== undefined) && (networkUnified in networks)) {
-            const network = (networkUnified === undefined) ? {} : this.safeDict(networks, networkUnified, {});
+            const network = this.safeDict(networks, networkUnified, {});
             const networkInfo = this.safeDict(network, 'info', {});
             networkId = this.safeString(networkInfo, 'network');
         }
@@ -4939,8 +5077,8 @@ export default class mexc extends Exchange {
         if (networkId !== undefined) {
             request['network'] = networkId;
         }
-        params = this.omit(params, 'network');
-        const response = await this.spotPrivatePostCapitalDepositAddress(this.extend(request, params));
+        const paramsOmitted = this.omit(params, 'network');
+        const response = await this.spotPrivatePostCapitalDepositAddress(this.extend(request, paramsOmitted));
         //     {
         //        "coin": "EOS",
         //        "network": "EOS",
@@ -4962,27 +5100,25 @@ export default class mexc extends Exchange {
     async fetchDepositAddress(code, params = {}) {
         const network = this.safeString(params, 'network');
         const addressStructures = await this.fetchDepositAddressesByNetwork(code, params);
-        let result;
+        let key = undefined;
         if (network !== undefined) {
-            const netCode = this.networkIdToCode(network, code);
-            result = (netCode === undefined) ? undefined : this.safeDict(addressStructures, netCode);
+            key = this.networkIdToCode(network, code);
         }
         else {
             const options = this.safeDict(this.options, 'defaultNetworks');
             const defaultNetworkForCurrency = this.safeString(options, code);
             if (defaultNetworkForCurrency !== undefined) {
-                result = this.safeDict(addressStructures, defaultNetworkForCurrency);
+                key = defaultNetworkForCurrency;
             }
             else {
                 const keys = Object.keys(addressStructures);
-                const key = this.safeString(keys, 0);
-                result = this.safeDict(addressStructures, key);
+                key = this.safeString(keys, 0);
             }
         }
-        if (result === undefined) {
+        if ((key === undefined) || (this.safeDict(addressStructures, key) === undefined)) {
             throw new InvalidAddress(this.id + ' fetchDepositAddress() cannot find a deposit address for ' + code + ', and network' + network + 'consider creating one using .createDepositAddress() method or in MEXC website');
         }
-        return result;
+        return this.safeDict(addressStructures, key);
     }
     /**
      * @method
@@ -5007,15 +5143,18 @@ export default class mexc extends Exchange {
         // 'limit': limit, // default 1000, maximum 1000
         };
         let currency = undefined;
+        let rawNetwork = undefined;
+        if (code !== undefined) {
+            rawNetwork = this.safeString(params, 'network');
+        }
         if (code !== undefined) {
             currency = this.currency(code);
-            request['coin'] = currency['id'];
+            const currencyId = this.safeString(currency, 'id', '');
+            request['coin'] = currencyId;
             // currently mexc does not have network names unified so for certain things we might need TRX or TRC-20
             // due to that I'm applying the network parameter directly so the user can control it on its side
-            const rawNetwork = this.safeString(params, 'network');
             if (rawNetwork !== undefined) {
-                params = this.omit(params, 'network');
-                request['coin'] = request['coin'] + '-' + rawNetwork;
+                request['coin'] = currencyId + '-' + rawNetwork;
             }
         }
         if (since !== undefined) {
@@ -5027,7 +5166,8 @@ export default class mexc extends Exchange {
             }
             request['limit'] = limit;
         }
-        const response = await this.spotPrivateGetCapitalDepositHisrec(this.extend(request, params));
+        const paramsOmitted = (rawNetwork !== undefined) ? this.omit(params, 'network') : params;
+        const response = await this.spotPrivateGetCapitalDepositHisrec(this.extend(request, paramsOmitted));
         //
         // [
         //     {
@@ -5043,7 +5183,7 @@ export default class mexc extends Exchange {
         //         "memo": "xxyy1122",
         //         "transHash": "51a8f49e6f03f2c056e71fe3291aa65e1032880be855b65cecd0595a1b8af95b",
         //         "updateTime": "1664805621000",
-        //         "netWork: "TRX"
+        //         "netWork": "TRX"
         //     }
         // ]
         //
@@ -5105,7 +5245,7 @@ export default class mexc extends Exchange {
         //       "explorerUrl": "https://etherscan.io/tx/0xc8c918cd69b2246db493ef6225a72ffdc664f15b08da3e25c6879b271d05e9d0",
         //       "transHash": "0xc8c918cd69b2246db493ef6225a72ffdc664f15b08da3e25c6879b271d05e9d0",
         //       "updateTime": "1664882799000",
-        //       "netWork: "MATIC"
+        //       "netWork": "MATIC"
         //     }
         // ]
         //
@@ -5128,7 +5268,7 @@ export default class mexc extends Exchange {
         //     "memo": "xxyy1122",
         //     "transHash": "51a8f49e6f03f2c056e71fe3291aa65e1032880be855b65cecd0595a1b8af95b",
         //     "updateTime": "1664805621000",
-        //     "netWork: "TRX"
+        //     "netWork": "TRX"
         // }
         //
         // fetchWithdrawals
@@ -5150,7 +5290,7 @@ export default class mexc extends Exchange {
         //     "explorerUrl": "https://etherscan.io/tx/0xc8c918cd69b2246db493ef6225a72ffdc664f15b08da3e25c6879b271d05e9d0",
         //     "transHash": "0xc8c918cd69b2246db493ef6225a72ffdc664f15b08da3e25c6879b271d05e9d0",
         //     "updateTime": "1664882799000",
-        //     "netWork: "MATIC"
+        //     "netWork": "MATIC"
         //   }
         //
         // withdraw
@@ -5172,7 +5312,8 @@ export default class mexc extends Exchange {
         let currencyId = undefined;
         const currencyWithNetwork = this.safeString(transaction, 'coin');
         if (currencyWithNetwork !== undefined) {
-            currencyId = currencyWithNetwork.split('-')[0];
+            const currencyParts = currencyWithNetwork.split('-');
+            currencyId = this.safeString(currencyParts, 0);
         }
         const code = this.safeCurrencyCode(currencyId, currency);
         let network = undefined;
@@ -5397,28 +5538,41 @@ export default class mexc extends Exchange {
         //        positionShowStatus: 'CLOSED'
         //    }
         //
-        market = this.safeMarket(this.safeString(position, 'symbol'), market, undefined, 'swap');
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(this.safeString(position, 'symbol'), market, undefined, 'swap');
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const contracts = this.safeString(position, 'holdVol');
         const entryPrice = this.safeNumber(position, 'openAvgPrice');
-        const initialMargin = this.safeString(position, 'im');
+        const initialMargin = this.omitZero(this.safeString(position, 'im'));
+        const unrealizedPnl = this.safeString(position, 'unRealizedPnl');
         const rawSide = this.safeString(position, 'positionType');
         const side = (rawSide === '1') ? 'long' : 'short';
-        const openType = this.safeString(position, 'margin_mode');
+        const openType = this.safeString2(position, 'openType', 'margin_mode');
         const marginType = (openType === '1') ? 'isolated' : 'cross';
+        let collateralString = undefined;
+        let marginString = undefined;
+        if ((marginType === 'isolated') && (initialMargin !== undefined)) {
+            // im is the margin mexc holds in the position; funding settles to the available balance
+            collateralString = initialMargin;
+            marginString = collateralString;
+            if (unrealizedPnl !== undefined) {
+                collateralString = Precise.stringAdd(collateralString, unrealizedPnl);
+            }
+        }
         const leverage = this.safeNumber(position, 'leverage');
-        const liquidationPrice = this.safeNumber(position, 'liquidatePrice');
+        const liquidationPrice = this.parseNumber(this.omitZero(this.safeString(position, 'liquidatePrice')));
         const timestamp = this.safeInteger(position, 'updateTime');
         return this.safePosition({
             'info': position,
             'id': undefined,
             'symbol': symbol,
             'contracts': this.parseNumber(contracts),
-            'contractSize': undefined,
+            'contractSize': this.safeNumber(marketResolved, 'contractSize'),
             'entryPrice': entryPrice,
-            'collateral': undefined,
+            'positionMargin': this.parseNumber(marginString),
+            'collateral': this.parseNumber(collateralString),
             'side': side,
-            'unrealizedPnl': undefined,
+            'unrealizedPnl': this.parseNumber(unrealizedPnl),
+            'realizedPnl': this.safeNumber(position, 'realised'),
             'leverage': this.parseNumber(leverage),
             'percentage': undefined,
             'marginMode': marginType,
@@ -5475,10 +5629,7 @@ export default class mexc extends Exchange {
             const data = this.safeDict(response, 'data', {});
             return this.parseTransfer(data);
         }
-        else if (marketType === 'swap') {
-            throw new BadRequest(this.id + ' fetchTransfer() is not supported for ' + marketType);
-        }
-        throw new BadRequest(this.id + ' fetchTransfer() is not supported for ' + marketType);
+        throw new NotSupported(this.id + ' fetchTransfer() is not supported for ' + marketType);
     }
     /**
      * @method
@@ -5495,8 +5646,7 @@ export default class mexc extends Exchange {
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
     async fetchTransfers(code = undefined, since = undefined, limit = undefined, params = {}) {
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('fetchTransfers', undefined, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchTransfers', undefined, params);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -5505,8 +5655,7 @@ export default class mexc extends Exchange {
         if (code !== undefined) {
             currency = this.currency(code);
         }
-        let fromAccountType = undefined;
-        [fromAccountType, params] = this.handleOptionAndParams(params, 'fetchTransfers', 'fromAccountType');
+        const [fromAccountType, paramsFromAccountType] = this.handleOptionStringAndParams(paramsMarketType, 'fetchTransfers', 'fromAccountType');
         const accountTypes = {
             'spot': 'SPOT',
             'swap': 'FUTURES',
@@ -5520,15 +5669,13 @@ export default class mexc extends Exchange {
         else {
             throw new ArgumentsRequired(this.id + ' fetchTransfers() requires a fromAccountType parameter, one of "SPOT", "FUTURES"');
         }
-        let toAccountType = undefined;
-        [toAccountType, params] = this.handleOptionAndParams(params, 'fetchTransfers', 'toAccountType');
+        const [toAccountType, paramsToAccountType] = this.handleOptionStringAndParams(paramsFromAccountType, 'fetchTransfers', 'toAccountType');
         if (toAccountType !== undefined) {
             request['toAccountType'] = this.safeString(accountTypes, toAccountType, toAccountType);
         }
         else {
             throw new ArgumentsRequired(this.id + ' fetchTransfers() requires a toAccountType parameter, one of "SPOT", "FUTURES"');
         }
-        let resultList = [];
         if (marketType === 'spot') {
             if (since !== undefined) {
                 request['startTime'] = since;
@@ -5539,7 +5686,7 @@ export default class mexc extends Exchange {
                 }
                 request['size'] = limit;
             }
-            const response = await this.spotPrivateGetCapitalTransfer(this.extend(request, params));
+            const response = await this.spotPrivateGetCapitalTransfer(this.extend(request, paramsToAccountType));
             //
             //
             // {
@@ -5558,15 +5705,15 @@ export default class mexc extends Exchange {
             //     ],
             //     "total": 1
             // }
-            resultList = this.safeList(response, 'rows', []);
+            return this.parseTransfers(this.safeList(response, 'rows', []), currency, since, limit);
         }
         else if (marketType === 'swap') {
             if (limit !== undefined) {
                 request['page_size'] = limit;
             }
-            const response = await this.contractPrivateGetAccountTransferRecord(this.extend(request, params));
+            const response = await this.contractPrivateGetAccountTransferRecord(this.extend(request, paramsToAccountType));
             const data = this.safeDict(response, 'data');
-            resultList = this.safeValue(data, 'resultList');
+            return this.parseTransfers(this.safeList(data, 'resultList', []), currency, since, limit);
             //
             //     {
             //         "success": true,
@@ -5592,7 +5739,7 @@ export default class mexc extends Exchange {
             //     }
             //
         }
-        return this.parseTransfers(resultList, currency, since, limit);
+        return this.parseTransfers([], currency, since, limit);
     }
     /**
      * @method
@@ -5633,16 +5780,20 @@ export default class mexc extends Exchange {
             'fromAccountType': fromId,
             'toAccountType': toId,
         };
-        if ((fromId === 'ISOLATED_MARGIN') || (toId === 'ISOLATED_MARGIN')) {
+        const isIsolatedMargin = (fromId === 'ISOLATED_MARGIN') || (toId === 'ISOLATED_MARGIN');
+        if (isIsolatedMargin) {
             const symbol = this.safeString(params, 'symbol');
-            params = this.omit(params, 'symbol');
             if (symbol === undefined) {
                 throw new ArgumentsRequired(this.id + ' transfer() requires a symbol argument for isolated margin');
             }
             const market = this.market(symbol);
             request['symbol'] = market['id'];
         }
-        const response = await this.spotPrivatePostCapitalTransfer(this.extend(request, params));
+        let paramsOmitted = params;
+        if (isIsolatedMargin) {
+            paramsOmitted = this.omit(paramsOmitted, 'symbol');
+        }
+        const response = await this.spotPrivatePostCapitalTransfer(this.extend(request, paramsOmitted));
         //
         //     {
         //         "tranId": "ebb06123e6a64f4ab234b396c548d57e"
@@ -5757,31 +5908,31 @@ export default class mexc extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {object} [params.internal] false by default, set to true for an "internal transfer"
      * @param {object} [params.toAccountType] skipped by default, set to 'EMAIL|UID|MOBILE' when making an "internal transfer"
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
+    async withdraw(code, amount, address, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        const internal = this.safeBool(params, 'internal', false);
-        if (internal === true) {
-            params = this.omit(params, 'internal');
+        const [tagResolved, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        const internal = this.safeBool(paramsWithdrawTag, 'internal', false);
+        if (internal) {
+            const paramsInternal = this.omit(paramsWithdrawTag, 'internal');
             const requestForInternal = {
                 'asset': currency['id'],
                 'amount': amount,
                 'toAccount': address,
             };
-            const toAccountType = this.safeString(params, 'toAccountType');
+            const toAccountType = this.safeString(paramsInternal, 'toAccountType');
             if (toAccountType === undefined) {
                 throw new ArgumentsRequired(this.id + ' withdraw() requires a toAccountType parameter for internal transfer to be of: EMAIL | UID | MOBILE');
             }
-            const responseForInternal = await this.spotPrivatePostCapitalTransferInternal(this.extend(requestForInternal, params));
+            const responseForInternal = await this.spotPrivatePostCapitalTransferInternal(this.extend(requestForInternal, paramsInternal));
             //
             //     {
             //       "id":"7213fea8e94b4a5593d507237e5a555b"
@@ -5790,23 +5941,22 @@ export default class mexc extends Exchange {
             return this.parseTransaction(responseForInternal, currency);
         }
         const networks = this.safeDict(this.options, 'networks', {});
-        let network = this.safeString2(params, 'network', 'netWork'); // this line allows the user to specify either ERC20 or ETH
-        network = this.safeString(networks, network, network); // handle ETH > ERC-20 alias
-        network = this.networkCodeToId(network, currency['code']);
-        this.checkAddress(address);
+        const networkRaw = this.safeString2(paramsWithdrawTag, 'network', 'netWork'); // this line allows the user to specify either ERC20 or ETH
+        const network = this.networkCodeToId(this.safeString(networks, networkRaw, networkRaw), this.safeString(currency, 'code')); // handle ETH > ERC-20 alias
+        this.checkAddress(address, code, tagResolved);
         const request = {
             'coin': currency['id'],
             'address': address,
             'amount': amount,
         };
-        if (tag !== undefined) {
-            request['memo'] = tag;
+        if (tagResolved !== undefined) {
+            request['memo'] = tagResolved;
         }
         if (network !== undefined) {
             request['netWork'] = network;
-            params = this.omit(params, ['network', 'netWork']);
         }
-        const response = await this.spotPrivatePostCapitalWithdraw(this.extend(request, params));
+        const paramsOmitted = (network !== undefined) ? this.omit(paramsWithdrawTag, ['network', 'netWork']) : paramsWithdrawTag;
+        const response = await this.spotPrivatePostCapitalWithdraw(this.extend(request, paramsOmitted));
         //
         //     {
         //       "id":"7213fea8e94b4a5593d507237e5a555b"
@@ -5953,7 +6103,7 @@ export default class mexc extends Exchange {
         const networkList = this.safeList(transaction, 'networkList', []);
         const result = {};
         for (let j = 0; j < networkList.length; j++) {
-            const networkEntry = networkList[j];
+            const networkEntry = this.safeDict(networkList, j);
             const networkId = this.safeString(networkEntry, 'network');
             const networkCode = this.safeString(this.options['networks'], networkId, networkId);
             const fee = this.safeNumber(networkEntry, 'withdrawFee');
@@ -6035,12 +6185,13 @@ export default class mexc extends Exchange {
         //
         const networkList = this.safeList(fee, 'networkList', []);
         const result = this.depositWithdrawFee(fee);
+        const networks = {};
         for (let j = 0; j < networkList.length; j++) {
-            const networkEntry = networkList[j];
+            const networkEntry = this.safeDict(networkList, j);
             const networkId = this.safeString(networkEntry, 'network');
             const networkCode = this.networkIdToCode(networkId, this.safeString(currency, 'code'));
             if (networkCode !== undefined) {
-                result['networks'][networkCode] = {
+                networks[networkCode] = {
                     'withdraw': {
                         'fee': this.safeNumber(networkEntry, 'withdrawFee'),
                         'percentage': undefined,
@@ -6052,6 +6203,7 @@ export default class mexc extends Exchange {
                 };
             }
         }
+        result['networks'] = networks;
         return this.assignDefaultDepositWithdrawFees(result);
     }
     /**
@@ -6103,14 +6255,15 @@ export default class mexc extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseLeverage(data, market);
+        return this.parseLeverageList(data, market);
     }
-    parseLeverage(leverage, market = undefined) {
+    parseLeverageList(leverages, market = undefined) {
         let marginMode = undefined;
         let longLeverage = undefined;
         let shortLeverage = undefined;
-        for (let i = 0; i < leverage.length; i++) {
-            const entry = leverage[i];
+        const numLeverages = leverages.length;
+        for (let i = 0; i < numLeverages; i++) {
+            const entry = this.safeDict(leverages, i);
             const openType = this.safeInteger(entry, 'openType');
             const positionType = this.safeInteger(entry, 'positionType');
             if (positionType === 1) {
@@ -6122,11 +6275,21 @@ export default class mexc extends Exchange {
             marginMode = (openType === 1) ? 'isolated' : 'cross';
         }
         return {
-            'info': leverage,
+            'info': leverages,
             'symbol': this.safeString(market, 'symbol'),
             'marginMode': marginMode,
             'longLeverage': longLeverage,
             'shortLeverage': shortLeverage,
+        };
+    }
+    parseLeverage(leverage, market = undefined) {
+        // setMarginMode answers { success, code }: no per-side leverage rows to read
+        return {
+            'info': leverage,
+            'symbol': this.safeString(market, 'symbol'),
+            'marginMode': undefined,
+            'longLeverage': undefined,
+            'shortLeverage': undefined,
         };
     }
     handleMarginModeAndParams(methodName, params = {}, defaultValue = undefined) {
@@ -6140,12 +6303,11 @@ export default class mexc extends Exchange {
          */
         const defaultType = this.safeString(this.options, 'defaultType');
         const isMargin = this.safeBool(params, 'margin', false);
-        let marginMode = undefined;
-        [marginMode, params] = super.handleMarginModeAndParams(methodName, params, defaultValue);
-        if ((defaultType === 'margin') || (isMargin === true)) {
-            marginMode = 'isolated';
+        const [marginMode, paramsMarginMode] = super.handleMarginModeAndParams(methodName, params, defaultValue);
+        if ((defaultType === 'margin') || (isMargin)) {
+            return ['isolated', paramsMarginMode];
         }
-        return [marginMode, params];
+        return [marginMode, paramsMarginMode];
     }
     /**
      * @method
@@ -6239,8 +6401,8 @@ export default class mexc extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] === true) {
-            throw new BadSymbol(this.id + ' setMarginMode() supports contract markets only');
+        if (this.safeBool(market, 'spot', false)) {
+            throw new NotSupported(this.id + ' setMarginMode() supports contract markets only');
         }
         const marginModeLower = marginMode.toLowerCase();
         if (marginModeLower !== 'isolated' && marginModeLower !== 'cross') {
@@ -6261,8 +6423,8 @@ export default class mexc extends Exchange {
         if (direction !== undefined) {
             request['positionType'] = (direction === 'short') ? 2 : 1;
         }
-        params = this.omit(params, 'direction');
-        const response = await this.contractPrivatePostPositionChangeLeverage(this.extend(request, params));
+        const paramsOmitted = this.omit(params, 'direction');
+        const response = await this.contractPrivatePostPositionChangeLeverage(this.extend(request, paramsOmitted));
         //
         // { success: true, code: '0' }
         //
@@ -6271,26 +6433,37 @@ export default class mexc extends Exchange {
     nonce() {
         return this.milliseconds() - this.safeInteger(this.options, 'timeDifference', 0);
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        const section = this.safeString(api, 0);
-        const access = this.safeString(api, 1);
-        [path, params] = this.resolvePath(path, params);
-        let url = undefined;
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        let requestHeaders = undefined;
+        let requestBody = undefined;
+        const section = api[0];
+        const access = api[1];
+        const pathValue = this.implodeParams(path, params);
+        const paramsValue = this.omit(params, this.extractParams(path));
+        let url = '';
         if (section === 'spot' || section === 'broker') {
             if (section === 'broker') {
-                url = this.urls['api'][section][access] + '/' + path;
+                const apiUrl = this.safeString(this.urls['api'][section], access);
+                if (apiUrl === undefined) {
+                    throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+                }
+                url = apiUrl + '/' + pathValue;
             }
             else {
-                url = this.urls['api'][section][access] + '/api/' + this.version + '/' + path;
+                const apiUrl = this.safeString(this.urls['api'][section], access);
+                if (apiUrl === undefined) {
+                    throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+                }
+                url = apiUrl + '/api/' + this.version + '/' + pathValue;
             }
-            let urlParams = params;
+            let urlParams = this.extend(paramsValue, {});
             if (access === 'private') {
                 if (section === 'broker' && ((method === 'POST') || (method === 'PUT') || (method === 'DELETE'))) {
                     urlParams = {
                         'timestamp': this.nonce(),
                         'recvWindow': this.safeInteger(this.options, 'recvWindow', 5000),
                     };
-                    body = this.json(params);
+                    requestBody = this.json(paramsValue);
                 }
                 else {
                     urlParams['timestamp'] = this.nonce();
@@ -6300,57 +6473,63 @@ export default class mexc extends Exchange {
             let paramsEncoded = '';
             if (Object.keys(urlParams).length > 0) {
                 paramsEncoded = this.urlencode(urlParams);
-                url += '?' + paramsEncoded;
+                url = url + '?' + paramsEncoded;
             }
             if (access === 'private') {
                 this.checkRequiredCredentials();
                 const signature = this.hmac(this.encode(paramsEncoded), this.encode(this.secret), sha256);
-                url += '&' + 'signature=' + signature;
-                headers = {
+                url = url + '&signature=' + signature;
+                requestHeaders = {
                     'X-MEXC-APIKEY': this.apiKey,
                     'source': this.safeString(this.options, 'broker', 'CCXT'),
                 };
             }
             if ((method === 'POST') || (method === 'PUT') || (method === 'DELETE')) {
-                headers = (headers === undefined) ? {} : headers;
-                headers['Content-Type'] = 'application/json';
+                if (requestHeaders === undefined) {
+                    requestHeaders = {};
+                }
+                requestHeaders['Content-Type'] = 'application/json';
             }
         }
         else if (section === 'contract' || section === 'spot2') {
-            url = this.urls['api'][section][access] + '/' + this.implodeParams(path, params);
-            params = this.omit(params, this.extractParams(path));
+            const apiUrl = this.safeString(this.urls['api'][section], access);
+            if (apiUrl === undefined) {
+                throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+            }
+            url = apiUrl + '/' + this.implodeParams(pathValue, paramsValue);
+            const paramsOmitted = this.omit(paramsValue, this.extractParams(pathValue));
             if (access === 'public') {
-                if (Object.keys(params).length > 0) {
-                    url += '?' + this.urlencode(params);
+                if (Object.keys(paramsOmitted).length > 0) {
+                    url += '?' + this.urlencode(paramsOmitted);
                 }
             }
             else {
                 this.checkRequiredCredentials();
                 const timestamp = this.nonce().toString();
-                let auth = '';
-                headers = {
+                let payload = '';
+                if (method === 'POST') {
+                    payload = this.json(paramsOmitted);
+                    requestBody = payload;
+                }
+                else {
+                    const paramsSorted = this.keysort(paramsOmitted);
+                    if (Object.keys(paramsSorted).length > 0) {
+                        payload = this.urlencode(paramsSorted);
+                        url += '?' + payload;
+                    }
+                }
+                const auth = this.apiKey + timestamp + payload;
+                const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
+                requestHeaders = {
                     'ApiKey': this.apiKey,
                     'Request-Time': timestamp,
                     'Content-Type': 'application/json',
                     'source': this.safeString(this.options, 'broker', 'CCXT'),
+                    'Signature': signature,
                 };
-                if (method === 'POST') {
-                    auth = this.json(params);
-                    body = auth;
-                }
-                else {
-                    params = this.keysort(params);
-                    if (Object.keys(params).length > 0) {
-                        auth += this.urlencode(params);
-                        url += '?' + auth;
-                    }
-                }
-                auth = this.apiKey + timestamp + auth;
-                const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
-                headers['Signature'] = signature;
             }
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
@@ -6367,7 +6546,7 @@ export default class mexc extends Exchange {
         //     {"success":true, "code":0, "data":1634095541710}
         //
         const success = this.safeBool(response, 'success', false); // v1
-        if (success === true) {
+        if (success) {
             return undefined;
         }
         const responseCode = this.safeString(response, 'code');

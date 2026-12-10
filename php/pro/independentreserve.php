@@ -6,6 +6,7 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ExchangeError;
 use ccxt\NotSupported;
 use ccxt\ChecksumError;
 use React\Async;
@@ -17,7 +18,7 @@ use const ccxt\DECIMAL_PLACES;
 use const ccxt\PAD_WITH_ZERO;
 
 class independentreserve extends \ccxt\async\independentreserve {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -65,9 +66,15 @@ class independentreserve extends \ccxt\async\independentreserve {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $url = $this->urls['api']['ws'] . '?subscribe=ticker-' . $market['base'] . '-' . $market['quote'];
-        $messageHash = 'trades:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchTrades() has no websocket url');
+        }
+        $baseId = $this->safe_string($market, 'base', '');
+        $quoteId = $this->safe_string($market, 'quote', '');
+        $url = $wsUrl . '?subscribe=ticker-' . $baseId . '-' . $quoteId;
+        $messageHash = 'trades:' . $symbolValue;
         $trades = Async\await($this->watch($url, $messageHash, null, $messageHash));
         return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
     }
@@ -104,7 +111,7 @@ class independentreserve extends \ccxt\async\independentreserve {
         $trade = $this->parse_ws_trade($data);
         $stored->append($trade);
         $this->trades[$symbol] = $stored;
-        $client->resolve($this->trades[$symbol], $messageHash);
+        $client->resolve($stored, $messageHash);
     }
 
     public function parse_ws_trade(array $trade, ?array $market = null): array {
@@ -155,13 +162,17 @@ class independentreserve extends \ccxt\async\independentreserve {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        if ($limit === null) {
-            $limit = 100;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $limitResolved = ($limit === null) ? 100 : $limit;
+        $limitString = $this->number_to_string($limitResolved);
+        $wsUrl = $this->safe_string($this->urls['api'], 'ws');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchOrderBook() has no websocket url');
         }
-        $limitString = $this->number_to_string($limit);
-        $url = $this->urls['api']['ws'] . '/orderbook/' . $limitString . '?subscribe=' . $market['base'] . '-' . $market['quote'];
-        $messageHash = 'orderbook:' . $symbol . ':' . $limitString;
+        $baseId = $this->safe_string($market, 'base', '');
+        $quoteId = $this->safe_string($market, 'quote', '');
+        $url = $wsUrl . '/orderbook/' . $limitString . '?subscribe=' . $baseId . '-' . $quoteId;
+        $messageHash = 'orderbook:' . $symbolValue . ':' . $limitString;
         $subscription = array(
             'receivedSnapshot' => false,
         );
@@ -198,11 +209,14 @@ class independentreserve extends \ccxt\async\independentreserve {
             return;
         }
         $parts = explode('/', $channel);
-        $depth = $this->safe_string($parts, 1);
+        $depth = $this->safe_string($parts, 1, '');
         $baseId = $this->safe_string($parts, 2);
         $quoteId = $this->safe_string($parts, 3);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return;
+        }
         $symbol = $base . '/' . $quote;
         $orderBook = $this->safe_dict($message, 'Data', array());
         $messageHash = 'orderbook:' . $symbol . ':' . $depth;
@@ -231,7 +245,7 @@ class independentreserve extends \ccxt\async\independentreserve {
             $orderbook['datetime'] = $this->iso8601($timestamp);
         }
         $checksum = $this->handle_option('watchOrderBook', 'checksum', true);
-        if (($checksum === true) && ($receivedSnapshot === true)) {
+        if (($checksum === true) && ($receivedSnapshot)) {
             $storedAsks = $orderbook['asks'];
             $storedBids = $orderbook['bids'];
             $asksLength = count($storedAsks);
@@ -239,12 +253,12 @@ class independentreserve extends \ccxt\async\independentreserve {
             $payload = '';
             for ($i = 0; $i < 10; $i++) {
                 if ($i < $bidsLength) {
-                    $payload = $payload . $this->value_to_checksum($storedBids[$i][0]) . $this->value_to_checksum($storedBids[$i][1]);
+                    $payload = $payload . $this->value_to_checksum($this->safe_number($storedBids[$i], 0)) . $this->value_to_checksum($this->safe_number($storedBids[$i], 1));
                 }
             }
             for ($i = 0; $i < 10; $i++) {
                 if ($i < $asksLength) {
-                    $payload = $payload . $this->value_to_checksum($storedAsks[$i][0]) . $this->value_to_checksum($storedAsks[$i][1]);
+                    $payload = $payload . $this->value_to_checksum($this->safe_number($storedAsks[$i], 0)) . $this->value_to_checksum($this->safe_number($storedAsks[$i], 1));
                 }
             }
             $calculatedChecksum = $this->crc32($payload, false);
@@ -257,7 +271,7 @@ class independentreserve extends \ccxt\async\independentreserve {
                 return;
             }
         }
-        if ($receivedSnapshot === true) {
+        if ($receivedSnapshot) {
             $client->resolve($orderbook, $messageHash);
         }
     }
@@ -266,11 +280,13 @@ class independentreserve extends \ccxt\async\independentreserve {
         // toFixed returns a zero-padded *string* in js but a *number* in
         // go/c#/java, dropping trailing zeros. decimalToPrecision with
         // PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        $result = $this->decimal_to_precision($value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
-        $result = str_replace('.', '', $result);
+        $padded = $this->decimal_to_precision($value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
+        $digits = str_replace('.', '', $padded);
         // remove leading zeros
-        $result = $this->parse_number($result);
-        $result = $this->number_to_string($result);
+        $result = $this->number_to_string($this->parse_number($digits));
+        if ($result === null) {
+            return '';
+        }
         return $result;
     }
 
@@ -279,7 +295,7 @@ class independentreserve extends \ccxt\async\independentreserve {
         $bookside->storeArray($bidAsk);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -315,11 +331,11 @@ class independentreserve extends \ccxt\async\independentreserve {
             'OrderBookSnapshot' => array($this, 'handle_order_book'),
             'OrderBookChange' => array($this, 'handle_order_book'),
         );
-        $handler = ($event === null) ? null : $this->safe_value($handlers, $event);
+        $handler = $this->safe_value($handlers, $event);
         if ($handler !== null) {
             $handler($client, $message);
             return;
         }
-        throw new NotSupported($this->id . ' received an unsupported $message => ' . $this->json($message));
+        throw new NotSupported($this->id . ' received an unsupported message => ' . $this->json($message));
     }
 }

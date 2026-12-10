@@ -8,16 +8,16 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchTrades(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchTrades(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchTrades";
         Int64 now = exchange.milliseconds();
-        object ends = (now + 15000);
+        Int64 ends = (now + 15000);
         int maxIdleTime = 5000;
         bool idle = false;
-        while ((isLessThan(now, ends)) && !idle)
+        while ((now < ends) && !idle)
         {
-            object response = new List<object>() {};
+            List<object> response = new List<object>() {};
             bool success = true;
             Int64 startTime = exchange.milliseconds();
             try
@@ -25,21 +25,21 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchTrades(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
                 success = false;
             }
             now = exchange.milliseconds();
-            if ((success == true))
+            if (success)
             {
                 testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, response);
-                for (int i = 0; i < getArrayLength(response); i++)
+                for (int i = 0; i < (response?.Count ?? 0); i++)
                 {
-                    testTrade(exchange, skippedProperties, method, getValue(response, i), symbol, now, true);
+                    testTrade(exchange, skippedProperties, method, (response != null && i >= 0 && i < response.Count ? response[i] : null), symbol, now, true);
                 }
-                if (isGreaterThan(((now - startTime)), maxIdleTime))
+                if ((((now - startTime)) > maxIdleTime))
                 {
                     idle = true;
                 }

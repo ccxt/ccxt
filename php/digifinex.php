@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\digifinex as Exchange;
 
 class digifinex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'digifinex',
             'name' => 'DigiFinex',
@@ -26,6 +26,7 @@ class digifinex extends Exchange {
                 'addMargin' => true,
                 'cancelOrder' => true,
                 'cancelOrders' => true,
+                'cancelOrdersForSymbols' => true,
                 'createMarketBuyOrderWithCost' => true,
                 'createMarketOrderWithCost' => false,
                 'createMarketSellOrderWithCost' => false,
@@ -346,58 +347,54 @@ class digifinex extends Exchange {
             ),
             'precisionMode' => TICK_SIZE,
             'exceptions' => array(
-                'exact' => array(
-                    '10001' => array( '\\ccxt\\BadRequest', "Wrong request method, please check it's a GET ot POST request" ),
-                    '10002' => array( '\\ccxt\\AuthenticationError', 'Invalid ApiKey' ),
-                    '10003' => array( '\\ccxt\\AuthenticationError', "Sign doesn't match" ),
-                    '10004' => array( '\\ccxt\\BadRequest', 'Illegal request parameters' ),
-                    '10005' => array( '\\ccxt\\DDoSProtection', 'Request frequency exceeds the limit' ),
-                    '10006' => array( '\\ccxt\\PermissionDenied', 'Unauthorized to execute this request' ),
-                    '10007' => array( '\\ccxt\\PermissionDenied', 'IP address Unauthorized' ),
-                    '10008' => array( '\\ccxt\\InvalidNonce', 'Timestamp for this request is invalid, timestamp must within 1 minute' ),
-                    '10009' => array( '\\ccxt\\NetworkError', 'Unexist endpoint, please check endpoint URL' ),
-                    '10011' => array( '\\ccxt\\AccountSuspended', 'ApiKey expired. Please go to client side to re-create an ApiKey' ),
-                    '20001' => array( '\\ccxt\\PermissionDenied', 'Trade is not open for this trading pair' ),
-                    '20002' => array( '\\ccxt\\PermissionDenied', 'Trade of this trading pair is suspended' ),
-                    '20003' => array( '\\ccxt\\InvalidOrder', 'Invalid price or amount' ),
-                    '20007' => array( '\\ccxt\\InvalidOrder', 'Price precision error' ),
-                    '20008' => array( '\\ccxt\\InvalidOrder', 'Amount precision error' ),
-                    '20009' => array( '\\ccxt\\InvalidOrder', 'Amount is less than the minimum requirement' ),
-                    '20010' => array( '\\ccxt\\InvalidOrder', 'Cash Amount is less than the minimum requirement' ),
-                    '20011' => array( '\\ccxt\\InsufficientFunds', 'Insufficient balance' ),
-                    '20012' => array( '\\ccxt\\BadRequest', 'Invalid trade type, valid value => buy/sell)' ),
-                    '20013' => array( '\\ccxt\\InvalidOrder', 'No order info found' ),
-                    '20014' => array( '\\ccxt\\BadRequest', 'Invalid date, Valid format => 2018-07-25)' ),
-                    '20015' => array( '\\ccxt\\BadRequest', 'Date exceeds the limit' ),
-                    '20018' => array( '\\ccxt\\PermissionDenied', 'Your trading rights have been banned by the system' ),
-                    '20019' => array( '\\ccxt\\BadSymbol', 'Wrong trading pair symbol. Correct format:"usdt_btc". Quote asset is in the front' ),
-                    '20020' => array( '\\ccxt\\DDoSProtection', "You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user's transaction rate and withdrawal rate." ),
-                    '50000' => array( '\\ccxt\\ExchangeError', 'Exception error' ),
-                    '20021' => array( '\\ccxt\\BadRequest', 'Invalid currency' ),
-                    '20022' => array( '\\ccxt\\BadRequest', 'The ending timestamp must be larger than the starting timestamp' ),
-                    '20023' => array( '\\ccxt\\BadRequest', 'Invalid transfer type' ),
-                    '20024' => array( '\\ccxt\\BadRequest', 'Invalid amount' ),
-                    '20025' => array( '\\ccxt\\BadRequest', 'This currency is not transferable at the moment' ),
-                    '20026' => array( '\\ccxt\\InsufficientFunds', 'Transfer amount exceed your balance' ),
-                    '20027' => array( '\\ccxt\\PermissionDenied', 'Abnormal account status' ),
-                    '20028' => array( '\\ccxt\\PermissionDenied', 'Blacklist for transfer' ),
-                    '20029' => array( '\\ccxt\\PermissionDenied', 'Transfer amount exceed your daily limit' ),
-                    '20030' => array( '\\ccxt\\BadRequest', 'You have no position on this trading pair' ),
-                    '20032' => array( '\\ccxt\\PermissionDenied', 'Withdrawal limited' ),
-                    '20033' => array( '\\ccxt\\BadRequest', 'Wrong Withdrawal ID' ),
-                    '20034' => array( '\\ccxt\\PermissionDenied', 'Withdrawal service of this crypto has been closed' ),
-                    '20035' => array( '\\ccxt\\PermissionDenied', 'Withdrawal limit' ),
-                    '20036' => array( '\\ccxt\\ExchangeError', 'Withdrawal cancellation failed' ),
-                    '20037' => array( '\\ccxt\\InvalidAddress', 'The withdrawal address, Tag or chain type is not included in the withdrawal management list' ),
-                    '20038' => array( '\\ccxt\\InvalidAddress', 'The withdrawal address is not on the white list' ),
-                    '20039' => array( '\\ccxt\\ExchangeError', "Can't be canceled in current status" ),
-                    '20040' => array( '\\ccxt\\RateLimitExceeded', 'Withdraw too frequently; limitation => 3 times a minute, 100 times a day' ),
-                    '20041' => array( '\\ccxt\\PermissionDenied', 'Beyond the daily withdrawal limit' ),
-                    '20042' => array( '\\ccxt\\BadSymbol', 'Current trading pair does not support API trading' ),
-                    '400002' => array( '\\ccxt\\BadRequest', 'Invalid Parameter' ),
-                ),
-                'broad' => array(
-                ),
+                '10001' => '\\ccxt\\BadRequest',
+                '10002' => '\\ccxt\\AuthenticationError',
+                '10003' => '\\ccxt\\AuthenticationError',
+                '10004' => '\\ccxt\\BadRequest',
+                '10005' => '\\ccxt\\DDoSProtection',
+                '10006' => '\\ccxt\\PermissionDenied',
+                '10007' => '\\ccxt\\PermissionDenied',
+                '10008' => '\\ccxt\\InvalidNonce',
+                '10009' => '\\ccxt\\NetworkError',
+                '10011' => '\\ccxt\\AccountSuspended',
+                '20001' => '\\ccxt\\PermissionDenied',
+                '20002' => '\\ccxt\\PermissionDenied',
+                '20003' => '\\ccxt\\InvalidOrder',
+                '20007' => '\\ccxt\\InvalidOrder',
+                '20008' => '\\ccxt\\InvalidOrder',
+                '20009' => '\\ccxt\\InvalidOrder',
+                '20010' => '\\ccxt\\InvalidOrder',
+                '20011' => '\\ccxt\\InsufficientFunds',
+                '20012' => '\\ccxt\\BadRequest',
+                '20013' => '\\ccxt\\InvalidOrder',
+                '20014' => '\\ccxt\\BadRequest',
+                '20015' => '\\ccxt\\BadRequest',
+                '20018' => '\\ccxt\\PermissionDenied',
+                '20019' => '\\ccxt\\BadSymbol',
+                '20020' => '\\ccxt\\DDoSProtection',
+                '50000' => '\\ccxt\\ExchangeError',
+                '20021' => '\\ccxt\\BadRequest',
+                '20022' => '\\ccxt\\BadRequest',
+                '20023' => '\\ccxt\\BadRequest',
+                '20024' => '\\ccxt\\BadRequest',
+                '20025' => '\\ccxt\\BadRequest',
+                '20026' => '\\ccxt\\InsufficientFunds',
+                '20027' => '\\ccxt\\PermissionDenied',
+                '20028' => '\\ccxt\\PermissionDenied',
+                '20029' => '\\ccxt\\PermissionDenied',
+                '20030' => '\\ccxt\\BadRequest',
+                '20032' => '\\ccxt\\PermissionDenied',
+                '20033' => '\\ccxt\\BadRequest',
+                '20034' => '\\ccxt\\PermissionDenied',
+                '20035' => '\\ccxt\\PermissionDenied',
+                '20036' => '\\ccxt\\ExchangeError',
+                '20037' => '\\ccxt\\InvalidAddress',
+                '20038' => '\\ccxt\\InvalidAddress',
+                '20039' => '\\ccxt\\ExchangeError',
+                '20040' => '\\ccxt\\RateLimitExceeded',
+                '20041' => '\\ccxt\\PermissionDenied',
+                '20042' => '\\ccxt\\BadSymbol',
+                '400002' => '\\ccxt\\BadRequest',
             ),
             'options' => array(
                 'defaultType' => 'spot',
@@ -413,16 +410,13 @@ class digifinex extends Exchange {
                     'AVALANCEC' => 'AVAX-CCHAIN',
                     'AVALANCEX' => 'AVAX-XCHAIN',
                     'BEP20' => 'BEP20',
-                    'BSC' => 'BEP20',
                     'CARDANO' => 'Cardano',
                     'CELO' => 'Celo',
                     'CHILIZ' => 'Chiliz',
                     'COSMOS' => 'COSMOS',
                     'CRC20' => 'Crypto.com',
-                    'CRONOS' => 'Crypto.com',
                     'DOGECOIN' => 'DogeChain',
                     'ERC20' => 'ERC20',
-                    'ETH' => 'ERC20',
                     'ETHW' => 'ETHW',
                     'IOTA' => 'MIOTA',
                     'KLAYTN' => 'KLAY',
@@ -439,7 +433,6 @@ class digifinex extends Exchange {
                     'TERRA' => 'Terra',
                     'TON' => 'Ton',
                     'TRC20' => 'TRC20',
-                    'TRX' => 'TRC20',
                     'VECHAIN' => 'Vechain', // VET
                 ),
                 'networksById' => array(
@@ -450,7 +443,7 @@ class digifinex extends Exchange {
                     'ERC20' => 'ERC20',
                     'ETH' => 'ERC20',
                     'Polygon' => 'POLYGON',
-                    'Crypto.com' => 'CRONOS',
+                    'Crypto.com' => 'CRC20',
                 ),
             ),
             'commonCurrencies' => array(
@@ -515,49 +508,53 @@ class digifinex extends Exchange {
         //
         $data = $this->safe_list($response, 'data', array());
         $groupedById = $this->group_by($data, 'currency');
-        $values = is_array($groupedById) ? array_values($groupedById) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $networkEntries = $rawCurrency;
-        $firstEntry = $this->safe_dict($networkEntries, 0, array()); // it must have at least one entry
-        $id = $this->safe_string($firstEntry, 'currency');
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($j = 0; $j < count($networkEntries); $j++) {
-            $networkEntry = $networkEntries[$j];
-            $networkId = $this->safe_string_2($networkEntry, 'chain', 'currency');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
-                    'active' => null,
-                    'deposit' => $this->safe_integer($networkEntry, 'deposit_status') === 1,
-                    'withdraw' => $this->safe_integer($networkEntry, 'withdraw_status') === 1,
-                    'fee' => $this->safe_number($networkEntry, 'min_withdraw_fee'),
-                    'precision' => null,
-                    'limits' => array(
-                        'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_withdraw_amount'),
-                            'max' => null,
+        $keys = is_array($groupedById) ? array_keys($groupedById) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $networkEntries = $this->safe_list($groupedById, $key, array());
+            $id = $this->safe_string($this->safe_dict($networkEntries, 0, array()), 'currency'); // it must have at least one entry
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($networkEntries); $j++) {
+                $networkEntry = $this->safe_dict($networkEntries, $j);
+                $networkId = $this->safe_string_2($networkEntry, 'chain', 'currency');
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'active' => null,
+                        'deposit' => $this->safe_integer($networkEntry, 'deposit_status') === 1,
+                        'withdraw' => $this->safe_integer($networkEntry, 'withdraw_status') === 1,
+                        'fee' => $this->safe_number($networkEntry, 'min_withdraw_fee'),
+                        'precision' => null,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_withdraw_amount'),
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'min_deposit_amount'),
+                                'max' => null,
+                            ),
                         ),
-                        'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'min_deposit_amount'),
-                            'max' => null,
-                        ),
-                    ),
-                    'info' => $networkEntry,
-                );
+                        'info' => $networkEntry,
+                    );
+                }
+            }
+            $parsed = $this->safe_currency_structure(array(
+                'id' => $id,
+                'code' => $code,
+                'info' => $networkEntries,
+                'networks' => $networks,
+            ));
+            $parsedCode = $this->safe_string($parsed, 'code');
+            if ($parsedCode !== null) {
+                $result[$parsedCode] = $parsed;
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'info' => $networkEntries,
-            'networks' => $networks,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): array {
@@ -591,8 +588,8 @@ class digifinex extends Exchange {
         }
         $promisesRaw[] = $this->publicSwapGetPublicInstruments($params);
         $promises = $promisesRaw;
-        $spotMarkets = $promises[0];
-        $swapMarkets = $promises[1];
+        $spotMarkets = $this->safe_dict($promises, 0);
+        $swapMarkets = $this->safe_dict($promises, 1);
         //
         // spot and margin
         //
@@ -657,6 +654,9 @@ class digifinex extends Exchange {
             $settleId = $this->safe_string($market, 'clear_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $settle = $this->safe_currency_code($settleId);
             //
             // The status is documented in the exchange API docs as follows:
@@ -668,7 +668,8 @@ class digifinex extends Exchange {
             // const status = this.safeString (market, 'status');
             // const active = (status === 'TRADING');
             //
-            $isAllowed = $this->safe_integer($market, 'is_allow', 1);
+            $isAllowedRaw = $this->safe_integer($market, 'is_allow', 1);
+            $isTradingSwap = false;
             $type = ($defaultType === 'margin') ? 'margin' : 'spot';
             $spot = $settle === null;
             $swap = !$spot;
@@ -681,12 +682,12 @@ class digifinex extends Exchange {
                 $symbol = $base . '/' . $quote . ':' . $settle;
                 $isInverse = $this->safe_bool($market, 'is_inverse');
                 $isLinear = ($isInverse !== true) ? true : false;
-                $isTrading = $this->safe_bool($market, 'isTrading');
-                if ($isTrading === true) {
-                    $isAllowed = 1;
+                $isTrading = $this->safe_bool($market, 'isTrading', false);
+                if ($isTrading) {
+                    $isTradingSwap = true;
                 }
             }
-            $isActive = ($isAllowed !== 0);
+            $isActive = $isTradingSwap || ($isAllowedRaw !== 0);
             $result[] = array(
                 'id' => $id,
                 'symbol' => $symbol,
@@ -765,9 +766,14 @@ class digifinex extends Exchange {
             if ($id === null) {
                 throw new ExchangeError($this->id . ' fetchMarketsV1() missing id');
             }
-            list($baseId, $quoteId) = explode('_', $id);
+            $idParts = explode('_', $id);
+            $baseId = $this->safe_string($idParts, 0);
+            $quoteId = $this->safe_string($idParts, 1);
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $result[] = array(
                 'id' => $id,
                 'symbol' => $base . '/' . $quote,
@@ -820,7 +826,7 @@ class digifinex extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         //
         // spot and margin
         //
@@ -846,10 +852,10 @@ class digifinex extends Exchange {
         //     }
         //
         $result = array( 'info' => $response );
-        for ($i = 0; $i < count($response); $i++) {
-            $balance = $response[$i];
-            $currencyId = $this->safe_string($balance, 'currency');
-            $code = $this->safe_currency_code($currencyId);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $balance = $this->safe_dict($rows, $i);
+            $code = $this->safe_currency_code($this->safe_string($balance, 'currency'));
             $account = $this->account();
             $free = $this->safe_string_2($balance, 'free', 'avail_balance');
             $total = $this->safe_string_2($balance, 'total', 'equity');
@@ -878,11 +884,12 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchBalance', null, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchBalance', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchBalance', $paramsMarketType);
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginAssets($query);
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotAssets($query);
@@ -927,9 +934,12 @@ class digifinex extends Exchange {
         //         ]
         //     }
         //
-        $balanceRequest = ($marketType === 'swap') ? 'data' : 'list';
+        $balanceRequest = 'list';
+        if (!$isMargin && $marketType === 'swap') {
+            $balanceRequest = 'data';
+        }
         $balances = $this->safe_list($response, $balanceRequest, array());
-        return $this->parse_balance($balances);
+        return $this->parse_balance_list($balances);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -1025,20 +1035,19 @@ class digifinex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
-        $first = $this->safe_string($symbols, 0);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $first = $this->safe_string($symbolsNormalized, 0);
         $market = null;
         if ($first !== null) {
             $market = $this->market($first);
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         $request = array();
         $response = null;
         if ($type === 'swap') {
-            $response = $this->publicSwapGetPublicTickers($this->extend($request, $params));
+            $response = $this->publicSwapGetPublicTickers($this->extend($request, $paramsMarketType));
         } else {
-            $response = $this->publicSpotGetTicker($this->extend($request, $params));
+            $response = $this->publicSpotGetTicker($this->extend($request, $paramsMarketType));
         }
         //
         // spot
@@ -1094,14 +1103,14 @@ class digifinex extends Exchange {
         for ($i = 0; $i < count($tickers); $i++) {
             $rawTicker = $this->extend(array(
                 'date' => $date,
-            ), $tickers[$i]);
+            ), $this->safe_dict($tickers, $i));
             $ticker = $this->parse_ticker($rawTicker);
-            $symbol = $ticker['symbol'];
+            $symbol = $this->safe_string($ticker, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
             }
         }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
@@ -1121,7 +1130,7 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['instrument_id'] = $market['id'];
             $response = $this->publicSwapGetPublicTicker($this->extend($request, $params));
         } else {
@@ -1175,18 +1184,11 @@ class digifinex extends Exchange {
         //
         $date = $this->safe_integer($response, 'date');
         $tickers = $this->safe_list($response, 'ticker', array());
-        $data = $this->safe_dict($response, 'data', array());
         $firstTicker = $this->safe_dict($tickers, 0, array());
-        $result = null;
-        if ($market['swap'] === true) {
-            $result = $data;
-        } else {
-            $result = $this->extend(array( 'date' => $date ), $firstTicker);
+        if (!$this->safe_bool($market, 'swap', false)) {
+            return $this->parse_ticker($this->extend(array( 'date' => $date ), $firstTicker), $market);
         }
-        if ($result === null) {
-            throw new NullResponse($this->id . ' fetchTicker() returned empty response');
-        }
-        return $this->parse_ticker($result, $market);
+        return $this->parse_ticker($this->safe_dict($response, 'data', array()), $market);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1230,17 +1232,20 @@ class digifinex extends Exchange {
         //     }
         //
         $indexPrice = $this->safe_number($ticker, 'index_price');
-        $marketType = ($indexPrice !== null) ? 'contract' : 'spot';
+        $marketType = 'spot';
+        if ($indexPrice !== null) {
+            $marketType = 'contract';
+        }
         $marketId = $this->safe_string_upper_2($ticker, 'symbol', 'instrument_id');
         $symbol = $this->safe_symbol($marketId, $market, null, $marketType);
-        $market = $this->safe_market($marketId, $market, null, $marketType);
+        $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $timestamp = $this->safe_timestamp($ticker, 'date');
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($marketResolved, 'swap', false)) {
             $timestamp = $this->safe_integer($ticker, 'timestamp');
         }
         $last = $this->safe_string($ticker, 'last');
         $percentage = $this->safe_string_2($ticker, 'change', 'price_change_percent');
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($marketResolved, 'swap', false)) {
             // swap endpoints return a raw ratio, spot already returns a percent
             $percentage = Precise::string_mul($percentage, '100');
         }
@@ -1267,7 +1272,7 @@ class digifinex extends Exchange {
             'markPrice' => $this->safe_string($ticker, 'mark_price'),
             'indexPrice' => $indexPrice,
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1332,20 +1337,24 @@ class digifinex extends Exchange {
         $amountString = $this->safe_string_n($trade, array( 'amount', 'volume', 'size' ));
         $marketId = $this->safe_string_upper_2($trade, 'symbol', 'instrument_id');
         $symbol = $this->safe_symbol($marketId, $market);
+        $marketIdResolved = null;
         if ($market === null) {
-            $market = $this->safe_market($marketId);
+            $marketIdResolved = $marketId;
         }
+        $marketResolved = $this->safe_market($marketIdResolved, $market);
         $timestamp = $this->safe_timestamp_2($trade, 'date', 'timestamp');
         $side = $this->safe_string_2($trade, 'type', 'side');
         $type = null;
         $takerOrMaker = null;
-        if ($market['type'] === 'swap') {
+        if ($marketResolved['type'] === 'swap') {
             $timestamp = $this->safe_integer($trade, 'trade_time');
             $orderType = $this->safe_string($trade, 'order_type');
             $tradeRole = $this->safe_string($trade, 'match_role');
             $direction = $this->safe_string($trade, 'direction');
             if ($orderType !== null) {
-                $type = ($orderType === '0') ? 'limit' : null;
+                if ($orderType === '0') {
+                    $type = 'limit';
+                }
             }
             if ($tradeRole === '1') {
                 $takerOrMaker = 'taker';
@@ -1377,8 +1386,8 @@ class digifinex extends Exchange {
             if ($type === null) {
                 $type = 'limit';
             }
-            $isMaker = $this->safe_bool($trade, 'is_maker');
-            $takerOrMaker = ($isMaker === true) ? 'maker' : 'taker';
+            $isMaker = $this->safe_bool($trade, 'is_maker', false);
+            $takerOrMaker = $isMaker ? 'maker' : 'taker';
         }
         $fee = null;
         $feeCostString = $this->safe_string($trade, 'fee');
@@ -1407,7 +1416,7 @@ class digifinex extends Exchange {
             'cost' => null,
             'takerOrMaker' => $takerOrMaker,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_time($params = array()): ?int {
@@ -1446,7 +1455,10 @@ class digifinex extends Exchange {
         //     }
         //
         $code = $this->safe_integer($response, 'code');
-        $status = ($code === 0) ? 'ok' : 'maintenance';
+        $status = 'maintenance';
+        if ($code === 0) {
+            $status = 'ok';
+        }
         return array(
             'status' => $status,
             'updated' => null,
@@ -1475,10 +1487,14 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         if ($limit !== null) {
-            $request['limit'] = ($market['swap'] === true) ? min($limit, 100) : $limit;
+            if ($this->safe_bool($market, 'swap', false)) {
+                $request['limit'] = min($limit, 100);
+            } else {
+                $request['limit'] = $limit;
+            }
         }
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['instrument_id'] = $market['id'];
             $response = $this->publicSwapGetPublicTrades($this->extend($request, $params));
         } else {
@@ -1541,7 +1557,7 @@ class digifinex extends Exchange {
         //         0.029927
         //     ]
         //
-        if ($this->safe_bool($market, 'swap') === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             return array(
                 $this->safe_integer($ohlcv, 0),
                 $this->safe_number($ohlcv, 1), // open
@@ -1583,7 +1599,7 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['instrument_id'] = $market['id'];
             $request['granularity'] = $timeframe;
             if ($limit !== null) {
@@ -1594,37 +1610,31 @@ class digifinex extends Exchange {
             $until = $this->safe_integer($params, 'until');
             $request['symbol'] = $market['id'];
             $request['period'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-            $startTime = $since;
             $duration = $this->parse_timeframe($timeframe);
-            if ($startTime === null) {
-                if (($limit !== null) || ($until !== null)) {
-                    $endTime = ($until !== null) ? $until : $this->milliseconds();
-                    $startLimit = ($limit !== null) ? $limit : 200;
-                    $startTime = $endTime - ($startLimit * $duration * 1000);
-                }
-            }
-            if ($startTime !== null) {
-                $startTime = $this->parse_to_int($startTime / 1000);
+            if (($since !== null) || ($limit !== null) || ($until !== null)) {
+                $endTime = ($until !== null) ? $until : $this->milliseconds();
+                $startLimit = ($limit !== null) ? $limit : 200;
+                $startTime = ($since !== null) ? $this->parse_to_int($since / 1000) : $this->parse_to_int(($endTime - ($startLimit * $duration * 1000)) / 1000);
                 $request['start_time'] = $startTime;
                 if (($limit !== null) || ($until !== null)) {
                     if ($until !== null) {
                         $endByUntil = $this->parse_to_int($until / 1000);
                         if ($limit !== null) {
-                            $endByLimit = $this->sum($startTime, $limit * $duration);
-                            $request['end_time'] = min($endByLimit, $endByUntil);
+                            $endByLimit = $this->parse_to_int($this->sum($startTime, $limit * $duration));
+                            $request['end_time'] = ($endByLimit < $endByUntil) ? $endByLimit : $endByUntil;
                         } else {
                             $request['end_time'] = $endByUntil;
                         }
                     } else {
                         if ($limit === null) {
-                            throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a $limit argument');
+                            throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a limit argument');
                         }
                         $request['end_time'] = $this->sum($startTime, $limit * $duration);
                     }
                 }
             }
-            $params = $this->omit($params, 'until');
-            $response = $this->publicSpotGetKline($this->extend($request, $params));
+            $paramsOmitted = $this->omit($params, 'until');
+            $response = $this->publicSpotGetKline($this->extend($request, $paramsOmitted));
         }
         //
         // spot
@@ -1654,7 +1664,7 @@ class digifinex extends Exchange {
         //     }
         //
         $candles = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $data = $this->safe_dict($response, 'data', array());
             $candles = $this->safe_list($data, 'candles', array());
         } else {
@@ -1691,7 +1701,7 @@ class digifinex extends Exchange {
         $marginMode = $marginResult[0];
         $request = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privateSwapPostTradeOrderPlace($request);
         } else {
             if ($marginMode !== null) {
@@ -1745,19 +1755,19 @@ class digifinex extends Exchange {
         $symbol = null;
         $marginMode = null;
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             if ($symbol === null) {
                 $symbol = $marketId;
             } else {
                 if ($symbol !== $marketId) {
-                    throw new BadRequest($this->id . ' createOrders() requires all $orders to have the same symbol');
+                    throw new BadRequest($this->id . ' createOrders() requires all orders to have the same symbol');
                 }
             }
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $marginResult = $this->handle_margin_mode_and_params('createOrders', $orderParams);
             $currentMarginMode = $marginResult[0];
@@ -1766,7 +1776,7 @@ class digifinex extends Exchange {
                     $marginMode = $currentMarginMode;
                 } else {
                     if ($marginMode !== $currentMarginMode) {
-                        throw new BadRequest($this->id . ' createOrders() requires all $orders to have the same margin mode (isolated or cross)');
+                        throw new BadRequest($this->id . ' createOrders() requires all orders to have the same margin mode (isolated or cross)');
                     }
                 }
             }
@@ -1776,7 +1786,7 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $response = $this->privateSwapPostTradeBatchOrder($ordersRequests);
         } else {
             $request['market'] = ($marginMode !== null) ? 'margin' : 'spot';
@@ -1806,16 +1816,16 @@ class digifinex extends Exchange {
         //     }
         //
         $data = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $data = $this->safe_list($response, 'data', array());
         } else {
             $data = $this->safe_list($response, 'order_ids', array());
         }
         $result = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $individualOrder = array();
-            $individualOrder['order_id'] = $data[$i];
+            $individualOrder['order_id'] = $this->safe_string($data, $i);
             $individualOrder['instrument_id'] = $market['id'];
             $individualOrder['amount'] = $this->safe_number($rawOrder, 'amount');
             $individualOrder['price'] = $this->safe_number($rawOrder, 'price');
@@ -1826,10 +1836,10 @@ class digifinex extends Exchange {
 
     public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         /**
          * @ignore
@@ -1843,30 +1853,29 @@ class digifinex extends Exchange {
          * @return {array} $request to be sent to the exchange
          */
         $market = $this->market($symbol);
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('createOrderRequest', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('createOrderRequest', $params);
-        if ($marginMode !== null) {
-            $marketType = 'margin';
-        }
+        list($marketTypeRaw, $paramsMarketType) = $this->handle_market_type_and_params('createOrderRequest', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('createOrderRequest', $paramsMarketType);
         $request = array();
-        $swap = ($marketType === 'swap');
+        $swap = (($marginMode === null) && ($marketTypeRaw === 'swap'));
         $isMarketOrder = ($type === 'market');
         $isLimitOrder = ($type === 'limit');
-        $marketIdRequest = $swap ? 'instrument_id' : 'symbol';
-        $request[$marketIdRequest] = $market['id'];
-        $postOnly = $this->is_post_only($isMarketOrder, false, $params);
-        $postOnlyParsed = null;
+        $marketIdRequest = 'symbol';
         if ($swap) {
-            $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
-            $timeInForce = $this->safe_string($params, 'timeInForce');
+            $marketIdRequest = 'instrument_id';
+        }
+        $request[$marketIdRequest] = $market['id'];
+        $postOnly = $this->is_post_only($isMarketOrder, false, $paramsMarginMode);
+        $postOnlyParsed = 0;
+        $paramsRequest = null;
+        if ($swap) {
+            $reduceOnly = $this->safe_bool($paramsMarginMode, 'reduceOnly', false);
+            $timeInForce = $this->safe_string($paramsMarginMode, 'timeInForce');
             $orderType = null;
             if ($side === 'buy') {
-                $requestType = ($reduceOnly === true) ? 4 : 1;
+                $requestType = ($reduceOnly) ? 4 : 1;
                 $request['type'] = $requestType;
             } else {
-                $requestType = ($reduceOnly === true) ? 3 : 2;
+                $requestType = ($reduceOnly) ? 3 : 2;
                 $request['type'] = $requestType;
             }
             if ($isLimitOrder) {
@@ -1886,10 +1895,10 @@ class digifinex extends Exchange {
             }
             $request['order_type'] = $orderType;
             $request['size'] = $amount;  // swap orders require the amount to be the number of contracts
-            $params = $this->omit($params, array( 'reduceOnly', 'timeInForce' ));
+            $paramsRequest = $this->omit($paramsMarginMode, array( 'reduceOnly', 'timeInForce', 'postOnly' ));
         } else {
-            $postOnlyParsed = ($postOnly === true) ? 1 : 2;
-            $request['market'] = $marketType;
+            $postOnlyParsed = ($postOnly) ? 1 : 2;
+            $request['market'] = ($marginMode !== null) ? 'margin' : $marketTypeRaw;
             $suffix = '';
             if ($type === 'market') {
                 $suffix = '_market';
@@ -1899,16 +1908,20 @@ class digifinex extends Exchange {
             $request['type'] = $side . $suffix;
             // limit orders require the amount in the base currency, market orders require the amount in the quote currency
             $quantity = null;
-            $createMarketBuyOrderRequiresPrice = true;
-            list($createMarketBuyOrderRequiresPrice, $params) = $this->handle_option_and_params($params, 'createOrderRequest', 'createMarketBuyOrderRequiresPrice', true);
-            if ($isMarketOrder && ($side === 'buy')) {
-                $cost = $this->safe_number($params, 'cost');
-                $params = $this->omit($params, 'cost');
+            list($createMarketBuyOrderRequiresPrice, $paramsRequiresPrice) = $this->handle_option_bool_and_params($paramsMarginMode, 'createOrderRequest', 'createMarketBuyOrderRequiresPrice', true);
+            $isMarketBuy = $isMarketOrder && ($side === 'buy');
+            $keysToOmit = array( 'postOnly' );
+            if ($isMarketBuy) {
+                $keysToOmit[] = 'cost';
+            }
+            $paramsRequest = $this->omit($paramsRequiresPrice, $keysToOmit);
+            if ($isMarketBuy) {
+                $cost = $this->safe_number($paramsRequiresPrice, 'cost');
                 if ($cost !== null) {
                     $quantity = $this->cost_to_precision($symbol, $cost);
                 } elseif ($createMarketBuyOrderRequiresPrice) {
                     if ($price === null) {
-                        throw new InvalidOrder($this->id . ' createOrder() requires a $price argument for $market buy orders on spot markets to calculate the total $amount to spend ($amount * $price), alternatively set the $createMarketBuyOrderRequiresPrice option or param to false and pass the $cost to spend in the $amount argument');
+                        throw new InvalidOrder($this->id . ' createOrder() requires a price argument for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend in the amount argument');
                     } else {
                         $amountString = $this->number_to_string($amount);
                         $priceString = $this->number_to_string($price);
@@ -1924,14 +1937,13 @@ class digifinex extends Exchange {
             $request['amount'] = $quantity;
         }
         if ($postOnly) {
-            if (($postOnlyParsed !== null) && ($postOnlyParsed !== 0)) {
+            if ($postOnlyParsed !== 0) {
                 $request['post_only'] = $postOnlyParsed;
             } else {
                 $request['post_only'] = $postOnly;
             }
         }
-        $params = $this->omit($params, array( 'postOnly' ));
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsRequest);
     }
 
     public function create_market_buy_order_with_cost(string $symbol, float $cost, $params = array()): array {
@@ -1949,7 +1961,7 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -1975,31 +1987,32 @@ class digifinex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $id = (string) $id;
+        $idValue = $this->number_to_string($id);
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
         $request = array(
-            'order_id' => $id,
+            'order_id' => $idValue,
         );
         if ($marketType === 'swap') {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument');
+                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
             }
             $request['instrument_id'] = $this->safe_string($market, 'id');
         } else {
             $request['market'] = $marketType;
         }
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('cancelOrder', $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('cancelOrder', $paramsMarketType);
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotPostMarginOrderCancel($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotPostSpotOrderCancel($this->extend($request, $query));
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapPostTradeCancelOrder($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' cancelOrder() not support this $market type');
+            throw new NotSupported($this->id . ' cancelOrder() not support this market type');
         }
         //
         // spot and margin
@@ -2022,41 +2035,43 @@ class digifinex extends Exchange {
         //         "data": "1590923061186531328"
         //     }
         //
-        if (($marketType === 'spot') || ($marketType === 'margin')) {
+        if ($isMargin || ($marketType === 'spot')) {
             $canceledOrders = $this->safe_list($response, 'success', array());
             $numCanceledOrders = count($canceledOrders);
             if ($numCanceledOrders !== 1) {
-                throw new OrderNotFound($this->id . ' cancelOrder() ' . $id . ' not found');
+                throw new OrderNotFound($this->id . ' cancelOrder() ' . $idValue . ' not found');
             }
             $orders = $this->parse_cancel_orders($response);
-            return $this->safe_dict($orders, 0);
+            $canceled = $this->safe_dict($orders, 0, array());
+            return $canceled;
         } else {
             return $this->safe_order(array(
                 'info' => $response,
-                'orderId' => $this->safe_string($response, 'data'),
+                'id' => $this->safe_string($response, 'data'),
             ));
         }
     }
 
-    public function parse_cancel_orders(array $response): array {
+    public function parse_cancel_orders(array $response, array $symbolsById = array()): array {
         $success = $this->safe_list($response, 'success', array());
         $error = $this->safe_list($response, 'error', array());
         $result = array();
         for ($i = 0; $i < count($success); $i++) {
-            $order = $success[$i];
+            $order = $this->safe_string($success, $i);
             $result[] = $this->safe_order(array(
                 'info' => $order,
                 'id' => $order,
+                'symbol' => $this->safe_string($symbolsById, $order),
                 'status' => 'canceled',
             ));
         }
         for ($i = 0; $i < count($error); $i++) {
-            $order = $error[$i];
+            $order = $this->safe_string($error, $i);
             $result[] = $this->safe_order(array(
                 'info' => $order,
-                'id' => $this->safe_string_2($order, 'order-id', 'order_id'),
+                'id' => $order,
+                'symbol' => $this->safe_string($symbolsById, $order),
                 'status' => 'failed',
-                'clientOrderId' => $this->safe_string($order, 'client-$order-id'),
             ));
         }
         return $result;
@@ -2064,26 +2079,45 @@ class digifinex extends Exchange {
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
         /**
-         * cancel multiple orders
+         * cancel multiple $orders
          *
          * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#cancel-order
+         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#batchcancel
          *
          * @param {string[]} $ids order $ids
-         * @param {string} $symbol not used by cancelOrders ()
-         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$symbol] unified $market $symbol, required for swap markets
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the $request body is an array)
+         * @param {string} [$params->type] 'spot', 'margin' or 'swap', defaults to the type of the symbol's $market or options.defaultType
          * @return {array} an list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $defaultType = $this->safe_string($this->options, 'defaultType', 'spot');
-        $orderType = $this->safe_string($params, 'type', $defaultType);
-        $params = $this->omit($params, 'type');
+        $market = null;
+        if ($symbol !== null) {
+            $market = $this->market($symbol);
+        }
+        list($marketType, $paramsOmitted) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
+        if ($marketType === 'swap') {
+            if ($market === null) {
+                throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument for swap markets');
+            }
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $orders = array();
+            for ($i = 0; $i < count($ids); $i++) {
+                $orderItem = array(
+                    'id' => $this->safe_string($ids, $i, ''),
+                    'symbol' => $marketSymbol,
+                );
+                $orders[] = $orderItem;
+            }
+            return $this->cancel_orders_for_symbols($orders, $paramsOmitted);
+        }
         $request = array(
-            'market' => $orderType,
+            'market' => $marketType,
             'order_id' => implode(',', $ids),
         );
-        $response = $this->privateSpotPostSpotOrderCancel($this->extend($request, $params));
+        $response = $this->privateSpotPostSpotOrderCancel($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "code": 0,
@@ -2099,8 +2133,110 @@ class digifinex extends Exchange {
         return $this->parse_cancel_orders($response);
     }
 
-    public function parse_order_status(?string $status) {
+    public function cancel_orders_for_symbols(array $orders, $params = array()): array {
+        /**
+         * cancel multiple $orders for multiple $symbols
+         *
+         * @see https://docs.digifinex.com/en-ww/spot/v3/rest.html#cancel-order
+         * @see https://docs.digifinex.com/en-ww/swap/v2/rest.html#batchcancel
+         *
+         * @param {CancellationRequest[]} $orders each order should contain the parameters required by cancelOrder namely $id and $symbol, all $orders must be of the same $market type (spot or swap), example [array("id" => "a", "symbol" => "BTC/USDT"), array("id" => "b", "symbol" => "ETH/USDT")]
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint, not forwarded for swap markets (the $request body is an array)
+         * @param {string} [$params->type] 'spot' or 'margin' for spot markets, defaults to 'spot'
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
+         */
+        if ($this->markets === null) {
+            $this->load_markets();
+        }
+        $ids = array();
+        $symbols = array();
+        $symbolsById = array();
+        $marketType = null;
+        for ($i = 0; $i < count($orders); $i++) {
+            $id = $this->safe_string($orders[$i], 'id');
+            if ($id === null) {
+                throw new ArgumentsRequired($this->id . ' cancelOrdersForSymbols() requires an id for each order');
+            }
+            $symbol = $this->safe_string($orders[$i], 'symbol');
+            if ($symbol === null) {
+                throw new ArgumentsRequired($this->id . ' cancelOrdersForSymbols() requires a symbol for each order');
+            }
+            $market = $this->market($symbol);
+            $orderMarketType = $this->safe_string($market, 'type');
+            if ($marketType === null) {
+                $marketType = $orderMarketType;
+            } elseif ($marketType !== $orderMarketType) {
+                throw new BadRequest($this->id . ' cancelOrdersForSymbols() requires all orders to be of the same market type (spot or swap)');
+            }
+            $ids[] = $id;
+            $symbols[] = $market['symbol'];
+            $symbolsById[$id] = $market['symbol'];
+        }
+        if ($marketType === 'swap') {
+            $numIds = count($ids);
+            if ($numIds > 20) {
+                throw new BadRequest($this->id . ' cancelOrdersForSymbols() accepts up to 20 orders for swap markets');
+            }
+            $ordersRequests = array();
+            for ($i = 0; $i < count($ids); $i++) {
+                $market = $this->market($this->safe_string($symbols, $i));
+                $marketId = $this->safe_string($market, 'id');
+                $orderId = $ids[$i];
+                $ordersRequests[] = array(
+                    'instrument_id' => $marketId,
+                    'order_id' => $orderId,
+                );
+            }
+            $swapResponse = $this->privateSwapPostTradeBatchCancelOrder($ordersRequests); // don't extend with params, otherwise the array body is turned into an object
+            //
+            //     {
+            //         "code": 0,
+            //         "data": [
+            //             "1546771720487047168",
+            //             "1546771720487047169"
+            //         ]
+            //     }
+            //
+            // ids that were not canceled are absent from data
+            $data = $this->safe_list($swapResponse, 'data', array());
+            $result = array();
+            for ($i = 0; $i < count($ids); $i++) {
+                $orderId = $ids[$i];
+                $isCanceled = $this->in_array($orderId, $data);
+                $status = ($isCanceled) ? 'canceled' : 'failed';
+                $result[] = $this->safe_order(array(
+                    'info' => $orderId,
+                    'id' => $orderId,
+                    'symbol' => $this->safe_string($symbols, $i),
+                    'status' => $status,
+                ));
+            }
+            return $result;
+        }
+        list($requestType, $paramsRequest) = $this->handle_market_type_and_params('cancelOrdersForSymbols', null, $params, 'spot');
+        $request = array(
+            'market' => $requestType,
+            'order_id' => implode(',', $ids),
+        );
+        $response = $this->privateSpotPostSpotOrderCancel($this->extend($request, $paramsRequest));
+        //
+        //     {
+        //         "code": 0,
+        //         "success": [
+        //             "198361cecdc65f9c8c9bb2fa68faec40",
+        //             "3fb0d98e51c18954f10d439a9cf57de0"
+        //         ],
+        //         "error": [
+        //             "78a7104e3c65cc0c5a212a53e76d0205"
+        //         ]
+        //     }
+        //
+        return $this->parse_cancel_orders($response, $symbolsById);
+    }
+
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
+            '-1' => 'canceled', // swap
             '0' => 'open',
             '1' => 'open', // partially filled
             '2' => 'closed',
@@ -2178,11 +2314,13 @@ class digifinex extends Exchange {
         $lastTradeTimestamp = null;
         $timeInForce = null;
         $type = null;
+        $reduceOnly = null;
         $side = $this->safe_string($order, 'type');
+        $sideRaw = $this->safe_string($order, 'type');
         $marketId = $this->safe_string_2($order, 'symbol', 'instrument_id');
         $symbol = $this->safe_symbol($marketId, $market);
-        $market = $this->market($symbol);
-        if ($market['type'] === 'swap') {
+        $marketResolved = $this->market($symbol);
+        if ($marketResolved['type'] === 'swap') {
             $orderType = $this->safe_integer($order, 'order_type');
             if ($orderType !== null) {
                 if (($orderType === 9) || ($orderType === 10) || ($orderType === 11) || ($orderType === 12) || ($orderType === 15)) {
@@ -2198,22 +2336,27 @@ class digifinex extends Exchange {
                     $type = 'market';
                 }
             }
-            if ($side === '1') {
-                $side = 'open long';
-            } elseif ($side === '2') {
-                $side = 'open short';
-            } elseif ($side === '3') {
-                $side = 'close long';
-            } elseif ($side === '4') {
-                $side = 'close short';
+            // 1 open long, 2 open short, 3 close long, 4 close short
+            if ($sideRaw === '1') {
+                $side = 'buy';
+                $reduceOnly = false;
+            } elseif ($sideRaw === '2') {
+                $side = 'sell';
+                $reduceOnly = false;
+            } elseif ($sideRaw === '3') {
+                $side = 'sell';
+                $reduceOnly = true;
+            } elseif ($sideRaw === '4') {
+                $side = 'buy';
+                $reduceOnly = true;
             }
             $timestamp = $this->safe_integer($order, 'insert_time');
             $lastTradeTimestamp = $this->safe_integer($order, 'time_stamp');
         } else {
             $timestamp = $this->safe_timestamp($order, 'created_date');
             $lastTradeTimestamp = $this->safe_timestamp($order, 'finished_date');
-            if ($side !== null) {
-                $parts = explode('_', $side);
+            if ($sideRaw !== null) {
+                $parts = explode('_', $sideRaw);
                 $numParts = count($parts);
                 if ($numParts > 1) {
                     $side = $parts[0];
@@ -2237,6 +2380,7 @@ class digifinex extends Exchange {
             'side' => $side,
             'price' => $this->safe_number($order, 'price'),
             'triggerPrice' => null,
+            'reduceOnly' => $reduceOnly,
             'amount' => $this->safe_number_2($order, 'amount', 'size'),
             'filled' => $this->safe_number_2($order, 'executed_amount', 'filled_qty'),
             'remaining' => null,
@@ -2247,7 +2391,7 @@ class digifinex extends Exchange {
                 'cost' => $this->safe_number($order, 'fee'),
             ),
             'trades' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2271,8 +2415,9 @@ class digifinex extends Exchange {
             $market = $this->market($symbol);
         }
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOpenOrders', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOpenOrders', $paramsMarketType);
         $request = array();
         $swap = ($marketType === 'swap');
         if ($swap) {
@@ -2286,19 +2431,22 @@ class digifinex extends Exchange {
             $request['market'] = $marketType;
         }
         if ($market !== null) {
-            $marketIdRequest = $swap ? 'instrument_id' : 'symbol';
+            $marketIdRequest = 'symbol';
+            if ($swap) {
+                $marketIdRequest = 'instrument_id';
+            }
             $request[$marketIdRequest] = $market['id'];
         }
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginOrderCurrent($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotOrderCurrent($this->extend($request, $query));
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetTradeOpenOrders($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchOpenOrders() not support this $market type');
+            throw new NotSupported($this->id . ' fetchOpenOrders() not support this market type');
         }
         //
         // spot and margin
@@ -2376,8 +2524,9 @@ class digifinex extends Exchange {
             $market = $this->market($symbol);
         }
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOrders', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrders', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrders', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrders', $paramsMarketType);
         $request = array();
         if ($marketType === 'swap') {
             if ($since !== null) {
@@ -2390,22 +2539,25 @@ class digifinex extends Exchange {
             }
         }
         if ($market !== null) {
-            $marketIdRequest = ($marketType === 'swap') ? 'instrument_id' : 'symbol';
+            $marketIdRequest = 'symbol';
+            if ($marketType === 'swap') {
+                $marketIdRequest = 'instrument_id';
+            }
             $request[$marketIdRequest] = $market['id'];
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginOrderHistory($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotOrderHistory($this->extend($request, $query));
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetTradeHistoryOrders($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchOrders() not support this $market type');
+            throw new NotSupported($this->id . ' fetchOrders() not support this market type');
         }
         //
         // spot and margin
@@ -2482,10 +2634,12 @@ class digifinex extends Exchange {
             $market = $this->market($symbol);
         }
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrder', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrder', $paramsMarketType);
+        $idValue = $this->number_to_string($id);
         $request = array(
-            'order_id' => $id,
+            'order_id' => $idValue,
         );
         if ($marketType === 'swap') {
             if ($market !== null) {
@@ -2495,15 +2649,15 @@ class digifinex extends Exchange {
             $request['market'] = $marketType;
         }
         $response = null;
-        if (($marginMode !== null) || ($marketType === 'margin')) {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginOrder($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotOrder($this->extend($request, $query));
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetTradeOrderInfo($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchOrder() not support this $market type');
+            throw new NotSupported($this->id . ' fetchOrder() not support this market type');
         }
         //
         // spot and margin
@@ -2554,11 +2708,11 @@ class digifinex extends Exchange {
         //     }
         //
         $data = $this->safe_value($response, 'data');
-        $order = ($marketType === 'swap') ? $data : $this->safe_value($data, 0);
+        $order = (!$isMargin && ($marketType === 'swap')) ? $data : $this->safe_value($data, 0);
         if ($order === null) {
-            throw new OrderNotFound($this->id . ' fetchOrder() $order ' . (string) $id . ' not found');
+            throw new OrderNotFound($this->id . ' fetchOrder() order ' . $idValue . ' not found');
         }
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2583,8 +2737,9 @@ class digifinex extends Exchange {
             $market = $this->market($symbol);
         }
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchMyTrades', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchMyTrades', $paramsMarketType);
         if ($marketType === 'swap') {
             if ($since !== null) {
                 $request['start_timestamp'] = $since;
@@ -2595,7 +2750,10 @@ class digifinex extends Exchange {
                 $request['start_time'] = $this->parse_to_int($since / 1000); // default 3 days from now, max 30 days
             }
         }
-        $marketIdRequest = ($marketType === 'swap') ? 'instrument_id' : 'symbol';
+        $marketIdRequest = 'symbol';
+        if ($marketType === 'swap') {
+            $marketIdRequest = 'instrument_id';
+        }
         if ($symbol !== null) {
             $request[$marketIdRequest] = $this->safe_string($market, 'id');
         }
@@ -2603,15 +2761,15 @@ class digifinex extends Exchange {
             $request['limit'] = $limit;
         }
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginMytrades($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotMytrades($this->extend($request, $query));
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetTradeHistoryTrades($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchMyTrades() not support this $market type');
+            throw new NotSupported($this->id . ' fetchMyTrades() not support this market type');
         }
         //
         // spot and margin
@@ -2658,12 +2816,15 @@ class digifinex extends Exchange {
         //         ]
         //     }
         //
-        $responseRequest = ($marketType === 'swap') ? 'data' : 'list';
+        $responseRequest = 'list';
+        if (!$isMargin && ($marketType === 'swap')) {
+            $responseRequest = 'data';
+        }
         $data = $this->safe_list($response, $responseRequest, array());
         return $this->parse_trades($data, $market, $since, $limit);
     }
 
-    public function parse_ledger_entry_type(mixed $type) {
+    public function parse_ledger_entry_type(?string $type): ?string {
         $types = array();
         return $this->safe_string($types, $type, $type);
     }
@@ -2692,7 +2853,7 @@ class digifinex extends Exchange {
         $type = $this->parse_ledger_entry_type($this->safe_string_2($item, 'type', 'finance_type'));
         $currencyId = $this->safe_string_2($item, 'currency_mark', 'currency');
         $code = $this->safe_currency_code($currencyId, $currency);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $amount = $this->safe_number_2($item, 'num', 'change');
         $after = $this->safe_number($item, 'balance');
         $timestamp = $this->safe_timestamp($item, 'time');
@@ -2715,7 +2876,7 @@ class digifinex extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'fee' => null,
-        ), $currency);
+        ), $currencyResolved);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2736,8 +2897,9 @@ class digifinex extends Exchange {
         }
         $request = array();
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchLedger', null, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLedger', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchLedger', null, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchLedger', $paramsMarketType);
         if ($marketType === 'swap') {
             if ($since !== null) {
                 $request['start_timestamp'] = $since;
@@ -2748,7 +2910,10 @@ class digifinex extends Exchange {
                 $request['start_time'] = $this->parse_to_int($since / 1000); // default 3 days from now, max 30 days
             }
         }
-        $currencyIdRequest = ($marketType === 'swap') ? 'currency' : 'currency_mark';
+        $currencyIdRequest = 'currency_mark';
+        if ($marketType === 'swap') {
+            $currencyIdRequest = 'currency';
+        }
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -2758,8 +2923,8 @@ class digifinex extends Exchange {
             $request['limit'] = $limit;
         }
         $response = null;
-        if ($marginMode !== null || $marketType === 'margin') {
-            $marketType = 'margin';
+        $isMargin = ($marginMode !== null) || ($marketType === 'margin');
+        if ($isMargin) {
             $response = $this->privateSpotGetMarginFinancelog($this->extend($request, $query));
         } elseif ($marketType === 'spot') {
             $response = $this->privateSpotGetSpotFinancelog($this->extend($request, $query));
@@ -2802,7 +2967,7 @@ class digifinex extends Exchange {
         //     }
         //
         $ledger = null;
-        if ($marketType === 'swap') {
+        if (!$isMargin && ($marketType === 'swap')) {
             $ledger = $this->safe_list($response, 'data', array());
         } else {
             $data = $this->safe_dict($response, 'data', array());
@@ -2811,7 +2976,7 @@ class digifinex extends Exchange {
         return $this->parse_ledger($ledger, $currency, $since, $limit);
     }
 
-    public function parse_deposit_address(mixed $depositAddress, ?array $currency = null): array {
+    public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
         //
         //     {
         //         "addressTag":"",
@@ -2865,10 +3030,10 @@ class digifinex extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $addresses = $this->parse_deposit_addresses($data, array( $currency['code'] ));
+        $addresses = $this->index_by($this->parse_deposit_addresses($data, array( $this->safe_string($currency, 'code', '') ), false), 'currency');
         $address = $this->safe_dict($addresses, $code);
         if ($address === null) {
-            throw new InvalidAddress($this->id . ' fetchDepositAddress() did not return an $address for ' . $code . ' - create the deposit $address in the user settings on the exchange website first.');
+            throw new InvalidAddress($this->id . ' fetchDepositAddress() did not return an address for ' . $code . ' - create the deposit address in the user settings on the exchange website first.');
         }
         return $address;
     }
@@ -2951,7 +3116,7 @@ class digifinex extends Exchange {
         return $this->fetch_transactions_by_type('withdrawal', $code, $since, $limit, $params);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         // deposit state includes: 1 (in deposit), 2 (to be confirmed), 3 (successfully deposited), 4 (stopped)
         // withdrawal state includes: 1 (application in progress), 2 (to be confirmed), 3 (completed), 4 (rejected)
         $statuses = array(
@@ -3003,7 +3168,7 @@ class digifinex extends Exchange {
         if ($feeCost !== null) {
             $fee = array( 'currency' => $code, 'cost' => $feeCost );
         }
-        $network = $this->safe_string($transaction, 'chain');
+        $network = $this->network_id_to_code($this->safe_string($transaction, 'chain'), $code);
         return array(
             'info' => $transaction,
             'id' => $id,
@@ -3107,7 +3272,7 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        $currencyId = $currency['id'];
+        $currencyId = $this->safe_string($currency, 'id');
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
         $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
         $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
@@ -3152,18 +3317,18 @@ class digifinex extends Exchange {
         return $this->parse_transfer($response, $currency);
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -3174,10 +3339,10 @@ class digifinex extends Exchange {
             'amount' => $this->currency_to_precision($code, $amount),
             'currency' => $currency['id'],
         );
-        if ($tag !== null) {
-            $request['memo'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['memo'] = $tagWithdrawTag;
         }
-        $response = $this->privateSpotPostWithdrawNew($this->extend($request, $params));
+        $response = $this->privateSpotPostWithdrawNew($this->extend($request, $paramsWithdrawTag));
         //
         //     {
         //         "code": 200,
@@ -3219,7 +3384,7 @@ class digifinex extends Exchange {
         //         "unrealized_pnl": "-0.049158102631998504"
         //     }
         //
-        $rows = $this->safe_list($response, 'positions');
+        $rows = $this->safe_list($response, 'positions', array());
         $interest = $this->parse_borrow_interests($rows, $market);
         return $this->filter_by_currency_since_limit($interest, $code, $since, $limit);
     }
@@ -3293,9 +3458,9 @@ class digifinex extends Exchange {
         $data = $this->safe_list($response, 'list', array());
         $result = null;
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
-            if ($this->safe_string($entry, 'currency') === $code) {
-                $result = $entry;
+            $entryCurrency = $this->safe_string($data[$i], 'currency', '');
+            if ($entryCurrency === $code) {
+                $result = $data[$i];
             }
         }
         $currency = $this->currency($code);
@@ -3356,7 +3521,7 @@ class digifinex extends Exchange {
         );
     }
 
-    public function parse_borrow_rates(array $info, ?string $codeKey): array {
+    public function parse_borrow_rates(array $info, string $codeKey): array {
         //
         //     {
         //         "valuation_rate": 1,
@@ -3392,7 +3557,7 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -3428,7 +3593,7 @@ class digifinex extends Exchange {
         return $this->fetch_funding_rate($symbol, $params);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "instrument_id": "BTCUSDTPERP",
@@ -3490,13 +3655,13 @@ class digifinex extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         $request = array(
@@ -3558,7 +3723,7 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadRequest($this->id . ' fetchTradingFee() supports swap markets only');
         }
         $request = array(
@@ -3613,30 +3778,29 @@ class digifinex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array();
         $market = null;
         $marketType = null;
-        if ($symbols !== null) {
-            $symbol = null;
-            if ((gettype($symbols) === 'array' && array_keys($symbols) === array_keys(array_keys($symbols)))) {
-                $symbolsLength = count($symbols);
-                if ($symbolsLength > 1) {
-                    throw new BadRequest($this->id . ' fetchPositions() $symbols argument cannot contain more than 1 symbol');
-                }
-                $symbol = $symbols[0];
-            } else {
-                $symbol = $symbols;
+        if ($symbolsNormalized !== null) {
+            $symbolsLength = count($symbolsNormalized);
+            if ($symbolsLength > 1) {
+                throw new BadRequest($this->id . ' fetchPositions() symbols argument cannot contain more than 1 symbol');
             }
+            $symbol = $this->safe_string($symbolsNormalized, 0);
             $market = $this->market($symbol);
         }
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPositions', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPositions', $paramsMarketType);
         if ($marginMode !== null) {
             $marketType = 'margin';
         }
         if ($market !== null) {
-            $marketIdRequest = ($marketType === 'swap') ? 'instrument_id' : 'symbol';
+            $marketIdRequest = 'symbol';
+            if ($marketType === 'swap') {
+                $marketIdRequest = 'instrument_id';
+            }
             $request[$marketIdRequest] = $market['id'];
         }
         $response = null;
@@ -3645,7 +3809,7 @@ class digifinex extends Exchange {
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetAccountPositions($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchPositions() not support this $market type');
+            throw new NotSupported($this->id . ' fetchPositions() not support this market type');
         }
         //
         // swap
@@ -3700,13 +3864,17 @@ class digifinex extends Exchange {
         //         "unrealized_pnl": "-0.10681600018999979"
         //     }
         //
-        $positionRequest = ($marketType === 'swap') ? 'data' : 'positions';
+        $positionRequest = 'positions';
+        if ($marketType === 'swap') {
+            $positionRequest = 'data';
+        }
         $positions = $this->safe_list($response, $positionRequest, array());
         $result = array();
         for ($i = 0; $i < count($positions); $i++) {
-            $result[] = $this->parse_position($positions[$i], $market);
+            $parsedPosition = $this->parse_position($this->safe_dict($positions, $i, array()), $market);
+            $result[] = $parsedPosition;
         }
-        return $this->filter_by_array_positions($result, 'symbol', $symbols, false);
+        return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {
@@ -3726,12 +3894,16 @@ class digifinex extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchPosition', $market, $params);
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPosition', $params);
+        $paramsMarketType = null;
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPosition', $market, $params);
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchPosition', $paramsMarketType);
         if ($marginMode !== null) {
             $marketType = 'margin';
         }
-        $marketIdRequest = ($marketType === 'swap') ? 'instrument_id' : 'symbol';
+        $marketIdRequest = 'symbol';
+        if ($marketType === 'swap') {
+            $marketIdRequest = 'instrument_id';
+        }
         $request[$marketIdRequest] = $market['id'];
         $response = null;
         if ($marketType === 'spot' || $marketType === 'margin') {
@@ -3739,7 +3911,7 @@ class digifinex extends Exchange {
         } elseif ($marketType === 'swap') {
             $response = $this->privateSwapGetAccountPositions($this->extend($request, $query));
         } else {
-            throw new NotSupported($this->id . ' fetchPosition() not support this $market type');
+            throw new NotSupported($this->id . ' fetchPosition() not support this market type');
         }
         //
         // swap
@@ -3792,9 +3964,12 @@ class digifinex extends Exchange {
         //         "unrealized_pnl": "-0.10681600018999979"
         //     }
         //
-        $dataRequest = ($marketType === 'swap') ? 'data' : 'positions';
+        $dataRequest = 'positions';
+        if ($marketType === 'swap') {
+            $dataRequest = 'data';
+        }
         $data = $this->safe_list($response, $dataRequest, array());
-        $position = $this->parse_position($data[0], $market);
+        $position = $this->parse_position($this->safe_dict($data, 0, array()), $market);
         if ($marketType === 'swap') {
             return $position;
         } else {
@@ -3844,13 +4019,13 @@ class digifinex extends Exchange {
         //     }
         //
         $marketId = $this->safe_string_2($position, 'instrument_id', 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $marginMode = $this->safe_string($position, 'margin_mode');
         if ($marginMode !== null) {
             $marginMode = ($marginMode === 'crossed') ? 'cross' : 'isolated';
         } else {
-            $marginMode = 'crossed';
+            $marginMode = 'cross';
         }
         $timestamp = $this->safe_integer($position, 'timestamp');
         $side = $this->safe_string($position, 'side');
@@ -3858,6 +4033,22 @@ class digifinex extends Exchange {
             $side = 'long';
         } elseif ($side === 'go_short') {
             $side = 'short';
+        }
+        $positionMargin = $this->safe_string($position, 'margin');
+        $unrealizedPnl = $this->safe_string($position, 'unrealized_pnl');
+        $collateralString = null;
+        $marginString = null;
+        if ($marginMode === 'isolated') {
+            $isolatedMargin = $this->safe_string($position, 'posi_balance');
+            if ($isolatedMargin !== null) {
+                $marginString = $isolatedMargin;
+                $collateralString = ($unrealizedPnl !== null) ? Precise::string_add($isolatedMargin, $unrealizedPnl) : $isolatedMargin;
+            }
+        }
+        $maintenanceMarginString = $this->safe_string($position, 'maintain_margin');
+        $forceCloseFee = $this->omit_zero($this->safe_string($position, 'force_close_fee'));
+        if (($maintenanceMarginString !== null) && ($forceCloseFee !== null)) {
+            $maintenanceMarginString = Precise::string_add($maintenanceMarginString, $forceCloseFee);
         }
         return $this->safe_position(array(
             'info' => $position,
@@ -3867,18 +4058,19 @@ class digifinex extends Exchange {
             'marginMode' => $marginMode,
             'liquidationPrice' => $this->safe_number($position, 'liquidation_price'),
             'entryPrice' => $this->safe_number_2($position, 'avg_cost', 'entry_price'),
-            'unrealizedPnl' => $this->safe_number($position, 'unrealized_pnl'),
-            'contracts' => $this->safe_number($position, 'avail_position'),
-            'contractSize' => $this->safe_number($market, 'contractSize'),
-            'markPrice' => $this->safe_number($position, 'last'),
+            'unrealizedPnl' => $this->parse_number($unrealizedPnl),
+            'contracts' => $this->safe_number_2($position, 'position', 'avail_position'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
+            'markPrice' => $this->safe_number_2($position, 'mark_price', 'last'),
             'side' => $side,
             'hedged' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'maintenanceMargin' => $this->safe_number($position, 'margin'),
+            'maintenanceMargin' => $this->parse_number($maintenanceMarginString),
             'maintenanceMarginPercentage' => $this->safe_number($position, 'maint_margin_ratio'),
-            'collateral' => null,
-            'initialMargin' => null,
+            'positionMargin' => $this->parse_number($marginString),
+            'collateral' => $this->parse_number($collateralString),
+            'initialMargin' => $this->parse_number($positionMargin),
             'initialMarginPercentage' => null,
             'leverage' => $this->safe_number_2($position, 'leverage', 'leverage_ratio'),
             'marginRatio' => $this->safe_number($position, 'margin_ratio'),
@@ -3902,7 +4094,7 @@ class digifinex extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -3912,7 +4104,7 @@ class digifinex extends Exchange {
             throw new BadSymbol($this->id . ' setLeverage() supports swap contracts only');
         }
         if (($leverage < 1) || ($leverage > 100)) {
-            throw new BadRequest($this->id . ' $leverage should be between 1 and 100');
+            throw new BadRequest($this->id . ' leverage should be between 1 and 100');
         }
         $request = array(
             'instrument_id' => $market['id'],
@@ -3923,18 +4115,26 @@ class digifinex extends Exchange {
         if ($marginMode !== null) {
             $marginMode = ($marginMode === 'cross') ? 'crossed' : 'isolated';
             $request['margin_mode'] = $marginMode;
-            $params = $this->omit($params, array( 'marginMode', 'defaultMarginMode' ));
         }
-        if ($marginMode === 'isolated') {
-            $side = $this->safe_string($params, 'side');
+        $omitKeys = array();
+        if ($marginMode !== null) {
+            $omitKeys[] = 'marginMode';
+            $omitKeys[] = 'defaultMarginMode';
+        }
+        $side = $this->safe_string($params, 'side');
+        $isIsolated = ($marginMode === 'isolated');
+        if ($isIsolated) {
             if ($side !== null) {
                 $request['side'] = $side;
-                $params = $this->omit($params, 'side');
             } else {
                 $this->check_required_argument('setLeverage', $side, 'side', array( 'long', 'short' ));
             }
         }
-        return $this->privateSwapPostAccountLeverage($this->extend($request, $params));
+        if ($isIsolated && ($side !== null)) {
+            $omitKeys[] = 'side';
+        }
+        $paramsRequest = $this->omit($params, $omitKeys);
+        return $this->privateSwapPostAccountLeverage($this->extend($request, $paramsRequest));
         //
         //     {
         //         "code": 0,
@@ -4042,8 +4242,8 @@ class digifinex extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $symbols = $this->market_symbols($symbols);
-        return $this->parse_leverage_tiers($data, $symbols, 'instrument_id');
+        $symbolsNormalized = $this->market_symbols($symbols);
+        return $this->parse_leverage_tiers($data, $symbolsNormalized, 'instrument_id');
     }
 
     public function fetch_market_leverage_tiers(string $symbol, $params = array()): array {
@@ -4060,7 +4260,7 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() supports swap markets only');
         }
         $request = array(
@@ -4124,15 +4324,15 @@ class digifinex extends Exchange {
         //     }
         //
         $tiers = array();
-        $brackets = $this->safe_value($info, 'open_max_limits', array());
+        $brackets = $this->safe_list($info, 'open_max_limits', array());
+        $marketId = $this->safe_string($info, 'instrument_id');
+        $marketResolved = $this->safe_market($marketId, $market);
         for ($i = 0; $i < count($brackets); $i++) {
-            $tier = $brackets[$i];
-            $marketId = $this->safe_string($info, 'instrument_id');
-            $market = $this->safe_market($marketId, $market);
+            $tier = $this->safe_dict($brackets, $i, array());
             $tiers[] = array(
                 'tier' => $this->sum($i, 1),
-                'symbol' => $this->safe_symbol($marketId, $market, null, 'swap'),
-                'currency' => $market['settle'],
+                'symbol' => $this->safe_symbol($marketId, $marketResolved, null, 'swap'),
+                'currency' => $marketResolved['settle'],
                 'minNotional' => null,
                 'maxNotional' => $this->safe_number($tier, 'max_limit'),
                 'maintenanceMarginRate' => null,
@@ -4143,7 +4343,7 @@ class digifinex extends Exchange {
         return $tiers;
     }
 
-    public function handle_margin_mode_and_params(string $methodName, $params = array(), mixed $defaultValue = null): array {
+    public function handle_margin_mode_and_params(string $methodName, $params = array(), ?string $defaultValue = null): array {
         /**
          * @ignore
          * $marginMode specified by $params["marginMode"], $this->options["marginMode"], $this->options["defaultMarginMode"], $params["margin"] = true or $this->options["defaultType"] = 'margin'
@@ -4152,18 +4352,15 @@ class digifinex extends Exchange {
          */
         $defaultType = $this->safe_string($this->options, 'defaultType');
         $isMargin = $this->safe_bool($params, 'margin', false);
-        $marginMode = null;
-        list($marginMode, $params) = parent::handle_margin_mode_and_params($methodName, $params, $defaultValue);
+        list($marginMode, $paramsMarginMode) = parent::handle_margin_mode_and_params($methodName, $params, $defaultValue);
         if ($marginMode !== null) {
             if ($marginMode !== 'cross') {
                 throw new NotSupported($this->id . ' only cross margin is supported');
             }
-        } else {
-            if (($defaultType === 'margin') || ($isMargin === true)) {
-                $marginMode = 'cross';
-            }
+        } elseif (($defaultType === 'margin') || ($isMargin)) {
+            return array( 'cross', $paramsMarginMode );
         }
-        return array( $marginMode, $params );
+        return array( $marginMode, $paramsMarginMode );
     }
 
     public function fetch_deposit_withdraw_fees(?array $codes = null, $params = array()): array {
@@ -4241,21 +4438,22 @@ class digifinex extends Exchange {
         //     ]
         //
         $depositWithdrawFees = array();
-        $codes = $this->market_codes($codes);
-        for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
-            $currencyId = $this->safe_string($entry, 'currency');
-            $code = $this->safe_currency_code($currencyId);
-            if (($code !== null) && (($codes === null) || ($this->in_array($code, $codes)))) {
-                $depositWithdrawFee = $this->safe_dict($depositWithdrawFees, $code);
-                if ($depositWithdrawFee === null) {
-                    $depositWithdrawFees[$code] = $this->deposit_withdraw_fee(array());
-                    $depositWithdrawFees[$code]['info'] = array();
+        $codesValue = $this->market_codes($codes);
+        $rows = $this->to_array($response);
+        for ($i = 0; $i < count($rows); $i++) {
+            $entry = $this->safe_dict($rows, $i, array());
+            $code = $this->safe_currency_code($this->safe_string($entry, 'currency'));
+            if (($code !== null) && (($codesValue === null) || ($this->in_array($code, $codesValue)))) {
+                if (!(is_array($depositWithdrawFees) && array_key_exists($code ?? '', $depositWithdrawFees))) {
+                    $feeStructure = $this->deposit_withdraw_fee(array());
+                    $feeStructure['info'] = array();
+                    $depositWithdrawFees[$code] = $feeStructure;
                 }
-                $depositWithdrawInfo = $depositWithdrawFees[$code]['info'];
+                $depositWithdrawFee = $depositWithdrawFees[$code];
+                $depositWithdrawInfo = $depositWithdrawFee['info'];
                 $depositWithdrawInfo[] = $entry;
                 $networkId = $this->safe_string($entry, 'chain');
-                $withdrawFee = $this->safe_value($entry, 'min_withdraw_fee');
+                $withdrawFee = $this->safe_number($entry, 'min_withdraw_fee');
                 $withdrawResult = array(
                     'fee' => $withdrawFee,
                     'percentage' => ($withdrawFee !== null) ? false : null,
@@ -4267,14 +4465,20 @@ class digifinex extends Exchange {
                 if ($networkId !== null) {
                     $networkCode = $this->network_id_to_code($networkId, $code);
                     if ($networkCode !== null) {
-                        $depositWithdrawFees[$code]['networks'][$networkCode] = array(
+                        $networks = array();
+                        $networks[$networkCode] = array(
                             'withdraw' => $withdrawResult,
                             'deposit' => $depositResult,
                         );
+                        $depositWithdrawFees[$code] = $this->extend($depositWithdrawFee, array(
+                            'networks' => $this->extend($depositWithdrawFee['networks'], $networks),
+                        ));
                     }
                 } else {
-                    $depositWithdrawFees[$code]['withdraw'] = $withdrawResult;
-                    $depositWithdrawFees[$code]['deposit'] = $depositResult;
+                    $depositWithdrawFees[$code] = $this->extend($depositWithdrawFee, array(
+                        'withdraw' => $withdrawResult,
+                        'deposit' => $depositResult,
+                    ));
                 }
             }
         }
@@ -4321,7 +4525,7 @@ class digifinex extends Exchange {
         return $this->modify_margin_helper($symbol, $amount, 2, $params);
     }
 
-    public function modify_margin_helper(string $symbol, ?float $amount, mixed $type, $params = array()): array {
+    public function modify_margin_helper(string $symbol, ?float $amount, ?int $type, $params = array()): array {
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -4346,7 +4550,10 @@ class digifinex extends Exchange {
         //     }
         //
         $code = $this->safe_integer($response, 'code');
-        $status = ($code === 0) ? 'ok' : 'failed';
+        $status = 'failed';
+        if ($code === 0) {
+            $status = 'ok';
+        }
         $data = $this->safe_dict($response, 'data', array());
         return $this->extend($this->parse_margin_modification($data, $market), array(
             'status' => $status,
@@ -4395,19 +4602,19 @@ class digifinex extends Exchange {
             $this->load_markets();
         }
         $request = array();
-        list($request, $params) = $this->handle_until_option('end_timestamp', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end_timestamp', $request, $params);
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $request['instrument_id'] = $market['id'];
+            $requestUntil['instrument_id'] = $market['id'];
         }
         if ($limit !== null) {
-            $request['limit'] = $limit;
+            $requestUntil['limit'] = $limit;
         }
         if ($since !== null) {
-            $request['start_timestamp'] = $since;
+            $requestUntil['start_timestamp'] = $since;
         }
-        $response = $this->privateSwapGetAccountFundingFee($this->extend($request, $params));
+        $response = $this->privateSwapGetAccountFundingFee($this->extend($requestUntil, $paramsUntil));
         //
         //     {
         //         "code": 0,
@@ -4425,7 +4632,7 @@ class digifinex extends Exchange {
         return $this->parse_incomes($data, $market, $since, $limit);
     }
 
-    public function parse_income(mixed $income, ?array $market = null): array {
+    public function parse_income(array $income, ?array $market = null): array {
         //
         //     {
         //         "instrument_id": "BTCUSDTPERP",
@@ -4460,94 +4667,147 @@ class digifinex extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marginMode = strtolower($marginMode);
-        if ($marginMode === 'cross') {
-            $marginMode = 'crossed';
-        }
+        $marginModeLower = strtolower($marginMode);
+        $marginModeResolved = ($marginModeLower === 'cross') ? 'crossed' : $marginModeLower;
         $request = array(
             'instrument_id' => $market['id'],
-            'margin_mode' => $marginMode,
+            'margin_mode' => $marginModeResolved,
         );
         return $this->privateSwapPostAccountPositionMode($this->extend($request, $params));
     }
 
-    public function sign(mixed $path, mixed $api = array(), $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array(), string $method = 'GET', $params = array()): array {
         $signed = $api[0] === 'private';
         $endpoint = $api[1];
-        $pathPart = ($endpoint === 'spot') ? '/v3' : '/swap/v2';
+        $pathPart = '/swap/v2';
+        if ($endpoint === 'spot') {
+            $pathPart = '/v3';
+        }
         $request = '/' . $this->implode_params($path, $params);
         $payload = $pathPart . $request;
-        $url = $this->urls['api']['rest'] . $payload;
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $payload;
         $query = $this->omit($params, $this->extract_params($path));
-        $urlencoded = null;
+        $urlencoded = '';
         if ($signed && ($pathPart === '/swap/v2') && ($method === 'POST')) {
-            $urlencoded = json_encode($params);
+            $urlencoded = $this->json($params);
         } else {
             $urlencoded = $this->urlencode($this->keysort($query));
         }
         if ($signed) {
-            $auth = null;
-            $nonce = null;
+            $auth = '';
+            $nonce = '';
             if ($pathPart === '/swap/v2') {
                 $nonce = (string) $this->milliseconds();
                 $auth = $nonce . $method . $payload;
                 if ($method === 'GET') {
-                    if (($urlencoded !== null) && ($urlencoded !== '')) {
+                    if (($urlencoded !== '')) {
                         $auth .= '?' . $urlencoded;
                     }
                 } elseif ($method === 'POST') {
                     $auth .= $urlencoded;
                 }
             } else {
-                $nonce = (string) $this->nonce();
+                $nonce = (string) $this->seconds();
                 $auth = $urlencoded;
             }
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             if ($method === 'GET') {
-                if (($urlencoded !== null) && ($urlencoded !== '')) {
+                if (($urlencoded !== '')) {
                     $url .= '?' . $urlencoded;
                 }
-            } elseif ($method === 'POST') {
-                $headers = array(
-                    'Content-Type' => 'application/x-www-form-urlencoded',
-                );
-                if (($urlencoded !== null) && ($urlencoded !== '')) {
-                    $body = $urlencoded;
-                }
             }
-            $headers = array(
+            $hasPostBody = ($method === 'POST') && ($urlencoded !== '');
+            $requestBody = null;
+            if ($hasPostBody) {
+                $requestBody = $urlencoded;
+            }
+            $privateHeaders = array(
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-SIGN' => $signature,
                 'ACCESS-TIMESTAMP' => $nonce,
             );
+            return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $privateHeaders );
         } else {
-            if (($urlencoded !== null) && ($urlencoded !== '')) {
+            if (($urlencoded !== '')) {
                 $url .= '?' . $urlencoded;
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $statusCode, string $statusText, string $url, string $method, array $responseHeaders, string $responseBody, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fall back to default error handler
         }
-        $code = $this->safe_string($response, 'code');
-        if (($code === '0') || ($code === '200')) {
+        $codeError = $this->safe_string($response, 'code');
+        if (($codeError === '0') || ($codeError === '200')) {
             return null; // no error
         }
-        $feedback = $this->id . ' ' . $responseBody;
-        if ($code === null) {
+        $feedback = $this->id . ' ' . $body;
+        if ($codeError === null) {
             throw new BadResponse($feedback);
         }
-        $unknownError = array( '\\ccxt\\ExchangeError', $feedback );
-        list($ExceptionClass, $message) = $this->safe_value($this->exceptions['exact'], $code, $unknownError);
-        throw new $ExceptionClass($message);
+        $message = $this->safe_string(array(
+            '10001' => "Wrong request method, please check it's a GET ot POST request",
+            '10002' => 'Invalid ApiKey',
+            '10003' => "Sign doesn't match",
+            '10004' => 'Illegal request parameters',
+            '10005' => 'Request frequency exceeds the limit',
+            '10006' => 'Unauthorized to execute this request',
+            '10007' => 'IP address Unauthorized',
+            '10008' => 'Timestamp for this request is invalid, timestamp must within 1 minute',
+            '10009' => 'Unexist endpoint, please check endpoint URL',
+            '10011' => 'ApiKey expired. Please go to client side to re-create an ApiKey',
+            '20001' => 'Trade is not open for this trading pair',
+            '20002' => 'Trade of this trading pair is suspended',
+            '20003' => 'Invalid price or amount',
+            '20007' => 'Price precision error',
+            '20008' => 'Amount precision error',
+            '20009' => 'Amount is less than the minimum requirement',
+            '20010' => 'Cash Amount is less than the minimum requirement',
+            '20011' => 'Insufficient balance',
+            '20012' => 'Invalid trade type, valid value => buy/sell)',
+            '20013' => 'No order info found',
+            '20014' => 'Invalid date, Valid format => 2018-07-25)',
+            '20015' => 'Date exceeds the limit',
+            '20018' => 'Your trading rights have been banned by the system',
+            '20019' => 'Wrong trading pair symbol. Correct format:"usdt_btc". Quote asset is in the front',
+            '20020' => "You have violated the API operation trading rules and temporarily forbid trading. At present, we have certain restrictions on the user's transaction rate and withdrawal rate.",
+            '50000' => 'Exception error',
+            '20021' => 'Invalid currency',
+            '20022' => 'The ending timestamp must be larger than the starting timestamp',
+            '20023' => 'Invalid transfer type',
+            '20024' => 'Invalid amount',
+            '20025' => 'This currency is not transferable at the moment',
+            '20026' => 'Transfer amount exceed your balance',
+            '20027' => 'Abnormal account status',
+            '20028' => 'Blacklist for transfer',
+            '20029' => 'Transfer amount exceed your daily limit',
+            '20030' => 'You have no position on this trading pair',
+            '20032' => 'Withdrawal limited',
+            '20033' => 'Wrong Withdrawal ID',
+            '20034' => 'Withdrawal service of this crypto has been closed',
+            '20035' => 'Withdrawal limit',
+            '20036' => 'Withdrawal cancellation failed',
+            '20037' => 'The withdrawal address, Tag or chain type is not included in the withdrawal management list',
+            '20038' => 'The withdrawal address is not on the white list',
+            '20039' => "Can't be canceled in current status",
+            '20040' => 'Withdraw too frequently; limitation => 3 times a minute, 100 times a day',
+            '20041' => 'Beyond the daily withdrawal limit',
+            '20042' => 'Current trading pair does not support API trading',
+            '400002' => 'Invalid Parameter',
+        ), $codeError, $feedback);
+        $this->throw_exactly_matched_exception($this->exceptions, $codeError, $message);
+        throw new ExchangeError($message);
     }
 }

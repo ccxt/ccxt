@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -15,7 +15,7 @@ from ccxt.base.precise import Precise
 
 class woofipro(ccxt.async_support.woofipro):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(woofipro, self).describe(), {
             'has': {
                 'ws': True,
@@ -72,11 +72,12 @@ class woofipro(ccxt.async_support.woofipro):
             },
         })
 
-    def request_id(self, url: str) -> float:
+    def request_id(self, url: str) -> int:
         options = self.safe_dict(self.options, 'requestId', {})
         previousValue = self.safe_integer(options, url, 0)
         newValue = self.sum(previousValue, 1)
-        self.options['requestId'][url] = newValue
+        options[url] = newValue
+        self.options['requestId'] = options
         return newValue
 
     async def watch_public(self, messageHash: str, message: dict):
@@ -84,7 +85,7 @@ class woofipro(ccxt.async_support.woofipro):
         id = 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY'
         if self.accountId is not None and self.accountId != '':
             id = self.accountId
-        url = self.urls['api']['ws']['public'] + '/' + id
+        url = self.safe_string(self.safe_dict(self.safe_dict(self.urls, 'api', {}), 'ws', {}), 'public', '') + '/' + id
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -107,7 +108,8 @@ class woofipro(ccxt.async_support.woofipro):
             await self.load_markets()
         name = 'orderbook'
         market = self.market(symbol)
-        topic = market['id'] + '@' + name
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@' + name
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -141,7 +143,7 @@ class woofipro(ccxt.async_support.woofipro):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         topic = self.safe_string(message, 'topic')
         if not (symbol in self.orderbooks):
             self.orderbooks[symbol] = self.order_book()
@@ -165,8 +167,8 @@ class woofipro(ccxt.async_support.woofipro):
             await self.load_markets()
         name = 'ticker'
         market = self.market(symbol)
-        symbol = market['symbol']
-        topic = market['id'] + '@' + name
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@' + name
         request = {
             'event': 'subscribe',
             'topic': topic,
@@ -174,7 +176,7 @@ class woofipro(ccxt.async_support.woofipro):
         message = self.extend(request, params)
         return await self.watch_public(topic, message)
 
-    def parse_ws_ticker(self, ticker: dict, market: Market = None):
+    def parse_ws_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #     {
         #         "symbol": "PERP_BTC_USDC",
@@ -251,7 +253,7 @@ class woofipro(ccxt.async_support.woofipro):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         name = 'tickers'
         topic = name
         request = {
@@ -260,7 +262,7 @@ class woofipro(ccxt.async_support.woofipro):
         }
         message = self.extend(request, params)
         tickers = await self.watch_public(topic, message)
-        return self.filter_by_array(tickers, 'symbol', symbols)
+        return self.filter_by_array(tickers, 'symbol', symbolsNormalized)
 
     def handle_tickers(self, client: Client, message: dict):
         #
@@ -306,7 +308,7 @@ class woofipro(ccxt.async_support.woofipro):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         name = 'bbos'
         topic = name
         request = {
@@ -315,7 +317,7 @@ class woofipro(ccxt.async_support.woofipro):
         }
         message = self.extend(request, params)
         tickers = await self.watch_public(topic, message)
-        return self.filter_by_array(tickers, 'symbol', symbols)
+        return self.filter_by_array(tickers, 'symbol', symbolsNormalized)
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -339,15 +341,16 @@ class woofipro(ccxt.async_support.woofipro):
         result = []
         for i in range(0, len(data)):
             ticker = self.parse_ws_bid_ask(self.extend(data[i], {'ts': timestamp}))
-            if ticker['symbol'] is not None:
-                self.tickers[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                self.tickers[tickerSymbol] = ticker
             result.append(ticker)
         client.resolve(result, topic)
 
     def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_string(market, 'symbol')
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'ts')
         return self.safe_ticker({
             'symbol': symbol,
@@ -358,7 +361,7 @@ class woofipro(ccxt.async_support.woofipro):
             'bid': self.safe_string(ticker, 'bid'),
             'bidVolume': self.safe_string(ticker, 'bidSize'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -380,16 +383,18 @@ class woofipro(ccxt.async_support.woofipro):
         market = self.market(symbol)
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         name = 'kline'
-        topic = market['id'] + '@' + name + '_' + interval
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@' + name + '_' + interval
         request = {
             'event': 'subscribe',
             'topic': topic,
         }
         message = self.extend(request, params)
         ohlcv = await self.watch_public(topic, message)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(market['symbol'], limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(market['symbol'], limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     def handle_ohlcv(self, client: Client, message: dict):
         #
@@ -450,17 +455,19 @@ class woofipro(ccxt.async_support.woofipro):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        topic = market['id'] + '@trade'
+        symbolValue = market['symbol']
+        marketId = self.safe_string(market, 'id', '')
+        topic = marketId + '@trade'
         request = {
             'event': 'subscribe',
             'topic': topic,
         }
         message = self.extend(request, params)
         trades = await self.watch_public(topic, message)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(market['symbol'], limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(market['symbol'], limit)
+        return self.filter_by_symbol_since_limit(trades, symbolValue, since, limitResolved, True)
 
     def handle_trade(self, client: Client, message: dict):
         #
@@ -480,7 +487,7 @@ class woofipro(ccxt.async_support.woofipro):
         data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         trade = self.parse_ws_trade(self.extend(data, {'timestamp': timestamp}), market)
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -529,8 +536,8 @@ class woofipro(ccxt.async_support.woofipro):
         #     }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         price = self.safe_string_2(trade, 'executedPrice', 'price')
         amount = self.safe_string_2(trade, 'executedQuantity', 'size')
         cost = Precise.string_mul(price, amount)
@@ -561,7 +568,7 @@ class woofipro(ccxt.async_support.woofipro):
             'type': self.safe_string_lower(trade, 'type'),
             'fee': fee,
             'info': trade,
-        }, market)
+        }, marketResolved)
 
     def handle_auth(self, client: Client, message: dict):
         #
@@ -572,8 +579,8 @@ class woofipro(ccxt.async_support.woofipro):
         #     }
         #
         messageHash = 'authenticated'
-        success = self.safe_bool(message, 'success')
-        if success is True:
+        success = self.safe_bool(message, 'success', False)
+        if success:
             # client.resolve (message, messageHash);
             future = self.safe_value(client.futures, 'authenticated')
             future.resolve(True)
@@ -586,7 +593,7 @@ class woofipro(ccxt.async_support.woofipro):
 
     async def authenticate(self, params: dict = {}):
         self.check_required_credentials()
-        url = self.urls['api']['ws']['private'] + '/' + self.accountId
+        url = self.safe_string(self.safe_dict(self.safe_dict(self.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + self.accountId
         client = self.client(url)
         messageHash = 'authenticated'
         event = 'auth'
@@ -594,12 +601,11 @@ class woofipro(ccxt.async_support.woofipro):
         authenticated = self.safe_value(client.subscriptions, messageHash)
         if authenticated is None:
             ts = str(self.nonce())
-            auth = ts
             secret = self.secret
-            if secret.find('ed25519:') >= 0:
-                parts = secret.split('ed25519:')
+            if self.secret.find('ed25519:') >= 0:
+                parts = self.secret.split('ed25519:')
                 secret = parts[1]
-            signature = self.eddsa(self.encode(auth), self.base58_to_binary(secret), 'ed25519')
+            signature = self.eddsa(self.encode(ts), self.base58_to_binary(secret), 'ed25519')
             request = {
                 'event': event,
                 'params': {
@@ -614,7 +620,7 @@ class woofipro(ccxt.async_support.woofipro):
 
     async def watch_private(self, messageHash: str, message: dict, params: dict = {}):
         await self.authenticate(params)
-        url = self.urls['api']['ws']['private'] + '/' + self.accountId
+        url = self.safe_string(self.safe_dict(self.safe_dict(self.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + self.accountId
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -624,7 +630,7 @@ class woofipro(ccxt.async_support.woofipro):
 
     async def watch_private_multiple(self, messageHashes: list[str], message: dict, params: dict = {}):
         await self.authenticate(params)
-        url = self.urls['api']['ws']['private'] + '/' + self.accountId
+        url = self.safe_string(self.safe_dict(self.safe_dict(self.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + self.accountId
         requestId = self.request_id(url)
         subscribe = {
             'id': requestId,
@@ -649,22 +655,27 @@ class woofipro(ccxt.async_support.woofipro):
         if self.markets is None:
             await self.load_markets()
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        topic = 'algoexecutionreport' if (trigger is True) else 'executionreport'
-        params = self.omit(params, ['stop', 'trigger'])
+        topic = 'executionreport'
+        if trigger:
+            topic = 'algoexecutionreport'
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
         messageHash = topic
+        market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            messageHash += ':' + symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
+        if symbol is not None:
+            messageHash += ':' + self.safe_string(self.market(symbol), 'symbol', '')
         request = {
             'event': 'subscribe',
             'topic': topic,
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsOmitted)
         orders = await self.watch_private(messageHash, message)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -683,22 +694,27 @@ class woofipro(ccxt.async_support.woofipro):
         if self.markets is None:
             await self.load_markets()
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        topic = 'algoexecutionreport' if (trigger is True) else 'executionreport'
-        params = self.omit(params, 'stop')
+        topic = 'executionreport'
+        if trigger:
+            topic = 'algoexecutionreport'
+        paramsOmitted = self.omit(params, 'stop')
         messageHash = 'myTrades'
+        market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            messageHash += ':' + symbol
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
+        if symbol is not None:
+            messageHash += ':' + self.safe_string(self.market(symbol), 'symbol', '')
         request = {
             'event': 'subscribe',
             'topic': topic,
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsOmitted)
         orders = await self.watch_private(messageHash, message)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -768,8 +784,8 @@ class woofipro(ccxt.async_support.woofipro):
         #
         orderId = self.safe_string(order, 'orderId')
         marketId = self.safe_string(order, 'symbol')
-        market = self.market(marketId)
-        symbol = market['symbol']
+        marketResolved = self.market(marketId)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(order, 'timestamp')
         fee = {
             'cost': self.safe_string(order, 'totalFee'),
@@ -847,24 +863,24 @@ class woofipro(ccxt.async_support.woofipro):
         #         }
         #     }
         #
-        topic = self.safe_string(message, 'topic')
-        data = self.safe_value(message, 'data')
-        if isinstance(data, list):
+        topic = self.safe_string(message, 'topic', '')
+        dataList = self.safe_list(message, 'data')
+        if dataList is not None:
             # algoexecutionreport
-            for i in range(0, len(data)):
-                order = data[i]
-                tradeId = self.omit_zero(self.safe_string(data, 'tradeId'))
+            for i in range(0, len(dataList)):
+                tradeId = self.omit_zero(self.safe_string(dataList, 'tradeId'))
                 if tradeId is not None:
-                    self.handle_my_trade(client, order)
-                self.handle_order(client, order, topic)
+                    self.handle_my_trade(client, self.safe_dict(dataList, i, {}))
+                self.handle_order(client, self.safe_dict(dataList, i, {}), topic)
         else:
+            data = self.safe_dict(message, 'data', {})
             # executionreport
             tradeId = self.omit_zero(self.safe_string(data, 'tradeId'))
             if tradeId is not None:
                 self.handle_my_trade(client, data)
             self.handle_order(client, data, topic)
 
-    def handle_order(self, client: Client, message: dict, topic: object):
+    def handle_order(self, client: Client, message: dict, topic: str):
         parsed = self.parse_ws_order(message)
         symbol = self.safe_string(parsed, 'symbol')
         orderId = self.safe_string(parsed, 'id')
@@ -922,13 +938,12 @@ class woofipro(ccxt.async_support.woofipro):
         messageHash = 'myTrades'
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         trade = self.parse_ws_trade(message, market)
-        trades = self.myTrades
-        if trades is None:
+        if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            trades = ArrayCacheBySymbolById(limit)
-            self.myTrades = trades
+            self.myTrades = ArrayCacheBySymbolById(limit)
+        trades = self.myTrades
         trades.append(trade)
         client.resolve(trades, messageHash)
         symbolSpecificMessageHash = messageHash + ':' + symbol
@@ -949,25 +964,25 @@ class woofipro(ccxt.async_support.woofipro):
         if self.markets is None:
             await self.load_markets()
         messageHashes = []
-        symbols = self.market_symbols(symbols)
-        if not self.is_empty(symbols):
-            if symbols is None:
+        symbolsNormalized = self.market_symbols(symbols)
+        if not self.is_empty(symbolsNormalized):
+            if symbolsNormalized is None:
                 raise ArgumentsRequired(self.id + ' watchPositions() symbols is required')
-            for i in range(0, len(symbols)):
-                if symbols is None:
+            for i in range(0, len(symbolsNormalized)):
+                if symbolsNormalized is None:
                     raise ArgumentsRequired(self.id + ' watchPositions() symbols is required')
-                symbol = symbols[i]
+                symbol = symbolsNormalized[i]
                 messageHashes.append('positions::' + symbol)
         else:
             messageHashes.append('positions')
-        url = self.urls['api']['ws']['private'] + '/' + self.accountId
+        url = self.safe_string(self.safe_dict(self.safe_dict(self.urls, 'api', {}), 'ws', {}), 'private', '') + '/' + self.accountId
         client = self.client(url)
-        self.set_positions_cache(client, symbols)
+        self.set_positions_cache(client, symbolsNormalized)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
         awaitPositionsSnapshot = self.handle_option('watchPositions', 'awaitPositionsSnapshot', True)
         if (fetchPositionsSnapshot is True) and (awaitPositionsSnapshot is True) and (self.positions is None):
             snapshot = await client.future('fetchPositionsSnapshot')
-            return self.filter_by_symbols_since_limit(snapshot, symbols, since, limit, True)
+            return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
         request = {
             'event': 'subscribe',
             'topic': 'position',
@@ -975,7 +990,7 @@ class woofipro(ccxt.async_support.woofipro):
         newPositions = await self.watch_private_multiple(messageHashes, request, params)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(self.positions, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, symbols: Strings = None):
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
@@ -997,8 +1012,8 @@ class woofipro(ccxt.async_support.woofipro):
             if Precise.string_gt(contracts, '0'):
                 cache.append(position)
         # don't remove the future from the .futures cache
-        if messageHash in client.futures:
-            future = client.futures[messageHash]
+        future = self.safe_value(client.futures, messageHash)
+        if future is not None:
             future.resolve(cache)
             client.resolve(cache, 'positions')
 
@@ -1048,7 +1063,8 @@ class woofipro(ccxt.async_support.woofipro):
             position = self.parse_ws_position(rawPosition, market)
             newPositions.append(position)
             cache.append(position)
-            messageHash = 'positions::' + market['symbol']
+            positionSymbol = self.safe_string(market, 'symbol', '')
+            messageHash = 'positions::' + positionSymbol
             client.resolve(position, messageHash)
         client.resolve(newPositions, 'positions')
 
@@ -1078,14 +1094,14 @@ class woofipro(ccxt.async_support.woofipro):
         #     }
         #
         contract = self.safe_string(position, 'symbol')
-        market = self.safe_market(contract, market)
+        marketResolved = self.safe_market(contract, market)
         size = self.safe_string(position, 'positionQty')
         side = None
         if Precise.string_gt(size, '0'):
             side = 'long'
         else:
             side = 'short'
-        contractSize = self.safe_string(market, 'contractSize')
+        contractSize = self.safe_string(marketResolved, 'contractSize')
         markPrice = self.safe_string(position, 'markPrice')
         timestamp = self.safe_integer(position, 'timestamp')
         entryPrice = self.safe_string(position, 'averageOpenPrice')
@@ -1095,7 +1111,7 @@ class woofipro(ccxt.async_support.woofipro):
         return self.safe_position({
             'info': position,
             'id': None,
-            'symbol': self.safe_string(market, 'symbol'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastUpdateTimestamp': None,
@@ -1180,29 +1196,32 @@ class woofipro(ccxt.async_support.woofipro):
         self.balance['datetime'] = self.iso8601(ts)
         for i in range(0, len(keys)):
             key = keys[i]
-            value = balances[key]
+            value = self.safe_dict(balances, key)
             code = self.safe_currency_code(key)
             account = self.account()
             if (code is not None) and (code in self.balance):
-                account = self.balance[code]
+                cachedAccount = self.safe_dict(self.balance, code)
+                if cachedAccount is not None:
+                    account = cachedAccount
             total = self.safe_string(value, 'holding')
             used = self.safe_string(value, 'frozen')
-            account['total'] = total
-            account['used'] = used
-            account['free'] = Precise.string_sub(total, used)
             if code is not None:
-                self.balance[code] = account
+                self.balance[code] = self.extend(account, {
+                    'total': total,
+                    'used': used,
+                    'free': Precise.string_sub(total, used),
+                })
         self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, 'balance')
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         # {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         #
         if not ('success' in message):
             return False
-        success = self.safe_bool(message, 'success')
-        if success is True:
+        success = self.safe_bool(message, 'success', False)
+        if success:
             return False
         errorMessage = self.safe_string(message, 'errorMsg')
         try:

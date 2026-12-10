@@ -211,7 +211,7 @@ class bit2c extends bit2c$1["default"] {
             },
             'options': {
                 'fetchTrades': {
-                    'method': 'public_get_exchanges_pair_trades',
+                    'method': 'publicGetExchangesPairTrades',
                 },
             },
             'features': {
@@ -299,8 +299,9 @@ class bit2c extends bit2c$1["default"] {
             const code = codes[i];
             const account = this.account();
             const currency = this.currency(code);
-            const uppercase = currency['id'].toUpperCase();
-            if (uppercase in response) {
+            const currencyId = this.safeString(currency, 'id', '');
+            const uppercase = currencyId.toUpperCase();
+            if (this.safeString(response, uppercase) !== undefined) {
                 account['free'] = this.safeString(response, 'AVAILABLE_' + uppercase);
                 account['total'] = this.safeString(response, uppercase);
             }
@@ -478,7 +479,7 @@ class bit2c extends bit2c$1["default"] {
         }
         const market = this.market(symbol);
         const optionValue = this.safeString(this.options, 'fetchTradesMethod'); // kept here for backward compatibility #29154
-        const method = this.handleOption('fetchTrades', 'method', optionValue); // public_get_exchanges_pair_trades or public_get_exchanges_pair_lasttrades
+        const method = this.safeString(this.handleOptionAndParams({}, 'fetchTrades', 'method', optionValue), 0); // publicGetExchangesPairTrades or publicGetExchangesPairLasttrades
         const request = {
             'pair': market['id'],
         };
@@ -489,7 +490,7 @@ class bit2c extends bit2c$1["default"] {
             request['limit'] = limit; // max 100000
         }
         let responseList = [];
-        if (method === 'public_get_exchanges_pair_trades') {
+        if ((method === 'publicGetExchangesPairTrades') || (method === 'public_get_exchanges_pair_trades')) {
             const response = await this.publicGetExchangesPairTrades(this.extend(request, params));
             //
             //     [
@@ -717,8 +718,9 @@ class bit2c extends bit2c$1["default"] {
         //
         let orderUnified = undefined;
         let isNewOrder = false;
-        if ('NewOrder' in order) {
-            orderUnified = order['NewOrder'];
+        const newOrder = this.safeValue(order, 'NewOrder');
+        if (newOrder !== undefined) {
+            orderUnified = newOrder;
             isNewOrder = true;
         }
         else {
@@ -826,7 +828,8 @@ class bit2c extends bit2c$1["default"] {
         }
         request['take'] = limit;
         if (since !== undefined) {
-            request['toTime'] = this.yyyymmdd(this.milliseconds(), '.');
+            const toMs = this.milliseconds();
+            request['toTime'] = this.yyyymmdd(toMs, '.');
             request['fromTime'] = this.yyyymmdd(since, '.');
         }
         if (symbol !== undefined) {
@@ -872,10 +875,7 @@ class bit2c extends bit2c$1["default"] {
         //         }
         //     ]
         //
-        let responseList = [];
-        if (response !== undefined) {
-            responseList = this.toArray(response);
-        }
+        const responseList = this.toArray(response);
         return this.parseTrades(responseList, market, since, limit);
     }
     removeCommaFromValue(str) {
@@ -927,20 +927,26 @@ class bit2c extends bit2c$1["default"] {
         let fee = undefined;
         let side;
         let makerOrTaker = undefined;
+        let tradeMarket = undefined;
         const reference = this.safeString(trade, 'reference');
         if (reference !== undefined) {
             id = reference;
             timestamp = this.safeTimestamp(trade, 'ticks');
-            price = this.safeString(trade, 'price');
-            price = this.removeCommaFromValue(price);
+            const rawPrice = this.safeString(trade, 'price');
+            if (rawPrice !== undefined) {
+                price = this.removeCommaFromValue(rawPrice);
+            }
             amount = this.safeString(trade, 'firstAmount');
             const reference_parts = reference.split('|'); // reference contains 'pair|orderId_by_taker|orderId_by_maker'
             const marketId = this.safeString(trade, 'pair');
-            market = this.safeMarket(marketId, market);
-            market = this.safeMarket(reference_parts[0], market);
-            const isMaker = this.safeBool(trade, 'isMaker');
-            makerOrTaker = (isMaker === true) ? 'maker' : 'taker';
-            orderId = (isMaker === true) ? reference_parts[2] : reference_parts[1];
+            const marketByPair = this.safeMarket(marketId, market);
+            tradeMarket = this.safeMarket(reference_parts[0], marketByPair);
+            const isMaker = this.safeBool(trade, 'isMaker', false);
+            makerOrTaker = isMaker ? 'maker' : 'taker';
+            orderId = this.safeString(reference_parts, 1);
+            if (isMaker) {
+                orderId = this.safeString(reference_parts, 2);
+            }
             const action = this.safeInteger(trade, 'action');
             if (action === 0) {
                 side = 'buy';
@@ -961,23 +967,20 @@ class bit2c extends bit2c$1["default"] {
             id = this.safeString(trade, 'tid');
             price = this.safeString(trade, 'price');
             amount = this.safeString(trade, 'amount');
+            tradeMarket = this.safeMarket(undefined, market);
             side = this.safeValue(trade, 'isBid');
             if (side !== undefined) {
-                if ((side !== undefined) && (side !== '')) {
-                    side = 'buy';
-                }
-                else {
-                    side = 'sell';
-                }
+                // safeValue already drops an empty string, so a present isBid is a buy here
+                side = 'buy';
             }
         }
-        market = this.safeMarket(undefined, market);
+        const marketResolved = this.safeMarket(undefined, tradeMarket);
         return this.safeTrade({
             'info': trade,
             'id': id,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': undefined,
             'side': side,
@@ -986,7 +989,7 @@ class bit2c extends bit2c$1["default"] {
             'amount': amount,
             'cost': undefined,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
     isFiat(code) {
         return code === 'NIS';
@@ -1041,14 +1044,21 @@ class bit2c extends bit2c$1["default"] {
     nonce() {
         return this.milliseconds();
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        let url = this.urls['api']['rest'] + '/' + this.implodeParams(path, params);
-        if (api === 'public') {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        if (apiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + '/' + this.implodeParams(path, params);
+        let requestBody = undefined;
+        let requestHeaders = undefined;
+        if (api[0] === 'public') {
             url += '.json';
         }
         else {
             this.checkRequiredCredentials();
-            const nonce = this.nonce();
+            // bit2c requires an increasing nonce per key
+            const nonce = this.incrementingNonce();
             const query = this.extend({
                 'nonce': nonce,
             }, params);
@@ -1059,18 +1069,20 @@ class bit2c extends bit2c$1["default"] {
                 }
             }
             else {
-                body = auth;
+                requestBody = auth;
             }
             const signature = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha512, 'base64');
-            headers = {
+            requestHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'key': this.apiKey,
                 'sign': signature,
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const bodyResult = requestBody;
+        const headersResult = requestHeaders;
+        return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

@@ -19,6 +19,8 @@ public partial class phemex : ccxt.phemex
                 { "watchOrders", true },
                 { "watchOrderBook", true },
                 { "watchOHLCV", true },
+                { "unWatchTrades", true },
+                { "unWatchOHLCV", true },
                 { "watchPositions", null },
                 { "watchOrderBookForSymbols", false },
                 { "watchTradesForSymbols", false },
@@ -50,48 +52,21 @@ public partial class phemex : ccxt.phemex
             return null;
         }
         var precise = new Precise(en);
-        precise.decimals = this.sum(precise.decimals, scale);
+        precise.decimals = this.sum(precise.decimals, this.safeInteger(new List<object>() {scale}, 0, 0));
         precise.reduce();
         return ((object)precise).ToString();
     }
 
-    public override object fromEp(object ep, object market = null)
-    {
-        if (((ep == null)) || ((market == null)))
-        {
-            return ep;
-        }
-        return this.fromEn(ep, this.safeInteger(market, "priceScale"));
-    }
-
-    public override object fromEv(object ev, object market = null)
-    {
-        if (((ev == null)) || ((market == null)))
-        {
-            return ev;
-        }
-        return this.fromEn(ev, this.safeInteger(market, "valueScale"));
-    }
-
-    public override object fromEr(object er, object market = null)
-    {
-        if (((er == null)) || ((market == null)))
-        {
-            return er;
-        }
-        return this.fromEn(er, this.safeInteger(market, "ratioScale"));
-    }
-
-    public virtual object requestId()
+    public virtual Int64 requestId()
     {
         this.lockId();
-        Int64 requestId = ((Int64)this.sum(this.safeInteger(this.options, "requestId", 0), 1));
-        ((IDictionary<string,object>)this.options)["requestId"] = requestId;
+        Int64 requestId = this.sum(this.safeInteger(this.options, "requestId", 0), 1);
+        this.options["requestId"] = requestId;
         this.unlockId();
         return requestId;
     }
 
-    public virtual object parseSwapTicker(object ticker, object market = null)
+    public virtual Dictionary<string, object> parseSwapTicker(IDictionary<string, object> ticker, IDictionary<string, object>? market = null)
     {
         //
         //     {
@@ -111,17 +86,17 @@ public partial class phemex : ccxt.phemex
         //
         string? marketId = this.safeString(ticker, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        market = marketResolved;
-        string? symbol = ((string)(marketResolved != null && ((IDictionary<string, object>)marketResolved).ContainsKey("symbol") ? ((IDictionary<string, object>)marketResolved)["symbol"] : null));
+        Dictionary<string, object> marketValue = marketResolved;
+        string? symbol = this.safeString(marketResolved, "symbol");
         Int64? timestamp = this.safeIntegerProduct(ticker, "timestamp", 0.000001);
-        object lastString = this.fromEp(this.safeString(ticker, "close"), market);
+        string? lastString = this.fromEp(this.safeString(ticker, "close"), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "turnover"), market));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "volume"), market));
+        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "turnover"), marketValue));
+        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, "volume"), marketValue));
         double? change = null;
         double? percentage = null;
         double? average = null;
-        object openString = this.omitZero(this.fromEp(this.safeString(ticker, "open"), market));
+        string? openString = ((string)this.omitZero(this.fromEp(this.safeString(ticker, "open"), marketValue)));
         double? open = this.parseNumber(openString);
         if (((openString != null)) && ((lastString != null)))
         {
@@ -129,12 +104,12 @@ public partial class phemex : ccxt.phemex
             average = this.parseNumber(Precise.stringDiv(Precise.stringAdd(lastString, openString), "2"));
             percentage = this.parseNumber(Precise.stringMul(Precise.stringSub(Precise.stringDiv(lastString, openString), "1"), "100"));
         }
-        return this.safeTicker(new Dictionary<string, object>() {
+        return ccxt.BaseExchange.FromTicker(this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
-            { "high", this.parseNumber(this.fromEp(this.safeString(ticker, "high"), market)) },
-            { "low", this.parseNumber(this.fromEp(this.safeString(ticker, "low"), market)) },
+            { "high", this.parseNumber(this.fromEp(this.safeString(ticker, "high"), marketValue)) },
+            { "low", this.parseNumber(this.fromEp(this.safeString(ticker, "low"), marketValue)) },
             { "bid", null },
             { "bidVolume", null },
             { "ask", null },
@@ -149,13 +124,13 @@ public partial class phemex : ccxt.phemex
             { "average", average },
             { "baseVolume", baseVolume },
             { "quoteVolume", quoteVolume },
-            { "markPrice", this.parseNumber(this.fromEp(this.safeString(ticker, "markPrice"), market)) },
-            { "indexPrice", this.parseNumber(this.fromEp(this.safeString(ticker, "indexPrice"), market)) },
+            { "markPrice", this.parseNumber(this.fromEp(this.safeString(ticker, "markPrice"), marketValue)) },
+            { "indexPrice", this.parseNumber(this.fromEp(this.safeString(ticker, "indexPrice"), marketValue)) },
             { "info", ticker },
-        });
+        }));
     }
 
-    public virtual object parsePerpetualTicker(object ticker, object market = null)
+    public virtual Dictionary<string, object> parsePerpetualTicker(object ticker, IDictionary<string, object>? market = null)
     {
         //
         //    [
@@ -175,16 +150,16 @@ public partial class phemex : ccxt.phemex
         //
         string? marketId = this.safeString(ticker, 0);
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        market = marketResolved;
-        string? symbol = ((string)(marketResolved != null && ((IDictionary<string, object>)marketResolved).ContainsKey("symbol") ? ((IDictionary<string, object>)marketResolved)["symbol"] : null));
-        object lastString = this.fromEp(this.safeString(ticker, 4), market);
+        Dictionary<string, object> marketValue = marketResolved;
+        string? symbol = this.safeString(marketResolved, "symbol");
+        string? lastString = this.fromEp(this.safeString(ticker, 4), marketValue);
         double? last = this.parseNumber(lastString);
-        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), market));
-        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), market));
+        double? quoteVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 6), marketValue));
+        double? baseVolume = this.parseNumber(this.fromEv(this.safeString(ticker, 5), marketValue));
         double? change = null;
         double? percentage = null;
         double? average = null;
-        object openString = this.omitZero(this.fromEp(this.safeString(ticker, 1), market));
+        string? openString = ((string)this.omitZero(this.fromEp(this.safeString(ticker, 1), marketValue)));
         double? open = this.parseNumber(openString);
         if (((openString != null)) && ((lastString != null)))
         {
@@ -192,12 +167,12 @@ public partial class phemex : ccxt.phemex
             average = this.parseNumber(Precise.stringDiv(Precise.stringAdd(lastString, openString), "2"));
             percentage = this.parseNumber(Precise.stringMul(Precise.stringSub(Precise.stringDiv(lastString, openString), "1"), "100"));
         }
-        return this.safeTicker(new Dictionary<string, object>() {
+        return ccxt.BaseExchange.FromTicker(this.safeTicker(new Dictionary<string, object>() {
             { "symbol", symbol },
             { "timestamp", null },
             { "datetime", null },
-            { "high", this.parseNumber(this.fromEp(this.safeString(ticker, 2), market)) },
-            { "low", this.parseNumber(this.fromEp(this.safeString(ticker, 3), market)) },
+            { "high", this.parseNumber(this.fromEp(this.safeString(ticker, 2), marketValue)) },
+            { "low", this.parseNumber(this.fromEp(this.safeString(ticker, 3), marketValue)) },
             { "bid", null },
             { "bidVolume", null },
             { "ask", null },
@@ -213,10 +188,10 @@ public partial class phemex : ccxt.phemex
             { "baseVolume", baseVolume },
             { "quoteVolume", quoteVolume },
             { "info", ticker },
-        });
+        }));
     }
 
-    public virtual void handleTicker(WebSocketClient client, object message)
+    public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -294,32 +269,33 @@ public partial class phemex : ccxt.phemex
         //    }
         //
         List<object> tickers = new List<object>() {};
-        if ((message != null && ((IDictionary<string, object>)message).ContainsKey("market24h")))
+        if ((message != null && message.ContainsKey("market24h")))
         {
-            object ticker = this.safeValue(message, "market24h");
-            ((IList<object>)tickers).Add(this.parseSwapTicker(ticker));
-        } else if ((message != null && ((IDictionary<string, object>)message).ContainsKey("spot_market24h")))
+            IDictionary<string, object> ticker = this.safeDict(message, "market24h", new Dictionary<string, object>() {});
+            tickers.Add(this.parseSwapTicker(ticker));
+        } else if ((message != null && message.ContainsKey("spot_market24h")))
         {
-            object ticker = this.safeValue(message, "spot_market24h");
-            ((IList<object>)tickers).Add(this.parseTicker(ticker));
-        } else if ((message != null && ((IDictionary<string, object>)message).ContainsKey("data")))
+            IDictionary<string, object> ticker = this.safeDict(message, "spot_market24h", new Dictionary<string, object>() {});
+            tickers.Add(ccxt.BaseExchange.FromTicker(this.parseTicker(ticker)));
+        } else if ((message != null && message.ContainsKey("data")))
         {
             List<object> data = this.safeList(message, "data", new List<object>() {});
             for (int i = 0; i < data.Count; i++)
             {
-                ((IList<object>)tickers).Add(this.parsePerpetualTicker(data[i]));
+                tickers.Add(this.parsePerpetualTicker(data[i]));
             }
         }
         for (int i = 0; i < (tickers?.Count ?? 0); i++)
         {
-            object ticker = tickers[i];
-            object symbol = getValue(ticker, "symbol");
-            string messageHash = ("ticker:" + (symbol));
+            string? symbol = this.safeString(tickers[i], "symbol", "");
+            string messageHash = ("ticker:" + symbol);
             Int64? timestamp = this.safeIntegerProduct(message, "timestamp", 0.000001);
-            ((IDictionary<string,object>)ticker)["timestamp"] = timestamp;
-            ((IDictionary<string,object>)ticker)["datetime"] = this.iso8601(timestamp);
-            ((IDictionary<string,object>)this.tickers)[(string)symbol] = ticker;
-            (client as WebSocketClient).resolve(ticker, messageHash);
+            Dictionary<string, object> ticker = this.extend(tickers[i], new Dictionary<string, object>() {
+                { "timestamp", timestamp },
+                { "datetime", this.iso8601(timestamp) },
+            });
+            this.tickers[(string)symbol] = ticker;
+            client.resolve(ticker, messageHash);
         }
     }
 
@@ -334,24 +310,26 @@ public partial class phemex : ccxt.phemex
      * @param {string} [params.settle] set to USDT to use hedged perpetual api
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        object type = null;
-        IList<object> typeparametersVariable = (IList<object>)this.handleMarketTypeAndParams("watchBalance", null, parameters);
-        type = ((IList<object>)typeparametersVariable)[0];
-        parameters = ((IList<object>)typeparametersVariable)[1];
-        bool usePerpetualApi = (this.safeString(parameters, "settle") == "USDT");
-        object messageHash = ":balance";
-        messageHash = usePerpetualApi ? ("perpetual" + (messageHash)) : add(type, messageHash);
-        return ccxt.BaseExchange.ToBalances(await this.subscribePrivate(type, messageHash, parameters));
+        IList<object> typeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchBalance", null, parameters);
+        string type = (string)typeparamsMarketTypeVariable[0];
+        IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)typeparamsMarketTypeVariable[1]);
+        bool usePerpetualApi = (this.safeString(paramsMarketType, "settle") == "USDT");
+        string messageHash = "perpetual:balance";
+        if (!usePerpetualApi && ((type != null)))
+        {
+            messageHash = (type + ":balance");
+        }
+        return ccxt.BaseExchange.ToBalances(await this.subscribePrivate<object>(type, messageHash, paramsMarketType));
     }
 
-    public virtual void handleBalance(object type, object client, object message)
+    public virtual void handleBalance(WebSocketClient client, IList<object> message, string type)
     {
         // spot
         //    [
@@ -395,17 +373,18 @@ public partial class phemex : ccxt.phemex
         //        }
         //    ]
         //
-        ((IDictionary<string,object>)this.balance)["info"] = message;
-        for (int i = 0; i < getArrayLength(message); i++)
+        this.balance["info"] = message;
+        for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            object balance = getValue(message, i);
+            IDictionary<string, object> balance = this.safeDict(message, i);
             string? currencyId = this.safeString(balance, "currency");
             string? code = this.safeCurrencyCode(currencyId);
             IDictionary<string, object> currency = this.safeDict(this.currencies, code, new Dictionary<string, object>() {});
             Int64? scale = this.safeInteger(currency, "valueScale", 8);
             Dictionary<string, object> account = this.account();
-            string? used = this.safeString(balance, "totalUsedBalanceRv");
-            if ((used == null))
+            string? usedRv = this.safeString(balance, "totalUsedBalanceRv");
+            string? used = usedRv;
+            if ((usedRv == null))
             {
                 string? usedEv = this.safeString(balance, "totalUsedBalanceEv");
                 if ((usedEv == null))
@@ -416,25 +395,26 @@ public partial class phemex : ccxt.phemex
                 }
                 used = this.fromEn(usedEv, scale);
             }
-            string? total = this.safeString(balance, "accountBalanceRv");
-            if ((total == null))
+            string? totalRv = this.safeString(balance, "accountBalanceRv");
+            string? total = totalRv;
+            if ((totalRv == null))
             {
                 string? totalEv = this.safeString2(balance, "accountBalanceEv", "balanceEv");
                 total = this.fromEn(totalEv, scale);
             }
-            ((IDictionary<string,object>)account)["used"] = used;
-            ((IDictionary<string,object>)account)["total"] = total;
+            account["used"] = used;
+            account["total"] = total;
             if ((code != null))
             {
-                ((IDictionary<string,object>)this.balance)[(string)code] = account;
+                this.balance[(string)code] = account;
             }
             this.balance = this.safeBalance(this.balance);
         }
-        object messageHash = add(type, ":balance");
-        (client as WebSocketClient).resolve(this.balance, messageHash);
+        string messageHash = (type + ":balance");
+        client.resolve(this.balance, messageHash);
     }
 
-    public virtual void handleTrades(WebSocketClient client, object message)
+    public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -465,25 +445,25 @@ public partial class phemex : ccxt.phemex
         string name = "trade";
         string? marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string messageHash = ((name + ":") + symbol);
-        object stored = this.safeValue(this.trades, symbol);
+        ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             stored = new ArrayCache(limit);
-            ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
+            this.trades[(string)symbol] = stored;
         }
         List<object> trades = this.safeList2(message, "trades", "trades_p", new List<object>() {});
-        IList<object> parsed = this.parseTrades(trades, market);
+        IList<object> parsed = ccxt.BaseExchange.FromTradeList(this.parseTrades(trades, market));
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            callDynamically(stored, "append", new object[] {parsed[i]});
+            stored.append(parsed[i]);
         }
-        (client as WebSocketClient).resolve(stored, messageHash);
+        client.resolve(stored, messageHash);
     }
 
-    public virtual void handleOHLCV(WebSocketClient client, object message)
+    public virtual void handleOHLCV(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -518,7 +498,7 @@ public partial class phemex : ccxt.phemex
         //
         string? marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         List<object> candles = this.safeList2(message, "kline", "kline_p", new List<object>() {});
         List<object> first = this.safeList(candles, 0, new List<object>() {});
         string? interval = this.safeString(first, 1);
@@ -527,20 +507,19 @@ public partial class phemex : ccxt.phemex
         {
             string messageHash = ((("kline:" + timeframe) + ":") + symbol);
             IList<object> ohlcvs = this.parseOHLCVs(candles, market);
-            ((IDictionary<string,object>)this.ohlcvs)[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
-            object stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
+            this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
+            ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe));
             if ((stored == null))
             {
                 Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
                 stored = new ArrayCacheByTimestamp(limit);
-                ((IDictionary<string,object>)getValue(this.ohlcvs, symbol))[(string)timeframe] = stored;
+                (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = stored;
             }
             for (int i = 0; i < (ohlcvs?.Count ?? 0); i++)
             {
-                object candle = ohlcvs[i];
-                callDynamically(stored, "append", new object[] {candle});
+                stored.append(ohlcvs[i]);
             }
-            (client as WebSocketClient).resolve(stored, messageHash);
+            client.resolve(stored, messageHash);
         }
     }
 
@@ -555,27 +534,26 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        object isSwap = (market.ContainsKey("swap") ? market["swap"] : null);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
         bool settleIsUSDT = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
         string name = "spot_market24h";
-        if (isEqual(isSwap, true))
+        if ((isSwap == true))
         {
             name = settleIsUSDT ? "perp_market24h_pack_p" : "market24h";
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
-        Int64 requestId = ((Int64)this.requestId());
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
         string subscriptionHash = (name + ".subscribe");
-        string messageHash = ("ticker:" + (symbolVar));
+        string messageHash = ("ticker:" + symbolValue);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", subscriptionHash },
             { "id", requestId },
@@ -597,30 +575,30 @@ public partial class phemex : ccxt.phemex
      * @param {string} [params.channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, null, false);
-        object first = getValue(symbols, 0);
+        IList<object> symbolsNormalized = this.marketSymbols(symbols, null, false);
+        string? first = ((string)(symbolsNormalized != null && 0 < symbolsNormalized.Count ? symbolsNormalized[0] : null));
         Dictionary<string, object> market = this.market(first);
-        object isSwap = (market.ContainsKey("swap") ? market["swap"] : null);
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
         bool settleIsUSDT = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
         string name = "spot_market24h";
-        if (isEqual(isSwap, true))
+        if ((isSwap == true))
         {
             name = settleIsUSDT ? "perp_market24h_pack_p" : "market24h";
         }
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
-        Int64 requestId = ((Int64)this.requestId());
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
         string subscriptionHash = (name + ".subscribe");
         List<object> messageHashes = new List<object>() {};
-        for (int i = 0; i < getArrayLength(symbols); i++)
+        for (int i = 0; i < (symbolsNormalized?.Count ?? 0); i++)
         {
-            ((IList<object>)messageHashes).Add(("ticker:" + (getValue(symbols, i))));
+            messageHashes.Add(("ticker:" + (symbolsNormalized[i])));
         }
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", subscriptionHash },
@@ -628,14 +606,18 @@ public partial class phemex : ccxt.phemex
             { "params", new List<object>() {} },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object ticker = await this.watchMultiple(url, messageHashes, request, messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, request, messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
-            ((IDictionary<string,object>)result)[(string)getValue(ticker, "symbol")] = ticker;
+            string? tickerSymbol = this.safeString(ticker, "symbol");
+            if ((tickerSymbol != null))
+            {
+                result[(string)tickerSymbol] = ticker;
+            }
             return ccxt.BaseExchange.ToTickers(result);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbols));
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbolsNormalized));
     }
 
     /**
@@ -651,37 +633,41 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
-        Int64 requestId = ((Int64)this.requestId());
-        object isSwap = (market.ContainsKey("swap") ? market["swap"] : null);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
         bool settleIsUSDT = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
-        bool isUsdtSwap = (isEqual(isSwap, true)) && settleIsUSDT;
-        string name = isUsdtSwap ? "trade_p" : "trade";
-        string messageHash = ("trade:" + (symbolVar));
+        bool isUsdtSwap = ((isSwap == true)) && settleIsUSDT;
+        string name = "trade";
+        if (isUsdtSwap)
+        {
+            name = "trade_p";
+        }
+        string messageHash = ("trade:" + symbolValue);
         string method = (name + ".subscribe");
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", method },
             { "id", requestId },
-            { "params", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
+            { "params", new List<object>() {marketId} },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object trades = await this.watch(url, messageHash, request, messageHash);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, request, messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**
@@ -697,32 +683,36 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
-        Int64 requestId = ((Int64)this.requestId());
-        object isSwap = (market.ContainsKey("swap") ? market["swap"] : null);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
         bool settleIsUSDT = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
-        bool isUsdtSwap = (isEqual(isSwap, true)) && settleIsUSDT;
-        string name = isUsdtSwap ? "orderbook_p" : "orderbook";
-        string messageHash = ("orderbook:" + (symbolVar));
+        bool isUsdtSwap = ((isSwap == true)) && settleIsUSDT;
+        string name = "orderbook";
+        if (isUsdtSwap)
+        {
+            name = "orderbook_p";
+        }
+        string messageHash = ("orderbook:" + symbolValue);
         string method = (name + ".subscribe");
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", method },
             { "id", requestId },
-            { "params", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
+            { "params", new List<object>() {marketId} },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object orderbook = await this.watch(url, messageHash, request, messageHash);
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, request, messageHash));
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     /**
@@ -739,56 +729,184 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object timeframeVar = timeframe;
-        object limitVar = limit;
+        string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
-        Int64 requestId = ((Int64)this.requestId());
-        object isSwap = (market.ContainsKey("swap") ? market["swap"] : null);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
         bool settleIsUSDT = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
-        bool isUsdtSwap = (isEqual(isSwap, true)) && settleIsUSDT;
-        string name = isUsdtSwap ? "kline_p" : "kline";
-        string messageHash = ((("kline:" + (timeframeVar)) + ":") + (symbolVar));
+        bool isUsdtSwap = ((isSwap == true)) && settleIsUSDT;
+        string name = "kline";
+        if (isUsdtSwap)
+        {
+            name = "kline_p";
+        }
+        string messageHash = ((("kline:" + (timeframeVar)) + ":") + symbolValue);
         string method = (name + ".subscribe");
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "method", method },
             { "id", requestId },
-            { "params", new List<object>() {(market.ContainsKey("id") ? market["id"] : null), this.safeInteger(this.timeframes, timeframeVar)} },
+            { "params", new List<object>() {marketId, this.safeInteger(this.timeframes, timeframeVar)} },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object ohlcv = await this.watch(url, messageHash, request, messageHash);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((ccxt.pro.ArrayCacheByTimestamp)await this.watch(url, messageHash, request, messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(ohlcv, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitVar, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
-    public virtual void customHandleDelta(object bookside, object delta, object market = null)
+    public async virtual Task<object> unSubscribePublic(string method, string subMessageHash, IList<object> marketParams, IDictionary<string, object> subscription, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
+        Int64 requestId = this.requestId();
+        string messageHash = ("unsubscribe:" + (subMessageHash));
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "method", method },
+            { "id", requestId },
+            { "params", marketParams },
+        };
+        Dictionary<string, object> unsubscription = this.extend(subscription, new Dictionary<string, object>() {
+            { "id", requestId },
+            { "unsubscribe", true },
+            { "subMessageHash", subMessageHash },
+            { "messageHash", messageHash },
+        });
+        return await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash, unsubscription);
+    }
+
+    /**
+     * @method
+     * @name phemex#unWatchTrades
+     * @description unWatches from the stream channel
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#unsubscribe-trade
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#unsubscribe-trade
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#unsubscribe-trade
+     * @param {string} symbol unified symbol of the market to unwatch the trades for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
+        bool isUsdtSwap = ((isSwap == true)) && ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"));
+        string name = "trade";
+        if (isUsdtSwap)
+        {
+            name = "trade_p";
+        }
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "topic", "trades" },
+            { "symbols", new List<object>() {symbolValue} },
+        };
+        return await this.unSubscribePublic((name + ".unsubscribe"), ("trade:" + symbolValue), new List<object>() {marketId}, subscription, parameters);
+    }
+
+    /**
+     * @method
+     * @name phemex#unWatchOHLCV
+     * @description unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Hedged-Perpetual-API.md#unsubscribe-kline
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Contract-API-en.md#unsubscribe-kline
+     * @see https://github.com/phemex/phemex-api-docs/blob/master/Public-Spot-API-en.md#unsubscribe-kline
+     * @param {string} symbol unified symbol of the market to unwatch the candles for
+     * @param {string} [timeframe] the length of time each candle represents
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
+    {
+        string timeframeVar = timeframe;
+        timeframeVar ??= "1m";
+        parameters ??= new Dictionary<string, object>();
+        await this.loadMarkets();
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? marketId = this.safeString(market, "id", "");
+        bool? isSwap = ((bool?)(market.ContainsKey("swap") ? market["swap"] : null));
+        bool isUsdtSwap = ((isSwap == true)) && ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"));
+        string name = "kline";
+        if (isUsdtSwap)
+        {
+            name = "kline_p";
+        }
+        Dictionary<string, object> subscription = new Dictionary<string, object>() {
+            { "topic", "ohlcv" },
+            { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbolValue, timeframeVar}} },
+        };
+        // phemex drops only the given interval when it is sent along with the symbol
+        List<object> marketParams = new List<object>() {marketId, this.safeInteger(this.timeframes, timeframeVar)};
+        return await this.unSubscribePublic((name + ".unsubscribe"), ((("kline:" + (timeframeVar)) + ":") + symbolValue), marketParams, subscription, parameters);
+    }
+
+    public virtual void handleUnSubscription(WebSocketClient client, IDictionary<string, object> message)
+    {
+        //
+        // phemex answers subscribe and unsubscribe requests alike, so the answer is matched to a pending unsubscribe by id
+        //
+        //     { "error": null, "id": 3, "result": { "status": "success" } }
+        //     { "error": { "code": 6001, "message": "invalid argument" }, "id": 2, "result": null }
+        //
+        string? id = this.safeString(message, "id");
+        List<object> subscriptionHashes = new List<object>(((IDictionary<string,object>)client.subscriptions).Keys);
+        for (int i = 0; i < subscriptionHashes.Count; i++)
+        {
+            string? subscriptionHash = ((string)subscriptionHashes[i]);
+            IDictionary<string, object> subscription = this.safeDict(client.subscriptions, subscriptionHash);
+            bool? isUnSubscription = this.safeBool(subscription, "unsubscribe", false);
+            string? subscriptionId = this.safeString(subscription, "id");
+            if ((isUnSubscription == true) && ((subscriptionId != null)) && ((subscriptionId == id)))
+            {
+                string? subMessageHash = this.safeString(subscription, "subMessageHash");
+                string? messageHash = this.safeString(subscription, "messageHash");
+                IDictionary<string, object> error = this.safeDict(message, "error");
+                if ((error != null))
+                {
+                    // the stream stays subscribed, so drop only the pending unsubscribe
+                    ((IDictionary<string,object>)client.subscriptions).Remove(subscriptionHash);
+                    client.reject(new ExchangeError(((this.id + " ") + this.json(error))), subscriptionHash);
+                    return;
+                }
+                this.cleanUnsubscription(client, subMessageHash, messageHash);
+                this.cleanCache(subscription);
+                return;
+            }
+        }
+    }
+
+    public virtual void customHandleDelta(object bookside, object delta, IDictionary<string, object>? market = null)
     {
         List<object> bidAsk = this.customParseBidAsk(delta, 0, 1, market);
         (bookside as IOrderBookSide).storeArray(bidAsk);
     }
 
-    public virtual void customHandleDeltas(object bookside, object deltas, object market = null)
+    public virtual void customHandleDeltas(object bookside, IList<object> deltas, IDictionary<string, object>? market = null)
     {
-        for (int i = 0; i < getArrayLength(deltas); i++)
+        for (int i = 0; i < (deltas?.Count ?? 0); i++)
         {
-            this.customHandleDelta(bookside, getValue(deltas, i), market);
+            this.customHandleDelta(bookside, deltas[i], market);
         }
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message)
+    public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -835,36 +953,43 @@ public partial class phemex : ccxt.phemex
         //
         string? marketId = this.safeString(message, "symbol");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string? type = this.safeString(message, "type");
         Int64? depth = this.safeInteger(message, "depth");
         string name = "orderbook";
         string messageHash = ((name + ":") + symbol);
         Int64? nonce = this.safeInteger(message, "sequence");
         Int64? timestamp = this.safeIntegerProduct(message, "timestamp", 0.000001);
-        if ((type == "snapshot"))
+        if (type == "snapshot")
         {
             IDictionary<string, object> book = this.safeDict2(message, "book", "orderbook_p", new Dictionary<string, object>() {});
             Dictionary<string, object> snapshot = this.customParseOrderBook(book, symbol, timestamp, "bids", "asks", 0, 1, market);
-            ((IDictionary<string,object>)snapshot)["nonce"] = nonce;
-            ccxt.pro.OrderBook orderbook = this.orderBook(snapshot, depth);
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
-            (client as WebSocketClient).resolve(orderbook, messageHash);
+            snapshot["nonce"] = nonce;
+            // reset the existing orderbook instead of replacing it: a consumer
+            // holds a reference to the old object and would never see updates
+            // after a re-subscription snapshot
+            if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
+            {
+                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, depth);
+            }
+            ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+            (orderbook as IOrderBook).reset(snapshot);
+            client.resolve(orderbook, messageHash);
         } else
         {
-            if (inOp(this.orderbooks, symbol))
+            if (((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol))))
             {
                 ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
                 IDictionary<string, object> changes = this.safeDict2(message, "book", "orderbook_p", new Dictionary<string, object>() {});
                 List<object> asks = this.safeList(changes, "asks", new List<object>() {});
                 List<object> bids = this.safeList(changes, "bids", new List<object>() {});
-                this.customHandleDeltas(getValue(orderbook, "asks"), asks, market);
-                this.customHandleDeltas(getValue(orderbook, "bids"), bids, market);
-                ((IDictionary<string,object>)orderbook)["nonce"] = nonce;
-                ((IDictionary<string,object>)orderbook)["timestamp"] = timestamp;
-                ((IDictionary<string,object>)orderbook)["datetime"] = this.iso8601(timestamp);
+                this.customHandleDeltas(orderbook?.asks, asks, market);
+                this.customHandleDeltas(orderbook?.bids, bids, market);
+                orderbook["nonce"] = nonce;
+                orderbook["timestamp"] = timestamp;
+                orderbook["datetime"] = this.iso8601(timestamp);
                 ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
-                (client as WebSocketClient).resolve(orderbook, messageHash);
+                client.resolve(orderbook, messageHash);
             }
         }
     }
@@ -879,46 +1004,53 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         IDictionary<string, object> market = null;
-        string? type = null;
-        object messageHash = "trades:";
-        if ((symbolVar != null))
+        string messageHash = "trades:";
+        string? symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
+        if ((symbol != null))
         {
-            market = this.market(symbolVar);
-            symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-            messageHash = add(messageHash, (market.ContainsKey("symbol") ? market["symbol"] : null));
-            if ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"))
+            market = this.market(symbol);
+            messageHash = ("trades:" + this.safeString(market, "symbol", ""));
+        }
+        bool isUsdtMarket = ((market != null)) && ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"));
+        Dictionary<string, object> settleRequest = new Dictionary<string, object>() {};
+        if (isUsdtMarket)
+        {
+            settleRequest = new Dictionary<string, object>() {
+                { "settle", "USDT" },
+            };
+        }
+        IList<object> typeparamsTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchMyTrades", market, this.extend(parameters, settleRequest));
+        string? type = (string)typeparamsTypeVariable[0];
+        IDictionary<string, object> paramsType = ((IDictionary<string, object>)typeparamsTypeVariable[1]);
+        if ((symbol == null))
+        {
+            string? settle = this.safeString(paramsType, "settle");
+            if (settle == "USDT")
             {
-                parameters = this.extend(parameters);
-                ((IDictionary<string,object>)parameters)["settle"] = "USDT";
+                messageHash = "trades:perpetual";
+            } else if ((type != null))
+            {
+                messageHash = ("trades:" + type);
             }
         }
-        IList<object> typeparametersVariable = (IList<object>)this.handleMarketTypeAndParams("watchMyTrades", market, parameters);
-        type = (string)((IList<object>)typeparametersVariable)[0];
-        parameters = ((IList<object>)typeparametersVariable)[1];
-        if ((symbolVar == null))
-        {
-            string? settle = this.safeString(parameters, "settle");
-            messageHash = ((settle == "USDT")) ? (add(messageHash, "perpetual")) : (add(messageHash, type));
-        }
-        object trades = await this.subscribePrivate(type, messageHash, parameters);
+        ccxt.pro.ArrayCache trades = await this.subscribePrivate<ccxt.pro.ArrayCache>(type, messageHash, paramsType);
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolVar, since, limitVar, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual void handleMyTrades(WebSocketClient client, object message)
+    public virtual void handleMyTrades(WebSocketClient client, IList<object> message)
     {
         //
         // swap
@@ -1014,46 +1146,53 @@ public partial class phemex : ccxt.phemex
         //    ]
         //
         string channel = "trades";
-        int tradesLength = getArrayLength(message);
+        int tradesLength = message?.Count ?? 0;
         if ((tradesLength == 0))
         {
             return;
         }
-        object cachedTrades = this.myTrades;
+        ccxt.pro.ArrayCache cachedTrades = this.myTrades;
         if ((cachedTrades == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             cachedTrades = new ArrayCacheBySymbolById(limit);
         }
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
-        object type = null;
-        for (int i = 0; i < getArrayLength(message); i++)
+        string? type = null;
+        for (int i = 0; i < tradesLength; i++)
         {
-            object rawTrade = getValue(message, i);
+            IDictionary<string, object> rawTrade = this.safeDict(message, i);
             string? marketId = this.safeString(rawTrade, "symbol");
             Dictionary<string, object> market = this.safeMarket(marketId);
-            Dictionary<string, object> parsed = this.parseTrade(rawTrade);
-            callDynamically(cachedTrades, "append", new object[] {parsed});
-            string? symbol = ((string)(parsed != null && ((IDictionary<string, object>)parsed).ContainsKey("symbol") ? ((IDictionary<string, object>)parsed)["symbol"] : null));
+            ccxt.Trade parsed = this.parseTrade(rawTrade);
+            cachedTrades.append(ccxt.BaseExchange.FromTrade(parsed));
+            string? symbol = parsed.symbol;
             if ((type == null))
             {
-                type = ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT")) ? "perpetual" : (market.ContainsKey("type") ? market["type"] : null);
+                string? marketSettle = this.safeString(market, "settle");
+                if (marketSettle == "USDT")
+                {
+                    type = "perpetual";
+                } else
+                {
+                    type = this.safeString(market, "type");
+                }
             }
             if ((symbol != null))
             {
-                ((IDictionary<string,object>)marketIds)[(string)symbol] = true;
+                marketIds[(string)symbol] = true;
             }
         }
-        List<object> keys = new List<object>(((IDictionary<string,object>)marketIds).Keys);
+        List<object> keys = new List<object>(marketIds.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string? market = ((string)keys[i]);
             string hash = ((channel + ":") + market);
-            (client as WebSocketClient).resolve(cachedTrades, hash);
+            client.resolve(cachedTrades, hash);
         }
         // generic subscription
-        string messageHash = ((channel + ":") + (type));
-        (client as WebSocketClient).resolve(cachedTrades, messageHash);
+        string messageHash = ((channel + ":") + type);
+        client.resolve(cachedTrades, messageHash);
     }
 
     /**
@@ -1066,46 +1205,53 @@ public partial class phemex : ccxt.phemex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        object messageHash = "orders:";
+        string messageHash = "orders:";
         IDictionary<string, object> market = null;
-        string? type = null;
-        if ((symbolVar != null))
+        string? symbolResolved = ((symbol != null)) ? this.symbol(symbol) : symbol;
+        if ((symbol != null))
         {
-            market = this.market(symbolVar);
-            symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-            messageHash = add(messageHash, (market.ContainsKey("symbol") ? market["symbol"] : null));
-            if ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"))
+            market = this.market(symbol);
+            messageHash = ("orders:" + this.safeString(market, "symbol", ""));
+        }
+        bool isUsdtMarket = ((market != null)) && ((((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT"));
+        Dictionary<string, object> settleRequest = new Dictionary<string, object>() {};
+        if (isUsdtMarket)
+        {
+            settleRequest = new Dictionary<string, object>() {
+                { "settle", "USDT" },
+            };
+        }
+        IList<object> typeparamsTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchOrders", market, this.extend(parameters, settleRequest));
+        string? type = (string)typeparamsTypeVariable[0];
+        IDictionary<string, object> paramsType = ((IDictionary<string, object>)typeparamsTypeVariable[1]);
+        bool isUSDTSettled = (this.safeString(paramsType, "settle") == "USDT");
+        if ((symbol == null))
+        {
+            if (isUSDTSettled)
             {
-                parameters = this.extend(parameters);
-                ((IDictionary<string,object>)parameters)["settle"] = "USDT";
+                messageHash = "orders:perpetual";
+            } else if ((type != null))
+            {
+                messageHash = ("orders:" + type);
             }
         }
-        IList<object> typeparametersVariable = (IList<object>)this.handleMarketTypeAndParams("watchOrders", market, parameters);
-        type = (string)((IList<object>)typeparametersVariable)[0];
-        parameters = ((IList<object>)typeparametersVariable)[1];
-        bool isUSDTSettled = (this.safeString(parameters, "settle") == "USDT");
-        if ((symbolVar == null))
-        {
-            messageHash = isUSDTSettled ? (add(messageHash, "perpetual")) : (add(messageHash, type));
-        }
-        object orders = await this.subscribePrivate(type, messageHash, parameters);
+        ccxt.pro.ArrayCache orders = await this.subscribePrivate<ccxt.pro.ArrayCache>(type, messageHash, paramsType);
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(orders, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolVar, since, limitVar, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual void handleOrders(WebSocketClient client, object message)
+    public virtual void handleOrders(WebSocketClient client, IDictionary<string, object> message)
     {
         // spot update
         // {
@@ -1265,79 +1411,87 @@ public partial class phemex : ccxt.phemex
         //        ...
         //    ]
         //
+        // spot and swap send 'orders' / 'orders_p' as a dict, perpetual sends 'orders_p' as a list
         List<object> trades = new List<object>() {};
         List<object> parsedOrders = new List<object>() {};
-        if ((inOp(message, "closed")) || (inOp(message, "fills")) || (inOp(message, "open")))
+        IDictionary<string, object> ordersDict = this.safeDict2(message, "orders", "orders_p", new Dictionary<string, object>() {});
+        if ((ordersDict.ContainsKey("closed")) || (ordersDict.ContainsKey("fills")) || (ordersDict.ContainsKey("open")))
         {
-            List<object> closed = this.safeList(message, "closed", new List<object>() {});
-            List<object> open = this.safeList(message, "open", new List<object>() {});
+            List<object> closed = this.safeList(ordersDict, "closed", new List<object>() {});
+            List<object> open = this.safeList(ordersDict, "open", new List<object>() {});
             List<object> orders = this.arrayConcat(open, closed);
             int ordersLength = (orders?.Count ?? 0);
             if ((ordersLength == 0))
             {
                 return;
             }
-            trades = this.safeList(message, "fills", new List<object>() {});
+            trades = this.safeList(ordersDict, "fills", new List<object>() {});
             for (int i = 0; i < (orders?.Count ?? 0); i++)
             {
-                object rawOrder = orders[i];
-                Dictionary<string, object> parsedOrder = this.parseOrder(rawOrder);
-                ((IList<object>)parsedOrders).Add(parsedOrder);
+                ccxt.Order parsedOrder = this.parseOrder(this.safeDict(orders, i, new Dictionary<string, object>() {}));
+                parsedOrders.Add(ccxt.BaseExchange.FromOrder(parsedOrder));
             }
         } else
         {
-            int messageLength = getArrayLength(message);
-            if ((messageLength == 0))
+            List<object> updates = this.safeList(message, "orders_p", new List<object>() {});
+            int updatesLength = updates.Count;
+            if ((updatesLength == 0))
             {
                 return;
             }
-            for (int i = 0; i < getArrayLength(message); i++)
+            for (int i = 0; i < updatesLength; i++)
             {
-                object update = getValue(message, i);
+                IDictionary<string, object> update = this.safeDict(updates, i);
                 string? action = this.safeString(update, "action");
-                if (((action != null)) && ((action != "Cancel")))
+                if (((action != null)) && (action != "Cancel"))
                 {
                     // order + trade info together
-                    ((IList<object>)trades).Add(update);
+                    trades.Add(update);
                 }
-                IDictionary<string, object> parsedOrder = ((IDictionary<string, object>)this.parseWSSwapOrder(update));
-                ((IList<object>)parsedOrders).Add(parsedOrder);
+                Dictionary<string, object> parsedOrder = this.parseWSSwapOrder(update);
+                parsedOrders.Add(parsedOrder);
             }
         }
-        this.handleMyTrades(client as WebSocketClient, trades);
+        this.handleMyTrades(client, trades);
         Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
         if ((this.orders == null))
         {
             this.orders = new ArrayCacheBySymbolById(limit);
         }
-        object type = null;
-        object stored = this.orders;
+        string? type = null;
+        ccxt.pro.ArrayCache stored = this.orders;
         for (int i = 0; i < (parsedOrders?.Count ?? 0); i++)
         {
-            object parsed = parsedOrders[i];
-            callDynamically(stored, "append", new object[] {parsed});
-            object symbol = getValue(parsed, "symbol");
+            Dictionary<string, object> parsed = ((Dictionary<string, object>)parsedOrders[i]);
+            stored.append(parsed);
+            string? symbol = this.safeString(parsed, "symbol", "");
             Dictionary<string, object> market = this.market(symbol);
             if ((type == null))
             {
                 bool isUsdt = (((market.ContainsKey("settle") ? market["settle"] : null) as string) == "USDT");
-                type = isUsdt ? "perpetual" : (market.ContainsKey("type") ? market["type"] : null);
+                if (isUsdt)
+                {
+                    type = "perpetual";
+                } else
+                {
+                    type = this.safeString(market, "type");
+                }
             }
-            ((IDictionary<string,object>)marketIds)[(string)symbol] = true;
+            marketIds[(string)symbol] = true;
         }
-        List<object> keys = new List<object>(((IDictionary<string,object>)marketIds).Keys);
+        List<object> keys = new List<object>(marketIds.Keys);
         for (int i = 0; i < keys.Count; i++)
         {
             string currentMessageHash = (("orders" + ":") + (keys[i]));
-            (client as WebSocketClient).resolve(this.orders, currentMessageHash);
+            client.resolve(this.orders, currentMessageHash);
         }
         // resolve generic subscription (spot or swap)
-        string messageHash = ("orders:" + (type));
-        (client as WebSocketClient).resolve(this.orders, messageHash);
+        string messageHash = ("orders:" + type);
+        client.resolve(this.orders, messageHash);
     }
 
-    public virtual object parseWSSwapOrder(object order, object market = null)
+    public virtual Dictionary<string, object> parseWSSwapOrder(object order, IDictionary<string, object>? market = null)
     {
         //
         // swap
@@ -1463,23 +1617,23 @@ public partial class phemex : ccxt.phemex
         //
         string? id = this.safeString(order, "orderID");
         string? clientOrderId = this.safeString(order, "clOrdID");
-        if (((clientOrderId != null)) && (((string)clientOrderId).Length < 1))
+        if (((clientOrderId != null)) && (clientOrderId.Length < 1))
         {
             clientOrderId = null;
         }
         string? marketId = this.safeString(order, "symbol");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        market = marketResolved;
-        string? symbol = ((string)(marketResolved != null && ((IDictionary<string, object>)marketResolved).ContainsKey("symbol") ? ((IDictionary<string, object>)marketResolved)["symbol"] : null));
+        Dictionary<string, object> marketValue = marketResolved;
+        string? symbol = this.safeString(marketResolved, "symbol");
         string? status = this.parseOrderStatus(this.safeString(order, "ordStatus"));
         string? side = this.safeStringLower(order, "side");
         string? type = this.parseOrderType(this.safeString(order, "ordType"));
-        string? price = this.safeString(order, "priceRp", this.fromEp(this.safeString(order, "priceEp"), market));
+        string? price = this.safeString(order, "priceRp", this.fromEp(this.safeString(order, "priceEp"), marketValue));
         string? amount = this.safeString(order, "orderQty");
         string? filled = this.safeString(order, "cumQty");
         string? remaining = this.safeString(order, "leavesQty");
         Int64? timestamp = this.safeIntegerProduct(order, "actionTimeNs", 0.000001);
-        string? cost = this.safeString(order, "cumValueRv", this.fromEv(this.safeString(order, "cumValueEv"), market));
+        string? cost = this.safeString(order, "cumValueRv", this.fromEv(this.safeString(order, "cumValueEv"), marketValue));
         Int64? lastTradeTimestamp = this.safeIntegerProduct(order, "transactTimeNs", 0.000001);
         if ((lastTradeTimestamp == 0))
         {
@@ -1487,8 +1641,8 @@ public partial class phemex : ccxt.phemex
         }
         string? timeInForce = this.parseTimeInForce(this.safeString(order, "timeInForce"));
         string? stopPrice = this.safeString(order, "stopPx");
-        bool postOnly = ((timeInForce == "PO"));
-        return this.safeOrder(new Dictionary<string, object>() {
+        bool postOnly = (timeInForce == "PO");
+        return ccxt.BaseExchange.FromOrder(this.safeOrder(new Dictionary<string, object>() {
             { "info", order },
             { "id", id },
             { "clientOrderId", clientOrderId },
@@ -1511,10 +1665,10 @@ public partial class phemex : ccxt.phemex
             { "status", status },
             { "fee", null },
             { "trades", null },
-        }, market);
+        }, marketValue));
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         // private spot update
         // {
@@ -1612,52 +1766,60 @@ public partial class phemex : ccxt.phemex
         //     ]
         // }
         string? id = this.safeString(message, "id", "");
-        if (inOp(((WebSocketClient)client).subscriptions, id))
+        if (((id != null) && (client.subscriptions != null && client.subscriptions.ContainsKey(id))))
         {
-            object method = this.safeValue(((WebSocketClient)client).subscriptions, id);
-            ((IDictionary<string,object>)((WebSocketClient)client).subscriptions).Remove((string)id);
-            if (!isEqual(method, true))
+            object method = client.getSubscription(id);
+            ((IDictionary<string,object>)client.subscriptions).Remove(id);
+            if (!(method is true))
             {
-                DynamicInvoker.InvokeMethod(method, new object[] { client, message});
+                this.handleAuthenticate(client, message);
                 return;
             }
         }
+        if (((message != null && message.ContainsKey("result"))) || ((message != null && message.ContainsKey("error"))))
+        {
+            this.handleUnSubscription(client, message);
+            return;
+        }
         string? methodName = this.safeString(message, "method", "");
-        if (((message != null && ((IDictionary<string, object>)message).ContainsKey("market24h"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("spot_market24h"))) || (getIndexOf(methodName, "perp_market24h_pack_p") >= 0))
+        if (((message != null && message.ContainsKey("market24h"))) || ((message != null && message.ContainsKey("spot_market24h"))) || ((methodName?.IndexOf("perp_market24h_pack_p", StringComparison.Ordinal) ?? -1) >= 0))
         {
-            this.handleTicker(client as WebSocketClient, message);
+            this.handleTicker(client, (Dictionary<string, object>)message);
             return;
-        } else if (((message != null && ((IDictionary<string, object>)message).ContainsKey("trades"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("trades_p"))))
+        } else if (((message != null && message.ContainsKey("trades"))) || ((message != null && message.ContainsKey("trades_p"))))
         {
-            this.handleTrades(client as WebSocketClient, message);
+            this.handleTrades(client, (Dictionary<string, object>)message);
             return;
-        } else if (((message != null && ((IDictionary<string, object>)message).ContainsKey("kline"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("kline_p"))))
+        } else if (((message != null && message.ContainsKey("kline"))) || ((message != null && message.ContainsKey("kline_p"))))
         {
-            this.handleOHLCV(client as WebSocketClient, message);
+            this.handleOHLCV(client, (Dictionary<string, object>)message);
             return;
-        } else if (((message != null && ((IDictionary<string, object>)message).ContainsKey("book"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("orderbook_p"))))
+        } else if (((message != null && message.ContainsKey("book"))) || ((message != null && message.ContainsKey("orderbook_p"))))
         {
-            this.handleOrderBook(client as WebSocketClient, message);
+            this.handleOrderBook(client, (Dictionary<string, object>)message);
             return;
         }
-        if (((message != null && ((IDictionary<string, object>)message).ContainsKey("orders"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("orders_p"))))
+        if (((message != null && message.ContainsKey("orders"))) || ((message != null && message.ContainsKey("orders_p"))))
         {
-            IDictionary<string, object> orders = this.safeDict2(message, "orders", "orders_p", new Dictionary<string, object>() {});
-            this.handleOrders(client as WebSocketClient, orders);
+            this.handleOrders(client, message);
         }
-        if (((message != null && ((IDictionary<string, object>)message).ContainsKey("accounts"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("accounts_p"))) || ((message != null && ((IDictionary<string, object>)message).ContainsKey("wallets"))))
+        if (((message != null && message.ContainsKey("accounts"))) || ((message != null && message.ContainsKey("accounts_p"))) || ((message != null && message.ContainsKey("wallets"))))
         {
-            string type = ((message != null && ((IDictionary<string, object>)message).ContainsKey("accounts"))) ? "swap" : "spot";
-            if ((message != null && ((IDictionary<string, object>)message).ContainsKey("accounts_p")))
+            string type = "spot";
+            if ((message != null && message.ContainsKey("accounts")))
+            {
+                type = "swap";
+            }
+            if ((message != null && message.ContainsKey("accounts_p")))
             {
                 type = "perpetual";
             }
             List<object> accounts = this.safeListN(message, new List<object>() {"accounts", "accounts_p", "wallets"}, new List<object>() {});
-            this.handleBalance(type, client, accounts);
+            this.handleBalance(client, accounts, type);
         }
     }
 
-    public virtual void handleAuthenticate(WebSocketClient client, Dictionary<string, object> message)
+    public virtual void handleAuthenticate(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // {
@@ -1671,21 +1833,21 @@ public partial class phemex : ccxt.phemex
         IDictionary<string, object> result = this.safeDict(message, "result");
         string? status = this.safeString(result, "status");
         string messageHash = "authenticated";
-        if ((status == "success"))
+        if (status == "success")
         {
-            (client as WebSocketClient).resolve(message, messageHash);
+            client.resolve(message, messageHash);
         } else
         {
             var error = new AuthenticationError(((this.id + " ") + this.json(message)));
-            ((WebSocketClient)client).reject(error, messageHash);
-            if (inOp(((WebSocketClient)client).subscriptions, messageHash))
+            client.reject(error, messageHash);
+            if ((client.subscriptions != null && client.subscriptions.ContainsKey(messageHash)))
             {
-                ((IDictionary<string,object>)((WebSocketClient)client).subscriptions).Remove((string)messageHash);
+                ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);
             }
         }
     }
 
-    public async virtual Task<object> subscribePrivate(object type, object messageHash, object parameters = null)
+    public async virtual Task<T> subscribePrivate<T>(string? type, string messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1693,12 +1855,12 @@ public partial class phemex : ccxt.phemex
             await this.loadMarkets();
         }
         await this.authenticate();
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
         Int64 requestId = this.seconds();
         bool settleIsUSDT = ((this.safeString(parameters, "settle", "") == "USDT"));
-        parameters = this.omit(parameters, "settle");
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "settle");
         string channel = "aop.subscribe";
-        if (isEqual(type, "spot"))
+        if ((type == "spot"))
         {
             channel = "wo.subscribe";
         }
@@ -1711,39 +1873,39 @@ public partial class phemex : ccxt.phemex
             { "method", channel },
             { "params", new List<object>() {} },
         };
-        request = this.extend(request, parameters);
-        return await this.watch(url, messageHash, request, channel);
+        request = this.extend(request, paramsOmitted);
+        return await this.watch<T>(url, messageHash, request, channel);
     }
 
-    public async virtual Task<object> authenticate(object parameters = null)
+    public async virtual Task<object> authenticate(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        string? url = ((string)getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"));
+        string? url = ((string)(this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null));
         var client = this.client(url);
-        Int64 requestId = ((Int64)this.requestId());
+        Int64 requestId = this.requestId();
         string messageHash = "authenticated";
-        var future = this.safeValue(((WebSocketClient)client).subscriptions, messageHash);
+        var future = this.safeValue(client.subscriptions, messageHash);
         if ((future == null))
         {
             Int64? expiryDelta = this.safeInteger(this.options, "expires", 120);
-            object expiration = add(this.seconds(), expiryDelta);
-            string payload = (this.apiKey + ((object)expiration).ToString());
-            string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256);
+            Int64 expiration = this.sum(this.seconds(), expiryDelta);
+            string payload = (this.apiKey + expiration.ToString());
+            string signature = this.hmac(payload, this.secret, sha256);
             string method = "user.auth";
             Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "method", method },
                 { "params", new List<object>() {"API", this.apiKey, signature, expiration} },
                 { "id", requestId },
             };
-            string subscriptionHash = ((object)requestId).ToString();
+            string subscriptionHash = requestId.ToString();
             Dictionary<string, object> message = this.extend(request, parameters);
-            if (!(inOp(((WebSocketClient)client).subscriptions, messageHash)))
+            if (!((client.subscriptions != null && client.subscriptions.ContainsKey(messageHash))))
             {
-                ((IDictionary<string,object>)((WebSocketClient)client).subscriptions)[(string)subscriptionHash] = this.handleAuthenticate;
+                ((IDictionary<string,object>)client.subscriptions)[subscriptionHash] = this.handleAuthenticate;
             }
             future = await this.watch(url, messageHash, message, messageHash);
-            ((IDictionary<string,object>)((WebSocketClient)client).subscriptions)[(string)messageHash] = future;
+            ((IDictionary<string,object>)client.subscriptions)[messageHash] = future;
         }
         return future;
     }

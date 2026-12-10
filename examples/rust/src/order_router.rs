@@ -21,7 +21,8 @@ use ccxt::{OrderRouter, Value};
 async fn main() {
     let config = HashMap::new();
     // config.insert("baseUrl".to_string(), Value::Str("https://docs.ccxt.com/router/api".into()));  // the default
-    let router = match OrderRouter::new(&Value::Map(config)) {
+    // No venues: this router only quotes.
+    let router: OrderRouter = match OrderRouter::new(&Value::Map(config)) {
         Ok(client) => client,
         Err(e) => {
             eprintln!("{e}");
@@ -34,7 +35,7 @@ async fn main() {
     // until the money runs out, amountOut until the size is reached.
     let mut params = HashMap::new();
     params.insert("amountIn".to_string(), Value::Float(20.0));
-    params.insert("strategy".to_string(), Value::Str("split_optimal".to_string()));
+    params.insert("strategy".to_string(), Value::Str("split_optimal".to_string().into()));
 
     let route = match router.fetch_route("USDT", "BTC", &Value::Map(params)).await {
         Ok(found) => found,

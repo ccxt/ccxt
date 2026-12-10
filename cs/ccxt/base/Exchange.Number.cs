@@ -27,11 +27,6 @@ public partial class BaseExchange
     public static int NO_PADDING = 5;             // zero-padding mode
     public static int PAD_WITH_ZERO = 6;
 
-    // Cached on first use: `Regex.Replace (input, pattern, ...)` goes through the static
-    // Regex cache (bounded, guarded lookup) on every call. A `static readonly Regex` runs
-    // the exact same pattern with the exact same options and skips that lookup entirely.
-    private static readonly Regex exponentPrefixRegex = new Regex(@"^[-+]?\d\.?\d*[eE]", RegexOptions.None);
-
     public object precisionConstants = new
     {
         ROUND,
@@ -48,7 +43,7 @@ public partial class BaseExchange
 
     public virtual string decimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null) => DecimalToPrecision(x, roundingMode2, numPrecisionDigits2, countmode2, paddingMode);
 
-    public static string DecimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null)
+    private static string DecimalToPrecision(object x, object roundingMode2, object numPrecisionDigits2, object countmode2 = null, object paddingMode = null)
     {
         countmode2 = countmode2 ?? DECIMAL_PLACES;
         paddingMode = paddingMode ?? NO_PADDING;
@@ -315,15 +310,19 @@ public partial class BaseExchange
 
     public virtual int precisionFromString(object value2) => PrecisionFromString(value2);
 
-    public static int PrecisionFromString(object value2)
+    private static int PrecisionFromString(object value2)
     {
         if (value2 == null)
             return 0;
         var value = (string)value2;
-        if (value.IndexOf('e') > -1 || value.IndexOf('E') > -1)
+        var exponentIndex = value.IndexOf('e');
+        if (exponentIndex < 0)
         {
-            var numStr = exponentPrefixRegex.Replace(value, "");
-            return (Int32.Parse(numStr) * -1);
+            exponentIndex = value.IndexOf('E');
+        }
+        if (exponentIndex >= 0)
+        {
+            return (Int32.Parse(value.Substring(exponentIndex + 1)) * -1);
         }
         value = value.TrimEnd('0');
         // The former `Regex.Replace (value, "/0+$/g", "")` here was a JS regex literal pasted
@@ -340,7 +339,7 @@ public partial class BaseExchange
         return ((nextDotIndex < 0) ? value.Length : nextDotIndex) - dotIndex - 1;
     }
 
-    public static string TruncateToString(object num, int precision = 0)
+    private static string TruncateToString(object num, int precision = 0)
     {
         var numStr = NumberToString(num);
         if (numStr == null) return null;
@@ -424,9 +423,14 @@ public partial class BaseExchange
         return (fracLength > precision) ? (dot + 1 + precision) : 0;
     }
 
+    // typed twins of the generated parseToInt(object) for an operand C# already types as a number: the same
+    // numberToString -> parseFloat -> floor pipeline, whose only null is an Int64 overflow (|x| >= 2^63), which throws here
+    protected virtual Int64 parseToInt(Int64 number) => parseToInt((object)number) ?? throw new OverflowException("parseToInt: " + number);
+    protected virtual Int64 parseToInt(double number) => parseToInt((object)number) ?? throw new OverflowException("parseToInt: " + number);
+
     public virtual string numberToString(object number) => NumberToString(number);
 
-    public static string NumberToString(object number)
+    private static string NumberToString(object number)
 
     {
         if (number == null)
@@ -456,7 +460,7 @@ public partial class BaseExchange
     }
 
 
-    public static string NumberToString2(object number)
+    private static string NumberToString2(object number)
 {
     if (number == null)
         return null;

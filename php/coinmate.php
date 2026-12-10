@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\coinmate as Exchange;
 
 class coinmate extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinmate',
             'name' => 'CoinMate',
@@ -388,6 +388,9 @@ class coinmate extends Exchange {
             $quoteId = $this->safe_string($market, 'secondCurrency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $symbol = $base . '/' . $quote;
             $result[] = array(
                 'id' => $id,
@@ -442,14 +445,14 @@ class coinmate extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'data', array());
         $result = array( 'info' => $response );
         $currencyIds = is_array($balances) ? array_keys($balances) : array();
         for ($i = 0; $i < count($currencyIds); $i++) {
             $currencyId = $currencyIds[$i];
             $code = $this->safe_currency_code($currencyId);
-            $balance = $this->safe_dict($balances, $currencyId);
+            $balance = $this->safe_dict($balances, $currencyId, array());
             $account = $this->account();
             $account['free'] = $this->safe_string($balance, 'available');
             $account['used'] = $this->safe_string($balance, 'reserved');
@@ -535,7 +538,7 @@ class coinmate extends Exchange {
         //         }
         //     }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_ticker($data, $market);
     }
 
@@ -552,7 +555,7 @@ class coinmate extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->publicGetTickerAll($params);
         //
         //     {
@@ -578,10 +581,13 @@ class coinmate extends Exchange {
         $result = array();
         for ($i = 0; $i < count($keys); $i++) {
             $market = $this->market($keys[$i]);
-            $ticker = $this->parse_ticker($this->safe_value($data, $keys[$i]), $market);
-            $result[$market['symbol']] = $ticker;
+            $ticker = $this->parse_ticker($this->safe_dict($data, $keys[$i], array()), $market);
+            $symbol = $this->safe_string($market, 'symbol');
+            if ($symbol !== null) {
+                $result[$symbol] = $ticker;
+            }
         }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -611,12 +617,12 @@ class coinmate extends Exchange {
             'ask' => $this->safe_number($ticker, 'ask'),
             'vwap' => null,
             'askVolume' => null,
-            'open' => null,
+            'open' => $this->safe_number($ticker, 'open'),
             'close' => $last,
             'last' => $last,
             'previousClose' => null,
             'change' => null,
-            'percentage' => null,
+            'percentage' => $this->safe_number($ticker, 'change'),
             'average' => null,
             'baseVolume' => $this->safe_number($ticker, 'amount'),
             'quoteVolume' => null,
@@ -657,7 +663,7 @@ class coinmate extends Exchange {
         return $this->parse_transactions($items, null, $since, $limit);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'COMPLETED' => 'ok',
             'WAITING' => 'pending',
@@ -720,7 +726,7 @@ class coinmate extends Exchange {
             'txid' => $this->safe_string($transaction, 'txid'),
             'type' => $this->safe_string_lower($transaction, 'transferType'),
             'currency' => $code,
-            'network' => $this->safe_string($transaction, 'walletType'),
+            'network' => $this->network_id_to_code($this->safe_string($transaction, 'walletType'), $code),
             'amount' => $this->safe_number($transaction, 'amount'),
             'status' => $this->parse_transaction_status($this->safe_string($transaction, 'transferStatus')),
             'timestamp' => $timestamp,
@@ -742,7 +748,7 @@ class coinmate extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -756,12 +762,12 @@ class coinmate extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=$transaction-structure $transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -777,10 +783,10 @@ class coinmate extends Exchange {
             'amount' => $this->currency_to_precision($code, $amount),
             'address' => $address,
         );
-        if ($tag !== null) {
-            $request['destinationTag'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['destinationTag'] = $tagWithdrawTag;
         }
-        $requestParams = $this->extend($request, $params);
+        $requestParams = $this->extend($request, $paramsWithdrawTag);
         $response = null;
         if ($method === 'privatePostBitcoinWithdrawal') {
             $response = $this->privatePostBitcoinWithdrawal($requestParams);
@@ -815,11 +821,11 @@ class coinmate extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $transaction = $this->parse_transaction($data, $currency);
         $fillResponseFromRequest = $this->safe_bool($withdrawOptions, 'fillResponseFromRequest', true);
-        if ($fillResponseFromRequest === true) {
+        if ($fillResponseFromRequest) {
             $transaction['amount'] = $amount;
             $transaction['currency'] = $code;
             $transaction['address'] = $address;
-            $transaction['tag'] = $tag;
+            $transaction['tag'] = $tagWithdrawTag;
             $transaction['type'] = 'withdrawal';
             $transaction['status'] = 'pending';
         }
@@ -841,11 +847,9 @@ class coinmate extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        if ($limit === null) {
-            $limit = 1000;
-        }
+        $limitResolved = ($limit === null) ? 1000 : $limit;
         $request = array(
-            'limit' => $limit,
+            'limit' => $limitResolved,
         );
         if ($symbol !== null) {
             $market = $this->market($symbol);
@@ -856,7 +860,7 @@ class coinmate extends Exchange {
         }
         $response = $this->privatePostTradeHistory($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_trades($data, null, $since, $limit);
+        return $this->parse_trades($data, null, $since, $limitResolved);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -888,7 +892,7 @@ class coinmate extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($trade, 'currencyPair');
-        $market = $this->safe_market($marketId, $market, '_');
+        $marketResolved = $this->safe_market($marketId, $market, '_');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
         $side = $this->safe_string_lower_2($trade, 'type', 'tradeType');
@@ -901,7 +905,7 @@ class coinmate extends Exchange {
         if ($feeCostString !== null) {
             $fee = array(
                 'cost' => $feeCostString,
-                'currency' => $market['quote'],
+                'currency' => $marketResolved['quote'],
             );
         }
         $takerOrMaker = $this->safe_string($trade, 'feeType');
@@ -911,7 +915,7 @@ class coinmate extends Exchange {
             'info' => $trade,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $type,
             'side' => $side,
             'order' => $orderId,
@@ -920,7 +924,7 @@ class coinmate extends Exchange {
             'amount' => $amountString,
             'cost' => null,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1035,7 +1039,7 @@ class coinmate extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -1053,7 +1057,7 @@ class coinmate extends Exchange {
         return $this->parse_orders($data, $market, $since, $limit);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'FILLED' => 'closed',
             'CANCELLED' => 'canceled',
@@ -1063,7 +1067,7 @@ class coinmate extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LIMIT' => 'limit',
             'MARKET' => 'market',
@@ -1206,7 +1210,7 @@ class coinmate extends Exchange {
         } elseif ($method === 'privatePostSellLimit') {
             $response = $this->privatePostSellLimit($requestParams);
         } else {
-            throw new InvalidOrder($this->id . ' createOrder() does not support order $type ' . $type);
+            throw new InvalidOrder($this->id . ' createOrder() does not support order type ' . $type);
         }
         $id = $this->safe_string($response, 'data');
         return $this->safe_order(array(
@@ -1238,7 +1242,7 @@ class coinmate extends Exchange {
             $market = $this->market($symbol);
         }
         $response = $this->privatePostOrderById($this->extend($request, $params));
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data, $market);
     }
 
@@ -1266,39 +1270,50 @@ class coinmate extends Exchange {
         //        }
         //    }
         //
-        $data = $this->safe_dict($response, 'data');
+        $data = $this->safe_dict($response, 'data', array());
         return $this->parse_order($data);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $url = ($this->urls['api'])['rest'] . '/' . $path;
-        if ($api === 'public') {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $bodySigned = null;
+        $headersSigned = null;
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . '/' . $path;
+        if ($apiName === 'public') {
+            $publicQuery = $this->extend(array(), $params);
+            if (count($publicQuery) > 0) {
+                $url .= '?' . $this->urlencode($publicQuery);
             }
         } else {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            // coinmate requires each nonce to be greater than the previous one for the key
+            $nonce = (string) $this->incrementing_nonce();
             $auth = $nonce . $this->uid . $this->apiKey;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
-            $body = $this->urlencode($this->extend(array(
+            $bodySigned = $this->urlencode($this->extend(array(
                 'clientId' => $this->uid,
                 'nonce' => $nonce,
                 'publicKey' => $this->apiKey,
                 'signature' => strtoupper($signature),
             ), $params));
-            $headers = array(
+            $headersSigned = array(
                 'Content-Type' => 'application/x-www-form-urlencoded',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $headersResolved = $headersSigned;
+        $bodyResolved = $bodySigned;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

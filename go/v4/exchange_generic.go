@@ -2,15 +2,14 @@ package ccxt
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"sort"
 	"strconv"
-	"sync"
 )
 
 func numericSortValue(v any) (float64, bool) {
-	// bid/ask levels carry typed pointers from the Safe* accessors
-	switch t := derefScalar(v).(type) {
+	switch t := v.(type) {
 	case int:
 		return float64(t), true
 	case int8:
@@ -43,12 +42,13 @@ func numericSortValue(v any) (float64, bool) {
 // int64 tiers as 1, 10, 2, ... which scrambled leverage tier ladders and any other
 // sortBy over a numeric field once it crossed a digit-count boundary
 func compareSortValues(a any, b any) bool {
+	a, b = derefScalar(a), derefScalar(b)
 	aF, aOk := numericSortValue(a)
 	bF, bOk := numericSortValue(b)
 	if aOk && bOk {
 		return aF < bF
 	}
-	return fmt.Sprintf("%v", derefScalar(a)) < fmt.Sprintf("%v", derefScalar(b))
+	return fmt.Sprintf("%v", a) < fmt.Sprintf("%v", b)
 }
 
 func (this *BaseExchange) SortBy(array any, value1 any, desc2 ...any) []any {
@@ -58,7 +58,8 @@ func (this *BaseExchange) SortBy(array any, value1 any, desc2 ...any) []any {
 		desc = desc2[0].(bool)
 	}
 	// ts parity: sortBy must not mutate the caller's slice (array.slice().sort(...))
-	input := array.([]any)
+	// a typed-nil container reads like untyped nil (same panic / nil path)
+	input := derefScalar(array).([]any)
 	list := make([]any, len(input))
 	copy(list, input)
 
@@ -105,37 +106,34 @@ func (this *BaseExchange) SortBy(array any, value1 any, desc2 ...any) []any {
 	}
 }
 
-func (this *BaseExchange) SortBy2(array any, key1 any, key2 any, desc2 ...any) []any {
+func (this *BaseExchange) SortBy2(array any, key1 string, key2 string, desc2 ...any) []any {
 	var desc bool
 	if len(desc2) > 0 {
 		desc = desc2[0].(bool)
 	}
 	// ts parity: sortBy2 must not mutate the caller's slice (array.slice().sort(...))
-	input := array.([]any)
+	// a typed-nil container reads like untyped nil (same panic / nil path)
+	input := derefScalar(array).([]any)
 	list := make([]any, len(input))
 	copy(list, input)
 
-	if str, ok := key1.(string); ok {
-		key2Str, _ := key2.(string)
-		sort.Slice(list, func(i, j int) bool {
-			a1 := list[i].(map[string]any)[str]
-			a2 := list[i].(map[string]any)[key2Str]
-			b1 := list[j].(map[string]any)[str]
-			b2 := list[j].(map[string]any)[key2Str]
-			if !compareSortValues(a1, b1) && !compareSortValues(b1, a1) {
-				return compareSortValues(a2, b2)
-			}
-			return compareSortValues(a1, b1)
-		})
-		if desc {
-			for i := len(list)/2 - 1; i >= 0; i-- {
-				opp := len(list) - 1 - i
-				list[i], list[opp] = list[opp], list[i]
-			}
+	sort.Slice(list, func(i, j int) bool {
+		a1 := list[i].(map[string]any)[key1]
+		a2 := list[i].(map[string]any)[key2]
+		b1 := list[j].(map[string]any)[key1]
+		b2 := list[j].(map[string]any)[key2]
+		if !compareSortValues(a1, b1) && !compareSortValues(b1, a1) {
+			return compareSortValues(a2, b2)
 		}
-		return list
+		return compareSortValues(a1, b1)
+	})
+	if desc {
+		for i := len(list)/2 - 1; i >= 0; i-- {
+			opp := len(list) - 1 - i
+			list[i], list[opp] = list[opp], list[i]
+		}
 	}
-	return nil
+	return list
 }
 
 // func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
@@ -156,12 +154,11 @@ func (this *BaseExchange) SortBy2(array any, key1 any, key2 any, desc2 ...any) [
 // 	return outList
 // }
 
-func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
+func (this *BaseExchange) FilterBy(aa any, key string, value any) []any {
 	var targetA []any
 
 	// Safe* accessors store typed pointers, so both sides need normalising
 	aa = derefScalar(aa)
-	key = derefScalar(key)
 	value = derefScalar(value)
 	switch v := aa.(type) {
 	case []any:
@@ -170,20 +167,15 @@ func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
 		for _, item := range v {
 			targetA = append(targetA, item)
 		}
-	case *sync.Map:
-		v.Range(func(_, val any) bool {
-			targetA = append(targetA, val)
-			return true
-		})
 	default:
 		// unsupported type
 		return nil
 	}
 
-	var outList []any
+	outList := []any{}
 	for _, elem := range targetA {
 		if m, ok := elem.(map[string]any); ok {
-			if derefScalar(m[key.(string)]) == value {
+			if derefScalar(m[key]) == value {
 				outList = append(outList, m)
 			}
 		}
@@ -192,86 +184,21 @@ func (this *BaseExchange) FilterBy(aa any, key any, value any) []any {
 }
 
 func (this *BaseExchange) Extend(aa any, bb ...any) map[string]any {
-	return ExtendMap(aa, bb...)
-}
-
-// func ExtendMap(aa any, bb ...any) map[string]any {
-// 	a := aa.(map[string]any)
-// 	outDict := make(map[string]any)
-// 	for key, value := range a {
-// 		outDict[key] = value
-// 	}
-// 	if len(bb) > 0 {
-// 		b, ok := bb[0].(map[string]any)
-// 		if ok {
-// 			for key, value := range b {
-// 				outDict[key] = value
-// 			}
-// 		}
-// 	}
-// 	return outDict
-// }
-
-func ExtendMap(aa any, bb ...any) map[string]any {
 	outDict := make(map[string]any)
-
-	// Handle first map (aa)
-	switch a := aa.(type) {
-	case map[string]any:
-		for key, value := range a {
-			outDict[key] = value
-		}
-	case *sync.Map:
-		a.Range(func(key, value any) bool {
-			if strKey, ok := key.(string); ok {
-				outDict[strKey] = value
-			}
-			return true
-		})
-	}
-
-	// Handle optional second map (bb[0])
+	srcs := []any{aa}
 	if len(bb) > 0 {
-		switch b := bb[0].(type) {
+		srcs = append(srcs, bb[0])
+	}
+	for _, src := range srcs {
+		switch m := derefScalar(src).(type) {
 		case map[string]any:
-			for key, value := range b {
+			for key, value := range m {
+				outDict[key] = derefScalar(value)
+			}
+		case map[string]func(...any) error:
+			for key, value := range m {
 				outDict[key] = value
 			}
-		case *sync.Map:
-			b.Range(func(key, value any) bool {
-				if strKey, ok := key.(string); ok {
-					outDict[strKey] = value
-				}
-				return true
-			})
-		}
-	}
-
-	return outDict
-}
-
-// DeepExtend2 always returns the merged dict (a non-map obj panics on the assertion below, so no
-// other type can escape), hence the concrete map[string]any return instead of `any`.
-func (this *BaseExchange) DeepExtend2(objs ...any) map[string]any {
-	outDict := make(map[string]any)
-	for _, obj := range objs {
-		if obj == nil {
-			obj = make(map[string]any)
-		}
-		if reflect.TypeOf(obj).Kind() == reflect.Map {
-			for key, value := range obj.(map[string]any) {
-				if value != nil && reflect.TypeOf(value).Kind() == reflect.Map {
-					if _, exists := outDict[key]; exists {
-						outDict[key] = this.DeepExtend2(outDict[key], value)
-					} else {
-						outDict[key] = this.DeepExtend2(value)
-					}
-				} else {
-					outDict[key] = value
-				}
-			}
-		} else {
-			outDict = obj.(map[string]any)
 		}
 	}
 	return outDict
@@ -280,23 +207,8 @@ func (this *BaseExchange) DeepExtend2(objs ...any) map[string]any {
 func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 	var outObj any
 
-	// Helper function to convert *sync.Map to map[string]any
-	convertSyncMap := func(sm *sync.Map) map[string]any {
-		m := make(map[string]any)
-		if sm == nil {
-			return m
-		}
-		sm.Range(func(key, value any) bool {
-			if ks, ok := key.(string); ok {
-				m[ks] = value
-			}
-			return true
-		})
-		return m
-	}
-
 	for _, x := range objs {
-		if x == nil {
+		if derefScalar(x) == nil {
 			continue
 		}
 
@@ -305,8 +217,6 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 		switch v := x.(type) {
 		case map[string]any:
 			dictX = v
-		case *sync.Map:
-			dictX = convertSyncMap(v)
 		default:
 			outObj = x
 			continue
@@ -321,9 +231,10 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 
 		for k, v2 := range dictX {
 			v1 := outObj.(map[string]any)[k]
+			v2 = derefScalar(v2)
 			if v1 != nil && v2 != nil &&
-				(reflect.TypeOf(v1).Kind() == reflect.Map || reflect.TypeOf(v1) == reflect.TypeOf(&sync.Map{})) &&
-				(reflect.TypeOf(v2).Kind() == reflect.Map || reflect.TypeOf(v2) == reflect.TypeOf(&sync.Map{})) {
+				reflect.TypeOf(v1).Kind() == reflect.Map &&
+				reflect.TypeOf(v2).Kind() == reflect.Map {
 
 				// Recursively merge
 				outObj.(map[string]any)[k] = this.DeepExtend(v1, v2)
@@ -342,37 +253,23 @@ func (this *BaseExchange) DeepExtend(objs ...any) map[string]any {
 }
 
 func (this *BaseExchange) InArray(elem any, list any) bool {
-	// Safe* accessors hand over typed pointers; DeepEqual(*string, string) is never true
 	elem = derefScalar(elem)
-	list = derefScalar(list)
-	// Ensure the list is not nil and is of a slice type
-	if list == nil || reflect.TypeOf(list).Kind() != reflect.Slice {
+	items := listValueToTypedSlice(list)
+	if items == nil {
 		return false
 	}
-
-	// Use reflection to iterate over the slice
-	listValue := reflect.ValueOf(list)
-	for i := 0; i < listValue.Len(); i++ {
-		listElem := derefScalar(listValue.Index(i).Interface())
-
-		// Handle number comparison
-		switch e := elem.(type) {
-		case int, int8, int16, int32, int64, float32, float64:
-			switch l := listElem.(type) {
-			case int, int8, int16, int32, int64, float32, float64:
-				// Convert both to float64 for comparison
-				if ToFloat64(e) == ToFloat64(l) {
-					return true
-				}
-			}
-		default:
-			// For non-numeric values, use DeepEqual
-			if reflect.DeepEqual(listElem, elem) {
+	for _, raw := range items {
+		listElem := derefScalar(raw)
+		if eFloat, eOk := numericSortValue(elem); eOk {
+			if lFloat, lOk := numericSortValue(listElem); lOk && eFloat == lFloat {
 				return true
 			}
+			continue
+		}
+		if reflect.DeepEqual(listElem, elem) {
+			return true
 		}
 	}
-
 	return false
 }
 
@@ -393,25 +290,6 @@ func (this *BaseExchange) InArray(elem any, list any) bool {
 // 	return false
 // }
 
-func (this *BaseExchange) IsArray(a any) bool {
-	// return reflect.TypeOf(a).Kind() == reflect.Slice
-	switch a.(type) {
-	case []any:
-		return true
-	case []string:
-		return true
-	case []int:
-		return true
-	case []int64:
-		return true
-	case []float64:
-		return true
-	case []map[string]any:
-		return true
-	}
-	return false
-}
-
 func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 	outDict := make(map[string]any)
 	var targetX []any
@@ -423,11 +301,6 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 		for _, v := range aMap {
 			targetX = append(targetX, v)
 		}
-	} else if syncMap, ok := a.(*sync.Map); ok {
-		syncMap.Range(func(_, v any) bool {
-			targetX = append(targetX, v)
-			return true
-		})
 	} else {
 		return outDict // Unsupported type
 	}
@@ -437,21 +310,9 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 		switch v := elem.(type) {
 		case map[string]any:
 			// Handle map entries
-			if val, ok := v[ToString(key)]; ok {
-				outDict[ToString(val)] = v
+			if val, ok := v[fmt.Sprint(key)]; ok {
+				outDict[normalizeId(val)] = v
 			}
-		case *sync.Map:
-			// Handle *sync.Map entries
-			v.Range(func(k, val any) bool {
-				if _, ok := k.(string); ok {
-					if valMap, ok := val.(map[string]any); ok {
-						if keyStr, ok := valMap[ToString(key)].(string); ok {
-							outDict[keyStr] = valMap
-						}
-					}
-				}
-				return true
-			})
 		case []any:
 			// Handle slices of []any
 			if idx, ok := key.(int); ok && idx >= 0 && idx < len(v) {
@@ -475,59 +336,10 @@ func (this *BaseExchange) IndexBy(a any, key any) map[string]any {
 	return outDict
 }
 
-func (this *BaseExchange) IndexBySafe(a any, key any) *sync.Map {
-	outDict := &sync.Map{}
-	var targetX []any
-
-	switch val := a.(type) {
-	case []any:
-		targetX = val
-
-	case map[string]any:
-		for _, v := range val {
-			targetX = append(targetX, v)
-		}
-
-	case *sync.Map:
-		val.Range(func(_, v any) bool {
-			targetX = append(targetX, v)
-			return true
-		})
-
-	default:
-		return outDict // unsupported type
-	}
-
-	for _, elem := range targetX {
-		switch v := elem.(type) {
-		case map[string]any:
-			if val, ok := v[ToString(key)]; ok {
-				outDict.Store(ToString(val), v)
-			}
-		case []any:
-			if idx, ok := key.(int); ok && idx >= 0 && idx < len(v) {
-				if keyStr, ok := v[idx].(string); ok {
-					outDict.Store(keyStr, v)
-				}
-			}
-		case []string:
-			if idx, ok := key.(int); ok && idx >= 0 && idx < len(v) {
-				outDict.Store(v[idx], v)
-			}
-		case []int:
-			if idx, ok := key.(int); ok && idx >= 0 && idx < len(v) {
-				outDict.Store(fmt.Sprintf("%d", v[idx]), v)
-			}
-		}
-	}
-
-	return outDict
-}
-
-func (this *BaseExchange) GroupBy(trades any, key2 any) map[string]any {
-	key := derefScalar(key2).(string)
+func (this *BaseExchange) GroupBy(trades any, key string) map[string]any {
 	outDict := make(map[string]any)
-	list := trades.([]any)
+	// a typed-nil container reads like untyped nil (same panic / nil path)
+	list := derefScalar(trades).([]any)
 	for _, elem := range list {
 		elemDict := elem.(map[string]any)
 		if val, ok := elemDict[key]; ok {
@@ -547,10 +359,24 @@ func (this *BaseExchange) GroupBy(trades any, key2 any) map[string]any {
 	return outDict
 }
 
-func (this *BaseExchange) OmitZero(value any) any {
+// OmitZero mirrors TS omitZero (stringNumber: string | undefined): string | undefined. The result is
+// the string itself, or a nil pointer for an absent, empty or numerically zero string. A non-string
+// operand (outside the TS signature) keeps its value as its NumberToString text, and nil when zero.
+func (this *BaseExchange) OmitZero(value any) *string {
 	// Safe* accessors pass typed pointers; the type switch must see the value
 	value = derefScalar(value)
 	switch v := value.(type) {
+	case nil:
+		return nil
+	case string:
+		if v == "" {
+			return nil
+		}
+		// a parsable zero is omitted; an unparsable string is kept as it is
+		if parsed, err := strconv.ParseFloat(v, 64); (err == nil) && (parsed == 0) {
+			return nil
+		}
+		return &v
 	case float64:
 		if v == 0.0 {
 			return nil
@@ -559,28 +385,76 @@ func (this *BaseExchange) OmitZero(value any) any {
 		if v == 0 {
 			return nil
 		}
-	case string:
-		// Attempt to parse the string as a float64
-		parsed, err := strconv.ParseFloat(v, 64)
-		if err == nil {
-			// If parsed value is zero, return nil
-			if parsed == 0 {
-				return nil
-			}
-		}
-		// If parsing fails or value is non-zero, return the original string
 	}
-	return value
+	return this.NumberToString(value)
 }
 
 func (this *BaseExchange) Sum(args ...any) any {
 	var res any = 0.0
 	for _, arg := range args {
-		res = this.sumValues(res, arg)
+		a := res
+		b := derefScalar(arg)
+		if b == nil {
+			return nil
+		}
+		if ai, ok := a.(int); ok {
+			if bi, ok := b.(int); ok {
+				res = ai + bi
+				continue
+			}
+		}
+		if ai, ok := a.(int64); ok {
+			if bi, ok := b.(int64); ok {
+				res = ai + bi
+				continue
+			}
+		}
+		af, errA := ToSafeFloat(a)
+		if errA != nil {
+			return nil
+		}
+		bf := math.NaN()
+		if f, err := ToSafeFloat(b); err == nil {
+			bf = f
+		}
+		sum := af + bf
+		if sum == math.Trunc(sum) {
+			res = int64(sum)
+		} else {
+			res = sum
+		}
 	}
 	return res
 }
 
-func (this *BaseExchange) sumValues(a, b any) any {
-	return Add(a, b)
+// SumInt64 is Sum narrowed to an integer result pointer (nil on nil/non-integral).
+func (this *BaseExchange) SumInt64(args ...any) *int64 {
+	switch v := this.Sum(args...).(type) {
+	case int64:
+		return &v
+	case int:
+		iv := int64(v)
+		return &iv
+	case float64:
+		if v == math.Trunc(v) {
+			iv := int64(v)
+			return &iv
+		}
+	}
+	return nil
+}
+
+// SumFloat64 is Sum narrowed to a float64 result pointer (nil on nil/non-numeric).
+func (this *BaseExchange) SumFloat64(args ...any) *float64 {
+	switch v := this.Sum(args...).(type) {
+	case float64:
+		return &v
+	case int64:
+		fv := float64(v)
+		return &fv
+	case int:
+		fv := float64(v)
+		return &fv
+	}
+	return nil
 }

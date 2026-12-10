@@ -1,9 +1,10 @@
 import bittradeRest from '../bittrade.js';
-import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, Bool } from '../base/types.js';
+import type { Int, OrderBook, Trade, Ticker, OHLCV, Dict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class bittrade extends bittradeRest {
-    describe(): any;
-    requestId(): any;
+    describe(): Dict;
+    requestId(): int;
     /**
      * @method
      * @name bittrade#watchTicker
@@ -50,17 +51,16 @@ export default class bittrade extends bittradeRest {
      */
     watchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
     handleOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): void;
-    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<any>;
+    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<WsOrderBook | undefined>;
     handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
-    handleOrderBookMessage(client: Client, message: Dict, orderbook: any): any;
+    handleOrderBookMessage(client: Client, message: Dict, orderbook: WsOrderBook): WsOrderBook;
     handleOrderBook(client: Client, message: Dict): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
-    handleSubscriptionStatus(client: Client, message: Dict): any;
+    handleSubscriptionStatus(client: Client, message: Dict): void;
     handleSystemStatus(client: Client, message: Dict): Dict;
     handleSubject(client: Client, message: Dict): void;
     pong(client: Client, message: Dict): Promise<void>;
     handlePing(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
-    handleMessage(client: Client, message: any): void;
+    handleErrorMessage(client: Client, message: Dict): boolean;
+    handleMessage(client: Client, message: Dict): void;
 }

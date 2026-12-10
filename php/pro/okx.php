@@ -19,7 +19,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class okx extends \ccxt\async\okx {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -46,6 +46,8 @@ class okx extends \ccxt\async\okx {
                 'watchFundingRates' => true,
                 'unWatchTicker' => true,
                 'unWatchTickers' => true,
+                'unWatchMarkPrice' => true,
+                'unWatchMarkPrices' => true,
                 'unWatchOHLCV' => true,
                 'unWatchOHLCVForSymbols' => true,
                 'unWatchOrderBook' => true,
@@ -63,10 +65,10 @@ class okx extends \ccxt\async\okx {
             ),
             'urls' => array(
                 'api' => array(
-                    'ws' => 'wss://ws.okx.com:8443/ws/v5',
+                    'ws' => 'wss://ws.okx.com:443/ws/v5',
                 ),
                 'test' => array(
-                    'ws' => 'wss://wspap.okx.com:8443/ws/v5',
+                    'ws' => 'wss://wspap.okx.com:443/ws/v5',
                 ),
             ),
             'options' => array(
@@ -112,16 +114,16 @@ class okx extends \ccxt\async\okx {
         ));
     }
 
-    public function get_url(?string $channel, string $access = 'public'): string {
+    public function get_url(string $channel, string $access = 'public'): string {
         // for context: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url
-        if ($channel === null) {
-            throw new ArgumentsRequired($this->id . ' getUrl() requires a $channel argument');
+        $isSandbox = $this->safe_bool($this->options, 'sandboxMode', false);
+        $sandboxSuffix = '';
+        if ($isSandbox === true) {
+            $sandboxSuffix = '?brokerId=9999';
         }
-        $isSandbox = $this->options['sandboxMode'];
-        $sandboxSuffix = ($isSandbox === true) ? '?brokerId=9999' : '';
         $isBusiness = ($access === 'business');
         $isPublic = ($access === 'public');
-        $url = $this->urls['api']['ws'];
+        $url = $this->safe_string($this->urls['api'], 'ws', '');
         if ($isBusiness || (mb_strpos($channel, 'candle') > -1) || ($channel === 'orders-algo')) {
             return $url . '/business' . $sandboxSuffix;
         } elseif ($isPublic) {
@@ -138,30 +140,30 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
+        $symbolsNormalized = $this->market_symbols($symbols);
         if ($symbols === null) {
-            $symbols = $this->symbols;
+            $symbolsNormalized = $this->market_symbols($this->symbols);
         }
-        $symbols = $this->market_symbols($symbols);
         $url = $this->get_url($channel, $access);
         $messageHashes = array();
         $args = array();
-        if ($symbols === null) {
-            throw new ArgumentsRequired($this->id . ' subscribeMultiple() $symbols is required');
+        if ($symbolsNormalized === null) {
+            throw new ArgumentsRequired($this->id . ' subscribeMultiple() symbols is required');
         }
-        for ($i = 0; $i < count($symbols); $i++) {
-            if ($symbols === null) {
-                throw new ArgumentsRequired($this->id . ' subscribeMultiple() $symbols is required');
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' subscribeMultiple() symbols is required');
             }
-            $marketId = $this->market_id($symbols[$i]);
+            $marketId = $this->market_id($symbolsNormalized[$i]);
             $arg = array(
                 'channel' => $channel,
                 'instId' => $marketId,
             );
             $args[] = $this->extend($arg, $params);
-            if ($symbols === null) {
-                throw new ArgumentsRequired($this->id . ' subscribeMultiple() $symbols is required');
+            if ($symbolsNormalized === null) {
+                throw new ArgumentsRequired($this->id . ' subscribeMultiple() symbols is required');
             }
-            $messageHashes[] = $channel . '::' . $symbols[$i];
+            $messageHashes[] = $channel . '::' . $symbolsNormalized[$i];
         }
         $request = array(
             'op' => 'subscribe',
@@ -182,9 +184,10 @@ class okx extends \ccxt\async\okx {
         $firstArgument = array(
             'channel' => $channel,
         );
+        $messageHashResolved = $messageHash;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $messageHash .= ':' . $market['id'];
+            $messageHashResolved = $messageHash . ':' . $this->safe_string($market, 'id', '');
             $firstArgument['instId'] = $market['id'];
         }
         $request = array(
@@ -193,10 +196,14 @@ class okx extends \ccxt\async\okx {
                 $this->deep_extend($firstArgument, $params),
             ),
         );
-        return Async\await($this->watch($url, $messageHash, $request, $messageHash));
+        return Async\await($this->watch($url, $messageHashResolved, $request, $messageHashResolved));
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_trades(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-trades-channel
@@ -209,7 +216,7 @@ class okx extends \ccxt\async\okx {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
          */
-        return $this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params);
+        return Async\await($this->watch_trades_for_symbols(array( $symbol ), $since, $limit, $params));
     }
 
     public function watch_trades_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -237,13 +244,12 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchTrades', 'channel', 'trades');
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $channel = $this->handle_option_string_and_params($params, 'watchTrades', 'channel', 'trades')[0];
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $messageHashes[] = $channel . ':' . $symbol;
             $marketId = $this->market_id($symbol);
             $topic = array(
@@ -263,12 +269,13 @@ class okx extends \ccxt\async\okx {
         }
         $url = $this->get_url($channel, $access);
         $trades = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
+        $first = $this->safe_dict($trades, 0);
+        $tradeSymbol = $this->safe_string($first, 'symbol');
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $first = $this->safe_dict($trades, 0);
-            $tradeSymbol = $this->safe_string($first, 'symbol');
-            $limit = $trades->getLimit($tradeSymbol, $limit);
+            $limitResolved = $trades->getLimit($tradeSymbol, $limit);
         }
-        return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
     public function un_watch_trades_for_symbols(array $symbols, $params = array()): PromiseInterface {
@@ -286,13 +293,12 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchTrades', 'channel', 'trades');
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $channel = $this->handle_option_string_and_params($params, 'watchTrades', 'channel', 'trades')[0];
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $messageHashes[] = 'unsubscribe:' . $channel . ':' . $symbol;
             $marketId = $this->market_id($symbol);
             $topic = array(
@@ -315,13 +321,17 @@ class okx extends \ccxt\async\okx {
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_trades(...))($symbol, $params);
+    }
+
+    private function do_un_watch_trades(string $symbol, $params = array()) {
         /**
          * unWatches from the stream channel
          * @param {string} $symbol unified $symbol of the market to fetch trades for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=public-trades trade structures~
          */
-        return $this->un_watch_trades_for_symbols(array( $symbol ), $params);
+        return Async\await($this->un_watch_trades_for_symbols(array( $symbol ), $params));
     }
 
     public function handle_trades(Client $client, array $message) {
@@ -364,15 +374,17 @@ class okx extends \ccxt\async\okx {
         $data = $this->safe_list($message, 'data', array());
         $tradesLimit = $this->safe_integer($this->options, 'tradesLimit', 1000);
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i]);
-            $messageHash = $channel . ':' . $symbol;
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()));
             $stored = $this->safe_value($this->trades, $symbol);
             if ($stored === null) {
                 $stored = new ArrayCache($tradesLimit);
                 $this->trades[$symbol] = $stored;
             }
             $stored->append($trade);
-            $client->resolve($stored, $messageHash);
+            if ($channel !== null) {
+                $messageHash = $channel . ':' . $symbol;
+                $client->resolve($stored, $messageHash);
+            }
         }
     }
 
@@ -390,9 +402,12 @@ class okx extends \ccxt\async\okx {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=funding-rate-structure funding rate structure~
          */
-        $symbol = $this->symbol($symbol);
-        $fr = Async\await($this->watch_funding_rates(array( $symbol ), $params));
-        return $fr[$symbol];
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolValue = $this->symbol($symbol);
+        $fr = Async\await($this->watch_funding_rates(array( $symbolValue ), $params));
+        return $this->safe_value($fr, $symbolValue);
     }
 
     public function watch_funding_rates(?array $symbols = null, $params = array()): PromiseInterface {
@@ -415,12 +430,12 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $channel = 'funding-rate';
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $messageHashes[] = $channel . ':' . $symbol;
             $marketId = $this->market_id($symbol);
             $topic = array(
@@ -436,14 +451,14 @@ class okx extends \ccxt\async\okx {
         $url = $this->get_url($channel, 'public');
         $fundingRate = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
         if ($this->newUpdates) {
-            $symbol = $this->safe_string($fundingRate, 'symbol');
+            $fundingSymbol = $this->safe_string($fundingRate, 'symbol');
             $result = array();
-            if ($symbol !== null) {
-                $result[$symbol] = $fundingRate;
+            if ($fundingSymbol !== null) {
+                $result[$fundingSymbol] = $fundingRate;
             }
             return $result;
         }
-        return $this->filter_by_array($this->fundingRates, 'symbol', $symbols);
+        return $this->filter_by_array($this->fundingRates, 'symbol', $symbolsNormalized);
     }
 
     public function handle_funding_rate(Client $client, array $message) {
@@ -468,13 +483,13 @@ class okx extends \ccxt\async\okx {
         //
         $data = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($data); $i++) {
-            $rawfr = $data[$i];
+            $rawfr = $this->safe_dict($data, $i);
             $fundingRate = $this->parse_funding_rate($rawfr);
-            $symbol = $fundingRate['symbol'];
+            $symbol = $this->safe_string($fundingRate, 'symbol');
             if ($symbol !== null) {
                 $this->fundingRates[$symbol] = $fundingRate;
             }
-            $client->resolve($fundingRate, 'funding-rate' . ':' . $fundingRate['symbol']);
+            $client->resolve($fundingRate, 'funding-rate' . ':' . $this->safe_string($fundingRate, 'symbol', ''));
         }
     }
 
@@ -493,16 +508,21 @@ class okx extends \ccxt\async\okx {
          * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
          * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
          */
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchTicker', 'channel', 'tickers');
-        $params['channel'] = $channel;
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchTicker', 'channel', 'tickers');
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $ticker = Async\await($this->watch_tickers(array( $symbol ), $params));
-        return $this->safe_value($ticker, $symbol);
+        $symbolValue = $market['symbol'];
+        $ticker = Async\await($this->watch_tickers(array( $symbolValue ), $this->extend($paramsChannel, array( 'channel' => $channel ))));
+        return $this->safe_value($ticker, $symbolValue);
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ticker(...))($symbol, $params);
+    }
+
+    private function do_un_watch_ticker(string $symbol, $params = array()) {
         /**
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
@@ -513,7 +533,7 @@ class okx extends \ccxt\async\okx {
          * @param {string} [$params->channel] the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
-        return $this->un_watch_tickers(array( $symbol ), $params);
+        return Async\await($this->un_watch_tickers(array( $symbol ), $params));
     }
 
     public function watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -534,14 +554,13 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchTickers', 'channel', 'tickers');
-        $newTickers = Async\await($this->subscribe_multiple('public', $channel, $symbols, $params));
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchTickers', 'channel', 'tickers');
+        $newTickers = Async\await($this->subscribe_multiple('public', $channel, $symbolsNormalized, $paramsChannel));
         if ($this->newUpdates) {
             return $newTickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
     }
 
     public function watch_mark_price(string $symbol, $params = array()): PromiseInterface {
@@ -559,13 +578,14 @@ class okx extends \ccxt\async\okx {
          * @param {string} [$params->channel] the $channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
          * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
          */
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchMarkPrice', 'channel', 'mark-price');
-        $params['channel'] = $channel;
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchMarkPrice', 'channel', 'mark-price');
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $ticker = Async\await($this->watch_mark_prices(array( $symbol ), $params));
-        return $ticker[$symbol];
+        $symbolValue = $market['symbol'];
+        $ticker = Async\await($this->watch_mark_prices(array( $symbolValue ), $this->extend($paramsChannel, array( 'channel' => $channel ))));
+        return $this->safe_value($ticker, $symbolValue);
     }
 
     public function watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
@@ -586,14 +606,71 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchMarkPrices', 'channel', 'mark-price');
-        $newTickers = Async\await($this->subscribe_multiple('public', $channel, $symbols, $params));
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchMarkPrices', 'channel', 'mark-price');
+        $newTickers = Async\await($this->subscribe_multiple('public', $channel, $symbolsNormalized, $paramsChannel));
         if ($this->newUpdates) {
             return $newTickers;
         }
-        return $this->filter_by_array($this->tickers, 'symbol', $symbols);
+        return $this->filter_by_array($this->tickers, 'symbol', $symbolsNormalized);
+    }
+
+    public function un_watch_mark_price(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_mark_price(...))($symbol, $params);
+    }
+
+    private function do_un_watch_mark_price(string $symbol, $params = array()) {
+        /**
+         *
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+         *
+         * unWatches a mark price
+         * @param {string} $symbol unified $symbol of the market to stop watching the mark price for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->channel] the channel to unsubscribe from, mark-price by default
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         */
+        return Async\await($this->un_watch_mark_prices(array( $symbol ), $params));
+    }
+
+    public function un_watch_mark_prices(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_mark_prices(...))($symbols, $params);
+    }
+
+    private function do_un_watch_mark_prices(?array $symbols = null, $params = array()) {
+        /**
+         *
+         * @see https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-$channel
+         *
+         * unWatches mark prices
+         * @param {string[]} [$symbols] unified $symbols of the markets to stop watching the mark price for
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->channel] the $channel to unsubscribe from, mark-price by default
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $channel = $this->handle_option_string_and_params($params, 'watchMarkPrices', 'channel', 'mark-price')[0];
+        $topics = array();
+        $messageHashes = array();
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
+            $messageHashes[] = 'unsubscribe:mark-price:' . $symbol;
+            $marketId = $this->market_id($symbol);
+            $topic = array(
+                'channel' => $channel,
+                'instId' => $marketId,
+            );
+            $topics[] = $topic;
+        }
+        $request = array(
+            'op' => 'unsubscribe',
+            'args' => $topics,
+        );
+        $url = $this->get_url($channel, 'public');
+        return Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
     }
 
     public function un_watch_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -614,13 +691,12 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchTickers', 'channel', 'tickers');
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $channel = $this->handle_option_string_and_params($params, 'watchTickers', 'channel', 'tickers')[0];
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $messageHashes[] = 'unsubscribe:ticker:' . $symbol;
             $marketId = $this->market_id($symbol);
             $topic = array(
@@ -676,12 +752,14 @@ class okx extends \ccxt\async\okx {
         $data = $this->safe_list($message, 'data', array());
         $newTickers = array();
         for ($i = 0; $i < count($data); $i++) {
-            $ticker = $this->parse_ticker($data[$i]);
+            $ticker = $this->parse_ticker($this->safe_dict($data, $i, array()));
             $this->tickers[$symbol] = $ticker;
             $newTickers[$symbol] = $ticker;
         }
-        $messageHash = $channel . '::' . $symbol;
-        $client->resolve($newTickers, $messageHash);
+        if ($channel !== null) {
+            $messageHash = $channel . '::' . $symbol;
+            $client->resolve($newTickers, $messageHash);
+        }
     }
 
     public function watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
@@ -703,20 +781,19 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $channel = null;
-        list($channel, $params) = $this->handle_option_and_params($params, 'watchBidsAsks', 'channel', 'bbo-tbt');
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        list($channel, $paramsChannel) = $this->handle_option_string_and_params($params, 'watchBidsAsks', 'channel', 'bbo-tbt');
         $url = $this->get_url($channel, 'public');
         $messageHashes = array();
         $args = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $marketId = $this->market_id($symbols[$i]);
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $marketId = $this->market_id($symbolsNormalized[$i]);
             $arg = array(
                 'channel' => $channel,
                 'instId' => $marketId,
             );
-            $args[] = $this->extend($arg, $params);
-            $messageHashes[] = 'bidask::' . $symbols[$i];
+            $args[] = $this->extend($arg, $paramsChannel);
+            $messageHashes[] = 'bidask::' . $symbolsNormalized[$i];
         }
         $request = array(
             'op' => 'subscribe',
@@ -725,10 +802,13 @@ class okx extends \ccxt\async\okx {
         $newTickers = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
         if ($this->newUpdates) {
             $tickers = array();
-            $tickers[$newTickers['symbol']] = $newTickers;
+            $newTickersSymbol = $this->safe_string($newTickers, 'symbol');
+            if ($newTickersSymbol !== null) {
+                $tickers[$newTickersSymbol] = $newTickers;
+            }
             return $tickers;
         }
-        return $this->filter_by_array($this->bidsasks, 'symbol', $symbols);
+        return $this->filter_by_array($this->bidsasks, 'symbol', $symbolsNormalized);
     }
 
     public function handle_bid_ask(Client $client, array $message) {
@@ -778,7 +858,7 @@ class okx extends \ccxt\async\okx {
         $data = $this->safe_list($message, 'data', array());
         $ticker = $this->safe_dict($data, 0, array());
         $parsedTicker = $this->parse_ws_bid_ask($ticker, $market);
-        $symbol = $parsedTicker['symbol'];
+        $symbol = $this->safe_string($parsedTicker, 'symbol');
         if ($symbol !== null) {
             $this->bidsasks[$symbol] = $parsedTicker;
         }
@@ -788,8 +868,8 @@ class okx extends \ccxt\async\okx {
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
         $marketId = $this->safe_string($ticker, 'instId');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $this->safe_string($market, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'ts');
         $ask = $this->safe_string($ticker, 'askPx');
         $askVolume = $this->safe_string($ticker, 'askSz');
@@ -816,7 +896,7 @@ class okx extends \ccxt\async\okx {
             'bid' => $bid,
             'bidVolume' => $bidVolume,
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function watch_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -838,28 +918,28 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
         $messageHash = 'liquidations';
         $messageHashes = array();
-        if ($symbols !== null) {
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+        if ($symbolsNormalized !== null) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = $messageHash . '::' . $symbol;
             }
         } else {
             $messageHashes[] = $messageHash;
         }
-        $market = $this->get_market_from_symbols($symbols);
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('watchLiquidationsForSymbols', $market, $params);
+        $market = $this->get_market_from_symbols($symbolsNormalized);
+        list($marketType) = $this->handle_market_type_and_params('watchLiquidationsForSymbols', $market, $params);
         $channel = 'liquidation-orders';
-        if ($type === 'spot') {
+        $type = $marketType;
+        if ($marketType === 'spot') {
             $type = 'SWAP';
-        } elseif ($type === 'future') {
+        } elseif ($marketType === 'future') {
             $type = 'futures';
         }
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' watchLiquidationsForSymbols() $type is required');
+            throw new ArgumentsRequired($this->id . ' watchLiquidationsForSymbols() type is required');
         }
         $uppercaseType = strtoupper($type);
         $request = array(
@@ -876,7 +956,7 @@ class okx extends \ccxt\async\okx {
         if ($this->newUpdates) {
             return $newLiquidations;
         }
-        return $this->filter_by_symbols_since_limit($this->liquidations, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
     public function handle_liquidation(Client $client, array $message) {
@@ -909,9 +989,8 @@ class okx extends \ccxt\async\okx {
         //
         $rawLiquidations = $this->safe_list($message, 'data', array());
         for ($i = 0; $i < count($rawLiquidations); $i++) {
-            $rawLiquidation = $rawLiquidations[$i];
-            $liquidation = $this->parse_ws_liquidation($rawLiquidation);
-            $symbol = $this->safe_string($liquidation, 'symbol');
+            $liquidation = $this->parse_ws_liquidation($this->safe_dict($rawLiquidations, $i, array()));
+            $symbol = $this->safe_string($liquidation, 'symbol', '');
             if ($this->liquidations === null) {
                 $limit = $this->safe_integer($this->options, 'liquidationsLimit', 1000);
                 $this->liquidations = new ArrayCache($limit);
@@ -943,15 +1022,18 @@ class okx extends \ccxt\async\okx {
             Async\await($this->load_markets());
         }
         $isTrigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
-        $accessType = ($isTrigger === true) ? 'business' : 'private';
+        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $accessType = 'private';
+        if ($isTrigger) {
+            $accessType = 'business';
+        }
         Async\await($this->authenticate(array( 'access' => $accessType )));
-        $symbols = $this->market_symbols($symbols, null, true, true);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
         $messageHash = 'myLiquidations';
         $messageHashes = array();
-        if ($symbols !== null) {
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+        if ($symbolsNormalized !== null) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = $messageHash . '::' . $symbol;
             }
         } else {
@@ -967,11 +1049,11 @@ class okx extends \ccxt\async\okx {
             ),
         );
         $url = $this->get_url($channel, 'private');
-        $newLiquidations = Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $params), $messageHashes));
+        $newLiquidations = Async\await($this->watch_multiple($url, $messageHashes, $this->deep_extend($request, $paramsOmitted), $messageHashes));
         if ($this->newUpdates) {
             return $newLiquidations;
         }
-        return $this->filter_by_symbols_since_limit($this->liquidations, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->liquidations, $symbolsNormalized, $since, $limit, true);
     }
 
     public function handle_my_liquidation(Client $client, array $message) {
@@ -1017,7 +1099,7 @@ class okx extends \ccxt\async\okx {
                 return;
             }
             $liquidation = $this->parse_ws_my_liquidation($rawLiquidation);
-            $symbol = $this->safe_string($liquidation, 'symbol');
+            $symbol = $this->safe_string($liquidation, 'symbol', '');
             if ($this->liquidations === null) {
                 $limit = $this->safe_integer($this->options, 'liquidationsLimit', 1000);
                 $this->liquidations = new ArrayCache($limit);
@@ -1061,13 +1143,13 @@ class okx extends \ccxt\async\okx {
         $posData = $this->safe_list($liquidation, 'posData', array());
         $firstPosData = $this->safe_dict($posData, 0, array());
         $marketId = $this->safe_string($firstPosData, 'instId');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer($firstPosData, 'uTIme');
         return $this->safe_liquidation(array(
             'info' => $liquidation,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($marketId, $marketResolved),
             'contracts' => $this->safe_number($firstPosData, 'pos'),
-            'contractSize' => $this->safe_number($market, 'contractSize'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'price' => $this->safe_number($liquidation, 'avgPx'),
             'baseValue' => null,
             'quoteValue' => null,
@@ -1100,13 +1182,13 @@ class okx extends \ccxt\async\okx {
         $details = $this->safe_list($liquidation, 'details', array());
         $liquidationDetails = $this->safe_dict($details, 0, array());
         $marketId = $this->safe_string($liquidation, 'instId');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer($liquidationDetails, 'ts');
         return $this->safe_liquidation(array(
             'info' => $liquidation,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($marketId, $marketResolved),
             'contracts' => $this->safe_number($liquidationDetails, 'sz'),
-            'contractSize' => $this->safe_number($market, 'contractSize'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'price' => $this->safe_number($liquidationDetails, 'bkPx'),
             'side' => $this->safe_string($liquidationDetails, 'side'),
             'baseValue' => null,
@@ -1136,17 +1218,22 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbol = $this->symbol($symbol);
+        $symbolValue = $this->symbol($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'candle' . $interval;
-        $ohlcv = Async\await($this->subscribe('public', $name, $name, $symbol, $params));
+        $ohlcv = Async\await($this->subscribe('public', $name, $name, $symbolValue, $params));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $ohlcv->getLimit($symbol, $limit);
+            $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
         }
-        return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_ohlcv(...))($symbol, $timeframe, $params);
+    }
+
+    private function do_un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()) {
         /**
          * watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
          *
@@ -1157,7 +1244,7 @@ class okx extends \ccxt\async\okx {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
-        return $this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params);
+        return Async\await($this->un_watch_ohlcv_for_symbols(array( array( $symbol, $timeframe ) ), $params));
     }
 
     public function watch_ohlcv_for_symbols(array $symbolsAndTimeframes, ?int $since = null, ?int $limit = null, $params = array()) {
@@ -1186,9 +1273,8 @@ class okx extends \ccxt\async\okx {
         $topics = array();
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
-            $symbolAndTimeframe = $symbolsAndTimeframes[$i];
-            $sym = $symbolAndTimeframe[0];
-            $tf = $symbolAndTimeframe[1];
+            $sym = $this->safe_string($symbolsAndTimeframes[$i], 0, '');
+            $tf = $this->safe_string($symbolsAndTimeframes[$i], 1, '');
             $marketId = $this->market_id($sym);
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
             $channel = 'candle' . $interval;
@@ -1205,10 +1291,11 @@ class okx extends \ccxt\async\okx {
         );
         $url = $this->get_url('candle', 'public');
         list($symbol, $timeframe, $candles) = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $candles->getLimit($symbol, $limit);
+            $limitResolved = $candles->getLimit($symbol, $limit);
         }
-        $filtered = $this->filter_by_since_limit($candles, $since, $limit, 0, true);
+        $filtered = $this->filter_by_since_limit($candles, $since, $limitResolved, 0, true);
         return $this->create_ohlcv_object($symbol, $timeframe, $filtered);
     }
 
@@ -1236,9 +1323,8 @@ class okx extends \ccxt\async\okx {
         $topics = array();
         $messageHashes = array();
         for ($i = 0; $i < count($symbolsAndTimeframes); $i++) {
-            $symbolAndTimeframe = $symbolsAndTimeframes[$i];
-            $sym = $symbolAndTimeframe[0];
-            $tf = $symbolAndTimeframe[1];
+            $sym = $this->safe_string($symbolsAndTimeframes[$i], 0, '');
+            $tf = $this->safe_string($symbolsAndTimeframes[$i], 1, '');
             $marketId = $this->market_id($sym);
             $interval = $this->safe_string($this->timeframes, $tf, $tf);
             $channel = 'candle' . $interval;
@@ -1298,8 +1384,7 @@ class okx extends \ccxt\async\okx {
                 }
             }
             $stored->append($parsed);
-            $messageHash = $channel . ':' . $market['id'];
-            $client->resolve($stored, $messageHash);
+            $client->resolve($stored, $channel . ':' . $this->safe_string($market, 'id', ''));
             // for multiOHLCV we need special object, as opposed to other "multi"
             // methods, because OHLCV response item does not contain symbol
             // or timeframe, thus otherwise it would be unrecognizable
@@ -1309,6 +1394,10 @@ class okx extends \ccxt\async\okx {
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_order_book(...))($symbol, $limit, $params);
+    }
+
+    private function do_watch_order_book(string $symbol, ?int $limit = null, $params = array()) {
         /**
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
@@ -1324,7 +1413,7 @@ class okx extends \ccxt\async\okx {
         // channel tiers: bbo-tbt (L1 tick-by-tick), books, books5 (100ms) and books-rpi (400 levels, 100ms) are public;
         // books-l2-tbt needs VIP5 and books50-l2-tbt needs VIP4, both with identity verification
         //
-        return $this->watch_order_book_for_symbols(array( $symbol ), $limit, $params);
+        return Async\await($this->watch_order_book_for_symbols(array( $symbol ), $limit, $params));
     }
 
     public function watch_order_book_for_symbols(array $symbols, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1346,9 +1435,9 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
-        $depth = null;
-        list($depth, $params) = $this->handle_option_and_params($params, 'watchOrderBook', 'depth', 'books');
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $depthOption = $this->handle_option_string_and_params($params, 'watchOrderBook', 'depth', 'books')[0];
+        $depth = $depthOption;
         if ($limit !== null) {
             if ($limit === 1) {
                 $depth = 'bbo-tbt';
@@ -1362,19 +1451,18 @@ class okx extends \ccxt\async\okx {
         }
         if (($depth === 'books-l2-tbt') || ($depth === 'books50-l2-tbt')) {
             if (!$this->check_required_credentials(false)) {
-                throw new AuthenticationError($this->id . ' watchOrderBook/watchOrderBookForSymbols requires authentication for this $depth-> Add credentials or change the $depth option to books or books5');
+                throw new AuthenticationError($this->id . ' watchOrderBook/watchOrderBookForSymbols requires authentication for this depth. Add credentials or change the depth option to books or books5');
             }
             Async\await($this->authenticate(array( 'access' => 'public' )));
         }
         $topics = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $messageHashes[] = $depth . ':' . $symbol;
-            $marketId = $this->market_id($symbol);
             $topic = array(
                 'channel' => $depth,
-                'instId' => $marketId,
+                'instId' => $this->market_id($symbol),
             );
             $topics[] = $topic;
         }
@@ -1383,6 +1471,25 @@ class okx extends \ccxt\async\okx {
             'args' => $topics,
         );
         $url = $this->get_url($depth, 'public');
+        $client = $this->client($url);
+        $resyncTopics = array();
+        $resyncHashes = array();
+        $resyncNeeded = false;
+        for ($i = 0; $i < count($messageHashes); $i++) {
+            if ($this->safe_string($client->subscriptions, $messageHashes[$i]) === 'resync') {
+                // okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
+                $resyncTopics[] = $topics[$i];
+                $resyncHashes[] = 'unsubscribe:orderbook:' . $this->safe_string($symbolsNormalized, $i, '');
+                $resyncNeeded = true;
+            }
+        }
+        if ($resyncNeeded) {
+            $unsubscribeRequest = array(
+                'op' => 'unsubscribe',
+                'args' => $resyncTopics,
+            );
+            Async\await($this->watch_multiple($url, $resyncHashes, $unsubscribeRequest, $resyncHashes));
+        }
         $orderbook = Async\await($this->watch_multiple($url, $messageHashes, $request, $messageHashes));
         return $orderbook->limit();
     }
@@ -1406,10 +1513,10 @@ class okx extends \ccxt\async\okx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $depth = null;
-        list($depth, $params) = $this->handle_option_and_params($params, 'watchOrderBook', 'depth', 'books');
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
         $limit = $this->safe_integer($params, 'limit');
+        $depthOption = $this->handle_option_string_and_params($params, 'watchOrderBook', 'depth', 'books')[0];
+        $depth = $depthOption;
         if ($limit !== null) {
             if ($limit === 1) {
                 $depth = 'bbo-tbt';
@@ -1424,8 +1531,8 @@ class okx extends \ccxt\async\okx {
         $topics = array();
         $subMessageHashes = array();
         $messageHashes = array();
-        for ($i = 0; $i < count($symbols); $i++) {
-            $symbol = $symbols[$i];
+        for ($i = 0; $i < count($symbolsNormalized); $i++) {
+            $symbol = $symbolsNormalized[$i];
             $subMessageHashes[] = $depth . ':' . $symbol;
             $messageHashes[] = 'unsubscribe:orderbook:' . $symbol;
             $marketId = $this->market_id($symbol);
@@ -1444,6 +1551,10 @@ class okx extends \ccxt\async\okx {
     }
 
     public function un_watch_order_book(string $symbol, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_order_book(...))($symbol, $params);
+    }
+
+    private function do_un_watch_order_book(string $symbol, $params = array()) {
         /**
          *
          * @see https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
@@ -1455,7 +1566,7 @@ class okx extends \ccxt\async\okx {
          * @param {string} [$params->depth] okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
          * @return {array} A dictionary of ~@link https://docs.ccxt.com/?id=order-book-structure order book structures~
          */
-        return $this->un_watch_order_book_for_symbols(array( $symbol ), $params);
+        return Async\await($this->un_watch_order_book_for_symbols(array( $symbol ), $params));
     }
 
     public function handle_delta(mixed $bookside, mixed $delta) {
@@ -1472,7 +1583,7 @@ class okx extends \ccxt\async\okx {
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -1500,20 +1611,15 @@ class okx extends \ccxt\async\okx {
         //
         $asks = $this->safe_list($message, 'asks', array());
         $bids = $this->safe_list($message, 'bids', array());
-        $storedAsks = $orderbook['asks'];
-        $storedBids = $orderbook['bids'];
-        $this->handle_deltas($storedAsks, $asks);
-        $this->handle_deltas($storedBids, $bids);
+        $this->handle_deltas($orderbook['asks'], $asks);
+        $this->handle_deltas($orderbook['bids'], $bids);
         $marketId = $this->safe_string($message, 'instId');
         $symbol = $this->safe_symbol($marketId, $market);
         $seqId = $this->safe_integer($message, 'seqId');
         $prevSeqId = $this->safe_integer($message, 'prevSeqId');
-        $nonce = $orderbook['nonce'];
-        $error = null;
+        $nonce = $this->safe_integer($orderbook, 'nonce');
         if ($prevSeqId !== null && $prevSeqId !== -1 && $nonce !== $prevSeqId) {
             $error = new InvalidNonce($this->id . ' watchOrderBook received invalid nonce');
-        }
-        if ($error !== null) {
             unset($client->subscriptions[$messageHash]);
             if ($symbol !== null) {
                 unset($this->orderbooks[$symbol]);
@@ -1620,7 +1726,7 @@ class okx extends \ccxt\async\okx {
         $data = $this->safe_list($message, 'data', array());
         $marketId = $this->safe_string($arg, 'instId');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $depths = array(
             'bbo-tbt' => 1,
             'books' => 400,
@@ -1634,27 +1740,37 @@ class okx extends \ccxt\async\okx {
         if ($action === 'snapshot') {
             for ($i = 0; $i < count($data); $i++) {
                 $update = $data[$i];
-                $orderbook = $this->order_book(array(), $limit);
-                $this->orderbooks[$symbol] = $orderbook;
-                $orderbook['symbol'] = $symbol;
-                $this->handle_order_book_message($client, $update, $orderbook, $messageHash, $market);
+                // reset the existing orderbook instead of replacing it: a consumer
+                // holds a reference to the old object and would never see updates
+                // after a re-subscription snapshot
+                if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                    $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+                }
+                $snapshotBook = $this->orderbooks[$symbol];
+                $timestamp = $this->safe_integer($update, 'ts');
+                // rows are [ price, amount, liquidatedOrders, numOrders ] - store
+                // price and amount only, matching handleDelta, so countOrIdKey
+                // points past the row on purpose
+                $snapshot = $this->parse_order_book($update, $symbol, $timestamp, 'bids', 'asks', 0, 1, 4);
+                $snapshot['nonce'] = $this->safe_integer($update, 'seqId');
+                $snapshotBook->reset($snapshot);
                 if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
                     break;
                 }
-                $client->resolve($orderbook, $messageHash);
+                $client->resolve($snapshotBook, $messageHash);
             }
         } elseif ($action === 'update') {
             if (is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks)) {
-                $orderbook = $this->orderbooks[$symbol];
+                $updatedBook = $this->orderbooks[$symbol];
                 for ($i = 0; $i < count($data); $i++) {
-                    $update = $data[$i];
-                    $this->handle_order_book_message($client, $update, $orderbook, $messageHash, $market);
+                    $update = $this->safe_dict($data, $i, array());
+                    $this->handle_order_book_message($client, $update, $updatedBook, $messageHash, $market);
                     if (!(is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions))) {
-                        // a nonce gap rejected the future and always cleared the subscription entry, while the book
-                        // removal alone is skipped for a frame lacking an instrument id - stop replaying leftover rows
+                        // a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
+                        $client->subscriptions[$messageHash] = 'resync';
                         break;
                     }
-                    $client->resolve($orderbook, $messageHash);
+                    $client->resolve($updatedBook, $messageHash);
                 }
             }
         } elseif (($channel === 'books5') || ($channel === 'bbo-tbt')) {
@@ -1665,13 +1781,13 @@ class okx extends \ccxt\async\okx {
                 if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
                     $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
                 }
-                $orderbook = $this->orderbooks[$symbol];
+                $bboBook = $this->orderbooks[$symbol];
                 for ($i = 0; $i < count($data); $i++) {
                     $update = $data[$i];
                     $timestamp = $this->safe_integer($update, 'ts');
                     $snapshot = $this->parse_order_book($update, $symbol, $timestamp, 'bids', 'asks', 0, 1);
-                    $orderbook->reset($snapshot);
-                    $client->resolve($orderbook, $messageHash);
+                    $bboBook->reset($snapshot);
+                    $client->resolve($bboBook, $messageHash);
                 }
             }
         }
@@ -1688,7 +1804,7 @@ class okx extends \ccxt\async\okx {
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
         $access = $this->safe_string($params, 'access', 'private');
-        $params = $this->omit($params, array( 'access' ));
+        $paramsOmitted = $this->omit($params, array( 'access' ));
         $url = $this->get_url('users', $access);
         $messageHash = 'authenticated';
         $client = $this->client($url);
@@ -1713,8 +1829,8 @@ class okx extends \ccxt\async\okx {
                 ),
             );
             // Only add params['access'] to prevent sending custom parameters, such as extraParams.
-            if (is_array($params) && array_key_exists('access' ?? '', $params)) {
-                $request['access'] = $params['access'];
+            if (is_array($paramsOmitted) && array_key_exists('access' ?? '', $paramsOmitted)) {
+                $request['access'] = $paramsOmitted['access'];
             }
             $this->watch($url, $messageHash, $request, $messageHash);
         }
@@ -1837,9 +1953,27 @@ class okx extends \ccxt\async\okx {
         //
         $arg = $this->safe_dict($message, 'arg', array());
         $channel = $this->safe_string($arg, 'channel');
+        // merge the parsed update into the existing balance object instead of
+        // replacing it: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773); the free/used/total aggregates are rebuilt from the
+        // merged currencies by safeBalance
         $balance = $this->parseTradingBalance($message);
-        $newBalance = $this->deep_extend($this->balance, $balance);
-        $this->balance = $this->safe_balance($newBalance);
+        if ($this->balance === null) {
+            $this->balance = array();
+        }
+        $reserved = array( 'free', 'used', 'total' );
+        $keys = is_array($balance) ? array_keys($balance) : array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            if ($this->in_array($key, $reserved)) {
+                continue;
+            }
+            $this->balance[$key] = $this->safe_value($balance, $key);
+        }
+        $this->balance = $this->safe_balance($this->balance);
         $client->resolve($this->balance, $channel);
     }
 
@@ -1888,33 +2022,39 @@ class okx extends \ccxt\async\okx {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         // By default, receive order updates from any instrument type
-        $type = null;
-        list($type, $params) = $this->handle_option_and_params($params, 'watchMyTrades', 'type', 'ANY');
-        $isTrigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $params = $this->omit($params, array( 'trigger', 'stop' ));
+        list($typeOption, $paramsType) = $this->handle_option_string_and_params($params, 'watchMyTrades', 'type', 'ANY');
+        $isTrigger = $this->safe_bool_2($paramsType, 'trigger', 'stop', false);
+        $paramsOmitted = $this->omit($paramsType, array( 'trigger', 'stop' ));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $access = ($isTrigger === true) ? 'business' : 'private';
+        $access = 'private';
+        if ($isTrigger) {
+            $access = 'business';
+        }
         Async\await($this->authenticate(array( 'access' => $access )));
-        $channel = ($isTrigger === true) ? 'orders-algo' : 'orders';
+        $channel = 'orders';
+        if ($isTrigger) {
+            $channel = 'orders-algo';
+        }
         $messageHash = $channel . '::myTrades';
         $market = null;
+        $symbolResolved = null;
+        $type = $typeOption;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $type = $market['type'];
-            $messageHash = $messageHash . '::' . $symbol;
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $type = $this->safe_string($market, 'type');
+            $messageHash = $messageHash . '::' . $this->safe_string($market, 'symbol', '');
         }
         if ($type === 'future') {
             $type = 'futures';
         }
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' watchMyTrades() $type is required');
+            throw new ArgumentsRequired($this->id . ' watchMyTrades() type is required');
         }
         $uppercaseType = strtoupper($type);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('watchMyTrades', $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('watchMyTrades', $paramsOmitted);
         if ($uppercaseType === 'SPOT') {
             if ($marginMode !== null) {
                 $uppercaseType = 'MARGIN';
@@ -1923,11 +2063,12 @@ class okx extends \ccxt\async\okx {
         $request = array(
             'instType' => $uppercaseType,
         );
-        $orders = Async\await($this->subscribe('private', $messageHash, $channel, null, $this->extend($request, $params)));
+        $orders = Async\await($this->subscribe('private', $messageHash, $channel, null, $this->extend($request, $paramsMarginMode)));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1950,13 +2091,13 @@ class okx extends \ccxt\async\okx {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate($params));
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array(
             'instType' => 'ANY',
         );
         $channel = 'positions';
-        $newPositions = null;
-        if ($symbols === null) {
+        $newPositions = array();
+        if ($symbolsNormalized === null) {
             $arg = array(
                 'channel' => 'positions',
                 'instType' => 'ANY',
@@ -1969,12 +2110,12 @@ class okx extends \ccxt\async\okx {
             $url = $this->get_url($channel, 'private');
             $newPositions = Async\await($this->watch($url, $channel, $nonSymbolRequest, $channel));
         } else {
-            $newPositions = Async\await($this->subscribe_multiple('private', $channel, $symbols, $this->extend($request, $params)));
+            $newPositions = Async\await($this->subscribe_multiple('private', $channel, $symbolsNormalized, $this->extend($request, $params)));
         }
         if ($this->newUpdates) {
-            return ($newPositions === null) ? array() : $newPositions;
+            return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->positions, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
     public function handle_positions(Client $client, array $message) {
@@ -2047,7 +2188,7 @@ class okx extends \ccxt\async\okx {
         $arg = $this->safe_dict($message, 'arg', array());
         $marketId = $this->safe_string($arg, 'instId');
         $market = $this->safe_market($marketId, null, '-');
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         $channel = $this->safe_string($arg, 'channel', '');
         $data = $this->safe_list($message, 'data', array());
         if ($this->positions === null) {
@@ -2058,10 +2199,10 @@ class okx extends \ccxt\async\okx {
         for ($i = 0; $i < count($data); $i++) {
             $rawPosition = $data[$i];
             $position = $this->parse_position($rawPosition);
-            if ($position['contracts'] === 0 && $rawPosition['posSide'] === 'net') {
+            $contracts = $this->safe_number($position, 'contracts');
+            if ($contracts === 0 && $this->safe_string($rawPosition, 'posSide') === 'net') {
                 $position['side'] = 'long';
-                $shortPosition = $this->clone($position);
-                $shortPosition['side'] = 'short';
+                $shortPosition = $this->extend($this->clone($position), array( 'side' => 'short' ));
                 $cache->append($shortPosition);
                 $newPositions[] = $shortPosition;
             }
@@ -2094,31 +2235,33 @@ class okx extends \ccxt\async\okx {
          * @param {string} [$params->marginMode] 'cross' or 'isolated', for automatically setting the $type to spot margin
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        $type = null;
         // By default, receive order updates from any instrument type
-        list($type, $params) = $this->handle_option_and_params($params, 'watchOrders', 'type', 'ANY');
-        $isTrigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
+        list($typeOption, $paramsType) = $this->handle_option_string_and_params($params, 'watchOrders', 'type', 'ANY');
+        $isTrigger = $this->safe_bool_2($paramsType, 'stop', 'trigger', false);
+        $paramsOmitted = $this->omit($paramsType, array( 'stop', 'trigger' ));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $accessType = ($isTrigger === true) ? 'business' : 'private';
+        $accessType = 'private';
+        if ($isTrigger) {
+            $accessType = 'business';
+        }
         Async\await($this->authenticate(array( 'access' => $accessType )));
         $market = null;
+        $type = $typeOption;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $type = $market['type'];
+            $type = $this->safe_string($market, 'type');
         }
+        $symbolResolved = $this->safe_string($market, 'symbol');
         if ($type === 'future') {
             $type = 'futures';
         }
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' watchOrders() $type is required');
+            throw new ArgumentsRequired($this->id . ' watchOrders() type is required');
         }
         $uppercaseType = strtoupper($type);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('watchOrders', $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('watchOrders', $paramsOmitted);
         if ($uppercaseType === 'SPOT') {
             if ($marginMode !== null) {
                 $uppercaseType = 'MARGIN';
@@ -2127,12 +2270,16 @@ class okx extends \ccxt\async\okx {
         $request = array(
             'instType' => $uppercaseType,
         );
-        $channel = ($isTrigger === true) ? 'orders-algo' : 'orders';
-        $orders = Async\await($this->subscribe('private', $channel, $channel, $symbol, $this->extend($request, $params)));
-        if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+        $channel = 'orders';
+        if ($isTrigger) {
+            $channel = 'orders-algo';
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        $orders = Async\await($this->subscribe('private', $channel, $channel, $symbolResolved, $this->extend($request, $paramsMarginMode)));
+        $limitResolved = $limit;
+        if ($this->newUpdates) {
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
+        }
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function handle_orders(Client $client, array $message) {
@@ -2207,14 +2354,17 @@ class okx extends \ccxt\async\okx {
             for ($i = 0; $i < count($parsed); $i++) {
                 $order = $parsed[$i];
                 $stored->append($order);
-                $symbol = $order['symbol'];
+                $symbol = $this->safe_string($order, 'symbol', '');
                 $market = $this->market($symbol);
-                $marketIds[] = $market['id'];
+                $marketId = $this->safe_string($market, 'id', '');
+                $marketIds[] = $marketId;
             }
             $client->resolve($stored, $channel);
             for ($i = 0; $i < count($marketIds); $i++) {
-                $messageHash = $channel . ':' . $marketIds[$i];
-                $client->resolve($stored, $messageHash);
+                if ($channel !== null) {
+                    $messageHash = $channel . ':' . $marketIds[$i];
+                    $client->resolve($stored, $messageHash);
+                }
             }
         }
     }
@@ -2301,25 +2451,27 @@ class okx extends \ccxt\async\okx {
             $rawTrade = $filteredOrders[$i];
             $trade = $this->order_to_trade($rawTrade);
             $myTrades->append($trade);
-            $symbol = $trade['symbol'];
+            $symbol = $this->safe_string($trade, 'symbol');
             if ($symbol !== null) {
                 $symbols[$symbol] = true;
             }
         }
-        $messageHash = $channel . '::myTrades';
-        $client->resolve($this->myTrades, $messageHash);
-        $tradeSymbols = is_array($symbols) ? array_keys($symbols) : array();
-        for ($i = 0; $i < count($tradeSymbols); $i++) {
-            $symbolMessageHash = $messageHash . '::' . $tradeSymbols[$i];
-            $client->resolve($this->myTrades, $symbolMessageHash);
+        if ($channel !== null) {
+            $messageHash = $channel . '::myTrades';
+            $client->resolve($this->myTrades, $messageHash);
+            $tradeSymbols = is_array($symbols) ? array_keys($symbols) : array();
+            for ($i = 0; $i < count($tradeSymbols); $i++) {
+                $symbolMessageHash = $messageHash . '::' . $tradeSymbols[$i];
+                $client->resolve($this->myTrades, $symbolMessageHash);
+            }
         }
     }
 
-    public function request_id() {
+    public function request_id(): int {
+        // millisecond timestamp plus 3 random digits stays a safe integer
         $ts = (string) $this->milliseconds();
-        $randomNumber = $this->rand_number(4);
-        $randomPart = (string) $randomNumber;
-        return $ts . $randomPart;
+        $randomPart = (string) $this->rand_number(3);
+        return $this->parse_to_int($ts . $randomPart);
     }
 
     public function create_order_ws(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -2346,10 +2498,9 @@ class okx extends \ccxt\async\okx {
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = $this->request_id();
-        $op = null;
-        list($op, $params) = $this->handle_option_and_params($params, 'createOrderWs', 'op', 'batch-orders');
-        $args = $this->create_order_request($symbol, $type, $side, $amount, $price, $params);
+        $messageHash = (string) $this->request_id();
+        list($op, $paramsOp) = $this->handle_option_string_and_params($params, 'createOrderWs', 'op', 'batch-orders');
+        $args = $this->create_order_request($symbol, $type, $side, $amount, $price, $paramsOp);
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         if ($instIdCode !== null) {
@@ -2398,7 +2549,7 @@ class okx extends \ccxt\async\okx {
         if ($this->is_empty($args)) {
             $method = $this->safe_string($message, 'op');
             $stringMsg = $this->json($message);
-            $this->handle_errors(1, '', $client->url, $method, array(), $stringMsg, $message, array(), array());
+            $this->handle_errors(1, '', $client->url, $method, array(), $stringMsg, $message, array(), null);
         }
         $orders = $this->parse_orders($args, null, null, null);
         $first = $this->safe_dict($orders, 0, array());
@@ -2430,10 +2581,9 @@ class okx extends \ccxt\async\okx {
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = $this->request_id();
-        $op = null;
-        list($op, $params) = $this->handle_option_and_params($params, 'editOrderWs', 'op', 'amend-order');
-        $args = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $params);
+        $messageHash = (string) $this->request_id();
+        list($op, $paramsOp) = $this->handle_option_string_and_params($params, 'editOrderWs', 'op', 'amend-order');
+        $args = $this->edit_order_request($id, $symbol, $type, $side, $amount, $price, $paramsOp);
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         if ($instIdCode !== null) {
@@ -2445,7 +2595,7 @@ class okx extends \ccxt\async\okx {
             'op' => $op,
             'args' => array( $args ),
         );
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
+        return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOp), $messageHash));
     }
 
     public function cancel_order_ws(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -2465,16 +2615,16 @@ class okx extends \ccxt\async\okx {
          * @return {array} an list of ~@link https://docs.ccxt.com/?$id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new BadRequest($this->id . ' cancelOrderWs() requires a $symbol argument');
+            throw new BadRequest($this->id . ' cancelOrderWs() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = $this->request_id();
+        $messageHash = (string) $this->request_id();
         $clientOrderId = $this->safe_string_2($params, 'clOrdId', 'clientOrderId');
-        $params = $this->omit($params, array( 'clientOrderId', 'clOrdId' ));
+        $paramsOmitted = $this->omit($params, array( 'clientOrderId', 'clOrdId' ));
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
         $arg = array(
@@ -2488,7 +2638,7 @@ class okx extends \ccxt\async\okx {
         $request = array(
             'id' => $messageHash,
             'op' => 'cancel-order',
-            'args' => array( $this->extend($arg, $params) ),
+            'args' => array( $this->extend($arg, $paramsOmitted) ),
         );
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
     }
@@ -2510,17 +2660,17 @@ class okx extends \ccxt\async\okx {
          */
         $idsLength = count($ids);
         if ($idsLength > 20) {
-            throw new BadRequest($this->id . ' cancelOrdersWs() accepts up to 20 $ids at a time');
+            throw new BadRequest($this->id . ' cancelOrdersWs() accepts up to 20 ids at a time');
         }
         if ($symbol === null) {
-            throw new BadRequest($this->id . ' cancelOrdersWs() requires a $symbol argument');
+            throw new BadRequest($this->id . ' cancelOrdersWs() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
         $url = $this->get_url('private', 'private');
-        $messageHash = $this->request_id();
+        $messageHash = (string) $this->request_id();
         $args = array();
         $market = $this->market($symbol);
         $instIdCode = $this->safe_integer($market, 'instIdCode');
@@ -2529,7 +2679,7 @@ class okx extends \ccxt\async\okx {
         );
         for ($i = 0; $i < $idsLength; $i++) {
             $arg = $this->extend($instParams, array(
-                'ordId' => $ids[$i],
+                'ordId' => $this->safe_string($ids, $i),
             ));
             $args[] = $arg;
         }
@@ -2556,7 +2706,7 @@ class okx extends \ccxt\async\okx {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new BadRequest($this->id . ' cancelAllOrdersWs() requires a $symbol argument');
+            throw new BadRequest($this->id . ' cancelAllOrdersWs() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2567,7 +2717,7 @@ class okx extends \ccxt\async\okx {
             throw new BadRequest($this->id . ' cancelAllOrdersWs is only applicable to Option in Portfolio Margin mode, and MMP privilege is required.');
         }
         $url = $this->get_url('private', 'private');
-        $messageHash = $this->request_id();
+        $messageHash = (string) $this->request_id();
         $request = array(
             'id' => $messageHash,
             'op' => 'mass-cancel',
@@ -2577,6 +2727,35 @@ class okx extends \ccxt\async\okx {
             ), $params) ),
         );
         return Async\await($this->watch($url, $messageHash, $request, $messageHash));
+    }
+
+    public function handle_cancel_orders(Client $client, array $message) {
+        //
+        //    {
+        //        "id": "1512",
+        //        "op": "batch-cancel-orders",
+        //        "data": [
+        //            {
+        //                "clOrdId": "",
+        //                "ordId": "2510789768709120",
+        //                "sCode": "0",
+        //                "sMsg": ""
+        //            }
+        //        ],
+        //        "code": "0",
+        //        "msg": ""
+        //    }
+        //
+        $messageHash = $this->safe_string($message, 'id');
+        $args = $this->safe_list($message, 'data', array());
+        $args = $this->filter_by($args, 'sCode', '0');
+        if ($this->is_empty($args)) {
+            $method = $this->safe_string($message, 'op');
+            $stringMsg = $this->json($message);
+            $this->handle_errors(1, '', $client->url, $method, array(), $stringMsg, $message, array(), null);
+        }
+        $orders = $this->parse_orders($args, null, null, null);
+        $client->resolve($orders, $messageHash);
     }
 
     public function handle_cancel_all_orders(Client $client, array $message) {
@@ -2623,10 +2802,9 @@ class okx extends \ccxt\async\okx {
 
     public function handle_pong(Client $client, mixed $message) {
         $client->lastPong = $this->milliseconds();
-        return $message;
     }
 
-    public function handle_error_message(Client $client, mixed $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     { event: 'error', msg: "Illegal request: {"op":"subscribe","args":["spot/ticker:BTC-USDT"]}", code: "60012" }
         //     { event: 'error", msg: "channel:ticker,instId:BTC-USDT doesn"t exist", code: "60018" }
@@ -2645,7 +2823,7 @@ class okx extends \ccxt\async\okx {
                 } else {
                     $data = $this->safe_list($message, 'data', array());
                     for ($i = 0; $i < count($data); $i++) {
-                        $d = $data[$i];
+                        $d = $this->safe_dict($data, $i);
                         $errorCode = $this->safe_string($d, 'sCode');
                         if ($errorCode !== null) {
                             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
@@ -2681,7 +2859,13 @@ class okx extends \ccxt\async\okx {
         return true;
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_text_message(Client $client, string $message) {
+        if ($message === 'pong') {
+            $this->handle_pong($client, $message);
+        }
+    }
+
+    public function handle_message(Client $client, array $message) {
         if ($this->handle_error_message($client, $message) !== true) {
             return;
         }
@@ -2724,10 +2908,6 @@ class okx extends \ccxt\async\okx {
         //
         //
         //
-        if ($message === 'pong') {
-            $this->handle_pong($client, $message);
-            return;
-        }
         // const table = this.safeString (message, 'table');
         // if (table === undefined) {
         $event = $this->safe_string_2($message, 'event', 'op');
@@ -2743,6 +2923,7 @@ class okx extends \ccxt\async\okx {
                 'amend-order' => array($this, 'handle_place_orders'),
                 'batch-amend-orders' => array($this, 'handle_place_orders'),
                 'cancel-order' => array($this, 'handle_place_orders'),
+                'batch-cancel-orders' => array($this, 'handle_cancel_orders'),
                 'mass-cancel' => array($this, 'handle_cancel_all_orders'),
             );
             $method = $this->safe_value($methods, $event);
@@ -2816,7 +2997,15 @@ class okx extends \ccxt\async\okx {
         $subMessageHash = 'multi:' . $channel . ':' . $symbol;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
-        if (($symbol !== null) && ($timeframe !== null) && (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
+        // watchOHLCV subscribes through subscribe () under channel:marketId
+        $marketId = $this->market_id($symbol);
+        if ($marketId !== null) {
+            $marketSubHash = $channel . ':' . $marketId;
+            $this->clean_unsubscription($client, $marketSubHash, null);
+        } else {
+            $this->clean_unsubscription($client, null, null);
+        }
+        if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
             unset($this->ohlcvs[$symbol][$timeframe]);
         }
     }
@@ -2824,6 +3013,15 @@ class okx extends \ccxt\async\okx {
     public function handle_unsubscription_ticker(Client $client, string $symbol, string $channel) {
         $subMessageHash = $channel . '::' . $symbol;
         $messageHash = 'unsubscribe:ticker:' . $symbol;
+        $this->clean_unsubscription($client, $subMessageHash, $messageHash);
+        if (is_array($this->tickers) && array_key_exists($symbol ?? '', $this->tickers)) {
+            unset($this->tickers[$symbol]);
+        }
+    }
+
+    public function handle_unsubscription_mark_price(Client $client, string $symbol, string $channel) {
+        $subMessageHash = $channel . '::' . $symbol;
+        $messageHash = 'unsubscribe:mark-price:' . $symbol;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
         if (is_array($this->tickers) && array_key_exists($symbol ?? '', $this->tickers)) {
             unset($this->tickers[$symbol]);
@@ -2842,13 +3040,21 @@ class okx extends \ccxt\async\okx {
         // }
         // arg might be an array or list
         $arg = $this->safe_dict($message, 'arg', array());
-        $channel = $this->safe_string($arg, 'channel', '');
+        $channel = $this->safe_string($arg, 'channel');
+        if ($channel === null) {
+            return;
+        }
         $marketId = $this->safe_string($arg, 'instId');
         $symbol = $this->safe_symbol($marketId);
+        if ($symbol === null) {
+            return;
+        }
         if ($channel === 'trades' || $channel === 'trades-all') {
             $this->handle_un_subscription_trades($client, $symbol, $channel);
         } elseif (str_starts_with($channel, 'bbo') || str_starts_with($channel, 'book')) {
             $this->handle_unsubscription_order_book($client, $symbol, $channel);
+        } elseif ($channel === 'mark-price') {
+            $this->handle_unsubscription_mark_price($client, $symbol, $channel);
         } elseif (mb_strpos($channel, 'tickers') > -1) {
             $this->handle_unsubscription_ticker($client, $symbol, $channel);
         } elseif (str_starts_with($channel, 'candle')) {

@@ -233,10 +233,10 @@ export default class bitteam extends Exchange {
                     'ethereum': 'ERC20',
                     'Tron': 'TRC20',
                     'tron': 'TRC20',
-                    'Binance': 'BSC',
-                    'binance': 'BSC',
-                    'Binance Smart Chain': 'BSC',
-                    'bscscan': 'BSC',
+                    'Binance': 'BEP20',
+                    'binance': 'BEP20',
+                    'Binance Smart Chain': 'BEP20',
+                    'bscscan': 'BEP20',
                     'Bitcoin': 'BTC',
                     'bitcoin': 'BTC',
                     'Litecoin': 'LTC',
@@ -465,13 +465,16 @@ export default class bitteam extends Exchange {
         const quoteId = this.safeString(parts, 1);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const active = this.safeBool(market, 'active');
         const timeStart = this.safeString(market, 'timeStart');
         const created = this.parse8601(timeStart);
         let minCost = undefined;
         const currenciesValuedInUsd = this.handleOption('fetchMarkets', 'currenciesValuedInUsd', {});
         const quoteInUsd = this.safeBool(currenciesValuedInUsd, quote, false);
-        if (quoteInUsd === true) {
+        if (quoteInUsd) {
             const settings = this.safeDict(market, 'settings', {});
             minCost = this.safeNumber(settings, 'limit_usd');
         }
@@ -670,14 +673,14 @@ export default class bitteam extends Exchange {
         let fee = undefined;
         const withdrawCommissionFixed = this.safeDict(txLimits, 'withdrawCommissionFixed', {});
         let feesByNetworkId = {};
-        const blockChain = this.safeString(currency, 'blockChain');
+        const blockChain = this.safeString(currency, 'blockChain', '');
         // if only one blockChain
-        if ((blockChain !== undefined) && (blockChain !== '')) {
+        if (blockChain !== '') {
             fee = this.parseNumber(withdrawCommissionFixed);
             feesByNetworkId[blockChain] = fee;
         }
         else {
-            feesByNetworkId = withdrawCommissionFixed;
+            feesByNetworkId = this.extend(withdrawCommissionFixed, {});
         }
         const statuses = this.safeDict(statusesResponse, numericId, {});
         const deposit = this.safeBool(statuses, 'depositStatus');
@@ -1044,7 +1047,7 @@ export default class bitteam extends Exchange {
         //     }
         //
         const result = this.safeDict(response, 'result', {});
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend({}, result), market);
     }
     /**
      * @method
@@ -1163,7 +1166,7 @@ export default class bitteam extends Exchange {
         //     }
         //
         const order = this.safeDict(response, 'result', {});
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.extend({}, order), market);
     }
     /**
      * @method
@@ -1192,7 +1195,7 @@ export default class bitteam extends Exchange {
         //     }
         //
         const result = this.safeDict(response, 'result', {});
-        return this.parseOrder(result);
+        return this.parseOrder(this.extend({}, result));
     }
     /**
      * @method
@@ -1317,7 +1320,7 @@ export default class bitteam extends Exchange {
         //
         const id = this.safeString(order, 'id');
         const marketId = this.safeString(order, 'pair');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const clientOrderId = this.safeString(order, 'orderCid');
         let timestamp = undefined;
         const createdAt = this.safeString(order, 'createdAt');
@@ -1354,7 +1357,7 @@ export default class bitteam extends Exchange {
             'lastTradeTimestamp': undefined,
             'lastUpdateTimestamp': lastUpdateTimestamp,
             'status': status,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': 'GTC',
             'side': side,
@@ -1369,7 +1372,7 @@ export default class bitteam extends Exchange {
             'trades': undefined,
             'info': order,
             'postOnly': false,
-        }, market);
+        }, marketResolved);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -1451,8 +1454,7 @@ export default class bitteam extends Exchange {
             rawTickers = response;
         }
         for (let i = 0; i < rawTickers.length; i++) {
-            const rawTicker = rawTickers[i];
-            const ticker = this.parseTicker(rawTicker);
+            const ticker = this.parseTicker(this.safeDict(rawTickers, i, {}));
             tickers.push(ticker);
         }
         return this.filterByArrayTickers(tickers, 'symbol', symbols);
@@ -1743,14 +1745,14 @@ export default class bitteam extends Exchange {
         //         "lowest_price_24h": 37574.894999
         //     }
         const marketId = this.safeStringLower(ticker, 'trading_pairs');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         let bestBidPrice = undefined;
         let bestAskPrice = undefined;
         let bestBidVolume = undefined;
         let bestAskVolume = undefined;
         const bids = this.safeList(ticker, 'bids');
         const asks = this.safeList(ticker, 'asks');
-        if ((bids !== undefined) && (Array.isArray(bids)) && (asks !== undefined) && (Array.isArray(asks))) {
+        if ((bids !== undefined) && (asks !== undefined)) {
             const bestBid = this.safeDict(bids, 0, {});
             bestBidPrice = this.safeString(bestBid, 'price');
             bestBidVolume = this.safeString(bestBid, 'quantity');
@@ -1769,7 +1771,7 @@ export default class bitteam extends Exchange {
         const close = this.safeString2(ticker, 'lastPrice', 'last_price');
         const changePcnt = this.safeString2(ticker, 'change24', 'price_change_percent_24h');
         return this.safeTicker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': undefined,
             'datetime': undefined,
             'open': undefined,
@@ -1788,7 +1790,7 @@ export default class bitteam extends Exchange {
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -2051,8 +2053,8 @@ export default class bitteam extends Exchange {
         //     }
         //
         const marketId = this.safeString(trade, 'pair');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const id = this.safeString2(trade, 'id', 'trade_id');
         const price = this.safeString(trade, 'price');
         const amount = this.safeString2(trade, 'quantity', 'base_volume');
@@ -2101,11 +2103,11 @@ export default class bitteam extends Exchange {
             'cost': cost,
             'fee': fee,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
-     * @name betteam#fetchBalance
+     * @name bitteam#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtBalance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
@@ -2174,7 +2176,8 @@ export default class bitteam extends Exchange {
             const free = this.safeString(currencyBalance, 'free');
             const used = this.safeString(currencyBalance, 'used');
             const total = this.safeString(currencyBalance, 'total');
-            const currencyCode = this.safeCurrencyCode(rawCurrencyId.toLowerCase());
+            const rawCurrencyIdLower = rawCurrencyId.toLowerCase();
+            const currencyCode = this.safeCurrencyCode(rawCurrencyIdLower);
             if (currencyCode !== undefined) {
                 balance[currencyCode] = {
                     'free': free,
@@ -2406,15 +2409,22 @@ export default class bitteam extends Exchange {
         };
         return this.safeString(statuses, status, status);
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
         const request = this.omit(params, this.extractParams(path));
         const endpoint = '/' + this.implodeParams(path, params);
-        let url = this.urls['api'][api] + endpoint;
+        const apiUrl = this.safeString(this.urls['api'], apiName);
+        if (apiUrl === undefined) {
+            throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + endpoint;
         const query = this.urlencode(request);
-        if (api === 'private') {
+        let requestBody = undefined;
+        let requestHeaders = undefined;
+        if (apiName === 'private') {
             this.checkRequiredCredentials();
             if (method === 'POST') {
-                body = this.json(request);
+                requestBody = this.json(request);
             }
             else if (query.length !== 0) {
                 url += '?' + query;
@@ -2422,7 +2432,7 @@ export default class bitteam extends Exchange {
             const auth = this.apiKey + ':' + this.secret;
             const auth64 = this.stringToBase64(auth);
             const signature = 'Basic ' + auth64;
-            headers = {
+            requestHeaders = {
                 'Authorization': signature,
                 'Content-Type': 'application/json',
             };
@@ -2430,7 +2440,9 @@ export default class bitteam extends Exchange {
         else if (query.length !== 0) {
             url += '?' + query;
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const bodyResolved = requestBody;
+        const headersResolved = requestHeaders;
+        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
@@ -2439,13 +2451,11 @@ export default class bitteam extends Exchange {
         if (code !== 200) {
             if (code === 404) {
                 if ((url.indexOf('/ccxt/order/') >= 0) && (method === 'GET')) {
-                    const parts = url.split('/order/');
-                    const orderId = this.safeString(parts, 1);
+                    const orderId = this.safeString(url.split('/order/'), 1, '');
                     throw new OrderNotFound(this.id + ' order ' + orderId + ' not found');
                 }
                 if (url.indexOf('/cmc/orderbook/') >= 0) {
-                    const parts = url.split('/cmc/orderbook/');
-                    const symbolId = this.safeString(parts, 1);
+                    const symbolId = this.safeString(url.split('/cmc/orderbook/'), 1, '');
                     throw new BadSymbol(this.id + ' symbolId ' + symbolId + ' not found');
                 }
             }

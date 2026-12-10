@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.kraken import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, IndexType, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -14,6 +14,7 @@ from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import RestrictedLocation
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidOrder
@@ -32,7 +33,7 @@ from ccxt.base.precise import Precise
 
 class kraken(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(kraken, self).describe(), {
             'id': 'kraken',
             'name': 'Kraken',
@@ -288,10 +289,7 @@ class kraken(Exchange, ImplicitAPI):
                 'delistedMarketsById': {},
                 # cannot withdraw/deposit these
                 'inactiveCurrencies': ['CAD', 'USD', 'JPY', 'GBP'],
-                'networks': {
-                    'ETH': 'ERC20',
-                    'TRX': 'TRC20',
-                },
+                'networks': {},
                 'depositMethods': {
                     '1INCH': '1inch' + ' ' + '(1INCH)',
                     'AAVE': 'Aave',
@@ -589,12 +587,15 @@ class kraken(Exchange, ImplicitAPI):
                     ':IInsufficient funds': InsufficientFunds,
                     ':Cancel pending': CancelPending,
                     ':Rate limit exceeded': RateLimitExceeded,
+                    'trading restricted for': RestrictedLocation,  # {"error":["EAccount:Invalid permissions:EUR/JPY trading restricted for AE."]}
                 },
             },
         })
 
     def fee_to_precision(self, symbol: Str, fee: object) -> str:
-        return self.decimal_to_precision(fee, TRUNCATE, self.market(symbol)['precision']['amount'], self.precisionMode)
+        market = self.market(symbol)
+        marketPrecision = self.safe_dict(market, 'precision', {})
+        return self.decimal_to_precision(fee, TRUNCATE, marketPrecision['amount'], self.precisionMode)
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -607,10 +608,10 @@ class kraken(Exchange, ImplicitAPI):
         """
         promises = []
         promises.append(self.publicGetAssetPairs(params))
-        if self.options['adjustForTimeDifference'] is True:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             promises.append(self.load_time_difference())
         responses = promises
-        assetsResponse = responses[0]
+        assetsResponse = self.safe_dict(responses, 0)
         #
         #     {
         #         "error": [],
@@ -674,6 +675,8 @@ class kraken(Exchange, ImplicitAPI):
             quoteId = self.safe_currency_code(quoteIdRaw)
             base = baseId
             quote = quoteId
+            if (base is None) or (quote is None):
+                continue
             makerFees = self.safe_list(market, 'fees_maker', [])
             firstMakerFee = self.safe_list(makerFees, 0, [])
             firstMakerFeeRate = self.safe_string(firstMakerFee, 1)
@@ -692,8 +695,6 @@ class kraken(Exchange, ImplicitAPI):
             precisionAmount = self.parse_number(self.parse_precision(self.safe_string(market, 'lot_decimals')))
             spot = True
             # fix https://github.com/freqtrade/freqtrade/issues/11765#issuecomment-2894224103
-            if base is None:
-                raise ExchangeError(self.id + ' method() missing base')
             if spot and (base in cachedCurrencies):
                 currency = self.safe_dict(cachedCurrencies, base)
                 currencyPrecision = self.safe_number(currency, 'precision')
@@ -704,7 +705,9 @@ class kraken(Exchange, ImplicitAPI):
                     precisionAmount = currencyPrecision
             status = self.safe_string(market, 'status')
             isActive = status == 'online'
-            symbol = (base + '/' + quote) if (not isSynthetic) else id
+            symbol = id
+            if not isSynthetic:
+                symbol = (base + '/' + quote)
             result.append({
                 'id': id,
                 'wsId': self.safe_string(market, 'wsname'),
@@ -715,7 +718,7 @@ class kraken(Exchange, ImplicitAPI):
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': None,
-                'altname': market['altname'],
+                'altname': self.safe_string(market, 'altname'),
                 'type': 'spot',
                 'spot': spot,
                 'margin': (leverageBuyLength > 0),
@@ -890,18 +893,18 @@ class kraken(Exchange, ImplicitAPI):
         if code is None:
             raise ExchangeError(self.id + ' parseCurrency() missing code')
         isFiat = code.find('.HOLD') >= 0
-        rawCurrency = self.omit(rawCurrency, '_coin_id')
+        rawCurrencyOmitted = self.omit(rawCurrency, '_coin_id')
         return self.safe_currency_structure({
             'id': id,
             'code': code,
-            'info': rawCurrency,
-            'name': self.safe_string(rawCurrency, 'altname'),
-            'active': self.safe_string(rawCurrency, 'status') == 'enabled',
+            'info': rawCurrencyOmitted,
+            'name': self.safe_string(rawCurrencyOmitted, 'altname'),
+            'active': self.safe_string(rawCurrencyOmitted, 'status') == 'enabled',
             'type': 'fiat' if isFiat else 'crypto',
             'deposit': None,
             'withdraw': None,
             'fee': None,
-            'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'decimals'))),
+            'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrencyOmitted, 'decimals'))),
             'limits': {
                 'amount': {
                     'min': None,
@@ -917,7 +920,7 @@ class kraken(Exchange, ImplicitAPI):
 
     def safe_currency_code(self, currencyId: Str, currency: Currency = None) -> Str:
         if currencyId is None:
-            return currencyId
+            return None
         if currencyId.find('.') > 0:
             # if ID contains .M, .S or .F, then it can't contain X or Z prefix. in such case, ID equals to ALTNAME
             parts = currencyId.split('.')
@@ -976,13 +979,14 @@ class kraken(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_trading_fee(result, market)
 
-    def parse_trading_fee(self, response: dict, market: object) -> TradingFeeInterface:
-        makerFees = self.safe_dict(response, 'fees_maker', {})
-        takerFees = self.safe_dict(response, 'fees', {})
-        symbolMakerFee = self.safe_dict(makerFees, market['id'], {})
-        symbolTakerFee = self.safe_dict(takerFees, market['id'], {})
+    def parse_trading_fee(self, fee: dict, market: MarketInterface) -> TradingFeeInterface:
+        makerFees = self.safe_dict(fee, 'fees_maker', {})
+        takerFees = self.safe_dict(fee, 'fees', {})
+        marketId = self.safe_string(market, 'id', '')
+        symbolMakerFee = self.safe_dict(makerFees, marketId, {})
+        symbolTakerFee = self.safe_dict(takerFees, marketId, {})
         return {
-            'info': response,
+            'info': fee,
             'symbol': market['symbol'],
             'maker': self.parse_number(Precise.string_div(self.safe_string(symbolMakerFee, 'fee'), '100')),
             'taker': self.parse_number(Precise.string_div(self.safe_string(symbolTakerFee, 'fee'), '100')),
@@ -1036,13 +1040,13 @@ class kraken(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        orderbook = self.safe_value(result, market['id'])
+        orderbook = self.safe_dict(result, market['id'])
         # sometimes kraken returns wsname instead of market id
         # https://github.com/ccxt/ccxt/issues/8662
         marketInfo = self.safe_dict(market, 'info', {})
         wsName = self.safe_string(marketInfo, 'wsname')
         if wsName is not None:
-            orderbook = self.safe_value(result, wsName, orderbook)
+            orderbook = self.safe_dict(result, wsName, orderbook)
         return self.parse_order_book(orderbook, symbol)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -1107,14 +1111,15 @@ class kraken(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         request = {}
-        if symbols is not None:
-            symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if symbolsNormalized is not None:
             marketIds = []
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
                 market = self.market(symbol)
-                if market['active'] is True:
-                    marketIds.append(market['id'])
+                if self.safe_bool(market, 'active', False):
+                    marketId = self.safe_string(market, 'id', '')
+                    marketIds.append(marketId)
             request['pair'] = ','.join(marketIds)
         response = self.publicGetTicker(self.extend(request, params))
         tickers = self.safe_dict(response, 'result', {})
@@ -1123,10 +1128,10 @@ class kraken(Exchange, ImplicitAPI):
         for i in range(0, len(ids)):
             id = ids[i]
             market = self.safe_market(id)
-            symbol = market['symbol']
-            ticker = tickers[id]
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.safe_dict(tickers, id, {})
             result[symbol] = self.parse_ticker(ticker, market)
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1146,8 +1151,8 @@ class kraken(Exchange, ImplicitAPI):
         }
         response = self.publicGetTicker(self.extend(request, params))
         tickerResult = self.safe_dict(response, 'result', {})
-        ticker = self.safe_value(tickerResult, market['id'])
-        return self.parse_ticker(ticker, market)
+        marketId = self.safe_string(market, 'id', '')
+        return self.parse_ticker(self.safe_dict(tickerResult, marketId, {}), market)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
@@ -1187,10 +1192,9 @@ class kraken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 720)
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 720)
         market = self.market(symbol)
         parsedTimeframe = self.safe_integer(self.timeframes, timeframe)
         request = {
@@ -1206,7 +1210,7 @@ class kraken(Exchange, ImplicitAPI):
                 raise ExchangeError(self.id + ' fetchOHLCV() missing parsedTimeframe')
             timeFrameInSeconds = parsedTimeframe * 60
             request['since'] = self.number_to_string(scaledSince - timeFrameInSeconds)  # expected to be in seconds
-        response = self.publicGetOHLC(self.extend(request, params))
+        response = self.publicGetOHLC(self.extend(request, paramsPaginate))
         #
         #     {
         #         "error":[],
@@ -1252,13 +1256,11 @@ class kraken(Exchange, ImplicitAPI):
         #
         id = self.safe_string(item, 'id')
         direction = None
-        account = None
         referenceId = self.safe_string(item, 'refid')
-        referenceAccount = None
         type = self.parse_ledger_entry_type(self.safe_string(item, 'type'))
         currencyId = self.safe_string(item, 'asset')
         code = self.safe_currency_code(currencyId, currency)
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         amount = self.safe_string(item, 'amount')
         if Precise.string_lt(amount, '0'):
             direction = 'out'
@@ -1270,9 +1272,9 @@ class kraken(Exchange, ImplicitAPI):
             'info': item,
             'id': id,
             'direction': direction,
-            'account': account,
+            'account': None,
             'referenceId': referenceId,
-            'referenceAccount': referenceAccount,
+            'referenceAccount': None,
             'type': type,
             'currency': code,
             'amount': self.parse_number(amount),
@@ -1285,7 +1287,7 @@ class kraken(Exchange, ImplicitAPI):
                 'cost': self.safe_number(item, 'fee'),
                 'currency': code,
             },
-        }, currency)
+        }, currencyResolved)
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -1312,11 +1314,11 @@ class kraken(Exchange, ImplicitAPI):
         if since is not None:
             request['start'] = self.parse_to_int(since / 1000)
         until = self.safe_string_2(params, 'until', 'till')
+        paramsOmitted = self.omit(params, ['until', 'till']) if (until is not None) else params
         if until is not None:
-            params = self.omit(params, ['until', 'till'])
             untilDivided = Precise.string_div(until, '1000')
             request['end'] = self.parse_to_int(Precise.string_add(untilDivided, '1'))
-        response = self.privatePostLedgers(self.extend(request, params))
+        response = self.privatePostLedgers(self.extend(request, paramsOmitted))
         # {  error: [],
         #   "result": { ledger: { 'LPUAIB-TS774-UKHP7X': {   refid: "A2B4HBV-L4MDIE-JU4N3N",
         #                                                   "time":  1520103488.314,
@@ -1332,18 +1334,18 @@ class kraken(Exchange, ImplicitAPI):
         items = []
         for i in range(0, len(keys)):
             key = keys[i]
-            value = ledger[key]
+            value = self.extend({}, ledger[key])
             value['id'] = key
             items.append(value)
         return self.parse_ledger(items, currency, since, limit)
 
-    def fetch_ledger_entries_by_ids(self, ids: object, code: Str = None, params: dict = {}) -> list[LedgerEntry]:
+    def fetch_ledger_entries_by_ids(self, ids: list[str], code: Str = None, params: dict = {}) -> list[LedgerEntry]:
         # https://www.kraken.com/features/api#query-ledgers
         if self.markets is None:
             self.load_markets()
-        ids = ','.join(ids)
+        idsValue = ','.join(ids)
         request = self.extend({
-            'id': ids,
+            'id': idsValue,
         }, params)
         response = self.privatePostQueryLedgers(request)
         # {  error: [],
@@ -1360,16 +1362,17 @@ class kraken(Exchange, ImplicitAPI):
         items = []
         for i in range(0, len(keys)):
             key = keys[i]
-            value = result[key]
+            value = self.extend({}, result[key])
             value['id'] = key
             items.append(value)
         return self.parse_ledger(items)
 
     def fetch_ledger_entry(self, id: str, code: Str = None, params: dict = {}) -> LedgerEntry:
         items = self.fetch_ledger_entries_by_ids([id], code, params)
-        return items[0]
+        entry = self.safe_dict(items, 0)
+        return entry
 
-    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict | list | str, market: Market = None) -> Trade:
         #
         # fetchTrades (public)
         #
@@ -1442,25 +1445,24 @@ class kraken(Exchange, ImplicitAPI):
         orderId = None
         fee = None
         symbol = None
-        if isinstance(trade, list):
+        tradeIsList = isinstance(trade, list)
+        tradeIsString = isinstance(trade, str)
+        isOrderTrade = (not tradeIsList) and (not tradeIsString) and (self.safe_string(trade, 'ordertxid') is not None)
+        marketResolved = market
+        if isOrderTrade:
+            marketResolved = self.resolve_market_by_altname_or_id(self.safe_string(trade, 'pair'), market)
+        if tradeIsList:
             timestamp = self.safe_timestamp(trade, 2)
-            side = 'sell' if (trade[3] == 's') else 'buy'
-            type = 'limit' if (trade[4] == 'l') else 'market'
+            side = 'sell' if (self.safe_string(trade, 3) == 's') else 'buy'
+            type = 'limit' if (self.safe_string(trade, 4) == 'l') else 'market'
             price = self.safe_string(trade, 0)
             amount = self.safe_string(trade, 1)
             tradeLength = len(trade)
             if tradeLength > 6:
                 id = self.safe_string(trade, 6)  # artificially added as per #1794
-        elif isinstance(trade, str):
+        elif tradeIsString:
             id = trade
-        elif 'ordertxid' in trade:
-            marketId = self.safe_string(trade, 'pair')
-            foundMarket = self.find_market_by_altname_or_id(marketId)
-            if foundMarket is not None:
-                market = foundMarket
-            elif marketId is not None:
-                # delisted market ids go here
-                market = self.get_delisted_market_by_id(marketId)
+        elif isOrderTrade:
             orderId = self.safe_string(trade, 'ordertxid')
             id = self.safe_string_2(trade, 'id', 'postxid')
             timestamp = self.safe_timestamp(trade, 'time')
@@ -1468,12 +1470,11 @@ class kraken(Exchange, ImplicitAPI):
             type = self.safe_string(trade, 'ordertype')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'vol')
-            if 'fee' in trade:
-                currency = None
-                if market is not None:
-                    currency = market['quote']
+            tradeFee = self.safe_string(trade, 'fee')
+            if tradeFee is not None:
+                currency = self.safe_string(marketResolved, 'quote')
                 fee = {
-                    'cost': self.safe_string(trade, 'fee'),
+                    'cost': tradeFee,
                     'currency': currency,
                 }
         else:
@@ -1484,8 +1485,9 @@ class kraken(Exchange, ImplicitAPI):
             type = self.safe_string(trade, 'ord_type')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'qty')
-        if market is not None:
-            symbol = market['symbol']
+        resolvedSymbol = self.safe_string(marketResolved, 'symbol')
+        if resolvedSymbol is not None:
+            symbol = resolvedSymbol
         cost = self.safe_string(trade, 'cost')
         maker = self.safe_bool(trade, 'maker')
         takerOrMaker = None
@@ -1509,7 +1511,7 @@ class kraken(Exchange, ImplicitAPI):
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1526,7 +1528,7 @@ class kraken(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        id = market['id']
+        id = self.safe_string(market, 'id')
         request = {
             'pair': id,
         }
@@ -1549,18 +1551,16 @@ class kraken(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        trades = self.safe_value(result, id)
+        trades = self.safe_list(result, id, [])
         # trades is a sorted array: last (most recent trade) goes last
         length = len(trades)
         if length <= 0:
             return []
-        lastTrade = trades[length - 1]
         lastTradeId = self.safe_string(result, 'last')
-        lastTrade.append(lastTradeId)
-        trades[length - 1] = lastTrade
+        trades[length - 1] = self.array_concat(trades[length - 1], [lastTradeId])
         return self.parse_trades(trades, market, since, limit)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_dict(response, 'result', {})
         result = {
             'info': response,
@@ -1694,7 +1694,7 @@ class kraken(Exchange, ImplicitAPI):
         # it's impossible to know if the order was created using cost or base currency
         # because kraken only returns something like this: { order: 'buy 10.00000000 LTCUSD @ market' }
         # this usingCost flag is used to help the parsing but omitted from the order
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
     def create_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -1713,7 +1713,7 @@ class kraken(Exchange, ImplicitAPI):
         symbol = None
         market = None
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 symbol = marketId
@@ -1724,10 +1724,10 @@ class kraken(Exchange, ImplicitAPI):
             orderSymbols.append(marketId)
             type = self.safe_string(rawOrder, 'type')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
-            parsedAmount = self.amount_to_precision(market['symbol'], amount)
+            parsedAmount = self.amount_to_precision(self.safe_string(market, 'symbol'), amount)
             req = {
                 'type': side,
                 'ordertype': type,
@@ -1735,7 +1735,7 @@ class kraken(Exchange, ImplicitAPI):
             }
             orderRequest = self.order_request('createOrders', marketId, type, req, amount, price, orderParams)
             ordersRequests.append(orderRequest[0])
-        orderSymbols = self.market_symbols(orderSymbols, None, False, True, True)
+        self.market_symbols(orderSymbols, None, False, True, True)
         response = None
         request = {
             'orders': ordersRequests,
@@ -1767,28 +1767,40 @@ class kraken(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_orders(self.safe_list(result, 'orders'))
 
-    def find_market_by_altname_or_id(self, id: object):
+    def find_market_by_altname_or_id(self, id: Str) -> MarketInterface:
         marketsByAltname = self.safe_dict(self.options, 'marketsByAltname', {})
-        if id in marketsByAltname:
-            return marketsByAltname[id]
-        else:
-            return self.safe_market(id)
+        if (id is not None) and (id in marketsByAltname):
+            found = self.safe_dict(marketsByAltname, id)
+            if found is not None:
+                return found
+        return self.safe_market(id)
 
-    def get_delisted_market_by_id(self, id: object):
+    def resolve_market_by_altname_or_id(self, marketId: Str, market: Market = None) -> Market:
+        foundMarket = self.find_market_by_altname_or_id(marketId)
+        if foundMarket is not None:
+            return foundMarket
+        if marketId is not None:
+            # delisted market ids go here
+            return self.get_delisted_market_by_id(marketId)
+        return market
+
+    def get_delisted_market_by_id(self, id: Str) -> Market:
         if id is None:
-            return id
-        market = self.safe_value(self.options['delistedMarketsById'], id)
-        if market is not None:
-            return market
+            return None
+        delistedMarketsByIdDict = self.safe_dict(self.options, 'delistedMarketsById', {})
+        cachedMarket = self.safe_dict(delistedMarketsByIdDict, id)
+        if cachedMarket is not None:
+            return cachedMarket
         baseIdStart = 0
         baseIdEnd = 3
         quoteIdStart = 3
         quoteIdEnd = 6
-        if len(id) == 8:
+        idLength = len(id) - 0
+        if idLength == 8:
             baseIdEnd = 4
             quoteIdStart = 4
             quoteIdEnd = 8
-        elif len(id) == 7:
+        elif idLength == 7:
             baseIdEnd = 4
             quoteIdStart = 4
             quoteIdEnd = 7
@@ -1796,18 +1808,21 @@ class kraken(Exchange, ImplicitAPI):
         quoteId = id[quoteIdStart:quoteIdEnd]
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         symbol = base + '/' + quote
-        market = {
+        delistedMarket = {
             'symbol': symbol,
             'base': base,
             'quote': quote,
             'baseId': baseId,
             'quoteId': quoteId,
         }
-        self.options['delistedMarketsById'][id] = market
-        return market
+        delistedMarketsByIdDict[id] = delistedMarket
+        self.options['delistedMarketsById'] = delistedMarketsByIdDict
+        return delistedMarket
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'pending': 'open',  # order pending book entry
             'open': 'open',
@@ -1932,25 +1947,21 @@ class kraken(Exchange, ImplicitAPI):
         #     }
         #
         isUsingCost = self.safe_bool(order, 'usingCost', False)
-        order = self.omit(order, 'usingCost')
-        description = self.safe_dict(order, 'descr', {})
-        orderDescriptionObj = self.safe_dict(order, 'descr')  # can be null
-        orderDescription = None
-        if orderDescriptionObj is not None:
-            orderDescription = self.safe_string(orderDescriptionObj, 'order')
-        else:
-            orderDescription = self.safe_string(order, 'descr')
+        orderOmitted = self.omit(order, 'usingCost')
+        description = self.safe_dict(orderOmitted, 'descr', {})
+        orderDescriptionObj = self.safe_dict(orderOmitted, 'descr')  # can be null
+        orderDescription = self.safe_string(orderDescriptionObj, 'order') if (orderDescriptionObj is not None) else self.safe_string(orderOmitted, 'descr')
         side = None
-        rawType = None
+        descriptionType = None
         marketId = None
-        price = None
+        price = self.safe_string(description, 'price')
         amount = None
         cost = None
         triggerPrice = None
         if orderDescription is not None:
             parts = orderDescription.split(' ')
             side = self.safe_string(parts, 0)
-            if isUsingCost is not True:
+            if not isUsingCost:
                 amount = self.safe_string(parts, 1)
             else:
                 cost = self.safe_string(parts, 1)
@@ -1958,67 +1969,73 @@ class kraken(Exchange, ImplicitAPI):
             part4 = self.safe_string(parts, 4)
             part5 = self.safe_string(parts, 5)
             if part4 == 'limit' or part4 == 'market':
-                rawType = part4  # eg, limit, market
+                descriptionType = part4  # eg, limit, market
             else:
-                rawType = part4 + ' ' + part5  # eg. stop loss, take profit, trailing stop
-            if rawType == 'stop loss' or rawType == 'take profit':
+                part4String = self.safe_string(parts, 4, '')
+                part5String = self.safe_string(parts, 5, '')
+                descriptionType = part4String + ' ' + part5String  # eg. stop loss, take profit, trailing stop
+            # split parts carry no spaces, so the joined type is 'stop loss' / 'take profit' exactly when the two parts match
+            if (part4 == 'stop' and part5 == 'loss') or (part4 == 'take' and part5 == 'profit'):
                 triggerPrice = self.safe_string(parts, 6)
                 price = self.safe_string(parts, 9)
-            elif rawType == 'limit':
+            elif part4 == 'limit':
                 price = self.safe_string(parts, 5)
-        side = self.safe_string(description, 'type', side)
-        rawType = self.safe_string(description, 'ordertype', rawType)  # orderType has dash, e.g. trailing-stop
-        marketId = self.safe_string(description, 'pair', marketId)
-        foundMarket = self.find_market_by_altname_or_id(marketId)
+        descriptionSide = self.safe_string(description, 'type')
+        if descriptionSide is not None:
+            side = descriptionSide
+        rawType = self.safe_string(description, 'ordertype', descriptionType)  # orderType has dash, e.g. trailing-stop
+        if self.safe_string(description, 'pair') is not None:
+            marketId = self.safe_string(description, 'pair')
+        marketResolved = self.resolve_market_by_altname_or_id(marketId, market)
         symbol = None
-        if foundMarket is not None:
-            market = foundMarket
-        elif marketId is not None:
-            # delisted market ids go here
-            market = self.get_delisted_market_by_id(marketId)
-        timestamp = self.safe_timestamp(order, 'opentm')
-        amount = self.safe_string(order, 'vol', amount)
-        filled = self.safe_string(order, 'vol_exec')
+        timestamp = self.safe_timestamp(orderOmitted, 'opentm')
+        orderAmount = self.safe_string(orderOmitted, 'vol')
+        if orderAmount is not None:
+            amount = orderAmount
+        filled = self.safe_string(orderOmitted, 'vol_exec')
         fee = None
         # kraken truncates the cost in the api response so we will ignore it and calculate it from average & filled
         # const cost = this.safeString (order, 'cost');
-        price = self.safe_string(description, 'price', price)
+        # the guarded write keeps `price` a proven string local: a defaulted safeString returns `any`
+        if self.safe_string(description, 'price') is not None:
+            price = self.safe_string(description, 'price')
         # when type = trailing stop returns price = '+50.0000%'
         if (price is not None) and (price.endswith('%') or Precise.string_equals(price, '0.00000') or Precise.string_equals(price, '0')):
             price = None  # this is not the price we want
         if price is None:
             price = self.safe_string(description, 'price2')
-            price = self.safe_string_2(order, 'limitprice', 'price', price)
-        flags = self.safe_string(order, 'oflags', '')
+            if self.safe_string_2(orderOmitted, 'limitprice', 'price') is not None:
+                price = self.safe_string_2(orderOmitted, 'limitprice', 'price')
+        flags = self.safe_string(orderOmitted, 'oflags', '')
         isPostOnly = flags.find('post') > -1
-        average = self.safe_number(order, 'price')
-        if market is not None:
-            symbol = market['symbol']
-            if 'fee' in order:
-                feeCost = self.safe_string(order, 'fee')
+        average = self.safe_number(orderOmitted, 'price')
+        if marketResolved is not None:
+            symbol = self.safe_string(marketResolved, 'symbol')
+            feeCost = self.safe_string(orderOmitted, 'fee')
+            if feeCost is not None:
                 fee = {
                     'cost': feeCost,
                     'rate': None,
                 }
                 if flags.find('fciq') >= 0:
-                    fee['currency'] = market['quote']
+                    fee['currency'] = self.safe_string(marketResolved, 'quote')
                 elif flags.find('fcib') >= 0:
-                    fee['currency'] = market['base']
-        status = self.parse_order_status(self.safe_string(order, 'status'))
-        id = self.safe_string_n(order, ['id', 'txid', 'order_id', 'amend_id'])
+                    fee['currency'] = self.safe_string(marketResolved, 'base')
+        status = self.parse_order_status(self.safe_string(orderOmitted, 'status'))
+        id = self.safe_string_n(orderOmitted, ['id', 'txid', 'order_id', 'amend_id'])
         if (id is None) or (id.startswith('[')):
-            txid = self.safe_list(order, 'txid')
+            txid = self.safe_list(orderOmitted, 'txid')
             id = self.safe_string(txid, 0)
-        userref = self.safe_string(order, 'userref')
-        clientOrderId = self.safe_string(order, 'cl_ord_id', userref)
-        rawTrades = self.safe_list(order, 'trades', [])
+        userref = self.safe_string(orderOmitted, 'userref')
+        clientOrderId = self.safe_string(orderOmitted, 'cl_ord_id', userref)
+        rawTrades = self.safe_list(orderOmitted, 'trades', [])
         trades = []
         for i in range(0, len(rawTrades)):
-            rawTrade = rawTrades[i]
-            if isinstance(rawTrade, str):
-                trades.append(self.safe_trade({'id': rawTrade, 'orderId': id, 'symbol': symbol, 'info': {}}))
+            rawTradeId = self.safe_string(rawTrades, i)
+            if rawTradeId is not None:
+                trades.append(self.safe_trade({'id': rawTradeId, 'order': id, 'symbol': symbol, 'info': {}}))
             else:
-                trades.append(rawTrade)
+                trades.append(rawTrades[i])
         # as mentioned in #24192 PR, this field is not something consistent/actual
         # triggerPrice = this.omitZero (this.safeString (order, 'stopprice', triggerPrice));
         stopLossPrice = None
@@ -2028,10 +2045,14 @@ class kraken(Exchange, ImplicitAPI):
         if rawType is not None:
             if rawType.startswith('take-profit'):
                 takeProfitPrice = self.safe_string(description, 'price')
-                price = self.omit_zero(self.safe_string(description, 'price2'))
+                price = self.safe_string(description, 'price2')
+                if (price is not None) and ((price == '') or Precise.string_equals(price, '0')):
+                    price = None  # kraken pads an absent price with zeros, so the omit-zero rule applies
             elif rawType.startswith('stop-loss'):
                 stopLossPrice = self.safe_string(description, 'price')
-                price = self.omit_zero(self.safe_string(description, 'price2'))
+                price = self.safe_string(description, 'price2')
+                if (price is not None) and ((price == '') or Precise.string_equals(price, '0')):
+                    price = None  # kraken pads an absent price with zeros, so the omit-zero rule applies
             elif rawType == 'take profit':
                 takeProfitPrice = triggerPrice
             elif rawType == 'stop loss':
@@ -2042,17 +2063,17 @@ class kraken(Exchange, ImplicitAPI):
         # eg: `stop loss > limit 123`, so we need to parse them manually
         if self.in_array(typeParsed, ['stop loss', 'take profit']):
             typeParsed = 'market' if (price is None) else 'limit'
-        amendId = self.safe_string(order, 'amend_id')
+        amendId = self.safe_string(orderOmitted, 'amend_id')
         if amendId is not None:
             isPostOnly = None
         return self.safe_order({
             'id': id,
             'clientOrderId': clientOrderId,
-            'info': order,
+            'info': orderOmitted,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
-            'lastUpdateTimestamp': self.safe_timestamp(order, 'closetm'),
+            'lastUpdateTimestamp': self.safe_timestamp(orderOmitted, 'closetm'),
             'status': status,
             'symbol': symbol,
             'type': typeParsed,
@@ -2068,43 +2089,45 @@ class kraken(Exchange, ImplicitAPI):
             'filled': filled,
             'average': average,
             'remaining': None,
-            'reduceOnly': self.safe_bool_2(order, 'reduceOnly', 'reduce_only'),
+            'reduceOnly': self.safe_bool_2(orderOmitted, 'reduceOnly', 'reduce_only'),
             'fee': fee,
             'trades': trades,
-        }, market)
+        }, marketResolved)
 
     def order_request(self, method: str, symbol: Str, type: Str, request: dict, amount: Num, price: Num = None, params: dict = {}) -> list:
         clientOrderId = self.safe_string(params, 'clientOrderId')
-        params = self.omit(params, ['clientOrderId'])
+        paramsOmitted = self.omit(params, ['clientOrderId'])
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
-        stopLossTriggerPrice = self.safe_string(params, 'stopLossPrice')
-        takeProfitTriggerPrice = self.safe_string(params, 'takeProfitPrice')
+        stopLossTriggerPrice = self.safe_string(paramsOmitted, 'stopLossPrice')
+        takeProfitTriggerPrice = self.safe_string(paramsOmitted, 'takeProfitPrice')
         isStopLossTriggerOrder = stopLossTriggerPrice is not None
         isTakeProfitTriggerOrder = takeProfitTriggerPrice is not None
         isStopLossOrTakeProfitTrigger = isStopLossTriggerOrder or isTakeProfitTriggerOrder
-        trailingAmount = self.safe_string(params, 'trailingAmount')
-        trailingPercent = self.safe_string(params, 'trailingPercent')
-        trailingLimitAmount = self.safe_string(params, 'trailingLimitAmount')
-        trailingLimitPercent = self.safe_string(params, 'trailingLimitPercent')
+        trailingAmount = self.safe_string(paramsOmitted, 'trailingAmount')
+        trailingPercent = self.safe_string(paramsOmitted, 'trailingPercent')
+        trailingLimitAmount = self.safe_string(paramsOmitted, 'trailingLimitAmount')
+        trailingLimitPercent = self.safe_string(paramsOmitted, 'trailingLimitPercent')
         isTrailingAmountOrder = trailingAmount is not None
         isTrailingPercentOrder = trailingPercent is not None
         isLimitOrder = (type is not None) and type.endswith('limit')  # supporting limit, stop-loss-limit, take-profit-limit, etc
         isMarketOrder = type == 'market'
-        cost = self.safe_string(params, 'cost')
-        flags = self.safe_string(params, 'oflags')
-        params = self.omit(params, ['cost', 'oflags'])
+        cost = self.safe_string(paramsOmitted, 'cost')
+        flags = self.safe_string(paramsOmitted, 'oflags')
+        paramsOmitted2 = self.omit(paramsOmitted, ['cost', 'oflags'])
         isViqcOrder = (flags is not None) and (flags.find('viqc') > -1)  # volume in quote currency
         if isMarketOrder and (cost is not None or isViqcOrder):
             if cost is None and (amount is not None):
                 request['volume'] = self.cost_to_precision(symbol, self.number_to_string(amount))
             else:
                 request['volume'] = self.cost_to_precision(symbol, cost)
-            extendedOflags = flags + ',viqc' if (flags is not None) else 'viqc'
+            extendedOflags = 'viqc'
+            if flags is not None:
+                extendedOflags = flags + ',viqc'
             request['oflags'] = extendedOflags
         elif isLimitOrder and not isTrailingAmountOrder and not isTrailingPercentOrder:
             request['price'] = self.price_to_precision(symbol, price)
-        reduceOnly = self.safe_bool_2(params, 'reduceOnly', 'reduce_only')
+        reduceOnly = self.safe_bool_2(paramsOmitted2, 'reduceOnly', 'reduce_only')
         if isStopLossOrTakeProfitTrigger:
             if isStopLossTriggerOrder:
                 request['price'] = self.price_to_precision(symbol, stopLossTriggerPrice)
@@ -2125,9 +2148,12 @@ class kraken(Exchange, ImplicitAPI):
             if trailingPercent is not None:
                 trailingPercentString = ('+' + trailingPercent) if (trailingPercent.endswith('%')) else ('+' + trailingPercent + '%')
             trailingAmountString = '+' + trailingAmount if (trailingAmount is not None) else None  # must use + for this
-            offset = self.safe_string(params, 'offset', '-')  # can use + or - for this
-            trailingLimitAmountString = offset + self.number_to_string(trailingLimitAmount) if (trailingLimitAmount is not None) else None
-            trailingActivationPriceType = self.safe_string(params, 'trigger', 'last')
+            offset = self.safe_string(paramsOmitted2, 'offset', '-')  # can use + or - for this
+            trailingLimitAmountString = None
+            if trailingLimitAmount is not None:
+                limitAmountString = self.number_to_string(trailingLimitAmount)
+                trailingLimitAmountString = offset + limitAmountString
+            trailingActivationPriceType = self.safe_string(paramsOmitted2, 'trigger', 'last')
             request['trigger'] = trailingActivationPriceType
             if isLimitOrder or (trailingLimitAmount is not None) or (trailingLimitPercent is not None):
                 request['ordertype'] = 'trailing-stop-limit'
@@ -2149,30 +2175,30 @@ class kraken(Exchange, ImplicitAPI):
                 request['reduce_only'] = True  # ws request can't have stringified bool
             else:
                 request['reduce_only'] = 'true'  # not using boolean in this case, because the urlencodedNested transforms it into 'True' string
-        close = self.safe_dict(params, 'close')
-        if close is not None:
-            close = self.extend({}, close)
-            close = {} if (close is None) else close
-            closePrice = self.safe_value(close, 'price')
+        rawClose = self.safe_dict(paramsOmitted2, 'close')
+        if rawClose is not None:
+            close = self.extend({}, rawClose)
+            closePrice = self.safe_string(close, 'price')
             if closePrice is not None:
                 close['price'] = self.price_to_precision(symbol, closePrice)
-            closePrice2 = self.safe_value(close, 'price2')  # stopPrice
+            closePrice2 = self.safe_string(close, 'price2')  # stopPrice
             if closePrice2 is not None:
                 close['price2'] = self.price_to_precision(symbol, closePrice2)
             request['close'] = close
-        timeInForce = self.safe_string_2(params, 'timeInForce', 'timeinforce')
+        timeInForce = self.safe_string_2(paramsOmitted2, 'timeInForce', 'timeinforce')
         if timeInForce is not None:
             request['timeinforce'] = timeInForce
         isMarket = (type == 'market')
-        postOnly = None
-        postOnly, params = self.handle_post_only(isMarket, False, params)
-        if postOnly is True:
-            extendedPostFlags = flags + ',post' if (flags is not None) else 'post'
+        postOnly, paramsPostOnly = self.handle_post_only(isMarket, False, paramsOmitted2)
+        if postOnly:
+            extendedPostFlags = 'post'
+            if flags is not None:
+                extendedPostFlags = flags + ',post'
             request['oflags'] = extendedPostFlags
         if (flags is not None) and not ('oflags' in request):
             request['oflags'] = flags
-        params = self.omit(params, ['timeInForce', 'reduceOnly', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
-        return [request, params]
+        paramsOmitted3 = self.omit(paramsPostOnly, ['timeInForce', 'reduceOnly', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
+        return [request, paramsOmitted3]
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2201,35 +2227,34 @@ class kraken(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
-            raise NotSupported(self.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted')
+        if not self.safe_bool(market, 'spot', False):
+            raise NotSupported(self.id + ' editOrder() does not support ' + self.safe_string(market, 'type', '') + ' orders, only spot orders are accepted')
         request = {
             'txid': id,
         }
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'cl_ord_id')
+        paramsOmitted = self.omit(params, ['clientOrderId', 'cl_ord_id']) if (clientOrderId is not None) else params
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
-            params = self.omit(params, ['clientOrderId', 'cl_ord_id'])
             request = self.omit(request, 'txid')
         isMarket = (type == 'market')
         postOnly = None
-        postOnly, params = self.handle_post_only(isMarket, False, params)
-        if postOnly is True:
+        postOnly, paramsOmitted = self.handle_post_only(isMarket, False, paramsOmitted)
+        if postOnly:
             request['post_only'] = 'true'  # not using boolean in this case, because the urlencodedNested transforms it into 'True' string
         if amount is not None:
             request['order_qty'] = self.amount_to_precision(symbol, amount)
         if price is not None:
             request['limit_price'] = self.price_to_precision(symbol, price)
-        allTriggerPrices = self.safe_string_n(params, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent'])
+        allTriggerPrices = self.safe_string_n(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent'])
         if allTriggerPrices is not None:
-            offset = self.safe_string(params, 'offset')
-            params = self.omit(params, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
+            offset = self.safe_string(paramsOmitted, 'offset')
+            paramsOmitted = self.omit(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset'])
             if offset is not None:
-                allTriggerPrices = offset + allTriggerPrices
-                request['trigger_price'] = allTriggerPrices
+                request['trigger_price'] = offset + allTriggerPrices
             else:
                 request['trigger_price'] = self.price_to_precision(symbol, allTriggerPrices)
-        response = self.privatePostAmendOrder(self.extend(request, params))
+        response = self.privatePostAmendOrder(self.extend(request, paramsOmitted))
         #
         #     {
         #         "error": [],
@@ -2239,7 +2264,7 @@ class kraken(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2263,7 +2288,7 @@ class kraken(Exchange, ImplicitAPI):
         query = params
         if clientOrderId is not None:
             request['userref'] = clientOrderId
-            query = self.omit(params, ['userref', 'clientOrderId'])
+            query = self.omit(query, ['userref', 'clientOrderId'])
         response = self.privatePostQueryOrders(self.extend(request, query))
         #
         #     {
@@ -2302,7 +2327,7 @@ class kraken(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        result = self.safe_dict(response, 'result', [])
+        result = self.safe_dict(response, 'result', {})
         if not (id in result):
             raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id)
         return self.parse_order(self.extend({'id': id}, result[id]))
@@ -2320,35 +2345,40 @@ class kraken(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        orderTrades = self.safe_value(params, 'trades')
+        orderTrades = self.safe_list(params, 'trades')
         tradeIds = []
         if orderTrades is None:
             raise ArgumentsRequired(self.id + " fetchOrderTrades() requires a unified order structure in the params argument or a 'trades' param (an array of trade id strings)")
         else:
             for i in range(0, len(orderTrades)):
-                orderTrade = orderTrades[i]
-                if isinstance(orderTrade, str):
-                    tradeIds.append(orderTrade)
+                orderTradeId = self.safe_string(orderTrades, i)
+                if orderTradeId is not None:
+                    tradeIds.append(orderTradeId)
                 else:
-                    tradeIds.append(orderTrade['id'])
+                    tradeIds.append(self.safe_string(orderTrades[i], 'id'))
         if self.markets is None:
             self.load_markets()
-        if symbol is not None:
-            symbol = self.symbol(symbol)
+        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
         options = self.safe_dict(self.options, 'fetchOrderTrades', {})
         batchSize = self.safe_integer(options, 'batchSize', 20)
         numTradeIds = len(tradeIds)
-        numBatches = self.parse_to_int(numTradeIds / batchSize)
-        numBatches = self.sum(numBatches, 1)
+        # full batches of batchSize ids, then the remainder (an empty one when the ids divide evenly)
+        batches = []
+        batch = []
+        for i in range(0, numTradeIds):
+            tradeId = self.safe_string(tradeIds, i, '')
+            batch.append(tradeId)
+            batchLength = len(batch)
+            if batchLength >= batchSize:
+                fullBatch = ','.join(batch)
+                batches.append(fullBatch)
+                batch = []
+        lastBatch = ','.join(batch)
+        batches.append(lastBatch)
         result = []
-        for j in range(0, numBatches):
-            requestIds = []
-            for k in range(0, batchSize):
-                index = self.sum(j * batchSize, k)
-                if index < numTradeIds:
-                    requestIds.append(tradeIds[index])
+        for j in range(0, len(batches)):
             request = {
-                'txid': ','.join(requestIds),
+                'txid': batches[j],
             }
             response = self.privatePostQueryTrades(request)
             #
@@ -2372,16 +2402,20 @@ class kraken(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            rawTrades = self.safe_value(response, 'result')
+            rawTrades = self.safe_dict(response, 'result', {})
             ids = list(rawTrades.keys())
+            rawTradesWithIds = {}
             for i in range(0, len(ids)):
-                rawTrades[ids[i]]['id'] = ids[i]
-            trades = self.parse_trades(rawTrades, None, since, limit)
-            tradesFilteredBySymbol = self.filter_by_symbol(trades, symbol)
+                rawTradeId = ids[i]
+                rawTradeWithId = self.extend({}, rawTrades[rawTradeId])
+                rawTradeWithId['id'] = rawTradeId
+                rawTradesWithIds[rawTradeId] = rawTradeWithId
+            trades = self.parse_trades(self.to_array(rawTradesWithIds), None, since, limit)
+            tradesFilteredBySymbol = self.filter_by_symbol(trades, symbolResolved)
             result = self.array_concat(result, tradesFilteredBySymbol)
         return result
 
-    def fetch_orders_by_ids(self, ids: object, symbol: Str = None, params: dict = {}) -> list[Order]:
+    def fetch_orders_by_ids(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
         fetch orders by the list of order id
 
@@ -2434,11 +2468,11 @@ class kraken(Exchange, ImplicitAPI):
         if since is not None:
             request['start'] = self.parse_to_int(since / 1000)
         until = self.safe_string_2(params, 'until', 'till')
+        paramsOmitted = self.omit(params, ['until', 'till']) if (until is not None) else params
         if until is not None:
-            params = self.omit(params, ['until', 'till'])
             untilDivided = Precise.string_div(until, '1000')
             request['end'] = self.parse_to_int(Precise.string_add(untilDivided, '1'))
-        response = self.privatePostTradesHistory(self.extend(request, params))
+        response = self.privatePostTradesHistory(self.extend(request, paramsOmitted))
         #
         #     {
         #         "error": [],
@@ -2470,12 +2504,16 @@ class kraken(Exchange, ImplicitAPI):
         tradesResult = self.safe_dict(response, 'result', {})
         trades = self.safe_dict(tradesResult, 'trades', {})
         ids = list(trades.keys())
+        tradesWithIds = {}
         for i in range(0, len(ids)):
-            trades[ids[i]]['id'] = ids[i]
+            tradeId = ids[i]
+            tradeWithId = self.extend({}, trades[tradeId])
+            tradeWithId['id'] = tradeId
+            tradesWithIds[tradeId] = tradeWithId
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        tradesList = self.to_array(trades)
+        tradesList = self.to_array(tradesWithIds)
         return self.parse_trades(tradesList, market, since, limit)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -2495,17 +2533,17 @@ class kraken(Exchange, ImplicitAPI):
             self.load_markets()
         response = None
         requestId = self.safe_value(params, 'userref', id)  # string or integer
-        params = self.omit(params, 'userref')
+        paramsUserref = self.omit(params, 'userref')
         request = {
             'txid': requestId,  # order id or userref
         }
-        clientOrderId = self.safe_string_2(params, 'clientOrderId', 'cl_ord_id')
+        clientOrderId = self.safe_string_2(paramsUserref, 'clientOrderId', 'cl_ord_id')
+        paramsOmitted = self.omit(paramsUserref, ['clientOrderId', 'cl_ord_id']) if (clientOrderId is not None) else paramsUserref
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
-            params = self.omit(params, ['clientOrderId', 'cl_ord_id'])
             request = self.omit(request, 'txid')
         try:
-            response = self.privatePostCancelOrder(self.extend(request, params))
+            response = self.privatePostCancelOrder(self.extend(request, paramsOmitted))
             #
             #    {
             #        error: [],
@@ -2632,14 +2670,14 @@ class kraken(Exchange, ImplicitAPI):
         if since is not None:
             request['start'] = self.parse_to_int(since / 1000)
         userref = self.safe_integer(params, 'userref')
+        paramsOmitted = self.omit(params, 'userref') if (userref is not None) else params
         if userref is not None:
             request['userref'] = userref
-            params = self.omit(params, 'userref')
-        clientOrderId = self.safe_string(params, 'clientOrderId')
+        clientOrderId = self.safe_string(paramsOmitted, 'clientOrderId')
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
-            params = self.omit(params, 'clientOrderId')
-        response = self.privatePostOpenOrders(self.extend(request, params))
+            paramsOmitted = self.omit(paramsOmitted, 'clientOrderId')
+        response = self.privatePostOpenOrders(self.extend(request, paramsOmitted))
         #
         #     {
         #         "error": [],
@@ -2711,15 +2749,15 @@ class kraken(Exchange, ImplicitAPI):
         if since is not None:
             request['start'] = self.parse_to_int(since / 1000)
         userref = self.safe_integer(params, 'userref')
+        paramsOmitted = self.omit(params, 'userref') if (userref is not None) else params
         if userref is not None:
             request['userref'] = userref
-            params = self.omit(params, 'userref')
-        clientOrderId = self.safe_string(params, 'clientOrderId')
+        clientOrderId = self.safe_string(paramsOmitted, 'clientOrderId')
         if clientOrderId is not None:
             request['cl_ord_id'] = clientOrderId
-            params = self.omit(params, 'clientOrderId')
-        request, params = self.handle_until_option('end', request, params)
-        response = self.privatePostClosedOrders(self.extend(request, params))
+            paramsOmitted = self.omit(paramsOmitted, 'clientOrderId')
+        request, paramsOmitted = self.handle_until_option('end', request, paramsOmitted)
+        response = self.privatePostClosedOrders(self.extend(request, paramsOmitted))
         #
         #     {
         #         "error":[],
@@ -2772,7 +2810,7 @@ class kraken(Exchange, ImplicitAPI):
             orders.append(self.extend({'id': id}, item))
         return self.parse_orders(orders, market, since, limit)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         # IFEX transaction states
         statuses = {
             'Initial': 'pending',
@@ -2894,7 +2932,7 @@ class kraken(Exchange, ImplicitAPI):
             },
         }
 
-    def parse_transactions_by_type(self, type: object, transactions: object, code: Str = None, since: Int = None, limit: Int = None):
+    def parse_transactions_by_type(self, type: str, transactions: list[dict], code: Str = None, since: Int = None, limit: Int = None) -> list[Transaction]:
         result = []
         for i in range(0, len(transactions)):
             transaction = self.parse_transaction(self.extend({
@@ -2928,11 +2966,11 @@ class kraken(Exchange, ImplicitAPI):
             sinceString = self.number_to_string(since)
             request['start'] = Precise.string_div(sinceString, '1000')
         until = self.safe_string_2(params, 'until', 'till')
+        paramsOmitted = self.omit(params, ['until', 'till']) if (until is not None) else params
         if until is not None:
-            params = self.omit(params, ['until', 'till'])
             untilDivided = Precise.string_div(until, '1000')
             request['end'] = Precise.string_add(untilDivided, '1')
-        response = self.privatePostDepositStatus(self.extend(request, params))
+        response = self.privatePostDepositStatus(self.extend(request, paramsOmitted))
         #
         #     {  error: [],
         #       "result": [ { "method": "Ether (Hex)",
@@ -2989,11 +3027,10 @@ class kraken(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
-            params['cursor'] = True
-            return self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, limit, params, 'next_cursor', 'cursor')
+            paramsPaginate['cursor'] = True
+            return self.fetch_paginated_call_cursor('fetchWithdrawals', code, since, limit, paramsPaginate, 'next_cursor', 'cursor')
         request = {}
         if code is not None:
             currency = self.currency(code)
@@ -3001,12 +3038,12 @@ class kraken(Exchange, ImplicitAPI):
         if since is not None:
             sinceString = self.number_to_string(since)
             request['start'] = Precise.string_div(sinceString, '1000')
-        until = self.safe_string_2(params, 'until', 'till')
+        until = self.safe_string_2(paramsPaginate, 'until', 'till')
+        paramsOmitted = self.omit(paramsPaginate, ['until', 'till']) if (until is not None) else paramsPaginate
         if until is not None:
-            params = self.omit(params, ['until', 'till'])
             untilDivided = Precise.string_div(until, '1000')
             request['end'] = Precise.string_add(untilDivided, '1')
-        response = self.privatePostWithdrawStatus(self.extend(request, params))
+        response = self.privatePostWithdrawStatus(self.extend(request, paramsOmitted))
         #
         # with no pagination
         #     {  error: [],
@@ -3045,20 +3082,18 @@ class kraken(Exchange, ImplicitAPI):
         #        }
         #     }
         #
-        rawWithdrawals = None
-        result = self.safe_value(response, 'result')
-        if not isinstance(result, list):
-            rawWithdrawals = self.add_pagination_cursor_to_result(result)
-        else:
-            rawWithdrawals = result
+        resultList = self.safe_list(response, 'result')
+        if resultList is not None:
+            return self.parse_transactions_by_type('withdrawal', resultList, code, since, limit)
+        rawWithdrawals = self.add_pagination_cursor_to_result(self.safe_dict(response, 'result', {}))
         return self.parse_transactions_by_type('withdrawal', rawWithdrawals, code, since, limit)
 
-    def add_pagination_cursor_to_result(self, result: object):
+    def add_pagination_cursor_to_result(self, result: dict) -> list[dict]:
         cursor = self.safe_string(result, 'next_cursor')
-        data = self.safe_value(result, 'withdrawals')
+        data = self.safe_list(result, 'withdrawals', [])
         dataLength = len(data)
         if cursor is not None and dataLength > 0:
-            last = data[dataLength - 1]
+            last = self.extend({}, data[dataLength - 1])
             last['next_cursor'] = cursor
             data[dataLength - 1] = last
         return data
@@ -3118,7 +3153,8 @@ class kraken(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        return self.safe_value(response, 'result')
+        result = self.safe_list(response, 'result', [])
+        return result
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
@@ -3134,18 +3170,19 @@ class kraken(Exchange, ImplicitAPI):
             self.load_markets()
         currency = self.currency(code)
         network = self.safe_string_upper(params, 'network')
-        networks = self.safe_dict(self.options, 'networks', {})
-        network = self.safe_string(networks, network, network)  # support ETH > ERC20 aliases
-        params = self.omit(params, 'network')
+        if network is not None:
+            network = self.safe_string(self.networkAliases, network, network)
+        paramsOmitted = self.omit(params, 'network')
+        codeResolved = code
         if (code == 'USDT') and (network == 'TRC20'):
-            code = code + '-' + network
+            codeResolved = code + '-' + network
         defaultDepositMethods = self.safe_dict(self.options, 'depositMethods', {})
-        defaultDepositMethod = self.safe_string(defaultDepositMethods, code)
-        depositMethod = self.safe_string(params, 'method', defaultDepositMethod)
+        defaultDepositMethod = self.safe_string(defaultDepositMethods, codeResolved)
+        depositMethod = self.safe_string(paramsOmitted, 'method', defaultDepositMethod)
         # if the user has specified an exchange-specific method in params
         # we pass it as is, otherwise we take the 'network' unified param
         if depositMethod is None:
-            depositMethods = self.fetch_deposit_methods(code)
+            depositMethods = self.fetch_deposit_methods(codeResolved)
             if network is not None:
                 # find best matching deposit method, or fallback to the first one
                 for i in range(0, len(depositMethods)):
@@ -3163,7 +3200,7 @@ class kraken(Exchange, ImplicitAPI):
             'asset': currency['id'],
             'method': depositMethod,
         }
-        response = self.privatePostDepositAddresses(self.extend(request, params))
+        response = self.privatePostDepositAddresses(self.extend(request, paramsOmitted))
         #
         #     {
         #         "error":[],
@@ -3175,10 +3212,10 @@ class kraken(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         firstResult = self.safe_dict(result, 0, {})
         if firstResult is None:
-            raise InvalidAddress(self.id + ' privatePostDepositAddresses() returned no addresses for ' + code)
+            raise InvalidAddress(self.id + ' privatePostDepositAddresses() returned no addresses for ' + codeResolved)
         return self.parse_deposit_address(firstResult, currency)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "address":"0x77b5051f97efa9cc52c9ad5b023a53fc15c200d3",
@@ -3187,8 +3224,8 @@ class kraken(Exchange, ImplicitAPI):
         #
         address = self.safe_string(depositAddress, 'address')
         tag = self.safe_string(depositAddress, 'tag')
-        currency = self.safe_currency(None, currency)
-        code = currency['code']
+        currencyResolved = self.safe_currency(None, currency)
+        code = self.safe_string(currencyResolved, 'code')
         self.check_address(address)
         return {
             'info': depositAddress,
@@ -3198,7 +3235,7 @@ class kraken(Exchange, ImplicitAPI):
             'tag': tag,
         }
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -3207,12 +3244,14 @@ class kraken(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to, not required can be '' or None/none/None
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        if 'key' in params:
+        tagAndParams = self.handle_param_string(params, 'tag')
+        tagWithdrawTag = tagAndParams[0]
+        paramsWithdrawTag = tagAndParams[1]
+        if 'key' in paramsWithdrawTag:
             self.load_markets()
             currency = self.currency(code)
             request = {
@@ -3222,8 +3261,8 @@ class kraken(Exchange, ImplicitAPI):
             }
             if address is not None and address != '':
                 request['address'] = address
-                self.check_address(address)
-            response = self.privatePostWithdraw(self.extend(request, params))
+                self.check_address(address, code, tagWithdrawTag)
+            response = self.privatePostWithdraw(self.extend(request, paramsWithdrawTag))
             #
             #     {
             #         "error": [],
@@ -3299,10 +3338,10 @@ class kraken(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         result = self.safe_list(response, 'result')
-        results = self.parse_positions(result, symbols)
-        return self.filter_by_array_positions(results, 'symbol', symbols, False)
+        results = self.parse_positions(result, symbolsNormalized)
+        return self.filter_by_array_positions(results, 'symbol', symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -3320,7 +3359,9 @@ class kraken(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(position, 'pair')
         rawSide = self.safe_string(position, 'type')
-        side = 'long' if (rawSide == 'buy') else 'short'
+        side = 'short'
+        if rawSide == 'buy':
+            side = 'long'
         return self.safe_position({
             'info': position,
             'id': None,
@@ -3352,7 +3393,7 @@ class kraken(Exchange, ImplicitAPI):
             'takeProfitPrice': None,
         })
 
-    def parse_account_type(self, account: object):
+    def parse_account_type(self, account: str) -> Str:
         accountByType = {
             'spot': 'Spot Wallet',
             'swap': 'Futures Wallet',
@@ -3442,13 +3483,14 @@ class kraken(Exchange, ImplicitAPI):
             'status': 'sucess',
         }
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = '/' + self.version + '/' + api + '/' + path
-        if api == 'public':
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        url = '/' + self.version + '/' + apiName + '/' + path
+        if apiName == 'public':
             if len(params) > 0:
                 # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 url += '?' + self.urlencode_nested(params)
-        elif api == 'private':
+        elif apiName == 'private':
             price = self.safe_string(params, 'price')
             isTriggerPercent = False
             if price is not None:
@@ -3456,60 +3498,70 @@ class kraken(Exchange, ImplicitAPI):
             isCancelOrderBatch = (path == 'CancelOrderBatch')
             isBatchOrder = (path == 'AddOrderBatch')
             self.check_required_credentials()
-            nonce = str(self.nonce())
-            if isCancelOrderBatch or isTriggerPercent or isBatchOrder:
-                body = self.json(self.extend({'nonce': nonce}, params))
+            # kraken rejects a nonce that is not greater than the previous one for the key (EAPI:Invalid nonce)
+            nonce = str(self.incrementing_nonce())
+            isJsonBody = isCancelOrderBatch or isTriggerPercent or isBatchOrder
+            # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
+            bodySigned = None
+            if isJsonBody:
+                bodySigned = self.json(self.extend({'nonce': nonce}, params))
             else:
-                # rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
-                body = self.urlencode_nested(self.extend({'nonce': nonce}, params))
-            auth = self.encode(nonce + body)
+                bodySigned = self.urlencode_nested(self.extend({'nonce': nonce}, params))
+            auth = self.encode(nonce + bodySigned)
             hash = self.hash(auth, 'sha256', 'binary')
             binary = self.encode(url)
             binhash = self.binary_concat(binary, hash)
             secret = self.base64_to_binary(self.secret)
             signature = self.hmac(binhash, secret, hashlib.sha512, 'base64')
-            headers = {
+            headersSigned = {
                 'API-Key': self.apiKey,
                 'API-Sign': signature,
             }
-            if isCancelOrderBatch or isTriggerPercent or isBatchOrder:
-                headers['Content-Type'] = 'application/json'
+            if isJsonBody:
+                headersSigned['Content-Type'] = 'application/json'
             else:
-                headers['Content-Type'] = 'application/x-www-form-urlencoded'
+                headersSigned['Content-Type'] = 'application/x-www-form-urlencoded'
+            baseApiUrl = self.safe_string(self.urls['api'], apiName)
+            if baseApiUrl is None:
+                raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+            urlSigned = baseApiUrl + url
+            return {'url': urlSigned, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         else:
             url = '/' + path
-        url = self.urls['api'][api] + url
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        return {'url': apiUrl + url, 'method': method, 'body': None, 'headers': None}
 
-    def nonce(self) -> float:
-        return self.milliseconds() - self.options['timeDifference']
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if code == 520:
             raise ExchangeNotAvailable(self.id + ' ' + str(code) + ' ' + reason)
         if response is None:
             return None
-        if body[0] == '{':
-            if not isinstance(response, str):
-                message = self.id + ' ' + body
-                if 'error' in response:
-                    numErrors = len(response['error'])
-                    if numErrors > 0:
-                        for i in range(0, len(response['error'])):
-                            error = response['error'][i]
+        if self.safe_string(body, 0) == '{':
+            message = self.id + ' ' + body
+            errors = self.safe_list(response, 'error')
+            if errors is not None:
+                numErrors = len(errors)
+                if numErrors > 0:
+                    for i in range(0, numErrors):
+                        error = self.safe_string(errors, i)
+                        self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
+                        self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
+                    raise ExchangeError(message)
+            # handleCreateOrdersErrors:
+            result = self.safe_dict(response, 'result')
+            if result is not None:
+                if 'orders' in result:
+                    orders = self.safe_list(result, 'orders', [])
+                    for i in range(0, len(orders)):
+                        order = self.safe_dict(orders, i)
+                        error = self.safe_string(order, 'error')
+                        if error is not None:
                             self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
                             self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
-                        raise ExchangeError(message)
-                # handleCreateOrdersErrors:
-                if 'result' in response:
-                    result = self.safe_dict(response, 'result', {})
-                    if 'orders' in result:
-                        orders = self.safe_list(result, 'orders', [])
-                        for i in range(0, len(orders)):
-                            order = orders[i]
-                            error = self.safe_string(order, 'error')
-                            if error is not None:
-                                self.throw_exactly_matched_exception(self.exceptions['exact'], error, message)
-                                self.throw_broadly_matched_exception(self.exceptions['broad'], error, message)
-                                raise ExchangeError(message)
+                            raise ExchangeError(message)
         return None

@@ -27,7 +27,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
 
     // METHODS BELOW THIS LINE ARE TRANSPILED FROM TYPESCRIPT
 
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'prediction' => true,
@@ -96,7 +96,18 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         if ($singleQuery !== null) {
             return array( $singleQuery );
         }
-        return $this->safe_list($params, 'queries', array());
+        // every element must be a string (a number is stringified like safeString does), so all ports see string[]
+        $rawQueries = $this->to_array($this->safe_list($params, 'queries', array()));
+        $rawQueriesLength = count($rawQueries);
+        $queries = array();
+        for ($i = 0; $i < $rawQueriesLength; $i++) {
+            $query = $this->safe_string($rawQueries, $i);
+            if ($query === null) {
+                throw new BadRequest($this->id . ' params.queries must be a list of strings');
+            }
+            $queries[] = $query;
+        }
+        return $queries;
     }
 
     public function require_event_query($params = array()) {
@@ -118,13 +129,13 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $extraScopeParamsLength = count($extraScopeParams);
         $extraNames = '';
         for ($i = 0; $i < $extraScopeParamsLength; $i++) {
-            $scopeKey = $extraScopeParams[$i];
+            $scopeKey = $this->safe_string($extraScopeParams, $i, '');
             if (is_array($params) && array_key_exists($scopeKey ?? '', $params)) {
                 return null;
             }
             $extraNames = $extraNames . ', ' . $scopeKey;
         }
-        throw new ArgumentsRequired($this->id . ' fetchEvents() requires at least one of $query, $queries, $tags, $eventId, slug' . $extraNames . ' to scope the search');
+        throw new ArgumentsRequired($this->id . ' fetchEvents() requires at least one of query, queries, tags, eventId, slug' . $extraNames . ' to scope the search');
     }
 
     public function apply_event_fetch_params(array $events, $params = array(), ?array $queries = null) {
@@ -139,11 +150,11 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         if (($eventId !== null) || ($slug !== null)) {
             $filtered = array();
             for ($i = 0; $i < count($result); $i++) {
-                $event = $result[$i];
+                $event = $this->safe_dict($result, $i);
                 $idMatch = ($eventId !== null) && ($this->safe_string($event, 'id') === $eventId);
                 $slugMatch = ($slug !== null) && ($this->safe_string($event, 'slug') === $slug);
                 if ($idMatch || $slugMatch) {
-                    $filtered[] = $event;
+                    $filtered[] = $this->safe_value($result, $i);
                 }
             }
             $result = $filtered;
@@ -161,7 +172,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         }
         $sort = $this->safe_string($params, 'sort');
         if ($sort !== null) {
-            $sortKey = null;
+            $sortKey = '';
             if ($sort === 'volume') {
                 $sortKey = 'volume';
             } elseif ($sort === 'liquidity') {
@@ -169,14 +180,17 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             } elseif ($sort === 'newest') {
                 $sortKey = 'created';
             }
-            if ($sortKey !== null) {
+            if ($sortKey !== '') {
                 // normalize the sort key on every row first — sortBy reads it with a raw
                 // subscript, which raises KeyError/undefined-index in Python/PHP when a
                 // venue's parsed event omits the field (JS alone tolerates the miss)
+                $sortable = array();
                 for ($i = 0; $i < count($result); $i++) {
-                    $result[$i][$sortKey] = $this->safe_number($result[$i], $sortKey, 0);
+                    $sortPatch = array();
+                    $sortPatch[$sortKey] = $this->safe_number($result[$i], $sortKey, 0);
+                    $sortable[] = $this->extend($this->safe_dict($result, $i, array()), $sortPatch);
                 }
-                $result = $this->sort_by($result, $sortKey, true, 0);
+                $result = $this->sort_by($sortable, $sortKey, true, 0);
             }
         }
         $limit = $this->safe_integer($params, 'limit');
@@ -184,9 +198,10 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             // clamp to the result length: arraySlice(x, 0, limit) with limit > length panics in Go
             // via reflect Slice, and throws in C#, unlike JS/Python which return the whole array
             $resultLength = count($result);
-            $sliceEnd = $limit;
-            if ($sliceEnd > $resultLength) {
-                $sliceEnd = $resultLength;
+            $limitValue = $this->safe_integer($params, 'limit', 0);
+            $sliceEnd = $resultLength;
+            if ($limitValue < $resultLength) {
+                $sliceEnd = $limitValue;
             }
             $result = $this->array_slice($result, 0, $sliceEnd);
         }
@@ -201,45 +216,39 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $wantActive = ($status === 'active');
         $result = array();
         for ($i = 0; $i < count($events); $i++) {
-            $event = $events[$i];
+            $event = $this->safe_dict($events, $i);
             $isActive = $this->safe_bool($event, 'active');
             // keep events whose status is unknown (already filtered server-side, no `active` field)
             if (($isActive === null) || ($isActive === $wantActive)) {
-                $result[] = $event;
+                $result[] = $this->safe_value($events, $i);
             }
         }
         return $result;
     }
 
-    public function filter_events_by_search_in(array $events, ?array $queries, ?string $searchIn = null) {
+    public function filter_events_by_search_in(array $events, ?array $queries = null, ?string $searchIn = null) {
         // keep events whose title and/or description contains one of the queries (searchIn defaults to 'both')
         // own-line length read so the regex transpiler uses count() (array) not strlen() (string)
         $queriesLength = 0;
         if ($queries !== null) {
             $queriesLength = count($queries);
         }
-        if (($searchIn === null) || ($queries === null) || ($queriesLength === 0)) {
+        if (($searchIn === null) || ($queriesLength === 0)) {
             return $events;
         }
         $checkTitle = ($searchIn === 'title') || ($searchIn === 'both');
         $checkDescription = ($searchIn === 'description') || ($searchIn === 'both');
         $result = array();
         for ($i = 0; $i < count($events); $i++) {
-            $event = $events[$i];
+            $event = $this->safe_dict($events, $i);
             $title = $this->safe_string_lower($event, 'title', '');
             $description = $this->safe_string_lower($event, 'description', '');
             $matched = false;
-            for ($qi = 0; $qi < count($queries); $qi++) {
-                $q = strtolower($queries[$qi]);
-                if ($title === null) {
-                    throw new ExchangeError($this->id . ' filterEventsBySearchIn() missing title');
-                }
+            for ($qi = 0; $qi < $queriesLength; $qi++) {
+                $q = strtolower($this->safe_string($queries, $qi, ''));
                 if ($checkTitle && (mb_strpos($title, $q) !== false)) {
                     $matched = true;
                     break;
-                }
-                if ($description === null) {
-                    throw new ExchangeError($this->id . ' filterEventsBySearchIn() missing description');
                 }
                 if ($checkDescription && (mb_strpos($description, $q) !== false)) {
                     $matched = true;
@@ -247,7 +256,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 }
             }
             if ($matched) {
-                $result[] = $event;
+                $result[] = $this->safe_value($events, $i);
             }
         }
         return $result;
@@ -282,12 +291,16 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
     public function filter_events_by_tags(array $events, ?array $tags = null) {
         // keep events carrying one of the requested tags; tolerant to string tags and to
         // object tags ({ slug, title, ... }) since venues differ. no-op when no tags requested
-        if (($tags === null) || (strlen($tags) === 0)) {
+        $tagsLength = 0;
+        if ($tags !== null) {
+            $tagsLength = count($tags);
+        }
+        if ($tagsLength === 0) {
             return $events;
         }
         $wanted = array();
-        for ($i = 0; $i < count($tags); $i++) {
-            $wantedKey = $this->normalize_tag_key($tags[$i]);
+        for ($i = 0; $i < $tagsLength; $i++) {
+            $wantedKey = $this->normalize_tag_key($this->safe_string($tags, $i, ''));
             if ($wantedKey !== '') {
                 // an empty normalized key would substring-match every tag
                 $wanted[] = $wantedKey;
@@ -295,19 +308,20 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         }
         $result = array();
         for ($i = 0; $i < count($events); $i++) {
-            $event = $events[$i];
+            $event = $this->safe_dict($events, $i);
             $eventTags = $this->safe_list($event, 'tags', array());
             $matched = false;
             for ($ti = 0; $ti < count($eventTags); $ti++) {
                 $tag = $eventTags[$ti];
-                $tagLabel = null;
+                // a tag without a label reads as '' and normalizes to an empty key, which matches nothing
+                $tagLabel = '';
                 if (gettype($tag) === 'string') {
-                    $tagLabel = $tag;
+                    $tagLabel = $this->safe_string($eventTags, $ti, '');
                 } else {
-                    $tagLabel = $this->safe_string_2($tag, 'slug', 'title');
+                    $tagLabel = $this->safe_string_2($tag, 'slug', 'title', '');
                 }
-                if ($tagLabel !== null) {
-                    $tagKey = $this->normalize_tag_key($tagLabel);
+                $tagKey = $this->normalize_tag_key($tagLabel);
+                if ($tagKey !== '') {
                     for ($wi = 0; $wi < count($wanted); $wi++) {
                         if (mb_strpos($tagKey, $wanted[$wi]) !== false) {
                             $matched = true;
@@ -320,7 +334,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 }
             }
             if ($matched) {
-                $result[] = $event;
+                $result[] = $this->safe_value($events, $i);
             }
         }
         return $result;
@@ -345,7 +359,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             $this->events_by_slug = array();
         }
         for ($i = 0; $i < count($events); $i++) {
-            $event = $events[$i];
+            $event = $this->safe_dict($events, $i);
             $id = $this->safe_string($event, 'id');
             $slug = $this->safe_string($event, 'slug');
             $handle = $this->safe_string($event, 'event');
@@ -412,26 +426,26 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // cache-only event resolver (the event analogue of this.outcome) - the cache fills
         // through fetchEvents; this never fetches
         if (($this->events !== null) && (is_array($this->events) && array_key_exists($eventIdOrSlug ?? '', $this->events))) {
-            return $this->events[$eventIdOrSlug];
+            return $this->safe_dict($this->events, $eventIdOrSlug);
         }
         if (($this->events_by_slug !== null) && (is_array($this->events_by_slug) && array_key_exists($eventIdOrSlug ?? '', $this->events_by_slug))) {
-            return $this->events_by_slug[$eventIdOrSlug];
+            return $this->safe_dict($this->events_by_slug, $eventIdOrSlug);
         }
         throw new BadSymbol($this->id . ' has no cached event ' . $eventIdOrSlug . " - call fetchEvents (array( 'query' => ... )) first");
     }
 
     public function outcome(?string $outcomeSymbol) {
         if ($outcomeSymbol === null) {
-            throw new ArgumentsRequired($this->id . ' outcome() requires an $outcomeSymbol argument');
+            throw new ArgumentsRequired($this->id . ' outcome() requires an outcomeSymbol argument');
         }
         if (($this->outcomes === null) || $this->is_empty($this->outcomes)) {
             throw new ExchangeError($this->id . ' outcomes not loaded - call loadOutcomes () or an outcome-addressed method first');
         }
         if (is_array($this->outcomes) && array_key_exists($outcomeSymbol ?? '', $this->outcomes)) {
-            return $this->outcomes[$outcomeSymbol];
+            return $this->safe_value($this->outcomes, $outcomeSymbol);
         }
         if (($this->outcomes_by_id !== null) && (is_array($this->outcomes_by_id) && array_key_exists($outcomeSymbol ?? '', $this->outcomes_by_id))) {
-            return $this->outcomes_by_id[$outcomeSymbol];
+            return $this->safe_value($this->outcomes_by_id, $outcomeSymbol);
         }
         throw new BadSymbol($this->id . ' does not have outcome ' . $outcomeSymbol . ' - pass a known outcome handle or outcomeId, or call fetchEvents ()/loadOutcomes () first');
     }
@@ -452,24 +466,31 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         return false;
     }
 
-    public function safe_outcome(?string $outcomeIdOrSymbol, mixed $outcomeObj = null) {
+    public function safe_outcome(?string $outcomeIdOrSymbol, ?array $market = null) {
         if ($outcomeIdOrSymbol !== null) {
             if (($this->outcomes !== null) && (is_array($this->outcomes) && array_key_exists($outcomeIdOrSymbol ?? '', $this->outcomes))) {
-                return $this->outcomes[$outcomeIdOrSymbol];
+                return $this->safe_value($this->outcomes, $outcomeIdOrSymbol);
             }
             if (($this->outcomes_by_id !== null) && (is_array($this->outcomes_by_id) && array_key_exists($outcomeIdOrSymbol ?? '', $this->outcomes_by_id))) {
-                return $this->outcomes_by_id[$outcomeIdOrSymbol];
+                return $this->safe_value($this->outcomes_by_id, $outcomeIdOrSymbol);
             }
         }
-        if ($outcomeObj !== null) {
-            return $outcomeObj;
+        if ($market !== null) {
+            return $market;
         }
-        return array( 'outcome' => $outcomeIdOrSymbol, 'outcomeId' => $outcomeIdOrSymbol, 'market' => null, 'label' => null, 'event' => null, 'info' => array());
+        // stub for an unknown handle; it only carries the identity keys, not the market fields
+        $outcomeObjValue = array( 'outcome' => $outcomeIdOrSymbol, 'outcomeId' => $outcomeIdOrSymbol, 'market' => null, 'label' => null, 'event' => null, 'info' => array());
+        return $outcomeObjValue;
     }
 
     public function safe_outcome_symbol(?string $outcomeIdOrSymbol, mixed $outcomeObj = null) {
-        $outcomeObj = $this->safe_outcome($outcomeIdOrSymbol, $outcomeObj);
-        return $outcomeObj['outcome'];
+        // outcomeObj may be any outcome-shaped dict, not only a market: read it here instead of
+        // handing it to safeOutcome (whose fallback slot is a Market)
+        if (!$this->has_outcome($outcomeIdOrSymbol) && ($outcomeObj !== null)) {
+            return $this->safe_string($outcomeObj, 'outcome');
+        }
+        $outcomeObjValue = $this->safe_outcome($outcomeIdOrSymbol);
+        return $this->safe_string($outcomeObjValue, 'outcome');
     }
 
     public function shorten_slug(?string $slug) {
@@ -565,10 +586,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // removal so labels like "UP OR DOWN" survive intact) — venue labels with spaces or
         // currency symbols ("JD Vance", a dollar-sign price) yield clean handles (JD_VANCE, 120)
         // instead of leaking raw text into the outcome handle
-        if ($outcome === null) {
-            $outcome = '';
-        }
-        $upper = strtoupper($outcome);
+        $upper = ($outcome === null) ? '' : strtoupper($outcome);
         $allowed = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
         $chars = $this->string_to_chars_array($upper);
         $label = '';
@@ -608,10 +626,11 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // strip the alias back off the stored rows — venues assemble user-visible event
         // structures from this.markets (hyperliquid groups its outcome markets that way),
         // so a leftover 'symbol' key would leak the deprecated field back to the caller
-        $marketKeys = is_array($stored) ? array_keys($stored) : array();
+        $storedCopy = $this->extend(array(), $stored);
+        $marketKeys = is_array($storedCopy) ? array_keys($storedCopy) : array();
         for ($i = 0; $i < count($marketKeys); $i++) {
             $key = $marketKeys[$i];
-            $stored[$key] = $this->omit($stored[$key], 'symbol');
+            $stored[$key] = $this->omit($this->safe_dict($stored, $key, array()), 'symbol');
         }
         $this->populate_outcomes();
         return $stored;
@@ -632,7 +651,10 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         }
         $outcomesList = $this->safe_list($market, 'outcomes', array());
         for ($j = 0; $j < count($outcomesList); $j++) {
-            $oc = $outcomesList[$j];
+            $oc = $this->safe_dict($outcomesList, $j);
+            if ($oc === null) {
+                continue;
+            }
             $ocSymbol = $this->safe_string_2($oc, 'outcome', 'symbol');
             $ocId = $this->safe_string_2($oc, 'outcomeId', 'id');
             // assign unconditionally — safeString2 keeps the canonical key when present
@@ -645,7 +667,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 // on a real collision of same handle but different outcomeId, disambiguate the
                 // second one deterministically instead of silently overwriting the first —
                 // trading the wrong market would otherwise be indistinguishable
-                $existing = $this->safe_value($this->outcomes, $ocSymbol);
+                $existing = $this->safe_dict($this->outcomes, $ocSymbol);
                 if ($existing !== null) {
                     $existingId = $this->safe_string($existing, 'outcomeId');
                     if (($existingId !== null) && ($ocId !== null) && ($existingId !== $ocId)) {
@@ -720,6 +742,21 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // loadMarkets()/populateOutcomes() rebuild the lookup caches explicitly (the setMarkets
         // override is not dispatched by the base loadMarkets under the Go/C#/Java transpilers)
         if ($outcomes !== null) {
+            $wasWarm = ($this->outcomes !== null) && !$this->is_empty($this->outcomes);
+            $loadAll = $this->safe_bool($this->options, 'loadAllOutcomes', false);
+            if ($loadAll && !$wasWarm && !$reload) {
+                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
+                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
+                $coldMiss = false;
+                for ($i = 0; $i < count($outcomes); $i++) {
+                    if (!$this->has_outcome($outcomes[$i])) {
+                        $coldMiss = true;
+                    }
+                }
+                if ($coldMiss) {
+                    Async\await($this->load_outcomes());
+                }
+            }
             $missing = array();
             for ($i = 0; $i < count($outcomes); $i++) {
                 if ($reload || !$this->has_outcome($outcomes[$i])) {
@@ -727,21 +764,6 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 }
             }
             $missingLength = count($missing);
-            $wasWarm = ($this->outcomes !== null) && !$this->is_empty($this->outcomes);
-            $loadAll = $this->safe_bool($this->options, 'loadAllOutcomes', false);
-            if (($missingLength > 0) && ($loadAll === true) && !$wasWarm && !$reload) {
-                // same trade-off as loadOutcome: on venues where the whole universe is one cheap
-                // request (hyperliquid), a cold miss bulk-warms once instead of fetching per outcome
-                Async\await($this->load_outcomes());
-                $stillMissing = array();
-                for ($i = 0; $i < $missingLength; $i++) {
-                    if (!$this->has_outcome($missing[$i])) {
-                        $stillMissing[] = $missing[$i];
-                    }
-                }
-                $missing = $stillMissing;
-                $missingLength = count($missing);
-            }
             if ($missingLength > 0) {
                 Async\await($this->fetch_outcomes($missing));
             }
@@ -767,7 +789,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
          * @return {array} the outcome cache
          */
         for ($i = 0; $i < count($outcomeSymbols); $i++) {
-            Async\await($this->fetch_outcome($outcomeSymbols[$i]));
+            Async\await($this->fetch_outcome($this->safe_string($outcomeSymbols, $i, '')));
         }
         return $this->outcomes;
     }
@@ -785,7 +807,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // miss loads the whole (capped) listing once so later lookups are 0-network hits — only
         // sane on venues whose full universe is one cheap request (hyperliquid)
         if ($outcomeSymbol === null) {
-            throw new ArgumentsRequired($this->id . ' loadOutcome() requires an $outcomeSymbol argument');
+            throw new ArgumentsRequired($this->id . ' loadOutcome() requires an outcomeSymbol argument');
         }
         if (!$reload) {
             if ($this->has_outcome($outcomeSymbol)) {
@@ -802,7 +824,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
                 }
             }
             $loadAll = $this->safe_bool($this->options, 'loadAllOutcomes', false);
-            if (($loadAll === true) && !$wasWarm) {
+            if (($loadAll) && !$wasWarm) {
                 // a miss on a cold cache: bulk-load once so later lookups are 0-network hits.
                 // a miss on an already-warm cache is authoritative — the outcome genuinely isn't
                 // listed, so fall through to fetchOutcome (a real BadSymbol) rather than refetching
@@ -837,8 +859,6 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $letters = 'abcdefghijklmnopqrstuvwxyz';
         for ($i = 0; $i < count($rawWords); $i++) {
             $word = $rawWords[$i];
-            // inline .length so the php transpiler emits strlen() — the standalone
-            // `const n = str.length;` statement form wrongly becomes count() (array)
             if (strlen($word) === 0) {
                 continue;
             }
@@ -917,7 +937,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         throw new NotSupported($this->id . ' fetchTickers() is not supported yet');
     }
 
-    public function fetch_order_book(?string $outcome, ?int $limit = null, $params = array()) {
+    public function fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
          * fetches the order book for a prediction $outcome
          * @param {string} $outcome unified $outcome handle
@@ -1310,26 +1330,24 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // own-line length reads so the regex transpiler emits count() (array), not strlen()
         $feeListLength = count($feeList);
         if (($fee === null) && ($feeListLength > 0)) {
-            $reduced = $this->reduce_fees_by_currency($feeList);
-            $reducedLength = count($reduced);
-            if ($reducedLength > 0) {
-                $fee = $reduced[0];
-            }
+            $fee = $this->safe_dict($this->reduce_fees_by_currency($feeList), 0);
         }
         // derive timeInForce/postOnly the same way the crypto safeOrder does (prediction has no
         // trigger orders, so the isTriggerOrSLTp guard collapses): a market order defaults to IOC
         $orderType = $this->safe_string($outcomeOrder, 'type');
         $timeInForce = $this->safe_string($outcomeOrder, 'timeInForce');
-        $postOnly = $this->safe_bool($outcomeOrder, 'postOnly');
+        // the venue flag and the derived one are each written once, so neither local widens
+        $postOnlyValue = $this->safe_bool($outcomeOrder, 'postOnly');
+        $derivedPostOnly = null;
         if ($timeInForce === null) {
             if ($orderType === 'market') {
                 $timeInForce = 'IOC';
             }
-            if ($postOnly === true) {
+            if ($postOnlyValue === true) {
                 $timeInForce = 'PO';
             }
-        } elseif ($postOnly === null) {
-            $postOnly = ($timeInForce === 'PO');
+        } elseif ($postOnlyValue === null) {
+            $derivedPostOnly = ($timeInForce === 'PO');
         }
         $timestamp = $this->safe_integer($outcomeOrder, 'timestamp');
         $datetime = $this->safe_string($outcomeOrder, 'datetime');
@@ -1355,7 +1373,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             'cost' => $this->parse_number($cost),
             'fee' => $fee,
             'reduceOnly' => $this->safe_bool($outcomeOrder, 'reduceOnly'),
-            'postOnly' => $postOnly,
+            'postOnly' => ($postOnlyValue !== null) ? $postOnlyValue : $derivedPostOnly,
             'trades' => $trades,
             'outcome' => $this->safe_string($outcomeOrder, 'outcome'),
             'outcomeId' => $this->safe_string($outcomeOrder, 'outcomeId'),
@@ -1496,11 +1514,13 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         // `symbol` with the `outcome` handle and attach the outcome identity fields
         // outcomeId and market - so books match the PredictionOrderBook structure.
         $fallback = $this->safe_string_2($orderbook, 'outcome', 'symbol');
-        $orderbook['outcome'] = ($outcomeObj === null) ? $fallback : $this->safe_string($outcomeObj, 'outcome', $fallback);
-        $orderbook['outcomeId'] = ($outcomeObj === null) ? $this->safe_string($orderbook, 'outcomeId') : $this->safe_string($outcomeObj, 'outcomeId');
-        $orderbook['market'] = ($outcomeObj === null) ? $this->safe_string($orderbook, 'market') : $this->safe_string($outcomeObj, 'market');
+        $identity = array(
+            'outcome' => ($outcomeObj === null) ? $fallback : $this->safe_string($outcomeObj, 'outcome', $fallback),
+            'outcomeId' => ($outcomeObj === null) ? $this->safe_string($orderbook, 'outcomeId') : $this->safe_string($outcomeObj, 'outcomeId'),
+            'market' => ($outcomeObj === null) ? $this->safe_string($orderbook, 'market') : $this->safe_string($outcomeObj, 'market'),
+        );
         // omit (not delete) — `del dict['symbol']` raises KeyError in python/php when absent
-        return $this->omit($orderbook, 'symbol');
+        return $this->extend($this->omit($orderbook, 'symbol'), $identity);
     }
 
     public function parse_prediction_ticker(array $ticker, ?array $market = null) {
@@ -1523,7 +1543,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         throw new NotSupported($this->id . ' parsePredictionOpenInterest() is not supported yet');
     }
 
-    public function parse_prediction_trades(array $trades, mixed $outcomeObj = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function parse_prediction_trades(array $trades, ?array $outcomeObj = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * @ignore
          * parses a list of raw $trades with the exchange's parsePredictionTrade, sorts them and filters by the outcome handle — the prediction analogue of the base parseTrades
@@ -1541,16 +1561,16 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $rows = $this->to_array($trades);
         $results = array();
         for ($i = 0; $i < count($rows); $i++) {
-            $parsed = $this->parse_prediction_trade($rows[$i], $outcomeObj);
+            $parsed = $this->parse_prediction_trade($this->safe_dict($rows, $i, array()), $outcomeObj);
             $trade = $this->extend($parsed, $params);
             $results[] = $trade;
         }
         $results = $this->sort_by_2($results, 'timestamp', 'id');
         $outcomeHandle = $this->safe_string($outcomeObj, 'outcome');
-        return $this->filter_by_outcome_since_limit($results, $outcomeHandle, $since, $limit);
+        return $this->filter_by_value_since_limit($results, 'outcome', $outcomeHandle, $since, $limit, 'timestamp', false);
     }
 
-    public function parse_prediction_orders(array $orders, mixed $outcomeObj = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    public function parse_prediction_orders(array $orders, ?array $outcomeObj = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * @ignore
          * parses a list of raw $orders with the exchange's parsePredictionOrder, sorts them and filters by the outcome handle — the prediction analogue of the base parseOrders
@@ -1565,7 +1585,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $rows = $this->to_array($orders);
         $results = array();
         for ($i = 0; $i < count($rows); $i++) {
-            $parsed = $this->parse_prediction_order($rows[$i], $outcomeObj);
+            $parsed = $this->parse_prediction_order($this->safe_dict($rows, $i, array()), $outcomeObj);
             $order = $this->extend($parsed, $params);
             $results[] = $order;
         }
@@ -1589,7 +1609,7 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         $rows = $this->to_array($positions);
         $results = array();
         for ($i = 0; $i < count($rows); $i++) {
-            $parsed = $this->parse_prediction_position($rows[$i]);
+            $parsed = $this->parse_prediction_position($this->safe_dict($rows, $i, array()));
             $position = $this->extend($parsed, $params);
             $results[] = $position;
         }
@@ -1623,8 +1643,8 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         return $this->cost_to_precision($marketSymbol, $cost);
     }
 
-    public function pad_hex_to_even(?string $hex) {
-        if ($hex === null) {
+    public function pad_hex_to_even(string $hex) {
+        if ($hex === '') {
             return '';
         }
         // prepend a nibble so the hex has an even number of characters (whole bytes)
@@ -1644,12 +1664,12 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         return '000000000000000000000000' . $stripped;
     }
 
-    public function rlp_encode_bytes(?string $hex) {
-        if ($hex === null) {
-            return '';
-        }
+    public function rlp_encode_bytes(string $hex) {
         // RLP-encodes a single byte string (hex without 0x) per the Ethereum RLP spec
         $byteLength = $this->parse_to_int(strlen($hex) / 2);
+        if ($byteLength === null) {
+            return '';
+        }
         if ($byteLength === 0) {
             return '80';
         }
@@ -1660,7 +1680,10 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return $this->int_to_base16(128 . $byteLength) . $hex;
         }
         $lengthHex = $this->int_to_base16($byteLength);
-        $lengthHex = $this->pad_hex_to_even($lengthHex);
+        $lengthHexLength = count($lengthHex);
+        if ((fmod($lengthHexLength, 2)) !== 0) {
+            $lengthHex = '0' . $lengthHex;
+        }
         $lengthOfLength = $this->parse_to_int(strlen($lengthHex) / 2);
         return $this->int_to_base16(183 . $lengthOfLength) . $lengthHex . $hex;
     }
@@ -1668,28 +1691,37 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
     public function rlp_encode_list(array $items) {
         $concatenated = '';
         for ($i = 0; $i < count($items); $i++) {
-            $concatenated = $concatenated . $items[$i];
+            $concatenated = $concatenated . $this->safe_string($items, $i, '');
         }
         $byteLength = $this->parse_to_int(strlen($concatenated) / 2);
+        if ($byteLength === null) {
+            return '';
+        }
         if ($byteLength < 56) {
             return $this->int_to_base16(192 . $byteLength) . $concatenated;
         }
         $lengthHex = $this->int_to_base16($byteLength);
-        $lengthHex = $this->pad_hex_to_even($lengthHex);
+        $lengthHexLength = count($lengthHex);
+        if ((fmod($lengthHexLength, 2)) !== 0) {
+            $lengthHex = '0' . $lengthHex;
+        }
         $lengthOfLength = $this->parse_to_int(strlen($lengthHex) / 2);
         return $this->int_to_base16(247 . $lengthOfLength) . $lengthHex . $concatenated;
     }
 
     public function int_to_rlp_hex(?int $value) {
         if ($value === null) {
-            throw new ArgumentsRequired($this->id . ' intToRlpHex() requires a $value argument');
+            throw new ArgumentsRequired($this->id . ' intToRlpHex() requires a value argument');
         }
         // an integer as its minimal big-endian byte hex; 0 is the empty byte string
         if ($value === 0) {
             return '';
         }
         $hex = $this->int_to_base16($value);
-        $hex = $this->pad_hex_to_even($hex);
+        $hexLength = count($hex);
+        if ((fmod($hexLength, 2)) !== 0) {
+            $hex = '0' . $hex;
+        }
         return $hex;
     }
 
@@ -1700,17 +1732,14 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
             return '';
         }
         $h = $this->remove0x_prefix($hexValue);
-        $start = 0;
         $total = count($h);
-        while (($start < $total) && (mb_substr($h, $start, $start + 1 - $start) === '0')) {
-            $start = $start + 1;
+        for ($i = 0; $i < $total; $i++) {
+            if (mb_substr($h, $i, $i + 1 - $i) === '0') {
+                continue;
+            }
+            return $this->pad_hex_to_even(mb_substr($h, $i));
         }
-        $h = mb_substr($h, $start);
-        if ($h === '') {
-            return '';
-        }
-        $h = $this->pad_hex_to_even($h);
-        return $h;
+        return '';
     }
 
     public function sign_evm_transaction(array $tx, string $privateKey) {
@@ -1757,11 +1786,14 @@ class PredictionExchange extends \ccxt\async\BaseExchange {
         return Async\await($this->eth_rpc($rpcUrl, 'eth_sendRawTransaction', array( $signed )));
     }
 
-    public function wait_for_transaction_receipt(?string $rpcUrl, ?string $txHash, $timeout = 60000) {
+    public function wait_for_transaction_receipt(?string $rpcUrl, ?string $txHash, ?int $timeout = 60000) {
         return Async\async(self::do_wait_for_transaction_receipt(...))($rpcUrl, $txHash, $timeout);
     }
 
-    private function do_wait_for_transaction_receipt(?string $rpcUrl, ?string $txHash, $timeout = 60000) {
+    private function do_wait_for_transaction_receipt(?string $rpcUrl, ?string $txHash, ?int $timeout = 60000) {
+        if ($txHash === null) {
+            throw new ArgumentsRequired($this->id . ' waitForTransactionReceipt() requires a txHash argument');
+        }
         $start = $this->milliseconds();
         while (($this->milliseconds() - $start) < $timeout) {
             $receipt = Async\await($this->eth_rpc($rpcUrl, 'eth_getTransactionReceipt', array( $txHash )));

@@ -1,6 +1,6 @@
 Every endpoint in `mexc`'s `api` definition is exposed as an **implicit method** — a thin, generated wrapper around the raw exchange endpoint. Use these for exchange-specific functionality the [CCXT API](/docs/exchanges/mexc) does not cover.
 
-These methods are available in every CCXT language — TypeScript, JavaScript, Python, PHP, C#, Go and Java. Call them by the camelCase name shown in the tables below (e.g. `spotPublicGetAnnouncements`); the snake_case alias (`spot_public_get_announcements`) also works in JavaScript, Python and PHP, and Go uses the PascalCase form (`SpotPublicGetAnnouncements`). Switch tabs for the call in each language:
+These methods are available in every CCXT language — TypeScript, JavaScript, Python, PHP, C#, Go and Java. Call them by the camelCase name shown in the tables below (e.g. `spotPublicGetAnnouncements`); Python and PHP use the snake_case form (`spot_public_get_announcements`), and Go uses the PascalCase form (`SpotPublicGetAnnouncements`). Switch tabs for the call in each language:
 
 <!-- tabs:start -->
 
@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official mexc API documentation:** [mexc.com](https://www.mexc.com/api-docs/spot-v3/introduction) · [mexc.com](https://www.mexc.com/api-docs/futures/integration-guide)
 
-> 240 implicit endpoints across 4 access groups.
+> 241 implicit endpoints across 4 access groups.
 
 ## spot
 
@@ -173,6 +173,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `contractPublicGetDepthCommitsSymbolLimit` | GET | `depth_commits/{symbol}/{limit}` | 2 |
 | `contractPublicGetIndexPriceSymbol` | GET | `index_price/{symbol}` | 2 |
 | `contractPublicGetFairPriceSymbol` | GET | `fair_price/{symbol}` | 2 |
+| `contractPublicGetFundingRate` | GET | `funding_rate` | 2 |
 | `contractPublicGetFundingRateSymbol` | GET | `funding_rate/{symbol}` | 2 |
 | `contractPublicGetKlineSymbol` | GET | `kline/{symbol}` | 2 |
 | `contractPublicGetKlineIndexPriceSymbol` | GET | `kline/index_price/{symbol}` | 2 |

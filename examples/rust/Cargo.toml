@@ -5,30 +5,29 @@ edition = "2021"
 publish = false
 
 [dependencies]
-# `ccxt` is the typed API crate; it re-exports the whole `ccxt-base` engine at
-# its root, so `ccxt::Value` etc. resolve here alongside the typed `ccxt::Binance`.
-ccxt = { path = "../../rust/ccxt" }
-# The transpiled pro/ WebSocket venues live in their own crate. Optional so the
-# default examples build (and CI) stays on the lighter set.
-ccxt-pro = { path = "../../rust/ccxt-pro", optional = true }
-# The typed prediction-market API crate (`ccxt_prediction::Kalshi`, …).
-ccxt-prediction = { path = "../../rust/ccxt-prediction" }
+ccxt = { path = "../../rust/ccxt", default-features = false, features = [
+    "binance", "bitget", "bitstamp", "bybit", "coinbase", "gate", "hyperliquid", "kraken", "kucoin", "okx",
+] }
+ccxt-pro = { path = "../../rust/ccxt-pro", optional = true, default-features = false, features = [
+    "binance", "bitget", "bitstamp", "bybit", "coinbase", "gate", "hyperliquid", "kraken", "kucoin", "okx",
+] }
+ccxt-prediction = { path = "../../rust/ccxt-prediction", default-features = false, features = ["kalshi", "polymarket"] }
 tokio = { version = "1", features = ["full"] }
+serde_json = "1"
 futures = "0.3"
-async-trait = "0.1"
+mimalloc = { version = "0.1", default-features = false, optional = true }
 
 [features]
-# Opt-in: pulls in the transpiled pro/ WebSocket venue crate (`ccxt-pro`). Only
-# the watch*/probe bins need it, so the default `cargo build --bins` (and CI)
-# stays on the lighter transpiled-base set.
+all-venues = ["ccxt/all", "ccxt-pro?/all", "ccxt-prediction/all"]
 ws = ["dep:ccxt-pro"]
+mimalloc = ["dep:mimalloc"]
 
-# Typed prediction-market API demo (`ccxt_prediction::Kalshi::fetch_ticker`, …).
+# Prediction-market API demo (`ccxt_prediction::Kalshi::fetch_ticker -> Result<Ticker>`, …).
 [[bin]]
 name = "prediction_typed_demo"
 path = "src/prediction_typed_demo.rs"
 
-# Typed WebSocket API demo (`ccxt_pro::Binance::watch_ticker`, …). Gated on `ws`.
+# WebSocket API demo (`ccxt_pro::Binance::watch_ticker -> Result<Ticker>`, …). Gated on `ws`.
 [[bin]]
 name = "ws_typed_demo"
 path = "src/ws_typed_demo.rs"
@@ -49,10 +48,15 @@ path = "src/exchanges_smoke.rs"
 [[bin]]
 name = "cli"
 path = "src/cli.rs"
+required-features = ["all-venues"]
 
 [[bin]]
 name = "bench_parse_markets"
 path = "src/bench_parse_markets.rs"
+
+# src/ob_bench.rs is not built: it drives the order book through runtime functions the library
+# no longer exposes (ccxt::get_value, Value::List) and needs porting before its [[bin]] entry
+# can come back.
 
 [[bin]]
 name = "binance_typed"
@@ -72,7 +76,7 @@ required-features = ["ws"]
 [[bin]]
 name = "ws_health_probe"
 path = "src/ws_health_probe.rs"
-required-features = ["ws"]
+required-features = ["ws", "all-venues"]
 
 [[bin]]
 name = "watch_trades_count"
@@ -97,18 +101,13 @@ debug = 0
 name = "iexchange_demo"
 path = "src/iexchange_demo.rs"
 
-# Order-book update micro-benchmark (no network).
-[[bin]]
-name = "ob_bench"
-path = "src/ob_bench.rs"
-
 # Unified error handling around createOrder / cancelOrder: provokes a series of
 # failures and routes each through one hierarchy-based policy function.
 [[bin]]
 name = "binance-order-error-handling"
 path = "src/binance_order_error_handling.rs"
 
-# Typed-wrapper walkthrough: all swap markets -> active only -> first 10 ->
+# Typed-API walkthrough: all swap markets -> active only -> first 10 ->
 # batched prices, without touching the dynamic `Value` enum.
 [[bin]]
 name = "binance-active-swap-prices"

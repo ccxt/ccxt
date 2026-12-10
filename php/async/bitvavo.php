@@ -19,7 +19,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\TICK_SIZE;
 
 class bitvavo extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitvavo',
             'name' => 'Bitvavo',
@@ -225,35 +225,43 @@ class bitvavo extends Exchange {
                 ),
             ),
             'fees' => array(
+                // https://bitvavo.com/en/fees
                 'trading' => array(
                     'tierBased' => true,
                     'percentage' => true,
                     'taker' => $this->parse_number('0.0025'),
-                    'maker' => $this->parse_number('0.002'),
+                    'maker' => $this->parse_number('0.0015'),
                     'tiers' => array(
                         'taker' => array(
                             array( $this->parse_number('0'), $this->parse_number('0.0025') ),
                             array( $this->parse_number('100000'), $this->parse_number('0.0020') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0016') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0012') ),
-                            array( $this->parse_number('1000000'), $this->parse_number('0.0010') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0006') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0005') ),
+                            array( $this->parse_number('250000'), $this->parse_number('0.0018') ),
+                            array( $this->parse_number('500000'), $this->parse_number('0.0016') ),
+                            array( $this->parse_number('1000000'), $this->parse_number('0.0014') ),
+                            array( $this->parse_number('2500000'), $this->parse_number('0.0012') ),
+                            array( $this->parse_number('5000000'), $this->parse_number('0.0010') ),
+                            array( $this->parse_number('10000000'), $this->parse_number('0.0008') ),
                             array( $this->parse_number('25000000'), $this->parse_number('0.0004') ),
+                            array( $this->parse_number('100000000'), $this->parse_number('0.0002') ),
                         ),
                         'maker' => array(
                             array( $this->parse_number('0'), $this->parse_number('0.0015') ),
                             array( $this->parse_number('100000'), $this->parse_number('0.0010') ),
-                            array( $this->parse_number('250000'), $this->parse_number('0.0008') ),
-                            array( $this->parse_number('500000'), $this->parse_number('0.0006') ),
+                            array( $this->parse_number('250000'), $this->parse_number('0.0009') ),
+                            array( $this->parse_number('500000'), $this->parse_number('0.0008') ),
                             array( $this->parse_number('1000000'), $this->parse_number('0.0005') ),
-                            array( $this->parse_number('2500000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('5000000'), $this->parse_number('0.0004') ),
-                            array( $this->parse_number('10000000'), $this->parse_number('0.0003') ),
-                            array( $this->parse_number('25000000'), $this->parse_number('0.0003') ),
+                            array( $this->parse_number('2500000'), $this->parse_number('0.0003') ),
+                            array( $this->parse_number('5000000'), $this->parse_number('0.0001') ),
+                            array( $this->parse_number('10000000'), $this->parse_number('0') ),
+                            array( $this->parse_number('25000000'), $this->parse_number('0') ),
+                            array( $this->parse_number('100000000'), $this->parse_number('0') ),
                         ),
                     ),
+                ),
+                'byCategory' => array(
+                    'B' => array( 'maker' => $this->parse_number('0.0005'), 'taker' => $this->parse_number('0.0005') ),
+                    'C' => array( 'maker' => $this->parse_number('0.001'), 'taker' => $this->parse_number('0.001') ),
+                    'D' => array( 'maker' => $this->parse_number('0'), 'taker' => $this->parse_number('0.0001') ),
                 ),
             ),
             'requiredCredentials' => array(
@@ -399,6 +407,7 @@ class bitvavo extends Exchange {
                     '412' => '\\ccxt\\InvalidAddress', // {"errorCode":412,"error":"eth_address_invalid."}
                     '413' => '\\ccxt\\InvalidAddress', // This address violates the whitelist.
                     '414' => '\\ccxt\\ExchangeError', // You cannot withdraw assets within 2 minutes of logging in.
+                    '431' => '\\ccxt\\MarketClosed', // {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 ),
                 'broad' => array(
                     'start parameter is invalid' => '\\ccxt\\BadRequest', // {"errorCode":205,"error":"start parameter is invalid."}
@@ -484,17 +493,23 @@ class bitvavo extends Exchange {
         return $this->parse_markets($response);
     }
 
-    public function parse_markets(mixed $markets) {
+    public function parse_markets(array $markets) {
         $result = array();
-        $fees = $this->fees;
+        $defaultFees = $this->safe_dict($this->fees, 'trading', array());
+        $feesByCategory = $this->safe_dict($this->fees, 'byCategory', array());
         for ($i = 0; $i < count($markets); $i++) {
-            $market = $markets[$i];
+            $market = $this->safe_dict($markets, $i);
             $id = $this->safe_string($market, 'market');
             $baseId = $this->safe_string($market, 'base');
             $quoteId = $this->safe_string($market, 'quote');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $status = $this->safe_string($market, 'status');
+            $feeCategory = $this->safe_string($market, 'feeCategory');
+            $fees = $this->safe_dict($feesByCategory, $feeCategory, $defaultFees);
             $result[] = $this->safe_market_structure(array(
                 'id' => $id,
                 'symbol' => $base . '/' . $quote,
@@ -519,8 +534,8 @@ class bitvavo extends Exchange {
                 'expiryDatetime' => null,
                 'strike' => null,
                 'optionType' => null,
-                'taker' => $fees['trading']['taker'],
-                'maker' => $fees['trading']['maker'],
+                'taker' => $this->safe_number($fees, 'taker'),
+                'maker' => $this->safe_number($fees, 'maker'),
                 'precision' => array(
                     'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityDecimals'))),
                     'price' => $this->safe_number($market, 'tickSize'),
@@ -737,7 +752,7 @@ class bitvavo extends Exchange {
         //         "timestamp":1590381666900
         //     }
         //
-        return $this->parse_ticker($response, $market);
+        return $this->parse_ticker($this->extend(array(), $response), $market);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -851,10 +866,9 @@ class bitvavo extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $paramsPaginate));
         }
         $request = array(
             'market' => $market['id'],
@@ -870,8 +884,8 @@ class bitvavo extends Exchange {
         if ($since !== null) {
             $request['start'] = $since;
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
-        $response = Async\await($this->publicGetMarketTrades($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $paramsPaginate);
+        $response = Async\await($this->publicGetMarketTrades($this->extend($requestUntil, $paramsUntil)));
         //
         //     [
         //         {
@@ -953,7 +967,7 @@ class bitvavo extends Exchange {
         $taker = $this->safe_bool($trade, 'taker');
         $takerOrMaker = null;
         if ($taker !== null) {
-            $takerOrMaker = ($taker === true) ? 'taker' : 'maker';
+            $takerOrMaker = ($taker) ? 'taker' : 'maker';
         }
         $feeCostString = $this->safe_string($trade, 'fee');
         $fee = null;
@@ -1027,7 +1041,7 @@ class bitvavo extends Exchange {
         $taker = $this->safe_number($feesValue, 'taker');
         $result = array();
         for ($i = 0; $i < count($this->symbols); $i++) {
-            $symbol = $this->symbols[$i];
+            $symbol = $this->safe_string($this->symbols, $i, '');
             $result[$symbol] = array(
                 'info' => $fees,
                 'symbol' => $symbol,
@@ -1165,25 +1179,23 @@ class bitvavo extends Exchange {
             // https://github.com/ccxt/ccxt/issues/9227
             $duration = $this->parse_timeframe($timeframe);
             $request['start'] = $since;
-            if ($limit === null) {
-                $limit = 1440;
-            } else {
-                $limit = min($limit, 1440);
-            }
-            $request['end'] = $this->sum($since, $limit * $duration * 1000);
+            $sinceLimit = ($limit === null) ? 1440 : min($limit, 1440);
+            $request['end'] = $this->sum($since, $sinceLimit * $duration * 1000);
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
         if ($limit !== null) {
-            $request['limit'] = $limit; // default 1440, max 1440
+            $request['limit'] = min($limit, 1440); // default 1440, max 1440
+        } elseif ($since !== null) {
+            $request['limit'] = 1440;
         }
-        return $this->extend($request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params);
+        return $this->extend($requestUntil, $paramsUntil);
     }
 
-    public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_ohlcv(...))($symbol, $timeframe, $since, $limit, $params);
     }
 
-    private function do_fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          *
          * @see https://docs.bitvavo.com/docs/rest-api/get-candlestick-data/
@@ -1202,12 +1214,11 @@ class bitvavo extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, 1440));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 1440));
         }
-        $request = $this->fetch_ohlcv_request($symbol, $timeframe, $since, $limit, $params);
+        $request = $this->fetch_ohlcv_request($symbol, $timeframe, $since, $limit, $paramsPaginate);
         $response = Async\await($this->publicGetMarketCandles($request));
         //
         //     [
@@ -1219,14 +1230,14 @@ class bitvavo extends Exchange {
         return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limit);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
             'datetime' => null,
         );
         for ($i = 0; $i < count($response); $i++) {
-            $balance = $response[$i];
+            $balance = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($balance, 'symbol');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1265,7 +1276,7 @@ class bitvavo extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_accounts($params = array()): PromiseInterface {
@@ -1336,26 +1347,21 @@ class bitvavo extends Exchange {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $subaccountId = $this->safe_string($params, 'subaccountId');
-        $params = $this->omit($params, 'subaccountId');
         $direction = null;
+        $subaccountId = null;
         if (($fromAccount === 'master') && ($toAccount === 'master')) {
-            throw new ArgumentsRequired($this->id . ' transfer() requires $fromAccount and $toAccount to be different (one master and one subaccount id)');
+            throw new ArgumentsRequired($this->id . ' transfer() requires fromAccount and toAccount to be different (one master and one subaccount id)');
         } elseif ($fromAccount === 'master') {
             $direction = 'masterToSub';
-            if ($subaccountId === null) {
-                $subaccountId = $toAccount;
-            }
+            $subaccountId = $this->safe_string($params, 'subaccountId', $toAccount);
         } elseif ($toAccount === 'master') {
             $direction = 'subToMaster';
-            if ($subaccountId === null) {
-                $subaccountId = $fromAccount;
-            }
+            $subaccountId = $this->safe_string($params, 'subaccountId', $fromAccount);
         } else {
-            throw new ArgumentsRequired($this->id . ' transfer() requires either $fromAccount or $toAccount to be master');
+            throw new ArgumentsRequired($this->id . ' transfer() requires either fromAccount or toAccount to be master');
         }
         if ($subaccountId === null) {
-            throw new ArgumentsRequired($this->id . ' transfer() requires a subaccount id (provide it as fromAccount/toAccount or $params->subaccountId)');
+            throw new ArgumentsRequired($this->id . ' transfer() requires a subaccount id (provide it as fromAccount/toAccount or params.subaccountId)');
         }
         $request = array(
             'subaccountId' => $subaccountId,
@@ -1363,7 +1369,7 @@ class bitvavo extends Exchange {
             'symbol' => $currency['id'],
             'amount' => $this->currency_to_precision($code, $amount),
         );
-        $response = Async\await($this->privatePostSubaccountsTransfers($this->extend($request, $params)));
+        $response = Async\await($this->privatePostSubaccountsTransfers($this->extend($request, $this->omit($params, 'subaccountId'))));
         //
         //     {
         //         "transferId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -1408,7 +1414,7 @@ class bitvavo extends Exchange {
         }
         $subaccountId = $this->safe_string($params, 'subaccountId');
         if ($subaccountId === null) {
-            throw new ArgumentsRequired($this->id . ' fetchTransfers() requires a $subaccountId parameter');
+            throw new ArgumentsRequired($this->id . ' fetchTransfers() requires a subaccountId parameter');
         }
         if ($since !== null) {
             $request['start'] = $since;
@@ -1416,8 +1422,8 @@ class bitvavo extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
-        $response = Async\await($this->privateGetSubaccountsTransfers($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params);
+        $response = Async\await($this->privateGetSubaccountsTransfers($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
         //         "items": [
@@ -1562,12 +1568,12 @@ class bitvavo extends Exchange {
         );
     }
 
-    public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1582,7 +1588,11 @@ class bitvavo extends Exchange {
         $postOnly = $this->is_post_only($isMarketOrder, false, $params);
         $stopLossPrice = $this->safe_string($params, 'stopLossPrice'); // trigger when price crosses from above to below this value
         $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice'); // trigger when price crosses from below to above this value
-        $params = $this->omit($params, array( 'timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($params, array( 'timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsCost = $paramsOmitted;
+        if ($isMarketOrder) {
+            $paramsCost = $this->omit($paramsOmitted, array( 'cost' ));
+        }
         if ($isMarketOrder) {
             $cost = null;
             if ($price !== null) {
@@ -1591,15 +1601,14 @@ class bitvavo extends Exchange {
                 $quoteAmount = Precise::string_mul($amountString, $priceString);
                 $cost = $this->parse_number($quoteAmount);
             } else {
-                $cost = $this->safe_number($params, 'cost');
+                $cost = $this->safe_number($paramsOmitted, 'cost');
             }
             if ($cost !== null) {
-                $precision = $this->currency($market['quote'])['precision'];
+                $precision = $this->safe_number($this->currency($this->safe_string($market, 'quote')), 'precision');
                 $request['amountQuote'] = $this->decimal_to_precision($cost, TRUNCATE, $precision, $this->precisionMode);
             } else {
                 $request['amount'] = $this->amount_to_precision($symbol, $amount);
             }
-            $params = $this->omit($params, array( 'cost' ));
         } elseif ($isLimitOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
             $request['amount'] = $this->amount_to_precision($symbol, $amount);
@@ -1628,15 +1637,13 @@ class bitvavo extends Exchange {
         if ($postOnly) {
             $request['postOnly'] = true;
         }
-        $operatorId = null;
-        list($operatorId, $params) = $this->handle_option_and_params($params, 'createOrder', 'operatorId');
+        list($operatorId, $paramsOperatorId) = $this->handle_option_and_params($paramsCost, 'createOrder', 'operatorId');
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires an $operatorId in $params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' createOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
         }
-        $selfTradePrevention = null;
-        list($selfTradePrevention, $params) = $this->handle_option_and_params($params, 'createOrder', 'selfTradePrevention');
+        list($selfTradePrevention, $paramsSelfTradePrevention) = $this->handle_option_string_and_params($paramsOperatorId, 'createOrder', 'selfTradePrevention');
         if ($selfTradePrevention !== null) {
             if ($selfTradePrevention === 'EXPIRE_BOTH') {
                 $request['selfTradePrevention'] = 'cancelBoth';
@@ -1644,7 +1651,7 @@ class bitvavo extends Exchange {
                 $request['selfTradePrevention'] = $selfTradePrevention;
             }
         }
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsSelfTradePrevention);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1725,12 +1732,12 @@ class bitvavo extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function edit_order_request(string $id, ?string $symbol, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
+    public function edit_order_request(string $id, ?string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
         $request = array();
         $market = $this->market($symbol);
         $amountRemaining = $this->safe_number($params, 'amountRemaining');
         $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'triggerAmount' ));
-        $params = $this->omit($params, array( 'amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount' ));
+        $paramsOmitted = $this->omit($params, array( 'amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount' ));
         if ($price !== null) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
@@ -1743,20 +1750,19 @@ class bitvavo extends Exchange {
         if ($triggerPrice !== null) {
             $request['triggerAmount'] = $this->price_to_precision($symbol, $triggerPrice);
         }
-        $request = $this->extend($request, $params);
+        $request = $this->extend($request, $paramsOmitted);
         if ($this->is_empty($request)) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires an $amount argument, or a $price argument, or non-empty params');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument, or a price argument, or non-empty params');
         }
-        $clientOrderId = $this->safe_string($params, 'clientOrderId');
+        $clientOrderId = $this->safe_string($paramsOmitted, 'clientOrderId');
         if ($clientOrderId === null) {
             $request['orderId'] = $id;
         }
-        $operatorId = null;
-        list($operatorId, $params) = $this->handle_option_and_params($params, 'editOrder', 'operatorId');
+        list($operatorId) = $this->handle_option_and_params($paramsOmitted, 'editOrder', 'operatorId');
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires an $operatorId in $params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
         }
         $request['market'] = $market['id'];
         return $request;
@@ -1792,7 +1798,7 @@ class bitvavo extends Exchange {
 
     public function cancel_order_request(?string $id, ?string $symbol = null, $params = array()): array {
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1802,14 +1808,13 @@ class bitvavo extends Exchange {
         if ($clientOrderId === null) {
             $request['orderId'] = $id;
         }
-        $operatorId = null;
-        list($operatorId, $params) = $this->handle_option_and_params($params, 'cancelOrder', 'operatorId');
+        list($operatorId, $paramsOperatorId) = $this->handle_option_and_params($params, 'cancelOrder', 'operatorId');
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an $operatorId in $params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
         }
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOperatorId);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1864,14 +1869,13 @@ class bitvavo extends Exchange {
             $market = $this->market($symbol);
             $request['market'] = $market['id'];
         }
-        $operatorId = null;
-        list($operatorId, $params) = $this->handle_option_and_params($params, 'cancelAllOrders', 'operatorId');
+        list($operatorId, $paramsOperatorId) = $this->handle_option_and_params($params, 'cancelAllOrders', 'operatorId');
         if ($operatorId !== null) {
             $request['operatorId'] = $this->parse_to_int($operatorId);
         } else {
-            throw new ArgumentsRequired($this->id . ' canceAllOrders() requires an $operatorId in $params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
+            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires an operatorId in params or options, eg => exchange.options[\'operatorId\'] = 1234567890');
         }
-        $response = Async\await($this->privateDeleteOrders($this->extend($request, $params)));
+        $response = Async\await($this->privateDeleteOrders($this->extend($request, $paramsOperatorId)));
         //
         //     [
         //         {
@@ -1898,21 +1902,20 @@ class bitvavo extends Exchange {
          * @return {array} the api result
          */
         if ($timeout > 300000) {
-            throw new BadRequest($this->id . ' cancelAllOrdersAfter() $timeout should be less than or equal to 300000 milliseconds');
+            throw new BadRequest($this->id . ' cancelAllOrdersAfter() timeout should be less than or equal to 300000 milliseconds');
         }
         if (($timeout > 0) && ($timeout < 10000)) {
-            throw new BadRequest($this->id . ' cancelAllOrdersAfter() $timeout should be 0 or greater than or equal to 10000 milliseconds');
+            throw new BadRequest($this->id . ' cancelAllOrdersAfter() timeout should be 0 or greater than or equal to 10000 milliseconds');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $codGroupId = null;
-        list($codGroupId, $params) = $this->handle_option_and_params($params, 'cancelAllOrdersAfter', 'codGroupId', 1);
+        list($codGroupId, $paramsCodGroupId) = $this->handle_option_integer_and_params($params, 'cancelAllOrdersAfter', 'codGroupId', 1);
         $request = array(
             'codGroupId' => $codGroupId,
             'expiryAfterSeconds' => ($timeout > 0) ? $this->parse_to_int($timeout / 1000) : 0,
         );
-        $response = Async\await($this->privatePostCancelOrdersAfter($this->extend($request, $params)));
+        $response = Async\await($this->privatePostCancelOrdersAfter($this->extend($request, $paramsCodGroupId)));
         //
         //     {
         //         "codGroupId": 1,
@@ -1938,7 +1941,7 @@ class bitvavo extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2005,8 +2008,8 @@ class bitvavo extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default 500, max 1000
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
-        return $this->extend($request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params);
+        return $this->extend($requestUntil, $paramsUntil);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2028,18 +2031,17 @@ class bitvavo extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrders', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $paramsPaginate));
         }
         $market = $this->market($symbol);
-        $request = $this->fetch_orders_request($symbol, $since, $limit, $params);
+        $request = $this->fetch_orders_request($symbol, $since, $limit, $paramsPaginate);
         $response = Async\await($this->privateGetOrders($request));
         //
         //     [
@@ -2147,7 +2149,7 @@ class bitvavo extends Exchange {
         return $this->parse_orders($response, $market, $since, $limit);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'new' => 'open',
             'canceled' => 'canceled',
@@ -2215,8 +2217,8 @@ class bitvavo extends Exchange {
         $id = $this->safe_string($order, 'orderId');
         $timestamp = $this->safe_integer($order, 'created');
         $marketId = $this->safe_string($order, 'market');
-        $market = $this->safe_market($marketId, $market, '-');
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, '-');
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $status = $this->parse_order_status($this->safe_string($order, 'status'));
         $side = $this->safe_string($order, 'side');
         $type = $this->safe_string($order, 'orderType');
@@ -2242,7 +2244,7 @@ class bitvavo extends Exchange {
         }
         $rawTrades = $this->safe_list($order, 'fills', array());
         $timeInForce = $this->safe_string($order, 'timeInForce');
-        $postOnly = $this->safe_value($order, 'postOnly');
+        $postOnly = $this->safe_bool($order, 'postOnly');
         // https://github.com/ccxt/ccxt/issues/8489
         return $this->safe_order(array(
             'info' => $order,
@@ -2266,7 +2268,7 @@ class bitvavo extends Exchange {
             'status' => $status,
             'fee' => $fee,
             'trades' => $rawTrades,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_my_trades_request(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2285,8 +2287,8 @@ class bitvavo extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit; // default 500, max 1000
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
-        return $this->extend($request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('end', $request, $params);
+        return $this->extend($requestUntil, $paramsUntil);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2308,18 +2310,17 @@ class bitvavo extends Exchange {
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate));
         }
         $market = $this->market($symbol);
-        $request = $this->fetch_my_trades_request($symbol, $since, $limit, $params);
+        $request = $this->fetch_my_trades_request($symbol, $since, $limit, $paramsPaginate);
         $response = Async\await($this->privateGetTrades($request));
         //
         //     [
@@ -2373,8 +2374,8 @@ class bitvavo extends Exchange {
         if ($limit !== null) {
             $request['maxItems'] = min($limit, 100);
         }
-        list($request, $params) = $this->handle_until_option('toDate', $request, $params);
-        $response = Async\await($this->privateGetAccountHistory($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('toDate', $request, $params);
+        $response = Async\await($this->privateGetAccountHistory($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
         //         "items": [
@@ -2402,7 +2403,7 @@ class bitvavo extends Exchange {
         return $this->parse_ledger($items, $currency, $since, $limit);
     }
 
-    public function parse_ledger_entry_type(?string $type) {
+    public function parse_ledger_entry_type(?string $type): ?string {
         $types = array(
             'buy' => 'trade',
             'sell' => 'trade',
@@ -2427,7 +2428,7 @@ class bitvavo extends Exchange {
             $direction = 'out';
         }
         $code = $this->safe_currency_code($currencyId);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $timestamp = $this->parse8601($this->safe_string($item, 'executedAt'));
         $fee = null;
         $feeCost = $this->safe_string($item, 'feesAmount');
@@ -2455,7 +2456,7 @@ class bitvavo extends Exchange {
             'after' => null,
             'status' => 'ok',
             'fee' => $fee,
-        ), $currency);
+        ), $currencyResolved);
     }
 
     public function withdraw_request(?string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
@@ -2473,11 +2474,11 @@ class bitvavo extends Exchange {
         return $this->extend($request, $params);
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          *
          * @see https://docs.bitvavo.com/docs/rest-api/withdraw-assets/
@@ -2486,17 +2487,17 @@ class bitvavo extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $currency = $this->currency($code);
-        $request = $this->withdraw_request($code, $amount, $address, $tag, $params);
+        $request = $this->withdraw_request($code, $amount, $address, $tagWithdrawTag, $paramsWithdrawTag);
         $response = Async\await($this->privatePostWithdrawal($request));
         //
         //     {
@@ -2632,7 +2633,7 @@ class bitvavo extends Exchange {
         return $this->parse_transactions($response, $currency, $since, $limit, array( 'type' => 'deposit' ));
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'awaiting_processing' => 'pending',
             'awaiting_email_confirmation' => 'pending',
@@ -2681,7 +2682,6 @@ class bitvavo extends Exchange {
         //         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         //     }
         //
-        $id = null;
         $timestamp = $this->safe_integer($transaction, 'timestamp');
         $currencyId = $this->safe_string($transaction, 'symbol');
         $code = $this->safe_currency_code($currencyId, $currency);
@@ -2698,7 +2698,7 @@ class bitvavo extends Exchange {
             );
         }
         $type = null;
-        if ((is_array($transaction) && array_key_exists('success' ?? '', $transaction)) || (is_array($transaction) && array_key_exists('address' ?? '', $transaction))) {
+        if (($this->safe_bool($transaction, 'success') !== null) || ($this->safe_string($transaction, 'address') !== null)) {
             $type = 'withdrawal';
         } else {
             $type = 'deposit';
@@ -2706,7 +2706,7 @@ class bitvavo extends Exchange {
         $tag = $this->safe_string($transaction, 'paymentId');
         return array(
             'info' => $transaction,
-            'id' => $id,
+            'id' => null,
             'txid' => $txid,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -2728,7 +2728,7 @@ class bitvavo extends Exchange {
         );
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
         //
         //   {
         //       "symbol": "1INCH",
@@ -2765,12 +2765,14 @@ class bitvavo extends Exchange {
             $networkId = $currencyCode;
         }
         $networkCode = $this->network_id_to_code($networkId, $currencyCode);
+        $networkFees = array();
         if ($networkCode !== null) {
-            $result['networks'][$networkCode] = array(
+            $networkFees[$networkCode] = array(
                 'deposit' => $result['deposit'],
                 'withdraw' => $result['withdraw'],
             );
         }
+        $result['networks'] = $networkFees;
         return $result;
     }
 
@@ -2814,43 +2816,50 @@ class bitvavo extends Exchange {
         return $this->parse_deposit_withdraw_fees($response, $codes, 'symbol');
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $requestHeaders = null;
+        $requestBody = null;
         $query = $this->omit($params, $this->extract_params($path));
         $url = '/' . $this->version . '/' . $this->implode_params($path, $params);
         $getOrDelete = ($method === 'GET') || ($method === 'DELETE');
         if ($getOrDelete) {
-            if (count($query) > 0) {
+            if (!$this->is_empty($query)) {
                 $url .= '?' . $this->urlencode($query);
             }
         }
-        if ($api === 'private') {
+        if ($apiName === 'private') {
             $this->check_required_credentials();
             $payload = '';
             if (!$getOrDelete) {
-                if (count($query) > 0) {
-                    $body = $this->json($query);
-                    $payload = $body;
+                if (!$this->is_empty($query)) {
+                    $payload = $this->json($query);
+                    $requestBody = $payload;
                 }
             }
             $timestamp = (string) $this->milliseconds();
             $auth = $timestamp . $method . $url . $payload;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
             $accessWindow = $this->safe_string_2($this->options, 'recvWindow', 'BITVAVO-ACCESS-WINDOW', '10000');
-            $headers = array(
+            $requestHeaders = array(
                 'BITVAVO-ACCESS-KEY' => $this->apiKey,
                 'BITVAVO-ACCESS-SIGNATURE' => $signature,
                 'BITVAVO-ACCESS-TIMESTAMP' => $timestamp,
                 'BITVAVO-ACCESS-WINDOW' => $accessWindow,
             );
             if (!$getOrDelete) {
-                $headers['Content-Type'] = 'application/json';
+                $requestHeaders['Content-Type'] = 'application/json';
             }
         }
-        $url = $this->urls['api'][$api] . $url;
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $fullUrl = $apiUrl . $url;
+        return array( 'url' => $fullUrl, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -2870,10 +2879,11 @@ class bitvavo extends Exchange {
         return null;
     }
 
-    public function calculate_rate_limiter_cost(mixed $api, mixed $method, mixed $path, mixed $params, mixed $config = array()) {
-        if ((is_array($config) && array_key_exists('noMarket' ?? '', $config)) && !(is_array($params) && array_key_exists('market' ?? '', $params))) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+        $marketId = $this->safe_string($params, 'market');
+        if ((is_array($config) && array_key_exists('noMarket' ?? '', $config)) && ($marketId === null)) {
             return $config['noMarket'];
         }
-        return $this->safe_number($config, 'cost', 1);
+        return $this->safe_integer($config, 'cost', 1);
     }
 }

@@ -15,10 +15,10 @@ from ccxt.base.errors import NotSupported
 
 class hitbtc(ccxt.async_support.hitbtc):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hitbtc, self).describe(), self.describe_data())
 
-    def describe_data(self) -> object:
+    def describe_data(self) -> dict:
         return {
             'has': {
                 'ws': True,
@@ -32,6 +32,8 @@ class hitbtc(ccxt.async_support.hitbtc):
                 'watchOrders': True,
                 'watchOHLCV': True,
                 'watchMyTrades': False,
+                'unWatchTrades': True,
+                'unWatchOHLCV': True,
                 'createOrderWs': True,
                 'cancelOrderWs': True,
                 'fetchOpenOrdersWs': True,
@@ -57,7 +59,7 @@ class hitbtc(ccxt.async_support.hitbtc):
                     'method': 'ticker/{speed}',  # 'ticker/{speed}' or 'ticker/price/{speed}'
                 },
                 'watchTickers': {
-                    'method': 'ticker/{speed}',  # 'ticker/{speed}','ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/{speed}/price/batch''
+                    'method': 'ticker/{speed}',  # 'ticker/{speed}', 'ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/price/{speed}/batch'
                 },
                 'watchBidsAsks': {
                     'method': 'orderbook/top/{speed}',  # 'orderbook/top/{speed}', 'orderbook/top/{speed}/batch'
@@ -93,7 +95,8 @@ class hitbtc(ccxt.async_support.hitbtc):
         :returns dict: response from exchange
         """
         self.check_required_credentials()
-        url = self.urls['api']['ws']['private']
+        wsUrls = self.safe_dict(self.urls['api'], 'ws')
+        url = self.safe_string(wsUrls, 'private')
         messageHash = 'authenticated'
         client = self.client(url)
         future = client.reusableFuture(messageHash)
@@ -101,7 +104,9 @@ class hitbtc(ccxt.async_support.hitbtc):
         if authenticated is None:
             timestamp = self.milliseconds()
             timestampString = self.number_to_string(timestamp)
-            timestampEncoded = '' if (timestampString is None) else timestampString
+            timestampEncoded = timestampString
+            if timestampString is None:
+                timestampEncoded = ''
             signature = self.hmac(self.encode(timestampEncoded), self.encode(self.secret), hashlib.sha256, 'hex')
             request = {
                 'method': 'login',
@@ -142,22 +147,64 @@ class hitbtc(ccxt.async_support.hitbtc):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         isBatch = name.find('batch') >= 0
-        url = self.urls['api']['ws']['public']
+        resolvedPerSymbol = not isBatch or (messageHashPrefix == 'orderbooks')  # handleOrderBook resolves only per-symbol hashes, also on the batch channels
+        wsUrls = self.safe_dict(self.urls['api'], 'ws')
+        url = self.safe_string(wsUrls, 'public')
         messageHashes = []
-        if symbols is not None and not isBatch:
-            for i in range(0, len(symbols)):
-                messageHashes.append(messageHashPrefix + '::' + symbols[i])
+        if symbolsNormalized is not None and resolvedPerSymbol:
+            for i in range(0, len(symbolsNormalized)):
+                symbolId = symbolsNormalized[i]
+                messageHashes.append(messageHashPrefix + '::' + symbolId)
         else:
             messageHashes.append(messageHashPrefix)
+        requestId = self.incrementing_nonce()
         subscribe = {
             'method': 'subscribe',
-            'id': self.nonce(),
+            'id': requestId,
             'ch': name,
         }
         request = self.extend(subscribe, params)
-        return await self.watch_multiple(url, messageHashes, request, messageHashes)
+        subscription = {
+            'id': requestId,
+        }
+        return await self.watch_multiple(url, messageHashes, request, messageHashes, subscription)
+
+    async def un_subscribe_public(self, name: str, messageHashPrefix: str, symbols: list[str], subscription: dict, params: dict = {}):
+        """
+ @ignore
+        unsubscribes from a public websocket channel
+        :param str name: websocket endpoint name
+        :param str messageHashPrefix: prefix of the message hashes the matching watch method subscribed with
+        :param str[] symbols: unified CCXT symbols
+        :param dict subscription: the topic and symbols of the caches to clean once the unsubscribe is acknowledged
+        :param dict [params]: extra parameters specific to the hitbtc api
+        :returns boolean: True once the exchange acknowledges the unsubscribe
+        """
+        url = self.urls['api']['ws']['public']
+        subMessageHashes = []
+        messageHashes = []
+        for i in range(0, len(symbols)):
+            subMessageHash = messageHashPrefix + '::' + symbols[i]
+            subMessageHashes.append(subMessageHash)
+            messageHashes.append('unsubscribe:' + subMessageHash)
+        requestId = self.incrementing_nonce()
+        request = {
+            'method': 'unsubscribe',
+            'id': requestId,
+            'ch': name,
+            'params': {
+                'symbols': self.market_ids(symbols),
+            },
+        }
+        unsubscription = self.extend(subscription, {
+            'id': requestId,
+            'unsubscribe': True,
+            'subMessageHashes': subMessageHashes,
+            'messageHashes': messageHashes,
+        })
+        return await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes, unsubscription)
 
     async def subscribe_private(self, name: str, symbol: Str = None, params: dict = {}):
         """
@@ -169,17 +216,23 @@ class hitbtc(ccxt.async_support.hitbtc):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        url = self.urls['api']['ws']['private']
+        wsUrls = self.safe_dict(self.urls['api'], 'ws')
+        url = self.safe_string(wsUrls, 'private')
         splitName = name.split('_subscribe')
-        messageHash = self.safe_string(splitName, 0, '')
+        messageHashBase = self.safe_string(splitName, 0, '')
+        messageHash = messageHashBase
         if symbol is not None:
-            messageHash = messageHash + '::' + symbol
+            messageHash = messageHashBase + '::' + symbol
+        requestId = self.incrementing_nonce()
         subscribe = {
             'method': name,
             'params': params,
-            'id': self.nonce(),
+            'id': requestId,
         }
-        return await self.watch(url, messageHash, subscribe, messageHash)
+        subscription = {
+            'id': requestId,
+        }
+        return await self.watch(url, messageHash, subscribe, messageHash, subscription)
 
     async def trade_request(self, name: str, params: dict = {}):
         """
@@ -190,8 +243,10 @@ class hitbtc(ccxt.async_support.hitbtc):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        url = self.urls['api']['ws']['private']
-        messageHash = str(self.nonce())
+        wsUrls = self.safe_dict(self.urls['api'], 'ws')
+        url = self.safe_string(wsUrls, 'private')
+        requestId = self.incrementing_nonce()
+        messageHash = self.number_to_string(requestId)
         subscribe = {
             'method': name,
             'params': params,
@@ -220,19 +275,20 @@ class hitbtc(ccxt.async_support.hitbtc):
         options = self.safe_dict(self.options, 'watchOrderBook')
         defaultMethod = self.safe_string(options, 'method', 'orderbook/full')
         name = self.safe_string_2(params, 'method', 'defaultMethod', defaultMethod)
-        depth = self.safe_string(params, 'depth', '20')
-        speed = self.safe_string(params, 'depth', '100')
+        depthValue = self.safe_string(params, 'depth', '20')  # not named depth: the php transpiler would turn the '{depth}' literals into '{$depth}'
+        speedValue = self.safe_string(params, 'speed', '100')  # not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
+        paramsOmitted = self.omit(params, ['method', 'defaultMethod', 'depth', 'speed'])
         if name == 'orderbook/{depth}/{speed}':
-            name = 'orderbook/D' + depth + '/' + speed + 'ms'
+            name = 'orderbook/D' + depthValue + '/' + speedValue + 'ms'
         elif name == 'orderbook/{depth}/{speed}/batch':
-            name = 'orderbook/D' + depth + '/' + speed + 'ms/batch'
+            name = 'orderbook/D' + depthValue + '/' + speedValue + 'ms/batch'
         market = self.market(symbol)
         request = {
             'params': {
                 'symbols': [market['id']],
             },
         }
-        orderbook = await self.subscribe_public(name, 'orderbooks', [symbol], self.deep_extend(request, params))
+        orderbook = await self.subscribe_public(name, 'orderbooks', [symbol], self.deep_extend(request, paramsOmitted))
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -259,14 +315,32 @@ class hitbtc(ccxt.async_support.hitbtc):
         #        }
         #    }
         #
-        snapshot = self.safe_dict(message, 'snapshot')
-        data = self.safe_dict_2(message, 'snapshot', 'update', {})
-        type = 'snapshot' if (snapshot is not None and snapshot is not None) else 'update'
+        # partial orderbook ('orderbook/D{depth}/{speed}ms' and its '/batch' variant), every message is a full top-N snapshot
+        #
+        #    {
+        #        "ch": "orderbook/D5/500ms",
+        #        "data": {
+        #            "BTCUSDT": {
+        #                "t": 1790511595279,
+        #                "s": 1520022,
+        #                "a": [ [ "85025.97", "0.00732" ], [ "85037.31", "0.03659" ] ],
+        #                "b": [ [ "84995.48", "0.02769" ], [ "84994.29", "0.00724" ] ]
+        #            }
+        #        }
+        #    }
+        #
+        snapshot = self.safe_dict_2(message, 'snapshot', 'data')
+        data = self.safe_dict(message, 'update', {})
+        if snapshot is not None:
+            data = snapshot
+        type = 'update'
+        if snapshot is not None and snapshot is not None:
+            type = 'snapshot'
         marketIds = list(data.keys())
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_symbol(marketId, market)
             item = data[marketId]
             messageHash = 'orderbooks::' + symbol
             if not (symbol in self.orderbooks):
@@ -296,10 +370,6 @@ class hitbtc(ccxt.async_support.hitbtc):
         amount = self.safe_number(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
-        for i in range(0, len(deltas)):
-            self.handle_delta(bookside, deltas[i])
-
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
         watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
@@ -315,33 +385,40 @@ class hitbtc(ccxt.async_support.hitbtc):
         :param str [params.speed]: '1s'(default), or '3s'
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        ticker = await self.watch_tickers([symbol], params)
+        ticker = await self.watch_tickers([symbol], self.extend(params, {'callerMethodName': 'watchTicker'}))
         return self.safe_value(ticker, symbol)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
-        watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-        :param str[] [symbols]:
-        :param dict params: extra parameters specific to the exchange API endpoint
-        :param str params['method']: 'ticker/{speed}' ,'ticker/price/{speed}', 'ticker/{speed}/batch'(default), or 'ticker/{speed}/price/batch''
-        :param str params['speed']: '1s'(default), or '3s'
-        :returns dict: a `ticker structure <https://docs.ccxt.com/en/latest/manual.html#ticker-structure>`
+        watches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
+
+        https://api.hitbtc.com/#subscribe-to-ticker
+        https://api.hitbtc.com/#subscribe-to-ticker-in-batches
+        https://api.hitbtc.com/#subscribe-to-mini-ticker
+        https://api.hitbtc.com/#subscribe-to-mini-ticker-in-batches
+
+        :param str[] [symbols]: unified symbols of the markets to fetch the tickers for, all markets are returned if not assigned
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.method]: 'ticker/{speed}'(default), 'ticker/price/{speed}', 'ticker/{speed}/batch', or 'ticker/price/{speed}/batch'
+        :param str [params.speed]: '1s'(default), or '3s'
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        options = self.safe_dict(self.options, 'watchTicker')
+        symbolsNormalized = self.market_symbols(symbols)
+        methodName, paramsMethod = self.handle_param_string(params, 'callerMethodName', 'watchTickers')  # watchTicker passes its own name, so options.watchTicker still applies to it
+        options = self.safe_dict(self.options, methodName)
         defaultMethod = self.safe_string(options, 'method', 'ticker/{speed}/batch')
-        method = self.safe_string_2(params, 'method', 'defaultMethod', defaultMethod)
-        speed = self.safe_string(params, 'speed', '1s')
-        name = self.implode_params(method, {'speed': speed})
-        params = self.omit(params, ['method', 'speed'])
+        method = self.safe_string_2(paramsMethod, 'method', 'defaultMethod', defaultMethod)
+        speedValue = self.safe_string(paramsMethod, 'speed', '1s')  # not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
+        name = self.implode_params(method, {'speed': speedValue})
+        paramsOmitted = self.omit(paramsMethod, ['method', 'defaultMethod', 'speed'])
         marketIds = []
-        if symbols is None:
+        if symbolsNormalized is None:
             marketIds.append('*')
         else:
-            for i in range(0, len(symbols)):
-                marketId = self.market_id(symbols[i])
+            for i in range(0, len(symbolsNormalized)):
+                marketId = self.market_id(symbolsNormalized[i])
                 if marketId is not None:
                     marketIds.append(marketId)
         request = {
@@ -349,13 +426,18 @@ class hitbtc(ccxt.async_support.hitbtc):
                 'symbols': marketIds,
             },
         }
-        newTickers = await self.subscribe_public(name, 'tickers', symbols, self.deep_extend(request, params))
+        newTickers = await self.subscribe_public(name, 'tickers', symbolsNormalized, self.deep_extend(request, paramsOmitted))
+        # a per-symbol hash resolves one ticker, the batch hash resolves the list
+        isBatch = name.find('batch') >= 0
+        resolvedPerSymbol = not isBatch and (symbolsNormalized is not None)
         if self.newUpdates:
-            if not isinstance(newTickers, list):
+            if resolvedPerSymbol:
                 tickers = {}
-                tickers[newTickers['symbol']] = newTickers
+                newTickersSymbol = self.safe_string(newTickers, 'symbol')
+                if newTickersSymbol is not None:
+                    tickers[newTickersSymbol] = newTickers
                 return tickers
-        return self.filter_by_array(newTickers, 'symbol', symbols)
+        return self.filter_by_array(newTickers, 'symbol', symbolsNormalized)
 
     def handle_ticker(self, client: Client, message: dict):
         #
@@ -398,20 +480,20 @@ class hitbtc(ccxt.async_support.hitbtc):
         #
         data = self.safe_dict(message, 'data', {})
         marketIds = list(data.keys())
-        result = []
+        result = {}
         topic = 'tickers'
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ws_ticker(data[marketId], market)
+            symbol = self.safe_symbol(marketId, market)
+            ticker = self.parse_ws_ticker(self.safe_dict(data, marketId, {}), market)
             self.tickers[symbol] = ticker
-            result.append(ticker)
+            result[symbol] = ticker
             messageHash = topic + '::' + symbol
             client.resolve(ticker, messageHash)
         client.resolve(result, topic)
 
-    def parse_ws_ticker(self, ticker: dict, market: Market = None):
+    def parse_ws_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
         #    {
         #        "t": 1614815872000,             // Timestamp in milliseconds
@@ -474,32 +556,36 @@ class hitbtc(ccxt.async_support.hitbtc):
 
         :param str[] symbols: unified symbol of the market to fetch the ticker for
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.method]: 'orderbook/top/{speed}' or 'orderbook/top/{speed}/batch (default)'
+        :param str [params.method]: 'orderbook/top/{speed}'(default) or 'orderbook/top/{speed}/batch'
         :param str [params.speed]: '100ms'(default) or '500ms' or '1000ms'
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         options = self.safe_dict(self.options, 'watchBidsAsks')
         defaultMethod = self.safe_string(options, 'method', 'orderbook/top/{speed}/batch')
         method = self.safe_string_2(params, 'method', 'defaultMethod', defaultMethod)
-        speed = self.safe_string(params, 'speed', '100ms')
-        name = self.implode_params(method, {'speed': speed})
-        params = self.omit(params, ['method', 'speed'])
-        marketIds = self.market_ids(symbols)
+        speedValue = self.safe_string(params, 'speed', '100ms')  # not named speed: the php transpiler would turn the '{speed}' literals into '{$speed}'
+        name = self.implode_params(method, {'speed': speedValue})
+        paramsOmitted = self.omit(params, ['method', 'defaultMethod', 'speed'])
+        marketIds = self.market_ids(symbolsNormalized)
         request = {
             'params': {
                 'symbols': marketIds,
             },
         }
-        newTickers = await self.subscribe_public(name, 'bidask', symbols, self.deep_extend(request, params))
+        newTickers = await self.subscribe_public(name, 'bidask', symbolsNormalized, self.deep_extend(request, paramsOmitted))
+        # a per-symbol hash resolves one ticker, the batch hash resolves the list
+        isBatch = name.find('batch') >= 0
         if self.newUpdates:
-            if not isinstance(newTickers, list):
+            if not isBatch:
                 tickers = {}
-                tickers[newTickers['symbol']] = newTickers
+                newTickersSymbol = self.safe_string(newTickers, 'symbol')
+                if newTickersSymbol is not None:
+                    tickers[newTickersSymbol] = newTickers
                 return tickers
-        return self.filter_by_array(newTickers, 'symbol', symbols)
+        return self.filter_by_array(newTickers, 'symbol', symbolsNormalized)
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -518,22 +604,24 @@ class hitbtc(ccxt.async_support.hitbtc):
         #
         data = self.safe_dict(message, 'data', {})
         marketIds = list(data.keys())
-        result = []
+        result = {}
         topic = 'bidask'
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ws_bid_ask(data[marketId], market)
+            symbol = self.safe_symbol(marketId, market)
+            ticker = self.parse_ws_bid_ask(self.safe_dict(data, marketId, {}), market)
             self.bidsasks[symbol] = ticker
-            result.append(ticker)
+            result[symbol] = ticker
             messageHash = topic + '::' + symbol
             client.resolve(ticker, messageHash)
         client.resolve(result, topic)
 
     def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         timestamp = self.safe_integer(ticker, 't')
-        bidAskSymbol = market['symbol'] if (market is not None) else None
+        bidAskSymbol = None
+        if market is not None:
+            bidAskSymbol = self.safe_string(market, 'symbol')
         return self.safe_ticker({
             'symbol': bidAskSymbol,
             'timestamp': timestamp,
@@ -569,9 +657,28 @@ class hitbtc(ccxt.async_support.hitbtc):
             request['limit'] = limit
         name = 'trades'
         trades = await self.subscribe_public(name, 'trades', [symbol], self.deep_extend(request, params))
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp')
+            limitResolved = trades.getLimit(symbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp')
+
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
+        """
+        unWatches the list of most recent trades for a particular symbol
+
+        https://api.hitbtc.com/#subscribe-to-trades
+
+        :param str symbol: unified symbol of the market to unwatch the trades for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hitbtc acknowledges the unsubscribe
+        """
+        await self.load_markets()
+        market = self.market(symbol)
+        subscription = {
+            'topic': 'trades',
+            'symbols': [market['symbol']],
+        }
+        return await self.un_subscribe_public('trades', 'trades', [market['symbol']], subscription, params)
 
     def handle_trades(self, client: Client, message: dict) -> dict:
         #
@@ -619,12 +726,12 @@ class hitbtc(ccxt.async_support.hitbtc):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
             tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            symbol = market['symbol']
+            symbol = self.safe_symbol(marketId, market)
             stored = self.safe_value(self.trades, symbol)
             if stored is None:
                 stored = ArrayCache(tradesLimit)
                 self.trades[symbol] = stored
-            trades = self.parse_ws_trades(data[marketId], market)
+            trades = self.parse_ws_trades(self.safe_list(data, marketId, []), market)
             for j in range(0, len(trades)):
                 stored.append(trades[j])
             messageHash = 'trades::' + symbol
@@ -684,17 +791,40 @@ class hitbtc(ccxt.async_support.hitbtc):
         period = self.safe_string(self.timeframes, timeframe, timeframe)
         name = 'candles/' + period
         market = self.market(symbol)
-        request = {
-            'params': {
-                'symbols': [market['id']],
-            },
+        subscribeParams = {
+            'symbols': [market['id']],
         }
         if limit is not None:
-            request['params']['limit'] = limit
-        ohlcv = await self.subscribe_public(name, 'candles', [symbol], self.deep_extend(request, params))
+            subscribeParams['limit'] = limit
+        request = {
+            'params': subscribeParams,
+        }
+        ohlcv = await self.subscribe_public(name, name, [symbol], self.deep_extend(request, params))
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0)
+            limitResolved = ohlcv.getLimit(symbol, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0)
+
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
+        """
+        unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
+
+        https://api.hitbtc.com/#subscribe-to-candles
+
+        :param str symbol: unified symbol of the market to unwatch the OHLCV data for
+        :param str [timeframe]: the length of time each candle represents
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns any: True once hitbtc acknowledges the unsubscribe
+        """
+        await self.load_markets()
+        market = self.market(symbol)
+        period = self.safe_string(self.timeframes, timeframe, timeframe)
+        name = 'candles/' + period
+        subscription = {
+            'topic': 'ohlcv',
+            'symbolsAndTimeframes': [[market['symbol'], timeframe]],
+        }
+        return await self.un_subscribe_public(name, name, [market['symbol']], subscription, params)
 
     def handle_ohlcv(self, client: Client, message: dict) -> dict:
         #
@@ -741,17 +871,19 @@ class hitbtc(ccxt.async_support.hitbtc):
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_symbol(marketId, market)
             self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-            stored = self.safe_value(self.safe_value(self.ohlcvs, symbol), timeframe)
+            stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
             if stored is None:
                 limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
                 stored = ArrayCacheByTimestamp(limit)
                 self.ohlcvs[symbol][timeframe] = stored
-            ohlcvs = self.parse_ws_ohlcvs(data[marketId], market)
-            for j in range(0, len(ohlcvs)):
-                stored.append(ohlcvs[j])
-            messageHash = 'candles::' + symbol
+            # parsed one by one so the go and rust ports call hitbtc's parseWsOHLCV, not the base one
+            rawOhlcvs = self.safe_list(data, marketId, [])
+            for j in range(0, len(rawOhlcvs)):
+                parsed = self.parse_ws_ohlcv(rawOhlcvs[j], market)
+                stored.append(parsed)
+            messageHash = channel + '::' + symbol
             client.resolve(stored, messageHash)
         return message
 
@@ -792,21 +924,21 @@ class hitbtc(ccxt.async_support.hitbtc):
         """
         if self.markets is None:
             await self.load_markets()
-        marketType = None
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType, params = self.handle_market_type_and_params('watchOrders', market, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchOrders', market, params)
         name = self.get_supported_mapping(marketType, {
             'spot': 'spot_subscribe',
             'margin': 'margin_subscribe',
             'swap': 'futures_subscribe',
             'future': 'futures_subscribe',
         })
-        orders = await self.subscribe_private(name, symbol, params)
+        orders = await self.subscribe_private(name, symbol, paramsMarketType)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_since_limit(orders, since, limit, 'timestamp')
+            limitResolved = orders.getLimit(symbol, limit)
+        return self.filter_by_since_limit(orders, since, limitResolved, 'timestamp')
 
     def handle_order(self, client: Client, message: dict) -> dict:
         #
@@ -873,28 +1005,30 @@ class hitbtc(ccxt.async_support.hitbtc):
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit')
             self.orders = ArrayCacheBySymbolById(limit)
-        data = self.safe_value(message, 'params', [])
-        if isinstance(data, list):
+        dataDict = self.safe_dict(message, 'params')
+        if dataDict is not None:
+            self.handle_order_helper(client, message, dataDict)
+        else:
+            data = self.safe_list(message, 'params', [])
             for i in range(0, len(data)):
                 order = data[i]
                 self.handle_order_helper(client, message, order)
-        else:
-            self.handle_order_helper(client, message, data)
         return message
 
     def handle_order_helper(self, client: Client, message: dict, order: dict):
-        orders = self.orders
-        if orders is None:
+        if self.orders is None:
             return
+        orders = self.orders
         marketId = self.safe_string_lower_2(order, 'instrument', 'symbol')
         method = self.safe_string(message, 'method', '')
         splitMethod = method.split('_order')
         messageHash = self.safe_string(splitMethod, 0)
         symbol = self.safe_symbol(marketId)
-        parsed = self.parse_order(order)
+        parsed = self.parse_order(self.extend({}, order))
         orders.append(parsed)
         client.resolve(orders, messageHash)
-        client.resolve(orders, messageHash + '::' + symbol)
+        if messageHash is not None:
+            client.resolve(orders, messageHash + '::' + symbol)
 
     def parse_ws_order_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -974,11 +1108,11 @@ class hitbtc(ccxt.async_support.hitbtc):
         #
         timestamp = self.safe_string(order, 'created_at')
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         tradeId = self.safe_string(order, 'trade_id')
         trades = None
         if tradeId is not None:
-            trade = self.parse_ws_order_trade(order, market)
+            trade = self.parse_ws_order_trade(order, marketResolved)
             trades = [trade]
         rawStatus = self.safe_string(order, 'status')
         report_type = self.safe_string(order, 'report_type')
@@ -994,14 +1128,14 @@ class hitbtc(ccxt.async_support.hitbtc):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'price': self.safe_string(order, 'price'),
             'amount': self.safe_string(order, 'quantity'),
             'type': self.safe_string(order, 'type'),
             'side': self.safe_string_upper(order, 'side'),
             'timeInForce': self.safe_string(order, 'time_in_force'),
             'postOnly': self.safe_string(order, 'post_only'),
-            'reduceOnly': self.safe_value(order, 'reduce_only'),
+            'reduceOnly': self.safe_bool(order, 'reduce_only'),
             'filled': None,
             'remaining': None,
             'cost': None,
@@ -1009,7 +1143,7 @@ class hitbtc(ccxt.async_support.hitbtc):
             'average': None,
             'trades': trades,
             'fee': None,
-        }, market)
+        }, marketResolved)
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1027,19 +1161,18 @@ class hitbtc(ccxt.async_support.hitbtc):
         """
         if self.markets is None:
             await self.load_markets()
-        type = None
-        type, params = self.handle_market_type_and_params('watchBalance', None, params)
+        type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
         name = self.get_supported_mapping(type, {
             'spot': 'spot_balance_subscribe',
             'swap': 'futures_balance_subscribe',
             'future': 'futures_balance_subscribe',
         })
-        mode = self.safe_string(params, 'mode', 'batches')
-        params = self.omit(params, 'mode')
+        mode = self.safe_string(paramsMarketType, 'mode', 'batches')
+        paramsOmitted = self.omit(paramsMarketType, 'mode')
         request = {
             'mode': mode,
         }
-        return await self.subscribe_private(name, None, self.extend(request, params))
+        return await self.subscribe_private(name, None, self.extend(request, paramsOmitted))
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1065,13 +1198,10 @@ class hitbtc(ccxt.async_support.hitbtc):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        request = {}
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('createOrder', market, params)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('createOrder', params)
-        request, params = self.create_order_request(market, marketType, type, side, amount, price, marginMode, params)
-        request = self.extend(request, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('createOrder', market, params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', paramsMarketType)
+        orderRequest, paramsValue = self.create_order_request(market, marketType, type, side, amount, price, marginMode, paramsMarginMode)
+        request = self.extend(orderRequest, paramsValue)
         if marketType == 'swap':
             return await self.trade_request('futures_new_order', request)
         elif (marketType == 'margin') or (marginMode is not None):
@@ -1102,9 +1232,8 @@ class hitbtc(ccxt.async_support.hitbtc):
         }
         if symbol is not None:
             market = self.market(symbol)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('cancelOrderWs', market, params)
-        marginMode, query = self.handle_margin_mode_and_params('cancelOrderWs', params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrderWs', market, params)
+        marginMode, query = self.handle_margin_mode_and_params('cancelOrderWs', paramsMarketType)
         request = self.extend(request, query)
         if marketType == 'swap':
             return await self.trade_request('futures_cancel_order', request)
@@ -1131,16 +1260,14 @@ class hitbtc(ccxt.async_support.hitbtc):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('cancelAllOrdersWs', market, params)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('cancelAllOrdersWs', params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrdersWs', market, params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelAllOrdersWs', paramsMarketType)
         if marketType == 'swap':
-            return await self.trade_request('futures_cancel_orders', params)
+            return await self.trade_request('futures_cancel_orders', paramsMarginMode)
         elif (marketType == 'margin') or (marginMode is not None):
             raise NotSupported(self.id + ' cancelAllOrdersWs is not supported for margin orders')
         else:
-            return await self.trade_request('spot_cancel_orders', params)
+            return await self.trade_request('spot_cancel_orders', paramsMarginMode)
 
     async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1165,10 +1292,8 @@ class hitbtc(ccxt.async_support.hitbtc):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchOpenOrdersWs', market, params)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchOpenOrdersWs', params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrdersWs', market, params)
+        marginMode = self.handle_margin_mode_and_params('fetchOpenOrdersWs', paramsMarketType)[0]
         if marketType == 'swap':
             return await self.trade_request('futures_get_orders', request)
         elif (marketType == 'margin') or (marginMode is not None):
@@ -1193,9 +1318,25 @@ class hitbtc(ccxt.async_support.hitbtc):
         #    }
         #
         messageHash = self.safe_string(message, 'method')
-        params = self.safe_value(message, 'params')
-        balance = self.parse_balance(params)
-        self.balance = self.deep_extend(self.balance, balance)
+        params = self.safe_list(message, 'params', [])
+        # merge the parsed update into the existing balance object instead of
+        # replacing it: a consumer awakened by an earlier message holds a
+        # reference to this.balance, and Client.resolve is a no-op while
+        # nobody is awaiting, so a replaced object would make updates landing
+        # in that window invisible to the consumer forever (same class as
+        # issue #26773); the free/used/total aggregates are rebuilt from the
+        # merged currencies by safeBalance
+        balance = self.parseBalanceList(params)
+        if self.balance is None:
+            self.balance = {}
+        reserved = ['free', 'used', 'total']
+        keys = list(balance.keys())
+        for i in range(0, len(keys)):
+            key = keys[i]
+            if self.in_array(key, reserved):
+                continue
+            self.balance[key] = balance[key]
+        self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, messageHash)
 
     def handle_notification(self, client: Client, message: dict) -> dict:
@@ -1233,16 +1374,17 @@ class hitbtc(ccxt.async_support.hitbtc):
         #    }
         #
         messageHash = self.safe_string(message, 'id')
-        result = self.safe_value(message, 'result', {})
-        if isinstance(result, list):
+        rows = self.safe_list(message, 'result')
+        if rows is None:
+            parsedOrder = self.parse_ws_order(self.safe_dict(message, 'result', {}))
+            client.resolve(parsedOrder, messageHash)
+        else:
             parsedOrders = []
-            for i in range(0, len(result)):
-                parsedOrder = self.parse_ws_order(result[i])
+            rowsLength = len(rows)
+            for i in range(0, rowsLength):
+                parsedOrder = self.parse_ws_order(self.safe_dict(rows, i, {}))
                 parsedOrders.append(parsedOrder)
             client.resolve(parsedOrders, messageHash)
-        else:
-            parsedOrder = self.parse_ws_order(result)
-            client.resolve(parsedOrder, messageHash)
         return message
 
     def handle_message(self, client: Client, message: dict):
@@ -1271,22 +1413,55 @@ class hitbtc(ccxt.async_support.hitbtc):
                 'spot_balance': self.handle_balance,
                 'futures_balance': self.handle_balance,
             }
-            method = None if (channel is None) else self.safe_value(methods, channel)
+            method = self.safe_value(methods, channel)
             if method is not None:
                 method(client, message)
         else:
             result = self.safe_value(message, 'result')
+            resultChannel = self.safe_string(result, 'ch')
+            if resultChannel is not None:
+                self.handle_un_subscription(client, message)
+                return
             clientOrderId = self.safe_string(result, 'client_order_id')
             if clientOrderId is not None:
                 self.handle_order_request(client, message)
             if (result is True) and not ('id' in message):
                 self.handle_authenticate(client, message)
-            if isinstance(result, list):
+            rows = self.safe_list(message, 'result')
+            if rows is not None:
                 # to do improve this, not very reliable right now
-                first = self.safe_dict(result, 0, {})
-                arrayLength = len(result)
+                first = self.safe_dict(rows, 0, {})
+                arrayLength = len(rows)
                 if (arrayLength == 0) or ('client_order_id' in first):
                     self.handle_order_request(client, message)
+
+    def handle_un_subscription(self, client: Client, message: dict):
+        #
+        # hitbtc answers subscribe and unsubscribe requests alike, listing the symbols still subscribed on the channel
+        #
+        #    {
+        #        "result": {
+        #            "ch": "trades",
+        #            "subscriptions": [ "ETHUSDT" ]
+        #        },
+        #        "id": 1793679985268
+        #    }
+        #
+        # the answers can arrive in a different order than the requests, so they are matched by id
+        #
+        id = self.safe_string(message, 'id')
+        subscriptionHashes = list(client.subscriptions.keys())
+        for i in range(0, len(subscriptionHashes)):
+            subscription = client.subscriptions[subscriptionHashes[i]]
+            isUnSubscription = self.safe_bool(subscription, 'unsubscribe', False)
+            subscriptionId = self.safe_string(subscription, 'id')
+            if isUnSubscription and (subscriptionId is not None) and (subscriptionId == id):
+                subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
+                messageHashes = self.safe_list(subscription, 'messageHashes', [])
+                for j in range(0, len(subMessageHashes)):
+                    self.clean_unsubscription(client, self.safe_string(subMessageHashes, j), self.safe_string(messageHashes, j))
+                self.clean_cache(subscription)
+                return
 
     def handle_authenticate(self, client: Client, message: dict) -> dict:
         #
@@ -1295,9 +1470,9 @@ class hitbtc(ccxt.async_support.hitbtc):
         #        "result": true
         #    }
         #
-        success = self.safe_bool(message, 'result')
+        success = self.safe_bool(message, 'result', False)
         messageHash = 'authenticated'
-        if success is True:
+        if success:
             future = self.safe_value(client.futures, messageHash)
             future.resolve(True)
         else:
@@ -1322,7 +1497,7 @@ class hitbtc(ccxt.async_support.hitbtc):
         error = self.safe_dict(message, 'error')
         if error is not None:
             try:
-                code = self.safe_value(error, 'code')
+                code = self.safe_string(error, 'code')
                 errorMessage = self.safe_string(error, 'message')
                 description = self.safe_string(error, 'description')
                 feedback = self.id + ' ' + description
@@ -1330,13 +1505,23 @@ class hitbtc(ccxt.async_support.hitbtc):
                 self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
                 raise ExchangeError(feedback)  # unknown message
             except Exception as e:
+                id = self.safe_string(message, 'id')
                 if isinstance(e, AuthenticationError):
                     messageHash = 'authenticated'
                     client.reject(e, messageHash)
                     if messageHash in client.subscriptions:
                         del client.subscriptions[messageHash]
                 else:
-                    id = self.safe_string(message, 'id')
-                    client.reject(e, id)
+                    client.reject(e, id)  # trade requests use the request id as the message hash
+                # subscriptions keep the request id, reject the futures waiting for a subscription refused by the exchange,
+                # authentication errors included: a private channel the api key has no access to is refused with 1003
+                # the login request has no id, so a login error matches no subscription
+                subscriptionHashes = list(client.subscriptions.keys())
+                for i in range(0, len(subscriptionHashes)):
+                    subscriptionHash = subscriptionHashes[i]
+                    subscriptionId = self.safe_string(client.subscriptions[subscriptionHash], 'id')
+                    if (subscriptionId is not None) and (subscriptionId == id):
+                        client.reject(e, subscriptionHash)
+                        del client.subscriptions[subscriptionHash]  # so a retry sends the subscribe request again
                 return True
         return False

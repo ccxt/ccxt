@@ -6,6 +6,7 @@ namespace ccxt\pro;
 // https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code
 
 use Exception; // a common import
+use ccxt\ExchangeError;
 use ccxt\AuthenticationError;
 use ccxt\NotSupported;
 use ccxt\Precise;
@@ -17,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class modetrade extends \ccxt\async\modetrade {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -75,11 +76,12 @@ class modetrade extends \ccxt\async\modetrade {
         ));
     }
 
-    public function request_id(string $url): float {
+    public function request_id(string $url): int {
         $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
-        $this->options['requestId'][$url] = $newValue;
+        $options[$url] = $newValue;
+        $this->options['requestId'] = $options;
         return $newValue;
     }
 
@@ -88,12 +90,17 @@ class modetrade extends \ccxt\async\modetrade {
     }
 
     private function do_watch_public(string $messageHash, array $message) {
-        // the default id
-        $id = 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
-        if ($this->accountId !== null && $this->accountId !== '') {
-            $id = $this->accountId;
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $wsUrl = $this->safe_string($wsUrls, 'public');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchPublic() has no public websocket url');
         }
-        $url = $this->urls['api']['ws']['public'] . '/' . $id;
+        // the default id
+        $url = $wsUrl . '/' . 'OqdphuyCtYWxwzhxyLLjOWNdFP7sQt8RPWzmb5xY';
+        if ($this->accountId !== null && $this->accountId !== '') {
+            $url = $wsUrl . '/' . $this->accountId;
+        }
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -122,7 +129,8 @@ class modetrade extends \ccxt\async\modetrade {
         }
         $name = 'orderbook';
         $market = $this->market($symbol);
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -188,8 +196,8 @@ class modetrade extends \ccxt\async\modetrade {
         }
         $name = 'ticker';
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $topic = $market['id'] . '@' . $name;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
@@ -198,7 +206,7 @@ class modetrade extends \ccxt\async\modetrade {
         return Async\await($this->watch_public($topic, $message));
     }
 
-    public function parse_ws_ticker(array $ticker, ?array $market = null) {
+    public function parse_ws_ticker(array $ticker, ?array $market = null): array {
         //
         //     {
         //         "symbol": "PERP_BTC_USDC",
@@ -211,10 +219,11 @@ class modetrade extends \ccxt\async\modetrade {
         //         "count": 3689
         //     }
         //
+        $timestamp = $this->safe_integer($ticker, 'timestamp');
         return $this->safe_ticker(array(
             'symbol' => $this->safe_symbol(null, $market),
-            'timestamp' => null,
-            'datetime' => null,
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'high'),
             'low' => $this->safe_string($ticker, 'low'),
             'bid' => null,
@@ -257,8 +266,7 @@ class modetrade extends \ccxt\async\modetrade {
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
         $timestamp = $this->safe_integer($message, 'ts');
-        $data['date'] = $timestamp;
-        $ticker = $this->parse_ws_ticker($data, $market);
+        $ticker = $this->parse_ws_ticker($this->extend($data, array( 'timestamp' => $timestamp )), $market);
         $ticker['symbol'] = $market['symbol'];
         $this->tickers[$market['symbol']] = $ticker;
         $client->resolve($ticker, $topic);
@@ -282,7 +290,7 @@ class modetrade extends \ccxt\async\modetrade {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $name = 'tickers';
         $topic = $name;
         $request = array(
@@ -291,7 +299,7 @@ class modetrade extends \ccxt\async\modetrade {
         );
         $message = $this->extend($request, $params);
         $tickers = Async\await($this->watch_public($topic, $message));
-        return $this->filter_by_array($tickers, 'symbol', $symbols);
+        return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
     public function handle_tickers(Client $client, array $message) {
@@ -321,7 +329,7 @@ class modetrade extends \ccxt\async\modetrade {
         for ($i = 0; $i < count($data); $i++) {
             $marketId = $this->safe_string($data[$i], 'symbol');
             $market = $this->safe_market($marketId);
-            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array( 'date' => $timestamp )), $market);
+            $ticker = $this->parse_ws_ticker($this->extend($data[$i], array( 'timestamp' => $timestamp )), $market);
             $this->tickers[$market['symbol']] = $ticker;
             $result[] = $ticker;
         }
@@ -345,7 +353,7 @@ class modetrade extends \ccxt\async\modetrade {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $name = 'bbos';
         $topic = $name;
         $request = array(
@@ -354,7 +362,7 @@ class modetrade extends \ccxt\async\modetrade {
         );
         $message = $this->extend($request, $params);
         $tickers = Async\await($this->watch_public($topic, $message));
-        return $this->filter_by_array($tickers, 'symbol', $symbols);
+        return $this->filter_by_array($tickers, 'symbol', $symbolsNormalized);
     }
 
     public function handle_bid_ask(Client $client, array $message) {
@@ -379,7 +387,7 @@ class modetrade extends \ccxt\async\modetrade {
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
             $ticker = $this->parse_ws_bid_ask($this->extend($data[$i], array( 'ts' => $timestamp )));
-            $symbol = $ticker['symbol'];
+            $symbol = $this->safe_string($ticker, 'symbol');
             if ($symbol !== null) {
                 $this->tickers[$symbol] = $ticker;
             }
@@ -390,8 +398,8 @@ class modetrade extends \ccxt\async\modetrade {
 
     public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
         $marketId = $this->safe_string($ticker, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $this->safe_string($market, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($ticker, 'ts');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -402,7 +410,7 @@ class modetrade extends \ccxt\async\modetrade {
             'bid' => $this->safe_string($ticker, 'bid'),
             'bidVolume' => $this->safe_string($ticker, 'bidSize'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -426,22 +434,24 @@ class modetrade extends \ccxt\async\modetrade {
             Async\await($this->load_markets());
         }
         if (($timeframe !== '1m') && ($timeframe !== '5m') && ($timeframe !== '15m') && ($timeframe !== '30m') && ($timeframe !== '1h') && ($timeframe !== '1d') && ($timeframe !== '1w') && ($timeframe !== '1M')) {
-            throw new NotSupported($this->id . ' watchOHLCV $timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M');
+            throw new NotSupported($this->id . ' watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M');
         }
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
         $name = 'kline';
-        $topic = $market['id'] . '@' . $name . '_' . $interval;
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@' . $name . '_' . $interval;
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
         );
         $message = $this->extend($request, $params);
         $ohlcv = Async\await($this->watch_public($topic, $message));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $ohlcv->getLimit($market['symbol'], $limit);
+            $limitResolved = $ohlcv->getLimit($market['symbol'], $limit);
         }
-        return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
     public function handle_ohlcv(Client $client, array $message) {
@@ -488,7 +498,7 @@ class modetrade extends \ccxt\async\modetrade {
             $stored = new ArrayCacheByTimestamp($limit);
             $this->ohlcvs[$symbol][$timeframe] = $stored;
         }
-        $ohlcvCache = $this->ohlcvs[$symbol][$timeframe];
+        $ohlcvCache = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
         $ohlcvCache->append($parsed);
         $client->resolve($ohlcvCache, $topic);
     }
@@ -513,18 +523,19 @@ class modetrade extends \ccxt\async\modetrade {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $topic = $market['id'] . '@trade';
+        $marketId = $this->safe_string($market, 'id', '');
+        $topic = $marketId . '@trade';
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
         );
         $message = $this->extend($request, $params);
         $trades = Async\await($this->watch_public($topic, $message));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($market['symbol'], $limit);
+            $limitResolved = $trades->getLimit($market['symbol'], $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($trades, $this->safe_string($market, 'symbol'), $since, $limitResolved, true);
     }
 
     public function handle_trade(Client $client, array $message) {
@@ -545,7 +556,7 @@ class modetrade extends \ccxt\async\modetrade {
         $data = $this->safe_dict($message, 'data', array());
         $marketId = $this->safe_string($data, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $trade = $this->parse_ws_trade($this->extend($data, array( 'timestamp' => $timestamp )), $market);
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -596,8 +607,8 @@ class modetrade extends \ccxt\async\modetrade {
         //     }
         //
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $price = $this->safe_string_2($trade, 'executedPrice', 'price');
         $amount = $this->safe_string_2($trade, 'executedQuantity', 'size');
         $cost = Precise::string_mul($price, $amount);
@@ -630,7 +641,7 @@ class modetrade extends \ccxt\async\modetrade {
             'type' => $this->safe_string_lower($trade, 'type'),
             'fee' => $fee,
             'info' => $trade,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function handle_auth(Client $client, array $message) {
@@ -642,8 +653,8 @@ class modetrade extends \ccxt\async\modetrade {
         //     }
         //
         $messageHash = 'authenticated';
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             // client.resolve (message, messageHash);
             $future = $this->safe_value($client->futures, 'authenticated');
             $future->resolve(true);
@@ -663,7 +674,13 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_authenticate($params = array()) {
         $this->check_required_credentials();
-        $url = $this->urls['api']['ws']['private'] . '/' . $this->accountId;
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $wsUrl = $this->safe_string($wsUrls, 'private');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' authenticate() has no private websocket url');
+        }
+        $url = $wsUrl . '/' . $this->accountId;
         $client = $this->client($url);
         $messageHash = 'authenticated';
         $event = 'auth';
@@ -671,13 +688,12 @@ class modetrade extends \ccxt\async\modetrade {
         $authenticated = $this->safe_value($client->subscriptions, $messageHash);
         if ($authenticated === null) {
             $ts = (string) $this->nonce();
-            $auth = $ts;
             $secret = $this->secret;
-            if (mb_strpos($secret, 'ed25519:') !== false) {
-                $parts = explode('ed25519:', $secret);
+            if (mb_strpos($this->secret, 'ed25519:') !== false) {
+                $parts = explode('ed25519:', $this->secret);
                 $secret = $parts[1];
             }
-            $signature = $this->eddsa($this->encode($auth), $this->base58_to_binary($secret), 'ed25519');
+            $signature = $this->eddsa($this->encode($ts), $this->base58_to_binary($secret), 'ed25519');
             $request = array(
                 'event' => $event,
                 'params' => array(
@@ -698,7 +714,13 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_private(string $messageHash, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws']['private'] . '/' . $this->accountId;
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $wsUrl = $this->safe_string($wsUrls, 'private');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchPrivate() has no private websocket url');
+        }
+        $url = $wsUrl . '/' . $this->accountId;
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -713,7 +735,13 @@ class modetrade extends \ccxt\async\modetrade {
 
     private function do_watch_private_multiple(array $messageHashes, array $message, $params = array()) {
         Async\await($this->authenticate($params));
-        $url = $this->urls['api']['ws']['private'] . '/' . $this->accountId;
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $wsUrl = $this->safe_string($wsUrls, 'private');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchPrivateMultiple() has no private websocket url');
+        }
+        $url = $wsUrl . '/' . $this->accountId;
         $requestId = $this->request_id($url);
         $subscribe = array(
             'id' => $requestId,
@@ -744,24 +772,29 @@ class modetrade extends \ccxt\async\modetrade {
             Async\await($this->load_markets());
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $topic = ($trigger === true) ? 'algoexecutionreport' : 'executionreport';
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
+        $topic = 'executionreport';
+        if ($trigger) {
+            $topic = 'algoexecutionreport';
+        }
+        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
         $messageHash = $topic;
+        $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $messageHash .= ':' . $symbol;
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $messageHash = $topic . ':' . $this->safe_string($market, 'symbol', '');
         }
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsOmitted);
         $orders = Async\await($this->watch_private($messageHash, $message));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -786,24 +819,29 @@ class modetrade extends \ccxt\async\modetrade {
             Async\await($this->load_markets());
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $topic = ($trigger === true) ? 'algoexecutionreport' : 'executionreport';
-        $params = $this->omit($params, 'stop');
+        $topic = 'executionreport';
+        if ($trigger) {
+            $topic = 'algoexecutionreport';
+        }
+        $paramsOmitted = $this->omit($params, 'stop');
         $messageHash = 'myTrades';
+        $symbolResolved = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $messageHash .= ':' . $symbol;
+            $symbolResolved = $this->safe_string($market, 'symbol');
+            $messageHash = 'myTrades' . ':' . $this->safe_string($market, 'symbol', '');
         }
         $request = array(
             'event' => 'subscribe',
             'topic' => $topic,
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsOmitted);
         $orders = Async\await($this->watch_private($messageHash, $message));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function parse_ws_order(array $order, ?array $market = null): array {
@@ -874,8 +912,8 @@ class modetrade extends \ccxt\async\modetrade {
         //
         $orderId = $this->safe_string($order, 'orderId');
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($order, 'timestamp');
         $fee = array(
             'cost' => $this->safe_string($order, 'totalFee'),
@@ -956,13 +994,15 @@ class modetrade extends \ccxt\async\modetrade {
         //         }
         //     }
         //
-        $topic = $this->safe_string($message, 'topic');
-        $data = $this->safe_value($message, 'data');
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
+        $topic = $this->safe_string($message, 'topic', '');
+        $dataRows = $this->safe_list($message, 'data');
+        if ($dataRows !== null) {
             // algoexecutionreport
-            for ($i = 0; $i < count($data); $i++) {
-                $order = $data[$i];
-                $tradeIdStr = $this->safe_string($data, 'tradeId');
+            $dataList = $this->safe_list($message, 'data', array());
+            $dataListLength = count($dataList);
+            for ($i = 0; $i < $dataListLength; $i++) {
+                $order = $dataList[$i];
+                $tradeIdStr = $this->safe_string($dataRows, 'tradeId');
                 $tradeId = ($tradeIdStr === null) ? null : $this->omit_zero($tradeIdStr);
                 if ($tradeId !== null) {
                     $this->handle_my_trade($client, $order);
@@ -971,16 +1011,17 @@ class modetrade extends \ccxt\async\modetrade {
             }
         } else {
             // executionreport
-            $tradeIdStr = $this->safe_string($data, 'tradeId');
+            $dataDict = $this->safe_dict($message, 'data', array());
+            $tradeIdStr = $this->safe_string($dataDict, 'tradeId');
             $tradeId = ($tradeIdStr === null) ? null : $this->omit_zero($tradeIdStr);
             if ($tradeId !== null) {
-                $this->handle_my_trade($client, $data);
+                $this->handle_my_trade($client, $dataDict);
             }
-            $this->handle_order($client, $data, $topic);
+            $this->handle_order($client, $dataDict, $topic);
         }
     }
 
-    public function handle_order(Client $client, array $message, ?string $topic) {
+    public function handle_order(Client $client, array $message, string $topic) {
         $parsed = $this->parse_ws_order($message);
         $symbol = $this->safe_string($parsed, 'symbol');
         $orderId = $this->safe_string($parsed, 'id');
@@ -1007,8 +1048,7 @@ class modetrade extends \ccxt\async\modetrade {
             }
             $cachedOrders->append($parsed);
             $client->resolve($this->orders, $topic);
-            $messageHashSymbol = $topic . ':' . $symbol;
-            $client->resolve($this->orders, $messageHashSymbol);
+            $client->resolve($this->orders, $topic . ':' . $symbol);
         }
     }
 
@@ -1044,7 +1084,7 @@ class modetrade extends \ccxt\async\modetrade {
         $messageHash = 'myTrades';
         $marketId = $this->safe_string($message, 'symbol');
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol');
         $trade = $this->parse_ws_trade($message, $market);
         $trades = $this->myTrades;
         if ($trades === null) {
@@ -1078,23 +1118,29 @@ class modetrade extends \ccxt\async\modetrade {
             Async\await($this->load_markets());
         }
         $messageHashes = array();
-        $symbols = $this->market_symbols($symbols);
-        if (($symbols !== null) && !$this->is_empty($symbols)) {
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if (($symbolsNormalized !== null) && !$this->is_empty($symbolsNormalized)) {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $messageHashes[] = 'positions::' . $symbol;
             }
         } else {
             $messageHashes[] = 'positions';
         }
-        $url = $this->urls['api']['ws']['private'] . '/' . $this->accountId;
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $wsUrl = $this->safe_string($wsUrls, 'private');
+        if ($wsUrl === null) {
+            throw new ExchangeError($this->id . ' watchPositions() has no private websocket url');
+        }
+        $url = $wsUrl . '/' . $this->accountId;
         $client = $this->client($url);
-        $this->set_positions_cache($client, $symbols);
+        $this->set_positions_cache($client, $symbolsNormalized);
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', true);
         $awaitPositionsSnapshot = $this->handle_option('watchPositions', 'awaitPositionsSnapshot', true);
         if (($fetchPositionsSnapshot === true) && ($awaitPositionsSnapshot === true) && ($this->positions === null)) {
             $snapshot = Async\await($client->future('fetchPositionsSnapshot'));
-            return $this->filter_by_symbols_since_limit($snapshot, $symbols, $since, $limit, true);
+            return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
         $request = array(
             'event' => 'subscribe',
@@ -1104,10 +1150,10 @@ class modetrade extends \ccxt\async\modetrade {
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->positions, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, mixed $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, ?array $symbols = null) {
         $fetchPositionsSnapshot = $this->handle_option('watchPositions', 'fetchPositionsSnapshot', false);
         if ($fetchPositionsSnapshot === true) {
             $messageHash = 'fetchPositionsSnapshot';
@@ -1136,8 +1182,8 @@ class modetrade extends \ccxt\async\modetrade {
             }
         }
         // don't remove the future from the .futures cache
-        if (is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures)) {
-            $future = $client->futures[$messageHash];
+        $future = $this->safe_value($client->futures, $messageHash);
+        if ($future !== null) {
             $future->resolve($cache);
             $client->resolve($cache, 'positions');
         }
@@ -1184,19 +1230,20 @@ class modetrade extends \ccxt\async\modetrade {
         $cache = $this->positions;
         $newPositions = array();
         for ($i = 0; $i < count($rawPositions); $i++) {
-            $rawPosition = $rawPositions[$i];
+            $rawPosition = $this->safe_dict($rawPositions, $i);
             $marketId = $this->safe_string($rawPosition, 'symbol');
             $market = $this->safe_market($marketId);
             $position = $this->parse_ws_position($rawPosition, $market);
             $newPositions[] = $position;
             $cache->append($position);
-            $messageHash = 'positions::' . $market['symbol'];
+            $marketSymbol = $this->safe_string($market, 'symbol', '');
+            $messageHash = 'positions::' . $marketSymbol;
             $client->resolve($position, $messageHash);
         }
         $client->resolve($newPositions, 'positions');
     }
 
-    public function parse_ws_position(mixed $position, ?array $market = null) {
+    public function parse_ws_position(?array $position, ?array $market = null): array {
         //
         //     {
         //         "symbol":"PERP_ETH_USDC",
@@ -1222,7 +1269,7 @@ class modetrade extends \ccxt\async\modetrade {
         //     }
         //
         $contract = $this->safe_string($position, 'symbol');
-        $market = $this->safe_market($contract, $market);
+        $marketResolved = $this->safe_market($contract, $market);
         $size = $this->safe_string($position, 'positionQty');
         $side = null;
         if (Precise::string_gt($size, '0')) {
@@ -1230,7 +1277,7 @@ class modetrade extends \ccxt\async\modetrade {
         } else {
             $side = 'short';
         }
-        $contractSize = $this->safe_string($market, 'contractSize');
+        $contractSize = $this->safe_string($marketResolved, 'contractSize');
         $markPrice = $this->safe_string($position, 'markPrice');
         $timestamp = $this->safe_integer($position, 'timestamp');
         $entryPrice = $this->safe_string($position, 'averageOpenPrice');
@@ -1240,7 +1287,7 @@ class modetrade extends \ccxt\async\modetrade {
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
-            'symbol' => $this->safe_string($market, 'symbol'),
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'lastUpdateTimestamp' => null,
@@ -1332,12 +1379,9 @@ class modetrade extends \ccxt\async\modetrade {
         $this->balance['datetime'] = $this->iso8601($ts);
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $value = $balances[$key];
+            $value = $this->safe_dict($balances, $key);
             $code = $this->safe_currency_code($key);
             $account = $this->account();
-            if (($code !== null) && (is_array($this->balance) && array_key_exists($code ?? '', $this->balance))) {
-                $account = $this->balance[$code];
-            }
             $total = $this->safe_string($value, 'holding');
             $used = $this->safe_string($value, 'frozen');
             $account['total'] = $total;
@@ -1351,15 +1395,15 @@ class modetrade extends \ccxt\async\modetrade {
         $client->resolve($this->balance, 'balance');
     }
 
-    public function handle_error_message(Client $client, mixed $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         // {"id":"1","event":"subscribe","success":false,"ts":1710780997216,"errorMsg":"Auth is needed."}
         //
         if (!(is_array($message) && array_key_exists('success' ?? '', $message))) {
             return false;
         }
-        $success = $this->safe_bool($message, 'success');
-        if ($success === true) {
+        $success = $this->safe_bool($message, 'success', false);
+        if ($success) {
             return false;
         }
         $errorMessage = $this->safe_string($message, 'errorMsg');
@@ -1384,7 +1428,7 @@ class modetrade extends \ccxt\async\modetrade {
     }
 
     public function handle_message(Client $client, array $message) {
-        if ($this->handle_error_message($client, $message) === true) {
+        if ($this->handle_error_message($client, $message)) {
             return;
         }
         $methods = array(

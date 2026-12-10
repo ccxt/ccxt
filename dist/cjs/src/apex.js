@@ -53,7 +53,7 @@ class apex extends apex$1["default"] {
                 'createStopOrder': true,
                 'createTriggerOrder': true,
                 'editOrder': false,
-                'fetchAccounts': true,
+                'fetchAccounts': false,
                 'fetchAllGreeks': false,
                 'fetchBalance': true,
                 'fetchBorrowInterest': false,
@@ -74,9 +74,9 @@ class apex extends apex$1["default"] {
                 'fetchDepositWithdrawFee': false,
                 'fetchDepositWithdrawFees': false,
                 'fetchFundingHistory': true,
-                'fetchFundingRate': false,
+                'fetchFundingRate': true,
                 'fetchFundingRateHistory': true,
-                'fetchFundingRates': false,
+                'fetchFundingRates': true,
                 'fetchGreeks': false,
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
@@ -113,8 +113,8 @@ class apex extends apex$1["default"] {
                 'fetchTrades': true,
                 'fetchTradingFee': false,
                 'fetchTradingFees': false,
-                'fetchTransfer': true,
-                'fetchTransfers': true,
+                'fetchTransfer': false,
+                'fetchTransfers': false,
                 'fetchVolatilityHistory': false,
                 'fetchWithdrawal': false,
                 'fetchWithdrawals': false,
@@ -511,12 +511,12 @@ class apex extends apex$1["default"] {
         const code = this.safeCurrencyCode(currencyId);
         const name = this.safeString(currency, 'displayName');
         const networks = {};
-        const chains = this.options['_temp_currencies_chains'];
+        const chains = this.safeList(this.options, '_temp_currencies_chains', []);
         for (let j = 0; j < chains.length; j++) {
-            const chain = chains[j];
+            const chain = this.safeDict(chains, j, {});
             const tokens = this.safeList(chain, 'tokens', []);
             for (let f = 0; f < tokens.length; f++) {
-                const token = tokens[f];
+                const token = this.safeDict(tokens, f);
                 const tokenName = this.safeString(token, 'token');
                 if (tokenName === currencyId) {
                     const networkId = this.safeString(chain, 'chainId');
@@ -527,7 +527,7 @@ class apex extends apex$1["default"] {
                             'id': networkId,
                             'network': networkCode,
                             'active': undefined,
-                            'deposit': (this.safeBool(chain, 'depositDisable') !== true),
+                            'deposit': (!this.safeBool(chain, 'depositDisable', false)),
                             'withdraw': this.safeBool(token, 'withdrawEnable'),
                             'fee': this.safeNumber(token, 'minFee'),
                             'precision': this.parseNumber(this.parsePrecision(this.safeString(token, 'decimals'))),
@@ -656,6 +656,9 @@ class apex extends apex$1["default"] {
         const base = this.safeCurrencyCode(baseId);
         const settleId = this.safeString(market, 'settleAssetId');
         const settle = this.safeCurrencyCode(settleId);
+        if ((baseId === undefined) || (quote === undefined) || (settle === undefined)) {
+            return undefined;
+        }
         const symbol = baseId + '/' + quote + ':' + settle;
         const takerFee = this.parseNumber('0.0002');
         const makerFee = this.parseNumber('0.0005');
@@ -732,8 +735,8 @@ class apex extends apex$1["default"] {
         // }
         //
         const marketId = this.safeString(ticker, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = this.safeSymbol(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeSymbol(marketId, marketResolved);
         const last = this.safeString(ticker, 'lastPrice');
         const percentage = this.safeString(ticker, 'price24hPcnt');
         const quoteVolume = this.safeString(ticker, 'turnover24h');
@@ -763,7 +766,7 @@ class apex extends apex$1["default"] {
             'markPrice': this.safeString(ticker, 'markPrice'),
             'indexPrice': this.safeString(ticker, 'indexPrice'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -822,22 +825,21 @@ class apex extends apex$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        let request = {
+        const request = {
             'interval': this.safeString(this.timeframes, timeframe, timeframe),
             'symbol': this.safeString(market, 'id2'),
         };
-        if (limit === undefined) {
-            limit = 200; // default is 200 when requested with `since`
-        }
-        request['limit'] = limit; // max 200, default 200
-        [request, params] = this.handleUntilOption('end', request, params, 0.001);
+        // default is 200 when requested with `since`, max 200
+        const limitResolved = (limit === undefined || limit > 200) ? 200 : limit;
+        request['limit'] = limitResolved;
+        const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, params, 0.001);
         if (since !== undefined) {
-            request['start'] = Math.floor(since / 1000);
+            requestUntil['start'] = Math.floor(since / 1000);
         }
-        const response = await this.publicGetV3Klines(this.extend(request, params));
+        const response = await this.publicGetV3Klines(this.extend(requestUntil, paramsUntil));
         const data = this.safeDict(response, 'data', {});
         const OHLCVs = this.safeList(data, this.safeString(market, 'id2'), []);
-        return this.parseOHLCVs(OHLCVs, market, timeframe, since, limit);
+        return this.parseOHLCVs(OHLCVs, market, timeframe, since, limitResolved);
     }
     parseOHLCV(ohlcv, market = undefined) {
         //
@@ -880,10 +882,10 @@ class apex extends apex$1["default"] {
         const request = {
             'symbol': this.safeString(market, 'id2'),
         };
-        if (limit === undefined) {
-            limit = 100; // default is 200 when requested with `since`
+        request['limit'] = 100; // max 100, default 100
+        if (limit !== undefined) {
+            request['limit'] = limit;
         }
-        request['limit'] = limit; // max 100, default 100
         const response = await this.publicGetV3Depth(this.extend(request, params));
         //
         // {
@@ -938,10 +940,8 @@ class apex extends apex$1["default"] {
         const request = {
             'symbol': this.safeString(market, 'id2'),
         };
-        if (limit === undefined) {
-            limit = 500; // default is 50
-        }
-        request['limit'] = limit;
+        const limitResolved = (limit === undefined) ? 500 : limit; // default is 50
+        request['limit'] = limitResolved;
         const response = await this.publicGetV3Trades(this.extend(request, params));
         //
         // [
@@ -964,7 +964,7 @@ class apex extends apex$1["default"] {
         //  ]
         //
         const trades = this.safeList(response, 'data', []);
-        return this.parseTrades(trades, market, since, limit);
+        return this.parseTrades(trades, market, since, limitResolved);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -980,7 +980,7 @@ class apex extends apex$1["default"] {
         //  ]
         //
         const marketId = this.safeString2(trade, 's', 'symbol');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const id = this.safeString2(trade, 'i', 'id');
         const timestamp = this.safeIntegerN(trade, ['t', 'T', 'createdAt']);
         const priceString = this.safeString2(trade, 'p', 'price');
@@ -994,7 +994,7 @@ class apex extends apex$1["default"] {
             'order': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'takerOrMaker': undefined,
             'side': side,
@@ -1002,7 +1002,7 @@ class apex extends apex$1["default"] {
             'amount': amountString,
             'cost': undefined,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -1046,8 +1046,8 @@ class apex extends apex$1["default"] {
         // }
         //
         const marketId = this.safeString(interest, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = this.safeSymbol(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeSymbol(marketId, marketResolved);
         return this.safeOpenInterest({
             'symbol': symbol,
             'openInterestAmount': this.safeString(interest, 'openInterest'),
@@ -1055,7 +1055,109 @@ class apex extends apex$1["default"] {
             'timestamp': undefined,
             'datetime': undefined,
             'info': interest,
-        }, market);
+        }, marketResolved);
+    }
+    /**
+     * @method
+     * @name apex#fetchFundingRate
+     * @description fetches the current funding rate for a market
+     * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
+     * @param {string} symbol unified symbol of the market to fetch the funding rate for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    async fetchFundingRate(symbol, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const market = this.market(symbol);
+        const request = {
+            'symbol': this.safeString(market, 'id2'),
+        };
+        const response = await this.publicGetV3Ticker(this.extend(request, params));
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "symbol": "BTCUSDT",
+        //                 "oraclePrice": "97359.83490000976",
+        //                 "price": "97358.69511000479",
+        //                 "price24hPcnt": "0.025227663459253",
+        //                 "priceChange": "2386.4656100048",
+        //                 "markPrice": "97348.43100000975",
+        //                 "indexPrice": "97354.92100000469",
+        //                 "fundingRate": "0",
+        //                 "predictedFundingRate": "0",
+        //                 "nextFundingTime": "10:00:00",
+        //                 "turnover24h": "5126062036.262683868",
+        //                 "volume24h": "52429.97800000007",
+        //                 "openInterest": "44708.50649999985",
+        //                 "askPrice": "97346.8",
+        //                 "askSize": "0.05",
+        //                 "askVol": "4871.995",
+        //                 "bidPrice": "97329.9",
+        //                 "bidSize": "0.0397",
+        //                 "bidVol": "3861.227",
+        //                 "lastPrice": "97341.22950000488",
+        //                 "highPrice24h": "97492.40501000491",
+        //                 "lowPrice24h": "93419.04950000459",
+        //                 "change15m": "0.000035268322022",
+        //                 "change1h": "0.001633604768945",
+        //                 "change24h": "0.025227663459253",
+        //                 "volume5m": "163.43330000000053",
+        //                 "volume1h": "5662.860900000013"
+        //             }
+        //         ]
+        //     }
+        //
+        const tickers = this.safeList(response, 'data', []);
+        const rawTicker = this.safeDict(tickers, 0, {});
+        const numTickers = tickers.length;
+        if (numTickers === 0) {
+            throw new errors.BadResponse(this.id + ' fetchFundingRate() returned no data for ' + symbol);
+        }
+        const responseMarketId = this.safeString(rawTicker, 'symbol', '');
+        if (responseMarketId !== this.safeString(market, 'id2')) {
+            throw new errors.BadResponse(this.id + ' fetchFundingRate() returned a ticker for ' + responseMarketId + ' while ' + symbol + ' was requested');
+        }
+        return this.parseFundingRate(rawTicker, market);
+    }
+    parseFundingRate(contract, market = undefined) {
+        //
+        //     {
+        //         "symbol": "BTCUSDT",
+        //         "oraclePrice": "97359.83490000976",
+        //         "price": "97358.69511000479",
+        //         "markPrice": "97348.43100000975",
+        //         "indexPrice": "97354.92100000469",
+        //         "fundingRate": "0",
+        //         "predictedFundingRate": "0",
+        //         "nextFundingTime": "10:00:00",
+        //         ...
+        //     }
+        //
+        const marketId = this.safeString(contract, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market);
+        return {
+            'info': contract,
+            'symbol': this.safeSymbol(marketId, marketResolved),
+            'markPrice': this.safeNumber(contract, 'markPrice'),
+            'indexPrice': this.safeNumber(contract, 'indexPrice'),
+            'interestRate': undefined,
+            'estimatedSettlePrice': undefined,
+            'timestamp': undefined,
+            'datetime': undefined,
+            'fundingRate': this.safeNumber(contract, 'fundingRate'),
+            'fundingTimestamp': undefined,
+            'fundingDatetime': undefined,
+            'nextFundingRate': undefined, // predictedFundingRate stays in info; the docs give no next-period definition
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
+            'previousFundingRate': undefined,
+            'previousFundingTimestamp': undefined,
+            'previousFundingDatetime': undefined,
+            'interval': '1h',
+        };
     }
     /**
      * @method
@@ -1127,6 +1229,24 @@ class apex extends apex$1["default"] {
         const sorted = this.sortBy(rates, 'timestamp');
         return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
+    /**
+     * @method
+     * @name apex#fetchFundingRates
+     * @description fetches the current funding rates for multiple markets
+     * @see https://api-docs.omni.apex.exchange/#publicapi-v3-for-omni-get-ticker-data-v3
+     * @param {string[]} [symbols] unified symbols of the markets to fetch the funding rates for, all markets are returned when not assigned
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object[]} a dictionary of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}, indexed by market symbol
+     */
+    async fetchFundingRates(symbols = undefined, params = {}) {
+        if (this.markets === undefined) {
+            await this.loadMarkets();
+        }
+        const unifiedSymbols = this.marketSymbols(symbols);
+        const response = await this.publicGetV3DataAllTickerInfo(params);
+        const data = this.safeList(response, 'data', []);
+        return this.parseFundingRates(data, unifiedSymbols);
+    }
     parseOrder(order, market = undefined) {
         //
         // {
@@ -1186,8 +1306,8 @@ class apex extends apex$1["default"] {
         const orderId = this.safeString(order, 'id');
         const clientOrderId = this.safeString(order, 'clientId');
         const marketId = this.safeString(order, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString(order, 'price');
         const amount = this.safeString(order, 'size');
         const orderType = this.safeString(order, 'type');
@@ -1222,10 +1342,10 @@ class apex extends apex$1["default"] {
             'trades': undefined,
             'fee': {
                 'cost': this.safeString(order, 'fee'),
-                'currency': market['settleId'],
+                'currency': marketResolved['settleId'],
             },
             'info': order,
-        }, market);
+        }, marketResolved);
     }
     parseTimeInForce(timeInForce) {
         const timeInForces = {
@@ -1262,34 +1382,36 @@ class apex extends apex$1["default"] {
         return this.safeString(types, type, type);
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
+        let marketResolved = market;
         if (market === undefined && marketId !== undefined) {
-            const marketsMap = this.markets;
-            const marketsById = this.markets_by_id;
-            if ((marketsMap !== undefined) && (marketId in marketsMap)) {
-                market = marketsMap[marketId];
+            if ((this.markets !== undefined) && (marketId in this.markets)) {
+                marketResolved = this.markets[marketId];
             }
-            else if ((marketsById !== undefined) && (marketId in marketsById)) {
-                market = marketsById[marketId];
+            else if ((this.markets_by_id !== undefined) && (marketId in this.markets_by_id)) {
+                marketResolved = this.safeDict(this.markets_by_id[marketId], 0);
             }
             else {
                 const newMarketId = this.addHyphenBeforeUsdt(marketId);
-                if ((marketsById !== undefined) && (newMarketId in marketsById)) {
-                    const markets = marketsById[newMarketId];
+                if ((this.markets_by_id !== undefined) && (newMarketId in this.markets_by_id)) {
+                    const markets = this.markets_by_id[newMarketId];
                     const numMarkets = markets.length;
-                    if (numMarkets > 0) {
-                        if (marketsById[newMarketId][0]['id2'] === marketId) {
-                            market = marketsById[newMarketId][0];
+                    for (let i = 0; i < numMarkets; i++) {
+                        const secondId = this.safeString(markets[i], 'id2');
+                        if ((i === 0) && (marketId === secondId)) {
+                            marketResolved = markets[i];
                         }
                     }
                 }
             }
         }
-        return super.safeMarket(marketId, market, delimiter, marketType);
+        return super.safeMarket(marketId, marketResolved, delimiter, marketType);
     }
     generateRandomClientIdOmni(_accountId) {
-        const hasAccountId = (_accountId !== undefined) && (_accountId !== '');
-        const accountId = hasAccountId ? _accountId : this.randNumber(12).toString();
-        return 'apexomni-' + accountId + '-' + this.milliseconds().toString() + '-' + this.randNumber(6).toString();
+        const suffix = '-' + this.milliseconds().toString() + '-' + this.randNumber(6).toString();
+        if ((_accountId !== undefined) && (_accountId !== '')) {
+            return 'apexomni-' + _accountId + suffix;
+        }
+        return 'apexomni-' + this.randNumber(12).toString() + suffix;
     }
     addHyphenBeforeUsdt(symbol) {
         const uppercaseSymbol = symbol.toUpperCase();
@@ -1313,7 +1435,7 @@ class apex extends apex$1["default"] {
             const accountData = await this.fetchAccount();
             this.options['accountId'] = this.safeString(accountData, 'id', '0');
         }
-        return this.options['accountId'];
+        return this.safeString(this.options, 'accountId');
     }
     /**
      * @method
@@ -1341,9 +1463,7 @@ class apex extends apex$1["default"] {
         }
         const market = this.market(symbol);
         let orderType = type.toUpperCase();
-        if (side === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
-        }
+        this.checkRequiredArgument('createOrder', side, 'side');
         const orderSide = side.toUpperCase();
         const orderSize = this.amountToPrecision(symbol, amount);
         let orderPrice = '0';
@@ -1353,7 +1473,8 @@ class apex extends apex$1["default"] {
         const fees = this.safeDict(this.fees, 'swap', {});
         const taker = this.safeString(fees, 'taker', '0.0005');
         const maker = this.safeString(fees, 'maker', '0.0002');
-        const limitFee = this.decimalToPrecision(Precise["default"].stringAdd(Precise["default"].stringMul(Precise["default"].stringMul(orderPrice, orderSize), taker), this.numberToString(market['precision']['price'])), number.TRUNCATE, market['precision']['price'], this.precisionMode, this.paddingMode);
+        const pricePrecision = this.safeNumber(market['precision'], 'price');
+        const limitFee = this.decimalToPrecision(Precise["default"].stringAdd(Precise["default"].stringMul(Precise["default"].stringMul(orderPrice, orderSize), taker), this.numberToString(pricePrecision)), number.TRUNCATE, pricePrecision, this.precisionMode, this.paddingMode);
         const timeNow = this.milliseconds();
         let triggerPrice = this.safeString(params, 'triggerPrice');
         const stopLossPrice = this.safeString(params, 'stopLossPrice');
@@ -1371,7 +1492,7 @@ class apex extends apex$1["default"] {
             throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a price argument for market orders');
         }
         let timeInForce = this.safeStringUpper(params, 'timeInForce');
-        const postOnly = this.isPostOnly(isMarket, undefined, params);
+        const postOnly = this.isPostOnly(isMarket, false, params);
         if (timeInForce === undefined) {
             timeInForce = 'GOOD_TIL_CANCEL';
         }
@@ -1383,15 +1504,12 @@ class apex extends apex$1["default"] {
                 timeInForce = 'IMMEDIATE_OR_CANCEL';
             }
         }
-        params = this.omit(params, 'timeInForce');
-        params = this.omit(params, 'postOnly');
-        let clientOrderId = this.safeStringN(params, ['clientId', 'clientOrderId', 'client_order_id']);
+        const paramsOmitted = this.omit(params, 'timeInForce');
+        const paramsOmitted2 = this.omit(paramsOmitted, 'postOnly');
+        const clientOrderId = this.safeStringN(paramsOmitted2, ['clientId', 'clientOrderId', 'client_order_id']);
         const accountId = await this.getAccountId();
-        if (clientOrderId === undefined) {
-            clientOrderId = this.generateRandomClientIdOmni(accountId);
-        }
-        const finalClientOrderId = clientOrderId; // java req
-        params = this.omit(params, ['clientId', 'clientOrderId', 'client_order_id', 'stopLossPrice', 'takeProfitPrice', 'triggerPrice']);
+        const finalClientOrderId = (clientOrderId !== undefined) ? clientOrderId : this.generateRandomClientIdOmni(accountId);
+        const paramsOmitted3 = this.omit(paramsOmitted2, ['clientId', 'clientOrderId', 'client_order_id', 'stopLossPrice', 'takeProfitPrice', 'triggerPrice']);
         const finalOrderPrice = orderPrice; // java req
         const orderToSign = {
             'accountId': accountId,
@@ -1415,7 +1533,7 @@ class apex extends apex$1["default"] {
             'size': orderSize,
             'price': finalOrderPrice,
             'limitFee': limitFee,
-            'expiration': Math.floor(timeNow / 1000 + 30 * 24 * 60 * 60),
+            'expiration': this.parseToInt(timeNow / 1000) + 30 * 24 * 60 * 60,
             'timeInForce': timeInForce,
             'clientId': finalClientOrderId,
             'brokerId': this.safeString(this.options, 'brokerId', '6956'),
@@ -1424,7 +1542,7 @@ class apex extends apex$1["default"] {
             request['triggerPrice'] = this.priceToPrecision(symbol, triggerPrice);
         }
         request['signature'] = signature;
-        const response = await this.privatePostV3Order(this.extend(request, params));
+        const response = await this.privatePostV3Order(this.extend(request, paramsOmitted3));
         const data = this.safeDict(response, 'data', {});
         return this.parseOrder(data, market);
     }
@@ -1447,9 +1565,7 @@ class apex extends apex$1["default"] {
         const configResponse = await this.publicGetV3Symbols(params);
         const configData = this.safeDict(configResponse, 'data', {});
         const contractConfig = this.safeDict(configData, 'contractConfig', {});
-        const contractAssets = this.safeList(contractConfig, 'assets', []);
         const spotConfig = this.safeDict(configData, 'spotConfig', {});
-        const spotAssets = this.safeList(spotConfig, 'assets', []);
         const globalConfig = this.safeDict(spotConfig, 'global', {});
         const receiverAddress = this.safeString(globalConfig, 'contractAssetPoolEthAddress', '');
         const receiverZkAccountId = this.safeString(globalConfig, 'contractAssetPoolZkAccountId', '');
@@ -1462,38 +1578,38 @@ class apex extends apex$1["default"] {
         const subAccountId = this.safeString(spotAccount, 'defaultSubAccountId', '0');
         const subAccounts = this.safeList(spotAccount, 'subAccounts', []);
         let nonce = '0';
-        if (subAccounts.length > 0) {
+        const subAccountsLength = subAccounts.length;
+        if (subAccountsLength > 0) {
             nonce = this.safeString(subAccounts[0], 'nonce', '0');
         }
         const finalNonce = nonce; // java req
         const ethAddress = this.safeString(accountData, 'ethereumAddress', '');
         const accountId = this.safeString(accountData, 'id', '');
         let currency = {};
-        let assets = [];
-        if (fromAccount !== undefined && fromAccount.toLowerCase() === 'contract') {
-            assets = contractAssets;
+        const isContract = fromAccount.toLowerCase() === 'contract';
+        let assets = this.safeList(spotConfig, 'assets', []);
+        if (isContract) {
+            assets = this.safeList(contractConfig, 'assets', []);
         }
-        else {
-            assets = spotAssets;
-        }
-        for (let i = 0; i < assets.length; i++) {
-            if (this.safeString(assets[i], 'token', '') === code) {
-                currency = assets[i];
+        const numAssets = assets.length;
+        for (let i = 0; i < numAssets; i++) {
+            const asset = this.safeDict(assets, i, {});
+            if (this.safeString(asset, 'token', '') === code) {
+                currency = asset;
             }
         }
         const tokenId = this.safeString(currency, 'tokenId', '');
         const decimalsNum = this.safeNumber(currency, 'decimals', 0);
         const decimalsNumber = (decimalsNum === undefined) ? 0 : decimalsNum;
         const mathPowResult = (Math.pow(10, decimalsNumber));
-        const amountNumber = this.parseToInt(amount * mathPowResult);
+        const amountNum = this.parseNumber(amount);
+        const amountValue = (amountNum === undefined) ? 0 : amountNum;
+        const amountNumber = this.parseToInt(amountValue * mathPowResult);
         const timestampSeconds = this.parseToInt(this.milliseconds() / 1000);
-        let clientOrderId = this.safeStringN(params, ['clientId', 'clientOrderId', 'client_order_id']);
-        if (clientOrderId === undefined) {
-            clientOrderId = this.generateRandomClientIdOmni(this.safeString(this.options, 'accountId'));
-        }
-        const finalClientOrderId = clientOrderId; // java req
-        params = this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']);
-        if (fromAccount !== undefined && fromAccount.toLowerCase() === 'contract') {
+        const clientOrderId = this.safeStringN(params, ['clientId', 'clientOrderId', 'client_order_id']);
+        const finalClientOrderId = (clientOrderId !== undefined) ? clientOrderId : this.generateRandomClientIdOmni(this.safeString(this.options, 'accountId'));
+        const paramsOmitted = this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']);
+        if (isContract) {
             const formattedUint32 = '4294967295';
             const zkSignAccountId = Precise["default"].stringMod(accountId, formattedUint32);
             const expireTime = timestampSeconds + 3600 * 24 * 28;
@@ -1518,7 +1634,7 @@ class apex extends apex$1["default"] {
                 'token': code,
                 'ethAddress': ethAddress,
             };
-            const response = await this.privatePostV3ContractTransferOut(this.extend(request, params));
+            const response = await this.privatePostV3ContractTransferOut(this.extend(request, paramsOmitted));
             const data = this.safeDict(response, 'data', {});
             const currentTime = this.milliseconds();
             const parsedAmount = this.parseNumber(amount);
@@ -1543,10 +1659,9 @@ class apex extends apex$1["default"] {
                 'timestampSeconds': timestampSeconds,
             };
             const signature = await this.getZKTransferSignatureObj(this.remove0xPrefix(this.getSeeds()), orderToSign);
-            const amountStr = amount.toString();
             const ts = timestampSeconds; // java req
             const request = {
-                'amount': amountStr,
+                'amount': this.numberToString(amount),
                 'timestamp': ts,
                 'clientTransferId': finalClientOrderId,
                 'signature': signature,
@@ -1561,7 +1676,7 @@ class apex extends apex$1["default"] {
                 'receiverAddress': receiverAddress,
                 'nonce': finalNonce,
             };
-            const response = await this.privatePostV3TransferOut(this.extend(request, params));
+            const response = await this.privatePostV3TransferOut(this.extend(request, paramsOmitted));
             const data = this.safeDict(response, 'data', {});
             const currentTime = this.milliseconds();
             return this.extend(this.parseTransfer(data, this.currency(code)), {
@@ -1629,8 +1744,7 @@ class apex extends apex$1["default"] {
         let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            params = this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']);
-            response = await this.privatePostV3DeleteClientOrderId(this.extend(request, params));
+            response = await this.privatePostV3DeleteClientOrderId(this.extend(request, this.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])));
         }
         else {
             request['id'] = id;
@@ -1660,8 +1774,7 @@ class apex extends apex$1["default"] {
         let response = undefined;
         if (clientOrderId !== undefined) {
             request['id'] = clientOrderId;
-            params = this.omit(params, ['clientId', 'clientOrderId', 'client_order_id']);
-            response = await this.privateGetV3OrderByClientOrderId(this.extend(request, params));
+            response = await this.privateGetV3OrderByClientOrderId(this.extend(request, this.omit(params, ['clientId', 'clientOrderId', 'client_order_id'])));
         }
         else {
             request['id'] = id;
@@ -1725,9 +1838,12 @@ class apex extends apex$1["default"] {
         const endTimeExclusive = this.safeIntegerN(params, ['endTime', 'endTimeExclusive', 'until']);
         if (endTimeExclusive !== undefined) {
             request['endTimeExclusive'] = endTimeExclusive;
-            params = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
         }
-        const response = await this.privateGetV3HistoryOrders(this.extend(request, params));
+        let paramsOmitted = this.omit(params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
+        }
+        const response = await this.privateGetV3HistoryOrders(this.extend(request, paramsOmitted));
         const data = this.safeDict(response, 'data', {});
         const orders = this.safeList(data, 'orders', []);
         return this.parseOrders(orders, market, since, limit);
@@ -1756,8 +1872,8 @@ class apex extends apex$1["default"] {
         else {
             request['orderId'] = id;
         }
-        params = this.omit(params, ['clientOrderId', 'clientId']);
-        const response = await this.privateGetV3OrderFills(this.extend(request, params));
+        const paramsOmitted = this.omit(params, ['clientOrderId', 'clientId']);
+        const response = await this.privateGetV3OrderFills(this.extend(request, paramsOmitted));
         const data = this.safeDict(response, 'data', {});
         const orders = this.safeList(data, 'orders', []);
         return this.parseTrades(orders, undefined, since, limit);
@@ -1796,9 +1912,12 @@ class apex extends apex$1["default"] {
         const endTimeExclusive = this.safeIntegerN(params, ['endTime', 'endTimeExclusive', 'until']);
         if (endTimeExclusive !== undefined) {
             request['endTimeExclusive'] = endTimeExclusive;
-            params = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
         }
-        const response = await this.privateGetV3Fills(this.extend(request, params));
+        let paramsOmitted = this.omit(params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
+        }
+        const response = await this.privateGetV3Fills(this.extend(request, paramsOmitted));
         const data = this.safeDict(response, 'data', {});
         const orders = this.safeList(data, 'orders', []);
         return this.parseTrades(orders, market, since, limit);
@@ -1835,10 +1954,13 @@ class apex extends apex$1["default"] {
         }
         const endTimeExclusive = this.safeIntegerN(params, ['endTime', 'endTimeExclusive', 'until']);
         if (endTimeExclusive !== undefined) {
-            params = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
             request['endTimeExclusive'] = endTimeExclusive;
         }
-        const response = await this.privateGetV3Funding(this.extend(request, params));
+        let paramsOmitted = this.omit(params, []);
+        if (endTimeExclusive !== undefined) {
+            paramsOmitted = this.omit(params, ['endTime', 'endTimeExclusive', 'until']);
+        }
+        const response = await this.privateGetV3Funding(this.extend(request, paramsOmitted));
         const data = this.safeDict(response, 'data', {});
         const fundingValues = this.safeList(data, 'fundingValues', []);
         return this.parseIncomes(fundingValues, market, since, limit);
@@ -1859,12 +1981,12 @@ class apex extends apex$1["default"] {
         // }
         //
         const marketId = this.safeString(income, 'symbol');
-        market = this.safeMarket(marketId, market, undefined, 'contract');
+        const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
         const code = 'USDT';
         const timestamp = this.safeInteger(income, 'fundingTime');
         return {
             'info': income,
-            'symbol': this.safeSymbol(marketId, market),
+            'symbol': this.safeSymbol(marketId, marketResolved),
             'code': code,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -1936,8 +2058,8 @@ class apex extends apex$1["default"] {
         //     "customInitialMarginRate": "0"
         // }
         const marketId = this.safeString(position, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const side = this.safeStringLower(position, 'side');
         const quantity = this.safeString(position, 'size');
         const timestamp = this.safeInteger(position, 'updatedTime');
@@ -1972,15 +2094,20 @@ class apex extends apex$1["default"] {
             'percentage': undefined,
         });
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        let url = this.implodeHostname(this.urls['api'][api]) + '/' + path;
-        headers = {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
+        const baseApiUrl = this.safeString(this.urls['api'], apiName);
+        if (baseApiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = this.implodeHostname(baseApiUrl) + '/' + path;
+        const headersValue = {
             'User-Agent': 'apex-CCXT',
             'Accept': 'application/json',
             'Content-Type': 'application/x-www-form-urlencoded',
         };
         let signPath = '/api/' + path;
-        let signBody = body;
+        let signBody = undefined;
         if (method.toUpperCase() !== 'POST') {
             if (Object.keys(params).length > 0) {
                 signPath += '?' + this.rawencode(params);
@@ -1991,7 +2118,7 @@ class apex extends apex$1["default"] {
             const sortedQuery = this.keysort(params);
             signBody = this.rawencode(sortedQuery);
         }
-        if (api === 'private') {
+        if (apiName === 'private') {
             this.checkRequiredCredentials();
             const timestamp = this.milliseconds().toString();
             let messageString = timestamp + method.toUpperCase() + signPath;
@@ -1999,12 +2126,12 @@ class apex extends apex$1["default"] {
                 messageString = messageString + signBody;
             }
             const signature = this.hmac(this.encode(messageString), this.encode(this.stringToBase64(this.secret)), sha2_js.sha256, 'base64');
-            headers['APEX-SIGNATURE'] = signature;
-            headers['APEX-API-KEY'] = this.apiKey;
-            headers['APEX-TIMESTAMP'] = timestamp;
-            headers['APEX-PASSPHRASE'] = this.password;
+            headersValue['APEX-SIGNATURE'] = signature;
+            headersValue['APEX-API-KEY'] = this.apiKey;
+            headersValue['APEX-TIMESTAMP'] = timestamp;
+            headersValue['APEX-PASSPHRASE'] = this.password;
         }
-        return { 'url': url, 'method': method, 'body': signBody, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': signBody, 'headers': headersValue };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         //

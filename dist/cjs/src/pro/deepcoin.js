@@ -99,7 +99,6 @@ class deepcoin extends deepcoin$1["default"] {
     }
     handlePong(client, message) {
         client.lastPong = this.milliseconds();
-        return message;
     }
     requestId() {
         this.lockId();
@@ -110,8 +109,8 @@ class deepcoin extends deepcoin$1["default"] {
         return newValue;
     }
     createPublicRequest(market, requestId, topicID, suffix = '', unWatch = false) {
-        let marketId = market['symbol']; // spot markets use symbol with slash
-        if (market['type'] === 'swap') {
+        let marketId = this.safeString(market, 'symbol', ''); // spot markets use symbol with slash
+        if (this.safeString(market, 'type') === 'swap') {
             marketId = this.safeString(market, 'baseId', '') + this.safeString(market, 'quoteId', ''); // swap markets use symbol without slash
         }
         let action = '1'; // subscribe
@@ -130,7 +129,8 @@ class deepcoin extends deepcoin$1["default"] {
         return request;
     }
     async watchPublic(market, messageHash, topicID, params = {}, suffix = '') {
-        const url = this.urls['api']['ws']['public'][market['type']];
+        const marketType = this.safeString(market, 'type', '');
+        const url = this.safeString(this.urls['api']['ws']['public'], marketType, '');
         const requestId = this.requestId();
         const request = this.createPublicRequest(market, requestId, topicID, suffix);
         const subscription = {
@@ -140,7 +140,8 @@ class deepcoin extends deepcoin$1["default"] {
         return await this.watch(url, messageHash, this.deepExtend(request, params), messageHash, subscription);
     }
     async unWatchPublic(market, messageHash, topicID, params = {}, subscription = {}, suffix = '') {
-        const url = this.urls['api']['ws']['public'][market['type']];
+        const marketType = this.safeString(market, 'type', '');
+        const url = this.safeString(this.urls['api']['ws']['public'], marketType, '');
         const requestId = this.requestId();
         const client = this.client(url);
         const existingSubscription = this.safeDict(client.subscriptions, messageHash);
@@ -150,18 +151,18 @@ class deepcoin extends deepcoin$1["default"] {
         const subId = this.safeInteger(existingSubscription, 'id');
         const request = this.createPublicRequest(market, subId, topicID, suffix, true); // unsubscribe message uses the same id as the original subscribe message
         const unsubHash = 'unsubscribe::' + messageHash;
-        subscription = this.extend(subscription, {
+        const subscriptionExtended = this.extend(subscription, {
             'subHash': messageHash,
             'unsubHash': unsubHash,
             'symbols': [market['symbol']],
             'id': requestId,
         });
-        return await this.watch(url, unsubHash, this.deepExtend(request, params), unsubHash, subscription);
+        return await this.watch(url, unsubHash, this.deepExtend(request, params), unsubHash, subscriptionExtended);
     }
     async watchPrivate(messageHash, params = {}) {
-        const listenKey = await this.authenticate();
-        const url = this.urls['api']['ws']['private'] + '?listenKey=' + listenKey;
-        return await this.watch(url, messageHash, undefined, 'private', params);
+        await this.authenticate();
+        const listenKey = this.safeString(this.options, 'listenKey', '');
+        return await this.watch(this.safeString(this.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey, messageHash, undefined, 'private', params);
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
@@ -182,7 +183,7 @@ class deepcoin extends deepcoin$1["default"] {
         const future = client.reusableFuture(messageHash);
         let listenKey = undefined;
         try {
-            let listenKeyExpiryTimestamp = this.safeInteger(this.options, 'listenKeyExpiryTimestamp', time);
+            const listenKeyExpiryTimestamp = this.safeInteger(this.options, 'listenKeyExpiryTimestamp', time);
             const expired = (time - listenKeyExpiryTimestamp) > 60000; // 1 minute before expiry
             listenKey = this.safeString(this.options, 'listenKey');
             let response = undefined;
@@ -214,9 +215,9 @@ class deepcoin extends deepcoin$1["default"] {
                     // and the next caller re-leads
                     throw new errors.AuthenticationError(this.id + ' authenticate() received an empty listenKey');
                 }
-                listenKeyExpiryTimestamp = this.safeTimestamp(data, 'expire_time');
+                const newExpiryTimestamp = this.safeTimestamp(data, 'expire_time');
                 this.options['listenKey'] = listenKey;
-                this.options['listenKeyExpiryTimestamp'] = listenKeyExpiryTimestamp;
+                this.options['listenKeyExpiryTimestamp'] = newExpiryTimestamp;
             }
             // settle the flight: client.resolve wakes every waiter and drops
             // the future from the registry under the client's own lock, so the
@@ -247,7 +248,7 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'ticker' + '::' + market['symbol'];
+        const messageHash = 'ticker' + '::' + this.safeString(market, 'symbol', '');
         return await this.watchPublic(market, messageHash, '7', params);
     }
     /**
@@ -264,7 +265,7 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'ticker' + '::' + market['symbol'];
+        const messageHash = 'ticker' + '::' + this.safeString(market, 'symbol', '');
         const subscription = {
             'topic': 'ticker',
         };
@@ -344,7 +345,7 @@ class deepcoin extends deepcoin$1["default"] {
         const ask = this.safeNumber(ticker, 'AP1');
         let baseVolume = this.safeNumber(ticker, 'V');
         let quoteVolume = this.safeNumber(ticker, 'T');
-        if (this.safeBool(market, 'inverse') === true) {
+        if (this.safeBool(market, 'inverse', false)) {
             const temp = baseVolume;
             baseVolume = quoteVolume;
             quoteVolume = temp;
@@ -388,12 +389,13 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'trades' + '::' + market['symbol'];
+        const messageHash = 'trades' + '::' + this.safeString(market, 'symbol', '');
         const trades = await this.watchPublic(market, messageHash, '2', params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit(symbol, limit);
+            limitResolved = trades.getLimit(symbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method
@@ -409,7 +411,7 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'trades' + '::' + market['symbol'];
+        const messageHash = 'trades' + '::' + this.safeString(market, 'symbol', '');
         const subscription = {
             'topic': 'trades',
         };
@@ -546,16 +548,17 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const timeframes = this.safeDict(this.options, 'timeframes', {});
         const interval = this.safeString(timeframes, timeframe, timeframe);
-        const messageHash = 'ohlcv' + '::' + symbol + '::' + timeframe;
+        const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
         const suffix = '_' + interval;
         const ohlcv = await this.watchPublic(market, messageHash, '11', params, suffix);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit(symbol, limit);
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
     }
     /**
      * @method
@@ -572,14 +575,14 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const timeframes = this.safeDict(this.options, 'timeframes', {});
         const interval = this.safeString(timeframes, timeframe, timeframe);
-        const messageHash = 'ohlcv' + '::' + symbol + '::' + timeframe;
+        const messageHash = 'ohlcv' + '::' + symbolValue + '::' + timeframe;
         const suffix = '_' + interval;
         const subscription = {
             'topic': 'ohlcv',
-            'symbolsAndTimeframes': [[symbol, timeframe]],
+            'symbolsAndTimeframes': [[symbolValue, timeframe]],
         };
         return await this.unWatchPublic(market, messageHash, '11', params, subscription, suffix);
     }
@@ -669,10 +672,9 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'orderbook' + '::' + market['symbol'];
-        let suffix = undefined;
-        [suffix, params] = this.orderBookSuffix(market, 'watchOrderBook', params);
-        const orderbook = await this.watchPublic(market, messageHash, '25', params, suffix);
+        const messageHash = 'orderbook' + '::' + this.safeString(market, 'symbol', '');
+        const [suffix, paramsValue] = this.orderBookSuffix(market, 'watchOrderBook', params);
+        const orderbook = await this.watchPublic(market, messageHash, '25', paramsValue, suffix);
         return orderbook.limit();
     }
     /**
@@ -690,13 +692,12 @@ class deepcoin extends deepcoin$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const messageHash = 'orderbook' + '::' + market['symbol'];
-        let suffix = undefined;
-        [suffix, params] = this.orderBookSuffix(market, 'unWatchOrderBook', params);
+        const messageHash = 'orderbook' + '::' + this.safeString(market, 'symbol', '');
+        const [suffix, paramsValue] = this.orderBookSuffix(market, 'unWatchOrderBook', params);
         const subscription = {
             'topic': 'orderbook',
         };
-        return await this.unWatchPublic(market, messageHash, '25', params, subscription, suffix);
+        return await this.unWatchPublic(market, messageHash, '25', paramsValue, subscription, suffix);
     }
     orderBookSuffix(market, methodName, params = {}) {
         // the 25-level book is published per price-aggregation level and the
@@ -710,9 +711,10 @@ class deepcoin extends deepcoin$1["default"] {
         // 120 spot markets, 52 of 120 swaps in a live probe); the tick size
         // itself was accepted on 116 and 117 of them, and the handful whose
         // tick was rejected accepted the next coarser level
-        const symbol = this.safeString(market, 'symbol');
+        const symbol = this.safeString(market, 'symbol', '');
         let aggregation = undefined;
-        [aggregation, params] = this.handleOptionAndParams(params, methodName, 'aggregation');
+        let paramsAggregation = undefined;
+        [aggregation, paramsAggregation] = this.handleOptionStringAndParams(params, methodName, 'aggregation');
         if (aggregation === undefined) {
             const precision = this.safeDict(market, 'precision', {});
             const tickSize = this.safeNumber(precision, 'price');
@@ -721,7 +723,7 @@ class deepcoin extends deepcoin$1["default"] {
             }
             aggregation = this.numberToString(tickSize);
         }
-        return ['_' + aggregation, params];
+        return ['_' + aggregation, paramsAggregation];
     }
     handleOrderBook(client, message) {
         //
@@ -751,7 +753,7 @@ class deepcoin extends deepcoin$1["default"] {
         }
         const orderbook = this.orderbooks[symbol];
         const type = this.safeString(message, 't');
-        if (orderbook['timestamp'] === undefined) {
+        if (this.safeInteger(orderbook, 'timestamp') === undefined) {
             if (type === 'f') {
                 // snapshot
                 this.handleOrderBookSnapshot(client, message);
@@ -775,31 +777,33 @@ class deepcoin extends deepcoin$1["default"] {
         const market = this.safeMarket(marketId, undefined, '/');
         const symbol = this.safeSymbol(marketId, market);
         const orderbook = this.orderbooks[symbol];
-        const orderedEntries = {
-            'bids': [],
-            'asks': [],
-        };
+        const bids = [];
+        const asks = [];
         for (let i = 0; i < entries.length; i++) {
-            const entry = entries[i];
+            const entry = this.safeDict(entries, i);
             const entryData = this.safeDict(entry, 'd', {});
             const side = this.safeString(entryData, 'D');
             const price = this.safeNumber(entryData, 'P');
             const volume = this.safeNumber(entryData, 'V');
             if (side === '0') {
                 // bid
-                orderedEntries['bids'].push([price, volume]);
+                bids.push([price, volume]);
             }
             else if (side === '1') {
                 // ask
-                orderedEntries['asks'].push([price, volume]);
+                asks.push([price, volume]);
             }
         }
+        const orderedEntries = {
+            'bids': bids,
+            'asks': asks,
+        };
         const timestamp = this.safeInteger(message, 'mt', 0);
         const snapshot = this.parseOrderBook(orderedEntries, symbol, timestamp);
         orderbook.reset(snapshot);
         const cachedMessages = orderbook.cache;
         for (let j = 0; j < cachedMessages.length; j++) {
-            const cachedMessage = cachedMessages[j];
+            const cachedMessage = this.safeDict(cachedMessages, j, {});
             this.handleOrderBookMessage(client, cachedMessage, orderbook);
         }
         orderbook.cache = [];
@@ -823,14 +827,15 @@ class deepcoin extends deepcoin$1["default"] {
         //     }
         //
         const timestamp = this.safeInteger(message, 'mt', 0);
-        if (timestamp > orderbook['timestamp']) {
+        const currentTimestamp = this.safeInteger(orderbook, 'timestamp');
+        if ((currentTimestamp !== undefined) && (timestamp > currentTimestamp)) {
             const response = this.safeList(message, 'r', []);
-            this.handleDeltas(orderbook, response);
+            this.handleBookDeltas(orderbook, response);
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601(timestamp);
         }
     }
-    handleDelta(orderbook, entry) {
+    handleBookDelta(orderbook, entry) {
         const data = this.safeDict(entry, 'd', {});
         const bids = orderbook['bids'];
         const asks = orderbook['asks'];
@@ -862,15 +867,17 @@ class deepcoin extends deepcoin$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
-            symbol = this.symbol(symbol);
-            messageHash += '::' + symbol;
+            symbolResolved = this.symbol(symbol);
+            messageHash = 'myTrades' + '::' + this.safeString(this.market(symbol), 'symbol', '');
         }
         const trades = await this.watchPrivate(messageHash, params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit(symbol, limit);
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     handleMyTrade(client, message) {
         //
@@ -939,15 +946,17 @@ class deepcoin extends deepcoin$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
-            symbol = this.symbol(symbol);
-            messageHash += '::' + symbol;
+            symbolResolved = this.symbol(symbol);
+            messageHash = 'orders' + '::' + this.safeString(this.market(symbol), 'symbol', '');
         }
         const orders = await this.watchPrivate(messageHash, params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit(symbol, limit);
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
     }
     handleOrder(client, message) {
         //
@@ -1076,13 +1085,14 @@ class deepcoin extends deepcoin$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const listenKey = await this.authenticate();
-        symbols = this.marketSymbols(symbols);
+        await this.authenticate();
+        const listenKey = this.safeString(this.options, 'listenKey', '');
+        const symbolsNormalized = this.marketSymbols(symbols);
         const messageHash = 'positions';
         const messageHashes = [];
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                const symbol = symbols[i];
+        if (symbolsNormalized !== undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const symbol = symbolsNormalized[i];
                 const symbolMessageHash = messageHash + '::' + symbol;
                 messageHashes.push(symbolMessageHash);
             }
@@ -1090,12 +1100,12 @@ class deepcoin extends deepcoin$1["default"] {
         else {
             messageHashes.push(messageHash);
         }
-        const url = this.urls['api']['ws']['private'] + '?listenKey=' + listenKey;
+        const url = this.safeString(this.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey;
         const positions = await this.watchMultiple(url, messageHashes, params, ['private']);
         if (this.newUpdates) {
             return positions;
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
     }
     handlePosition(client, message) {
         //
@@ -1209,40 +1219,40 @@ class deepcoin extends deepcoin$1["default"] {
         };
         return this.safeString(modes, marginMode, marginMode);
     }
-    handleMessage(client, message) {
+    handleTextMessage(client, message) {
         if (message === 'pong') {
             this.handlePong(client, message);
         }
-        else {
-            const m = this.safeString(message, 'm');
-            if ((m !== undefined) && (m !== 'Success')) {
-                this.handleErrorMessage(client, message);
-            }
-            const action = this.safeString2(message, 'a', 'action');
-            if (action === 'RecvTopicAction') {
-                this.handleSubscriptionStatus(client, message);
-            }
-            else if (action === 'PO') {
-                this.handleTicker(client, message);
-            }
-            else if (action === 'PMT') {
-                this.handleTrades(client, message);
-            }
-            else if (action === 'PK') {
-                this.handleOHLCV(client, message);
-            }
-            else if (action === 'PMO') {
-                this.handleOrderBook(client, message);
-            }
-            else if (action === 'PushTrade') {
-                this.handleMyTrade(client, message);
-            }
-            else if (action === 'PushOrder') {
-                this.handleOrder(client, message);
-            }
-            else if (action === 'PushPosition') {
-                this.handlePosition(client, message);
-            }
+    }
+    handleMessage(client, message) {
+        const m = this.safeString(message, 'm');
+        if ((m !== undefined) && (m !== 'Success')) {
+            this.handleErrorMessage(client, message);
+        }
+        const action = this.safeString2(message, 'a', 'action');
+        if (action === 'RecvTopicAction') {
+            this.handleSubscriptionStatus(client, message);
+        }
+        else if (action === 'PO') {
+            this.handleTicker(client, message);
+        }
+        else if (action === 'PMT') {
+            this.handleTrades(client, message);
+        }
+        else if (action === 'PK') {
+            this.handleOHLCV(client, message);
+        }
+        else if (action === 'PMO') {
+            this.handleOrderBook(client, message);
+        }
+        else if (action === 'PushTrade') {
+            this.handleMyTrade(client, message);
+        }
+        else if (action === 'PushOrder') {
+            this.handleOrder(client, message);
+        }
+        else if (action === 'PushPosition') {
+            this.handlePosition(client, message);
         }
     }
     handleSubscriptionStatus(client, message) {
@@ -1271,7 +1281,7 @@ class deepcoin extends deepcoin$1["default"] {
             const subscriptionsById = this.indexBy(client.subscriptions, 'id');
             const subId = this.safeInteger(data, 'L');
             const subscription = this.safeDict(subscriptionsById, subId, {}); // original watch subscription
-            const subHash = this.safeString(subscription, 'subHash');
+            const subHash = this.safeString(subscription, 'subHash', '');
             const unsubHash = 'unsubscribe::' + subHash;
             const unsubsciption = this.safeDict(client.subscriptions, unsubHash, {}); // unWatch subscription
             this.handleUnSubscription(client, unsubsciption);
@@ -1318,6 +1328,7 @@ class deepcoin extends deepcoin$1["default"] {
         catch (e) {
             client.reject(e, messageHash);
         }
+        return false;
     }
 }
 

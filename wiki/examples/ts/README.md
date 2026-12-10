@@ -8,6 +8,8 @@
 
 - [Arbitrage Pairs](./examples/ts/arbitrage-pairs.md)
 
+- [Backpack Stocks](./examples/ts/backpack-stocks.md)
+
 - [Basic Chart](./examples/ts/basic-chart.md)
 
 - [Basic Orderbook Polling](./examples/ts/basic-orderbook-polling.md)
@@ -40,8 +42,6 @@
 
 - [Bitfinex Fetch Trades](./examples/ts/bitfinex-fetch-trades.md)
 
-- [Bitmex Browser Cors Proxy](./examples/ts/bitmex-browser-cors-proxy.md)
-
 - [Bitpanda FetchMyTrades Reduce](./examples/ts/bitpanda-fetchMyTrades-reduce.md)
 
 - [Bitrue Fetch Balance](./examples/ts/bitrue-fetch-balance.md)
@@ -67,10 +67,6 @@
 - [Calculate Ohlcvs From Trades](./examples/ts/calculate-ohlcvs-from-trades.md)
 
 - [Coinbase Fetch All Balances](./examples/ts/coinbase-fetch-all-balances.md)
-
-- [Coinex Fetch All Deposit Addresses Using FetchDepositAddress](./examples/ts/coinex-fetch-all-deposit-addresses-using-fetchDepositAddress.md)
-
-- [Coinex Futures](./examples/ts/coinex-futures.md)
 
 - [Coinone Fetch Tickers](./examples/ts/coinone-fetch-tickers.md)
 
@@ -119,6 +115,8 @@
 - [Extended Builder](./examples/ts/extended-builder.md)
 
 - [Fetch All Balances](./examples/ts/fetch-all-balances.md)
+
+- [Fetch All Deposit Addresses Using FetchDepositAddress](./examples/ts/fetch-all-deposit-addresses-using-fetchDepositAddress.md)
 
 - [Fetch All Tickers To Files 2](./examples/ts/fetch-all-tickers-to-files-2.md)
 
@@ -187,6 +185,16 @@
 - [HybridESMExample](./examples/ts/hybridESMExample.md)
 
 - [Hyperliquid Load Hip3 Dexes](./examples/ts/hyperliquid-load-hip3-dexes.md)
+
+- [Hyperliquid Priority Fees](./examples/ts/hyperliquid-priority-fees.md)
+
+- [Hyperliquid Trailing Order](./examples/ts/hyperliquid-trailing-order.md)
+
+- [Ibkr Trade Bonds](./examples/ts/ibkr-trade-bonds.md)
+
+- [Ibkr Trade Crypto](./examples/ts/ibkr-trade-crypto.md)
+
+- [Ibkr Trade Stocks](./examples/ts/ibkr-trade-stocks.md)
 
 - [Instantiate All At Once](./examples/ts/instantiate-all-at-once.md)
 

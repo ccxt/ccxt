@@ -1,17 +1,19 @@
 import kucoinRest from '../kucoin.js';
-import type { Balances, Bool, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade } from '../base/types.js';
+import type { Balances, Dict, FundingRate, Int, Market, NullableDict, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class kucoin extends kucoinRest {
-    describe(): any;
-    negotiate(privateChannel: any, isFuturesMethod?: boolean, params?: Dict): Promise<any>;
+    describe(): Dict;
+    negotiate(privateChannel: boolean, isFuturesMethod?: boolean, params?: Dict): Promise<string>;
     negotiateHelper(privateChannel: any, connectId: string, params?: Dict): Promise<Str>;
-    requestId(): any;
+    requestId(): int;
     subscribe(url: string, messageHash: string, subscriptionHash: string, params?: Dict, subscription?: NullableDict): Promise<any>;
     subscribePublicUta(messageHash: string, channel: string, symbol: string, params?: Dict, subscription?: NullableDict): Promise<any>;
     subscribePrivateUta(messageHashes: string[], subscribeHash: string, channel: string, symbol?: Str, params?: Dict, subscription?: NullableDict): Promise<any>;
     getUtaUrl(): Promise<string>;
     authenticateUta(): Promise<Str>;
-    unSubscribe(url: any, messageHash: any, topic: any, subscriptionHash: any, params?: {}, subscription?: NullableDict): Promise<any>;
+    unSubscribe(url: string, messageHash: string, topic: string, subscriptionHash: string, params?: Dict, subscription?: NullableDict): Promise<any>;
     subscribeMultiple(url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params?: Dict, subscription?: NullableDict): Promise<any>;
     unSubscribeMultiple(url: string, messageHashes: string[], topic: string, subscriptionHashes: string[], params?: Dict, subscription?: NullableDict): Promise<any>;
     /**
@@ -55,7 +57,7 @@ export default class kucoin extends kucoinRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    subscribePublicMultipleUta(messageHashes: string[], channel: string, symbols: any[], params?: Dict, subscription?: NullableDict): Promise<any>;
+    subscribePublicMultipleUta(messageHashes: string[], channel: string, symbols: string[], params?: Dict, subscription?: NullableDict): Promise<any>;
     watchUtaTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
     handleTicker(client: Client, message: Dict): void;
     handleContractTicker(client: Client, message: Dict): void;
@@ -72,7 +74,7 @@ export default class kucoin extends kucoinRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
-    watchMultiHelper(methodName: string, channelName: string, isFuturesChannel: boolean, symbols?: Strings, params?: Dict): Promise<any>;
+    watchMultiHelper(methodName: string, channelName: string, isFuturesChannel: boolean, symbols?: Strings, params?: Dict): Promise<Ticker>;
     handleBidAsk(client: Client, message: Dict): void;
     parseWsBidAsk(ticker: Dict, market?: Market): Ticker;
     /**
@@ -145,7 +147,7 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTradesForSymbols(symbols: string[], params?: {}): Promise<any>;
+    unWatchTradesForSymbols(symbols: string[], params?: Dict): Promise<any>;
     /**
      * @method
      * @name kucoin#unWatchTrades
@@ -158,7 +160,7 @@ export default class kucoin extends kucoinRest {
      * @param {boolean} [params.uta] set to true for the unified trading account (uta), default is false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol: string, params?: {}): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
     handleTrade(client: Client, message: Dict): void;
     handleUtaTrade(client: Client, message: Dict): void;
     parseWsUtaTrade(trade: Dict, market?: Market): Trade;
@@ -198,7 +200,7 @@ export default class kucoin extends kucoinRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' default is '/market/level2'
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol: string, params?: {}): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
     /**
      * @method
      * @name kucoin#watchOrderBookForSymbols
@@ -231,12 +233,12 @@ export default class kucoin extends kucoinRest {
      * @param {string} [params.method] either '/market/level2' or '/spotMarket/level2Depth5' or '/spotMarket/level2Depth50' or '/contractMarket/level2' or '/contractMarket/level2Depth5' or '/contractMarket/level2Depth50' default is '/market/level2' for spot and '/contractMarket/level2' for futures
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBookForSymbols(symbols: string[], params?: {}): Promise<any>;
+    unWatchOrderBookForSymbols(symbols: string[], params?: Dict): Promise<any>;
     handleOrderBook(client: Client, message: Dict): void;
     handleUtaOrderBook(client: Client, message: Dict): void;
-    getCacheIndex(orderbook: any, cache: any): number;
-    handleDelta(orderbook: any, delta: any): void;
-    handleBidAsks(bookSide: any, bidAsks: any[]): void;
+    getCacheIndex(orderbook: NullableDict, cache: any[]): number;
+    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: any[]): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
     handleSubscriptionStatus(client: Client, message: Dict): void;
     handleSystemStatus(client: Client, message: Dict): Dict;
@@ -261,7 +263,7 @@ export default class kucoin extends kucoinRest {
     watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     getOrdersMessageHashSuffix(topic: Str): string;
     parseWsOrderStatus(status: Str): Str;
-    parseWsOrder(order: any, market?: Market): Order;
+    parseWsOrder(order: Dict, market?: Market): Order;
     parseWsUtaOrder(order: Dict, market?: Market): Order;
     handleOrder(client: Client, message: Dict): void;
     handleUtaOrder(client: Client, message: Dict): void;
@@ -280,8 +282,8 @@ export default class kucoin extends kucoinRest {
      * @param {string} [params.method] *classic (non-uta) account only* '/spotMarket/tradeOrders' or '/spot/tradeFills' or '/contractMarket/tradeOrders', default is '/spotMarket/tradeOrders'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: {}): Promise<Trade[]>;
-    getMyTradesMessageHashSuffix(topic: any): string;
+    watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
+    getMyTradesMessageHashSuffix(topic: string): string;
     handleMyTrade(client: Client, message: Dict): void;
     handleUtaMyTrade(client: Client, message: Dict): void;
     parseWsTrade(trade: any, market?: Market): Trade;
@@ -325,14 +327,14 @@ export default class kucoin extends kucoinRest {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
-    getCurrentPosition(symbol: string): import("../base/types.js").Dictionary<any> | undefined;
+    getCurrentPosition(symbol: string): NullableDict;
     setPositionsCache(client: Client, uta: boolean): void;
     loadPositionsSnapshot(client: Client, messageHash: string, uta: boolean): Promise<void>;
     setPositionCache(client: Client, symbol: string): void;
     loadPositionSnapshot(client: Client, messageHash: string, symbol: string): Promise<void>;
     handlePosition(client: Client, message: Dict): void;
     handleUtaPosition(client: Client, message: Dict): void;
-    parseWsUtaPosition(position: Dict, market?: Market): Position;
+    parseWsUtaPosition(position: Dict, market?: Market): Dict;
     /**
      * @method
      * @name kucoin#watchFundingRate
@@ -352,7 +354,7 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    unWatchFundingRate(symbol: string, params?: {}): Promise<any>;
+    unWatchFundingRate(symbol: string, params?: Dict): Promise<any>;
     handleUtaFundingRate(client: Client, message: Dict): void;
     parseWsFundingRate(data: Dict, market?: Market): FundingRate;
     /**
@@ -374,11 +376,11 @@ export default class kucoin extends kucoinRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchMarkPrice(symbol: string, params?: {}): Promise<any>;
+    unWatchMarkPrice(symbol: string, params?: Dict): Promise<any>;
     handleSubject(client: Client, message: Dict): void;
     ping(client: Client): Dict;
     handlePong(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     getMessageHash(elementName: string, symbol?: Str): string;
 }

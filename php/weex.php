@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\weex as Exchange;
 
 class weex extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'weex',
             'name' => 'Weex',
@@ -517,9 +517,7 @@ class weex extends Exchange {
                 ),
                 'networks' => array(
                     'BEP20' => 'BEP20(BSC)',
-                    'BSC' => 'BEP20(BSC)',
                     'ERC20' => 'ERC20',
-                    'ETH' => 'ERC20',
                     'POLYGON' => 'POLYGON(MATIC)',
                     'MATIC' => 'POLYGON(MATIC)',
                     'ARBITRUM' => 'ARBITRUM(ARB)',
@@ -708,8 +706,8 @@ class weex extends Exchange {
         ));
     }
 
-    public function nonce(): float {
-        return $this->milliseconds() - $this->options['timeDifference'];
+    public function nonce(): int {
+        return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
     public function fetch_status($params = array()): array {
@@ -743,13 +741,12 @@ class weex extends Exchange {
          * @param {string} [$params->type] 'spot' or 'swap', default is 'spot'
          * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTime', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTime', null, $params);
         $response = null;
         if ($type !== 'spot') {
-            $response = $this->contractGetCapiV3MarketTime($params);
+            $response = $this->contractGetCapiV3MarketTime($paramsMarketType);
         } else {
-            $response = $this->publicGetApiV3Time($params);
+            $response = $this->publicGetApiV3Time($paramsMarketType);
         }
         //
         //     {
@@ -889,7 +886,7 @@ class weex extends Exchange {
         $networks = array();
         $chains = $this->safe_list($rawCurrency, 'networkList', array());
         for ($j = 0; $j < count($chains); $j++) {
-            $chain = $this->safe_dict($chains, $j);
+            $chain = $this->safe_dict($chains, $j, array());
             $networkId = $this->safe_string($chain, 'network');
             $networkCode = $this->network_id_to_code($networkId, $code);
             if ($networkCode !== null) {
@@ -959,7 +956,7 @@ class weex extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             $this->load_time_difference();
         }
         $promises = array(
@@ -1036,6 +1033,9 @@ class weex extends Exchange {
         $settleId = $this->safe_string($market, 'marginAsset');
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $settle = $this->safe_currency_code($settleId);
         $active = true;
         $symbol = $base . '/' . $quote;
@@ -1063,7 +1063,11 @@ class weex extends Exchange {
             $amountPrecision = $this->parse_number($amountPrecisionString);
             $pricePrecision = $this->parse_number($pricePrecisionString);
         }
-        $fees = $this->safe_dict($this->fees, $isSpot ? 'spot' : 'contract', array());
+        $feesKey = 'contract';
+        if ($isSpot) {
+            $feesKey = 'spot';
+        }
+        $fees = $this->safe_dict($this->fees, $feesKey, array());
         if ($id === null) {
             throw new ExchangeError($this->id . ' method() missing id');
         }
@@ -1141,13 +1145,12 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
-        $market = $this->get_market_from_symbols($symbols);
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $market = $this->get_market_from_symbols($symbolsNormalized);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $market, $params);
         $symbolsLength = 0;
-        if ($symbols !== null) {
-            $symbolsLength = count($symbols);
+        if ($symbolsNormalized !== null) {
+            $symbolsLength = count($symbolsNormalized);
         }
         $request = array();
         if ($symbolsLength === 1) {
@@ -1177,7 +1180,7 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->publicGetApiV3MarketTicker24hr($this->extend($request, $params));
+            $response = $this->publicGetApiV3MarketTicker24hr($this->extend($request, $paramsMarketType));
         } else {
             //
             //     [
@@ -1198,12 +1201,12 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->contractGetCapiV3MarketTicker24hr($this->extend($request, $params));
+            $response = $this->contractGetCapiV3MarketTicker24hr($this->extend($request, $paramsMarketType));
         }
         if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
             $response = array( $response );
         }
-        return $this->parse_tickers($response, $symbols);
+        return $this->parse_tickers($response, $symbolsNormalized);
     }
 
     public function fetch_bids_asks(?array $symbols = null, $params = array()): array {
@@ -1221,28 +1224,27 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
-        $market = $this->get_market_from_symbols($symbols);
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchBidsAsks', $market, $params);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $market = $this->get_market_from_symbols($symbolsNormalized);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBidsAsks', $market, $params);
         $response = null;
         if ($marketType === 'spot') {
-            $response = $this->publicGetApiV3MarketTickerBookTicker($params);
+            $response = $this->publicGetApiV3MarketTickerBookTicker($paramsMarketType);
         } else {
-            $response = $this->contractGetCapiV3MarketTickerBookTicker($params);
+            $response = $this->contractGetCapiV3MarketTickerBookTicker($paramsMarketType);
         }
         if ((gettype($response) !== 'array' || array_keys($response) !== array_keys(array_keys($response)))) {
             $response = array( $response );
         }
         $results = array();
         for ($i = 0; $i < count($response); $i++) {
-            $rawTicker = $response[$i];
+            $rawTicker = $this->safe_dict($response, $i, array());
             // book tickers have no markPrice, so resolve the market from the endpoint type to disambiguate the spot/swap market id in parseTicker
             $marketId = $this->safe_string($rawTicker, 'symbol');
             $tickerMarket = $this->safe_market($marketId, null, null, $marketType);
             $results[] = $this->parse_ticker($rawTicker, $tickerMarket);
         }
-        return $this->filter_by_array_tickers($results, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($results, 'symbol', $symbolsNormalized);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1308,15 +1310,15 @@ class weex extends Exchange {
         $marketId = $this->safe_string($ticker, 'symbol');
         $markPrice = $this->safe_string($ticker, 'markPrice');
         $marketType = 'spot';
-        if (($markPrice !== null) || (($market !== null) && ($market['contract'] === true))) {
+        if (($markPrice !== null) || (($market !== null) && ($this->safe_bool($market, 'contract', false)))) {
             // 24hr swap tickers carry markPrice, but book tickers do not, so also honor the market resolved by the caller
             $marketType = 'swap';
         }
-        $market = $this->safe_market($marketId, $market, null, $marketType);
+        $marketResolved = $this->safe_market($marketId, $market, null, $marketType);
         $timestamp = $this->safe_integer_2($ticker, 'closeTime', 'time');
         $percentage = Precise::string_mul($this->safe_string($ticker, 'priceChangePercent'), '100');
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'highPrice'),
@@ -1326,7 +1328,8 @@ class weex extends Exchange {
             'ask' => $this->safe_string($ticker, 'askPrice'),
             'askVolume' => $this->safe_string($ticker, 'askQty'),
             'vwap' => null,
-            'open' => $this->safe_string($ticker, 'openPrice'),
+            // openPrice comes from a different window than priceChange/priceChangePercent, so open is derived from last - change
+            'open' => null,
             'close' => $this->safe_string($ticker, 'lastPrice'),
             'last' => $this->safe_string($ticker, 'lastPrice'),
             'previousClose' => null,
@@ -1338,7 +1341,7 @@ class weex extends Exchange {
             'markPrice' => $markPrice,
             'indexPrice' => $this->safe_string($ticker, 'indexPrice'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_last_prices(?array $symbols = null, $params = array()): array {
@@ -1354,14 +1357,13 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols, null, true, true);
-        $market = $this->get_market_from_symbols($symbols);
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchLastPrices', $market, $params);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $market = $this->get_market_from_symbols($symbolsNormalized);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchLastPrices', $market, $params);
         if ($type !== 'spot') {
             throw new NotSupported($this->id . ' fetchLastPrices() supports spot markets only, use fetchMarkPrices() or fetchTickers() for contract markets');
         }
-        $response = $this->publicGetApiV3MarketTickerPrice($params);
+        $response = $this->publicGetApiV3MarketTickerPrice($paramsMarketType);
         //
         //     [
         //         {
@@ -1370,10 +1372,10 @@ class weex extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_last_prices($response, $symbols);
+        return $this->parse_last_prices($response, $symbolsNormalized);
     }
 
-    public function parse_last_price(mixed $entry, ?array $market = null): array {
+    public function parse_last_price(array $entry, ?array $market = null): array {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1381,9 +1383,9 @@ class weex extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($entry, 'symbol');
-        $market = $this->safe_market($marketId, $market, null, 'spot');
+        $marketResolved = $this->safe_market($marketId, $market, null, 'spot');
         return array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => null,
             'datetime' => null,
             'price' => $this->safe_number_omit_zero($entry, 'price'),
@@ -1407,16 +1409,15 @@ class weex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new NotSupported($this->id . ' fetchMarkPrice() supports contract markets only');
         }
-        $priceType = null;
-        list($priceType, $params) = $this->handle_option_and_params($params, 'fetchMarkPrice', 'priceType', 'MARK'); // the endpoint defaults to INDEX
+        list($priceType, $paramsPriceType) = $this->handle_option_string_and_params($params, 'fetchMarkPrice', 'priceType', 'MARK'); // the endpoint defaults to INDEX
         $request = array(
             'symbol' => $market['id'],
             'priceType' => $priceType,
         );
-        $response = $this->contractGetCapiV3MarketSymbolPrice($this->extend($request, $params));
+        $response = $this->contractGetCapiV3MarketSymbolPrice($this->extend($request, $paramsPriceType));
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1447,7 +1448,7 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols, 'swap'); // reject non-contract symbols instead of silently filtering the result to an empty dict
+        $symbolsNormalized = $this->market_symbols($symbols, 'swap'); // reject non-contract symbols instead of silently filtering the result to an empty dict
         $response = $this->contractGetCapiV3MarketPremiumIndex($params);
         //
         //     [
@@ -1464,7 +1465,7 @@ class weex extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_tickers($response, $symbols);
+        return $this->parse_tickers($response, $symbolsNormalized);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -1490,7 +1491,7 @@ class weex extends Exchange {
             $request['limit'] = 200; // default is 15, max is 200
         }
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicGetApiV3MarketDepth($this->extend($request, $params));
         } else {
             $response = $this->contractGetCapiV3MarketDepth($this->extend($request, $params));
@@ -1539,7 +1540,7 @@ class weex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             return $this->fetch_spot_ohlcv($symbol, $timeframe, $since, $limit, $params);
         } else {
             return $this->fetch_contract_ohlcv($symbol, $timeframe, $since, $limit, $params);
@@ -1589,22 +1590,20 @@ class weex extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {int} [$params->until] timestamp in ms of the latest candle to fetch
          * @param {boolean} [$params->paginate] whether to automatically $paginate requests $until the required number of candles is returned
-         * @param {boolean} [$params->historical] whether to fetch $historical klines (default is false). If false, will fetch last price klines
+         * @param {boolean} [$params->historical] whether to fetch $historical klines (default is false, forced to true when $since or $until is set because the recent klines endpoints ignore time filters). If false, will fetch last price klines
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $maxHistoricalLimit = 100;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            $params = $this->extend($params, array( 'historical' => true ));
-            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, $maxHistoricalLimit);
+            $paramsExtended = $this->extend($paramsPaginate, array( 'historical' => true ));
+            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsExtended, $maxHistoricalLimit);
         }
-        $until = $this->safe_integer($params, 'until');
-        $historical = false;
-        list($historical, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'historical');
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        list($historical, $paramsHistorical) = $this->handle_option_bool_and_params($paramsPaginate, 'fetchOHLCV', 'historical', false);
         $timeframeOption = $this->safe_dict($this->options, 'timeframes', array());
         $contractTimeframes = $this->safe_dict($timeframeOption, 'contract', array());
         $market = $this->market($symbol);
@@ -1612,51 +1611,68 @@ class weex extends Exchange {
             'symbol' => $market['id'],
             'interval' => $this->safe_string($contractTimeframes, $timeframe, $timeframe),
         );
-        $priceType = $this->safe_string_upper($params, 'price');
-        $params = $this->omit($params, array( 'historical', 'until', 'price' ));
+        $priceType = $this->safe_string_upper($paramsHistorical, 'price');
+        $paramsOmitted = $this->omit($paramsHistorical, array( 'historical', 'until', 'price' ));
         $response = null;
-        if ($limit !== null) {
-            $limit = min($limit, 1000); // hardcap threshold
-        }
-        if ($historical) {
+        // hardcap threshold
+        $limitResolved = ($limit === null) ? null : min($limit, 1000);
+        // the recent-klines endpoints ignore startTime and endTime and only ever return the
+        // latest candles, so a request bounded by since or until has to go through the history
+        // endpoint, which honours both (endTime = since + limit * timeframe when until is absent)
+        $useHistory = $historical || ($since !== null) || ($until !== null);
+        if ($useHistory) {
             if ($priceType !== null) {
                 $request['priceType'] = $priceType;
             }
+            $now = $this->milliseconds();
             $startTime = $since;
-            $endTime = $until;
+            $endTime = $now;
+            if ($until !== null) {
+                $endTime = $until;
+            }
             if (($since === null) || ($until === null)) {
-                $now = $this->milliseconds();
-                $duration = $this->parse_timeframe($timeframe) * 1000;
-                $numberOfCandles = ($limit !== null && $limit !== null && $limit !== 0) ? $limit : $maxHistoricalLimit;
-                $timeDelta = $numberOfCandles * $duration;
+                $duration = $this->parse_to_int($this->parse_timeframe($timeframe) * 1000);
+                // the history endpoint returns at most maxHistoricalLimit candles and serves the
+                // newest ones inside the window, so a wider window would silently drop the candles
+                // right after since, keep the window at what one call can return
+                $historyLimit = $this->parse_to_int($maxHistoricalLimit);
+                if ($limit !== null && $limit !== null && $limit !== 0) {
+                    $historyLimit = $this->parse_to_int(min($limit, $maxHistoricalLimit));
+                }
+                $timeDelta = $historyLimit * $duration;
                 if (($since === null) && ($until === null)) {
                     $endTime = $now;
                     $startTime = $now - $timeDelta;
                 } elseif ($since === null) {
                     if ($until === null) {
-                        throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a $since or $until argument');
+                        throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a since or until argument');
                     }
                     $startTime = $until - $timeDelta;
                 } else {
-                    $endTime = $since . $timeDelta;
+                    // this.sum, a bare + is string concatenation in the php port
+                    $endTime = $this->sum($since, $timeDelta);
                 }
+            }
+            // the endpoint rejects an endTime in the future (-1142), which a recent since would produce
+            if ($endTime > $now) {
+                $endTime = $now;
             }
             $request['startTime'] = $startTime;
             $request['endTime'] = $endTime;
-            $response = $this->contractGetCapiV3MarketHistoryKlines($this->extend($request, $params));
+            $response = $this->contractGetCapiV3MarketHistoryKlines($this->extend($request, $paramsOmitted));
         } else {
-            if ($limit !== null) {
-                $request['limit'] = $limit;
+            if ($limitResolved !== null) {
+                $request['limit'] = $limitResolved;
             }
             if ($priceType === 'MARK') {
-                $response = $this->contractGetCapiV3MarketMarkPriceKlines($this->extend($request, $params));
+                $response = $this->contractGetCapiV3MarketMarkPriceKlines($this->extend($request, $paramsOmitted));
             } elseif ($priceType === 'INDEX') {
-                $response = $this->contractGetCapiV3MarketIndexPriceKlines($this->extend($request, $params));
+                $response = $this->contractGetCapiV3MarketIndexPriceKlines($this->extend($request, $paramsOmitted));
             } else {
-                $response = $this->contractGetCapiV3MarketKlines($this->extend($request, $params));
+                $response = $this->contractGetCapiV3MarketKlines($this->extend($request, $paramsOmitted));
             }
         }
-        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($this->to_array($response), $market, $timeframe, $since, $limitResolved);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1694,7 +1710,7 @@ class weex extends Exchange {
             $request['limit'] = min($limit, 1000);
         }
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicGetApiV3MarketTrades($this->extend($request, $params));
         } else {
             $response = $this->contractGetCapiV3MarketTrades($this->extend($request, $params));
@@ -1772,13 +1788,20 @@ class weex extends Exchange {
         } elseif ($isBuyerMaker !== null) {
             $side = $isBuyerMaker ? 'sell' : 'buy';
         }
-        $isSpot = true;
+        $tradeMarketId = $this->safe_string($trade, 'symbol');
+        $realizedPnl = $this->safe_string($trade, 'realizedPnl');
+        $tradeMarketType = 'spot';
+        if ($realizedPnl !== null) {
+            $tradeMarketType = 'swap';
+        }
+        $tradeMarketIdArg = $tradeMarketId;
+        if ($market !== null) {
+            $tradeMarketIdArg = null;
+        }
+        $marketResolved = $this->safe_market($tradeMarketIdArg, $market, null, $tradeMarketType);
+        $isSpot = false;
         if ($market === null) {
-            $marketId = $this->safe_string($trade, 'symbol');
-            $realizedPnl = $this->safe_string($trade, 'realizedPnl');
-            $marketType = ($realizedPnl !== null) ? 'swap' : 'spot';
-            $market = $this->safe_market($marketId, null, null, $marketType);
-            $isSpot = $marketType === 'spot';
+            $isSpot = $tradeMarketType === 'spot';
         } else {
             $isSpot = $market['spot'];
         }
@@ -1789,9 +1812,9 @@ class weex extends Exchange {
             $feeCurrency = $this->safe_currency_code($commissionAsset);
             if ($isSpot === true) {
                 if ($side === 'buy') {
-                    $feeCurrency = $market['base'];
+                    $feeCurrency = $this->safe_string($marketResolved, 'base');
                 } else {
-                    $feeCurrency = $market['quote'];
+                    $feeCurrency = $this->safe_string($marketResolved, 'quote');
                 }
             }
             $fee = array(
@@ -1812,7 +1835,7 @@ class weex extends Exchange {
             'order' => $this->safe_string($trade, 'orderId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => null,
             'takerOrMaker' => $takerOrMaker,
             'side' => $side,
@@ -1820,7 +1843,7 @@ class weex extends Exchange {
             'amount' => $this->safe_string($trade, 'qty'),
             'cost' => $this->safe_string($trade, 'quoteQty'),
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
@@ -1844,7 +1867,7 @@ class weex extends Exchange {
         return $this->parse_open_interest($response, $market);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -1879,14 +1902,14 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $symbolsLength = 0;
-        if ($symbols !== null) {
-            $symbolsLength = count($symbols);
+        if ($symbolsNormalized !== null) {
+            $symbolsLength = count($symbolsNormalized);
         }
         $request = array();
         if ($symbolsLength === 1) {
-            $market = $this->get_market_from_symbols($symbols);
+            $market = $this->get_market_from_symbols($symbolsNormalized);
             $request['symbol'] = $this->safe_string($market, 'id');
         }
         $response = $this->contractGetCapiV3MarketPremiumIndex($this->extend($request, $params));
@@ -1905,10 +1928,10 @@ class weex extends Exchange {
         //         }
         //     ]
         //
-        return $this->parse_funding_rates($response, $symbols);
+        return $this->parse_funding_rates($response, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         $marketId = $this->safe_string($contract, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market, null, 'swap');
         $timestamp = $this->safe_integer($contract, 'time');
@@ -1916,8 +1939,7 @@ class weex extends Exchange {
         $interval = null;
         $collectCycle = $this->safe_string($contract, 'collectCycle');
         if ($collectCycle !== null) {
-            $interval = Precise::string_div($collectCycle, '60');
-            $interval = $interval . 'h';
+            $interval = Precise::string_div($collectCycle, '60') . 'h';
         }
         return array(
             'info' => $contract,
@@ -1955,7 +1977,7 @@ class weex extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -1970,12 +1992,12 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
-        $response = $this->contractGetCapiV3MarketFundingRate($this->extend($request, $params));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
+        $response = $this->contractGetCapiV3MarketFundingRate($this->extend($requestUntil, $paramsUntil));
         return $this->parse_funding_rate_histories($response, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "symbol": "ETHUSDT",
@@ -2009,16 +2031,17 @@ class weex extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
         $requestedType = $this->safe_string($params, 'type');
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchBalance', null, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-        if (($sandboxMode === true) && ($requestedType === null)) {
-            $type = 'swap'; // the demo trading API only provides the swap account, don't let the default spot type break a bare fetchBalance() call
+        // the demo trading API only provides the swap account, don't let the default spot type break a bare fetchBalance() call
+        $type = $marketType;
+        if (($sandboxMode) && ($requestedType === null)) {
+            $type = 'swap';
         }
         $response = null;
         if ($type === 'spot') {
-            if ($sandboxMode === true) {
-                throw new NotSupported($this->id . ' fetchBalance() only supports the swap account in sandbox mode, use $params["type"] = "swap"');
+            if ($sandboxMode) {
+                throw new NotSupported($this->id . ' fetchBalance() only supports the swap account in sandbox mode, use params["type"] = "swap"');
             }
             //
             //     {
@@ -2046,7 +2069,7 @@ class weex extends Exchange {
             //         "uid": 8886281669
             //     }
             //
-            $response = $this->privateGetApiV3Account($params);
+            $response = $this->privateGetApiV3Account($paramsMarketType);
         } else {
             //
             //     [
@@ -2059,16 +2082,16 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            if ($sandboxMode === true) {
-                $response = $this->contractPrivateGetCapiV3SimBalance($params);
+            if ($sandboxMode) {
+                $response = $this->contractPrivateGetCapiV3SimBalance($paramsMarketType);
             } else {
-                $response = $this->contractPrivateGetCapiV3AccountBalance($params);
+                $response = $this->contractPrivateGetCapiV3AccountBalance($paramsMarketType);
             }
         }
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(mixed $response): array {
         $result = array(
             'info' => $response,
         );
@@ -2077,7 +2100,7 @@ class weex extends Exchange {
         for ($i = 0; $i < count($balances); $i++) {
             $entry = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($entry, 'asset');
-            if (($sandboxMode === true) && ($currencyId === 'SUSDT')) {
+            if (($sandboxMode) && ($currencyId === 'SUSDT')) {
                 $currencyId = 'USDT'; // demo trading balances are denominated in the demo asset SUSDT
             }
             $code = $this->safe_currency_code($currencyId);
@@ -2114,10 +2137,9 @@ class weex extends Exchange {
             $currency = $this->currency($code);
         }
         $maxLimit = 100;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTransfers', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTransfers', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchTransfers', $code, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchTransfers', $code, $since, $limit, $paramsPaginate, $maxLimit);
         }
         if ($since !== null) {
             $request['after'] = $since;
@@ -2125,8 +2147,8 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('before', $request, $params);
-        $response = $this->privateGetApiV3AccountTransferRecords($this->extend($request, $params));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('before', $request, $paramsPaginate);
+        $response = $this->privateGetApiV3AccountTransferRecords($this->extend($requestUntil, $paramsUntil));
         //
         //     [
         //         {
@@ -2192,11 +2214,11 @@ class weex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['contract'] === true) {
+        if ($this->safe_bool($market, 'contract', false)) {
             return $this->create_contract_order($symbol, $type, $side, $amount, $price, $params);
         } else {
             $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-            if ($sandboxMode === true) {
+            if ($sandboxMode) {
                 throw new NotSupported($this->id . ' createOrder() only supports swap markets in sandbox mode');
             }
             return $this->create_spot_order($symbol, $type, $side, $amount, $price, $params);
@@ -2224,6 +2246,7 @@ class weex extends Exchange {
         }
         $market = $this->market($symbol);
         $request = $this->create_spot_order_request($symbol, $type, $side, $amount, $price, $params);
+        $response = null;
         $response = $this->privatePostApiV3Order($request);
         //
         //     {
@@ -2239,16 +2262,16 @@ class weex extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function create_spot_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_spot_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createSpotOrderRequest() requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' createSpotOrderRequest() requires a side argument');
         }
         $request = array(
             'symbol' => $market['id'],
@@ -2260,14 +2283,14 @@ class weex extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        $params = $this->omit($params, 'clientOrderId');
+        $paramsOmitted = $this->omit($params, 'clientOrderId');
         if ($clientOrderId === null) {
-            $partner = $this->safe_string($params, 'partner', 'b-WEEX111125');
+            $partner = $this->safe_string($paramsOmitted, 'partner', 'b-WEEX111125');
             $clientOrderId = $partner . '-' . $this->uuid22();
         }
         $request['newClientOrderId'] = $clientOrderId;
         // timeInForce is passed directly from params
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function create_contract_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
@@ -2311,11 +2334,11 @@ class weex extends Exchange {
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $response = null;
         if ($triggerPrice !== null) {
-            if ($sandboxMode === true) {
+            if ($sandboxMode) {
                 throw new NotSupported($this->id . ' createOrder() does not support stopLossPrice or takeProfitPrice orders in sandbox mode');
             }
             $response = $this->contractPrivatePostCapiV3AlgoOrder($request);
-        } elseif ($sandboxMode === true) {
+        } elseif ($sandboxMode) {
             $response = $this->contractPrivatePostCapiV3SimOrder($request);
         } else {
             $response = $this->contractPrivatePostCapiV3Order($request);
@@ -2326,16 +2349,16 @@ class weex extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function create_contract_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()) {
+    public function create_contract_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createContractOrderRequest() requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' createContractOrderRequest() requires a side argument');
         }
         $request = array(
             'symbol' => $this->to_sandbox_market_id($market),
@@ -2352,13 +2375,10 @@ class weex extends Exchange {
         $isStopLoss = ($stopLossPrice !== null);
         $isTakeProfit = ($takeProfitPrice !== null);
         if ($isTrigger && ($isStopLoss || $isTakeProfit)) {
-            throw new BadRequest($this->id . ' createOrder() cannot use the $triggerPrice parameter together with the $stopLossPrice or $takeProfitPrice parameters');
+            throw new BadRequest($this->id . ' createOrder() cannot use the triggerPrice parameter together with the stopLossPrice or takeProfitPrice parameters');
         }
-        $reduceOnly = $this->safe_bool($query, 'reduceOnly');
-        if ($isStopLoss || $isTakeProfit) {
-            $reduceOnly = true;
-        }
-        $isReduceOnly = ($reduceOnly === true);
+        $reduceOnly = $this->safe_bool($query, 'reduceOnly', false);
+        $isReduceOnly = $isStopLoss || $isTakeProfit || $reduceOnly;
         $positionSide = 'LONG';
         if ($isReduceOnly) {
             if ($side === 'buy') {
@@ -2374,10 +2394,10 @@ class weex extends Exchange {
         $hasStopLoss = ($stopLoss !== null);
         // the exchange accepts but silently ignores execution prices for attached take profit / stop loss, they always execute at market price
         if ($hasTakeProfit && ($this->safe_number($takeProfit, 'price') !== null)) {
-            throw new NotSupported($this->id . ' createOrder() does not support the $price field inside the $takeProfit $params, the attached take profit executes at $market price');
+            throw new NotSupported($this->id . ' createOrder() does not support the price field inside the takeProfit params, the attached take profit executes at market price');
         }
         if ($hasStopLoss && ($this->safe_number($stopLoss, 'price') !== null)) {
-            throw new NotSupported($this->id . ' createOrder() does not support the $price field inside the $stopLoss $params, the attached stop loss executes at $market price');
+            throw new NotSupported($this->id . ' createOrder() does not support the price field inside the stopLoss params, the attached stop loss executes at market price');
         }
         $timeInForce = $this->safe_string($params, 'timeInForce');
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
@@ -2392,7 +2412,7 @@ class weex extends Exchange {
                 throw new NotSupported($this->id . ' createOrders() does not support trigger orders');
             }
             if ($timeInForce !== null) {
-                throw new BadRequest($this->id . ' createOrder() cannot use the $timeInForce parameter with trigger orders');
+                throw new BadRequest($this->id . ' createOrder() cannot use the timeInForce parameter with trigger orders');
             }
             $request['clientAlgoId'] = $clientOrderId;
             $params['triggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -2423,16 +2443,15 @@ class weex extends Exchange {
                 throw new NotSupported($this->id . ' createOrders() does not support stop loss and take profit orders');
             }
             if ($timeInForce !== null) {
-                throw new BadRequest($this->id . ' createOrder() cannot use $timeInForce parameter with $stopLoss and $takeProfit orders');
+                throw new BadRequest($this->id . ' createOrder() cannot use timeInForce parameter with stopLoss and takeProfit orders');
             }
             if ($hasStopLoss || $hasTakeProfit) {
-                throw new BadRequest($this->id . ' createOrder() cannot use both stopLossPrice/takeProfitPrice parameters and stopLoss/takeProfit objects in $params at the same time');
+                throw new BadRequest($this->id . ' createOrder() cannot use both stopLossPrice/takeProfitPrice parameters and stopLoss/takeProfit objects in params at the same time');
             }
             if ($isStopLoss && $isTakeProfit) {
-                throw new BadRequest($this->id . ' createOrder() cannot use both $stopLossPrice and $takeProfitPrice parameters at the same time');
+                throw new BadRequest($this->id . ' createOrder() cannot use both stopLossPrice and takeProfitPrice parameters at the same time');
             }
             $request['clientAlgoId'] = $clientOrderId;
-            $orderType = null;
             if ($isStopLoss) {
                 $stopLossPriceType = $this->safe_string_2($params, 'stopLossPriceType', 'triggerPriceType');
                 if ($stopLossPriceType !== null) {
@@ -2440,9 +2459,9 @@ class weex extends Exchange {
                 }
                 $params['triggerPrice'] = $this->price_to_precision($symbol, $stopLossPrice);
                 if ($isMarketOrder) {
-                    $orderType = 'STOP_MARKET';
+                    $params['type'] = 'STOP_MARKET';
                 } else {
-                    $orderType = 'STOP';
+                    $params['type'] = 'STOP';
                 }
             } elseif ($isTakeProfit) {
                 $takeProfitPriceType = $this->safe_string_2($params, 'takeProfitPriceType', 'triggerPriceType');
@@ -2451,12 +2470,11 @@ class weex extends Exchange {
                 }
                 $params['triggerPrice'] = $this->price_to_precision($symbol, $takeProfitPrice);
                 if ($isMarketOrder) {
-                    $orderType = 'TAKE_PROFIT_MARKET';
+                    $params['type'] = 'TAKE_PROFIT_MARKET';
                 } else {
-                    $orderType = 'TAKE_PROFIT';
+                    $params['type'] = 'TAKE_PROFIT';
                 }
             }
-            $params['type'] = $orderType;
         } else {
             if (!$isMarketOrder && $timeInForce === null) {
                 $request['timeInForce'] = 'GTC';
@@ -2479,11 +2497,11 @@ class weex extends Exchange {
                 }
             }
         }
-        $params = $this->omit($params, array( 'takeProfit', 'stopLoss', 'stopLossPrice', 'takeProfitPrice', 'triggerPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'clientOrderId', 'callerMethodName' ));
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($params, array( 'takeProfit', 'stopLoss', 'stopLossPrice', 'takeProfitPrice', 'triggerPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'clientOrderId', 'callerMethodName' ));
+        return $this->extend($request, $paramsOmitted);
     }
 
-    public function encode_trigger_price_type(?string $triggerPriceType) {
+    public function encode_trigger_price_type(?string $triggerPriceType): ?string {
         $types = array(
             'mark' => 'MARK_PRICE',
             'last' => 'CONTRACT_PRICE',
@@ -2513,19 +2531,18 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
-        $trigger = $this->safe_bool($params, 'trigger', false);
-        if (($trigger === true) && $id === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an $id argument for $trigger orders');
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
+        $trigger = $this->safe_bool($paramsMarketType, 'trigger', false);
+        if (($trigger) && $id === null) {
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an id argument for trigger orders');
         }
         $request = array();
-        $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        $params = $this->omit($params, array( 'clientOrderId', 'trigger' ));
+        $clientOrderId = $this->safe_string($paramsMarketType, 'clientOrderId');
+        $paramsOmitted = $this->omit($paramsMarketType, array( 'clientOrderId', 'trigger' ));
         if ($clientOrderId !== null) {
             $request['origClientOrderId'] = $clientOrderId;
         } elseif ($id === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an $id argument or $clientOrderId parameter');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires an id argument or clientOrderId parameter');
         } else {
             $request['orderId'] = $id;
         }
@@ -2543,11 +2560,11 @@ class weex extends Exchange {
             //         "status": "CANCELED"
             //     }
             //
-            $response = $this->privateDeleteApiV3Order($this->extend($request, $params));
-        } elseif ($trigger === true) {
-            $response = $this->contractPrivateDeleteCapiV3AlgoOrder($this->extend($request, $params));
+            $response = $this->privateDeleteApiV3Order($this->extend($request, $paramsOmitted));
+        } elseif ($trigger) {
+            $response = $this->contractPrivateDeleteCapiV3AlgoOrder($this->extend($request, $paramsOmitted));
         } else {
-            $response = $this->contractPrivateDeleteCapiV3Order($this->extend($request, $params));
+            $response = $this->contractPrivateDeleteCapiV3Order($this->extend($request, $paramsOmitted));
         }
         if ($response === null) {
             throw new NullResponse($this->id . ' parseOrder() returned empty response');
@@ -2580,20 +2597,19 @@ class weex extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
-        $trigger = $this->safe_bool($params, 'trigger', false);
-        $params = $this->omit($params, 'trigger');
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
+        $trigger = $this->safe_bool($paramsMarketType, 'trigger', false);
+        $paramsOmitted = $this->omit($paramsMarketType, 'trigger');
         $response = null;
         if ($marketType === 'spot') {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a $symbol argument for spot markets');
+                throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument for spot markets');
             }
-            $response = $this->privateDeleteApiV3OpenOrders($this->extend($request, $params));
-        } elseif ($trigger === true) {
-            $response = $this->contractPrivateDeleteCapiV3AlgoOpenOrders($this->extend($request, $params));
+            $response = $this->privateDeleteApiV3OpenOrders($this->extend($request, $paramsOmitted));
+        } elseif ($trigger) {
+            $response = $this->contractPrivateDeleteCapiV3AlgoOpenOrders($this->extend($request, $paramsOmitted));
         } else {
-            $response = $this->contractPrivateDeleteCapiV3AllOpenOrders($this->extend($request, $params));
+            $response = $this->contractPrivateDeleteCapiV3AllOpenOrders($this->extend($request, $paramsOmitted));
         }
         $extendedParams = array(
             'status' => 'canceled',
@@ -2623,11 +2639,10 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrders', $market, $params);
         $isSpot = ($marketType === 'spot');
-        $clientOrderIds = $this->safe_list($params, 'clientOrderIds');
-        $params = $this->omit($params, 'clientOrderIds');
+        $clientOrderIds = $this->safe_list($paramsMarketType, 'clientOrderIds');
+        $paramsOmitted = $this->omit($paramsMarketType, 'clientOrderIds');
         if ($clientOrderIds !== null) {
             if ($isSpot) {
                 $request['origClientOrderIds'] = $clientOrderIds;
@@ -2641,13 +2656,13 @@ class weex extends Exchange {
                 $request['orderIdList'] = $ids;
             }
         } else {
-            throw new ArgumentsRequired($this->id . ' cancelOrders() requires an $ids argument or $clientOrderIds parameter');
+            throw new ArgumentsRequired($this->id . ' cancelOrders() requires an ids argument or clientOrderIds parameter');
         }
         $response = null;
         if ($isSpot) {
-            $response = $this->privateDeleteApiV3OrderBatch($this->extend($request, $params));
+            $response = $this->privateDeleteApiV3OrderBatch($this->extend($request, $paramsOmitted));
         } else {
-            $response = $this->contractPrivateDeleteCapiV3BatchOrders($this->extend($request, $params));
+            $response = $this->contractPrivateDeleteCapiV3BatchOrders($this->extend($request, $paramsOmitted));
         }
         $ordersResponse = $this->safe_list($response, 'orderList', array());
         $extendedParams = array(
@@ -2677,19 +2692,18 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
         $isSpot = ($marketType === 'spot');
         $request = array();
         if (($id === null) && !$isSpot) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an $id argument for non-spot markets');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an id argument for non-spot markets');
         }
-        $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        $params = $this->omit($params, 'clientOrderId');
+        $clientOrderId = $this->safe_string($paramsMarketType, 'clientOrderId');
+        $paramsOmitted = $this->omit($paramsMarketType, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['origClientOrderId'] = $clientOrderId;
         } elseif ($id === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an $id argument or $clientOrderId parameter for spot markets');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an id argument or clientOrderId parameter for spot markets');
         } else {
             $request['orderId'] = $id;
         }
@@ -2713,9 +2727,9 @@ class weex extends Exchange {
             //         "isWorking": true
             //     }
             //
-            $response = $this->privateGetApiV3Order($this->extend($request, $params));
+            $response = $this->privateGetApiV3Order($this->extend($request, $paramsOmitted));
         } else {
-            $response = $this->contractPrivateGetCapiV3Order($this->extend($request, $params));
+            $response = $this->contractPrivateGetCapiV3Order($this->extend($request, $paramsOmitted));
         }
         if ($response === null) {
             throw new NullResponse($this->id . ' parseOrder() returned empty response');
@@ -2746,17 +2760,15 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
         $isSpot = ($marketType === 'spot');
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOpenOrders', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsMarketType, 'fetchOpenOrders', 'paginate', false);
         $maxLimit = 100;
         if ($paginate) {
             if ($isSpot) {
                 throw new NotSupported($this->id . ' fetchOpenOrders() pagination is not supported for spot markets');
             }
-            return $this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsPaginate, $maxLimit);
         }
         $request = array();
         if ($symbol !== null) {
@@ -2784,7 +2796,7 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->privateGetApiV3OpenOrders($this->extend($request, $params));
+            $response = $this->privateGetApiV3OpenOrders($this->extend($request, $paramsPaginate));
         } else {
             if ($since !== null) {
                 $request['startTime'] = $since;
@@ -2792,10 +2804,10 @@ class weex extends Exchange {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('endTime', $request, $params);
-            $trigger = $this->safe_bool($params, 'trigger', false);
-            if ($trigger === true) {
-                $params = $this->omit($params, 'trigger');
+            list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsPaginate);
+            $trigger = $this->safe_bool($paramsUntil, 'trigger', false);
+            if ($trigger) {
+                $paramsOmitted = $this->omit($paramsUntil, 'trigger');
                 //
                 //     [
                 //         {
@@ -2827,7 +2839,7 @@ class weex extends Exchange {
                 //         }
                 //     ]
                 //
-                $response = $this->contractPrivateGetCapiV3OpenAlgoOrders($this->extend($request, $params));
+                $response = $this->contractPrivateGetCapiV3OpenAlgoOrders($this->extend($requestUntil, $paramsOmitted));
             } else {
                 //
                 //     [
@@ -2853,7 +2865,7 @@ class weex extends Exchange {
                 //         }
                 //     ]
                 //
-                $response = $this->contractPrivateGetCapiV3OpenOrders($this->extend($request, $params));
+                $response = $this->contractPrivateGetCapiV3OpenOrders($this->extend($requestUntil, $paramsUntil));
             }
         }
         $extendedParams = array(
@@ -2885,16 +2897,15 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchClosedOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchClosedOrders', $market, $params);
         $orders = null;
         if ($marketType === 'spot') {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a $symbol argument for spot markets');
+                throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a symbol argument for spot markets');
             }
-            $orders = $this->fetch_orders($symbol, $since, null, $params);
+            $orders = $this->fetch_orders($symbol, $since, null, $paramsMarketType);
         } else {
-            $orders = $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $params);
+            $orders = $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $paramsMarketType);
         }
         return $this->filter_by($orders, 'status', 'closed');
     }
@@ -2922,16 +2933,15 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchCanceledOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchCanceledOrders', $market, $params);
         $orders = null;
         if ($marketType === 'spot') {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' fetchCanceledOrders() requires a $symbol argument for spot markets');
+                throw new ArgumentsRequired($this->id . ' fetchCanceledOrders() requires a symbol argument for spot markets');
             }
-            $orders = $this->fetch_orders($symbol, $since, null, $params);
+            $orders = $this->fetch_orders($symbol, $since, null, $paramsMarketType);
         } else {
-            $orders = $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $params);
+            $orders = $this->fetch_canceled_and_closed_orders($symbol, $since, $limit, $paramsMarketType);
         }
         return $this->filter_by($orders, 'status', 'canceled');
     }
@@ -2951,20 +2961,19 @@ class weex extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' fetchOrders() supports spot markets only');
         }
         $maxLimit = 1000;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrders', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $paramsPaginate, $maxLimit);
         }
         $request = array(
             'symbol' => $market['id'],
@@ -2975,8 +2984,8 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = min($limit, $maxLimit);
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
-        $response = $this->privateGetApiV3AllOrders($this->extend($request, $params));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsPaginate);
+        $response = $this->privateGetApiV3AllOrders($this->extend($requestUntil, $paramsUntil));
         //
         //     [
         //         {
@@ -3023,16 +3032,14 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchCanceledAndClosedOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchCanceledAndClosedOrders', $market, $params);
         if ($marketType === 'spot') {
             throw new NotSupported($this->id . ' fetchCanceledAndClosedOrders() does not support spot markets. Use fetchOrders() instead and filter by status "canceled" or "closed"');
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchCanceledAndClosedOrders', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsMarketType, 'fetchCanceledAndClosedOrders', 'paginate', false);
         $maxLimit = 1000;
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchCanceledAndClosedOrders', $symbol, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchCanceledAndClosedOrders', $symbol, $since, $limit, $paramsPaginate, $maxLimit);
         }
         $request = array();
         if ($symbol !== null) {
@@ -3044,13 +3051,13 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsPaginate);
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $response = null;
-        if ($sandboxMode === true) {
-            $response = $this->contractPrivateGetCapiV3SimOrderHistory($this->extend($request, $params));
+        if ($sandboxMode) {
+            $response = $this->contractPrivateGetCapiV3SimOrderHistory($this->extend($requestUntil, $paramsUntil));
         } else {
-            $response = $this->contractPrivateGetCapiV3OrderHistory($this->extend($request, $params));
+            $response = $this->contractPrivateGetCapiV3OrderHistory($this->extend($requestUntil, $paramsUntil));
         }
         //
         //     [
@@ -3185,12 +3192,17 @@ class weex extends Exchange {
         if (($errorCode !== null) || ($errorMessage !== null)) {
             $this->handle_order_or_position_error($errorCode, $errorMessage, $order);
         }
-        if ($market === null) {
-            $marketId = $this->from_sandbox_market_id($this->safe_string($order, 'symbol'));
-            $positionSide = $this->safe_string($order, 'positionSide');
-            $marketType = ($positionSide === null) ? 'spot' : 'swap';
-            $market = $this->safe_market($marketId, null, null, $marketType);
+        $orderMarketId = $this->from_sandbox_market_id($this->safe_string($order, 'symbol'));
+        $positionSide = $this->safe_string($order, 'positionSide');
+        $orderMarketType = 'swap';
+        if ($positionSide === null) {
+            $orderMarketType = 'spot';
         }
+        $orderMarketIdArg = $orderMarketId;
+        if ($market !== null) {
+            $orderMarketIdArg = null;
+        }
+        $marketResolved = $this->safe_market($orderMarketIdArg, $market, null, $orderMarketType);
         $timestamp = $this->safe_integer_n($order, array( 'transactTime', 'time', 'createTime' ));
         $rawStatus = $this->safe_string_lower_2($order, 'status', 'algoStatus'); // algo (trigger) order payloads carry algoStatus instead of status
         $triggerPrice = $this->omit_zero($this->safe_string_2($order, 'triggerPrice', 'stopPrice'));
@@ -3217,7 +3229,7 @@ class weex extends Exchange {
         return $this->safe_order(array(
             'id' => $this->safe_string_n($order, array( 'orderId', 'algoId', 'successOrderId' )),
             'clientOrderId' => $this->safe_string_n($order, array( 'clientOrderId', 'origClientOrderId', 'clientAlgoId' )),
-            'symbol' => $this->safe_string($market, 'symbol'),
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'type' => $this->parse_order_type($rawType),
             'timeInForce' => $this->safe_string($order, 'timeInForce'),
             'postOnly' => null,
@@ -3240,10 +3252,10 @@ class weex extends Exchange {
             'stopLossPrice' => $stopLossPrice,
             'takeProfitPrice' => $takeProfitPrice,
             'info' => $order,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'new' => 'open',
             'partial_fill' => 'closed',
@@ -3257,7 +3269,7 @@ class weex extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_order_type(?string $type) {
+    public function parse_order_type(?string $type): ?string {
         $types = array(
             'LIMIT' => 'limit',
             'MARKET' => 'market',
@@ -3271,21 +3283,17 @@ class weex extends Exchange {
     }
 
     public function handle_order_or_position_error(?string $errorCode, ?string $errorMessage, array $order) {
-        if ($errorCode === null) {
-            $errorCode = '';
-        }
-        if ($errorMessage === null) {
-            $errorMessage = '';
-        }
-        if (($errorCode === '') && ($errorMessage === '')) {
+        $errorCodeValue = ($errorCode === null) ? '' : $errorCode;
+        $errorMessageValue = ($errorMessage === null) ? '' : $errorMessage;
+        if ((($errorCode === null) || ($errorCode === '')) && (($errorMessage === null) || ($errorMessage === ''))) {
             // some endpoints could return an empty string if there is no error
             return;
         }
         $feedback = $this->id . ' ' . $this->json($order);
-        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorMessage, $feedback);
-        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-        $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessage, $feedback);
-        $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorCode, $feedback);
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorMessageValue, $feedback);
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCodeValue, $feedback);
+        $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessageValue, $feedback);
+        $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorCodeValue, $feedback);
         throw new InvalidOrder($feedback);
     }
 
@@ -3334,17 +3342,15 @@ class weex extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
         $isSpot = ($marketType === 'spot');
         if ($isSpot && ($symbol === null)) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument for spot markets');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument for spot markets');
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($paramsMarketType, 'fetchMyTrades', 'paginate', false);
         $maxLimit = 100;
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate, $maxLimit);
         }
         $request = array();
         if ($symbol !== null) {
@@ -3356,7 +3362,7 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsPaginate);
         $response = null;
         if ($isSpot) {
             //
@@ -3374,7 +3380,7 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->privateGetApiV3MyTrades($this->extend($request, $params));
+            $response = $this->privateGetApiV3MyTrades($this->extend($requestUntil, $paramsUntil));
         } else {
             //
             //     [
@@ -3396,7 +3402,7 @@ class weex extends Exchange {
             //         }
             //     ]
             //
-            $response = $this->contractPrivateGetCapiV3UserTrades($this->extend($request, $params));
+            $response = $this->contractPrivateGetCapiV3UserTrades($this->extend($requestUntil, $paramsUntil));
         }
         $responseList = array();
         if ($response !== null) {
@@ -3425,18 +3431,15 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchLedger', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchLedger', 'paginate', false);
         $maxLimit = 100;
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $params, $maxLimit);
+            return $this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $paramsPaginate, $maxLimit);
         }
-        $accountType = null;
-        list($accountType, $params) = $this->handle_market_type_and_params('fetchLedger', null, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchLedger', null, $paramsPaginate);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
-        $accountType = $this->safe_string($accountsByType, $accountType, $accountType);
+        $accountType = $this->safe_string($accountsByType, $marketType, $marketType);
         $request = array();
-        $items = null;
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
@@ -3451,9 +3454,10 @@ class weex extends Exchange {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('endTime', $request, $params);
-            $contractResponse = $this->contractPrivatePostCapiV3AccountIncome($this->extend($request, $params));
-            $items = $this->safe_list($contractResponse, 'items', array());
+            list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsMarketType);
+            $contractResponse = $this->contractPrivatePostCapiV3AccountIncome($this->extend($requestUntil, $paramsUntil));
+            $contractItems = $this->safe_list($contractResponse, 'items', array());
+            return $this->parse_ledger($contractItems, $currency, $since, $limit);
         } elseif ($accountType === 'funding') {
             if ($since !== null) {
                 $request['startTime'] = $since;
@@ -3461,9 +3465,10 @@ class weex extends Exchange {
             if ($limit !== null) {
                 $request['pageSize'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('endTime', $request, $params);
-            $fundingResponse = $this->privatePostApiV3AccountFundingBills($this->extend($request, $params));
-            $items = $this->safe_list($fundingResponse, 'items', array());
+            list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsMarketType);
+            $fundingResponse = $this->privatePostApiV3AccountFundingBills($this->extend($requestUntil, $paramsUntil));
+            $fundingItems = $this->safe_list($fundingResponse, 'items', array());
+            return $this->parse_ledger($fundingItems, $currency, $since, $limit);
         } else {
             if ($since !== null) {
                 $request['after'] = $since;
@@ -3471,11 +3476,11 @@ class weex extends Exchange {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('before', $request, $params);
-            $billsResponse = $this->privatePostApiV3AccountBills($this->extend($request, $params));
-            $items = $this->to_array($billsResponse);
+            list($requestUntil, $paramsUntil) = $this->handle_until_option('before', $request, $paramsMarketType);
+            $billsResponse = $this->privatePostApiV3AccountBills($this->extend($requestUntil, $paramsUntil));
+            $billsItems = $this->to_array($billsResponse);
+            return $this->parse_ledger($billsItems, $currency, $since, $limit);
         }
-        return $this->parse_ledger($items, $currency, $since, $limit);
     }
 
     public function parse_ledger_entry(array $item, ?array $currency = null): array {
@@ -3523,7 +3528,7 @@ class weex extends Exchange {
         //
         $currencyId = $this->safe_string_2($item, 'coinName', 'asset');
         $code = $this->safe_currency_code($currencyId, $currency);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $timestamp = $this->safe_integer_2($item, 'cTime', 'time');
         $amountRaw = $this->safe_string_2($item, 'deltaAmount', 'income');
         $after = $this->safe_string_2($item, 'afterAmount', 'balance');
@@ -3563,10 +3568,10 @@ class weex extends Exchange {
                 'currency' => $code,
                 'cost' => $this->safe_number_2($item, 'fees', 'fillFee'),
             ),
-        ), $currency);
+        ), $currencyResolved);
     }
 
-    public function parse_ledger_type(?string $type) {
+    public function parse_ledger_type(?string $type): ?string {
         $types = array(
             'transfer_in' => 'transfer',
             'transfer_out' => 'transfer',
@@ -3599,10 +3604,9 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingHistory', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_dynamic('fetchFundingHistory', $symbol, $since, $limit, $params, 100);
+            return $this->fetch_paginated_call_dynamic('fetchFundingHistory', $symbol, $since, $limit, $paramsPaginate, 100);
         }
         $market = null;
         $request = array(
@@ -3610,7 +3614,7 @@ class weex extends Exchange {
         );
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            if ($market['swap'] !== true) {
+            if (!$this->safe_bool($market, 'swap', false)) {
                 throw new NotSupported($this->id . ' fetchFundingHistory() supports swap contracts only');
             }
             $request['symbol'] = $market['id'];
@@ -3621,16 +3625,17 @@ class weex extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $paramsPaginate);
         // the exchange rejects startTime and endTime when either is sent alone, they only work as a pair
-        $hasSince = (is_array($request) && array_key_exists('startTime' ?? '', $request));
-        $hasUntil = (is_array($request) && array_key_exists('endTime' ?? '', $request));
+        $hasSince = ($since !== null);
+        $until = $this->safe_integer_2($paramsPaginate, 'until', 'till');
+        $hasUntil = ($until !== null);
         if ($hasSince && !$hasUntil) {
-            $request['endTime'] = $this->milliseconds();
+            $requestUntil['endTime'] = $this->milliseconds();
         } elseif ($hasUntil && !$hasSince) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires $since to be set when until is used');
+            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires since to be set when until is used');
         }
-        $response = $this->contractPrivatePostCapiV3AccountIncome($this->extend($request, $params));
+        $response = $this->contractPrivatePostCapiV3AccountIncome($this->extend($requestUntil, $paramsUntil));
         //
         //     {
         //         "hasNextPage": false,
@@ -3654,7 +3659,7 @@ class weex extends Exchange {
         return $this->parse_incomes($items, $market, $since, $limit);
     }
 
-    public function parse_income(mixed $income, ?array $market = null): array {
+    public function parse_income(array $income, ?array $market = null): array {
         //
         //     {
         //         "billId": "793622764958253481",
@@ -3696,15 +3701,15 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $response = null;
-        if ($sandboxMode === true) {
+        if ($sandboxMode) {
             $response = $this->contractPrivateGetCapiV3SimPositionAllPosition($params);
         } else {
             $response = $this->contractPrivateGetCapiV3AccountPositionAllPosition($params);
         }
-        return $this->parse_positions($response, $symbols);
+        return $this->parse_positions($response, $symbolsNormalized);
     }
 
     public function fetch_position(string $symbol, $params = array()): array {
@@ -3736,16 +3741,17 @@ class weex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-        if ($sandboxMode === true) {
+        if ($sandboxMode) {
             // the demo trading API does not provide a single-position endpoint
-            return $this->fetch_positions(array( $market['symbol'] ), $params);
+            return $this->fetch_positions(array( $marketSymbol ), $params);
         }
         $request = array(
             'symbol' => $market['id'],
         );
         $response = $this->contractPrivateGetCapiV3AccountPositionSinglePosition($this->extend($request, $params));
-        return $this->parse_positions($response, array( $market['symbol'] ));
+        return $this->parse_positions($response, array( $marketSymbol ));
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3818,7 +3824,7 @@ class weex extends Exchange {
             $this->handle_order_or_position_error($errorCode, $errorMessage, $position);
         }
         $marketId = $this->from_sandbox_market_id($this->safe_string_2($position, 'symbol', 'coinId')); // coinId might be used in testnet: https://github.com/ccxt/ccxt/issues/28576#issuecomment-4439400273
-        $market = $this->safe_market($marketId, $market, null, 'contract');
+        $marketResolved = $this->safe_market($marketId, $market, null, 'contract');
         $timestamp = $this->safe_integer($position, 'createdTime');
         $marginType = $this->safe_string_2($position, 'marginType', 'marginMode');
         $marginMode = 'cross';
@@ -3835,27 +3841,39 @@ class weex extends Exchange {
         $notional = $this->safe_string($position, 'openValue');
         $size = $this->safe_string($position, 'size');
         $entryPrice = Precise::string_div($notional, $size);
+        $unrealizePnl = $this->safe_string($position, 'unrealizePnl');
+        $isolatedMargin = $this->omit_zero($this->safe_string_2($position, 'isolatedMargin', 'marginSize'));
+        $collateralString = null;
+        if (($marginMode === 'isolated') && ($isolatedMargin !== null)) {
+            $collateralString = ($unrealizePnl !== null) ? Precise::string_add($isolatedMargin, $unrealizePnl) : $isolatedMargin;
+        }
+        $initialMarginString = $this->omit_zero($this->safe_string_2($position, 'marginSize', 'isolatedMargin'));
+        $marginString = null;
+        if ($marginMode === 'isolated') {
+            $marginString = $isolatedMargin;
+        }
         return $this->safe_position(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'id' => $this->safe_string_2($position, 'id', 'positionId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'contracts' => $this->parse_number($size),
-            'contractSize' => null,
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'side' => $this->safe_string_lower($position, 'side'),
             'notional' => $this->parse_number($notional),
             'leverage' => $this->safe_number($position, 'leverage'),
-            'unrealizedPnl' => $this->safe_number($position, 'unrealizePnl'),
+            'unrealizedPnl' => $this->parse_number($unrealizePnl),
             'realizedPnl' => null,
-            'collateral' => null,
+            'positionMargin' => $this->parse_number($marginString),
+            'collateral' => $this->parse_number($collateralString),
             'entryPrice' => $this->parse_number($entryPrice),
             'markPrice' => null,
-            'liquidationPrice' => $this->safe_number($position, 'liquidatePrice'),
+            'liquidationPrice' => $this->parse_number($this->omit_zero($this->safe_string($position, 'liquidatePrice'))),
             'marginMode' => $marginMode,
             'hedged' => $hedged,
             'maintenanceMargin' => null,
             'maintenanceMarginPercentage' => null,
-            'initialMargin' => $this->safe_number($position, 'marginSize'),
+            'initialMargin' => $this->parse_number($initialMarginString),
             'initialMarginPercentage' => null,
             'marginRatio' => null,
             'lastUpdateTimestamp' => $this->safe_integer($position, 'updatedTime'),
@@ -3902,7 +3920,7 @@ class weex extends Exchange {
          * @param {string} $symbol Unified CCXT $market $symbol
          * @param {string} [$side] not used by current exchange
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
+         * @return {array} an ~@link https://docs.ccxt.com/?id=$order-structure $order structure~
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -3912,8 +3930,8 @@ class weex extends Exchange {
             'symbol' => $market['id'],
         );
         $response = $this->contractPrivatePostCapiV3ClosePositions($this->extend($request, $params));
-        $orders = $this->parse_orders($response, $market);
-        return $this->safe_dict($orders, 0);
+        $order = $this->safe_dict($response, 0, array());
+        return $this->parse_order($order, $market);
     }
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
@@ -3930,7 +3948,7 @@ class weex extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             // spot markets return 0 for fees
             throw new NotSupported($this->id . ' fetchTradingFee() is not supported for spot markets');
         }
@@ -4015,9 +4033,9 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->contractPrivateGetCapiV3AccountSymbolConfig($params);
-        return $this->parse_margin_modes($this->to_array($response), $symbols, 'symbol', 'swap');
+        return $this->parse_margin_modes($this->to_array($response), $symbolsNormalized, 'symbol', 'swap');
     }
 
     public function parse_margin_mode(array $marginMode, ?array $market = null): array {
@@ -4030,7 +4048,7 @@ class weex extends Exchange {
         );
     }
 
-    public function parse_margin_type(?string $marginType) {
+    public function parse_margin_type(?string $marginType): ?string {
         $marginTypes = array(
             'CROSSED' => 'cross',
             'ISOLATED' => 'isolated',
@@ -4050,7 +4068,7 @@ class weex extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -4063,14 +4081,14 @@ class weex extends Exchange {
         return $this->contractPrivatePostCapiV3AccountMarginType($this->extend($request, $params));
     }
 
-    public function encode_margin_mode(?string $marginMode) {
+    public function encode_margin_mode(?string $marginMode): string {
         $marginTypes = array(
             'cross' => 'CROSSED',
             'isolated' => 'ISOLATED',
         );
         $result = $this->safe_string($marginTypes, $marginMode);
         if ($result === null) {
-            throw new ArgumentsRequired($this->id . ' $marginMode must be either cross or isolated');
+            throw new ArgumentsRequired($this->id . ' marginMode must be either cross or isolated');
         }
         return $result;
     }
@@ -4110,9 +4128,9 @@ class weex extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->contractPrivateGetCapiV3AccountSymbolConfig($params);
-        return $this->parse_leverages($this->to_array($response), $symbols, 'symbol', 'swap');
+        return $this->parse_leverages($this->to_array($response), $symbolsNormalized, 'symbol', 'swap');
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
@@ -4156,7 +4174,7 @@ class weex extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -4165,14 +4183,13 @@ class weex extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('setLeverage', $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('setLeverage', $params);
         if ($marginMode !== null) {
             $request['marginType'] = $this->encode_margin_mode($marginMode);
         }
-        $isolatedLongLeverage = $this->safe_number($params, 'isolatedLongLeverage');
-        $isolatedShortLeverage = $this->safe_number($params, 'isolatedShortLeverage');
-        $crossLeverage = $this->safe_number($params, 'crossLeverage');
+        $isolatedLongLeverage = $this->safe_number($paramsMarginMode, 'isolatedLongLeverage');
+        $isolatedShortLeverage = $this->safe_number($paramsMarginMode, 'isolatedShortLeverage');
+        $crossLeverage = $this->safe_number($paramsMarginMode, 'crossLeverage');
         if (($isolatedLongLeverage === null) && ($isolatedShortLeverage === null) && ($crossLeverage === null)) {
             if ($marginMode === 'isolated') {
                 $request['isolatedLongLeverage'] = $leverage;
@@ -4181,7 +4198,7 @@ class weex extends Exchange {
                 $request['crossLeverage'] = $leverage;
             }
         }
-        return $this->contractPrivatePostCapiV3AccountLeverage($this->extend($request, $params));
+        return $this->contractPrivatePostCapiV3AccountLeverage($this->extend($request, $paramsMarginMode));
     }
 
     public function fetch_position_mode(?string $symbol = null, $params = array()): array {
@@ -4223,24 +4240,26 @@ class weex extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setPositionMode() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setPositionMode() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('setPositionMode', $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('setPositionMode', $params);
         if ($marginMode === null) {
-            throw new ArgumentsRequired($this->id . ' setPositionMode() also sets $marginMode, so a $marginMode parameter is required');
+            throw new ArgumentsRequired($this->id . ' setPositionMode() also sets marginMode, so a marginMode parameter is required');
         }
-        $separatedType = $hedged ? 'SEPARATED' : 'COMBINED';
+        $separatedType = 'COMBINED';
+        if ($hedged) {
+            $separatedType = 'SEPARATED';
+        }
         $request = array(
             'symbol' => $market['id'],
             'marginType' => $this->encode_margin_mode($marginMode),
             'separatedType' => $separatedType,
         );
-        return $this->contractPrivatePostCapiV3AccountMarginType($this->extend($request, $params));
+        return $this->contractPrivatePostCapiV3AccountMarginType($this->extend($request, $paramsMarginMode));
     }
 
     public function modify_margin_helper(string $symbol, ?float $amount, int $type, $params = array()): array {
@@ -4251,15 +4270,18 @@ class weex extends Exchange {
         if ($isolatedPositionId === null) {
             throw new ArgumentsRequired($this->id . ' modifyMarginHelper() requires a positionId parameter');
         }
-        $params = $this->omit($params, array( 'positionId', 'id' ));
+        $paramsOmitted = $this->omit($params, array( 'positionId', 'id' ));
         $market = $this->market($symbol);
         $request = array(
             'isolatedPositionId' => $isolatedPositionId,
             'amount' => $this->cost_to_precision($symbol, $amount),
             'type' => $type,
         );
-        $parsedType = ($type === 1) ? 'add' : 'reduce';
-        $response = $this->contractPrivatePostCapiV3AccountPositionMargin($this->extend($request, $params));
+        $parsedType = 'reduce';
+        if ($type === 1) {
+            $parsedType = 'add';
+        }
+        $response = $this->contractPrivatePostCapiV3AccountPositionMargin($this->extend($request, $paramsOmitted));
         return $this->extend($this->parse_margin_modification($response, $market), array(
             'amount' => $this->parse_number($amount),
             'type' => $parsedType,
@@ -4275,7 +4297,10 @@ class weex extends Exchange {
         //     }
         //
         $msg = $this->safe_string($data, 'msg');
-        $status = ($msg === 'success') ? 'ok' : 'failed';
+        $status = 'failed';
+        if ($msg === 'success') {
+            $status = 'ok';
+        }
         $timestamp = $this->safe_integer($data, 'requestTime');
         return array(
             'info' => $data,
@@ -4330,7 +4355,7 @@ class weex extends Exchange {
          */
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
         $baseId = $this->safe_string($market, 'baseId');
-        if (($sandboxMode === true) && ($baseId !== null)) {
+        if (($sandboxMode) && ($baseId !== null)) {
             // demo trading only has USDT-margined linear markets quoted in the demo asset SUSDT (e.g. BTCSUSDT), revisit if weex ever adds a non-USDT settle
             return $baseId . 'SUSDT';
         }
@@ -4345,15 +4370,14 @@ class weex extends Exchange {
          * @return {string} the live market id
          */
         $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-        if (($sandboxMode !== true) || ($marketId === null)) {
+        if ((!$sandboxMode) || ($marketId === null)) {
             return $marketId;
         }
         if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
             return $marketId; // a live market id, not a demo one
         }
         if (str_ends_with($marketId, 'SUSDT')) {
-            $baseLength = strlen($marketId) - 5;
-            return mb_substr($marketId, 0, $baseLength - 0) . 'USDT';
+            return mb_substr($marketId, 0, -5 - 0) . 'USDT';
         }
         return $marketId;
     }
@@ -4363,48 +4387,60 @@ class weex extends Exchange {
         $this->options['sandboxMode'] = $enable;
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         $endpoint = $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
         $isBatch = (mb_strpos($path, 'batch') !== false);
         if (!$isBatch && (($method === 'GET') || ($method === 'DELETE'))) {
-            if (count($query) > 0) {
+            if (!$this->is_empty($query)) {
                 $endpoint .= '?' . $this->urlencode($query);
             }
         }
-        if (($api === 'private') || ($api === 'contractPrivate')) {
+        $isPrivate = ($apiName === 'private') || ($apiName === 'contractPrivate');
+        $hasJsonBody = $isPrivate && (($method === 'POST') || $isBatch);
+        $requestBody = null;
+        if ($hasJsonBody) {
+            $requestBody = $this->json($query);
+        }
+        $requestHeaders = array();
+        if ($isPrivate) {
             $sandboxMode = $this->safe_bool($this->options, 'sandboxMode', false);
-            if (($sandboxMode === true) && (mb_strpos($path, 'capi/v3/sim/') !== 0)) {
+            if (($sandboxMode) && (mb_strpos($path, 'capi/v3/sim/') !== 0)) {
                 // guard against accidental live private calls with sandbox mode enabled, the demo trading API only provides the capi/v3/sim/ endpoints
                 throw new NotSupported($this->id . ' ' . $path . ' is not available in sandbox mode, demo trading only supports fetchBalance, createOrder, fetchPositions, fetchClosedOrders and fetchCanceledOrders for swap markets');
             }
             $this->check_required_credentials();
             $timestamp = $this->number_to_string($this->nonce());
             $payload = $timestamp . $method . '/' . $endpoint;
-            if (($method === 'POST') || $isBatch) {
-                $body = $this->json($query);
-                $payload .= $body;
+            if ($hasJsonBody) {
+                $payload = $payload . $this->json($query);
             }
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
-            $headers = array(
+            $requestHeaders = array(
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-SIGN' => $signature,
                 'ACCESS-PASSPHRASE' => $this->password,
                 'ACCESS-TIMESTAMP' => $timestamp,
             );
             if (($method === 'POST') || ($method === 'DELETE')) {
-                $headers['Content-Type'] = 'application/json';
+                $requestHeaders['Content-Type'] = 'application/json';
             }
         } else {
-            $headers = array(
+            $requestHeaders = array(
                 'User-Agent' => 'ccxt',
             );
         }
-        $url = $this->urls['api'][$api] . '/' . $endpoint;
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $baseUrl = $baseApiUrl;
+        $url = $baseUrl . '/' . $endpoint;
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         //
         //     {
         //         "code": -1140,
@@ -4414,6 +4450,9 @@ class weex extends Exchange {
         $message = $this->safe_string($response, 'msg');
         if ($message !== null) {
             $errorCode = $this->safe_string($response, 'code');
+            if ($errorCode === '200' && strtolower($message) === 'success') {
+                return null;
+            }
             $feedback = $this->id . ' ' . $body;
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);

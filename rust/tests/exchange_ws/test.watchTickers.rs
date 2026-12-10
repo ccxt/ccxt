@@ -3,84 +3,86 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchTickers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut withoutSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
-    let mut withSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties.clone(), Value::List(vec![symbol.clone()]), &[]).await;
-    promise_all(&Value::List(vec![withSymbol.clone(), withoutSymbol.clone()])).await;
+    let withoutSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
+    let withSymbol: Value = testWatchTickersHelper(exchange.clone(), skippedProperties, Value::from(vec![symbol]), &[]).await;
+    drop((withSymbol, withoutSymbol));
 
     Value::Null
 }
 pub async fn testWatchTickersHelper(mut exchange: Value, mut skippedProperties: Value, mut argSymbols: Value, optional_args: &[Value]) -> Value {
-    let mut argParams: Value = get_arg(optional_args, 0, Value::Null);
-    let mut method: Value = Value::Str("watchTickers".to_string());
-    let mut now: Value = exchange.milliseconds();
-    let mut ends: Value = add(&now, &Value::Int(15000));
-    let mut maxIdleTime: Value = Value::Int(5000);
-    let mut idle: Value = Value::Bool(false);
-    while is_true(&(is_less_than(&now, &ends))) && !is_true(&idle) {
+    let argParams: Value = get_arg(optional_args, 0, Value::Null);
+    let method: Value = Value::Str("watchTickers".into());
+    let mut now: i64 = exchange.milliseconds();
+    let ends: i64 = (now + 15000);
+    let maxIdleTime: i64 = 5000;
+    let mut idle: bool = false;
+    while (now < ends) && !idle {
         let mut response: Value = Value::Map({
-            let mut m = indexmap::IndexMap::new();
+            let m = indexmap::IndexMap::new();
             m
         });
-        let mut success: Value = Value::Bool(true);
-        let mut shouldReturn: Value = Value::Bool(false);
-        let mut startTime: Value = exchange.milliseconds();
+        let mut success: bool = true;
+        let mut shouldReturn: bool = false;
+        let startTime: i64 = exchange.milliseconds();
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
-            response = crate::live_dispatch::dispatch(&mut exchange, "watch_tickers", vec![argSymbols.clone(), argParams.clone()]).await;
+            response = crate::live_dispatch::dispatch(&mut exchange, "watch_tickers", vec![argSymbols.clone()]).await;
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
             // for some exchanges, specifically watchTickers method not subscribe
             // to "all tickers" itself, and it requires symbols to be set
             // so, in such case, if it's arguments-required exception, we don't
             // mark tests as failed, but just skip them
-            if is_true(&(is_instance(&e, &Value::Str("ArgumentsRequired".to_string())))) && is_true(&(is_equal(&argSymbols, &Value::Null) || is_equal(&get_array_length(&argSymbols), &Value::Int(0)))) {
+            if (e.names("ArgumentsRequired")) && ((argSymbols == Value::Null) || (Value::Int(argSymbols.len() as i64).as_f64() == Some(0.0))) {
                 // todo: provide random symbols to try
                 // return Value::Null;
                 // return false;
-                shouldReturn = Value::Bool(true);
-            }  else if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+                shouldReturn = true;
+            }  else if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
         now = exchange.milliseconds();
-        if is_true(&shouldReturn) {
+        if shouldReturn {
             return Value::Bool(false);
         }
-        if is_equal(&success, &Value::Bool(true)) {
-            assert!(ccxt::runtime::is_true(&(exchange.is_dictionary(response.clone()))));
-            let mut values: Value = object_values(&response);
+        if success {
+            assert!((matches!(&response, Value::Dict(_))));
+            let mut values: Value = Value::Array(if let Some(__m) = response.as_map() { __m.values().cloned().collect() } else { Vec::new() });
             let mut checkedSymbol: Value = Value::Null;
-            if !is_equal(&argSymbols, &Value::Null) && is_equal(&get_array_length(&argSymbols), &Value::Int(1)) {
-                checkedSymbol = get_value(&argSymbols, &Value::Int(0));
+            if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {
+                checkedSymbol = argSymbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
             }
             crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
             {
                                 let mut i: Value = Value::Int(0);
-                let mut __for_first_1525: bool = true;
-                while { if !__for_first_1525 { i = add(&i, &Value::Int(1)); } __for_first_1525 = false; is_less_than(&i, &get_array_length(&values)) } {
-                let mut ticker: Value = get_value(&values, &i);
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(values.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                let ticker: Value = exchange.safe_dict(&values, i.clone(), &[Value::Map({
+                    let m = indexmap::IndexMap::new();
+                    m
+                })]);
                 let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), checkedSymbol.clone());
                  #[allow(unreachable_code)] { Value::Null }}));
 if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
                     let mut ohlcv: Value = Value::Null;
-                    let mut tickerSymbol: Value = get_value(&ticker, &Value::Str("symbol".to_string()));
-                    if is_true(&(!is_equal(&tickerSymbol, &Value::Null))) && is_true(&crate::tests_support::shared::ticker_exception_needs_ohlcv(ex.clone(), exchange.clone(), ticker.clone())) {
-                        ohlcv = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![tickerSymbol.clone(), Value::Str("1d".to_string()), Value::Null, Value::Int(5)]).await;
+                    let tickerSymbol: Option<String> = exchange.safe_string_opt(&ticker, Value::Str("symbol".into()), &[]);
+                    if (tickerSymbol.is_some()) && crate::tests_support::shared::ticker_exception_needs_ohlcv(ex.clone(), exchange.clone(), ticker.clone()) {
+                        ohlcv = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![tickerSymbol.map(Value::from).unwrap_or(Value::Null), Value::Str("1d".into()), Value::Null, Value::Int(5)]).await;
                     }
-                    crate::tests_support::shared::validate_ticker_exception_for_percentage(ex.clone(), exchange.clone(), ticker.clone(), ohlcv.clone());
+                    crate::tests_support::shared::validate_ticker_exception_for_percentage(ex.clone(), exchange.clone(), ticker, ohlcv);
                 }
             }
             }
-            if is_greater_than(&(subtract(&now, &startTime)), &maxIdleTime) {
-                idle = Value::Bool(true);
+            if ((now - startTime)) > maxIdleTime {
+                idle = true;
             }
         }
     }

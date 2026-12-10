@@ -8,11 +8,14 @@ import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 
 
+import com.fasterxml.jackson.core.util.DefaultIndenter;
+import com.fasterxml.jackson.core.util.DefaultPrettyPrinter;
+import com.fasterxml.jackson.core.util.Separators;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.ObjectWriter;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.util.Arrays;
 import java.util.Map;
@@ -29,13 +32,16 @@ import io.github.ccxt.Version;
 
 class PrettyPrinter {
 
-    private static final Gson gson = new GsonBuilder()
-            .setPrettyPrinting()
-            .create();
+    // "key": value spacing and one array element per line
+    private static final ObjectWriter writer = new ObjectMapper()
+            .disable(SerializationFeature.FAIL_ON_EMPTY_BEANS)
+            .writer(new DefaultPrettyPrinter(Separators.createDefaultInstance()
+                    .withObjectFieldValueSpacing(Separators.Spacing.AFTER))
+                    .withArrayIndenter(DefaultIndenter.SYSTEM_LINEFEED_INSTANCE));
 
     static void prettyPrintData(Object data) {
         try {
-            String json = gson.toJson(data);
+            String json = writer.writeValueAsString(data);
             System.out.println(json);
         } catch (Exception e) {
             e.printStackTrace();
@@ -112,25 +118,42 @@ public class Main {
     public static void setCredentials(BaseExchange instance) throws IllegalArgumentException, IllegalAccessException, IOException {
         var basePath = FileSystems.getDefault().getPath("").toAbsolutePath().toString();
         var prefix = (basePath.endsWith("cli")) ? "/../../" : "/../";
-        var keysJsonPath = basePath + prefix + "keys.json";
-
-//        System.out.perintln("Looking for keys.json at: " + keysJsonPath);
+        // later files override earlier ones: keys.local.json replaces whole top-level exchange
+        // entries of keys.json (shallow), matching cli/ts/helpers.ts and cs/cli/Program.cs LoadSettings
+        String[] keysFileNames = { "keys.json", "keys.local.json" };
 
         Map<String, Object> keysJsonContent = null;
-        if (FileSystems.getDefault().getPath(keysJsonPath).toFile().exists()) {
+        for (String keysFileName : keysFileNames) {
+            var keysJsonPath = basePath + prefix + keysFileName;
+            if (!FileSystems.getDefault().getPath(keysJsonPath).toFile().exists()) {
+                continue;
+            }
             System.out.println("Loading credentials from: " + keysJsonPath);
-//            var content = FileUtils.readFileAsString(keysJsonPath);
             String content = new String(Files.readAllBytes(Paths.get(keysJsonPath)));
-
             try {
                 ObjectMapper mapper = new ObjectMapper();
-                keysJsonContent = mapper.readValue(content, Map.class);
+                Map<String, Object> fileContent = mapper.readValue(content, Map.class);
+                if (keysJsonContent == null) {
+                    keysJsonContent = new java.util.LinkedHashMap<>();
+                }
+                keysJsonContent.putAll(fileContent);
             } catch (Exception e) {
-                System.out.println("Error parsing keys.json: " + e.getMessage());
+                System.out.println("Error parsing " + keysFileName + ": " + e.getMessage());
             }
         }
 
-        Map<String, Boolean> credentials = (Map<String, Boolean>)instance.requiredCredentials;
+        // apply per-exchange "options" (non-secret config, e.g. defaultType) from keys files
+        if (keysJsonContent != null && keysJsonContent.get(instance.id) instanceof Map) {
+            Map<String, Object> exchangeConfig = (Map<String, Object>) keysJsonContent.get(instance.id);
+            Object fileOptions = exchangeConfig.get("options");
+            if (fileOptions instanceof Map) {
+                System.out.println("Setting options from keys files: " + instance.id + ".options");
+                // deep-merge here, extendExchangeOptions only does a shallow extend
+                instance.extendExchangeOptions(deepExtend(instance.options, (Map<String, Object>) fileOptions));
+            }
+        }
+
+        Map<String, Boolean> credentials = (Map<String, Boolean>) (Map<?, ?>) instance.requiredCredentials;
         if (noKeys || credentials == null) {
             return;
         }
@@ -148,13 +171,20 @@ public class Main {
                 Map<String, Object> instanceCredentials = (Map<String, Object>)keysJsonContent.get(instanceIdKey);
                 if (instanceCredentials.containsKey(key)) {
                     credentialValue = instanceCredentials.get(key).toString();
-                    System.out.println("Setting credential from keys.json: " + instanceIdKey + "." + key);
+                    System.out.println("Setting credential from keys .json: " + instanceIdKey + "." + key);
                     setProperty(instance, key, credentialValue);
                     continue;
                 }
             }
             String envKey = instanceIdKey.toUpperCase() + "_" + key.toUpperCase();
-            credentialValue = System.getenv(envKey);
+            // CCXT_-prefixed name takes precedence, example: CCXT_KRAKEN_APIKEY
+            String prefixedValue = System.getenv("CCXT_" + envKey);
+            if (prefixedValue != null && !prefixedValue.isEmpty()) {
+                envKey = "CCXT_" + envKey;
+                credentialValue = prefixedValue;
+            } else {
+                credentialValue = System.getenv(envKey);
+            }
 
             if (credentialValue != null && credentialValue.startsWith("-----BEGIN")) {
                 credentialValue = credentialValue.replace("\\n", "\n");
@@ -165,6 +195,21 @@ public class Main {
                 setProperty(instance, key, credentialValue);
             }
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> deepExtend(Map<String, Object> target, Map<String, Object> source) {
+        Map<String, Object> result = new java.util.LinkedHashMap<>(target);
+        for (Map.Entry<String, Object> entry : source.entrySet()) {
+            Object existing = result.get(entry.getKey());
+            Object incoming = entry.getValue();
+            if (existing instanceof Map && incoming instanceof Map) {
+                result.put(entry.getKey(), deepExtend((Map<String, Object>) existing, (Map<String, Object>) incoming));
+            } else {
+                result.put(entry.getKey(), incoming);
+            }
+        }
+        return result;
     }
 
     private static void setProperty(BaseExchange instance, String key, String value)
@@ -191,58 +236,114 @@ public class Main {
         }
     }
 
+    // every exchange method has one typed signature: resolve it by name, omitted trailing args padded
     public static Object callDynamic(Object instance, String methodName, Object... args) {
-        Class<?> clazz = instance.getClass();
-
         try {
-            Class<?>[] paramTypes = Arrays.stream(args)
-                                        .map(a -> a == null ? null : a.getClass())
-                                        .toArray(Class<?>[]::new);
-
-            try {
-                Method m = clazz.getMethod(methodName, paramTypes);
-                return m.invoke(instance, args);
-            } catch (NoSuchMethodException ignore) {
-                // Try matching a varargs method
-            }
-
-            // Try varargs method: (Object, Object[])
-            for (Method m : clazz.getMethods()) {
-                if (!m.getName().equals(methodName)) continue;
-
-                if (m.isVarArgs()) {
-                    Class<?>[] types = m.getParameterTypes();
-
-                    int fixedCount = types.length - 1;
-
-                    if (args.length < fixedCount) continue;
-
-                    Object[] invokeArgs = new Object[types.length];
-
-                    for (int i = 0; i < fixedCount; i++) {
-                        invokeArgs[i] = args[i];
-                    }
-
-                    // Build the varargs array
-                    Class<?> varType = types[fixedCount].getComponentType();
-                    int varCount = args.length - fixedCount;
-
-                    Object varArray = Array.newInstance(varType, varCount);
-                    for (int i = 0; i < varCount; i++) {
-                        Array.set(varArray, i, args[fixedCount + i]);
-                    }
-
-                    invokeArgs[fixedCount] = varArray;
-
-                    return m.invoke(instance, invokeArgs);
-                }
-            }
-
-            throw new NoSuchMethodException("Method " + methodName + " not found");
-
+            return callDynamically(instance, methodName, args);
         } catch (Exception e) {
             throw new RuntimeException("Error calling method: " + methodName, e);
         }
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object callDynamically(Object obj, String name, Object[] args) {
+        if (args == null) args = new Object[]{};
+        Method m = findMethod(obj.getClass(), name, args.length);
+        try {
+            m.setAccessible(true);
+            Object[] invokeArgs = m.isVarArgs() ? adaptForVarArgs(m, args) : padArgs(m, args);
+            coerceArgs(m, invokeArgs);
+            return m.invoke(obj, invokeArgs);
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static Object[] padArgs(Method m, Object[] args) {
+        int n = m.getParameterCount();
+        if (args.length == n) return args;
+        Object[] out = Arrays.copyOf(args, n);
+        Class<?>[] ptypes = m.getParameterTypes();
+        for (int i = args.length; i < n; i++) {
+            if (ptypes[i] == Map.class) out[i] = new java.util.HashMap<String, Object>();
+        }
+        return out;
+    }
+
+    private static void coerceArgs(Method m, Object[] args) {
+        Class<?>[] ptypes = m.getParameterTypes();
+        int count = Math.min(args.length, ptypes.length);
+        for (int i = 0; i < count; i++) {
+            if (args[i] == null) continue;
+            Class<?> expected = ptypes[i];
+            if (expected == Object.class || expected == Object[].class) continue;
+            if (expected.isInstance(args[i])) continue;
+            if (args[i] instanceof Number n) {
+                if (expected == Long.class || expected == long.class) args[i] = n.longValue();
+                else if (expected == Double.class || expected == double.class) args[i] = n.doubleValue();
+                else if (expected == Integer.class || expected == int.class) args[i] = n.intValue();
+                else if (expected == Float.class || expected == float.class) args[i] = n.floatValue();
+            } else if (args[i] instanceof String s && (expected == Long.class || expected == Double.class)) {
+                try {
+                    if (expected == Long.class) args[i] = Long.parseLong(s);
+                    else args[i] = Double.parseDouble(s);
+                } catch (NumberFormatException ignored) {}
+            }
+            if (expected == String.class && !(args[i] instanceof String)) {
+                args[i] = args[i] == null ? null : String.valueOf(args[i]);
+            } else if (expected == java.util.List.class && args[i] instanceof Object[] arr) {
+                args[i] = new ArrayList<>(Arrays.asList(arr));
+            }
+        }
+    }
+
+    private static Object[] adaptForVarArgs(Method m, Object[] args) {
+        if (!m.isVarArgs()) return args;
+        Class<?>[] ptypes = m.getParameterTypes();
+        int fixedCount = ptypes.length - 1;
+        Class<?> componentType = ptypes[ptypes.length - 1].getComponentType();
+        Object[] invokeArgs = new Object[ptypes.length];
+        for (int i = 0; i < fixedCount; i++) {
+            invokeArgs[i] = (i < args.length) ? args[i] : null;
+        }
+        if (args.length == ptypes.length && args[fixedCount] != null && args[fixedCount].getClass().isArray()) {
+            invokeArgs[fixedCount] = args[fixedCount];
+            return invokeArgs;
+        }
+        int varCount = Math.max(0, args.length - fixedCount);
+        Object varArray = Array.newInstance(componentType, varCount);
+        for (int j = 0; j < varCount; j++) {
+            Array.set(varArray, j, args[fixedCount + j]);
+        }
+        invokeArgs[fixedCount] = varArray;
+        return invokeArgs;
+    }
+
+    private static Method findMethod(Class<?> cls, String name, int argCount) {
+        Method best = null;
+        for (Class<?> cur = cls; cur != null && best == null; cur = cur.getSuperclass()) {
+            for (Method m : cur.getDeclaredMethods()) {
+                if (!m.getName().equals(name) || m.isBridge() || m.isSynthetic()) continue;
+                int n = m.getParameterCount();
+                boolean fits = m.isVarArgs() ? argCount >= n - 1 : n >= argCount;
+                if (!fits) continue;
+                if (best == null || n < best.getParameterCount() || (n == best.getParameterCount() && isLooser(m, best))) {
+                    best = m;
+                }
+            }
+        }
+        if (best != null) return best;
+        for (Method m : cls.getMethods()) {
+            if (m.getName().equals(name) && (m.isVarArgs() || m.getParameterCount() >= argCount)) return m;
+        }
+        throw new RuntimeException("Method not found: " + name + " with " + argCount + " args on " + cls.getName());
+    }
+
+    private static boolean isLooser(Method a, Method b) {
+        int objectsA = 0, objectsB = 0;
+        for (Class<?> t : a.getParameterTypes()) if (t == Object.class) objectsA++;
+        for (Class<?> t : b.getParameterTypes()) if (t == Object.class) objectsB++;
+        return objectsA > objectsB;
     }
 
 
@@ -315,7 +416,7 @@ public class Main {
             if (Main.verbose) {
                 instance.verbose = true;
             }
-            instance.loadMarkets().get();
+            instance.loadMarkets(false, new java.util.HashMap<String, Object>()).get();
 
             while (true) {
                 var f = callDynamic(instance, methodName, params);

@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.coincheck import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Ticker, Trade, TradingFees, Transaction
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Ticker, Trade, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -16,7 +16,7 @@ from ccxt.base.decimal_to_precision import TICK_SIZE
 
 class coincheck(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coincheck, self).describe(), {
             'id': 'coincheck',
             'name': 'Coincheck',
@@ -267,17 +267,18 @@ class coincheck(Exchange, ImplicitAPI):
             },
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {'info': response}
         codes = list(self.currencies.keys())
         for i in range(0, len(codes)):
             code = codes[i]
             currency = self.currency(code)
             currencyId = currency['id']
-            if currencyId in response:
+            free = self.safe_string(response, currencyId)
+            if free is not None:
                 account = self.account()
                 reserved = currencyId + '_reserved'
-                account['free'] = self.safe_string(response, currencyId)
+                account['free'] = free
                 account['used'] = self.safe_string(response, reserved)
                 result[code] = account
         return self.safe_balance(result)
@@ -312,7 +313,7 @@ class coincheck(Exchange, ImplicitAPI):
         status = 'ok'
         updated = None
         for i in range(0, len(exchangeStatuses)):
-            exchangeStatus = exchangeStatuses[i]
+            exchangeStatus = self.safe_dict(exchangeStatuses, i)
             rawStatus = self.safe_string(exchangeStatus, 'status')
             if updated is None:
                 updated = self.safe_timestamp(exchangeStatus, 'timestamp')
@@ -387,7 +388,6 @@ class coincheck(Exchange, ImplicitAPI):
         amount = self.safe_string(order, 'pending_amount')
         remaining = self.safe_string(order, 'pending_amount')
         price = self.safe_string(order, 'rate')
-        status = None
         marketId = self.safe_string(order, 'pair')
         symbol = self.safe_symbol(marketId, market, '_')
         return self.safe_order({
@@ -403,7 +403,7 @@ class coincheck(Exchange, ImplicitAPI):
             'type': None,
             'timeInForce': None,
             'postOnly': None,
-            'status': status,
+            'status': None,
             'symbol': symbol,
             'price': price,
             'triggerPrice': None,
@@ -539,20 +539,21 @@ class coincheck(Exchange, ImplicitAPI):
         id = self.safe_string(trade, 'id')
         priceString = self.safe_string(trade, 'rate')
         marketId = self.safe_string(trade, 'pair')
-        market = self.safe_market(marketId, market, '_')
-        baseId = market['baseId']
-        quoteId = market['quoteId']
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '_')
+        baseId = self.safe_string(marketResolved, 'baseId')
+        quoteId = self.safe_string(marketResolved, 'quoteId')
+        symbol = self.safe_string(marketResolved, 'symbol')
         takerOrMaker = None
         amountString = None
         costString = None
         side = None
         fee = None
         orderId = None
-        if 'liquidity' in trade:
-            if self.safe_string(trade, 'liquidity') == 'T':
+        liquidity = self.safe_string(trade, 'liquidity')
+        if liquidity is not None:
+            if liquidity == 'T':
                 takerOrMaker = 'taker'
-            elif self.safe_string(trade, 'liquidity') == 'M':
+            elif liquidity == 'M':
                 takerOrMaker = 'maker'
             funds = self.safe_dict(trade, 'funds', {})
             amountString = self.safe_string(funds, baseId)
@@ -580,7 +581,7 @@ class coincheck(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -736,7 +737,6 @@ class coincheck(Exchange, ImplicitAPI):
                 request['amount'] = amount
             else:
                 cost = self.safe_number(params, 'cost')
-                params = self.omit(params, 'cost')
                 if cost is not None:
                     raise ArgumentsRequired(self.id + ' createOrder() : you should use "cost" parameter instead of "amount" argument to create market buy orders')
                 request['market_buy_amount'] = cost
@@ -744,7 +744,7 @@ class coincheck(Exchange, ImplicitAPI):
             request['order_type'] = side
             request['rate'] = price
             request['amount'] = amount
-        response = self.privatePostExchangeOrders(self.extend(request, params))
+        response = self.privatePostExchangeOrders(self.extend(request, self.omit(params, 'cost')))
         id = self.safe_string(response, 'id')
         return self.safe_order({
             'id': id,
@@ -867,7 +867,7 @@ class coincheck(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_transactions(data, currency, since, limit, {'type': 'withdrawal'})
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             # withdrawals
             'pending': 'pending',
@@ -945,36 +945,45 @@ class coincheck(Exchange, ImplicitAPI):
             'fee': fee,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.urls['api']['rest'] + '/' + self.implode_params(path, params)
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        bodySigned = None
+        headersSigned = None
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        if api == 'public':
-            if len(query) > 0:
+        hasQuery = len(query) > 0
+        if apiName == 'public':
+            if hasQuery:
                 url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
             nonce = str(self.nonce())
             queryString = ''
             if method == 'GET':
-                if len(query) > 0:
+                if hasQuery:
                     url += '?' + self.urlencode(self.keysort(query))
             else:
-                if len(query) > 0:
-                    body = self.urlencode(self.keysort(query))
-                    queryString = body
+                if hasQuery:
+                    queryString = self.urlencode(self.keysort(query))
+                    bodySigned = queryString
             auth = nonce + url + queryString
-            headers = {
+            headersSigned = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'ACCESS-KEY': self.apiKey,
                 'ACCESS-NONCE': nonce,
                 'ACCESS-SIGNATURE': self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256),
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        headersResolved = headersSigned
+        bodyResolved = bodySigned
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -982,10 +991,10 @@ class coincheck(Exchange, ImplicitAPI):
         #     {"success":false,"error":"invalid authentication"}
         #
         success = self.safe_bool(response, 'success', True)
-        if success is not True:
+        if not success:
             error = self.safe_string(response, 'error')
             feedback = self.id + ' ' + self.json(response)
             self.throw_exactly_matched_exception(self.exceptions['exact'], error, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
-            raise ExchangeError(self.id + ' ' + self.json(response))
+            raise ExchangeError(feedback)
         return None

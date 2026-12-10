@@ -21,7 +21,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class htx extends \ccxt\async\htx {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -145,12 +145,12 @@ class htx extends \ccxt\async\htx {
         ));
     }
 
-    public function request_id() {
+    public function request_id(): int {
         $this->lock_id();
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         $this->unlock_id();
-        return (string) $requestId;
+        return $requestId;
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -172,15 +172,16 @@ class htx extends \ccxt\async\htx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol');
         $options = $this->safe_dict($this->options, 'watchTicker', array());
         $topic = $this->safe_string($options, 'name', 'market.{marketId}.detail');
         if ($topic === 'market.{marketId}.ticker' && $market['type'] !== 'spot') {
-            throw new BadRequest($this->id . ' watchTicker() with name $market->{marketId}.ticker is only allowed for spot markets, use $market->{marketId}.detail instead');
+            throw new BadRequest($this->id . ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead');
         }
         $messageHash = $this->implode_params($topic, array( 'marketId' => $market['id'] ));
-        $url = $this->get_url_by_market_type($market['type'], $market['linear']);
-        return Async\await($this->subscribe_public($url, $symbol, $messageHash, null, $params));
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
+        return Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -206,7 +207,7 @@ class htx extends \ccxt\async\htx {
         $options = $this->safe_dict($this->options, 'watchTicker', array());
         $channel = $this->safe_string($options, 'name', 'market.{marketId}.detail');
         if ($channel === 'market.{marketId}.ticker' && $market['type'] !== 'spot') {
-            throw new BadRequest($this->id . ' watchTicker() with name $market->{marketId}.ticker is only allowed for spot markets, use $market->{marketId}.detail instead');
+            throw new BadRequest($this->id . ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead');
         }
         $subMessageHash = $this->implode_params($channel, array( 'marketId' => $market['id'] ));
         return Async\await($this->unsubscribe_public($market, $subMessageHash, $topic, $params));
@@ -257,7 +258,7 @@ class htx extends \ccxt\async\htx {
         $timestamp = $this->safe_integer($message, 'ts');
         $ticker['timestamp'] = $timestamp;
         $ticker['datetime'] = $this->iso8601($timestamp);
-        $symbol = $ticker['symbol'];
+        $symbol = $this->safe_string($ticker, 'symbol');
         if ($symbol !== null) {
             $this->tickers[$symbol] = $ticker;
         }
@@ -287,14 +288,17 @@ class htx extends \ccxt\async\htx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $messageHash = 'market.' . $market['id'] . '.trade.detail';
-        $url = $this->get_url_by_market_type($market['type'], $market['linear']);
-        $trades = Async\await($this->subscribe_public($url, $symbol, $messageHash, null, $params));
+        $symbolValue = $this->safe_string($market, 'symbol');
+        $marketId = $this->safe_string($market, 'id', '');
+        $messageHash = 'market.' . $marketId . '.trade.detail';
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
+        $trades = Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
-        return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
@@ -354,7 +358,7 @@ class htx extends \ccxt\async\htx {
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $tradesCache = $this->safe_value($this->trades, $symbol);
         if ($tradesCache === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -362,7 +366,7 @@ class htx extends \ccxt\async\htx {
             $this->trades[$symbol] = $tradesCache;
         }
         for ($i = 0; $i < count($data); $i++) {
-            $trade = $this->parse_trade($data[$i], $market);
+            $trade = $this->parse_trade($this->safe_dict($data, $i, array()), $market);
             $tradesCache->append($trade);
         }
         $client->resolve($tradesCache, $ch);
@@ -392,15 +396,18 @@ class htx extends \ccxt\async\htx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol');
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $messageHash = 'market.' . $market['id'] . '.kline.' . $interval;
-        $url = $this->get_url_by_market_type($market['type'], $market['linear']);
-        $ohlcv = Async\await($this->subscribe_public($url, $symbol, $messageHash, null, $params));
+        $marketId = $this->safe_string($market, 'id', '');
+        $messageHash = 'market.' . $marketId . '.kline.' . $interval;
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket);
+        $ohlcv = Async\await($this->subscribe_public($url, $symbolValue, $messageHash, null, $params));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $ohlcv->getLimit($symbol, $limit);
+            $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
         }
-        return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
@@ -426,7 +433,8 @@ class htx extends \ccxt\async\htx {
         }
         $market = $this->market($symbol);
         $interval = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        $subMessageHash = 'market.' . $market['id'] . '.kline.' . $interval;
+        $marketId = $this->safe_string($market, 'id', '');
+        $subMessageHash = 'market.' . $marketId . '.kline.' . $interval;
         $topic = 'ohlcv';
         $params['symbolsAndTimeframes'] = array( array( $market['symbol'], $timeframe ) );
         return Async\await($this->unsubscribe_public($market, $subMessageHash, $topic, $params));
@@ -456,11 +464,11 @@ class htx extends \ccxt\async\htx {
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $interval = $this->safe_string($parts, 3);
         $timeframe = $this->find_timeframe($interval);
         $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $stored = $this->safe_value($this->safe_value($this->ohlcvs, $symbol), $timeframe);
+        $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
         if ($stored === null) {
             $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
             $stored = new ArrayCacheByTimestamp($limit);
@@ -468,7 +476,7 @@ class htx extends \ccxt\async\htx {
                 $this->ohlcvs[$symbol][$timeframe] = $stored;
             }
         }
-        $tick = $this->safe_value($message, 'tick');
+        $tick = $this->safe_dict($message, 'tick');
         $parsed = $this->parse_ohlcv($tick, $market);
         $stored->append($parsed);
         $client->resolve($stored, $ch);
@@ -495,33 +503,39 @@ class htx extends \ccxt\async\htx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol');
         $allowedLimits = array( 5, 20, 150, 400 );
         // 2) 5-level/20-level incremental MBP is a tick by tick feed,
         // which means whenever there is an order book change at that level, it pushes an update;
         // 150-levels/400-level incremental MBP feed is based on the gap
         // between two snapshots at 100ms interval.
         $options = $this->safe_dict($this->options, 'watchOrderBook', array());
+        $limitValue = $limit;
         if ($limit === null) {
-            $limit = $this->safe_integer($options, 'depth', 150);
+            $limitValue = $this->safe_integer($options, 'depth', 150);
         }
-        if (!$this->in_array($limit, $allowedLimits)) {
-            throw new ExchangeError($this->id . ' watchOrderBook $market accepts limits of 5, 20, 150 or 400 only');
+        $limitResolved = $this->parse_to_int($limitValue);
+        if (!$this->in_array($limitResolved, $allowedLimits)) {
+            throw new ExchangeError($this->id . ' watchOrderBook market accepts limits of 5, 20, 150 or 400 only');
         }
-        $messageHash = null;
-        if ($market['spot'] === true) {
-            $messageHash = 'market.' . $market['id'] . '.mbp.' . $this->number_to_string($limit);
+        $messageHash = '';
+        $marketId = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'spot', false)) {
+            $messageHash = 'market.' . $marketId . '.mbp.' . (string) $limitResolved;
         } else {
-            $messageHash = 'market.' . $market['id'] . '.depth.size_' . $this->number_to_string($limit) . '.high_freq';
+            $messageHash = 'market.' . $marketId . '.depth.size_' . (string) $limitResolved . '.high_freq';
         }
-        $url = $this->get_url_by_market_type($market['type'], $market['linear'], false, true);
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, true);
         $method = array($this, 'handle_order_book_subscription');
-        if ($market['spot'] !== true) {
-            $params = $this->extend($params);
-            $params['data_type'] = 'incremental';
+        $paramsExtended = $params;
+        if (!$this->safe_bool($market, 'spot', false)) {
+            $paramsExtended = $this->extend($params, array( 'data_type' => 'incremental' ));
+        }
+        if (!$this->safe_bool($market, 'spot', false)) {
             $method = null;
         }
-        $orderbook = Async\await($this->subscribe_public($url, $symbol, $messageHash, $method, $params));
+        $orderbook = Async\await($this->subscribe_public($url, $symbolValue, $messageHash, $method, $paramsExtended));
         return $orderbook->limit();
     }
 
@@ -548,14 +562,15 @@ class htx extends \ccxt\async\htx {
         $market = $this->market($symbol);
         $topic = 'orderbook';
         $options = $this->safe_dict($this->options, 'watchOrderBook', array());
-        $depth = $this->safe_integer($options, 'depth', 150);
-        $subMessageHash = null;
-        if ($market['spot'] === true) {
-            $subMessageHash = 'market.' . $market['id'] . '.mbp.' . $this->number_to_string($depth);
+        $depth = $this->parse_to_int($this->safe_integer($options, 'depth', 150));
+        $marketId = $this->safe_string($market, 'id', '');
+        $subMessageHash = '';
+        if ($this->safe_bool($market, 'spot', false)) {
+            $subMessageHash = 'market.' . $marketId . '.mbp.' . (string) $depth;
         } else {
-            $subMessageHash = 'market.' . $market['id'] . '.depth.size_' . $this->number_to_string($depth) . '.high_freq';
+            $subMessageHash = 'market.' . $marketId . '.depth.size_' . (string) $depth . '.high_freq';
         }
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             $params['data_type'] = 'incremental';
         }
         return Async\await($this->unsubscribe_public($market, $subMessageHash, $topic, $params));
@@ -596,7 +611,7 @@ class htx extends \ccxt\async\htx {
             $messages = $orderbook->cache;
             $firstMessage = $this->safe_dict($messages, 0, array());
             $snapshot = $this->parse_order_book($data, $symbol);
-            $tick = $this->safe_dict($firstMessage, 'tick');
+            $tick = $this->safe_dict($firstMessage, 'tick', array());
             $sequence = $this->safe_integer($tick, 'prevSeqNum');
             $nonce = $this->safe_integer($data, 'seqNum');
             if ($nonce === null) {
@@ -604,35 +619,38 @@ class htx extends \ccxt\async\htx {
             }
             $snapshot['nonce'] = $nonce;
             $snapshotTimestamp = $this->safe_integer($message, 'ts');
-            $subscription['lastTimestamp'] = $snapshotTimestamp;
+            if ($snapshotTimestamp !== null) {
+                $subscription['lastTimestamp'] = $snapshotTimestamp;
+            }
             $snapshotLimit = $this->safe_integer($subscription, 'limit');
             $snapshotOrderBook = $this->order_book($snapshot, $snapshotLimit);
             $client->resolve($snapshotOrderBook, $id);
             if (($sequence === null) || ($nonce < $sequence)) {
-                $maxAttempts = $this->handle_option('watchOrderBook', 'maxRetries', 3);
+                $maxAttempts = $this->parse_to_int($this->handle_option('watchOrderBook', 'maxRetries', 3));
                 $numAttempts = $this->safe_integer($subscription, 'numAttempts', 0);
                 // retry to synchronize if we have not reached maxAttempts yet
                 if ($numAttempts < $maxAttempts) {
                     // safety guard
                     if (is_array($client->subscriptions) && array_key_exists($messageHash ?? '', $client->subscriptions)) {
-                        $numAttempts = $this->sum($numAttempts, 1);
+                        $nextAttempts = $this->sum($numAttempts, 1);
                         $delayTime = 1000;
                         if (($lastTimestamp !== null) && ($snapshotTimestamp !== null)) {
                             $delayTime = $this->sum(1000, $lastTimestamp - $snapshotTimestamp);
                         }
-                        $subscription['numAttempts'] = $numAttempts;
+                        $subscription['numAttempts'] = $nextAttempts;
                         $client->subscriptions[$messageHash] = $subscription;
                         $this->delay($delayTime, array($this, 'watch_order_book_snapshot'), $client, $message, $subscription);
                     }
                 } else {
                     // throw upon failing to synchronize in maxAttempts
-                    throw new InvalidNonce($this->id . ' failed to synchronize WebSocket feed with the $snapshot for $symbol ' . $symbol . ' in ' . (string) $maxAttempts . ' attempts');
+                    throw new InvalidNonce($this->id . ' failed to synchronize WebSocket feed with the snapshot for symbol ' . $this->safe_string($subscription, 'symbol', '') . ' in ' . (string) $maxAttempts . ' attempts');
                 }
             } else {
                 $orderbook->reset($snapshot);
                 // unroll the accumulated deltas
                 for ($i = 0; $i < count($messages); $i++) {
-                    $this->handle_order_book_message($client, $messages[$i]);
+                    $messageItem = $this->safe_dict($messages, $i, array());
+                    $this->handle_order_book_message($client, $messageItem);
                 }
                 $orderbook->cache = array();
                 if ($symbol !== null) {
@@ -660,19 +678,20 @@ class htx extends \ccxt\async\htx {
         $symbol = $this->safe_string($subscription, 'symbol');
         $limit = $this->safe_integer($subscription, 'limit');
         $timestamp = $this->safe_integer($message, 'ts');
-        $params = $this->safe_value($subscription, 'params');
+        $params = $this->safe_dict($subscription, 'params');
         $attempts = $this->safe_integer($subscription, 'numAttempts', 0);
         $market = $this->market($symbol);
-        $url = $this->get_url_by_market_type($market['type'], $market['linear'], false, true);
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, true);
         $requestId = $this->request_id();
         $request = array(
             'req' => $messageHash,
-            'id' => $requestId,
+            'id' => (string) $requestId,
         );
         // this is a temporary subscription by a specific requestId
         // it has a very short lifetime until the snapshot is received over ws
         $snapshotSubscription = array(
-            'id' => $requestId,
+            'id' => (string) $requestId,
             'messageHash' => $messageHash,
             'symbol' => $symbol,
             'limit' => $limit,
@@ -682,7 +701,7 @@ class htx extends \ccxt\async\htx {
             'method' => array($this, 'handle_order_book_snapshot'),
         );
         try {
-            $orderbook = Async\await($this->watch($url, $requestId, $request, $requestId, $snapshotSubscription));
+            $orderbook = Async\await($this->watch($url, (string) $requestId, $request, (string) $requestId, $snapshotSubscription));
             return $orderbook->limit();
         } catch (Exception $e) {
             if ($messageHash !== null) {
@@ -699,7 +718,7 @@ class htx extends \ccxt\async\htx {
         $bookside->store($price, $amount);
     }
 
-    public function handle_deltas(mixed $bookside, mixed $deltas) {
+    public function handle_deltas(mixed $bookside, array $deltas) {
         for ($i = 0; $i < count($deltas); $i++) {
             $this->handle_delta($bookside, $deltas[$i]);
         }
@@ -772,14 +791,13 @@ class htx extends \ccxt\async\htx {
         //         "ts":1645023376098
         //     }
         //
-        $ch = $this->safe_value($message, 'ch');
+        $ch = $this->safe_string($message, 'ch', '');
         $parts = explode('.', $ch);
         $marketId = $this->safe_string($parts, 1);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $orderbook = $this->orderbooks[$symbol];
         $tick = $this->safe_dict($message, 'tick', array());
-        $seqNum = $this->safe_integer($tick, 'seqNum');
         $prevSeqNum = $this->safe_integer($tick, 'prevSeqNum');
         $event = $this->safe_string($tick, 'event');
         $version = $this->safe_integer($tick, 'version');
@@ -789,20 +807,26 @@ class htx extends \ccxt\async\htx {
             $orderbook->reset($snapshot);
             $orderbook['nonce'] = $version;
         }
-        if (($prevSeqNum !== null) && $prevSeqNum > $this->safe_integer($orderbook, 'nonce', 0)) {
+        $orderbookNonce = $this->safe_integer($orderbook, 'nonce', 0);
+        if (($prevSeqNum !== null) && $prevSeqNum > $orderbookNonce) {
             $checksum = $this->handle_option('watchOrderBook', 'checksum', true);
             if ($checksum === true) {
                 throw new ChecksumError($this->id . ' ' . $this->orderbook_checksum_message($symbol));
             }
         }
-        $spotConditon = ($market['spot'] === true) && ($prevSeqNum === $orderbook['nonce']);
-        $nonSpotCondition = ($market['contract'] === true) && ($version !== null) && ($version - 1 === $orderbook['nonce']);
-        if (($spotConditon === true) || ($nonSpotCondition === true)) {
+        $currentNonce = $this->safe_integer($orderbook, 'nonce');
+        $spotConditon = ($market['spot'] === true) && ($prevSeqNum === $currentNonce);
+        $nonSpotCondition = ($market['contract'] === true) && ($version !== null) && ($version - 1 === $currentNonce);
+        if (($spotConditon) || ($nonSpotCondition)) {
             $asks = $this->safe_list($tick, 'asks', array());
             $bids = $this->safe_list($tick, 'bids', array());
             $this->handle_deltas($orderbook['asks'], $asks);
             $this->handle_deltas($orderbook['bids'], $bids);
-            $orderbook['nonce'] = ($spotConditon === true) ? $seqNum : $version;
+            $nonceKey = 'version';
+            if ($spotConditon) {
+                $nonceKey = 'seqNum';
+            }
+            $orderbook['nonce'] = $this->safe_integer($tick, $nonceKey);
             $orderbook['timestamp'] = $timestamp;
             $orderbook['datetime'] = $this->iso8601($timestamp);
         }
@@ -874,7 +898,7 @@ class htx extends \ccxt\async\htx {
             $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
         }
         $orderbook = $this->orderbooks[$symbol];
-        if (($event === null) && ($orderbook['nonce'] === null)) {
+        if (($event === null) && ($this->safe_integer($orderbook, 'nonce') === null)) {
             $orderbook->cache[] = $message;
         } else {
             $this->handle_order_book_message($client, $message);
@@ -887,9 +911,14 @@ class htx extends \ccxt\async\htx {
         $market = $this->market($symbol);
         $limit = $this->safe_integer($subscription, 'limit');
         if ($symbol !== null) {
-            $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+            if (!(is_array($this->orderbooks) && array_key_exists($symbol ?? '', $this->orderbooks))) {
+                $this->orderbooks[$symbol] = $this->order_book(array(), $limit);
+            }
+            $orderbook = $this->orderbooks[$symbol];
+            $orderbook['nonce'] = null;
+            $orderbook->cache = array();
         }
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $this->spawn(array($this, 'watch_order_book_snapshot'), $client, $message, $subscription);
         }
     }
@@ -915,102 +944,107 @@ class htx extends \ccxt\async\htx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $type = null;
-        $marketId = '*'; // wildcard
+        $type = $this->safe_string($params, 'type', $this->safe_string($this->options, 'defaultType', 'spot'));
         $market = null;
         $messageHash = null;
         $channel = null;
-        $trades = null;
-        $subType = null;
+        $subType = $this->safe_string($params, 'subType', $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear'));
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $type = $market['type'];
-            $subType = ($market['linear'] === true) ? 'linear' : 'inverse';
-            $marketId = $market['lowercaseId'];
-        } else {
-            $type = $this->safe_string($this->options, 'defaultType', 'spot');
-            $type = $this->safe_string($params, 'type', $type);
-            $subType = $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear');
-            $subType = $this->safe_string($params, 'subType', $subType);
-            $params = $this->omit($params, array( 'type', 'subType' ));
+            $type = $this->safe_string($market, 'type');
+            if ($this->safe_bool($market, 'linear', false)) {
+                $subType = 'linear';
+            } else {
+                $subType = 'inverse';
+            }
         }
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $paramsRequest = ($symbol !== null) ? $params : $this->omit($params, array( 'type', 'subType' ));
         $linear = ($subType === 'linear');
         $swap = ($type === 'swap');
         $future = ($type === 'future');
         $isV5Linear = ($linear && ($swap || $future));
         if ($type === 'spot') {
-            $mode = null;
-            if ($mode === null) {
-                $mode = $this->safe_string_2($this->options, 'watchMyTrades', 'mode', '0');
-                $mode = $this->safe_string($params, 'mode', $mode);
-                $params = $this->omit($params, 'mode');
-            }
-            $messageHash = 'trade.clearing' . '#' . $marketId . '#' . $mode;
+            $mode = $this->safe_string_2($this->options, 'watchMyTrades', 'mode', '0');
+            $mode = $this->safe_string($paramsRequest, 'mode', $mode);
+            $paramsRequest = $this->omit($paramsRequest, 'mode');
+            $messageHash = 'trade.clearing' . '#' . $this->safe_string($market, 'lowercaseId', '*') . '#' . $mode;
             $channel = $messageHash;
         } elseif ($isV5Linear) {
-            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('trade', $market, $params);
+            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('trade', $market, $paramsRequest);
             $channel = $this->safe_string($channelAndMessageHashAndParams, 0);
             $messageHash = $this->safe_string($channelAndMessageHashAndParams, 1);
-            $params = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
+            $paramsRequest = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
         } else {
-            $channelAndMessageHash = $this->get_order_channel_and_message_hash($type, $subType, $market, $params);
+            $channelAndMessageHash = $this->get_order_channel_and_message_hash($type, $subType, $market, $paramsRequest);
             $channel = $this->safe_string($channelAndMessageHash, 0);
             $orderMessageHash = $this->safe_string($channelAndMessageHash, 1);
             // we will take advantage of the order messageHash because already handles stuff
             // like symbol/margin/subtype/type variations
-            $messageHash = $orderMessageHash . ':' . 'trade';
+            if ($orderMessageHash !== null) {
+                $messageHash = $orderMessageHash . ':' . 'trade';
+            }
         }
         $subscriptionParams = array(
             'isV5' => $isV5Linear,
         );
-        $trades = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $params, $subscriptionParams));
+        $trades = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $paramsRequest, $subscriptionParams));
         if ($trades === null) {
-            throw new ArgumentsRequired($this->id . ' watchMyTrades() $trades is required');
+            throw new ArgumentsRequired($this->id . ' watchMyTrades() trades is required');
         }
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function get_order_channel_and_message_hash(?string $type, ?string $subType, ?array $market = null, $params = array()): array {
-        $messageHash = null;
-        $channel = null;
-        $orderType = $this->safe_string($this->options, 'orderType', 'orders'); // orders or matchOrders
-        $orderType = $this->safe_string($params, 'orderType', $orderType);
-        $params = $this->omit($params, 'orderType');
+        $defaultOrderType = $this->safe_string($this->options, 'orderType', 'orders'); // orders or matchOrders
+        $orderType = $this->safe_string($params, 'orderType', $defaultOrderType);
+        $paramsOmitted = $this->omit($params, 'orderType');
         $marketCode = null;
-        if (($market !== null) && ($market['lowercaseId'] !== null)) {
-            $marketCode = strtolower($market['lowercaseId']);
+        if ($market !== null) {
+            $marketCode = $this->safe_string_lower($market, 'lowercaseId');
         }
-        $baseId = ($market !== null) ? $market['baseId'] : null;
+        $baseId = null;
+        if ($market !== null) {
+            $baseId = $this->safe_string($market, 'baseId');
+        }
         $prefix = $orderType;
         $messageHash = $prefix;
+        $channel = $prefix . '.' . '*';
         if ($subType === 'linear') {
             // USDT Margined Contracts Example: LTC/USDT:USDT
-            $marginMode = $this->safe_string($params, 'margin', 'cross');
-            $marginPrefix = ($marginMode === 'cross') ? $prefix . '_cross' : $prefix;
+            $marginMode = $this->safe_string($paramsOmitted, 'margin', 'cross');
+            $marginPrefix = $prefix;
+            if ($marginMode === 'cross') {
+                $marginPrefix = $prefix . '_cross';
+            }
             $messageHash = $marginPrefix;
             if ($marketCode !== null) {
-                $messageHash .= '.' . $marketCode;
-                $channel = $messageHash;
+                $marketTopic = $marginPrefix . '.' . $marketCode;
+                $messageHash = $marketTopic;
+                $channel = $marketTopic;
             } else {
                 $channel = $marginPrefix . '.' . '*';
             }
         } elseif ($type === 'future') {
             // inverse futures Example: BCH/USD:BCH-220408
             if ($baseId !== null) {
-                $channel = $prefix . '.' . strtolower($baseId);
-                $messageHash = $channel;
+                $lowerBaseId = strtolower($baseId);
+                $baseTopic = $prefix . '.' . $lowerBaseId;
+                $channel = $baseTopic;
+                $messageHash = $baseTopic;
             } else {
                 $channel = $prefix . '.' . '*';
             }
         } else {
             // inverse swaps: Example: BTC/USD:BTC
             if ($marketCode !== null) {
-                $channel = $prefix . '.' . $marketCode;
-                $messageHash = $channel;
+                $swapTopic = $prefix . '.' . $marketCode;
+                $channel = $swapTopic;
+                $messageHash = $swapTopic;
             } else {
                 $channel = $prefix . '.' . '*';
             }
@@ -1018,17 +1052,22 @@ class htx extends \ccxt\async\htx {
         return array( $channel, $messageHash );
     }
 
-    public function get_v5_linear_channel_and_message_hash(?string $topic, ?array $market = null, $params = array()) {
-        $contractCode = ($market !== null) ? $market['id'] : $this->safe_string($params, 'contract_code', '*');
+    public function get_v5_linear_channel_and_message_hash(?string $topic, ?array $market = null, $params = array()): array {
+        $contractCode = null;
+        if ($market !== null) {
+            $contractCode = $this->safe_string($market, 'id');
+        } else {
+            $contractCode = $this->safe_string($params, 'contract_code', '*');
+        }
         $channel = $topic;
         $messageHash = $topic;
         if (($contractCode !== null) && ($contractCode !== '*')) {
             $messageHash = $topic . '.' . strtolower($contractCode);
         }
-        $params = $this->omit($params, 'contract_code');
+        $paramsOmitted = $this->omit($params, 'contract_code');
         $requestParams = $this->extend(array(
             'contract_code' => $contractCode,
-        ), $params);
+        ), $paramsOmitted);
         return array( $channel, $messageHash, $requestParams );
     }
 
@@ -1052,23 +1091,20 @@ class htx extends \ccxt\async\htx {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $type = null;
-        $subType = null;
+        $type = $this->safe_string($params, 'type', $this->safe_string($this->options, 'defaultType', 'spot'));
+        $subType = $this->safe_string($params, 'subType', $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear'));
         $market = null;
-        $suffix = '*'; // wildcard
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $type = $market['type'];
-            $suffix = $market['lowercaseId'];
-            $subType = ($market['linear'] === true) ? 'linear' : 'inverse';
-        } else {
-            $type = $this->safe_string($this->options, 'defaultType', 'spot');
-            $type = $this->safe_string($params, 'type', $type);
-            $subType = $this->safe_string_2($this->options, 'subType', 'defaultSubType', 'linear');
-            $subType = $this->safe_string($params, 'subType', $subType);
-            $params = $this->omit($params, array( 'type', 'subType' ));
+            $type = $this->safe_string($market, 'type');
+            if ($this->safe_bool($market, 'linear', false)) {
+                $subType = 'linear';
+            } else {
+                $subType = 'inverse';
+            }
         }
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        $paramsRequest = ($symbol !== null) ? $params : $this->omit($params, array( 'type', 'subType' ));
         $linear = ($subType === 'linear');
         $swap = ($type === 'swap');
         $future = ($type === 'future');
@@ -1076,26 +1112,27 @@ class htx extends \ccxt\async\htx {
         $messageHash = null;
         $channel = null;
         if ($type === 'spot') {
-            $messageHash = 'orders' . '#' . $suffix;
+            $messageHash = 'orders' . '#' . $this->safe_string($market, 'lowercaseId', '*');
             $channel = $messageHash;
         } elseif ($isV5Linear) {
-            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('orders', $market, $params);
+            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('orders', $market, $paramsRequest);
             $channel = $this->safe_string($channelAndMessageHashAndParams, 0);
             $messageHash = $this->safe_string($channelAndMessageHashAndParams, 1);
-            $params = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
+            $paramsRequest = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
         } else {
-            $channelAndMessageHash = $this->get_order_channel_and_message_hash($type, $subType, $market, $params);
+            $channelAndMessageHash = $this->get_order_channel_and_message_hash($type, $subType, $market, $paramsRequest);
             $channel = $this->safe_string($channelAndMessageHash, 0);
             $messageHash = $this->safe_string($channelAndMessageHash, 1);
         }
         $subscriptionParams = array(
             'isV5' => $isV5Linear,
         );
-        $orders = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $params, $subscriptionParams));
+        $orders = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $paramsRequest, $subscriptionParams));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_since_limit($orders, $since, $limit, 'timestamp', true);
+        return $this->filter_by_since_limit($orders, $since, $limitResolved, 'timestamp', true);
     }
 
     public function handle_order(Client $client, array $message) {
@@ -1335,17 +1372,20 @@ class htx extends \ccxt\async\htx {
         $cachedOrders = $this->orders;
         $cachedOrders->append($parsedOrder);
         $client->resolve($this->orders, $messageHash);
-        if (($messageHash === 'orders') && ($marketId !== null)) {
-            $specificMessageHash = $messageHash . '.' . strtolower($marketId);
-            $client->resolve($this->orders, $specificMessageHash);
+        if (($messageHash !== null) && ($marketId !== null)) {
+            if ($messageHash === 'orders') {
+                $specificMessageHash = $messageHash . '.' . strtolower($marketId);
+                $client->resolve($this->orders, $specificMessageHash);
+            }
         }
         // when we make a global subscription (for contracts only) our message hash can't have a symbol/currency attached
         // so we're removing it here
         if ($messageHash === null) {
             return;
         }
-        $genericMessageHash = str_replace('.' . $market['lowercaseId'], '', $messageHash);
-        $lowerCaseBaseId = $this->safe_string_lower($market, 'baseId');
+        $lowercaseId = $this->safe_string_lower($market, 'lowercaseId', '');
+        $genericMessageHash = str_replace('.' . $lowercaseId, '', $messageHash);
+        $lowerCaseBaseId = $this->safe_string_lower($market, 'baseId', '');
         $genericMessageHash = str_replace('.' . $lowerCaseBaseId, '', $genericMessageHash);
         $client->resolve($this->orders, $genericMessageHash);
     }
@@ -1509,8 +1549,8 @@ class htx extends \ccxt\async\htx {
         $lastTradeTimestamp = $this->safe_integer_n($order, array( 'lastActTime', 'updated_time', 'ts' ));
         $created = $this->safe_integer_2($order, 'orderCreateTime', 'created_time');
         $marketId = $this->safe_string_2($order, 'contract_code', 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $this->safe_symbol($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_symbol($marketId, $marketResolved);
         $amount = $this->safe_string_2($order, 'orderSize', 'volume');
         $status = $this->parse_order_status($this->safe_string_n($order, array( 'orderStatus', 'state', 'status' )));
         $id = $this->safe_string_2($order, 'orderId', 'order_id');
@@ -1528,7 +1568,7 @@ class htx extends \ccxt\async\htx {
             );
         }
         $avgPrice = $this->safe_string($order, 'trade_avg_price');
-        $rawTrades = $this->safe_value($order, 'trade');
+        $rawTrades = $this->safe_list($order, 'trade');
         $typeSideParts = array();
         $type = null;
         if ($typeSide !== null) {
@@ -1573,7 +1613,7 @@ class htx extends \ccxt\async\htx {
             'triggerPrice' => null,
             'takeProfitPrice' => $this->safe_string_2($order, 'tp_trigger_price', 'tp_order_price'),
             'stopLossPrice' => $this->safe_string_2($order, 'sl_trigger_price', 'sl_order_price'),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_order_trade(array $trade, ?array $market = null): array {
@@ -1598,8 +1638,8 @@ class htx extends \ccxt\async\htx {
         //     }
         //
         $marketResolved = $this->safe_market(null, $market);
-        $market = $marketResolved;
-        $symbol = $marketResolved['symbol'];
+        $marketValue = $marketResolved;
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $tradeId = $this->safe_string($trade, 'tradeId');
         $price = $this->safe_string($trade, 'tradePrice');
         $amount = $this->safe_string($trade, 'tradeVolume');
@@ -1609,13 +1649,13 @@ class htx extends \ccxt\async\htx {
         $side = null;
         if ($type !== null) {
             $typeParts = explode('-', $type);
-            $side = $typeParts[0];
-            $type = $typeParts[1];
+            $side = $this->safe_string($typeParts, 0);
+            $type = $this->safe_string($typeParts, 1);
         }
         $aggressor = $this->safe_bool($trade, 'aggressor');
         $takerOrMaker = null;
         if ($aggressor !== null) {
-            $takerOrMaker = ($aggressor === true) ? 'taker' : 'maker';
+            $takerOrMaker = ($aggressor) ? 'taker' : 'maker';
         }
         return $this->safe_trade(array(
             'info' => $trade,
@@ -1631,7 +1671,7 @@ class htx extends \ccxt\async\htx {
             'amount' => $amount,
             'cost' => null,
             'fee' => null,
-        ), $market);
+        ), $marketValue);
     }
 
     public function watch_positions(?array $symbols = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1657,51 +1697,65 @@ class htx extends \ccxt\async\htx {
         }
         $market = null;
         $messageHash = '';
-        if ((!$this->is_empty($symbols)) && ($symbols !== null)) {
+        $hasMarket = (!$this->is_empty($symbols)) && ($symbols !== null);
+        if ($hasMarket) {
             $market = $this->get_market_from_symbols($symbols);
             $messageHash = '::' . implode(',', $symbols);
         }
-        $type = null;
-        $subType = null;
-        if ($market !== null) {
-            $type = $market['type'];
-            $subType = ($market['linear'] === true) ? 'linear' : 'inverse';
-        } else {
-            list($type, $params) = $this->handle_market_type_and_params('watchPositions', $market, $params);
-            if ($type === 'spot') {
-                $type = 'future';
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchPositions', $market, $params);
+        list($subTypeOption, $paramsSubType) = $this->handle_option_string_and_params($paramsMarketType, 'watchPositions', 'subType');
+        $type = $marketType;
+        $subType = $subTypeOption;
+        if ($hasMarket) {
+            $type = $this->safe_string($market, 'type');
+            if ($this->safe_bool($market, 'linear', false)) {
+                $subType = 'linear';
+            } else {
+                $subType = 'inverse';
             }
-            list($subType, $params) = $this->handle_option_and_params($params, 'watchPositions', 'subType', $subType);
+        } elseif ($type === 'spot') {
+            $type = 'future';
         }
-        $symbols = $this->market_symbols($symbols);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('watchPositions', $params, 'cross');
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $paramsPositions = $this->extend(array(), $params);
+        if (!$hasMarket) {
+            $paramsPositions = $paramsSubType;
+        }
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('watchPositions', $paramsPositions, 'cross');
+        $paramsRequest = $paramsMarginMode;
         $linear = ($subType === 'linear');
         $swap = ($type === 'swap');
         $future = ($type === 'future');
         $isV5Linear = ($linear && ($swap || $future));
-        $isLinear = ($subType === 'linear');
-        $url = $this->get_url_by_market_type($type, $isLinear, true, false, $isV5Linear);
         $messageHash = $marginMode . ':positions' . $messageHash;
-        $channel = ($marginMode === 'cross') ? 'positions_cross.*' : 'positions.*';
+        $channel = 'positions.*';
+        // one positions cache per margin mode: linear, inverse and futures symbols never collide
+        $cacheKey = 'isolated';
+        if ($marginMode === 'cross') {
+            $channel = 'positions_cross.*';
+            $cacheKey = 'cross';
+        }
         if ($isV5Linear) {
             $v5Market = null;
-            if (($symbols !== null) && (strlen($symbols) === 1)) {
-                $v5Market = $market;
+            if ($symbolsNormalized !== null) {
+                $symbolsNormalizedLength = count($symbolsNormalized);
+                if ($symbolsNormalizedLength === 1) {
+                    $v5Market = $market;
+                }
             }
-            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('positions', $v5Market, $params);
+            $channelAndMessageHashAndParams = $this->get_v5_linear_channel_and_message_hash('positions', $v5Market, $paramsRequest);
             $channel = $this->safe_string($channelAndMessageHashAndParams, 0);
-            $params = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
+            $paramsRequest = $this->safe_dict($channelAndMessageHashAndParams, 2, array());
         }
         $subscriptionParams = array(
             'isV5' => $isV5Linear,
             'margin' => $marginMode,
         );
-        $newPositions = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $params, $subscriptionParams));
+        $newPositions = Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $paramsRequest, $subscriptionParams));
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->safe_value($this->safe_value($this->positions, $url), $marginMode), $symbols, $since, $limit, false);
+        return $this->filter_by_symbols_since_limit($this->safe_value($this->positionsByType, $cacheKey), $symbolsNormalized, $since, $limit, false);
     }
 
     public function handle_positions(Client $client, array $message) {
@@ -1784,15 +1838,10 @@ class htx extends \ccxt\async\htx {
         //         ]
         //     }
         //
-        $url = $client->url;
         $topic = $this->safe_string($message, 'topic', '');
-        $defaultMarginMode = ($topic === 'positions_cross') ? 'cross' : 'isolated';
-        if ($this->positions === null) {
-            $this->positions = array();
-        }
-        $clientPositions = $this->safe_dict($this->positions, $url);
-        if ($clientPositions === null) {
-            $this->positions[$url] = array();
+        $defaultMarginMode = 'isolated';
+        if ($topic === 'positions_cross') {
+            $defaultMarginMode = 'cross';
         }
         $rawPositions = $this->safe_list($message, 'data', array());
         if ($this->is_empty($rawPositions)) {
@@ -1805,45 +1854,52 @@ class htx extends \ccxt\async\htx {
             }
             return;
         }
-        $newPositions = array();
-        $positionsByMarginMode = array();
+        $crossPositions = array();
+        $isolatedPositions = array();
         $timestamp = $this->safe_integer($message, 'ts');
         for ($i = 0; $i < count($rawPositions); $i++) {
-            $rawPosition = $rawPositions[$i];
-            $position = $this->parse_position($rawPosition);
+            $position = $this->parse_position($this->safe_dict($rawPositions, $i, array()));
             $position['timestamp'] = $timestamp;
             $position['datetime'] = $this->iso8601($timestamp);
             $marginMode = $this->safe_string_lower($position, 'marginMode', $defaultMarginMode);
             if (($marginMode !== 'cross') && ($marginMode !== 'isolated')) {
                 $marginMode = $defaultMarginMode;
             }
-            $cache = $this->safe_value($this->positions[$url], $marginMode);
+            $cache = $this->safe_value($this->positionsByType, $marginMode);
             if ($cache === null) {
                 $cache = new ArrayCacheBySymbolBySide();
-                $this->positions[$url][$marginMode] = $cache;
+                $this->positionsByType[$marginMode] = $cache;
             }
-            $newPositions[] = $position;
-            $positionsByMarginMode[$marginMode] = $this->safe_list($positionsByMarginMode, $marginMode, array());
-            $positionsByMarginMode[$marginMode][] = $position;
+            if ($marginMode === 'cross') {
+                $crossPositions[] = $position;
+            } else {
+                $isolatedPositions[] = $position;
+            }
             $cache->append($position);
         }
-        $marginModes = is_array($positionsByMarginMode) ? array_keys($positionsByMarginMode) : array();
-        for ($i = 0; $i < count($marginModes); $i++) {
-            $marginMode = $marginModes[$i];
-            $marginModePositions = $this->safe_list($positionsByMarginMode, $marginMode, array());
-            $messageHashes = $this->find_message_hashes($client, $marginMode . ':$positions::');
-            for ($j = 0; $j < count($messageHashes); $j++) {
-                $messageHash = $messageHashes[$j];
-                $parts = explode('::', $messageHash);
-                $symbolsString = $parts[1];
-                $symbols = explode(',', $symbolsString);
-                $positions = $this->filter_by_array($marginModePositions, 'symbol', $symbols, false);
-                if (!$this->is_empty($positions)) {
-                    $client->resolve($positions, $messageHash);
-                }
-            }
-            $client->resolve($marginModePositions, $marginMode . ':positions');
+        $crossLength = count($crossPositions);
+        if ($crossLength > 0) {
+            $this->resolve_positions_by_margin_mode($client, 'cross', $crossPositions);
         }
+        $isolatedLength = count($isolatedPositions);
+        if ($isolatedLength > 0) {
+            $this->resolve_positions_by_margin_mode($client, 'isolated', $isolatedPositions);
+        }
+    }
+
+    public function resolve_positions_by_margin_mode(Client $client, string $marginMode, array $marginModePositions): void {
+        $messageHashes = $this->find_message_hashes($client, $marginMode . ':positions::');
+        for ($j = 0; $j < count($messageHashes); $j++) {
+            $messageHash = $messageHashes[$j];
+            $parts = explode('::', $messageHash);
+            $symbolsString = $parts[1];
+            $symbols = explode(',', $symbolsString);
+            $positions = $this->filter_by_array($marginModePositions, 'symbol', $symbols, false);
+            if (!$this->is_empty($positions)) {
+                $client->resolve($positions, $messageHash);
+            }
+        }
+        $client->resolve($marginModePositions, $marginMode . ':positions');
     }
 
     public function watch_balance($params = array()): PromiseInterface {
@@ -1861,12 +1917,11 @@ class htx extends \ccxt\async\htx {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('watchBalance', null, $params);
-        $subType = null;
-        list($subType, $params) = $this->handle_sub_type_and_params('watchBalance', null, $params, 'linear');
-        $isUnifiedAccount = $this->safe_bool_2($params, 'isUnifiedAccount', 'unified', false);
-        $params = $this->omit($params, array( 'isUnifiedAccount', 'unified' ));
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchBalance', null, $paramsMarketType, 'linear');
+        $isUnifiedAccount = $this->safe_bool_2($paramsSubType, 'isUnifiedAccount', 'unified', false);
+        $paramsOmitted = $this->omit($paramsSubType, array( 'isUnifiedAccount', 'unified' ));
+        $paramsRequest = ($type !== 'spot') ? $this->omit($paramsOmitted, array( 'currency', 'symbol', 'margin' )) : $paramsOmitted;
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1879,37 +1934,43 @@ class htx extends \ccxt\async\htx {
         $isV5Linear = ($linear && ($swap || $future));
         if ($type === 'spot') {
             $mode = $this->safe_string_2($this->options, 'watchBalance', 'mode', '2');
-            $mode = $this->safe_string($params, 'mode', $mode);
+            $mode = $this->safe_string($paramsOmitted, 'mode', $mode);
             $messageHash = 'accounts.update' . '#' . $mode;
             $channel = $messageHash;
         } elseif ($isV5Linear) {
-            $marginMode = $this->safe_string($params, 'margin', 'cross');
-            $params = $this->omit($params, array( 'currency', 'symbol', 'margin' ));
+            $marginMode = $this->safe_string($paramsOmitted, 'margin', 'cross');
             $channel = 'account';
             $messageHash = 'account';
         } else {
-            $symbol = $this->safe_string($params, 'symbol');
-            $currency = $this->safe_string($params, 'currency');
-            $market = ($symbol !== null) ? $this->market($symbol) : null;
-            $currencyCode = ($currency !== null) ? $this->currency($currency) : null;
-            $marginMode = $this->safe_string($params, 'margin', 'cross');
-            $params = $this->omit($params, array( 'currency', 'symbol', 'margin' ));
+            $symbol = $this->safe_string($paramsOmitted, 'symbol');
+            $currency = $this->safe_string($paramsOmitted, 'currency');
+            $market = null;
+            if ($symbol !== null) {
+                $market = $this->market($symbol);
+            }
+            $currencyCode = null;
+            if ($currency !== null) {
+                $currencyCode = $this->currency($currency);
+            }
+            $marginMode = $this->safe_string($paramsOmitted, 'margin', 'cross');
             $prefix = 'accounts';
             $messageHash = $prefix;
             if ($subType === 'linear') {
-                if ($isUnifiedAccount === true) {
+                if ($isUnifiedAccount) {
                     // usdt contracts account
                     $prefix = 'accounts_unify';
                     $messageHash = $prefix;
                     $channel = $prefix . '.' . 'usdt';
                 } else {
                     // usdt contracts account
-                    $prefix = ($marginMode === 'cross') ? $prefix . '_cross' : $prefix;
+                    if ($marginMode === 'cross') {
+                        $prefix = $prefix . '_cross';
+                    }
                     $messageHash = $prefix;
                     if ($marginMode === 'isolated') {
                         // isolated margin only allows filtering by symbol3
                         if (($symbol !== null) && ($market !== null)) {
-                            $messageHash .= '.' . $market['id'];
+                            $messageHash = $prefix . '.' . $this->safe_string($market, 'id', '');
                             $channel = $messageHash;
                         } else {
                             // subscribe to all
@@ -1918,7 +1979,7 @@ class htx extends \ccxt\async\htx {
                     } else {
                         // cross margin
                         if ($currencyCode !== null) {
-                            $channel = $prefix . '.' . $currencyCode['id'];
+                            $channel = $prefix . '.' . $this->safe_string($currencyCode, 'id', '');
                             $messageHash = $channel;
                         } else {
                             // subscribe to all
@@ -1929,7 +1990,7 @@ class htx extends \ccxt\async\htx {
             } elseif ($type === 'future') {
                 // inverse futures account
                 if ($currencyCode !== null) {
-                    $messageHash .= '.' . $currencyCode['id'];
+                    $messageHash = $prefix . '.' . $this->safe_string($currencyCode, 'id', '');
                     $channel = $messageHash;
                 } else {
                     // subscribe to all
@@ -1938,7 +1999,7 @@ class htx extends \ccxt\async\htx {
             } else {
                 // inverse swaps account
                 if ($market !== null) {
-                    $messageHash .= '.' . $market['id'];
+                    $messageHash = $prefix . '.' . $this->safe_string($market, 'id', '');
                     $channel = $messageHash;
                 } else {
                     // subscribe to all
@@ -1956,7 +2017,7 @@ class htx extends \ccxt\async\htx {
         // because huobi returns a different topic than the topic sent. Example: we send
         // "accounts.*" and "accounts" is returned so we're setting channel = "accounts.*" and
         // messageHash = "accounts" allowing handleBalance to freely resolve the topic in the message
-        return Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $params, $subscriptionParams));
+        return Async\await($this->subscribe_private($channel, $messageHash, $type, $subType, $paramsRequest, $subscriptionParams));
     }
 
     public function handle_balance(Client $client, array $message) {
@@ -2079,7 +2140,7 @@ class htx extends \ccxt\async\htx {
         $timestamp = $this->safe_integer($data, 'changeTime', $this->safe_integer($message, 'ts'));
         $this->balance['timestamp'] = $timestamp;
         $this->balance['datetime'] = $this->iso8601($timestamp);
-        $this->balance['info'] = $data;
+        $this->balance['info'] = $this->safe_list($message, 'data', array());
         if ($channel !== null) {
             // spot balance
             $currencyId = $this->safe_string($data, 'currency');
@@ -2103,7 +2164,7 @@ class htx extends \ccxt\async\htx {
                 $details = $this->safe_list($accountData, 'details', array());
                 $detailsLength = count($details);
                 for ($i = 0; $i < $detailsLength; $i++) {
-                    $detail = $details[$i];
+                    $detail = $this->safe_dict($details, $i);
                     $currencyId = $this->safe_string($detail, 'currency');
                     $code = $this->safe_currency_code($currencyId);
                     if ($code === null) {
@@ -2124,7 +2185,7 @@ class htx extends \ccxt\async\htx {
             }
             $first = $this->safe_dict($data, 0, array());
             $splitTopic = explode('.', $topic);
-            $messageHash = $this->safe_string($splitTopic, 0);
+            $messageHash = $this->safe_string($splitTopic, 0, '');
             $subscription = $this->safe_dict_2($client->subscriptions, $messageHash, $messageHash . '.*');
             if ($subscription === null) {
                 // if subscription not found means that we subscribed to a specific currency/symbol
@@ -2182,7 +2243,7 @@ class htx extends \ccxt\async\htx {
                 } else {
                     // isolated margin
                     for ($i = 0; $i < count($data); $i++) {
-                        $isolatedBalance = $data[$i];
+                        $isolatedBalance = $this->safe_dict($data, $i);
                         $account = $this->account();
                         $account['free'] = $this->safe_string($isolatedBalance, 'margin_balance', 'margin_available');
                         $account['used'] = $this->safe_string($isolatedBalance, 'margin_frozen');
@@ -2197,7 +2258,7 @@ class htx extends \ccxt\async\htx {
             } else {
                 // inverse branch
                 for ($i = 0; $i < count($data); $i++) {
-                    $balance = $data[$i];
+                    $balance = $this->safe_dict($data, $i);
                     $currencyId = $this->safe_string($balance, 'symbol');
                     $code = $this->safe_currency_code($currencyId);
                     $account = $this->account();
@@ -2255,12 +2316,14 @@ class htx extends \ccxt\async\htx {
     }
 
     public function handle_un_subscription(Client $client, ?array $subscription) {
-        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
-        for ($i = 0; $i < count($messageHashes); $i++) {
-            $unsubHash = $messageHashes[$i];
-            $subHash = $subMessageHashes[$i];
-            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        if ($messageHashes !== null) {
+            for ($i = 0; $i < count($messageHashes); $i++) {
+                $unsubHash = $messageHashes[$i];
+                $subHash = $subMessageHashes[$i];
+                $this->clean_unsubscription($client, $subHash, $unsubHash);
+            }
         }
         $this->clean_cache($subscription);
     }
@@ -2475,7 +2538,7 @@ class htx extends \ccxt\async\htx {
         $promise->resolve($message);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //     {
         //         "action": "sub",
@@ -2624,7 +2687,7 @@ class htx extends \ccxt\async\htx {
                 }
             }
             if (is_array($message) && array_key_exists('ch' ?? '', $message)) {
-                if ($message['ch'] === 'auth') {
+                if ($this->safe_string($message, 'ch') === 'auth') {
                     $this->handle_authenticate($client, $message);
                     return;
                 } else {
@@ -2749,16 +2812,17 @@ class htx extends \ccxt\async\htx {
             if ($data !== null) {
                 $contractCode = $this->safe_string($message, 'contract_code');
                 $market = ($contractCode !== null) ? $this->safe_market($contractCode) : null;
-                if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-                    for ($i = 0; $i < count($data); $i++) {
-                        $parsed = $this->parse_ws_trade($data[$i], $market);
-                        $symbol = $this->safe_string($parsed, 'symbol');
-                        if ($symbol !== null) {
-                            $cachedTrades->append($parsed);
-                        }
+                $dataList = $this->safe_list($message, 'data', array());
+                for ($i = 0; $i < count($dataList); $i++) {
+                    $parsed = $this->parse_ws_trade($dataList[$i], $market);
+                    $symbol = $this->safe_string($parsed, 'symbol');
+                    if ($symbol !== null) {
+                        $cachedTrades->append($parsed);
                     }
-                } else {
-                    $parsed = $this->parse_ws_trade($data, $market);
+                }
+                $dataDict = $this->safe_dict($message, 'data');
+                if ($dataDict !== null) {
+                    $parsed = $this->parse_ws_trade($dataDict, $market);
                     $symbol = $this->safe_string($parsed, 'symbol');
                     if ($symbol !== null) {
                         $cachedTrades->append($parsed);
@@ -2776,8 +2840,7 @@ class htx extends \ccxt\async\htx {
                 $marketId = $this->safe_string($message, 'symbol');
                 $market = $this->market($marketId);
                 for ($i = 0; $i < count($rawTrades); $i++) {
-                    $trade = $rawTrades[$i];
-                    $parsedTrade = $this->parse_trade($trade, $market);
+                    $parsedTrade = $this->parse_trade($this->safe_dict($rawTrades, $i, array()), $market);
                     // add extra params (side, type, ...) coming from the order
                     $parsedTrade = $this->extend($parsedTrade, $extendParams);
                     $cachedTrades->append($parsedTrade);
@@ -2791,8 +2854,9 @@ class htx extends \ccxt\async\htx {
                 // however it is returned with the specific order update symbol: ch = orders_cross.btc-usd
                 // since this is a global sub, our messageHash does not specify any symbol (ex: orders_cross:trade)
                 // so we must remove it
-                $genericOrderHash = str_replace('.' . $market['lowercaseId'], '', $messageHash);
-                $lowerCaseBaseId = $this->safe_string_lower($market, 'baseId');
+                $lowercaseId = $this->safe_string_lower($market, 'lowercaseId', '');
+                $genericOrderHash = str_replace('.' . $lowercaseId, '', $messageHash);
+                $lowerCaseBaseId = $this->safe_string_lower($market, 'baseId', '');
                 $genericOrderHash = str_replace('.' . $lowerCaseBaseId, '', $genericOrderHash);
                 $genericTradesHash = $genericOrderHash . ':' . 'trade';
                 $client->resolve($this->myTrades, $genericTradesHash);
@@ -2845,8 +2909,8 @@ class htx extends \ccxt\async\htx {
         //     }
         //
         $marketId = $this->safe_string_2($trade, 'symbol', 'contract_code');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $this->safe_string($market, 'symbol');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string_n($trade, array( 'side', 'orderSide', 'direction' ));
         $tradeId = $this->safe_string_n($trade, array( 'tradeId', 'trade_id', 'id' ));
         $price = $this->safe_string_2($trade, 'tradePrice', 'trade_price');
@@ -2857,12 +2921,11 @@ class htx extends \ccxt\async\htx {
         $aggressor = $this->safe_bool($trade, 'aggressor');
         $takerOrMaker = null;
         if ($aggressor !== null) {
-            $takerOrMaker = ($aggressor === true) ? 'taker' : 'maker';
+            $takerOrMaker = ($aggressor) ? 'taker' : 'maker';
         } else {
             $takerOrMaker = $this->safe_string_lower($trade, 'role');
         }
         $type = null;
-        $orderTypeParts = array();
         if ($orderType !== null) {
             $orderTypeParts = explode('-', $orderType);
             $type = $this->safe_string($orderTypeParts, 1, $orderType);
@@ -2889,36 +2952,45 @@ class htx extends \ccxt\async\htx {
             'amount' => $amount,
             'cost' => null,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function get_url_by_market_type(mixed $type, $isLinear = true, $isPrivate = false, $isFeed = false, $isV5 = false): ?string {
+    public function get_url_by_market_type(?string $type, $isLinear = true, $isPrivate = false, $isFeed = false, $isV5 = false): ?string {
         $api = $this->safe_string($this->options, 'api', 'api');
         $hostname = array( 'hostname' => $this->hostname );
+        $apiUrls = $this->safe_dict($this->urls, 'api', array());
+        $wsUrls = $this->safe_dict($apiUrls, 'ws', array());
+        $typeUrlsByApi = $this->safe_dict($wsUrls, $api, array());
         $hostnameURL = null;
         $url = null;
         if ($type === 'spot') {
+            $spotUrls = $this->safe_dict($typeUrlsByApi, 'spot', array());
             if ($isPrivate) {
-                $hostnameURL = $this->urls['api']['ws'][$api]['spot']['private'];
+                $hostnameURL = $this->safe_string($spotUrls, 'private');
             } else {
                 if ($isFeed) {
-                    $hostnameURL = $this->urls['api']['ws'][$api]['spot']['feed'];
+                    $hostnameURL = $this->safe_string($spotUrls, 'feed');
                 } else {
-                    $hostnameURL = $this->urls['api']['ws'][$api]['spot']['public'];
+                    $hostnameURL = $this->safe_string($spotUrls, 'public');
                 }
             }
             $url = $this->implode_params($hostnameURL, $hostname);
         } else {
-            $baseUrl = $this->urls['api']['ws'][$api][$type];
-            $subTypeUrl = $isLinear ? $baseUrl['linear'] : $baseUrl['inverse'];
+            $typeUrls = $this->safe_dict($typeUrlsByApi, $type, array());
+            $subTypeUrl = null;
+            if ($isLinear) {
+                $subTypeUrl = $this->safe_dict($typeUrls, 'linear', array());
+            } else {
+                $subTypeUrl = $this->safe_dict($typeUrls, 'inverse', array());
+            }
             if ($isPrivate) {
                 if ($isV5 && $isLinear) {
-                    $url = $this->safe_string($subTypeUrl, 'privateV5', $subTypeUrl['private']);
+                    $url = $this->safe_string_2($subTypeUrl, 'privateV5', 'private');
                 } else {
-                    $url = $subTypeUrl['private'];
+                    $url = $this->safe_string($subTypeUrl, 'private');
                 }
             } else {
-                $url = $subTypeUrl['public'];
+                $url = $this->safe_string($subTypeUrl, 'public');
             }
         }
         return $url;
@@ -2932,10 +3004,10 @@ class htx extends \ccxt\async\htx {
         $requestId = $this->request_id();
         $request = array(
             'sub' => $messageHash,
-            'id' => $requestId,
+            'id' => (string) $requestId,
         );
         $subscription = array(
-            'id' => $requestId,
+            'id' => (string) $requestId,
             'messageHash' => $messageHash,
             'symbol' => $symbol,
             'params' => $params,
@@ -2954,28 +3026,29 @@ class htx extends \ccxt\async\htx {
         $requestId = $this->request_id();
         $request = array(
             'unsub' => $subMessageHash,
-            'id' => $requestId,
+            'id' => (string) $requestId,
         );
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $isFeed = ($topic === 'orderbook');
         if ($market === null) {
-            throw new ArgumentsRequired($this->id . ' unsubscribePublic() $market is required');
+            throw new ArgumentsRequired($this->id . ' unsubscribePublic() market is required');
         }
-        $url = $this->get_url_by_market_type($market['type'], $market['linear'], false, $isFeed);
+        $isLinearMarket = ($market['linear'] === true);
+        $url = $this->get_url_by_market_type($this->safe_string($market, 'type'), $isLinearMarket, false, $isFeed);
         $subscription = array(
             'unsubscribe' => true,
-            'id' => $requestId,
+            'id' => (string) $requestId,
             'subMessageHashes' => array( $subMessageHash ),
             'messageHashes' => array( $messageHash ),
             'symbols' => array( $market['symbol'] ),
             'topic' => $topic,
         );
         $symbolsAndTimeframes = $this->safe_list($params, 'symbolsAndTimeframes');
+        $paramsOmitted = ($symbolsAndTimeframes !== null) ? $this->omit($params, 'symbolsAndTimeframes') : $params;
         if ($symbolsAndTimeframes !== null) {
             $subscription['symbolsAndTimeframes'] = $symbolsAndTimeframes;
-            $params = $this->omit($params, 'symbolsAndTimeframes');
         }
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
+        return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOmitted), $messageHash, $subscription));
     }
 
     public function subscribe_private(?string $channel, ?string $messageHash, ?string $type, ?string $subtype, $params = array(), array $subscriptionParams = array()) {
@@ -2985,7 +3058,7 @@ class htx extends \ccxt\async\htx {
     private function do_subscribe_private(?string $channel, ?string $messageHash, ?string $type, ?string $subtype, $params = array(), array $subscriptionParams = array()) {
         $requestId = $this->request_id();
         $subscription = array(
-            'id' => $requestId,
+            'id' => (string) $requestId,
             'messageHash' => $messageHash,
             'params' => $params,
         );
@@ -3000,13 +3073,19 @@ class htx extends \ccxt\async\htx {
             $request = array(
                 'op' => 'sub',
                 'topic' => $channel,
-                'cid' => $requestId,
+                'cid' => (string) $requestId,
             );
         }
         $isLinear = $subtype === 'linear';
         $isV5 = $this->safe_bool($subscriptionParams, 'isV5', false);
         $url = $this->get_url_by_market_type($type, $isLinear, true, false, $isV5);
-        $hostname = ($type === 'spot') ? $this->urls['hostnames']['spot'] : $this->urls['hostnames']['contract'];
+        $hostnames = $this->safe_dict($this->urls, 'hostnames', array());
+        $hostname = null;
+        if ($type === 'spot') {
+            $hostname = $this->safe_string($hostnames, 'spot');
+        } else {
+            $hostname = $this->safe_string($hostnames, 'contract');
+        }
         $authParams = array(
             'type' => $type,
             'url' => $url,
@@ -3025,7 +3104,7 @@ class htx extends \ccxt\async\htx {
         $hostname = $this->safe_string($params, 'hostname');
         $type = $this->safe_string($params, 'type');
         if ($url === null || $hostname === null || $type === null) {
-            throw new ArgumentsRequired($this->id . ' authenticate requires a $url, $hostname and $type argument');
+            throw new ArgumentsRequired($this->id . ' authenticate requires a url, hostname and type argument');
         }
         $this->check_required_credentials();
         $messageHash = 'auth';
@@ -3034,7 +3113,8 @@ class htx extends \ccxt\async\htx {
         $future = $client->reusableFuture($messageHash);
         $authenticated = $this->safe_value($client->subscriptions, $messageHash);
         if ($authenticated === null) {
-            $timestamp = $this->ymdhms($this->milliseconds(), 'T');
+            $signMs = $this->milliseconds();
+            $timestamp = $this->ymdhms($signMs, 'T');
             $signatureParams = null;
             if ($type === 'spot') {
                 $signatureParams = array(
@@ -3053,7 +3133,7 @@ class htx extends \ccxt\async\htx {
             }
             $signatureParams = $this->keysort($signatureParams);
             $auth = $this->urlencode($signatureParams, true); // true required in go
-            $payload = implode("\n", array('GET', $hostname, $relativePath, $auth)); // eslint-disable-line quotes
+            $payload = 'GET' . "\n" . $hostname . "\n" . $relativePath . "\n" . $auth; // eslint-disable-line quotes
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
             $request = null;
             if ($type === 'spot') {
@@ -3083,7 +3163,7 @@ class htx extends \ccxt\async\htx {
             }
             $requestId = $this->request_id();
             $subscription = array(
-                'id' => $requestId,
+                'id' => (string) $requestId,
                 'messageHash' => $messageHash,
                 'params' => $params,
             );

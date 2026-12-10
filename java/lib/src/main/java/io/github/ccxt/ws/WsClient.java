@@ -7,6 +7,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -68,29 +69,29 @@ import io.netty.handler.ssl.util.InsecureTrustManagerFactory;
  */
 public class WsClient {
 
-    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+    private static final ObjectMapper JSON_MAPPER = JsonHelper.mapper();
 
     // Shared event loop group across all WsClient instances (one per JVM)
     private static final EventLoopGroup SHARED_EVENT_LOOP = new NioEventLoopGroup(
             Math.max(2, Runtime.getRuntime().availableProcessors()));
 
     static {
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            SHARED_EVENT_LOOP.shutdownGracefully();
-        }, "ccxt-ws-shutdown"));
+        Runtime.getRuntime().addShutdownHook(new Thread(SHARED_EVENT_LOOP::shutdownGracefully, "ccxt-ws-shutdown"));
     }
 
     // State — typed as Object for compatibility with transpiled code that casts these
     public String url;
-    public Object futures = new ConcurrentHashMap<String, Future>();
-    public Object subscriptions = new ConcurrentHashMap<String, Object>();
-    public Object rejections = new ConcurrentHashMap<String, Object>();
+    public final Map<String, Future> futures = new ConcurrentHashMap<String, Future>();
+    public final Map<String, Object> subscriptions = new ConcurrentHashMap<String, Object>();
+    public final Map<String, Object> rejections = new ConcurrentHashMap<String, Object>();
     public volatile boolean isConnected = false;
-    public final AtomicBoolean startedConnecting = new AtomicBoolean(false);
+    public volatile boolean startedConnecting = false; // written under connectedLock
     public volatile long connectionEstablished = 0;
     public volatile CompletableFuture<Boolean> connected;
     public volatile long lastPong = 0;
-    public boolean error = false;
+    // mirrors js Client.error: null while live, the terminal error once
+    // retired. written under futuresSync, volatile for the onClose guard read.
+    public volatile Object error = null;
     public boolean isMock = false; // static ws tests: transport is stubbed, sends are recorded
     public final java.util.List<Object> mockSentMessages = java.util.Collections.synchronizedList(new java.util.ArrayList<>()); // frames recorded in mock mode
     /**
@@ -174,7 +175,7 @@ public class WsClient {
     }
 
 
-    public static String getFormattedDate() {
+    private static String getFormattedDate() {
         DateTimeFormatter formatter =
                 DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
 
@@ -201,6 +202,38 @@ public class WsClient {
         return f;
     }
 
+    // settles made while this thread runs a frame handler wait until the handler returns
+    // (js resolves on a microtask): a waiter woken by the first of several hashes must not
+    // re-watch and pick up a sibling future the same frame is about to settle
+    private static final ThreadLocal<java.util.ArrayList<Runnable>> deferredSettles = new ThreadLocal<>();
+
+    private static void settle(Runnable r) {
+        var q = deferredSettles.get();
+        if (q != null) {
+            q.add(r);
+        } else {
+            r.run();
+        }
+    }
+
+    /** Runs the frame handler; futures it settles complete after it returns. */
+    public void dispatchMessage(Object message) {
+        if (deferredSettles.get() != null) {
+            this.handleMessageCallback.accept(this, message);
+            return;
+        }
+        var q = new java.util.ArrayList<Runnable>();
+        deferredSettles.set(q);
+        try {
+            this.handleMessageCallback.accept(this, message);
+        } finally {
+            deferredSettles.remove();
+            for (Runnable r : q) {
+                r.run();
+            }
+        }
+    }
+
     public Future reusableFuture(String messageHash) {
         return this.future(messageHash);
     }
@@ -224,7 +257,8 @@ public class WsClient {
             rejectionsMap().remove(messageHash); // clear any stale rejection for this hash
         }
         if (f != null) {
-            f.resolve(content);
+            final Future done = f;
+            settle(() -> done.resolve(content));
         }
     }
 
@@ -242,7 +276,8 @@ public class WsClient {
                 }
             }
             if (f != null) {
-                f.reject(error);
+                final Future done = f;
+                settle(() -> done.reject(error));
             }
         } else {
             // Drain under the monitor; settle outside so continuations cannot re-enter.
@@ -255,9 +290,13 @@ public class WsClient {
                     }
                 }
             }
-            for (Future f : settled) {
-                f.reject(error);
-            }
+            settle(() -> rejectEach(settled, error));
+        }
+    }
+
+    private static void rejectEach(java.util.List<Future> settled, Object error) {
+        for (Future f : settled) {
+            f.reject(error);
         }
     }
 
@@ -288,7 +327,8 @@ public class WsClient {
         // future references, see https://github.com/ccxt/ccxt/issues/23490 and
         // WsClientConcurrencyTest.testConnectIsAtomic
         synchronized (connectedLock) {
-            if (this.startedConnecting.compareAndSet(false, true)) {
+            if (!this.startedConnecting) {
+                this.startedConnecting = true;
                 if (backoffDelay > 0) {
                     CompletableFuture.delayedExecutor(backoffDelay,
                             java.util.concurrent.TimeUnit.MILLISECONDS, Exchange.VIRTUAL_EXECUTOR)
@@ -419,7 +459,7 @@ public class WsClient {
         }
     }
 
-    void onOpen() {
+    private void onOpen() {
         if (this.verbose) {
             System.out.println(getFormattedDate() + "WsClient connected: " + this.url);
         }
@@ -445,19 +485,7 @@ public class WsClient {
             // on shared exchange state (orderbook cache, balance sub-maps, etc.) are
             // eliminated for same-client traffic.
             try {
-                messageExecutor.execute(() -> {
-                    try {
-                        if (this.verbose) {
-                            System.out.println(getFormattedDate() + "OnMessage:" + message);
-                        }
-                        this.handleMessageCallback.accept(this, message);
-                    } catch (Exception e) {
-                        if (this.verbose) {
-                            System.err.println("handleMessage error: " + e.getMessage());
-                        }
-                        this.reject(e);
-                    }
-                });
+                messageExecutor.execute(() -> this.processQueuedMessage(message));
             } catch (java.util.concurrent.RejectedExecutionException e) {
                 // Client already discarded — drop late frames instead of propagating.
                 if (this.verbose) {
@@ -481,21 +509,21 @@ public class WsClient {
         }
         this.isConnected = false;
         synchronized (connectedLock) {
-            this.startedConnecting.set(false);
+            this.startedConnecting = false;
         }
-        this.error = false;
+        // this.error stays set: BaseExchange.onClose reads it as the terminal marker
         if (this.onCloseCallback != null) {
             this.onCloseCallback.accept(this, reason);
         }
     }
 
-    void onError(Object err) {
+    // mirrors js Client.onError: set the error marker, reset, notify the
+    // exchange. the connected future always rotates; the lock elects one winner
+    // for the rest when the transport error, a late onClose and a close race.
+    public void onError(Object err) {
         if (this.verbose) {
             System.err.println( getFormattedDate() + "WsClient error on " + this.url + ": " + err);
         }
-        this.isConnected = false;
-        this.error = true;
-
         Throwable t = (err instanceof Throwable th)
                 ? th
                 : new RuntimeException(String.valueOf(err));
@@ -507,6 +535,7 @@ public class WsClient {
         // out of `watch()` as the raw WebSocketHandshakeException and tests
         // mark it as a fatal failure instead of retrying.
         Throwable wrapped = wrapAsNetworkError(t);
+        this.isConnected = false;
 
         // Complete-then-replace: surface the error to current awaiters and
         // install a fresh future for the next connect() attempt.
@@ -517,8 +546,17 @@ public class WsClient {
             this.connected = new CompletableFuture<>();
             // cleared only after the fresh future is installed - a connect() caller
             // that wins the CAS must be guaranteed to read the new future
-            this.startedConnecting.set(false);
+            this.startedConnecting = false;
         }
+
+        synchronized (futuresSync) {
+            if (this.error != null) {
+                return;
+            }
+            this.error = wrapped;
+        }
+        this.subscriptionsMap().clear();
+        this.reject(wrapped); // no messageHash: rejects every pending future
 
         if (this.onErrorCallback != null) {
             this.onErrorCallback.accept(this, wrapped);
@@ -610,9 +648,10 @@ public class WsClient {
      */
     public CompletableFuture<Void> send(Object message) {
         if (this.isMock) {
-            // static ws tests: record the outgoing frame so the test can assert it
+            // static ws tests: record the outgoing frame so the test can assert it,
+            // non-json text frames (e.g. interactivebrokers 'sbd+...') are kept as the raw string
+            String mockJson = null;
             try {
-                String mockJson;
                 if (message instanceof String s) {
                     mockJson = s;
                 } else {
@@ -620,7 +659,9 @@ public class WsClient {
                 }
                 this.mockSentMessages.add(JSON_MAPPER.readValue(mockJson, Object.class));
             } catch (Exception e) {
-                // ignore malformed frames, the assertion will surface the gap
+                if (mockJson != null) {
+                    this.mockSentMessages.add(mockJson);
+                }
             }
             return CompletableFuture.completedFuture(null);
         }
@@ -641,13 +682,7 @@ public class WsClient {
 
         if (this.channel != null && this.channel.isActive()) {
             CompletableFuture<Void> result = new CompletableFuture<>();
-            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> {
-                if (future.isSuccess()) {
-                    result.complete(null);
-                } else {
-                    result.completeExceptionally(future.cause());
-                }
-            });
+            this.channel.writeAndFlush(new TextWebSocketFrame(json)).addListener(future -> completeWriteFuture(future, result));
             return result;
         }
         return CompletableFuture.failedFuture(
@@ -656,6 +691,8 @@ public class WsClient {
 
     /**
      * Close the WebSocket connection and reject all pending futures.
+     * Does not set this.error: reset() closes on app-level errors and the
+     * registry entry is then detached by BaseExchange.onClose's error == null guard.
      */
     public void close() {
         if (this.verbose) {
@@ -665,7 +702,9 @@ public class WsClient {
             this.channel.writeAndFlush(new CloseWebSocketFrame());
         }
         this.isConnected = false;
-        this.startedConnecting.set(false);
+        synchronized (connectedLock) {
+            this.startedConnecting = false;
+        }
 
         // Wake the ping loop so it exits without waiting for the next keepAlive tick.
         Thread pt = this.pingThread;
@@ -704,16 +743,40 @@ public class WsClient {
         if (executorShutdownScheduled.compareAndSet(false, true)) {
             CompletableFuture.delayedExecutor(executorShutdownDelayMs,
                     java.util.concurrent.TimeUnit.MILLISECONDS, Exchange.VIRTUAL_EXECUTOR)
-                    .execute(() -> {
-                        // Serialize with connect()'s CAS on startedConnecting.
-                        synchronized (connectedLock) {
-                            if (this.isConnected || this.startedConnecting.get()) {
-                                executorShutdownScheduled.set(false);
-                                return;
-                            }
-                            messageExecutor.shutdown();
-                        }
-                    });
+                    .execute(this::shutdownExecutorIfDisconnected);
+        }
+    }
+
+    private void processQueuedMessage(Object message) {
+        try {
+            if (this.verbose) {
+                System.out.println(getFormattedDate() + "OnMessage:" + message);
+            }
+            this.dispatchMessage(message);
+        } catch (Exception e) {
+            if (this.verbose) {
+                System.err.println("handleMessage error: " + e.getMessage());
+            }
+            this.reject(e);
+        }
+    }
+
+    private static void completeWriteFuture(io.netty.util.concurrent.Future<? super Void> future, CompletableFuture<Void> result) {
+        if (future.isSuccess()) {
+            result.complete(null);
+        } else {
+            result.completeExceptionally(future.cause());
+        }
+    }
+
+    private void shutdownExecutorIfDisconnected() {
+        // Serialize with connect()'s CAS on startedConnecting.
+        synchronized (connectedLock) {
+            if (this.isConnected || this.startedConnecting) {
+                executorShutdownScheduled.set(false);
+                return;
+            }
+            messageExecutor.shutdown();
         }
     }
 
@@ -726,7 +789,7 @@ public class WsClient {
     // Note: Netty handles WebSocket frame aggregation before our handler sees frames,
     // so multi-frame deflate messages are already reassembled at this point.
 
-    static String decompressGzip(byte[] data) {
+    private static String decompressGzip(byte[] data) {
         try (ByteArrayInputStream bais = new ByteArrayInputStream(data);
              GZIPInputStream gis = new GZIPInputStream(bais)) {
             return new String(gis.readAllBytes(), StandardCharsets.UTF_8);
@@ -735,7 +798,7 @@ public class WsClient {
         }
     }
 
-    static String decompressDeflate(byte[] data) {
+    private static String decompressDeflate(byte[] data) {
         Inflater inflater = new Inflater(true); // raw deflate (no header)
         try {
             inflater.setInput(data);
@@ -754,11 +817,11 @@ public class WsClient {
         }
     }
 
-    static boolean looksLikeGzip(byte[] data) {
+    private static boolean looksLikeGzip(byte[] data) {
         return data.length >= 2 && (data[0] & 0xFF) == 0x1f && (data[1] & 0xFF) == 0x8b;
     }
 
-    static boolean looksLikeRawDeflate(byte[] data) {
+    private static boolean looksLikeRawDeflate(byte[] data) {
         if (data.length < 1) return false;
         int btype = (data[0] >> 1) & 0b11;
         return btype == 0b01 || btype == 0b10;
@@ -780,7 +843,7 @@ public class WsClient {
             this.wsClient = wsClient;
         }
 
-        ChannelFuture handshakeFuture() {
+        private ChannelFuture handshakeFuture() {
             return handshakePromise;
         }
 

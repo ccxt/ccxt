@@ -5,7 +5,7 @@
 
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitteam import ImplicitAPI
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -20,7 +20,7 @@ from ccxt.base.precise import Precise
 
 class bitteam(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitteam, self).describe(), {
             'id': 'bitteam',
             'name': 'BIT.TEAM',
@@ -238,10 +238,10 @@ class bitteam(Exchange, ImplicitAPI):
                     'ethereum': 'ERC20',
                     'Tron': 'TRC20',
                     'tron': 'TRC20',
-                    'Binance': 'BSC',
-                    'binance': 'BSC',
-                    'Binance Smart Chain': 'BSC',
-                    'bscscan': 'BSC',
+                    'Binance': 'BEP20',
+                    'binance': 'BEP20',
+                    'Binance Smart Chain': 'BEP20',
+                    'bscscan': 'BEP20',
                     'Bitcoin': 'BTC',
                     'bitcoin': 'BTC',
                     'Litecoin': 'LTC',
@@ -470,13 +470,15 @@ class bitteam(Exchange, ImplicitAPI):
         quoteId = self.safe_string(parts, 1)
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         active = self.safe_bool(market, 'active')
         timeStart = self.safe_string(market, 'timeStart')
         created = self.parse8601(timeStart)
         minCost = None
         currenciesValuedInUsd = self.handle_option('fetchMarkets', 'currenciesValuedInUsd', {})
         quoteInUsd = self.safe_bool(currenciesValuedInUsd, quote, False)
-        if quoteInUsd is True:
+        if quoteInUsd:
             settings = self.safe_dict(market, 'settings', {})
             minCost = self.safe_number(settings, 'limit_usd')
         return self.safe_market_structure({
@@ -674,13 +676,13 @@ class bitteam(Exchange, ImplicitAPI):
         fee = None
         withdrawCommissionFixed = self.safe_dict(txLimits, 'withdrawCommissionFixed', {})
         feesByNetworkId = {}
-        blockChain = self.safe_string(currency, 'blockChain')
+        blockChain = self.safe_string(currency, 'blockChain', '')
         # if only one blockChain
-        if (blockChain is not None) and (blockChain != ''):
+        if blockChain != '':
             fee = self.parse_number(withdrawCommissionFixed)
             feesByNetworkId[blockChain] = fee
         else:
-            feesByNetworkId = withdrawCommissionFixed
+            feesByNetworkId = self.extend(withdrawCommissionFixed, {})
         statuses = self.safe_dict(statusesResponse, numericId, {})
         deposit = self.safe_bool(statuses, 'depositStatus')
         withdraw = self.safe_bool(statuses, 'withdrawStatus')
@@ -1035,7 +1037,7 @@ class bitteam(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        return self.parse_order(self.extend({}, result), market)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1147,7 +1149,7 @@ class bitteam(Exchange, ImplicitAPI):
         #     }
         #
         order = self.safe_dict(response, 'result', {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1175,7 +1177,7 @@ class bitteam(Exchange, ImplicitAPI):
         #     }
         #
         result = self.safe_dict(response, 'result', {})
-        return self.parse_order(result)
+        return self.parse_order(self.extend({}, result))
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1297,7 +1299,7 @@ class bitteam(Exchange, ImplicitAPI):
         #
         id = self.safe_string(order, 'id')
         marketId = self.safe_string(order, 'pair')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         clientOrderId = self.safe_string(order, 'orderCid')
         timestamp = None
         createdAt = self.safe_string(order, 'createdAt')
@@ -1331,7 +1333,7 @@ class bitteam(Exchange, ImplicitAPI):
             'lastTradeTimestamp': None,
             'lastUpdateTimestamp': lastUpdateTimestamp,
             'status': status,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': 'GTC',
             'side': side,
@@ -1346,9 +1348,9 @@ class bitteam(Exchange, ImplicitAPI):
             'trades': None,
             'info': order,
             'postOnly': False,
-        }, market)
+        }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'accepted': 'open',
             'executed': 'closed',
@@ -1368,7 +1370,7 @@ class bitteam(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_value_to_pricision(self, valueObject: dict, valueKey: str, preciseObject: object, precisionKey: str):
+    def parse_value_to_pricision(self, valueObject: dict, valueKey: str, preciseObject: dict, precisionKey: str) -> Str:
         valueRawString = self.safe_string(valueObject, valueKey)
         precisionRawString = self.safe_string(preciseObject, precisionKey)
         if valueRawString is None or precisionRawString is None:
@@ -1425,8 +1427,7 @@ class bitteam(Exchange, ImplicitAPI):
         if isinstance(response, list):
             rawTickers = response
         for i in range(0, len(rawTickers)):
-            rawTicker = rawTickers[i]
-            ticker = self.parse_ticker(rawTicker)
+            ticker = self.parse_ticker(self.safe_dict(rawTickers, i, {}))
             tickers.append(ticker)
         return self.filter_by_array_tickers(tickers, 'symbol', symbols)
 
@@ -1715,14 +1716,14 @@ class bitteam(Exchange, ImplicitAPI):
         #         "lowest_price_24h": 37574.894999
         #     }
         marketId = self.safe_string_lower(ticker, 'trading_pairs')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         bestBidPrice = None
         bestAskPrice = None
         bestBidVolume = None
         bestAskVolume = None
         bids = self.safe_list(ticker, 'bids')
         asks = self.safe_list(ticker, 'asks')
-        if (bids is not None) and (isinstance(bids, list)) and (asks is not None) and (isinstance(asks, list)):
+        if (bids is not None) and (asks is not None):
             bestBid = self.safe_dict(bids, 0, {})
             bestBidPrice = self.safe_string(bestBid, 'price')
             bestBidVolume = self.safe_string(bestBid, 'quantity')
@@ -1739,7 +1740,7 @@ class bitteam(Exchange, ImplicitAPI):
         close = self.safe_string_2(ticker, 'lastPrice', 'last_price')
         changePcnt = self.safe_string_2(ticker, 'change24', 'price_change_percent_24h')
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': None,
             'datetime': None,
             'open': None,
@@ -1758,7 +1759,7 @@ class bitteam(Exchange, ImplicitAPI):
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2017,8 +2018,8 @@ class bitteam(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(trade, 'pair')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string_2(trade, 'id', 'trade_id')
         price = self.safe_string(trade, 'price')
         amount = self.safe_string_2(trade, 'quantity', 'base_volume')
@@ -2062,7 +2063,7 @@ class bitteam(Exchange, ImplicitAPI):
             'cost': cost,
             'fee': fee,
             'info': trade,
-        }, market)
+        }, marketResolved)
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -2078,7 +2079,7 @@ class bitteam(Exchange, ImplicitAPI):
         response = await self.privateGetTradeApiCcxtBalance(params)
         return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         #
         #     {
         #         "ok": true,
@@ -2134,7 +2135,8 @@ class bitteam(Exchange, ImplicitAPI):
             free = self.safe_string(currencyBalance, 'free')
             used = self.safe_string(currencyBalance, 'used')
             total = self.safe_string(currencyBalance, 'total')
-            currencyCode = self.safe_currency_code(rawCurrencyId.lower())
+            rawCurrencyIdLower = rawCurrencyId.lower()
+            currencyCode = self.safe_currency_code(rawCurrencyIdLower)
             if currencyCode is not None:
                 balance[currencyCode] = {
                     'free': free,
@@ -2353,47 +2355,53 @@ class bitteam(Exchange, ImplicitAPI):
         }
         return self.safe_string(types, type, type)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'approving': 'pending',
             'success': 'ok',
         }
         return self.safe_string(statuses, status, status)
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         request = self.omit(params, self.extract_params(path))
         endpoint = '/' + self.implode_params(path, params)
-        url = self.urls['api'][api] + endpoint
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + endpoint
         query = self.urlencode(request)
-        if api == 'private':
+        requestBody = None
+        requestHeaders = None
+        if apiName == 'private':
             self.check_required_credentials()
             if method == 'POST':
-                body = self.json(request)
+                requestBody = self.json(request)
             elif len(query) != 0:
                 url += '?' + query
             auth = self.apiKey + ':' + self.secret
             auth64 = self.string_to_base64(auth)
             signature = 'Basic ' + auth64
-            headers = {
+            requestHeaders = {
                 'Authorization': signature,
                 'Content-Type': 'application/json',
             }
         elif len(query) != 0:
             url += '?' + query
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        bodyResolved = requestBody
+        headersResolved = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         if code != 200:
             if code == 404:
                 if (url.find('/ccxt/order/') >= 0) and (method == 'GET'):
-                    parts = url.split('/order/')
-                    orderId = self.safe_string(parts, 1)
+                    orderId = self.safe_string(url.split('/order/'), 1, '')
                     raise OrderNotFound(self.id + ' order ' + orderId + ' not found')
                 if url.find('/cmc/orderbook/') >= 0:
-                    parts = url.split('/cmc/orderbook/')
-                    symbolId = self.safe_string(parts, 1)
+                    symbolId = self.safe_string(url.split('/cmc/orderbook/'), 1, '')
                     raise BadSymbol(self.id + ' symbolId ' + symbolId + ' not found')
             feedback = self.id + ' ' + body
             message = self.safe_string(response, 'message')

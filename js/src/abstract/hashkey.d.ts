@@ -1,6 +1,6 @@
 import { Dict, List } from '../base/types.js';
 import { Exchange as _Exchange } from '../base/Exchange.js';
-interface Exchange {
+declare abstract class Exchange extends _Exchange {
     publicGetApiV1ExchangeInfo(params?: {}): Promise<Dict>;
     publicGetQuoteV1Depth(params?: {}): Promise<Dict>;
     publicGetQuoteV1Trades(params?: {}): Promise<List>;
@@ -63,7 +63,7 @@ interface Exchange {
     privatePostApiV1AccountWithdraw(params?: {}): Promise<Dict>;
     privatePutApiV1UserDataStream(params?: {}): Promise<Dict>;
     privateDeleteApiV1SpotOrder(params?: {}): Promise<Dict>;
-    privateDeleteApiV1SpotOpenOrders(params?: {}): Promise<List>;
+    privateDeleteApiV1SpotOpenOrders(params?: {}): Promise<Dict>;
     privateDeleteApiV1SpotCancelOrderByIds(params?: {}): Promise<Dict>;
     privateDeleteApiV1SpotCancelAllOpenOrders(params?: {}): Promise<Dict>;
     privateDeleteApiV1FuturesOrder(params?: {}): Promise<Dict>;
@@ -71,7 +71,5 @@ interface Exchange {
     privateDeleteApiV1FuturesCancelOrderByIds(params?: {}): Promise<Dict>;
     privateDeleteApiV1FuturesCancelAllOpenOrders(params?: {}): Promise<Dict>;
     privateDeleteApiV1UserDataStream(params?: {}): Promise<Dict>;
-}
-declare abstract class Exchange extends _Exchange {
 }
 export default Exchange;

@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bit2c import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -20,7 +20,7 @@ from ccxt.base.precise import Precise
 
 class bit2c(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bit2c, self).describe(), {
             'id': 'bit2c',
             'name': 'Bit2C',
@@ -216,7 +216,7 @@ class bit2c(Exchange, ImplicitAPI):
             },
             'options': {
                 'fetchTrades': {
-                    'method': 'public_get_exchanges_pair_trades',
+                    'method': 'publicGetExchangesPairTrades',
                 },
             },
             'features': {
@@ -293,7 +293,7 @@ class bit2c(Exchange, ImplicitAPI):
             },
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -304,8 +304,9 @@ class bit2c(Exchange, ImplicitAPI):
             code = codes[i]
             account = self.account()
             currency = self.currency(code)
-            uppercase = currency['id'].upper()
-            if uppercase in response:
+            currencyId = self.safe_string(currency, 'id', '')
+            uppercase = currencyId.upper()
+            if self.safe_string(response, uppercase) is not None:
                 account['free'] = self.safe_string(response, 'AVAILABLE_' + uppercase)
                 account['total'] = self.safe_string(response, uppercase)
             result[code] = account
@@ -473,7 +474,7 @@ class bit2c(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         optionValue = self.safe_string(self.options, 'fetchTradesMethod')  # kept here for backward compatibility #29154
-        method = self.handle_option('fetchTrades', 'method', optionValue)  # public_get_exchanges_pair_trades or public_get_exchanges_pair_lasttrades
+        method = self.safe_string(self.handle_option_and_params({}, 'fetchTrades', 'method', optionValue), 0)  # publicGetExchangesPairTrades or publicGetExchangesPairLasttrades
         request = {
             'pair': market['id'],
         }
@@ -482,7 +483,7 @@ class bit2c(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit  # max 100000
         responseList = []
-        if method == 'public_get_exchanges_pair_trades':
+        if (method == 'publicGetExchangesPairTrades') or (method == 'public_get_exchanges_pair_trades'):
             response = self.publicGetExchangesPairTrades(self.extend(request, params))
             #
             #     [
@@ -696,8 +697,9 @@ class bit2c(Exchange, ImplicitAPI):
         #
         orderUnified = None
         isNewOrder = False
-        if 'NewOrder' in order:
-            orderUnified = order['NewOrder']
+        newOrder = self.safe_value(order, 'NewOrder')
+        if newOrder is not None:
+            orderUnified = newOrder
             isNewOrder = True
         else:
             orderUnified = order
@@ -789,7 +791,8 @@ class bit2c(Exchange, ImplicitAPI):
             request['take'] = limit
         request['take'] = limit
         if since is not None:
-            request['toTime'] = self.yyyymmdd(self.milliseconds(), '.')
+            toMs = self.milliseconds()
+            request['toTime'] = self.yyyymmdd(toMs, '.')
             request['fromTime'] = self.yyyymmdd(since, '.')
         if symbol is not None:
             market = self.market(symbol)
@@ -833,12 +836,10 @@ class bit2c(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        responseList = []
-        if response is not None:
-            responseList = self.to_array(response)
+        responseList = self.to_array(response)
         return self.parse_trades(responseList, market, since, limit)
 
-    def remove_comma_from_value(self, str: object):
+    def remove_comma_from_value(self, str: str) -> str:
         newString = ''
         strParts = str.split(',')
         for i in range(0, len(strParts)):
@@ -886,20 +887,24 @@ class bit2c(Exchange, ImplicitAPI):
         fee = None
         side: str
         makerOrTaker = None
+        tradeMarket = None
         reference = self.safe_string(trade, 'reference')
         if reference is not None:
             id = reference
             timestamp = self.safe_timestamp(trade, 'ticks')
-            price = self.safe_string(trade, 'price')
-            price = self.remove_comma_from_value(price)
+            rawPrice = self.safe_string(trade, 'price')
+            if rawPrice is not None:
+                price = self.remove_comma_from_value(rawPrice)
             amount = self.safe_string(trade, 'firstAmount')
             reference_parts = reference.split('|')  # reference contains 'pair|orderId_by_taker|orderId_by_maker'
             marketId = self.safe_string(trade, 'pair')
-            market = self.safe_market(marketId, market)
-            market = self.safe_market(reference_parts[0], market)
-            isMaker = self.safe_bool(trade, 'isMaker')
-            makerOrTaker = 'maker' if (isMaker is True) else 'taker'
-            orderId = reference_parts[2] if (isMaker is True) else reference_parts[1]
+            marketByPair = self.safe_market(marketId, market)
+            tradeMarket = self.safe_market(reference_parts[0], marketByPair)
+            isMaker = self.safe_bool(trade, 'isMaker', False)
+            makerOrTaker = 'maker' if isMaker else 'taker'
+            orderId = self.safe_string(reference_parts, 1)
+            if isMaker:
+                orderId = self.safe_string(reference_parts, 2)
             action = self.safe_integer(trade, 'action')
             if action == 0:
                 side = 'buy'
@@ -916,19 +921,18 @@ class bit2c(Exchange, ImplicitAPI):
             id = self.safe_string(trade, 'tid')
             price = self.safe_string(trade, 'price')
             amount = self.safe_string(trade, 'amount')
+            tradeMarket = self.safe_market(None, market)
             side = self.safe_value(trade, 'isBid')
             if side is not None:
-                if (side is not None) and (side != ''):
-                    side = 'buy'
-                else:
-                    side = 'sell'
-        market = self.safe_market(None, market)
+                # safeValue already drops an empty string, so a present isBid is a buy here
+                side = 'buy'
+        marketResolved = self.safe_market(None, tradeMarket)
         return self.safe_trade({
             'info': trade,
             'id': id,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': None,
             'side': side,
@@ -937,7 +941,7 @@ class bit2c(Exchange, ImplicitAPI):
             'amount': amount,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def is_fiat(self, code: Str) -> bool:
         return code == 'NIS'
@@ -969,7 +973,7 @@ class bit2c(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_address(response, currency)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "address": "0xf14b94518d74aff2b1a6d3429471bcfcd3881d42",
@@ -987,16 +991,22 @@ class bit2c(Exchange, ImplicitAPI):
             'tag': None,
         }
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.urls['api']['rest'] + '/' + self.implode_params(path, params)
-        if api == 'public':
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + self.implode_params(path, params)
+        requestBody = None
+        requestHeaders = None
+        if api[0] == 'public':
             url += '.json'
         else:
             self.check_required_credentials()
-            nonce = self.nonce()
+            # bit2c requires an increasing nonce per key
+            nonce = self.incrementing_nonce()
             query = self.extend({
                 'nonce': nonce,
             }, params)
@@ -1005,16 +1015,18 @@ class bit2c(Exchange, ImplicitAPI):
                 if len(query) > 0:
                     url += '?' + auth
             else:
-                body = auth
+                requestBody = auth
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha512, 'base64')
-            headers = {
+            requestHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'key': self.apiKey,
                 'sign': signature,
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        bodyResult = requestBody
+        headersResult = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

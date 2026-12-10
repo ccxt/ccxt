@@ -24,7 +24,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\DECIMAL_PLACES;
 
 class predictfun extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'predictfun',
             'name' => 'predict.fun',
@@ -313,11 +313,7 @@ class predictfun extends Exchange {
          */
         // the id argument is the event slug, per the base fetchEvent (id) contract - params.slug
         // overrides it so a caller can pass the slug the same way fetchEvents () takes it
-        $paramSlug = $this->safe_string($params, 'slug');
-        $slug = $id;
-        if ($paramSlug !== null) {
-            $slug = $paramSlug;
-        }
+        $slug = $this->safe_string($params, 'slug', $id);
         if ($slug === null) {
             throw new ArgumentsRequired($this->id . ' fetchEvent() requires the "id" argument or the "slug" parameter');
         }
@@ -353,14 +349,16 @@ class predictfun extends Exchange {
         }
         $queries = $this->parse_search_queries($params);
         $queriesLength = count($queries);
-        $params = $this->omit($params, array( 'query', 'queries' ));
-        $userLimit = $this->safe_integer($params, 'limit');
+        $paramsValue = $this->omit($params, array( 'query', 'queries' ));
+        // keys dropped before the client-side pass; the categories listing also drops its limit
+        $postOmitKeys = array( 'tags' );
+        $userLimit = $this->safe_integer($paramsValue, 'limit');
         $fetchCap = $this->safe_integer($this->options, 'maxFetchEventsResults', 100);
         if ($userLimit !== null) {
             $fetchCap = $userLimit;
         }
-        $slug = $this->safe_string_2($params, 'slug', 'eventId');
-        $rest = $this->omit($params, array( 'status', 'limit', 'sort', 'eventId', 'slug', 'tags', 'marketVariant' ));
+        $slug = $this->safe_string_2($paramsValue, 'slug', 'eventId');
+        $rest = $this->omit($paramsValue, array( 'status', 'limit', 'sort', 'eventId', 'slug', 'tags', 'marketVariant' ));
         if ($this->markets === null) {
             $this->markets = $this->create_safe_dictionary();
         }
@@ -373,17 +371,22 @@ class predictfun extends Exchange {
             // a query/queries scope is answered by the dedicated search endpoint — the categories
             // listing has no text filter, so paging it and matching client-side would both miss
             // the venue's semantic matches and cost one request per page
-            $rawTopics = Async\await($this->fetch_raw_topics_by_queries($queries, $params));
+            $rawTopics = Async\await($this->fetch_raw_topics_by_queries($queries, $paramsValue));
         } else {
             $request = array();
-            $tags = $this->safe_list($params, 'tags', array());
+            $tags = $this->safe_list($paramsValue, 'tags', array());
             $tagsLength = count($tags);
             if ($tagsLength > 0) {
-                $tagsString = implode(',', $tags);
-                $request['tagIds'] = $tagsString;
+                $tagIds = array();
+                for ($i = 0; $i < $tagsLength; $i++) {
+                    $tagId = $this->safe_string($tags, $i, '');
+                    $tagIds[] = $tagId;
+                }
+                $request['tagIds'] = implode(',', $tagIds);
             }
-            $params = $this->omit($params, array( 'limit', 'tags' ));
-            $extendedRequest = $this->extend($request, $params);
+            $postOmitKeys[] = 'limit';
+            $paramsCategories = $this->omit($paramsValue, array( 'limit', 'tags' ));
+            $extendedRequest = $this->extend($request, $paramsCategories);
             $rawTopicsResponse = Async\await($this->predictfunGetV1Categories($extendedRequest));
             //
             //     {
@@ -571,7 +574,7 @@ class predictfun extends Exchange {
         $rawTopicsLength = count($rawTopics);
         $result = array();
         for ($i = 0; $i < $rawTopicsLength; $i++) {
-            $parsedEvent = $this->parse_event($rawTopics[$i]);
+            $parsedEvent = $this->parse_event($this->extend(array(), $rawTopics[$i]));
             $result[] = $parsedEvent;
             $parsedMarkets = $this->safe_list($parsedEvent, 'markets', array());
             $parsedMarketsLength = count($parsedMarkets);
@@ -588,10 +591,10 @@ class predictfun extends Exchange {
         // scoping already happened server-side: the tag filter needs an event-level tags field
         // predictfun topics lack, and the query filter would drop semantic-search matches whose
         // title uses different words than the query
-        $postParams = $this->omit($params, array( 'tags' ));
+        $postParams = $this->omit($paramsValue, $postOmitKeys);
         // status is documented as the venue enum ('OPEN' / 'RESOLVED') but the shared client-side
         // pass speaks the unified vocabulary — translate so it doesn't discard every row it matched
-        $rawStatus = $this->safe_string($params, 'status');
+        $rawStatus = $this->safe_string($paramsValue, 'status');
         if ($rawStatus === 'OPEN') {
             $postParams = $this->extend($postParams, array( 'status' => 'active' ));
         } elseif ($rawStatus === 'RESOLVED') {
@@ -639,7 +642,7 @@ class predictfun extends Exchange {
         $orphanSlugs = array();
         for ($i = 0; $i < $queriesLength; $i++) {
             $request = array(
-                'query' => $queries[$i],
+                'query' => $this->safe_string($queries, $i, ''),
                 'limit' => $limit,
                 'includeResolved' => $includeResolved,
             );
@@ -696,7 +699,7 @@ class predictfun extends Exchange {
             $categories = $this->safe_list($data, 'categories', array());
             $categoriesLength = count($categories);
             for ($ci = 0; $ci < $categoriesLength; $ci++) {
-                $category = $categories[$ci];
+                $category = $this->safe_dict($categories, $ci);
                 $categorySlug = $this->safe_string($category, 'slug');
                 if ($categorySlug === null) {
                     // nothing to key a duplicate on, keep the row rather than drop it
@@ -774,7 +777,7 @@ class predictfun extends Exchange {
         return $result;
     }
 
-    public function parse_event(array $rawTopic): mixed {
+    public function parse_event(array $rawTopic): array {
         /**
          * @ignore
          * parses a raw predictfun market topic (with nested markets) into the unified event shape
@@ -988,41 +991,47 @@ class predictfun extends Exchange {
         );
     }
 
-    public function strip_price_formatting(?string $text): ?string {
+    public function strip_price_formatting(string $text): string {
         /**
          * @ignore
          * drops the formatting the venue puts in a price but not in its slug - the currency sign, and a comma that sits between two $digits
          * @param {string} [$text] the raw title or outcome label
          * @return {string} the same $text with '$' removed and thousands separators closed up
          */
-        if ($text === null) {
-            return null;
-        }
         $digits = '0123456789';
         $chars = $this->string_to_chars_array($text);
-        $charsLength = count($chars);
         $stripped = '';
-        for ($i = 0; $i < $charsLength; $i++) {
+        $prevCh = '';
+        // a comma after a digit waits for the next char: it is dropped only when that one is a digit too
+        $pendingComma = false;
+        for ($i = 0; $i < count($chars); $i++) {
             $ch = $chars[$i];
-            $keep = true;
-            if ($ch === '$') {
-                $keep = false;
-            } elseif ($ch === ',') {
+            $isDigit = (mb_strpos($digits, $ch) !== false);
+            if ($pendingComma && !$isDigit) {
+                $stripped = $stripped . ',';
+            }
+            $pendingComma = false;
+            if ($ch === ',') {
                 // only a comma between two digits is a thousands separator: "1,500" has to close
                 // up to "1500" to match the venue's comma-free slug. a comma anywhere else is
                 // ordinary punctuation and stays, so it still separates words
-                $prevIsDigit = ($i > 0) && (mb_strpos($digits, $chars[$i - 1]) !== false);
-                $nextIsDigit = (($i + 1) < $charsLength) && (mb_strpos($digits, $chars[$i + 1]) !== false);
-                $keep = !($prevIsDigit && $nextIsDigit);
-            }
-            if ($keep) {
+                if (($i > 0) && (mb_strpos($digits, $prevCh) !== false)) {
+                    $pendingComma = true;
+                } else {
+                    $stripped = $stripped . $ch;
+                }
+            } elseif ($ch !== '$') {
                 $stripped = $stripped . $ch;
             }
+            $prevCh = $ch;
+        }
+        if ($pendingComma) {
+            $stripped = $stripped . ',';
         }
         return $stripped;
     }
 
-    public function title_for_market_symbol(?string $topicSlug, ?string $title, ?int $marketCount = null): ?string {
+    public function title_for_market_symbol(?string $topicSlug, ?string $title, ?int $marketCount = null): string {
         /**
          * @ignore
          * decides what of a market $title belongs in the unified symbol, given how many markets its topic holds
@@ -1038,6 +1047,9 @@ class predictfun extends Exchange {
         // inside a multi-market topic the title is what keeps the handles apart, so it stays
         if (($marketCount === 1) && ($topicSlug !== null)) {
             return $topicSlug;
+        }
+        if ($title === null) {
+            return '';
         }
         return $this->strip_price_formatting($title);
     }
@@ -1139,7 +1151,10 @@ class predictfun extends Exchange {
         $topicSlug = $this->safe_string($rawMarket, 'categorySlug');
         // the same handle parseEvent () derives for the enclosing event - stamping it here is what
         // lets every outcome-addressed structure (order, ticker, trade, position) report an event
-        $eventHandle = ($topicSlug !== null) ? $this->shorten_slug($topicSlug) : null;
+        $eventHandle = null;
+        if ($topicSlug !== null) {
+            $eventHandle = $this->shorten_slug($topicSlug);
+        }
         $title = $this->safe_string($rawMarket, 'title', $marketId);
         $topicMarkets = $this->safe_list($rawTopic, 'markets', array());
         $marketCount = count($topicMarkets);
@@ -1169,7 +1184,7 @@ class predictfun extends Exchange {
             $rawOutcome = $rawOutcomes[$oi];
             // a label can carry a formatted price ("$1,800+"), and it goes into the outcome
             // handle verbatim - strip the same formatting the title gets
-            $rawLabel = $this->safe_string_upper($rawOutcome, 'name');
+            $rawLabel = $this->safe_string_upper($rawOutcome, 'name', '');
             $label = $this->strip_price_formatting($rawLabel);
             $tokenId = $this->safe_string($rawOutcome, 'onChainId');
             $outcomeHandle = $marketSymbol . ':' . $label;
@@ -1205,7 +1220,10 @@ class predictfun extends Exchange {
         }
         $resolvedOutcome = $resolvedOutcomeRaw;
         $collateral = 'USDT';
-        $marketType = ($rawOutcomesLength > 2) ? 'categorical' : 'binary';
+        $marketType = 'binary';
+        if ($rawOutcomesLength > 2) {
+            $marketType = 'categorical';
+        }
         $createdDatetime = $this->safe_string($rawMarket, 'createdAt');
         return array(
             'id' => $marketId,
@@ -1255,11 +1273,11 @@ class predictfun extends Exchange {
         );
     }
 
-    public function fetch_order_book(?string $outcome, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_order_book(string $outcome, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order_book(...))($outcome, $limit, $params);
     }
 
-    private function do_fetch_order_book(?string $outcome, ?int $limit = null, $params = array()) {
+    private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
          * fetches the order book for a single prediction $outcome token
          *
@@ -1310,14 +1328,14 @@ class predictfun extends Exchange {
             $noBids = array();
             $noAsks = array();
             for ($i = 0; $i < count($bids); $i++) {
-                $bid = $bids[$i];
+                $bid = $this->safe_list($bids, $i);
                 $bidPrice = $this->safe_string($bid, 0);
                 $bidSize = $this->parse_number($this->safe_string($bid, 1));
                 $complementPrice = $this->parse_number(Precise::string_sub('1', $bidPrice));
                 $noAsks[] = array( $complementPrice, $bidSize );
             }
             for ($i = 0; $i < count($asks); $i++) {
-                $ask = $asks[$i];
+                $ask = $this->safe_list($asks, $i);
                 $askPrice = $this->safe_string($ask, 0);
                 $askSize = $this->parse_number($this->safe_string($ask, 1));
                 $complementPrice = $this->parse_number(Precise::string_sub('1', $askPrice));
@@ -1334,11 +1352,11 @@ class predictfun extends Exchange {
         }
     }
 
-    public function fetch_ticker(?string $outcome, $params = array()): PromiseInterface {
+    public function fetch_ticker(string $outcome, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_ticker(...))($outcome, $params);
     }
 
-    private function do_fetch_ticker(?string $outcome, $params = array()) {
+    private function do_fetch_ticker(string $outcome, $params = array()) {
         /**
          * fetches the best bid and ask for a single prediction $outcome token
          *
@@ -1435,7 +1453,8 @@ class predictfun extends Exchange {
         $outcomeFound = false;
         for ($i = 0; $i < $rawOutcomesLength; $i++) {
             $candidate = $rawOutcomes[$i];
-            if ($this->safe_integer($candidate, 'indexSet') === $indexSet) {
+            $candidateIndexSet = $this->safe_integer($candidate, 'indexSet');
+            if ($candidateIndexSet === $indexSet) {
                 $rawOutcome = $candidate;
                 $outcomeFound = true;
                 break;
@@ -1445,7 +1464,7 @@ class predictfun extends Exchange {
             // an unmatched indexSet would otherwise return a ticker whose every quote is
             // undefined, which reads as an empty book rather than as a market that never
             // carried this outcome
-            $requested = $this->safe_outcome_symbol(null, $market);
+            $requested = $this->safe_string($market, 'outcome', '');
             throw new BadSymbol($this->id . ' fetchTicker() did not find ' . $requested . ' among the outcomes of its market');
         }
         // the venue quotes each outcome on its own side of the book, so no complement is needed
@@ -1551,11 +1570,11 @@ class predictfun extends Exchange {
         return $this->parse_prediction_trades($flattenTrades, $outcomeObj, $since, $limit);
     }
 
-    public function fetch_trades(?string $outcome, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_trades(...))($outcome, $since, $limit, $params);
     }
 
-    private function do_fetch_trades(?string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_trades(string $outcome, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches the most recent settled matches for a single prediction $outcome token
          *
@@ -1618,7 +1637,7 @@ class predictfun extends Exchange {
         $flattenTrades = array();
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
-            $entry = $data[$i];
+            $entry = $this->safe_dict($data, $i);
             $taker = $this->safe_dict($entry, 'taker', array());
             $takerOutcome = $this->safe_dict($taker, 'outcome', array());
             $takerIndexSet = $this->safe_integer($takerOutcome, 'indexSet');
@@ -1696,9 +1715,13 @@ class predictfun extends Exchange {
         if ($rawFee !== null) {
             $feeType = $this->safe_string($rawFee, 'type');
             $feeCost = $this->safe_string($rawFee, 'amount');
+            // a SHARES fee is charged in outcome tokens rather than in collateral
+            $feeCurrency = null;
+            if ($feeType === 'COLLATERAL') {
+                $feeCurrency = 'USDT';
+            }
             $fee = array(
-                // a SHARES fee is charged in outcome tokens rather than in collateral
-                'currency' => ($feeType === 'COLLATERAL') ? 'USDT' : null,
+                'currency' => $feeCurrency,
                 'cost' => $this->parse_number(Precise::string_div($feeCost, '1000000000000000000')),
             );
         }
@@ -1781,8 +1804,8 @@ class predictfun extends Exchange {
          */
         $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
         // assign before padStart so the php str_pad regex matches, it only handles a bare identifier
-        $rRaw = $signature['r'];
-        $sRaw = $signature['s'];
+        $rRaw = $this->safe_string($signature, 'r', '');
+        $sRaw = $this->safe_string($signature, 's', '');
         $r = str_pad($rRaw, 64, '0', STR_PAD_LEFT);
         $s = str_pad($sRaw, 64, '0', STR_PAD_LEFT);
         // ecrecover wants v in {27,28} while the raw recovery id is {0,1}
@@ -1931,7 +1954,10 @@ class predictfun extends Exchange {
         if ($tokenId === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() could not resolve the on chain token id of ' . $outcome);
         }
-        $strategy = ($type === 'market') ? 'MARKET' : 'LIMIT';
+        $strategy = 'LIMIT';
+        if ($type === 'market') {
+            $strategy = 'MARKET';
+        }
         $isMarket = ($strategy === 'MARKET');
         if ((!$isMarket) && ($price === null)) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a "price" argument for a limit order');
@@ -1949,8 +1975,7 @@ class predictfun extends Exchange {
         // read through the extractor rather than off the instance, so one call can opt in without
         // reconfiguring the exchange - and so the key is taken out of params instead of riding
         // along into the request body
-        $warnOnMarketOrderWithoutPrice = true;
-        list($warnOnMarketOrderWithoutPrice, $params) = $this->handle_option_and_params($params, 'createOrder', 'warnOnMarketOrderWithoutPrice', true);
+        list($warnOnMarketOrderWithoutPrice, $paramsWarnOnMarketOrderWithoutPrice) = $this->handle_option_bool_and_params($params, 'createOrder', 'warnOnMarketOrderWithoutPrice', true);
         if ($price === null) {
             // a priceless limit order already threw above, so this is a market order
             if ($warnOnMarketOrderWithoutPrice) {
@@ -1974,7 +1999,7 @@ class predictfun extends Exchange {
             $makerAmount = $costWei;
             $takerAmount = $quantityWei;
         }
-        $slippageBps = $this->safe_string($params, 'slippageBps', '0');
+        $slippageBps = $this->safe_string($paramsWarnOnMarketOrderWithoutPrice, 'slippageBps', '0');
         if (Precise::string_gt($slippageBps, '0')) {
             if ($isBuy) {
                 // widen what the taker is willing to pay, capped at one unit of collateral a share
@@ -1990,14 +2015,14 @@ class predictfun extends Exchange {
         $marketObj = $this->safe_dict($this->markets, $marketSymbol, array());
         $marketRow = $this->safe_dict($marketObj, 'info', array());
         $marketFeeRateBps = $this->safe_string($marketRow, 'feeRateBps', '200');  // should be at least 200
-        $feeRateBps = $this->safe_string($params, 'feeRateBps', $marketFeeRateBps);
+        $feeRateBps = $this->safe_string($paramsWarnOnMarketOrderWithoutPrice, 'feeRateBps', $marketFeeRateBps);
         $marketIsNegRisk = $this->safe_bool($marketRow, 'isNegRisk', false);
-        $isNegRisk = $this->safe_bool($params, 'isNegRisk', $marketIsNegRisk);
+        $isNegRisk = ($this->safe_bool($paramsWarnOnMarketOrderWithoutPrice, 'isNegRisk', $marketIsNegRisk) === true);
         $marketIsYieldBearing = $this->safe_bool($marketRow, 'isYieldBearing', false);
-        $isYieldBearing = $this->safe_bool($params, 'isYieldBearing', $marketIsYieldBearing);
+        $isYieldBearing = ($this->safe_bool($paramsWarnOnMarketOrderWithoutPrice, 'isYieldBearing', $marketIsYieldBearing) === true);
         $defaultExpiration = $this->safe_integer($this->options, 'defaultExpiration', 3600); // 1 hour
         $expirationDelta = $defaultExpiration;
-        $expiration = $this->safe_integer($params, 'expiration');
+        $expiration = $this->safe_integer($paramsWarnOnMarketOrderWithoutPrice, 'expiration');
         if ($expiration === null) {
             if ($isMarket) {
                 $expirationDelta = $this->safe_integer($this->options, 'marketOrderExpiration', $defaultExpiration);
@@ -2006,19 +2031,19 @@ class predictfun extends Exchange {
             $expiration = $this->sum($now, $expirationDelta);
         }
         $nonce = $this->incrementing_nonce();
-        $salt = $this->safe_string($params, 'salt', $this->number_to_string($nonce));
+        $salt = $this->safe_string($paramsWarnOnMarketOrderWithoutPrice, 'salt', $this->number_to_string($nonce));
         $taker = '0x0000000000000000000000000000000000000000';
-        list($taker, $params) = $this->handle_option_and_params($params, 'createOrder', 'taker', $taker);
+        list($takerOption, $paramsTaker) = $this->handle_option_and_params($paramsWarnOnMarketOrderWithoutPrice, 'createOrder', 'taker', $taker);
         $contractOrder = array(
             'salt' => $salt,
             'maker' => $this->walletAddress,
             'signer' => $this->walletAddress,
-            'taker' => $taker,
+            'taker' => $takerOption,
             'tokenId' => $tokenId,
             'makerAmount' => $this->decimal_to_precision($makerAmount, TRUNCATE, 0, DECIMAL_PLACES),
             'takerAmount' => $this->decimal_to_precision($takerAmount, TRUNCATE, 0, DECIMAL_PLACES),
             'expiration' => $expiration,
-            'nonce' => $this->safe_string($params, 'nonce', '0'),
+            'nonce' => $this->safe_string($paramsTaker, 'nonce', '0'),
             'feeRateBps' => $feeRateBps,
             'side' => $isBuy ? 0 : 1,
             'signatureType' => 0, // EOA
@@ -2033,28 +2058,28 @@ class predictfun extends Exchange {
             'pricePerShare' => $this->decimal_to_precision($priceWei, TRUNCATE, 0, DECIMAL_PLACES),
             'strategy' => $strategy,
         );
-        $postOnly = $this->safe_bool($params, 'isPostOnly', false);
-        list($postOnly, $params) = $this->handle_post_only($isMarket, $postOnly, $params);
-        if ($postOnly) {
-            $data['isPostOnly'] = $postOnly;
+        $postOnly = $this->safe_bool($paramsTaker, 'isPostOnly', false);
+        list($postOnlyOption, $paramsPostOnly) = $this->handle_post_only($isMarket, $postOnly === true, $paramsTaker);
+        if ($postOnlyOption) {
+            $data['isPostOnly'] = $postOnlyOption;
         }
-        $timeInForce = $this->safe_string_upper($params, 'timeInForce');
+        $timeInForce = $this->safe_string_upper($paramsPostOnly, 'timeInForce');
         if ($timeInForce === 'FOK') {
             $data['isFillOrKill'] = true;
         }
         // documented, and the venue takes it inside data rather than as a top level key
-        $selfTradePrevention = $this->safe_string_upper($params, 'selfTradePrevention');
+        $selfTradePrevention = $this->safe_string_upper($paramsPostOnly, 'selfTradePrevention');
         if ($selfTradePrevention !== null) {
             $data['selfTradePrevention'] = $selfTradePrevention;
         }
         // every param the method consumes itself has to come out, otherwise it survives into the
         // extend below and is posted as a top level key next to 'data'
-        $params = $this->omit($params, array( 'isPostOnly', 'timeInForce', 'isFillOrKill', 'feeRateBps', 'isNegRisk', 'isYieldBearing', 'slippageBps', 'salt', 'nonce', 'expiration', 'selfTradePrevention', 'taker' ));
+        $paramsOmitted = $this->omit($paramsPostOnly, array( 'isPostOnly', 'timeInForce', 'isFillOrKill', 'feeRateBps', 'isNegRisk', 'isYieldBearing', 'slippageBps', 'salt', 'nonce', 'expiration', 'selfTradePrevention', 'taker' ));
         // the JWT authorises the order, the api key only authorises the request
         $request = array(
             'data' => $data,
         );
-        $response = Async\await($this->predictfunPostV1Orders($this->extend($request, $params)));
+        $response = Async\await($this->predictfunPostV1Orders($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "data": {
@@ -2116,11 +2141,12 @@ class predictfun extends Exchange {
          * @param {string} [$params->after] cursor from a previous $response
          * @return {array[]} a list of [$position structures](https://docs.ccxt.com/#/?id=$position-structure)
          */
-        $outcomesLength = 0;
+        $wantedOutcomes = array();
         if ($outcomes !== null) {
-            $outcomesLength = count($outcomes);
             Async\await($this->load_outcomes($outcomes));
+            $wantedOutcomes = $this->to_array($outcomes);
         }
+        $outcomesLength = count($wantedOutcomes);
         $address = $this->safe_string($params, 'address');
         $response = null;
         if ($address !== null) {
@@ -2160,15 +2186,14 @@ class predictfun extends Exchange {
         //     }
         //
         $rows = $this->safe_list($response, 'data', array());
-        $parsed = $this->parse_prediction_positions($rows);
         if ($outcomesLength === 0) {
-            return $parsed;
+            return $this->parse_prediction_positions($rows);
         }
+        $parsed = $this->parse_prediction_positions($rows);
         // the venue filters by marketId only, so a set of outcome handles is applied here
         $wanted = array();
-        $wantedOutcomes = $this->to_array($outcomes);
         for ($i = 0; $i < $outcomesLength; $i++) {
-            $outcomeObj = $this->outcome($wantedOutcomes[$i]);
+            $outcomeObj = $this->outcome($this->safe_string($wantedOutcomes, $i));
             $wantedId = $this->safe_string($outcomeObj, 'outcomeId', '');
             $wanted[$wantedId] = true;
         }
@@ -2380,11 +2405,11 @@ class predictfun extends Exchange {
         return $this->parse_prediction_orders($rows, $outcomeObj);
     }
 
-    public function fetch_order(?string $id, ?string $outcome = null, $params = array()): PromiseInterface {
+    public function fetch_order(string $id, ?string $outcome = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order(...))($id, $outcome, $params);
     }
 
-    private function do_fetch_order(?string $id, ?string $outcome = null, $params = array()) {
+    private function do_fetch_order(string $id, ?string $outcome = null, $params = array()) {
         /**
          * fetches one of your own orders by its hash
          *
@@ -2682,19 +2707,19 @@ class predictfun extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function handle_errors(?int $statusCode, string $statusText, string $url, string $method, array $responseHeaders, string $responseBody, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         /**
          * @ignore
          * maps the venue's $error slugs and messages onto the unified exceptions
-         * @param {int} $statusCode the http status code
-         * @param {string} $statusText the http status text
+         * @param {int} $code the http status $code
+         * @param {string} $reason the http status text
          * @param {string} $url the request $url
          * @param {string} $method the http $method
-         * @param {array} $responseHeaders the $response headers
-         * @param {string} $responseBody the raw $response body
+         * @param {array} $headers the $response $headers
+         * @param {string} $body the raw $response $body
          * @param {array} $response the parsed $response
-         * @param {array} $requestHeaders the request headers
-         * @param {array} $requestBody the request body
+         * @param {array} $requestHeaders the request $headers
+         * @param {array} $requestBody the request $body
          * @return {null} nothing, it throws when the venue reported a failure
          */
         if ($response === null) {
@@ -2704,7 +2729,7 @@ class predictfun extends Exchange {
         if ($success) {
             return null;
         }
-        $feedback = $this->id . ' ' . $responseBody;
+        $feedback = $this->id . ' ' . $body;
         // the message is matched first because it is the more specific of the two: several
         // distinct failures share a generic slug, notably 'unauthorized', which the venue also
         // returns for a hash belonging to another wallet, and 'not_found' for an unknown market
@@ -2714,7 +2739,7 @@ class predictfun extends Exchange {
         // order - that case is matched above and has already thrown, so reaching here with a 401
         // means the credential itself was refused. drop the cached JWT, otherwise a token revoked
         // or aged out before its window closes is replayed for the life of the process
-        if ($statusCode === 401) {
+        if ($code === 401) {
             $this->options['jwtToken'] = null;
             $this->options['jwtTokenExpiresAt'] = 0;
         }
@@ -2722,7 +2747,7 @@ class predictfun extends Exchange {
         $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $feedback);
         // a 400 is a rejected request or a business rule, not a transport outage - the base would
         // otherwise map the bare status onto a retryable network error
-        if ($statusCode === 400) {
+        if ($code === 400) {
             throw new BadRequest($feedback);
         }
         throw new ExchangeError($feedback);
@@ -2812,18 +2837,10 @@ class predictfun extends Exchange {
         $payload = '02' . $this->rlp_encode_list($fields);
         $hashHex = $this->hash($this->base16_to_binary($payload), 'keccak', 'hex');
         $signature = $this->ecdsa($hashHex, $this->remove0x_prefix($privateKey), 'secp256k1', null);
-        $rHex = $this->safe_string($signature, 'r');
-        $sHex = $this->safe_string($signature, 's');
-        $rHex = $this->pad_hex_to_even($rHex);
-        $sHex = $this->pad_hex_to_even($sHex);
+        $rHex = $this->pad_hex_to_even($this->safe_string($signature, 'r', ''));
+        $sHex = $this->pad_hex_to_even($this->safe_string($signature, 's', ''));
         $yParity = $this->safe_integer($signature, 'v');
-        $signedFields = array();
-        for ($i = 0; $i < count($fields); $i++) {
-            $signedFields[] = $fields[$i];
-        }
-        $signedFields[] = $this->rlp_encode_bytes($this->int_to_rlp_hex($yParity));
-        $signedFields[] = $this->rlp_encode_bytes($rHex);
-        $signedFields[] = $this->rlp_encode_bytes($sHex);
+        $signedFields = $this->array_concat($fields, array( $this->rlp_encode_bytes($this->int_to_rlp_hex($yParity)), $this->rlp_encode_bytes($rHex), $this->rlp_encode_bytes($sHex) ));
         return '0x02' . $this->rlp_encode_list($signedFields);
     }
 
@@ -2872,8 +2889,8 @@ class predictfun extends Exchange {
             $marketSymbol = $this->safe_string($outcomeObj, 'market');
             $marketObj = $this->safe_dict($this->markets, $marketSymbol, array());
             $marketRow = $this->safe_dict($marketObj, 'info', array());
-            $isNegRisk = $this->safe_bool($marketRow, 'isNegRisk', false);
-            $isYieldBearing = $this->safe_bool($marketRow, 'isYieldBearing', false);
+            $isNegRisk = ($this->safe_bool($marketRow, 'isNegRisk', false) === true);
+            $isYieldBearing = ($this->safe_bool($marketRow, 'isYieldBearing', false) === true);
         }
         if ($side === 'sell') {
             $ctfToken = $this->safe_string($params, 'token', $this->conditional_tokens_address($isNegRisk, $isYieldBearing));
@@ -2902,7 +2919,7 @@ class predictfun extends Exchange {
             $receipts = array();
             $operatorsLength = count($operators);
             for ($i = 0; $i < $operatorsLength; $i++) {
-                $operatorAddress = $operators[$i];
+                $operatorAddress = $this->safe_string($operators, $i);
                 if ($operatorAddress === null) {
                     throw new ArgumentsRequired($this->id . ' approve() could not resolve the operator to approve for chain ' . $chainKey);
                 }
@@ -3044,7 +3061,8 @@ class predictfun extends Exchange {
             'messageHashes' => $messageHashes,
             'subscribeHash' => $topic,
         );
-        $messageHash = 'unsubscribe::orderbook::' . $this->safe_outcome_symbol(null, $outcomeObj);
+        $outcomeHandle = $this->safe_outcome_symbol(null, $outcomeObj);
+        $messageHash = 'unsubscribe::orderbook::' . $outcomeHandle;
         $url = $this->socket_url();
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
     }
@@ -3085,8 +3103,10 @@ class predictfun extends Exchange {
         if (($subscribeHash !== null) && (is_array($client->subscriptions) && array_key_exists($subscribeHash ?? '', $client->subscriptions))) {
             unset($client->subscriptions[$subscribeHash]);
         }
-        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
-        if ($this->safe_string($subscription, 'topic') === 'walletEvents') {
+        $messageHashes = array();
+        if ($this->safe_string($subscription, 'topic') !== 'walletEvents') {
+            $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        } else {
             // watch () registers the wallet subscription once, for whichever watcher came first, so
             // its list is a snapshot of that moment - a narrowed watcher that joined later is known
             // only to the client. read the live waiters now, or those later callers would never be
@@ -3100,7 +3120,7 @@ class predictfun extends Exchange {
             throw $error;
         }
         for ($i = 0; $i < $messageHashesLength; $i++) {
-            $client->reject($error, $messageHashes[$i]);
+            $client->reject($error, $this->safe_string($messageHashes, $i, ''));
         }
     }
 
@@ -3111,16 +3131,17 @@ class predictfun extends Exchange {
          * @param {Client} $client the websocket $client
          * @param {array} $subscription the $subscription the acknowledged request id belongs to
          */
-        $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
+        $messageHashes = $this->safe_string_list($subscription, array( 'messageHashes' ));
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
-        $messageHashesLength = count($messageHashes);
         // one wallet hash stands for a family: 'orders' is what an unnarrowed caller waits on and
         // 'orders::<outcome>' what a narrowed one waits on, so the base matches it as a prefix and
         // releases both. the book path needs no such thing - it registers the full narrowed hash of
         // every outcome of the market, and an exact match is what keeps a sibling market out of it
         $isWalletTopic = ($this->safe_string($subscription, 'topic') === 'walletEvents');
-        for ($i = 0; $i < $messageHashesLength; $i++) {
-            $this->clean_unsubscription($client, $subMessageHashes[$i], $messageHashes[$i], $isWalletTopic);
+        if ($messageHashes !== null) {
+            for ($i = 0; $i < count($messageHashes); $i++) {
+                $this->clean_unsubscription($client, $this->safe_string($subMessageHashes, $i), $messageHashes[$i], $isWalletTopic);
+            }
         }
         $this->clean_cache($subscription);
         // the subscription itself is keyed by the topic, which is what watchOrderBook registered -
@@ -3138,7 +3159,7 @@ class predictfun extends Exchange {
         // silently leaving those two languages with a stale cache
         $subMessageHashesLength = count($subMessageHashes);
         for ($i = 0; $i < $subMessageHashesLength; $i++) {
-            $subHash = $subMessageHashes[$i];
+            $subHash = $this->safe_string($subMessageHashes, $i);
             if (($subHash === 'orders') || ($subHash === 'myTrades')) {
                 $this->clean_cache(array(
                     'topic' => $subHash,
@@ -3164,11 +3185,14 @@ class predictfun extends Exchange {
          * @return {array[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
          */
         $messageHash = 'orders';
+        $outcomeResolved = $outcome;
         if ($outcome !== null) {
-            Async\await($this->load_outcome($outcome));
-            $outcomeObj = $this->outcome($outcome);
-            $outcome = $this->safe_outcome_symbol(null, $outcomeObj);
-            $messageHash = 'orders::' . $outcome;
+            Async\await($this->load_outcome($outcomeResolved));
+            $outcomeObj = $this->outcome($outcomeResolved);
+            $outcomeResolved = $this->safe_outcome_symbol(null, $outcomeObj);
+            if ($outcomeResolved !== null) {
+                $messageHash = 'orders::' . $outcomeResolved;
+            }
         } else {
             // events arrive for whatever market the wallet traded, and the handler that resolves
             // them is synchronous - so the universe is warmed here, while there is still a place to
@@ -3178,10 +3202,11 @@ class predictfun extends Exchange {
             Async\await($this->load_outcomes());
         }
         $orders = Async\await($this->watch_wallet_events($messageHash, $params));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($outcome, $limit);
+            $limitResolved = $orders->getLimit($outcomeResolved, $limitResolved);
         }
-        return $this->filter_by_outcome_since_limit($orders, $outcome, $since, $limit, true);
+        return $this->filter_by_outcome_since_limit($orders, $outcomeResolved, $since, $limitResolved, true);
     }
 
     public function watch_my_trades(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3201,21 +3226,25 @@ class predictfun extends Exchange {
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         $messageHash = 'myTrades';
+        $outcomeResolved = $outcome;
         if ($outcome !== null) {
-            Async\await($this->load_outcome($outcome));
-            $outcomeObj = $this->outcome($outcome);
-            $outcome = $this->safe_outcome_symbol(null, $outcomeObj);
-            $messageHash = 'myTrades::' . $outcome;
+            Async\await($this->load_outcome($outcomeResolved));
+            $outcomeObj = $this->outcome($outcomeResolved);
+            $outcomeResolved = $this->safe_outcome_symbol(null, $outcomeObj);
+            if ($outcomeResolved !== null) {
+                $messageHash = 'myTrades::' . $outcomeResolved;
+            }
         } else {
             // same as watchOrders (): the fills come from the one wallet topic and are resolved by
             // a synchronous handler, so the cache is warmed here rather than on the first event
             Async\await($this->load_outcomes());
         }
         $trades = Async\await($this->watch_wallet_events($messageHash, $params));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($outcome, $limit);
+            $limitResolved = $trades->getLimit($outcomeResolved, $limitResolved);
         }
-        return $this->filter_by_outcome_since_limit($trades, $outcome, $since, $limit, true);
+        return $this->filter_by_outcome_since_limit($trades, $outcomeResolved, $since, $limitResolved, true);
     }
 
     public function un_watch_orders(?string $outcome = null, $params = array()): PromiseInterface {
@@ -3269,6 +3298,9 @@ class predictfun extends Exchange {
         // the local is not called jwt: that is the name of a base method, and the regex transpiler
         // rewrites such identifiers into self.jwt, which lands as a broken assignment in python
         $walletToken = Async\await($this->authenticate());
+        if ($walletToken === null) {
+            throw new AuthenticationError($this->id . ' walletEventsTopic() could not obtain a wallet token');
+        }
         return 'predictWalletEvents/' . $walletToken;
     }
 
@@ -3385,7 +3417,7 @@ class predictfun extends Exchange {
         return $base . '?apiKey=' . $this->apiKey;
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         /**
          * @ignore
          * a monotonic id the venue echoes back so a subscription reply can be matched to its request
@@ -3399,7 +3431,7 @@ class predictfun extends Exchange {
         return $next;
     }
 
-    public function outcome_for_token(?string $tokenId, mixed $market = null): mixed {
+    public function outcome_for_token(?string $tokenId, ?array $market = null): mixed {
         /**
          * @ignore
          * resolves the outcome a row belongs to from its own token id, taking the caller's outcome only when it names that same token
@@ -3426,10 +3458,10 @@ class predictfun extends Exchange {
          * @return {array[]} the outcome objects
          */
         $result = array();
-        $cached = $this->outcomes;
-        if (($marketId === null) || ($cached === null)) {
+        if (($marketId === null) || ($this->outcomes === null)) {
             return $result;
         }
+        $cached = $this->outcomes;
         $handles = is_array($cached) ? array_keys($cached) : array();
         $handlesLength = count($handles);
         for ($i = 0; $i < $handlesLength; $i++) {
@@ -3496,7 +3528,7 @@ class predictfun extends Exchange {
         $noAsks = array();
         $bidsLength = count($rawBids);
         for ($i = 0; $i < $bidsLength; $i++) {
-            $bid = $rawBids[$i];
+            $bid = $this->safe_list($rawBids, $i);
             $bidPrice = $this->safe_string($bid, 0);
             $bidSize = $this->parse_number($this->safe_string($bid, 1));
             $yesBids[] = array( $this->parse_number($bidPrice), $bidSize );
@@ -3505,7 +3537,7 @@ class predictfun extends Exchange {
         }
         $asksLength = count($rawAsks);
         for ($i = 0; $i < $asksLength; $i++) {
-            $ask = $rawAsks[$i];
+            $ask = $this->safe_list($rawAsks, $i);
             $askPrice = $this->safe_string($ask, 0);
             $askSize = $this->parse_number($this->safe_string($ask, 1));
             $yesAsks[] = array( $this->parse_number($askPrice), $askSize );
@@ -3514,7 +3546,7 @@ class predictfun extends Exchange {
         $outcomes = $this->outcomes_by_market_id($marketId);
         $outcomesLength = count($outcomes);
         for ($i = 0; $i < $outcomesLength; $i++) {
-            $outcomeObj = $outcomes[$i];
+            $outcomeObj = $this->safe_dict($outcomes, $i);
             $outcomeInfo = $this->safe_dict($outcomeObj, 'info', array());
             $isYesOutcome = $this->safe_integer($outcomeInfo, 'indexSet') === 1;
             $outcomeHandle = $this->safe_string($outcomeObj, 'outcome');
@@ -3645,7 +3677,7 @@ class predictfun extends Exchange {
         }
     }
 
-    public function wallet_event_outcome(array $details): mixed {
+    public function wallet_event_outcome(array $details): array {
         /**
          * @ignore
          * resolves the cached outcome a wallet event refers to, by market and outcome index
@@ -3659,7 +3691,8 @@ class predictfun extends Exchange {
         for ($i = 0; $i < $outcomesLength; $i++) {
             $candidate = $outcomes[$i];
             $info = $this->safe_dict($candidate, 'info', array());
-            if ($this->safe_integer($info, 'indexSet') === $outcomeIndex) {
+            $candidateIndexSet = $this->safe_integer($info, 'indexSet');
+            if ($candidateIndexSet === $outcomeIndex) {
                 return $candidate;
             }
         }
@@ -3672,8 +3705,12 @@ class predictfun extends Exchange {
         // undefined rather than guessed - a handle that does not match the one the rest of the api
         // reports is worse than none at all
         $topicSlug = $this->safe_string($details, 'categorySlug');
-        $eventHandle = ($topicSlug !== null) ? $this->shorten_slug($topicSlug) : null;
-        $label = $this->strip_price_formatting($this->safe_string_upper($details, 'outcomeName'));
+        $eventHandle = null;
+        if ($topicSlug !== null) {
+            $eventHandle = $this->shorten_slug($topicSlug);
+        }
+        $rawOutcomeName = $this->safe_string_upper($details, 'outcomeName');
+        $label = ($rawOutcomeName !== null) ? $this->strip_price_formatting($rawOutcomeName) : null;
         return array(
             'outcome' => null,
             'outcomeId' => null,
@@ -3812,9 +3849,13 @@ class predictfun extends Exchange {
         $fee = null;
         if ($rawFee !== null) {
             $feeType = $this->safe_string($rawFee, 'type');
+            // a SHARES fee is charged in outcome tokens rather than in collateral
+            $feeCurrency = null;
+            if ($feeType === 'COLLATERAL') {
+                $feeCurrency = 'USDT';
+            }
             $fee = array(
-                // a SHARES fee is charged in outcome tokens rather than in collateral
-                'currency' => ($feeType === 'COLLATERAL') ? 'USDT' : null,
+                'currency' => $feeCurrency,
                 'cost' => $this->parse_number(Precise::string_div($this->safe_string($rawFee, 'amountWei'), '1000000000000000000')),
             );
         }
@@ -3918,23 +3959,21 @@ class predictfun extends Exchange {
         }
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         // the order salt is a millisecond timestamp; incrementingNonce () reads this and keeps salts
         // unique when two identical orders are signed within the same millisecond
         return $this->milliseconds();
     }
 
-    public function sign(mixed $path, mixed $api = 'predictfun', $method = 'GET', $params = array(), mixed $headers = null, mixed $body = null) {
+    public function sign(string $path, array $api = array('predictfun'), string $method = 'GET', $params = array()) {
         /**
          * @ignore
          * builds the request URL and attaches the API key header required by every endpoint
          * @param {string} $path the endpoint $path
-         * @param {string|string[]} [$api] the API group and access level
+         * @param {string[]} [$api] the API group and access level
          * @param {string} [$method] HTTP $method
          * @param {array} [$params] request parameters
-         * @param {array} [$headers] request $headers
-         * @param {array} [$body] request $body
-         * @return {array} a dictionary with $url, $method, $body and $headers
+         * @return {array} a dictionary with $url, $method, body and headers
          */
         // the venue authenticates every endpoint, so the key is required up front rather than
         // per access level - a key-less request is answered with a 401 by the API gateway.
@@ -3944,7 +3983,7 @@ class predictfun extends Exchange {
         if (($apiKey === null) && !$sandboxMode) {
             throw new AuthenticationError($this->id . ' sign() requires the "apiKey" credential for all endpoints');
         }
-        $apiGroup = gettype($api) === 'string' ? $api : $api[0];
+        $apiGroup = $api[0];
         $baseUrls = $this->urls['api'];
         $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['predictfun']);
         $url = $baseUrl . '/' . $this->implode_params($path, $params);
@@ -3954,8 +3993,6 @@ class predictfun extends Exchange {
                 $url .= '?' . $this->urlencode($query);
             }
         }
-        $existingHeaders = ($headers !== null) ? $headers : array();
-        $headers = $existingHeaders;
         $authHeaders = array();
         if (($apiKey !== null) && (!$sandboxMode)) {
             // the php transpiler prefixes every standalone 'api' with a $, string literals included,
@@ -3990,14 +4027,15 @@ class predictfun extends Exchange {
         if (($jwtToken !== null) && $this->in_array($path, $walletPaths)) {
             $authHeaders['Authorization'] = 'Bearer ' . $jwtToken;
         }
+        $bodyValue = null;
         if ($method !== 'GET') {
             if (!$sandboxMode) {
                 $this->check_required_credentials();
             }
             $authHeaders['Content-Type'] = 'application/json';
-            $body = $this->json($params);
+            $bodyValue = $this->json($params);
         }
-        $headers = $this->extend($headers, $authHeaders);
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $headersExtended = $this->extend(array(), $authHeaders);
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersExtended );
     }
 }

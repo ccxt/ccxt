@@ -22,7 +22,7 @@ class woo extends woo$1["default"] {
             'countries': ['KY'], // Cayman Islands
             'rateLimit': 100,
             'version': 'v1',
-            'certified': true,
+            'certified': false,
             'pro': true,
             'hostname': 'woox.io',
             'has': {
@@ -346,7 +346,6 @@ class woo extends woo$1["default"] {
                 'sandboxMode': false,
                 'createMarketBuyOrderRequiresPrice': true,
                 'networks': {
-                    'TRX': 'TRX', // WOO X renamed the network id from TRON to TRX
                     'TRC20': 'TRX',
                     'ERC20': 'ETH',
                     'BEP20': 'BSC',
@@ -666,15 +665,13 @@ class woo extends woo$1["default"] {
         //     }
         //
         const data = this.safeDict(response, 'data', {});
-        let status = this.safeString(data, 'status');
-        if (status === undefined) {
+        const statusCode = this.safeString(data, 'status');
+        let status = 'maintenance';
+        if (statusCode === undefined) {
             status = 'error';
         }
-        else if (status === '0') {
+        else if (statusCode === '0') {
             status = 'ok';
-        }
-        else {
-            status = 'maintenance';
         }
         return {
             'status': status,
@@ -716,7 +713,7 @@ class woo extends woo$1["default"] {
      * @returns {object[]} an array of objects representing market data
      */
     async fetchMarkets(params = {}) {
-        if (this.options['adjustForTimeDifference'] === true) {
+        if (this.safeBool(this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference();
         }
         const response = await this.v3PublicGetInstruments(params);
@@ -775,6 +772,9 @@ class woo extends woo$1["default"] {
         const quoteId = this.safeString(parts, 2);
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         let settleId = undefined;
         let settle = undefined;
         let symbol = base + '/' + quote;
@@ -918,7 +918,7 @@ class woo extends woo$1["default"] {
         //         "isMaker": 0
         //     }
         //
-        const isFromFetchOrder = ('id' in trade);
+        const isFromFetchOrder = (this.safeString(trade, 'id') !== undefined);
         const timestampString = this.safeString2(trade, 'executed_timestamp', 'executedTimestamp');
         let timestamp = undefined;
         if (timestampString !== undefined) {
@@ -930,16 +930,12 @@ class woo extends woo$1["default"] {
             }
         }
         const marketId = this.safeString(trade, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString2(trade, 'executed_price', 'executedPrice');
         const amount = this.safeString2(trade, 'executed_quantity', 'executedQuantity');
         const order_id = this.safeString2(trade, 'order_id', 'orderId');
-        const fee = this.parseTokenAndFeeTemp(trade, ['fee_asset', 'feeAsset'], ['fee']);
-        const feeCost = this.safeString(fee, 'cost');
-        if ((fee !== undefined) && (feeCost !== undefined)) {
-            fee['cost'] = feeCost;
-        }
+        const fee = this.parseTokenAndFeeTemp(this.extend({}, trade), ['fee_asset', 'feeAsset'], ['fee']);
         const cost = Precise["default"].stringMul(price, amount);
         const side = this.safeStringLower(trade, 'side');
         const id = this.safeString(trade, 'id');
@@ -962,7 +958,7 @@ class woo extends woo$1["default"] {
             'type': undefined,
             'fee': fee,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
     parseTokenAndFeeTemp(item, feeTokenKeys, feeAmountKeys) {
         const feeCost = this.safeStringN(item, feeAmountKeys);
@@ -1197,8 +1193,8 @@ class woo extends woo$1["default"] {
     parseCurrency(rawCurrency) {
         const currencyId = this.safeString(rawCurrency, '_coin_id');
         const code = this.safeCurrencyCode(currencyId);
-        const tokensByNetworkId = this.indexBy(rawCurrency['_tokens_by_id'], 'network');
-        const chainsByNetworkId = this.indexBy(rawCurrency['_networks_by_id'], 'network');
+        const tokensByNetworkId = this.indexBy(this.safeList(rawCurrency, '_tokens_by_id', []), 'network');
+        const chainsByNetworkId = this.indexBy(this.safeList(rawCurrency, '_networks_by_id', []), 'network');
         const keys = Object.keys(chainsByNetworkId);
         const resultingNetworks = {};
         for (let j = 0; j < keys.length; j++) {
@@ -1270,7 +1266,7 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new errors.NotSupported(this.id + ' createMarketBuyOrderWithCost() supports spot orders only');
         }
         return await this.createOrder(symbol, 'market', 'buy', cost, 1, params);
@@ -1290,7 +1286,7 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['spot'] !== true) {
+        if (!this.safeBool(market, 'spot', false)) {
             throw new errors.NotSupported(this.id + ' createMarketSellOrderWithCost() supports spot orders only');
         }
         return await this.createOrder(symbol, 'market', 'sell', cost, 1, params);
@@ -1375,7 +1371,7 @@ class woo extends woo$1["default"] {
      */
     async createOrder(symbol, type, side, amount, price = undefined, params = {}) {
         const reduceOnly = this.safeBool2(params, 'reduceOnly', 'reduce_only');
-        params = this.omit(params, ['reduceOnly', 'reduce_only']);
+        const paramsOmitted = this.omit(params, ['reduceOnly', 'reduce_only']);
         const orderType = type.toUpperCase();
         if (this.markets === undefined) {
             await this.loadMarkets();
@@ -1386,28 +1382,30 @@ class woo extends woo$1["default"] {
             'symbol': market['id'],
             'side': orderSide,
         };
-        let marginMode = undefined;
-        [marginMode, params] = this.handleMarginModeAndParams('createOrder', params);
+        const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('createOrder', paramsOmitted);
         if (marginMode !== undefined) {
             request['marginMode'] = this.encodeMarginMode(marginMode);
         }
-        const triggerPrice = this.safeString2(params, 'triggerPrice', 'stopPrice');
-        const stopLoss = this.safeValue(params, 'stopLoss');
-        const takeProfit = this.safeValue(params, 'takeProfit');
+        const triggerPrice = this.safeString2(paramsMarginMode, 'triggerPrice', 'stopPrice');
+        const stopLoss = this.safeValue(paramsMarginMode, 'stopLoss');
+        const takeProfit = this.safeValue(paramsMarginMode, 'takeProfit');
         const hasStopLoss = (stopLoss !== undefined);
         const hasTakeProfit = (takeProfit !== undefined);
-        const algoType = this.safeString(params, 'algoType');
-        const trailingTriggerPrice = this.safeString2(params, 'trailingTriggerPrice', 'activatedPrice', this.numberToString(price));
-        const trailingAmount = this.safeString2(params, 'trailingAmount', 'callbackValue');
-        const trailingPercent = this.safeString2(params, 'trailingPercent', 'callbackRate');
+        const algoType = this.safeString(paramsMarginMode, 'algoType');
+        const trailingTriggerPrice = this.safeString2(paramsMarginMode, 'trailingTriggerPrice', 'activatedPrice', this.numberToString(price));
+        const trailingAmount = this.safeString2(paramsMarginMode, 'trailingAmount', 'callbackValue');
+        const trailingPercent = this.safeString2(paramsMarginMode, 'trailingPercent', 'callbackRate');
         const isTrailingAmountOrder = trailingAmount !== undefined;
         const isTrailingPercentOrder = trailingPercent !== undefined;
         const isTrailing = isTrailingAmountOrder || isTrailingPercentOrder;
-        const isConditional = isTrailing || triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (this.safeValue(params, 'childOrders') !== undefined);
+        const isConditional = isTrailing || triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (this.safeList(paramsMarginMode, 'childOrders') !== undefined);
         const isMarket = orderType === 'MARKET';
-        const timeInForce = this.safeStringLower(params, 'timeInForce');
-        const postOnly = this.isPostOnly(isMarket, undefined, params);
-        const clientOrderIdKey = isConditional ? 'clientAlgoOrderId' : 'clientOrderId';
+        const timeInForce = this.safeStringLower(paramsMarginMode, 'timeInForce');
+        const postOnly = this.isPostOnly(isMarket, false, paramsMarginMode);
+        let clientOrderIdKey = 'clientOrderId';
+        if (isConditional) {
+            clientOrderIdKey = 'clientAlgoOrderId';
+        }
         request['type'] = orderType; // LIMIT/MARKET/IOC/FOK/POST_ONLY/ASK/BID
         if (!isConditional) {
             if (postOnly) {
@@ -1426,12 +1424,16 @@ class woo extends woo$1["default"] {
         if (!isMarket && price !== undefined) {
             request['price'] = this.priceToPrecision(symbol, price);
         }
-        if (isMarket && !isConditional) {
+        const isMarketNotConditional = isMarket && !isConditional;
+        let paramsCost = paramsMarginMode;
+        if (isMarketNotConditional) {
+            paramsCost = this.omit(paramsMarginMode, ['cost', 'order_amount', 'orderAmount']);
+        }
+        if (isMarketNotConditional) {
             // for market buy it requires the amount of quote currency to spend
-            const cost = this.safeStringN(params, ['cost', 'order_amount', 'orderAmount']);
-            params = this.omit(params, ['cost', 'order_amount', 'orderAmount']);
+            const cost = this.safeStringN(paramsMarginMode, ['cost', 'order_amount', 'orderAmount']);
             const isPriceProvided = price !== undefined;
-            if ((market['spot'] === true) && (isPriceProvided || (cost !== undefined))) {
+            if ((this.safeBool(market, 'spot', false)) && (isPriceProvided || (cost !== undefined))) {
                 let quoteAmount = undefined;
                 if (cost !== undefined) {
                     quoteAmount = this.costToPrecision(symbol, cost);
@@ -1451,7 +1453,7 @@ class woo extends woo$1["default"] {
         else if (algoType !== 'POSITIONAL_TP_SL') {
             request['quantity'] = this.amountToPrecision(symbol, amount);
         }
-        const clientOrderId = this.safeStringN(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
+        const clientOrderId = this.safeStringN(paramsCost, ['clOrdID', 'clientOrderId', 'client_order_id']);
         if (clientOrderId !== undefined) {
             request[clientOrderIdKey] = clientOrderId;
         }
@@ -1477,14 +1479,11 @@ class woo extends woo$1["default"] {
         }
         else if (hasStopLoss || hasTakeProfit) {
             request['algoType'] = 'BRACKET';
-            const outterOrder = {
-                'symbol': market['id'],
-                'reduceOnly': false,
-                'algoType': 'POSITIONAL_TP_SL',
-                'childOrders': [],
-            };
-            const childOrders = outterOrder['childOrders'];
-            const closeSide = (orderSide === 'BUY') ? 'SELL' : 'BUY';
+            const childOrders = [];
+            let closeSide = 'BUY';
+            if (orderSide === 'BUY') {
+                closeSide = 'SELL';
+            }
             if (hasStopLoss) {
                 const stopLossPrice = this.safeString(stopLoss, 'triggerPrice', stopLoss);
                 const stopLossOrder = {
@@ -1507,12 +1506,18 @@ class woo extends woo$1["default"] {
                 };
                 childOrders.push(takeProfitOrder);
             }
+            const outterOrder = {
+                'symbol': market['id'],
+                'reduceOnly': false,
+                'algoType': 'POSITIONAL_TP_SL',
+                'childOrders': childOrders,
+            };
             request['childOrders'] = [outterOrder];
         }
-        params = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice']);
+        const paramsRequest = this.omit(paramsCost, ['clOrdID', 'clientOrderId', 'client_order_id', 'postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingTriggerPrice']);
         let response = undefined;
         if (isConditional) {
-            response = await this.v3PrivatePostTradeAlgoOrder(this.extend(request, params));
+            response = await this.v3PrivatePostTradeAlgoOrder(this.extend(request, paramsRequest));
             //
             // {
             //     "success": true,
@@ -1531,7 +1536,7 @@ class woo extends woo$1["default"] {
             //
         }
         else {
-            response = await this.v3PrivatePostTradeOrder(this.extend(request, params));
+            response = await this.v3PrivatePostTradeOrder(this.extend(request, paramsRequest));
             //
             //     {
             //         "success": true,
@@ -1550,8 +1555,7 @@ class woo extends woo$1["default"] {
         }
         let data = this.safeDict(response, 'data', {});
         data = this.safeDict(this.safeList(data, 'rows'), 0, data);
-        data['timestamp'] = this.safeString(response, 'timestamp');
-        return this.parseOrder(data, market);
+        return this.parseOrder(this.extend(data, { 'timestamp': this.safeString(response, 'timestamp') }), market);
     }
     encodeMarginMode(mode) {
         const modes = {
@@ -1624,8 +1628,8 @@ class woo extends woo$1["default"] {
             }
         }
         const isTrigger = this.safeBool2(params, 'trigger', 'stop', false);
-        params = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id', 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent', 'trigger', 'stop']);
-        const isConditional = (isTrigger === true) || isTrailing || (triggerPrice !== undefined) || (this.safeValue(params, 'childOrders') !== undefined);
+        const paramsOmitted = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id', 'stopPrice', 'triggerPrice', 'takeProfitPrice', 'stopLossPrice', 'trailingTriggerPrice', 'trailingAmount', 'trailingPercent', 'trigger', 'stop']);
+        const isConditional = (isTrigger) || isTrailing || (triggerPrice !== undefined) || (this.safeList(paramsOmitted, 'childOrders') !== undefined);
         let response = undefined;
         if (isConditional) {
             if (isByClientOrder) {
@@ -1634,7 +1638,7 @@ class woo extends woo$1["default"] {
             else {
                 request['algoOrderId'] = id;
             }
-            response = await this.v3PrivatePutTradeAlgoOrder(this.extend(request, params));
+            response = await this.v3PrivatePutTradeAlgoOrder(this.extend(request, paramsOmitted));
         }
         else {
             if (isByClientOrder) {
@@ -1643,7 +1647,7 @@ class woo extends woo$1["default"] {
             else {
                 request['orderId'] = id;
             }
-            response = await this.v3PrivatePutTradeOrder(this.extend(request, params));
+            response = await this.v3PrivatePutTradeOrder(this.extend(request, paramsOmitted));
         }
         //
         //     {
@@ -1678,8 +1682,8 @@ class woo extends woo$1["default"] {
      */
     async cancelOrder(id, symbol = undefined, params = {}) {
         const isTrigger = this.safeBool2(params, 'trigger', 'stop', false);
-        params = this.omit(params, ['trigger', 'stop']);
-        if ((isTrigger !== true) && (symbol === undefined)) {
+        const paramsOmitted = this.omit(params, ['trigger', 'stop']);
+        if ((!isTrigger) && (symbol === undefined)) {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument');
         }
         if (this.markets === undefined) {
@@ -1690,19 +1694,19 @@ class woo extends woo$1["default"] {
             market = this.market(symbol);
         }
         const request = {};
-        const clientOrderIdUnified = this.safeString2(params, 'clOrdID', 'clientOrderId');
-        const clientOrderIdExchangeSpecific = this.safeString(params, 'client_order_id', clientOrderIdUnified);
-        params = this.omit(params, ['clOrdID', 'clientOrderId', 'client_order_id']);
+        const clientOrderIdUnified = this.safeString2(paramsOmitted, 'clOrdID', 'clientOrderId');
+        const clientOrderIdExchangeSpecific = this.safeString(paramsOmitted, 'client_order_id', clientOrderIdUnified);
+        const paramsOmitted2 = this.omit(paramsOmitted, ['clOrdID', 'clientOrderId', 'client_order_id']);
         const isByClientOrder = clientOrderIdExchangeSpecific !== undefined;
         let response = undefined;
-        if (isTrigger === true) {
+        if (isTrigger) {
             if (isByClientOrder) {
                 request['clientAlgoOrderId'] = clientOrderIdExchangeSpecific;
             }
             else {
                 request['algoOrderId'] = id;
             }
-            response = await this.v3PrivateDeleteTradeAlgoOrder(this.extend(request, params));
+            response = await this.v3PrivateDeleteTradeAlgoOrder(this.extend(request, paramsOmitted2));
         }
         else {
             request['symbol'] = this.safeString(market, 'id');
@@ -1712,7 +1716,7 @@ class woo extends woo$1["default"] {
             else {
                 request['orderId'] = id;
             }
-            response = await this.v3PrivateDeleteTradeOrder(this.extend(request, params));
+            response = await this.v3PrivateDeleteTradeOrder(this.extend(request, paramsOmitted2));
         }
         //
         //     {
@@ -1749,7 +1753,7 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger');
-        params = this.omit(params, ['stop', 'trigger']);
+        const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         const request = {};
         if (symbol !== undefined) {
             const market = this.market(symbol);
@@ -1757,11 +1761,11 @@ class woo extends woo$1["default"] {
         }
         let response = undefined;
         if (trigger === true) {
-            response = await this.v3PrivateDeleteTradeAlgoOrders(params);
+            response = await this.v3PrivateDeleteTradeAlgoOrders(paramsOmitted);
         }
         else {
             // cancels both regular and algo orders
-            response = await this.v3PrivateDeleteTradeAllOrders(this.extend(request, params));
+            response = await this.v3PrivateDeleteTradeAllOrders(this.extend(request, paramsOmitted));
         }
         //
         //     {
@@ -1788,8 +1792,12 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
+        let triggerAfter = 0;
+        if ((timeout !== undefined) && (timeout > 0)) {
+            triggerAfter = (timeout > 900000) ? 900000 : timeout;
+        }
         const request = {
-            'triggerAfter': (timeout > 0) ? Math.min(timeout, 900000) : 0,
+            'triggerAfter': triggerAfter,
         };
         const response = await this.v3PrivatePostTradeCancelAllAfter(this.extend(request, params));
         //
@@ -1824,9 +1832,9 @@ class woo extends woo$1["default"] {
             market = this.market(symbol);
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger');
-        params = this.omit(params, ['stop', 'trigger']);
+        const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         const request = {};
-        const clientOrderId = this.safeString2(params, 'clOrdID', 'clientOrderId');
+        const clientOrderId = this.safeString2(paramsOmitted, 'clOrdID', 'clientOrderId');
         let response = undefined;
         if (trigger === true) {
             if (clientOrderId !== undefined) {
@@ -1835,7 +1843,7 @@ class woo extends woo$1["default"] {
             else {
                 request['algoOrderId'] = id;
             }
-            response = await this.v3PrivateGetTradeAlgoOrder(this.extend(request, params));
+            response = await this.v3PrivateGetTradeAlgoOrder(this.extend(request, paramsOmitted));
             //
             //     {
             //         "success": true,
@@ -1881,7 +1889,7 @@ class woo extends woo$1["default"] {
             else {
                 request['orderId'] = id;
             }
-            response = await this.v3PrivateGetTradeOrder(this.extend(request, params));
+            response = await this.v3PrivateGetTradeOrder(this.extend(request, paramsOmitted));
             //
             //     {
             //         "success": true,
@@ -1936,15 +1944,14 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchOrders', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchOrders', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallIncremental('fetchOrders', symbol, since, limit, params, 'page', 500);
+            return await this.fetchPaginatedCallIncremental('fetchOrders', symbol, since, limit, paramsPaginate, 'page', 500);
         }
         const request = {};
         let market = undefined;
-        const trigger = this.safeBool2(params, 'stop', 'trigger');
-        params = this.omit(params, ['stop', 'trigger']);
+        const trigger = this.safeBool2(paramsPaginate, 'stop', 'trigger');
+        const paramsOmitted = this.omit(paramsPaginate, ['stop', 'trigger']);
         if (symbol !== undefined) {
             market = this.market(symbol);
             request['symbol'] = market['id'];
@@ -1952,8 +1959,8 @@ class woo extends woo$1["default"] {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger(params, 'until'); // unified in milliseconds
-        params = this.omit(params, ['until']);
+        const until = this.safeInteger(paramsOmitted, 'until'); // unified in milliseconds
+        const paramsOmitted2 = this.omit(paramsOmitted, ['until']);
         if (until !== undefined) {
             request['endTime'] = until;
         }
@@ -1962,7 +1969,7 @@ class woo extends woo$1["default"] {
         }
         let response = undefined;
         if (trigger === true) {
-            response = await this.v3PrivateGetTradeAlgoOrders(this.extend(request, params));
+            response = await this.v3PrivateGetTradeAlgoOrders(this.extend(request, paramsOmitted2));
             //
             //     {
             //         "success": true,
@@ -2011,7 +2018,7 @@ class woo extends woo$1["default"] {
             //
         }
         else {
-            response = await this.v3PrivateGetTradeOrders(this.extend(request, params));
+            response = await this.v3PrivateGetTradeOrders(this.extend(request, paramsOmitted2));
             //
             //     {
             //         "success": true,
@@ -2210,11 +2217,10 @@ class woo extends woo$1["default"] {
         const orderId = this.safeString2(order, 'orderId', 'algoOrderId');
         const clientOrderId = this.omitZero(this.safeString2(order, 'clientOrderId', 'clientAlgoOrderId')); // Somehow, this always returns 0 for limit order
         const marketId = this.safeString(order, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString(order, 'price');
         const amount = this.safeString(order, 'quantity'); // This is base amount
-        const cost = this.safeString(order, 'amount'); // This is quote amount
         const orderType = this.safeStringLower(order, 'type');
         const status = this.safeString2(order, 'status', 'algoStatus');
         const side = this.safeStringLower(order, 'side');
@@ -2260,14 +2266,15 @@ class woo extends woo$1["default"] {
             'amount': amount,
             'filled': filled,
             'remaining': undefined, // computed by safeOrder from amount minus filled
-            'cost': cost,
+            // safeOrder derives the cost from filled and average; `amount` is the quote the order reserved
+            'cost': undefined,
             'trades': undefined,
             'fee': {
                 'cost': fee,
                 'currency': feeCurrency,
             },
             'info': order,
-        }, market);
+        }, marketResolved);
     }
     parseOrderStatus(status) {
         if (status !== undefined) {
@@ -2353,10 +2360,10 @@ class woo extends woo$1["default"] {
         //     }
         //
         const marketId = this.safeString(ticker, 'symbol');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const timestamp = this.safeInteger(ticker, 'timestamp');
         return this.safeTicker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'high': this.safeString(ticker, '24hHigh'),
@@ -2378,7 +2385,7 @@ class woo extends woo$1["default"] {
             'indexPrice': this.safeString(ticker, 'indexPrice'),
             'markPrice': this.safeString(ticker, 'markPrice'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -2394,7 +2401,7 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (market['swap'] !== true) {
+        if (!this.safeBool(market, 'swap', false)) {
             throw new errors.NotSupported(this.id + ' fetchTicker() supports swap markets only, there is no spot ticker endpoint');
         }
         const request = {
@@ -2428,8 +2435,9 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(response, 'data', {});
         const rows = this.safeList(data, 'rows', []);
-        const first = this.safeDict(rows, 0);
-        if (first === undefined) {
+        const first = this.safeDict(rows, 0, {});
+        const numRows = rows.length;
+        if (numRows === 0) {
             throw new errors.BadSymbol(this.id + ' fetchTicker() could not find ticker data for ' + symbol);
         }
         const ticker = this.extend({ 'timestamp': this.safeInteger(response, 'timestamp') }, first);
@@ -2457,20 +2465,21 @@ class woo extends woo$1["default"] {
                 // type" apart from a malformed request, marketSymbols still enforces that the
                 // rest of the list matches
                 const firstMarket = this.market(symbols[0]);
-                if (firstMarket['swap'] !== true) {
+                if (!this.safeBool(firstMarket, 'swap', false)) {
                     throw new errors.NotSupported(this.id + ' fetchTickers() supports swap markets only');
                 }
             }
         }
-        symbols = this.marketSymbols(symbols, 'swap', true, true);
-        if (symbols === undefined) {
-            let marketType = undefined;
-            [marketType, params] = this.handleMarketTypeAndParams('fetchTickers', undefined, params, 'swap');
+        const symbolsNormalized = this.marketSymbols(symbols, 'swap', true, true);
+        let paramsRequest = params;
+        if (symbolsNormalized === undefined) {
+            const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('fetchTickers', undefined, params, 'swap');
             if (marketType !== 'swap') {
                 throw new errors.NotSupported(this.id + ' fetchTickers() supports swap markets only');
             }
+            paramsRequest = paramsMarketType;
         }
-        const response = await this.v3PublicGetFutures(params);
+        const response = await this.v3PublicGetFutures(paramsRequest);
         //
         // same as fetchTicker, with multiple rows
         //
@@ -2490,7 +2499,7 @@ class woo extends woo$1["default"] {
             const ticker = this.extend({ 'timestamp': timestamp }, row);
             result.push(this.parseTicker(ticker));
         }
-        return this.filterByArrayTickers(result, 'symbol', symbols);
+        return this.filterByArrayTickers(result, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -2521,11 +2530,11 @@ class woo extends woo$1["default"] {
             request['after'] = since - 1; // #27793
         }
         const until = this.safeInteger(params, 'until');
-        params = this.omit(params, 'until');
+        const paramsOmitted = this.omit(params, 'until');
         if (until !== undefined) {
             request['before'] = until;
         }
-        const response = await this.v3PublicGetKlineHistory(this.extend(request, params));
+        const response = await this.v3PublicGetKlineHistory(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -2623,10 +2632,9 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchMyTrades', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallIncremental('fetchMyTrades', symbol, since, limit, params, 'page', 500);
+            return await this.fetchPaginatedCallIncremental('fetchMyTrades', symbol, since, limit, paramsPaginate, 'page', 500);
         }
         const request = {};
         let market = undefined;
@@ -2637,15 +2645,15 @@ class woo extends woo$1["default"] {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger(params, 'until'); // unified in milliseconds
-        params = this.omit(params, ['until']);
+        const until = this.safeInteger(paramsPaginate, 'until'); // unified in milliseconds
+        const paramsOmitted = this.omit(paramsPaginate, ['until']);
         if (until !== undefined) {
             request['endTime'] = until;
         }
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        const response = await this.v3PrivateGetTradeTransactionHistory(this.extend(request, params));
+        const response = await this.v3PrivateGetTradeTransactionHistory(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -2677,7 +2685,7 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(response, 'data', {});
         const trades = this.safeList(data, 'rows', []);
-        return this.parseTrades(trades, market, since, limit, params);
+        return this.parseTrades(trades, market, since, limit, paramsOmitted);
     }
     /**
      * @method
@@ -2819,7 +2827,7 @@ class woo extends woo$1["default"] {
         //         "timestamp": 1673323746259
         //     }
         //
-        const data = this.safeDict(response, 'data');
+        const data = this.safeDict(response, 'data', {});
         return this.parseBalance(data);
     }
     parseBalance(response) {
@@ -2828,7 +2836,7 @@ class woo extends woo$1["default"] {
         };
         const balances = this.safeList(response, 'holding', []);
         for (let i = 0; i < balances.length; i++) {
-            const balance = balances[i];
+            const balance = this.safeDict(balances, i);
             const code = this.safeCurrencyCode(this.safeString(balance, 'token'));
             const account = this.account();
             account['total'] = this.safeString(balance, 'holding');
@@ -2854,13 +2862,12 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         const request = {
             'token': currency['id'],
-            'network': this.networkCodeToId(networkCode, currency['code']),
+            'network': this.networkCodeToId(networkCode, this.safeString(currency, 'code')),
         };
-        const response = await this.v3PrivateGetAssetWalletDeposit(this.extend(request, params));
+        const response = await this.v3PrivateGetAssetWalletDeposit(this.extend(request, paramsNetworkCode));
         //
         //     {
         //         "success": true,
@@ -2875,16 +2882,17 @@ class woo extends woo$1["default"] {
         return this.parseDepositAddress(this.extend(data, { 'network': this.safeString(request, 'network') }), currency);
     }
     getDedicatedNetworkId(currency, params) {
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
-        networkCode = this.networkIdToCode(networkCode, currency['code']);
-        const networkEntry = (networkCode === undefined) ? undefined : this.safeDict(currency['networks'], networkCode);
+        const [networkCodeRaw, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
+        const networks = this.safeDict(currency, 'networks', {});
+        const currencyCode = this.safeString(currency, 'code', '');
+        const networkCode = this.networkIdToCode(networkCodeRaw, currencyCode);
+        const networkEntry = (networkCode === undefined) ? undefined : this.safeDict(networks, networkCode);
         if (networkEntry === undefined) {
-            const supportedNetworks = Object.keys(currency['networks']);
+            const supportedNetworks = Object.keys(networks);
             throw new errors.BadRequest(this.id + '  can not determine a network code, please provide unified "network" param, one from the following: ' + this.json(supportedNetworks));
         }
         const currentyNetworkId = this.safeString(networkEntry, 'currencyNetworkId');
-        return [currentyNetworkId, params];
+        return [currentyNetworkId, paramsNetworkCode];
     }
     parseDepositAddress(depositEntry, currency = undefined) {
         const address = this.safeString(depositEntry, 'address');
@@ -2908,8 +2916,7 @@ class woo extends woo$1["default"] {
             currency = this.currency(code);
             request['token'] = currency['id'];
         }
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         if (networkCode !== undefined) {
             request['network'] = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
         }
@@ -2919,12 +2926,12 @@ class woo extends woo$1["default"] {
         if (limit !== undefined) {
             request['size'] = Math.min(limit, 1000);
         }
-        const transactionType = this.safeString(params, 'type');
-        params = this.omit(params, 'type');
+        const transactionType = this.safeString(paramsNetworkCode, 'type');
+        const paramsOmitted = this.omit(paramsNetworkCode, 'type');
         if (transactionType !== undefined) {
             request['type'] = transactionType;
         }
-        const response = await this.v3PrivateGetAssetWalletHistory(this.extend(request, params));
+        const response = await this.v3PrivateGetAssetWalletHistory(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -2961,7 +2968,8 @@ class woo extends woo$1["default"] {
         //     }
         //
         const data = this.safeDict(response, 'data', {});
-        return [currency, this.safeList(data, 'rows', [])];
+        const rows = this.safeList(data, 'rows', []);
+        return rows;
     }
     /**
      * @method
@@ -2975,9 +2983,11 @@ class woo extends woo$1["default"] {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     async fetchLedger(code = undefined, since = undefined, limit = undefined, params = {}) {
-        const currencyRows = await this.getAssetHistoryRows(code, since, limit, params);
-        const currency = this.safeValue(currencyRows, 0);
-        const rows = this.safeList(currencyRows, 1);
+        const rows = await this.getAssetHistoryRows(code, since, limit, params);
+        let currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency(code);
+        }
         return this.parseLedger(rows, currency, since, limit, params);
     }
     parseLedgerEntry(item, currency = undefined) {
@@ -3005,10 +3015,13 @@ class woo extends woo$1["default"] {
         //
         const networkizedCode = this.safeString(item, 'token');
         const code = this.safeCurrencyCode(networkizedCode, currency);
-        currency = this.safeCurrency(code, currency);
+        const currencyResolved = this.safeCurrency(code, currency);
         const amount = this.safeNumber(item, 'amount');
         const side = this.safeString(item, 'tokenSide');
-        const direction = (side === 'DEPOSIT') ? 'in' : 'out';
+        let direction = 'out';
+        if (side === 'DEPOSIT') {
+            direction = 'in';
+        }
         const timestamp = this.safeTimestamp(item, 'createdTime');
         const fee = this.parseTokenAndFeeTemp(item, ['feeToken'], ['feeAmount']);
         return this.safeLedgerEntry({
@@ -3027,7 +3040,7 @@ class woo extends woo$1["default"] {
             'datetime': this.iso8601(timestamp),
             'type': this.parseLedgerEntryType(this.safeString(item, 'type')),
             'fee': fee,
-        }, currency);
+        }, currencyResolved);
     }
     parseLedgerEntryType(type) {
         const types = {
@@ -3036,7 +3049,7 @@ class woo extends woo$1["default"] {
         };
         return this.safeString(types, type, type);
     }
-    getCurrencyFromChaincode(networkizedCode, currency) {
+    getCurrencyFromChaincode(networkizedCode, currency = undefined) {
         if (currency !== undefined) {
             return currency;
         }
@@ -3046,11 +3059,10 @@ class woo extends woo$1["default"] {
             const firstPart = this.safeString(parts, 0);
             let currencyId = this.safeString(parts, 1, firstPart);
             if (partsLength > 2) {
-                currencyId += '_' + this.safeString(parts, 2);
+                currencyId = this.safeString(parts, 1, '') + '_' + this.safeString(parts, 2, '');
             }
-            currency = this.safeCurrency(currencyId);
+            return this.safeCurrency(currencyId);
         }
-        return currency;
     }
     /**
      * @method
@@ -3101,10 +3113,12 @@ class woo extends woo$1["default"] {
         const request = {
             'type': 'BALANCE',
         };
-        const currencyRows = await this.getAssetHistoryRows(code, since, limit, this.extend(request, params));
-        const currency = this.safeValue(currencyRows, 0);
-        const rows = this.safeList(currencyRows, 1, []);
-        return this.parseTransactions(rows, currency, since, limit, params);
+        const rows = await this.getAssetHistoryRows(code, since, limit, this.extend(request, params));
+        let currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency(code);
+        }
+        return this.parseTransactions(rows, currency, since, limit, this.omit(params, 'tokenSide'));
     }
     parseTransaction(transaction, currency = undefined) {
         //
@@ -3129,9 +3143,9 @@ class woo extends woo$1["default"] {
         //         "confirmedNumber": null
         //     }
         //
-        const networkizedCode = this.safeString(transaction, 'token');
+        const networkizedCode = this.safeString(transaction, 'token', '');
         const currencyDefined = this.getCurrencyFromChaincode(networkizedCode, currency);
-        const code = currencyDefined['code'];
+        const code = this.safeString(currencyDefined, 'code');
         let movementDirection = this.safeStringLowerN(transaction, ['token_side', 'tokenSide', 'type']);
         if (movementDirection === 'withdraw') {
             movementDirection = 'withdrawal';
@@ -3214,7 +3228,7 @@ class woo extends woo$1["default"] {
         const transfer = this.parseTransfer(data, currency);
         const transferOptions = this.safeDict(this.options, 'transfer', {});
         const fillResponseFromRequest = this.safeBool(transferOptions, 'fillResponseFromRequest', true);
-        if (fillResponseFromRequest === true) {
+        if (fillResponseFromRequest) {
             transfer['amount'] = amount;
             transfer['fromAccount'] = fromAccount;
             transfer['toAccount'] = toAccount;
@@ -3246,11 +3260,11 @@ class woo extends woo$1["default"] {
             request['startTime'] = since;
         }
         const until = this.safeInteger(params, 'until'); // unified in milliseconds
-        params = this.omit(params, ['until']);
+        const paramsOmitted = this.omit(params, ['until']);
         if (until !== undefined) {
             request['endTime'] = until;
         }
-        const response = await this.v3PrivateGetAssetTransferHistory(this.extend(request, params));
+        const response = await this.v3PrivateGetAssetTransferHistory(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -3284,7 +3298,7 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(response, 'data', {});
         const rows = this.safeList(data, 'rows', []);
-        return this.parseTransfers(rows, currency, since, limit, params);
+        return this.parseTransfers(rows, currency, since, limit, paramsOmitted);
     }
     parseTransfer(transfer, currency = undefined) {
         //
@@ -3353,32 +3367,32 @@ class woo extends woo$1["default"] {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        this.checkAddress(address);
+        this.checkAddress(address, code, tagWithdrawTag);
         const currency = this.currency(code);
         const request = {
             'amount': amount,
             'address': address,
         };
-        if (tag !== undefined) {
-            request['extra'] = tag;
+        if (tagWithdrawTag !== undefined) {
+            request['extra'] = tagWithdrawTag;
         }
-        const network = this.safeString(params, 'network');
+        const network = this.safeString(paramsWithdrawTag, 'network');
         if (network === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' withdraw() requires a network parameter for ' + code);
         }
-        params = this.omit(params, 'network');
+        const paramsOmitted = this.omit(paramsWithdrawTag, 'network');
         request['token'] = currency['id'];
-        request['network'] = this.networkCodeToId(network, currency['code']);
-        const response = await this.v3PrivatePostAssetWalletWithdraw(this.extend(request, params));
+        request['network'] = this.networkCodeToId(network, this.safeString(currency, 'code'));
+        const response = await this.v3PrivatePostAssetWalletWithdraw(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -3392,8 +3406,8 @@ class woo extends woo$1["default"] {
             'currency': code,
             'amount': amount,
             'addressTo': address,
-            'tag': tag,
-            'network': network,
+            'tag': tagWithdrawTag,
+            'network': this.safeString(this.networkAliases, network, network),
             'type': 'withdrawal',
             'status': 'pending',
         });
@@ -3414,11 +3428,7 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let market = undefined;
-        if (symbol !== undefined) {
-            market = this.market(symbol);
-            symbol = market['symbol'];
-        }
+        const symbolResolved = (symbol !== undefined) ? this.safeString(this.market(symbol), 'symbol') : undefined;
         const currency = this.currency(code);
         const request = {
             'token': currency['id'], // interest token that you want to repay
@@ -3433,7 +3443,7 @@ class woo extends woo$1["default"] {
         const transaction = this.parseMarginLoan(response, currency);
         return this.extend(transaction, {
             'amount': amount,
-            'symbol': symbol,
+            'symbol': symbolResolved,
         });
     }
     parseMarginLoan(info, currency = undefined) {
@@ -3453,85 +3463,95 @@ class woo extends woo$1["default"] {
         };
     }
     nonce() {
-        return this.milliseconds() - this.options['timeDifference'];
+        return this.milliseconds() - this.safeInteger(this.options, 'timeDifference', 0);
     }
-    sign(path, section = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, section = ['public'], method = 'GET', params = {}) {
+        let requestHeaders = undefined;
+        let requestBody = undefined;
         const version = section[0];
         const access = section[1];
         const pathWithParams = this.implodeParams(path, params);
-        let url = this.implodeHostname(this.urls['api'][access]);
-        url += '/' + version + '/';
-        params = this.omit(params, this.extractParams(path));
-        params = this.keysort(params);
+        const baseApiUrl = this.safeString(this.urls['api'], access);
+        if (baseApiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        const urlPrefix = this.implodeHostname(baseApiUrl) + '/' + version + '/';
+        const paramsSorted = this.keysort(this.omit(params, this.extractParams(path)));
+        let url = urlPrefix;
         if (access === 'public') {
-            url += access + '/' + pathWithParams;
-            if (Object.keys(params).length > 0) {
-                url += '?' + this.urlencode(params);
+            const publicUrl = urlPrefix + 'public/' + pathWithParams;
+            url = publicUrl;
+            if (Object.keys(paramsSorted).length > 0) {
+                url = publicUrl + '?' + this.urlencode(paramsSorted);
             }
         }
         else if (access === 'pub') {
-            url += pathWithParams;
-            if (Object.keys(params).length > 0) {
-                url += '?' + this.urlencode(params);
+            url = urlPrefix + pathWithParams;
+            if (Object.keys(paramsSorted).length > 0) {
+                url = urlPrefix + pathWithParams + '?' + this.urlencode(paramsSorted);
             }
         }
         else {
             this.checkRequiredCredentials();
             if (method === 'POST' && (path === 'trade/algoOrder' || path === 'trade/order')) {
                 const isSandboxMode = this.safeBool(this.options, 'sandboxMode', false);
-                if (isSandboxMode !== true) {
+                if (!isSandboxMode) {
                     const applicationId = 'bc830de7-50f3-460b-9ee0-f430f83f9dad';
                     const brokerId = this.safeString(this.options, 'brokerId', applicationId);
                     const isTrigger = path.indexOf('algo') > -1;
                     if (isTrigger) {
-                        params['brokerId'] = brokerId;
+                        paramsSorted['brokerId'] = brokerId;
                     }
                     else {
-                        params['broker_id'] = brokerId;
+                        paramsSorted['broker_id'] = brokerId;
                     }
                 }
-                params = this.keysort(params);
             }
+            const paramsSigned = this.keysort(paramsSorted);
             let auth = '';
             const ts = this.nonce().toString();
-            url += pathWithParams;
-            headers = {
+            const authBase = ts + method + '/' + version + '/' + pathWithParams;
+            url = urlPrefix + pathWithParams;
+            const signedHeaders = {
                 'x-api-key': this.apiKey,
                 'x-api-timestamp': ts,
             };
             if (version === 'v3') {
-                auth = ts + method + '/' + version + '/' + pathWithParams;
+                auth = authBase;
                 if (method === 'POST' || method === 'PUT') {
-                    body = this.json(params);
-                    auth += body;
-                    headers['content-type'] = 'application/json';
+                    const jsonBody = this.json(paramsSigned);
+                    requestBody = jsonBody;
+                    auth = authBase + jsonBody;
+                    signedHeaders['content-type'] = 'application/json';
                 }
                 else {
-                    if (Object.keys(params).length > 0) {
-                        const query = this.urlencode(params);
-                        url += '?' + query;
-                        auth += '?' + query;
+                    if (Object.keys(paramsSigned).length > 0) {
+                        const query = this.urlencode(paramsSigned);
+                        url = urlPrefix + pathWithParams + '?' + query;
+                        auth = authBase + '?' + query;
                     }
                 }
             }
             else {
-                auth = this.urlencode(params);
+                const encodedParams = this.urlencode(paramsSigned);
+                auth = encodedParams;
                 if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
-                    body = auth;
+                    requestBody = encodedParams;
                 }
                 else {
-                    if (Object.keys(params).length > 0) {
-                        url += '?' + auth;
+                    if (Object.keys(paramsSigned).length > 0) {
+                        url = urlPrefix + pathWithParams + '?' + encodedParams;
                     }
                 }
-                auth += '|' + ts;
-                headers['content-type'] = 'application/x-www-form-urlencoded';
+                auth = encodedParams + '|' + ts;
+                signedHeaders['content-type'] = 'application/x-www-form-urlencoded';
             }
-            headers['x-api-signature'] = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
+            signedHeaders['x-api-signature'] = this.hmac(this.encode(auth), this.encode(this.secret), sha2_js.sha256);
+            requestHeaders = signedHeaders;
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3539,9 +3559,9 @@ class woo extends woo$1["default"] {
         //     400 Bad Request {"success":false,"code":-1012,"message":"Amount is required for buy market orders when margin disabled."}
         //                     {"code":"-1011","message":"The system is under maintenance.","success":false}
         //
-        const success = this.safeBool(response, 'success');
+        const success = this.safeBool(response, 'success', false);
         const errorCode = this.safeString(response, 'code');
-        if (success !== true) {
+        if (!success) {
             const feedback = this.id + ' ' + this.json(response);
             this.throwBroadlyMatchedException(this.exceptions['broad'], body, feedback);
             this.throwExactlyMatchedException(this.exceptions['exact'], errorCode, feedback);
@@ -3599,10 +3619,9 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchFundingHistory', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallIncremental('fetchFundingHistory', symbol, since, limit, params, 'page', 500);
+            return await this.fetchPaginatedCallIncremental('fetchFundingHistory', symbol, since, limit, paramsPaginate, 'page', 500);
         }
         const request = {};
         let market = undefined;
@@ -3613,15 +3632,15 @@ class woo extends woo$1["default"] {
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        const until = this.safeInteger(params, 'until'); // unified in milliseconds
-        params = this.omit(params, ['until']);
+        const until = this.safeInteger(paramsPaginate, 'until'); // unified in milliseconds
+        const paramsOmitted = this.omit(paramsPaginate, ['until']);
         if (until !== undefined) {
             request['endTime'] = until;
         }
         if (limit !== undefined) {
             request['size'] = Math.min(limit, 500);
         }
-        const response = await this.v3PrivateGetFuturesFundingFeeHistory(this.extend(request, params));
+        const response = await this.v3PrivateGetFuturesFundingFeeHistory(this.extend(request, paramsOmitted));
         //
         //     {
         //         "success": true,
@@ -3675,7 +3694,7 @@ class woo extends woo$1["default"] {
         //     }
         //
         const symbol = this.safeString(fundingRate, 'symbol');
-        market = this.market(symbol);
+        const marketResolved = this.market(symbol);
         const nextFundingTimestamp = this.safeInteger2(fundingRate, 'nextFundingTime', 'fundingTs');
         const estFundingRateTimestamp = this.safeInteger(fundingRate, 'estFundingRateTimestamp');
         const lastFundingRateTimestamp = this.safeInteger(fundingRate, 'lastFundingRateTimestamp');
@@ -3686,7 +3705,7 @@ class woo extends woo$1["default"] {
         }
         return {
             'info': fundingRate,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'markPrice': undefined,
             'indexPrice': undefined,
             'interestRate': this.parseNumber('0'),
@@ -3773,7 +3792,7 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const response = await this.v3PublicGetFundingRate(params);
         //
         //     {
@@ -3797,7 +3816,7 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(response, 'data', {});
         const rows = this.safeList(data, 'rows', []);
-        return this.parseFundingRates(rows, symbols);
+        return this.parseFundingRates(rows, symbolsNormalized);
     }
     /**
      * @method
@@ -3816,24 +3835,23 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let paginate = false;
-        [paginate, params] = this.handleOptionAndParams(params, 'fetchFundingRateHistory', 'paginate');
+        const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallIncremental('fetchFundingRateHistory', symbol, since, limit, params, 'page', 25);
+            return await this.fetchPaginatedCallIncremental('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'page', 25);
         }
         if (symbol === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        let request = {
+        const symbolValue = this.safeString(market, 'symbol');
+        const request = {
             'symbol': market['id'],
         };
         if (since !== undefined) {
             request['startTime'] = since;
         }
-        [request, params] = this.handleUntilOption('endTime', request, params);
-        const response = await this.v3PublicGetFundingRateHistory(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, paramsPaginate);
+        const response = await this.v3PublicGetFundingRateHistory(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "success": true,
@@ -3872,7 +3890,7 @@ class woo extends woo$1["default"] {
             });
         }
         const sorted = this.sortBy(rates, 'timestamp');
-        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
+        return this.filterBySymbolSinceLimit(sorted, symbolValue, since, limit);
     }
     /**
      * @method
@@ -3922,7 +3940,7 @@ class woo extends woo$1["default"] {
         }
         const market = this.market(symbol);
         let response = undefined;
-        if (market['spot'] === true) {
+        if (this.safeBool(market, 'spot', false)) {
             response = await this.v3PrivateGetAccountInfo(params);
             //
             //     {
@@ -3954,14 +3972,13 @@ class woo extends woo$1["default"] {
             //     }
             //
         }
-        else if (market['swap'] === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             const request = {
                 'symbol': market['id'],
             };
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('fetchLeverage', params, 'cross');
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('fetchLeverage', params, 'cross');
             request['marginMode'] = this.encodeMarginMode(marginMode);
-            response = await this.v3PrivateGetFuturesLeverage(this.extend(request, params));
+            response = await this.v3PrivateGetFuturesLeverage(this.extend(request, paramsMarginMode));
             //
             // HEDGE_MODE
             //     {
@@ -4004,14 +4021,15 @@ class woo extends woo$1["default"] {
             //
         }
         else {
-            throw new errors.NotSupported(this.id + ' fetchLeverage() is not supported for ' + market['type'] + ' markets');
+            const marketType = this.safeString(market, 'type', '');
+            throw new errors.NotSupported(this.id + ' fetchLeverage() is not supported for ' + marketType + ' markets');
         }
         const data = this.safeDict(response, 'data', {});
         return this.parseLeverage(data, market);
     }
     parseLeverage(leverage, market = undefined) {
         const marketId = this.safeString(leverage, 'symbol');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         const marginMode = this.safeStringLower(leverage, 'marginMode');
         let spotLeverage = this.safeInteger(leverage, 'leverage');
         if (spotLeverage === 0) {
@@ -4037,7 +4055,7 @@ class woo extends woo$1["default"] {
         }
         return {
             'info': leverage,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'marginMode': marginMode,
             'longLeverage': longLeverage,
             'shortLeverage': shortLeverage,
@@ -4067,18 +4085,18 @@ class woo extends woo$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        if ((symbol === undefined) || (this.safeBool(market, 'spot') === true)) {
+        if ((symbol === undefined) || (this.safeBool(market, 'spot', false))) {
             return await this.v3PrivatePostSpotMarginLeverage(this.extend(request, params));
         }
-        else if (this.safeBool(market, 'swap') === true) {
+        else if (this.safeBool(market, 'swap', false)) {
             request['symbol'] = this.safeString(market, 'id');
-            let marginMode = undefined;
-            [marginMode, params] = this.handleMarginModeAndParams('setLeverage', params, 'cross');
+            const [marginMode, paramsMarginMode] = this.handleMarginModeAndParams('setLeverage', params, 'cross');
             request['marginMode'] = this.encodeMarginMode(marginMode);
-            return await this.v3PrivatePutFuturesLeverage(this.extend(request, params));
+            return await this.v3PrivatePutFuturesLeverage(this.extend(request, paramsMarginMode));
         }
         else {
-            throw new errors.NotSupported(this.id + ' fetchLeverage() is not supported for ' + this.safeString(market, 'type') + ' markets');
+            const marketType = this.safeString(market, 'type', '');
+            throw new errors.NotSupported(this.id + ' setLeverage() is not supported for ' + marketType + ' markets');
         }
     }
     /**
@@ -4189,12 +4207,12 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const request = {};
-        if (symbols !== undefined) {
-            const symbolsLength = symbols.length;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                const market = this.market(symbols[0]);
+                const market = this.market(symbolsNormalized[0]);
                 request['symbol'] = market['id'];
             }
         }
@@ -4232,7 +4250,7 @@ class woo extends woo$1["default"] {
         //
         const result = this.safeDict(response, 'data', {});
         const positions = this.safeList(result, 'positions', []);
-        return this.parsePositions(positions, symbols);
+        return this.parsePositions(positions, symbolsNormalized);
     }
     parsePosition(position, market = undefined) {
         //
@@ -4284,7 +4302,7 @@ class woo extends woo$1["default"] {
         //     }
         //
         const contract = this.safeString(position, 'symbol');
-        market = this.safeMarket(contract, market);
+        const marketResolved = this.safeMarket(contract, market);
         let size = this.safeString(position, 'holding');
         let side = undefined;
         if (Precise["default"].stringGt(size, '0')) {
@@ -4293,7 +4311,7 @@ class woo extends woo$1["default"] {
         else {
             side = 'short';
         }
-        const contractSize = this.safeString(market, 'contractSize');
+        const contractSize = this.safeString(marketResolved, 'contractSize');
         const markPrice = this.safeString2(position, 'markPrice', 'mark_price');
         const timestampString = this.safeString(position, 'timestamp');
         let timestamp = undefined;
@@ -4311,10 +4329,15 @@ class woo extends woo$1["default"] {
         size = Precise["default"].stringAbs(size);
         const notional = Precise["default"].stringMul(size, markPrice);
         const positionSide = this.safeString(position, 'positionSide'); // 'SHORT' or 'LONG' for hedged, 'BOTH' for non-hedged
+        const marginMode = this.safeStringLower2(position, 'marginMode', 'margin_mode');
+        let positionMargin = undefined;
+        if (marginMode === 'isolated') {
+            positionMargin = this.safeNumber2(position, 'isolatedMarginAmount', 'isolated_margin_amount');
+        }
         return this.safePosition({
             'info': position,
             'id': undefined,
-            'symbol': this.safeString(market, 'symbol'),
+            'symbol': this.safeString(marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'lastUpdateTimestamp': undefined,
@@ -4332,8 +4355,9 @@ class woo extends woo$1["default"] {
             'liquidationPrice': this.safeNumber2(position, 'estLiqPrice', 'est_liq_price'),
             'markPrice': this.parseNumber(markPrice),
             'lastPrice': undefined,
+            'positionMargin': positionMargin,
             'collateral': undefined,
-            'marginMode': this.safeStringLower2(position, 'marginMode', 'margin_mode'),
+            'marginMode': marginMode,
             'side': side,
             'percentage': undefined,
             'hedged': positionSide !== 'BOTH',
@@ -4479,15 +4503,15 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let request = {};
-        [request, params] = this.handleUntilOption('endTime', request, params);
+        const request = {};
         if (since !== undefined) {
             request['startTime'] = since;
         }
         if (limit !== undefined) {
             request['size'] = limit;
         }
-        const response = await this.v3PrivateGetConvertTrades(this.extend(request, params));
+        const [requestUntil, paramsUntil] = this.handleUntilOption('endTime', request, params);
+        const response = await this.v3PrivateGetConvertTrades(this.extend(requestUntil, paramsUntil));
         //
         //     {
         //         "success": true,
@@ -4644,12 +4668,12 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, true, true, true);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true, true);
         const request = {};
-        if (symbols !== undefined) {
-            const symbolsLength = symbols.length;
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
-                const market = this.market(symbols[0]);
+                const market = this.market(symbolsNormalized[0]);
                 request['symbol'] = market['id'];
             }
         }
@@ -4687,7 +4711,7 @@ class woo extends woo$1["default"] {
         //
         const result = this.safeDict(response, 'data', {});
         const positions = this.safeList(result, 'positions', []);
-        return this.parseADLRanks(positions, symbols);
+        return this.parseADLRanks(positions, symbolsNormalized);
     }
     parseADLRank(info, market = undefined) {
         //
@@ -4733,7 +4757,7 @@ class woo extends woo$1["default"] {
         const networkKeys = Object.keys(networks);
         for (let i = 0; i < networkKeys.length; i++) {
             const network = networkKeys[i];
-            if (network === 'ETH') {
+            if (network === 'ERC20') {
                 return network;
             }
         }

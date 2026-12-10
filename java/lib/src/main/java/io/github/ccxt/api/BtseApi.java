@@ -92,9 +92,9 @@ public class BtseApi extends Exchange
      * Calls the publicGetSpotApiV33Time endpoint.
      *
      * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
+     * @return a JSON object
      */
-    public CompletableFuture<Object>  publicGetSpotApiV33Time (Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>>  publicGetSpotApiV33Time (Object... optionalArgs)
     {
         return this.callAsync ("publicGetSpotApiV33Time", optionalArgs);
     }
@@ -1357,9 +1357,9 @@ public class BtseApi extends Exchange
      * Calls the privateDeleteFuturesApiV23Order endpoint.
      *
      * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
+     * @return a JSON array
      */
-    public CompletableFuture<Object>  privateDeleteFuturesApiV23Order (Object... optionalArgs)
+    public CompletableFuture<List<Object>>  privateDeleteFuturesApiV23Order (Object... optionalArgs)
     {
         return this.callAsync ("privateDeleteFuturesApiV23Order", optionalArgs);
     }

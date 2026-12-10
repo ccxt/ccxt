@@ -1,10 +1,11 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,13 +14,13 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchFundingRateHistory extends BaseTest {
-    public CompletableFuture<Object> testFetchFundingRateHistory(BaseExchange exchange, Object skippedProperties, Object symbol)
+    public CompletableFuture<Object> testFetchFundingRateHistory(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchFundingRateHistory";
-        Object fundingRatesHistory = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchFundingRateHistory", new Object[]{symbol})).join();
+        Object fundingRatesHistory = (exchange.fetchFundingRateHistory(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, fundingRatesHistory, symbol);
         for (var i = 0; i < ((List<?>)fundingRatesHistory).size(); i++)
         {

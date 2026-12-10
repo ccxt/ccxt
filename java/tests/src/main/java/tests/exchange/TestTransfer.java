@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestTransfer extends BaseTest {
-    public static void testTransfer(BaseExchange exchange, Object skippedProperties, Object method, Object entry, Object requestedCode)
+    public static void testTransfer(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String requestedCode)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -29,10 +28,10 @@ public class TestTransfer extends BaseTest {
             put( "toAccount", "swap" );
             put( "status", "ok" );
         }};
-        List<Object> emptyAllowedFor = new ArrayList<Object>(Arrays.asList("fromAccount", "toAccount"));
+        List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("fromAccount", "toAccount"));
         TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry, exchange.milliseconds());
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, ((Map<String, Object>)entry).get("currency"), requestedCode);
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (((Map<String, Object>)entry).get("currency")), requestedCode);
         //
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, entry, "status", new ArrayList<Object>(Arrays.asList("ok", "pending", "failed")));
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");

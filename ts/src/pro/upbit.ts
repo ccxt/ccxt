@@ -6,13 +6,15 @@ import upbitRest from '../upbit.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
 import type { Int, Str, Order, OrderBook, Trade, Ticker, Dict, Balances, Tickers, Strings, OHLCV, Market, FeeString } from '../base/types.js';
 import { jwt } from '../base/functions/rsa.js';
+import { Precise } from '../base/Precise.js';
 import Client from '../base/ws/Client.js';
 import { NotSupported } from '../base/errors.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class upbit extends upbitRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -41,15 +43,13 @@ export default class upbit extends upbitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        if (symbols === undefined) {
-            symbols = this.symbols;
+        let symbolsNormalized: string[] = this.symbols;
+        const requestedSymbols: Strings = this.marketSymbols (symbols);
+        if (requestedSymbols !== undefined) {
+            symbolsNormalized = requestedSymbols;
         }
-        symbols = this.marketSymbols (symbols);
-        if (symbols === undefined) {
-            symbols = [];
-        }
-        const marketIds = this.marketIds (symbols);
-        const url = this.implodeParams (this.urls['api']['ws'], {
+        const marketIds = this.marketIds (symbolsNormalized);
+        const url = this.implodeParams (this.safeString (this.urls['api'], 'ws'), {
             'hostname': this.hostname,
         });
         const client = this.client (url);
@@ -57,11 +57,11 @@ export default class upbit extends upbitRest {
         if (!(subscriptionsKey in client.subscriptions)) {
             client.subscriptions[subscriptionsKey] = this.createSafeDictionary (true);
         }
-        const subscriptions = client.subscriptions[subscriptionsKey];
+        const subscriptions = this.safeDict (client.subscriptions, subscriptionsKey, {});
         const messageHashes: string[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const marketId = marketIds[i];
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const marketId = this.safeString (marketIds, i, '');
+            const symbol = this.safeString (symbolsNormalized, i, '');
             const messageHash = channel + ':' + symbol;
             messageHashes.push (messageHash);
             if (!(messageHash in subscriptions)) {
@@ -76,7 +76,8 @@ export default class upbit extends upbitRest {
                 'ticket': this.uuid (),
             },
         ];
-        const channelKeys = Object.keys (subscriptions);
+        const channelsByHash: Dict = this.extend ({}, subscriptions);
+        const channelKeys = Object.keys (channelsByHash);
         for (let i = 0; i < channelKeys.length; i++) {
             const key = channelKeys[i];
             finalMessage.push (subscriptions[key]);
@@ -110,10 +111,14 @@ export default class upbit extends upbitRest {
         const newTickers = await this.watchPublicMultiple (symbols, 'ticker');
         if (this.newUpdates) {
             const tickers: Dict = {};
-            tickers[newTickers['symbol']] = newTickers;
+            const newTickersSymbol = this.safeString (newTickers, 'symbol');
+            if (newTickersSymbol !== undefined) {
+                tickers[newTickersSymbol] = newTickers;
+            }
             return tickers;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbols);
+        const tickerSymbols: Strings = this.marketSymbols (symbols);
+        return this.filterByArray (this.tickers, 'symbol', tickerSymbols);
     }
 
     /**
@@ -127,8 +132,8 @@ export default class upbit extends upbitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        return this.watchTradesForSymbols ([ symbol ], since, limit, params);
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        return await this.watchTradesForSymbols ([ symbol ], since, limit, params);
     }
 
     /**
@@ -144,12 +149,13 @@ export default class upbit extends upbitRest {
      */
     override async watchTradesForSymbols (symbols: string[], since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         const trades = await this.watchPublicMultiple (symbols, 'trade');
+        const first = this.safeDict (trades, 0);
+        const tradeSymbol = this.safeString (first, 'symbol');
+        let limitResolved = limit;
         if (this.newUpdates) {
-            const first = this.safeDict (trades, 0);
-            const tradeSymbol = this.safeString (first, 'symbol');
-            limit = trades.getLimit (tradeSymbol, limit);
+            limitResolved = trades.getLimit (tradeSymbol, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -163,7 +169,7 @@ export default class upbit extends upbitRest {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        const orderbook = await this.watchPublicMultiple ([ symbol ], 'orderbook');
+        const orderbook: WsOrderBook = await this.watchPublicMultiple ([ symbol ], 'orderbook');
         return orderbook.limit ();
     }
 
@@ -226,12 +232,12 @@ export default class upbit extends upbitRest {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         const ticker = this.parseTicker (message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString (ticker, 'symbol');
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve (ticker, messageHash);
         }
-        const messageHash = 'ticker:' + symbol;
-        client.resolve (ticker, messageHash);
     }
 
     handleOrderBook (client: Client, message: Dict) {
@@ -259,7 +265,7 @@ export default class upbit extends upbitRest {
         const type = this.safeString (message, 'stream_type');
         const options = this.safeDict (this.options, 'watchOrderBook', {});
         const limit = this.safeInteger (options, 'limit', 15);
-        if (type === 'SNAPSHOT') {
+        if ((type === 'SNAPSHOT') && !(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ({}, limit);
         }
         const orderbook = this.orderbooks[symbol];
@@ -267,24 +273,25 @@ export default class upbit extends upbitRest {
         // the "REALTIME" deltas are not incremental
         // therefore we reset the orderbook on each update
         // and reinitialize it again with new bidasks
-        orderbook.reset ({});
-        orderbook['symbol'] = symbol;
-        const bids = orderbook['bids'];
-        const asks = orderbook['asks'];
-        const data = this.safeList (message, 'orderbook_units', []);
-        for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
-            const ask_price = this.safeFloat (entry, 'ask_price');
-            const ask_size = this.safeFloat (entry, 'ask_size');
-            const bid_price = this.safeFloat (entry, 'bid_price');
-            const bid_size = this.safeFloat (entry, 'bid_size');
-            asks.store (ask_price, ask_size);
-            bids.store (bid_price, bid_size);
-        }
+        const data: Dict[] = this.safeList (message, 'orderbook_units', []);
         const timestamp = this.safeInteger (message, 'timestamp');
-        const datetime = this.iso8601 (timestamp);
-        orderbook['timestamp'] = timestamp;
-        orderbook['datetime'] = datetime;
+        const bidsSnapshot: any[] = [];
+        const asksSnapshot: any[] = [];
+        for (let i = 0; i < data.length; i++) {
+            const entry = this.safeDict (data, i);
+            const bidPrice = this.safeNumber (entry, 'bid_price');
+            const bidSize = this.safeNumber (entry, 'bid_size');
+            const askPrice = this.safeNumber (entry, 'ask_price');
+            const askSize = this.safeNumber (entry, 'ask_size');
+            if ((bidPrice !== undefined) && (bidSize !== undefined)) {
+                bidsSnapshot.push ([ bidPrice, bidSize ]);
+            }
+            if ((askPrice !== undefined) && (askSize !== undefined)) {
+                asksSnapshot.push ([ askPrice, askSize ]);
+            }
+        }
+        const snapshot = this.parseOrderBook ({ 'bids': bidsSnapshot, 'asks': asksSnapshot }, symbol, timestamp);
+        orderbook.reset (snapshot);
         const messageHash = 'orderbook:' + symbol;
         client.resolve (orderbook, messageHash);
     }
@@ -305,7 +312,7 @@ export default class upbit extends upbitRest {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         const trade = this.parseTrade (message);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString (trade, 'symbol');
         if (symbol === undefined) {
             return;
         }
@@ -342,7 +349,7 @@ export default class upbit extends upbitRest {
         client.resolve (ohlcv, messageHash);
     }
 
-    async authenticate (params: Dict = {}) {
+    authenticate (params: Dict = {}) {
         this.checkRequiredCredentials ();
         const wsOptions = this.safeDict (this.options, 'ws', {});
         const authenticated = this.safeString (wsOptions, 'token');
@@ -360,60 +367,51 @@ export default class upbit extends upbitRest {
             };
             this.options['ws'] = wsOptions;
         }
-        const url = this.urls['api']['ws'] + '/private';
-        const client = this.client (url);
-        return client;
     }
 
     async watchPrivate (symbol: Str, channel: string, messageHash: string, params: Dict = {}) {
-        await this.authenticate ();
+        this.authenticate ();
         const request: Dict = {
             'type': channel,
         };
+        let messageHashResolved: string = messageHash;
+        let channelKey: string = channel;
         if (symbol !== undefined) {
             await this.loadMarkets ();
             const market = this.market (symbol);
-            symbol = market['symbol'];
-            const symbols = [ symbol ];
-            const marketIds = this.marketIds (symbols);
-            request['codes'] = marketIds;
-            messageHash = messageHash + ':' + symbol;
+            const symbolResolved = this.safeString (market, 'symbol', '');
+            request['codes'] = this.marketIds ([ symbolResolved ]);
+            messageHashResolved = messageHash + ':' + symbolResolved;
+            channelKey = channel + ':' + symbolResolved;
         }
-        let url = this.implodeParams (this.urls['api']['ws'], {
+        const url = this.implodeParams (this.safeString (this.urls['api'], 'ws'), {
             'hostname': this.hostname,
-        });
-        url += '/private';
+        }) + '/private';
         const client = this.client (url);
         // Track private channel subscriptions to support multiple concurrent watches
         const subscriptionsKey = 'upbitPrivateSubscriptions';
         if (!(subscriptionsKey in client.subscriptions)) {
             client.subscriptions[subscriptionsKey] = this.createSafeDictionary (true);
         }
-        let channelKey = channel;
-        if (symbol !== undefined) {
-            channelKey = channel + ':' + symbol;
-        }
-        const subscriptions = client.subscriptions[subscriptionsKey];
+        const subscriptions = this.safeDict (client.subscriptions, subscriptionsKey, {});
         const isNewChannel = !(channelKey in subscriptions);
         if (isNewChannel) {
             subscriptions[channelKey] = request;
         }
         // Build subscription message with all requested private channels
         // Format: [{'ticket': uuid}, {'type': 'myOrder'}, {'type': 'myAsset'}, ...]
-        const requests: Dict[] = [];
-        const channelKeys = Object.keys (subscriptions);
-        for (let i = 0; i < channelKeys.length; i++) {
-            requests.push (subscriptions[channelKeys[i]]);
-        }
         const message: Dict[] = [
             {
                 'ticket': this.uuid (),
             },
         ];
-        for (let i = 0; i < requests.length; i++) {
-            message.push (requests[i]);
+        const channelsByKey: Dict = this.extend ({}, subscriptions);
+        const channelKeys = Object.keys (channelsByKey);
+        for (let i = 0; i < channelKeys.length; i++) {
+            const storedKey = channelKeys[i];
+            message.push (subscriptions[storedKey]);
         }
-        return await this.watch (url, messageHash, message, messageHash);
+        return await this.watch (url, messageHashResolved, message, messageHashResolved);
     }
 
     /**
@@ -434,10 +432,11 @@ export default class upbit extends upbitRest {
         const channel = 'myOrder';
         const messageHash = 'myOrder';
         const orders = await this.watchPrivate (symbol, channel, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit (symbol, limit);
+            limitResolved = orders.getLimit (symbol, limit);
         }
-        return this.filterBySymbolSinceLimit (orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (orders, symbol, since, limitResolved, true);
     }
 
     /**
@@ -458,13 +457,14 @@ export default class upbit extends upbitRest {
         const channel = 'myOrder';
         const messageHash = 'myTrades';
         const trades = await this.watchPrivate (symbol, channel, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (symbol, limit);
+            limitResolved = trades.getLimit (symbol, limit);
         }
-        return this.filterBySymbolSinceLimit (trades, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (trades, symbol, since, limitResolved, true);
     }
 
-    parseWsOrderStatus (status: Str) {
+    parseWsOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'wait': 'open',
             'done': 'closed',
@@ -487,17 +487,26 @@ export default class upbit extends upbitRest {
         //     "ask_bid": "BID",
         //     "order_type": "limit",
         //     "state": "trade",
-        //     "price": 0.001453,
+        //     "trade_uuid": "68315169-fba4-4175-ade3-aff14a616657",
+        //     "price": 0.001453,                 // order price, or the fill price when state is trade
         //     "avg_price": 0.00145372,
-        //     "volume": 30925891.29839369,
+        //     "volume": 30925891.29839369,       // order volume, or the fill volume when state is trade
         //     "remaining_volume": 29968038.09235948,
         //     "executed_volume": 30925891.29839369,
         //     "trades_count": 1,
         //     "reserved_fee": 44.23943970238218,
         //     "remaining_fee": 21.77177967409916,
-        //     "paid_fee": 22.467660028283017,
+        //     "paid_fee": 22.467660028283017,    // cumulative
         //     "locked": 43565.33112787242,
         //     "executed_funds": 44935.32005656603,
+        //     "time_in_force": null,
+        //     "trade_fee": 22.467660028283017,   // fee of the fill, null unless state is trade
+        //     "is_maker": true,                  // null unless state is trade
+        //     "identifier": "test-1",
+        //     "smp_type": "cancel_maker",
+        //     "prevented_volume": 1.174291929,
+        //     "prevented_locked": 0.001706246173,
+        //     "trade_timestamp": 1710751590421,
         //     "order_timestamp": 1710751590000,
         //     "timestamp": 1710751597500,
         //     "stream_type": "REALTIME"
@@ -507,39 +516,46 @@ export default class upbit extends upbitRest {
         let side = this.safeStringLower (order, 'ask_bid');
         if (side === 'bid') {
             side = 'buy';
-        } else {
+        } else if (side === 'ask') {
             side = 'sell';
         }
-        const timestamp = this.parse8601 (this.safeString (order, 'order_timestamp'));
-        const status = this.parseWsOrderStatus (this.safeString (order, 'state'));
+        const timestamp = this.safeInteger (order, 'order_timestamp');
+        const rawStatus = this.safeString (order, 'state');
+        const status = this.parseWsOrderStatus (rawStatus);
         const marketId = this.safeString (order, 'code');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         let fee: FeeString = undefined;
         const feeCost = this.safeString (order, 'paid_fee');
         if (feeCost !== undefined) {
             fee = {
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
                 'cost': feeCost,
             };
         }
+        // when state is trade the price and volume fields describe the fill, not the order:
+        // fall back to the average fill price and let the order volume derive from filled + remaining
+        const isTrade = (rawStatus === 'trade');
+        const price = isTrade ? this.safeString (order, 'avg_price') : this.safeString (order, 'price');
+        const amount = isTrade ? undefined : this.safeString (order, 'volume');
         return this.safeOrder ({
             'info': order,
             'id': id,
-            'clientOrderId': undefined,
+            'clientOrderId': this.safeString (order, 'identifier'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'lastTradeTimestamp': this.safeString (order, 'trade_timestamp'),
-            'symbol': market['symbol'],
+            'lastTradeTimestamp': this.safeInteger (order, 'trade_timestamp'),
+            'lastUpdateTimestamp': this.safeInteger (order, 'timestamp'),
+            'symbol': marketResolved['symbol'],
             'type': this.safeString (order, 'order_type'),
             'timeInForce': this.safeString (order, 'time_in_force'),
             'postOnly': undefined,
             'side': side,
-            'price': this.safeString (order, 'price'),
+            'price': price,
             'stopPrice': undefined,
             'triggerPrice': undefined,
             'cost': this.safeString (order, 'executed_funds'),
             'average': this.safeString (order, 'avg_price'),
-            'amount': this.safeString (order, 'volume'),
+            'amount': amount,
             'filled': this.safeString (order, 'executed_volume'),
             'remaining': this.safeString (order, 'remaining_volume'),
             'status': status,
@@ -553,17 +569,29 @@ export default class upbit extends upbitRest {
         let side = this.safeStringLower (trade, 'ask_bid');
         if (side === 'bid') {
             side = 'buy';
-        } else {
+        } else if (side === 'ask') {
             side = 'sell';
         }
-        const timestamp = this.parse8601 (this.safeString (trade, 'trade_timestamp'));
+        const timestamp = this.safeInteger (trade, 'trade_timestamp');
         const marketId = this.safeString (trade, 'code');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
+        // price and volume describe the fill when state is trade
+        const price = this.safeString (trade, 'price');
+        const amount = this.safeString (trade, 'volume');
+        let cost: Str = undefined;
+        if ((price !== undefined) && (amount !== undefined)) {
+            cost = Precise.stringMul (price, amount);
+        }
+        let takerOrMaker: Str = undefined;
+        const isMaker = this.safeBool (trade, 'is_maker');
+        if (isMaker !== undefined) {
+            takerOrMaker = isMaker ? 'maker' : 'taker';
+        }
         let fee: FeeString = undefined;
-        const feeCost = this.safeString (trade, 'paid_fee');
+        const feeCost = this.safeString (trade, 'trade_fee');
         if (feeCost !== undefined) {
             fee = {
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
                 'cost': feeCost,
             };
         }
@@ -571,17 +599,17 @@ export default class upbit extends upbitRest {
             'id': this.safeString (trade, 'trade_uuid'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'side': side,
-            'price': this.safeString (trade, 'price'),
-            'amount': this.safeString (trade, 'volume'),
-            'cost': this.safeString (trade, 'executed_funds'),
+            'price': price,
+            'amount': amount,
+            'cost': cost,
             'order': this.safeString (trade, 'uuid'),
-            'takerOrMaker': undefined,
+            'takerOrMaker': takerOrMaker,
             'type': this.safeString (trade, 'order_type'),
             'fee': fee,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
 
     handleMyOrder (client: Client, message: Dict) {
@@ -595,17 +623,16 @@ export default class upbit extends upbitRest {
 
     handleMyTrade (client: Client, message: Dict) {
         // see: parseWsOrder
-        let myTrades = this.myTrades;
-        if (myTrades === undefined) {
+        if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
-            myTrades = new ArrayCacheBySymbolById (limit);
+            this.myTrades = new ArrayCacheBySymbolById (limit);
         }
+        const myTrades = this.myTrades;
         const trade = this.parseWsTrade (message);
         myTrades.append (trade);
-        let messageHash = 'myTrades';
+        const messageHash = 'myTrades';
         client.resolve (myTrades, messageHash);
-        messageHash = 'myTrades:' + trade['symbol'];
-        client.resolve (myTrades, messageHash);
+        client.resolve (myTrades, 'myTrades:' + this.safeString (trade, 'symbol', ''));
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -620,23 +647,45 @@ export default class upbit extends upbitRest {
         const orders = (symbol === undefined) ? {} : this.safeDict (cachedOrders.hashmap, symbol, {});
         const order = (orderId === undefined) ? undefined : this.safeDict (orders, orderId);
         if (order !== undefined) {
-            const fee = this.safeValue (order, 'fee');
-            if (fee !== undefined) {
-                parsed['fee'] = fee;
-            }
-            const fees = this.safeValue (order, 'fees');
-            if (fees !== undefined) {
-                (parsed as Dict)['fees'] = fees;
+            // paid_fee is cumulative, so the cached fee is only a fallback
+            const parsedFee = this.safeDict (parsed, 'fee');
+            if (parsedFee === undefined) {
+                const fee = this.safeValue (order, 'fee');
+                if (fee !== undefined) {
+                    parsed['fee'] = fee;
+                }
+                const fees = this.safeList (order, 'fees');
+                if (fees !== undefined) {
+                    parsed['fees'] = fees;
+                }
             }
             parsed['trades'] = this.safeValue (order, 'trades');
-            parsed['timestamp'] = this.safeInteger (order, 'timestamp');
-            parsed['datetime'] = this.safeString (order, 'datetime');
+            const lastTradeTimestamp = this.safeInteger (parsed, 'lastTradeTimestamp');
+            if (lastTradeTimestamp === undefined) {
+                parsed['lastTradeTimestamp'] = this.safeInteger (order, 'lastTradeTimestamp');
+            }
+            const timestamp = this.safeInteger (parsed, 'timestamp');
+            if (timestamp === undefined) {
+                parsed['timestamp'] = this.safeInteger (order, 'timestamp');
+                parsed['datetime'] = this.safeString (order, 'datetime');
+            }
+            // fill updates carry the fill price and volume instead of the order's
+            const rawStatus = this.safeString (message, 'state');
+            if (rawStatus === 'trade') {
+                const cachedPrice = this.safeNumber (order, 'price');
+                if (cachedPrice !== undefined) {
+                    parsed['price'] = cachedPrice;
+                }
+                const cachedAmount = this.safeNumber (order, 'amount');
+                if (cachedAmount !== undefined) {
+                    parsed['amount'] = cachedAmount;
+                }
+            }
         }
         cachedOrders.append (parsed);
-        let messageHash = 'myOrder';
+        const messageHash = 'myOrder';
         client.resolve (this.orders, messageHash);
-        messageHash = messageHash + ':' + symbol;
-        client.resolve (this.orders, messageHash);
+        client.resolve (this.orders, messageHash + ':' + this.safeString (parsed, 'symbol', ''));
     }
 
     /**
@@ -673,12 +722,12 @@ export default class upbit extends upbitRest {
         //     "stream_type": "REALTIME"
         // }
         //
-        const data = this.safeList (message, 'assets', []);
+        const data: Dict[] = this.safeList (message, 'assets', []);
         const timestamp = this.safeInteger (message, 'timestamp');
         this.balance['timestamp'] = timestamp;
         this.balance['datetime'] = this.iso8601 (timestamp);
         for (let i = 0; i < data.length; i++) {
-            const balance = data[i];
+            const balance = this.safeDict (data, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const available = this.safeString (balance, 'balance');
@@ -705,7 +754,7 @@ export default class upbit extends upbitRest {
             'candle.1s': this.handleOHLCV,
         };
         const methodName = this.safeString (message, 'type');
-        const method = (methodName === undefined) ? undefined : this.safeValue (methods, methodName);
+        const method = this.safeValue (methods, methodName);
         if (method !== undefined) {
             method.call (this, client, message);
         }

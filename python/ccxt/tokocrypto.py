@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.tokocrypto import ImplicitAPI
 import hashlib
 import json
-from ccxt.base.types import Balances, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currency, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -36,7 +36,7 @@ from ccxt.base.precise import Precise
 
 class tokocrypto(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(tokocrypto, self).describe(), {
             'id': 'tokocrypto',
             'name': 'Tokocrypto',
@@ -263,7 +263,7 @@ class tokocrypto(Exchange, ImplicitAPI):
                 # 'fetchTradesMethod': 'binanceGetTrades', // binanceGetTrades, binanceGetAggTrades
                 'createMarketBuyOrderRequiresPrice': True,
                 'defaultTimeInForce': 'GTC',  # 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
-                # 'defaultType': 'spot', // 'spot', 'future', 'margin', 'delivery'
+                # 'defaultType': 'spot', // 'spot', 'margin', 'swap', 'future'
                 'hasAlreadyAuthenticatedSuccessfully': False,
                 'warnOnFetchOpenOrdersWithoutSymbol': True,
                 # 'fetchPositions': 'positionRisk', // or 'account'
@@ -287,7 +287,7 @@ class tokocrypto(Exchange, ImplicitAPI):
                 'reverseNetworks': {
                     'tronscan.org': 'TRC20',
                     'etherscan.io': 'ERC20',
-                    'bscscan.com': 'BSC',
+                    'bscscan.com': 'BEP20',
                     'explorer.binance.org': 'BEP2',
                     'bithomp.com': 'XRP',
                     'bloks.io': 'EOS',
@@ -724,8 +724,8 @@ class tokocrypto(Exchange, ImplicitAPI):
             },
         })
 
-    def nonce(self) -> float:
-        return self.milliseconds() - self.options['timeDifference']
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     def fetch_time(self, params: dict = {}) -> Int:
         """
@@ -793,114 +793,117 @@ class tokocrypto(Exchange, ImplicitAPI):
         #         "timestamp":1659492212507
         #     }
         #
-        if self.options['adjustForTimeDifference'] is True:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             self.load_time_difference()
         data = self.safe_dict(response, 'data', {})
         list = self.safe_list(data, 'list', [])
-        result = []
-        for i in range(0, len(list)):
-            market = list[i]
-            baseId = self.safe_string(market, 'baseAsset')
-            quoteId = self.safe_string(market, 'quoteAsset')
-            id = self.safe_string(market, 'symbol')
-            lowercaseId = self.safe_string_lower(market, 'symbol')
-            settleId = self.safe_string(market, 'marginAsset')
-            base = self.safe_currency_code(baseId)
-            quote = self.safe_currency_code(quoteId)
-            settle = self.safe_currency_code(settleId)
-            symbol = base + '/' + quote
-            filters = self.safe_list(market, 'filters', [])
-            filtersByType = self.index_by(filters, 'filterType')
-            status = self.safe_string(market, 'spotTradingEnable')
-            active = (status == '1')
-            permissions = self.safe_list(market, 'permissions', [])
-            for j in range(0, len(permissions)):
-                if permissions[j] == 'TRD_GRP_003':
-                    active = False
-                    break
-            marginTradingEnable = self.safe_string(market, 'marginTradingEnable')
-            entry = {
-                'id': id,
-                'lowercaseId': lowercaseId,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': 'spot',
-                'spot': True,
-                'margin': (marginTradingEnable == '1'),
-                'swap': False,
-                'future': False,
-                'option': False,
-                'active': active,
-                'contract': False,
-                'linear': None,
-                'inverse': None,
-                'contractSize': None,
-                'expiry': None,
-                'expiryDatetime': None,
-                'strike': None,
-                'optionType': None,
-                'precision': {
-                    'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityPrecision'))),
-                    'price': self.parse_number(self.parse_precision(self.safe_string(market, 'pricePrecision'))),
-                    'base': self.parse_number(self.parse_precision(self.safe_string(market, 'basePrecision'))),
-                    'quote': self.parse_number(self.parse_precision(self.safe_string(market, 'quotePrecision'))),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'amount': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'price': {
-                        'min': None,
-                        'max': None,
-                    },
-                    'cost': {
-                        'min': None,
-                        'max': None,
-                    },
-                },
-                'created': None,
-                'info': market,
+        return self.parse_markets(list)
+
+    def parse_market(self, market: dict) -> Market:
+        baseId = self.safe_string(market, 'baseAsset')
+        quoteId = self.safe_string(market, 'quoteAsset')
+        id = self.safe_string(market, 'symbol')
+        lowercaseId = self.safe_string_lower(market, 'symbol')
+        settleId = self.safe_string(market, 'marginAsset')
+        base = self.safe_currency_code(baseId)
+        quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
+        settle = self.safe_currency_code(settleId)
+        symbol = base + '/' + quote
+        filters = self.safe_list(market, 'filters', [])
+        filtersByType = self.index_by(filters, 'filterType')
+        status = self.safe_string(market, 'spotTradingEnable')
+        active = (status == '1')
+        permissions = self.safe_list(market, 'permissions', [])
+        for j in range(0, len(permissions)):
+            if self.safe_string(permissions, j) == 'TRD_GRP_003':
+                active = False
+                break
+        marginTradingEnable = self.safe_string(market, 'marginTradingEnable')
+        costMin = None
+        precision = {
+            'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityPrecision'))),
+            'price': self.parse_number(self.parse_precision(self.safe_string(market, 'pricePrecision'))),
+            'base': self.parse_number(self.parse_precision(self.safe_string(market, 'basePrecision'))),
+            'quote': self.parse_number(self.parse_precision(self.safe_string(market, 'quotePrecision'))),
+        }
+        limits = {
+            'leverage': {
+                'min': None,
+                'max': None,
+            },
+            'amount': {
+                'min': None,
+                'max': None,
+            },
+            'price': {
+                'min': None,
+                'max': None,
+            },
+            'cost': {
+                'min': costMin,
+                'max': None,
+            },
+        }
+        if 'PRICE_FILTER' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'PRICE_FILTER', {})
+            # PRICE_FILTER reports zero values for maxPrice
+            # since they updated filter types in November 2018
+            # https://github.com/ccxt/ccxt/issues/4286
+            # therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            limits['price'] = {
+                'min': self.safe_number(filter, 'minPrice'),
+                'max': self.safe_number(filter, 'maxPrice'),
             }
-            if 'PRICE_FILTER' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'PRICE_FILTER', {})
-                entry['precision']['price'] = self.safe_number(filter, 'tickSize')
-                # PRICE_FILTER reports zero values for maxPrice
-                # since they updated filter types in November 2018
-                # https://github.com/ccxt/ccxt/issues/4286
-                # therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                entry['limits']['price'] = {
-                    'min': self.safe_number(filter, 'minPrice'),
-                    'max': self.safe_number(filter, 'maxPrice'),
-                }
-                entry['precision']['price'] = filter['tickSize']
-            if 'LOT_SIZE' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'LOT_SIZE', {})
-                entry['precision']['amount'] = self.safe_number(filter, 'stepSize')
-                entry['limits']['amount'] = {
-                    'min': self.safe_number(filter, 'minQty'),
-                    'max': self.safe_number(filter, 'maxQty'),
-                }
-            if 'MARKET_LOT_SIZE' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'MARKET_LOT_SIZE', {})
-                entry['limits']['market'] = {
-                    'min': self.safe_number(filter, 'minQty'),
-                    'max': self.safe_number(filter, 'maxQty'),
-                }
-            if 'MIN_NOTIONAL' in filtersByType:
-                filter = self.safe_dict(filtersByType, 'MIN_NOTIONAL', {})
-                entry['limits']['cost']['min'] = self.safe_number_2(filter, 'minNotional', 'notional')
-            result.append(entry)
-        return result
+            precision['price'] = filter['tickSize']
+        if 'LOT_SIZE' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'LOT_SIZE', {})
+            precision['amount'] = self.safe_number(filter, 'stepSize')
+            limits['amount'] = {
+                'min': self.safe_number(filter, 'minQty'),
+                'max': self.safe_number(filter, 'maxQty'),
+            }
+        if 'MARKET_LOT_SIZE' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'MARKET_LOT_SIZE', {})
+            limits['market'] = {
+                'min': self.safe_number(filter, 'minQty'),
+                'max': self.safe_number(filter, 'maxQty'),
+            }
+        entry = {
+            'id': id,
+            'lowercaseId': lowercaseId,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': 'spot',
+            'spot': True,
+            'margin': (marginTradingEnable == '1'),
+            'swap': False,
+            'future': False,
+            'option': False,
+            'active': active,
+            'contract': False,
+            'linear': None,
+            'inverse': None,
+            'contractSize': None,
+            'expiry': None,
+            'expiryDatetime': None,
+            'strike': None,
+            'optionType': None,
+            'precision': precision,
+            'limits': limits,
+            'created': None,
+            'info': market,
+        }
+        if 'MIN_NOTIONAL' in filtersByType:
+            filter = self.safe_dict(filtersByType, 'MIN_NOTIONAL', {})
+            costMin = self.safe_number_2(filter, 'minNotional', 'notional')
+        return entry
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -1068,23 +1071,23 @@ class tokocrypto(Exchange, ImplicitAPI):
         buyerMaker = self.safe_bool_2(trade, 'm', 'isBuyerMaker')
         takerOrMaker = None
         if buyerMaker is not None:
-            side = 'sell' if (buyerMaker is True) else 'buy'  # this is reversed intentionally
+            side = 'sell' if (buyerMaker) else 'buy'  # this is reversed intentionally
             takerOrMaker = 'taker'
-        elif 'side' in trade:
+        elif self.safe_string(trade, 'side') is not None:
             side = self.safe_string_lower(trade, 'side')
         else:
-            if 'isBuyer' in trade:
-                side = 'buy' if (trade['isBuyer'] is True) else 'sell'  # this is a true side
+            if self.safe_string(trade, 'isBuyer') is not None:
+                side = 'buy' if (self.safe_bool(trade, 'isBuyer', False)) else 'sell'  # this is a true side
         fee = None
-        if 'commission' in trade:
+        if self.safe_string(trade, 'commission') is not None:
             fee = {
                 'cost': self.safe_string(trade, 'commission'),
                 'currency': self.safe_currency_code(self.safe_string(trade, 'commissionAsset')),
             }
-        if 'isMaker' in trade:
-            takerOrMaker = 'maker' if (trade['isMaker'] is True) else 'taker'
-        if 'maker' in trade:
-            takerOrMaker = 'maker' if (trade['maker'] is True) else 'taker'
+        if self.safe_string(trade, 'isMaker') is not None:
+            takerOrMaker = 'maker' if (self.safe_bool(trade, 'isMaker', False)) else 'taker'
+        if self.safe_string(trade, 'maker') is not None:
+            takerOrMaker = 'maker' if (self.safe_bool(trade, 'maker', False)) else 'taker'
         return self.safe_trade({
             'info': trade,
             'timestamp': timestamp,
@@ -1261,7 +1264,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         marketId = self.safe_string(ticker, 'symbol')
         symbol = self.safe_symbol(marketId, market)
         last = self.safe_string(ticker, 'lastPrice')
-        isCoinm = ('baseVolume' in ticker)
+        isCoinm = (self.safe_string(ticker, 'baseVolume') is not None)
         baseVolume = None
         quoteVolume = None
         if isCoinm:
@@ -1364,7 +1367,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         if isinstance(response, list):
             firstTicker = self.safe_dict(response, 0, {})
             return self.parse_ticker(firstTicker, market)
-        return self.parse_ticker(response, market)
+        return self.parse_ticker(self.extend({}, response), market)
 
     def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1449,11 +1452,13 @@ class tokocrypto(Exchange, ImplicitAPI):
         maxLimit = 1500
         price = self.safe_string(params, 'price')
         until = self.safe_integer(params, 'until')
-        params = self.omit(params, ['price', 'until'])
-        limit = defaultLimit if (limit is None) else min(limit, maxLimit)
+        paramsOmitted = self.omit(params, ['price', 'until'])
+        limitValue = defaultLimit
+        if limit is not None:
+            limitValue = min(limit, maxLimit)
         request = {
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
-            'limit': limit,
+            'limit': limitValue,
         }
         if price == 'index':
             request['pair'] = market['id']   # Index price takes this argument instead of symbol
@@ -1464,11 +1469,6 @@ class tokocrypto(Exchange, ImplicitAPI):
             request['startTime'] = since
         if until is not None:
             request['endTime'] = until
-        response = None
-        if self.is_native_market(market):
-            response = self.publicGetOpenV1MarketKlines(self.extend(request, params))
-        else:
-            response = self.binanceGetKlines(self.extend(request, params))
         #
         # binanceGetKlines
         #
@@ -1503,16 +1503,17 @@ class tokocrypto(Exchange, ImplicitAPI):
         #     }
         #
         data = []
-        if isinstance(response, list):
-            data = response
-        else:
+        if self.is_native_market(market):
+            response = self.publicGetOpenV1MarketKlines(self.extend(request, paramsOmitted))
             dataList = self.safe_list(response, 'data')
             if dataList is not None:
                 data = dataList
             else:
                 dataDict = self.safe_dict(response, 'data', {})
                 data = self.safe_list(dataDict, 'list', [])
-        return self.parse_ohlcvs(data, market, timeframe, since, limit)
+        else:
+            data = self.binanceGetKlines(self.extend(request, paramsOmitted))
+        return self.parse_ohlcvs(data, market, timeframe, since, limitValue)
 
     def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1521,7 +1522,7 @@ class tokocrypto(Exchange, ImplicitAPI):
 
         query for balance and get the amount of funds available for trading or funds locked in orders
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.type]: 'future', 'delivery', 'savings', 'funding', or 'spot'
+        :param str [params.type]: 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
         :param str [params.marginMode]: 'cross' or 'isolated', for margin trading, uses self.options.defaultMarginMode if not passed, defaults to None/None/None
         :param str[]|None [params.symbols]: unified market symbols, only used in isolated margin mode
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
@@ -1570,7 +1571,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         balances = self.safe_list(data, 'accountAssets', [])
         for i in range(0, len(balances)):
-            balance = balances[i]
+            balance = self.safe_dict(balances, i)
             currencyId = self.safe_string(balance, 'asset')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -1580,7 +1581,7 @@ class tokocrypto(Exchange, ImplicitAPI):
                 result[code] = account
         return self.safe_balance(result)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             '-2': 'open',
             '0': 'open',  # NEW
@@ -1711,7 +1712,8 @@ class tokocrypto(Exchange, ImplicitAPI):
         #   Note this is not the actual cost, since Binance futures uses leverage to calculate margins.
         cost = self.safe_string_n(order, ['cummulativeQuoteQty', 'cumQuote', 'executedQuoteQty', 'cumBase'])
         id = self.safe_string(order, 'orderId')
-        type = self.parse_order_type(self.safe_string_lower(order, 'type'))
+        rawOrderType = self.safe_string_lower(order, 'type')
+        type = self.parse_order_type(rawOrderType)
         side = self.safe_string_lower(order, 'side')
         if side == '0':
             side = 'buy'
@@ -1719,11 +1721,12 @@ class tokocrypto(Exchange, ImplicitAPI):
             side = 'sell'
         fills = self.safe_list(order, 'fills', [])
         clientOrderId = self.safe_string_2(order, 'clientOrderId', 'clientId')
-        timeInForce = self.safe_string(order, 'timeInForce')
-        if timeInForce == 'GTX':
-            # GTX means "Good Till Crossing" and is an equivalent way of saying Post Only
-            timeInForce = 'PO'
-        postOnly = (type == 'limit_maker') or (timeInForce == 'PO')
+        timeInForce = self.parse_time_in_force(self.safe_string(order, 'timeInForce'))
+        # the order type carries the post only flag on its own, 7 on the open/v1
+        # payloads and LIMIT_MAKER on the binance shaped ones, so the time force
+        # echoed back by the venue is only the third witness
+        isLimitMaker = (rawOrderType == '7') or (rawOrderType == 'limit_maker')
+        postOnly = isLimitMaker or (timeInForce == 'PO')
         return self.safe_order({
             'info': order,
             'id': id,
@@ -1735,7 +1738,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': postOnly,
-            'reduceOnly': self.safe_value(order, 'reduceOnly'),
+            'reduceOnly': self.safe_bool(order, 'reduceOnly'),
             'side': side,
             'price': price,
             'triggerPrice': self.parse_number(self.omit_zero(self.safe_string(order, 'stopPrice'))),
@@ -1748,6 +1751,16 @@ class tokocrypto(Exchange, ImplicitAPI):
             'fee': None,
             'trades': fills,
         }, market)
+
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
+        timeInForces = {
+            '1': 'GTC',
+            '2': 'IOC',
+            '3': 'FOK',
+            '4': 'PO',  # GTX, good till crossing, the venue spelling of post only
+            'GTX': 'PO',
+        }
+        return self.safe_string(timeInForces, timeInForce, timeInForce)
 
     def parse_order_type(self, status: Str) -> Str:
         statuses = {
@@ -1772,22 +1785,36 @@ class tokocrypto(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param float [params.triggerPrice]: the price at which a trigger order would be triggered
         :param float [params.cost]: for spot market buy orders, the quote quantity that can be used as an alternative for the amount
+        :param str [params.timeInForce]: 'GTC', 'IOC' or 'FOK', defaults to the defaultTimeInForce option on the order types that rest on the book, market orders accept 'IOC' as a no-op and reject the rest
+        :param bool [params.postOnly]: True for a post only order, the 'PO' and 'GTX' timeInForce spellings do the same
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clientId')
-        postOnly = self.safe_bool(params, 'postOnly', False)
+        requestedType = type.upper()
+        requestedTimeInForce = self.safe_string_upper(params, 'timeInForce')
+        isMarketOrder = (requestedType == 'MARKET')
+        # GTX is the venue spelling of post only, on top of the two unified spellings
+        isPostOnlyTimeInForce = (requestedTimeInForce == 'GTX')
+        postOnly, paramsPostOnly = self.handle_post_only(isMarketOrder, isPostOnlyTimeInForce, params)
         # only supported for spot/margin api
-        if postOnly is True:
-            type = 'LIMIT_MAKER'
-        params = self.omit(params, ['clientId', 'clientOrderId'])
-        initialUppercaseType = type.upper()
+        typeResolved = type
+        if postOnly:
+            typeResolved = 'LIMIT_MAKER'
+        # post only is expressed by the order type here, not by a time force
+        timeInForceResolved = requestedTimeInForce
+        if postOnly:
+            timeInForceResolved = None
+        initialUppercaseType = typeResolved.upper()
         uppercaseType = initialUppercaseType
         triggerPrice = self.safe_value_2(params, 'triggerPrice', 'stopPrice')
+        paramsRequest = self.omit(paramsPostOnly, ['clientId', 'clientOrderId', 'timeInForce'])
         if triggerPrice is not None:
-            params = self.omit(params, ['triggerPrice', 'stopPrice'])
+            paramsRequest = self.omit(paramsRequest, ['triggerPrice', 'stopPrice'])
+            if postOnly:
+                raise InvalidOrder(self.id + ' createOrder() does not support post only trigger orders, the venue has no post only trigger order type')
             if uppercaseType == 'MARKET':
                 uppercaseType = 'STOP_LOSS'
             elif uppercaseType == 'LIMIT':
@@ -1795,9 +1822,9 @@ class tokocrypto(Exchange, ImplicitAPI):
         validOrderTypes = self.safe_value(market['info'], 'orderTypes')
         if not self.in_array(uppercaseType, validOrderTypes):
             if initialUppercaseType != uppercaseType:
-                raise InvalidOrder(self.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + type + ' orders')
+                raise InvalidOrder(self.id + ' triggerPrice parameter is not allowed for ' + symbol + ' ' + typeResolved + ' orders')
             else:
-                raise InvalidOrder(self.id + ' ' + type + ' is not a valid order type for the ' + symbol + ' market')
+                raise InvalidOrder(self.id + ' ' + typeResolved + ' is not a valid order type for the ' + symbol + ' market')
         reverseOrderTypeMapping = {
             'LIMIT': 1,
             'MARKET': 2,
@@ -1807,8 +1834,10 @@ class tokocrypto(Exchange, ImplicitAPI):
             'TAKE_PROFIT_LIMIT': 6,
             'LIMIT_MAKER': 7,
         }
+        baseId = self.safe_string(market, 'baseId', '')
+        quoteId = self.safe_string(market, 'quoteId', '')
         request = {
-            'symbol': market['baseId'] + '_' + market['quoteId'],
+            'symbol': baseId + '_' + quoteId,
             'type': self.safe_string(reverseOrderTypeMapping, uppercaseType),
         }
         if side == 'buy':
@@ -1827,6 +1856,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         priceIsRequired = False
         triggerPriceIsRequired = False
         quantityIsRequired = False
+        timeInForceIsRequired = False
         #
         # spot/margin
         #
@@ -1840,12 +1870,13 @@ class tokocrypto(Exchange, ImplicitAPI):
         #
         if uppercaseType == 'MARKET':
             if side == 'buy':
-                precision = market['precision']['price']
+                marketPrecision = self.safe_dict(market, 'precision', {})
+                precision = marketPrecision['price']
                 quoteAmount = None
                 createMarketBuyOrderRequiresPrice = True
-                createMarketBuyOrderRequiresPrice, params = self.handle_option_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-                cost = self.safe_number_2(params, 'cost', 'quoteOrderQty')
-                params = self.omit(params, ['cost', 'quoteOrderQty'])
+                createMarketBuyOrderRequiresPrice, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+                cost = self.safe_number_2(paramsRequest, 'cost', 'quoteOrderQty')
+                paramsRequest = self.omit(paramsRequest, ['cost', 'quoteOrderQty'])
                 if cost is not None:
                     quoteAmount = cost
                 elif createMarketBuyOrderRequiresPrice:
@@ -1863,15 +1894,17 @@ class tokocrypto(Exchange, ImplicitAPI):
         elif uppercaseType == 'LIMIT':
             priceIsRequired = True
             quantityIsRequired = True
+            timeInForceIsRequired = True
         elif (uppercaseType == 'STOP_LOSS') or (uppercaseType == 'TAKE_PROFIT'):
             triggerPriceIsRequired = True
             quantityIsRequired = True
-            if (market['linear'] is True) or (market['inverse'] is True):
+            if (self.safe_bool(market, 'linear', False)) or (self.safe_bool(market, 'inverse', False)):
                 priceIsRequired = True
         elif (uppercaseType == 'STOP_LOSS_LIMIT') or (uppercaseType == 'TAKE_PROFIT_LIMIT'):
             quantityIsRequired = True
             triggerPriceIsRequired = True
             priceIsRequired = True
+            timeInForceIsRequired = True
         elif uppercaseType == 'LIMIT_MAKER':
             priceIsRequired = True
             quantityIsRequired = True
@@ -1879,14 +1912,37 @@ class tokocrypto(Exchange, ImplicitAPI):
             request['quantity'] = self.amount_to_precision(symbol, amount)
         if priceIsRequired:
             if price is None:
-                raise InvalidOrder(self.id + ' createOrder() requires a price argument for a ' + type + ' order')
+                raise InvalidOrder(self.id + ' createOrder() requires a price argument for a ' + typeResolved + ' order')
             request['price'] = self.price_to_precision(symbol, price)
         if triggerPriceIsRequired:
             if triggerPrice is None:
-                raise InvalidOrder(self.id + ' createOrder() requires a triggerPrice extra param for a ' + type + ' order')
+                raise InvalidOrder(self.id + ' createOrder() requires a triggerPrice extra param for a ' + typeResolved + ' order')
             else:
                 request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
-        response = self.privatePostOpenV1Orders(self.extend(request, params))
+        if timeInForceIsRequired:
+            defaultTimeInForce = self.safe_string(self.options, 'defaultTimeInForce', 'GTC')
+            timeInForce = defaultTimeInForce
+            if timeInForceResolved is not None:
+                timeInForce = timeInForceResolved
+            # the endpoint takes the time force as a numeric code, post only is
+            # placed as a LIMIT_MAKER order rather than as the GTX code
+            timeInForceCodes = {
+                'GTC': '1',
+                'IOC': '2',
+                'FOK': '3',
+            }
+            timeInForceCode = self.safe_string(timeInForceCodes, timeInForce)
+            if timeInForceCode is None:
+                raise InvalidOrder(self.id + ' createOrder() does not support the ' + timeInForce + ' timeInForce, use GTC, IOC, FOK or the postOnly parameter')
+            request['timeInForce'] = timeInForceCode
+        elif timeInForceResolved is not None:
+            # a market order fills immediately or not at all, so an IOC asks for
+            # what the order type already does and gets accepted as a no-op, while
+            # any other time force would be a promise the venue cannot keep here
+            isRedundantImmediateOrCancel = isMarketOrder and (timeInForceResolved == 'IOC')
+            if not isRedundantImmediateOrCancel:
+                raise NotSupported(self.id + ' createOrder() does not support the ' + timeInForceResolved + ' timeInForce for ' + type + ' orders')
+        response = self.privatePostOpenV1Orders(self.extend(request, paramsRequest))
         #
         #     {
         #         "code": 0,
@@ -2135,12 +2191,12 @@ class tokocrypto(Exchange, ImplicitAPI):
         endTime = self.safe_integer_2(params, 'until', 'endTime')
         if since is not None:
             request['startTime'] = since
+        paramsOmitted = self.omit(params, ['endTime', 'until']) if (endTime is not None) else params
         if endTime is not None:
             request['endTime'] = endTime
-            params = self.omit(params, ['endTime', 'until'])
         if limit is not None:
             request['limit'] = limit
-        response = self.privateGetOpenV1OrdersTrades(self.extend(request, params))
+        response = self.privateGetOpenV1OrdersTrades(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": 0,
@@ -2190,12 +2246,12 @@ class tokocrypto(Exchange, ImplicitAPI):
         networks = self.safe_dict(self.options, 'networks', {})
         network = self.safe_string_upper(params, 'network')  # this line allows the user to specify either ERC20 or ETH
         network = self.safe_string(networks, network, network)  # handle ERC20>ETH alias
+        paramsOmitted = self.omit(params, 'network') if (network is not None) else params
         if network is not None:
             request['network'] = network
-            params = self.omit(params, 'network')
         # has support for the 'network' parameter
         # https://binance-docs.github.io/apidocs/spot/en/#deposit-address-supporting-network-user_data
-        response = self.privateGetOpenV1DepositsAddress(self.extend(request, params))
+        response = self.privateGetOpenV1DepositsAddress(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code":0,
@@ -2220,7 +2276,7 @@ class tokocrypto(Exchange, ImplicitAPI):
         return {
             'info': response,
             'currency': code,
-            'network': self.safe_string(data, 'network'),
+            'network': self.network_id_to_code(self.safe_string(data, 'network'), code),
             'address': address,
             'tag': tag,
         }
@@ -2447,7 +2503,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             'txid': txid,
             'type': type,
             'currency': code,
-            'network': self.safe_string(transaction, 'network'),
+            'network': self.network_id_to_code(self.safe_string(transaction, 'network'), code),
             'amount': self.safe_number(transaction, 'amount'),
             'status': self.parse_transaction_status_by_type(self.safe_string(transaction, 'status'), type),
             'timestamp': timestamp,
@@ -2464,7 +2520,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             'fee': fee,
         }
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
 
         https://www.tokocrypto.com/apidocs/#withdraw-signed
@@ -2473,14 +2529,14 @@ class tokocrypto(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         if self.markets is None:
             self.load_markets()
-        self.check_address(address)
+        self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
         request = {
             'asset': currency['id'],
@@ -2490,9 +2546,9 @@ class tokocrypto(Exchange, ImplicitAPI):
             # 'addressTag': 'string', // for coins like XRP, XMR, etc
             'amount': self.number_to_string(amount),
         }
-        if tag is not None:
-            request['addressTag'] = tag
-        networkCode, query = self.handle_network_code_and_params(params)
+        if tagWithdrawTag is not None:
+            request['addressTag'] = tagWithdrawTag
+        networkCode, query = self.handle_network_code_and_params(paramsWithdrawTag)
         networkId = self.network_code_to_id(networkCode, code)
         if networkId is not None:
             request['network'] = networkId.upper()
@@ -2509,28 +2565,32 @@ class tokocrypto(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def sign(self, path: object, api='public', method: object = 'GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        if not (api in self.urls['api']['rest']):
-            raise NotSupported(self.id + ' does not have a testnet/sandbox URL for ' + api + ' endpoints')
-        url = self.urls['api']['rest'][api]
-        url += '/' + path
-        if api == 'wapi':
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        restUrls = self.extend({}, self.safe_dict(self.urls['api'], 'rest', {}))
+        if not (apiName in restUrls):
+            raise NotSupported(self.id + ' does not have a testnet/sandbox URL for ' + apiName + ' endpoints')
+        baseApiUrl = self.safe_string(self.urls['api']['rest'], apiName)
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = baseApiUrl + '/' + path
+        if apiName == 'wapi':
             url += '.html'
         userDataStream = (path == 'userDataStream') or (path == 'listenKey')
         if userDataStream:
             if (self.apiKey is not None) and (self.apiKey != ''):
                 # v1 special case for userDataStream
-                headers = {
+                headersStream = {
                     'X-MBX-APIKEY': self.apiKey,
                     'Content-Type': 'application/x-www-form-urlencoded',
                 }
-                if method != 'GET':
-                    body = self.urlencode(params)
+                bodyStream = self.urlencode(params) if (method != 'GET') else None
+                return {'url': url, 'method': method, 'body': bodyStream, 'headers': headersStream}
             else:
                 raise AuthenticationError(self.id + ' userDataStream endpoint requires `apiKey` credential')
-        elif (api == 'private') or (api == 'sapi' and path != 'system/status') or (api == 'sapiV3') or (api == 'wapi' and path != 'systemStatus') or (api == 'dapiPrivate') or (api == 'dapiPrivateV2') or (api == 'fapiPrivate') or (api == 'fapiPrivateV2'):
+        elif (apiName == 'private') or (apiName == 'sapi' and path != 'system/status') or (apiName == 'sapiV3') or (apiName == 'wapi' and path != 'systemStatus') or (apiName == 'dapiPrivate') or (apiName == 'dapiPrivateV2') or (apiName == 'fapiPrivate') or (apiName == 'fapiPrivateV2'):
             self.check_required_credentials()
-            query = None
+            query = ''
             defaultRecvWindow = self.safe_integer(self.options, 'recvWindow')
             extendedParams = self.extend({
                 'timestamp': self.nonce(),
@@ -2540,7 +2600,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             recvWindow = self.safe_integer(params, 'recvWindow')
             if recvWindow is not None:
                 extendedParams['recvWindow'] = recvWindow
-            if (api == 'sapi') and (path == 'asset/dust'):
+            if (apiName == 'sapi') and (path == 'asset/dust'):
                 query = self.urlencode_with_array_repeat(extendedParams)
             elif (path == 'batchOrders') or (path.find('sub-account') >= 0) or (path == 'capital/withdraw/apply') or (path.find('staking') >= 0):
                 query = self.rawencode(extendedParams)
@@ -2548,20 +2608,23 @@ class tokocrypto(Exchange, ImplicitAPI):
                 query = self.urlencode(extendedParams)
             signature = self.hmac(self.encode(query), self.encode(self.secret), hashlib.sha256)
             query += '&' + 'signature=' + signature
-            headers = {
+            headersSigned = {
                 'X-MBX-APIKEY': self.apiKey,
             }
-            if (method == 'GET') or (method == 'DELETE') or (api == 'wapi'):
+            queryInUrl = (method == 'GET') or (method == 'DELETE') or (apiName == 'wapi')
+            bodySigned = None
+            if queryInUrl:
                 url += '?' + query
             else:
-                body = query
-                headers['Content-Type'] = 'application/x-www-form-urlencoded'
+                bodySigned = query
+                headersSigned['Content-Type'] = 'application/x-www-form-urlencoded'
+            return {'url': url, 'method': method, 'body': bodySigned, 'headers': headersSigned}
         else:
             if len(params) > 0:
                 url += '?' + self.urlencode(params)
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (code == 418) or (code == 429):
             raise DDoSProtection(self.id + ' ' + str(code) + ' ' + reason + ' ' + body)
         # error response in a form: { "code": -1013, "msg": "Invalid quantity." }
@@ -2579,23 +2642,21 @@ class tokocrypto(Exchange, ImplicitAPI):
         # check success value for wapi endpoints
         # response in format {'msg': 'The coin does not exist.', 'success': true/false}
         success = self.safe_bool(response, 'success', True)
-        if success is not True:
+        responseParsed = response
+        if not success:
             messageInner = self.safe_string(response, 'msg')
-            parsedMessage = None
             if messageInner is not None:
                 try:
-                    parsedMessage = json.loads(messageInner)
+                    responseParsed = json.loads(messageInner)
                 except Exception as e:
                     # do nothing
-                    parsedMessage = None
-                if parsedMessage is not None:
-                    response = parsedMessage
-        message = self.safe_string(response, 'msg')
+                    responseParsed = response
+        message = self.safe_string(responseParsed, 'msg')
         if message is not None:
             self.throw_exactly_matched_exception(self.exceptions['exact'], message, self.id + ' ' + message)
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, self.id + ' ' + message)
         # checks against error codes
-        error = self.safe_string(response, 'code')
+        error = self.safe_string(responseParsed, 'code')
         if error is not None:
             # https://github.com/ccxt/ccxt/issues/6501
             # https://github.com/ccxt/ccxt/issues/7742
@@ -2604,7 +2665,7 @@ class tokocrypto(Exchange, ImplicitAPI):
             # a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
             # despite that their message is very confusing, it is raised by Binance
             # on a temporary ban, the API key is valid, but disabled for a while
-            if (error == '-2015') and (self.options['hasAlreadyAuthenticatedSuccessfully'] is True):
+            if (error == '-2015') and (self.safe_bool(self.options, 'hasAlreadyAuthenticatedSuccessfully', False)):
                 raise DDoSProtection(self.id + ' ' + body)
             feedback = self.id + ' ' + body
             if message == 'No need to change margin type.':
@@ -2616,22 +2677,24 @@ class tokocrypto(Exchange, ImplicitAPI):
                 raise MarginModeAlreadySet(feedback)
             self.throw_exactly_matched_exception(self.exceptions['exact'], error, feedback)
             raise ExchangeError(feedback)
-        if success is not True:
+        if not success:
             raise ExchangeError(self.id + ' ' + body)
         return None
 
-    def calculate_rate_limiter_cost(self, api: object, method: object, path: object, params: object, config: object = {}):
-        if ('noCoin' in config) and not ('coin' in params):
-            return config['noCoin']
-        elif ('noSymbol' in config) and not ('symbol' in params):
-            return config['noSymbol']
-        elif ('noPoolId' in config) and not ('poolId' in params):
-            return config['noPoolId']
-        elif ('byLimit' in config) and ('limit' in params):
-            limit = params['limit']
-            byLimit = self.safe_list(config, 'byLimit', [])
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
+        paramsDict = self.extend({}, params)
+        byLimit = self.safe_list(config, 'byLimit', [])
+        if ('noCoin' in paramsDict) and not ('coin' in paramsDict):
+            return self.safe_integer(config, 'noCoin')
+        elif ('noSymbol' in paramsDict) and not ('symbol' in paramsDict):
+            return self.safe_integer(config, 'noSymbol')
+        elif ('noPoolId' in paramsDict) and not ('poolId' in paramsDict):
+            return self.safe_integer(config, 'noPoolId')
+        elif 'limit' in paramsDict:
+            limit = self.safe_integer(paramsDict, 'limit')
             for i in range(0, len(byLimit)):
                 entry = byLimit[i]
-                if limit <= entry[0]:
-                    return entry[1]
+                entryLimit = self.safe_integer(entry, 0)
+                if (limit is not None) and (entryLimit is not None) and (limit <= entryLimit):
+                    return self.safe_integer(entry, 1)
         return self.safe_integer(config, 'cost', 1)

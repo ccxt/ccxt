@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitstamp as Exchange;
 
 class bitstamp extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitstamp',
             'name' => 'Bitstamp',
@@ -665,10 +665,14 @@ class bitstamp extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $market = $response[$i];
-            list($baseId, $quoteId) = array( $this->safe_string($market, 'base_currency'), $this->safe_string($market, 'counter_currency') );
+            $market = $this->safe_dict($response, $i);
+            $baseId = $this->safe_string($market, 'base_currency');
+            $quoteId = $this->safe_string($market, 'counter_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $settleId = null;
             $marketTypeRaw = $this->safe_string($market, 'market_type');
             $symbol = $base . '/' . $quote;
@@ -679,7 +683,7 @@ class bitstamp extends Exchange {
             } elseif ($marketTypeRaw === 'PERPETUAL') {
                 $type = 'swap';
                 $settleId = $quoteId;
-                $symbol = $base . '/' . $quote . ':' . $settleId;
+                $symbol = $base . '/' . $quote . ':' . $this->safe_string($market, 'counter_currency', '');
                 $payoffType = $this->safe_string($market, 'payoff_type');
                 if ($payoffType === 'Linear') {
                     $subType = 'linear';
@@ -743,9 +747,12 @@ class bitstamp extends Exchange {
         return $result;
     }
 
-    public function construct_currency_object(mixed $id, mixed $code, mixed $name, mixed $precision, mixed $minCost, mixed $originalPayload) {
+    public function construct_currency_object(?string $id, ?string $code, ?string $name, ?int $precision, ?float $minCost, array $originalPayload): array {
         $currencyType = 'crypto';
         $description = $this->describe();
+        $fees = $this->safe_dict($description, 'fees', array());
+        $fundingFees = $this->safe_dict($fees, 'funding', array());
+        $withdrawFee = $this->safe_number($fundingFees, 'withdraw');
         if ($this->is_fiat($code)) {
             $currencyType = 'fiat';
         }
@@ -759,7 +766,7 @@ class bitstamp extends Exchange {
             'active' => true,
             'deposit' => null,
             'withdraw' => null,
-            'fee' => $this->safe_number($description['fees']['funding']['withdraw'], $code),
+            'fee' => $withdrawFee,
             'precision' => $tickSize,
             'limits' => array(
                 'amount' => array(
@@ -790,7 +797,7 @@ class bitstamp extends Exchange {
         $timestamp = $this->safe_integer($options, 'timestamp');
         $expires = $this->safe_integer($options, 'expires', 1000);
         $now = $this->milliseconds();
-        if (($timestamp === null) || (($now - $timestamp) > $expires)) {
+        if (($timestamp === null) || (($expires !== null) && (($now - $timestamp) > $expires))) {
             $response = $this->publicGetMarkets($params);
             //
             //    [
@@ -814,7 +821,9 @@ class bitstamp extends Exchange {
                 'timestamp' => $now,
             ));
         }
-        return $this->safe_value($this->options['fetchMarkets'], 'response');
+        $cache = $this->safe_dict($this->options, 'fetchMarkets', array());
+        $markets = $this->safe_list($cache, 'response', array());
+        return $markets;
     }
 
     public function fetch_currencies($params = array()): array {
@@ -844,7 +853,7 @@ class bitstamp extends Exchange {
         return $this->parse_currencies($response);
     }
 
-    public function parse_currencies(mixed $rawCurrencies): array {
+    public function parse_currencies(array $rawCurrencies): array {
         // each market row yields two currencies so the accumulation happens
         // in a local dictionary here instead of a temp key inside this.options
         // because the shared scratch key raced between concurrent
@@ -852,21 +861,24 @@ class bitstamp extends Exchange {
         $result = array();
         $arr = $this->to_array($rawCurrencies);
         for ($i = 0; $i < count($arr); $i++) {
-            $market = $arr[$i];
-            list($baseId, $quoteId) = array( $this->safe_string($market, 'base_currency'), $this->safe_string($market, 'counter_currency') );
+            $market = $this->safe_dict($arr, $i, array());
+            $baseId = $this->safe_string($market, 'base_currency');
+            $quoteId = $this->safe_string($market, 'counter_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
             $description = $this->safe_string($market, 'description');
             if ($description === null) {
                 throw new ExchangeError($this->id . ' parseCurrencies() missing description');
             }
-            list($baseDescription, $quoteDescription) = explode(' / ', $description);
+            $descriptionParts = explode(' / ', $description);
+            $baseDescription = $this->safe_string($descriptionParts, 0);
+            $quoteDescription = $this->safe_string($descriptionParts, 1);
             $minimumOrder = $this->safe_string($market, 'minimum_order_value');
             if ($minimumOrder === null) {
                 throw new ExchangeError($this->id . ' parseCurrencies() missing minimumOrder');
             }
             $parts = explode(' ', $minimumOrder);
-            $cost = $parts[0];
+            $cost = $this->safe_string($parts, 0);
             if (($base !== null) && !(is_array($result) && array_key_exists($base ?? '', $result))) {
                 $baseDecimals = $this->safe_integer($market, 'base_decimals');
                 $result[$base] = $this->construct_currency_object($baseId, $base, $baseDescription, $baseDecimals, null, $market);
@@ -1041,7 +1053,7 @@ class bitstamp extends Exchange {
         return $this->parse_tickers($response, $symbols);
     }
 
-    public function get_currency_id_from_transaction(array $transaction) {
+    public function get_currency_id_from_transaction(array $transaction): ?string {
         //
         //     {
         //         "fee": "0.00000000",
@@ -1059,7 +1071,7 @@ class bitstamp extends Exchange {
         if ($currencyId !== null) {
             return $currencyId;
         }
-        $transaction = $this->omit($transaction, array(
+        $transactionOmitted = $this->omit($transaction, array(
             'fee',
             'price',
             'datetime',
@@ -1067,11 +1079,11 @@ class bitstamp extends Exchange {
             'status',
             'id',
         ));
-        $ids = is_array($transaction) ? array_keys($transaction) : array();
+        $ids = is_array($transactionOmitted) ? array_keys($transactionOmitted) : array();
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             if (mb_strpos($id, '_') === false) {
-                $value = $this->safe_integer($transaction, $id);
+                $value = $this->safe_integer($transactionOmitted, $id);
                 if (($value !== null) && ($value !== 0)) {
                     return $id;
                 }
@@ -1081,7 +1093,7 @@ class bitstamp extends Exchange {
     }
 
     public function get_market_from_trade(array $trade): array {
-        $trade = $this->omit($trade, array(
+        $tradeOmitted = $this->extend(array(), $this->omit($trade, array(
             'fee',
             'price',
             'datetime',
@@ -1089,18 +1101,20 @@ class bitstamp extends Exchange {
             'type',
             'order_id',
             'side',
-        ));
-        $currencyIds = is_array($trade) ? array_keys($trade) : array();
+        )));
+        $currencyIds = is_array($tradeOmitted) ? array_keys($tradeOmitted) : array();
         $numCurrencyIds = count($currencyIds);
         if ($numCurrencyIds > 2) {
-            throw new ExchangeError($this->id . ' getMarketFromTrade() too many keys => ' . $this->json($currencyIds) . ' in the $trade => ' . $this->json($trade));
+            throw new ExchangeError($this->id . ' getMarketFromTrade() too many keys => ' . $this->json($currencyIds) . ' in the trade => ' . $this->json($tradeOmitted));
         }
         if ($numCurrencyIds === 2) {
-            $marketId = $currencyIds[0] . $currencyIds[1];
+            $firstCurrencyId = $this->safe_string($currencyIds, 0, '');
+            $secondCurrencyId = $this->safe_string($currencyIds, 1, '');
+            $marketId = $firstCurrencyId . $secondCurrencyId;
             if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
                 return $this->safe_market($marketId);
             }
-            $marketId = $currencyIds[1] . $currencyIds[0];
+            $marketId = $secondCurrencyId . $firstCurrencyId;
             if (($this->markets_by_id !== null) && (is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id))) {
                 return $this->safe_market($marketId);
             }
@@ -1153,34 +1167,40 @@ class bitstamp extends Exchange {
         $side = null;
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $orderId = $this->safe_string($trade, 'order_id');
-        $type = null;
         $costString = $this->safe_string($trade, 'cost');
         $rawMarketId = null;
+        // resolved in the key scan below, falling back to the passed market
+        $marketResolved = $market;
         if ($market === null) {
-            $keys = is_array($trade) ? array_keys($trade) : array();
+            $tradeCopy = $this->extend(array(), $trade);
+            $keys = is_array($tradeCopy) ? array_keys($tradeCopy) : array();
             for ($i = 0; $i < count($keys); $i++) {
                 $currentKey = $keys[$i];
                 if ($currentKey !== 'order_id' && mb_strpos($currentKey, '_') !== false) {
                     $rawMarketId = $currentKey;
-                    $market = $this->safe_market($rawMarketId, $market, '_');
+                    $marketResolved = $this->safe_market($rawMarketId, $marketResolved, '_');
                 }
             }
         }
         // if the market is still not defined
         // try to deduce it from used keys
-        if ($market === null) {
-            $market = $this->get_market_from_trade($trade);
+        if ($this->safe_string($marketResolved, 'id') === null) {
+            $marketResolved = $this->get_market_from_trade($trade);
         }
         $feeCostString = $this->safe_string($trade, 'fee');
-        $feeCurrency = $this->safe_string($market, 'quote');
-        $priceId = ($rawMarketId !== null) ? $rawMarketId : $this->safe_string($market, 'id');
+        $feeCurrency = $this->safe_string($marketResolved, 'quote');
+        $priceId = null;
+        if ($rawMarketId !== null) {
+            $priceId = $rawMarketId;
+        } else {
+            $priceId = $this->safe_string($marketResolved, 'id');
+        }
         $priceString = $this->safe_string($trade, $priceId, $priceString);
-        $amountString = $this->safe_string($trade, $this->safe_string($market, 'baseId'), $amountString);
-        $costString = $this->safe_string($trade, $this->safe_string($market, 'quoteId'), $costString);
+        $amountString = $this->safe_string($trade, $this->safe_string($marketResolved, 'baseId'), $amountString);
+        $costString = $this->safe_string($trade, $this->safe_string($marketResolved, 'quoteId'), $costString);
         // this endpoint is not aligned with "markets" endpoint
-        $baseIdLower = $this->safe_string_lower($market, 'baseId');
-        $quoteIdLower = $this->safe_string_lower($market, 'quoteId');
+        $baseIdLower = $this->safe_string_lower($marketResolved, 'baseId', '');
+        $quoteIdLower = $this->safe_string_lower($marketResolved, 'quoteId', '');
         $dashedIdLower = $baseIdLower . '_' . $quoteIdLower;
         if ($priceString === null) {
             $priceString = $this->safe_string($trade, $dashedIdLower);
@@ -1191,7 +1211,7 @@ class bitstamp extends Exchange {
         if ($costString === null) {
             $costString = $this->safe_string($trade, $quoteIdLower);
         }
-        $symbol = $this->safe_string($market, 'symbol');
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $datetimeString = $this->safe_string_2($trade, 'date', 'datetime');
         $timestamp = null;
         if ($datetimeString !== null) {
@@ -1200,12 +1220,13 @@ class bitstamp extends Exchange {
                 $timestamp = $this->parse8601($datetimeString);
             } else {
                 // string unix epoch in seconds
-                $timestamp = intval($datetimeString);
-                $timestamp = $timestamp * 1000;
+                $seconds = $this->parse_to_int($datetimeString);
+                $timestamp = $seconds * 1000;
             }
         }
         // if it is a private trade
-        if (is_array($trade) && array_key_exists('id' ?? '', $trade)) {
+        $tradeId = $this->safe_string($trade, 'id');
+        if ($tradeId !== null) {
             if ($amountString !== null) {
                 $isAmountNeg = Precise::string_lt($amountString, '0');
                 if ($isAmountNeg) {
@@ -1216,10 +1237,10 @@ class bitstamp extends Exchange {
                 }
             }
         } else {
-            $side = $this->safe_string($trade, 'type');
-            if ($side === '1') {
+            $sideRaw = $this->safe_string($trade, 'type');
+            if ($sideRaw === '1') {
                 $side = 'sell';
-            } elseif ($side === '0') {
+            } elseif ($sideRaw === '0') {
                 $side = 'buy';
             } else {
                 $side = null;
@@ -1241,15 +1262,15 @@ class bitstamp extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $symbol,
-            'order' => $orderId,
-            'type' => $type,
+            'order' => $this->safe_string($trade, 'order_id'),
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
             'amount' => $amountString,
             'cost' => $costString,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1340,43 +1361,45 @@ class bitstamp extends Exchange {
         $duration = $this->parse_timeframe($timeframe);
         $until = $this->safe_integer($params, 'until');
         $untilIsDefined = ($until !== null);
-        if ($limit === null) {
-            $limit = 1000;
-            if ($since === null) {
-                $request['limit'] = $limit;
-                if ($untilIsDefined) {
-                    $end = $this->parse_to_int($until / 1000);
-                    $request['start'] = $end - ($duration * $limit) - 1;
-                    $request['end'] = $end;
-                }
-            } else {
-                $start = $this->parse_to_int($since / 1000);
-                $request['start'] = $start;
-                if ($untilIsDefined) {
-                    $request['end'] = $this->parse_to_int($until / 1000);
-                } else {
-                    $request['end'] = $this->sum($start, $duration * $limit - 1);
-                }
-                $request['limit'] = $limit;
-            }
-        } else {
+        $limitResolved = ($limit === null) ? 1000 : $limit;
+        if ($limit !== null) {
             if ($since !== null) {
                 $start = $this->parse_to_int($since / 1000);
                 $request['start'] = $start;
-                $end = $this->sum($start, $duration * $limit - 1);
                 if ($untilIsDefined) {
-                    $end = min($end, $this->parse_to_int($until / 1000));
+                    // Math.min (start + duration * limit - 1, untilSeconds) on integers
+                    $untilSeconds = $this->parse_to_int($until / 1000);
+                    $request['end'] = (($untilSeconds - $start) < $duration * $limit - 1) ? $untilSeconds : $this->sum($start, $duration * $limit - 1);
+                } else {
+                    $request['end'] = $this->sum($start, $duration * $limit - 1);
                 }
-                $request['end'] = $end;
             } elseif ($untilIsDefined) {
-                $end = $this->parse_to_int($until / 1000);
-                $request['end'] = $end;
-                $request['start'] = $end - ($duration * $limit) - 1;
+                $untilEnd = $this->parse_to_int($until / 1000);
+                $request['end'] = $untilEnd;
+                $request['start'] = $untilEnd - ($duration * $limit) - 1;
             }
             $request['limit'] = min($limit, 1000); // min 1, max 1000
+        } else {
+            if ($since === null) {
+                $request['limit'] = 1000;
+                if ($untilIsDefined) {
+                    $untilEndDefault = $this->parse_to_int($until / 1000);
+                    $request['start'] = $untilEndDefault - ($duration * 1000) - 1;
+                    $request['end'] = $untilEndDefault;
+                }
+            } else {
+                $startDefault = $this->parse_to_int($since / 1000);
+                $request['start'] = $startDefault;
+                if ($untilIsDefined) {
+                    $request['end'] = $this->parse_to_int($until / 1000);
+                } else {
+                    $request['end'] = $this->sum($startDefault, $duration * 1000 - 1);
+                }
+                $request['limit'] = 1000;
+            }
         }
-        $params = $this->omit($params, 'until');
-        $response = $this->publicGetOhlcPair($this->extend($request, $params));
+        $paramsOmitted = $this->omit($params, 'until');
+        $response = $this->publicGetOhlcPair($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "data": {
@@ -1391,21 +1414,19 @@ class bitstamp extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $ohlc = $this->safe_list($data, 'ohlc', array());
-        return $this->parse_ohlcvs($ohlc, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($ohlc, $market, $timeframe, $since, $limitResolved);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $finalResponse = $response; // java req
         $result = array(
             'info' => $finalResponse,
             'timestamp' => null,
             'datetime' => null,
         );
-        if ($response === null) {
-            $response = array();
-        }
-        for ($i = 0; $i < count($response); $i++) {
-            $currencyBalance = $response[$i];
+        $responseEntries = $this->to_array($response);
+        for ($i = 0; $i < count($responseEntries); $i++) {
+            $currencyBalance = $this->safe_dict($responseEntries, $i);
             $currencyId = $this->safe_string($currencyBalance, 'currency');
             $currencyCode = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1443,7 +1464,7 @@ class bitstamp extends Exchange {
         //         ...
         //     ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_trading_fee(string $symbol, $params = array()): array {
@@ -1501,9 +1522,11 @@ class bitstamp extends Exchange {
 
     public function parse_trading_fees(array $fees): array {
         $result = array( 'info' => $fees );
-        for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+        $feesList = $this->to_array($fees);
+        for ($i = 0; $i < count($feesList); $i++) {
+            $feeRow = $this->safe_dict($feesList, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -1541,7 +1564,7 @@ class bitstamp extends Exchange {
         return $this->parse_trading_fees($response);
     }
 
-    public function fetch_transaction_fees(?array $codes = null, $params = array()) {
+    public function fetch_transaction_fees(?array $codes = null, $params = array()): array {
         /**
          * @deprecated
          * please use fetchDepositWithdrawFees instead
@@ -1569,7 +1592,7 @@ class bitstamp extends Exchange {
         return $this->parse_transaction_fees($response);
     }
 
-    public function parse_transaction_fees(mixed $response, ?array $codes = null) {
+    public function parse_transaction_fees(mixed $response, ?array $codes = null): array {
         $result = array();
         $currencies = $this->index_by($response, 'currency');
         $ids = is_array($currencies) ? array_keys($currencies) : array();
@@ -1597,7 +1620,7 @@ class bitstamp extends Exchange {
          *
          * @see https://www.bitstamp.net/api/#tag/Fees/operation/GetAllWithdrawalFees
          *
-         * @param {string[]|null} $codes list of unified currency $codes
+         * @param {string[]|null} $codes list of unified $currency $codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=fee-structure fee structures~
          */
@@ -1616,35 +1639,46 @@ class bitstamp extends Exchange {
         //     ]
         //
         $responseByCurrencyId = $this->group_by($response, 'currency');
-        return $this->parse_deposit_withdraw_fees($responseByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        $result = $this->deposit_withdraw_fee($fee);
-        $code = $this->safe_string($currency, 'code');
-        for ($j = 0; $j < count($fee); $j++) {
-            $networkEntry = $fee[$j];
-            $networkId = $this->safe_string($networkEntry, 'network');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            $withdrawFee = $this->safe_number($networkEntry, 'fee');
-            $result['withdraw'] = array(
-                'fee' => $withdrawFee,
-                'percentage' => null,
-            );
-            if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
-                    'withdraw' => array(
+        $keys = is_array($responseByCurrencyId) ? array_keys($responseByCurrencyId) : array();
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codes === null) || ($this->in_array($code, $codes))) {
+                $feeEntries = $this->safe_list($responseByCurrencyId, $currencyId, array());
+                $feeEntriesLength = count($feeEntries);
+                $networks = array();
+                $withdrawFee = null;
+                for ($j = 0; $j < $feeEntriesLength; $j++) {
+                    $networkEntry = $this->safe_dict($feeEntries, $j);
+                    $networkCode = $this->network_id_to_code($this->safe_string($networkEntry, 'network'), $code);
+                    $withdrawFee = $this->safe_number($networkEntry, 'fee');
+                    if ($networkCode !== null) {
+                        $networks[$networkCode] = array(
+                            'withdraw' => array(
+                                'fee' => $withdrawFee,
+                                'percentage' => null,
+                            ),
+                            'deposit' => array(
+                                'fee' => null,
+                                'percentage' => null,
+                            ),
+                        );
+                    }
+                }
+                $result = $this->deposit_withdraw_fee($feeEntries);
+                if ($feeEntriesLength > 0) {
+                    $result['withdraw'] = array(
                         'fee' => $withdrawFee,
                         'percentage' => null,
-                    ),
-                    'deposit' => array(
-                        'fee' => null,
-                        'percentage' => null,
-                    ),
-                );
+                    );
+                }
+                $result['networks'] = $networks;
+                $depositWithdrawFees[$code] = $result;
             }
         }
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
@@ -1677,28 +1711,28 @@ class bitstamp extends Exchange {
         $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOrderId' ));
         }
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId' )) : $params;
         $response = null;
         $capitalizedSide = $this->capitalize($side);
         if ($type === 'market') {
             if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyMarketPair($this->extend($request, $params));
+                $response = $this->privatePostBuyMarketPair($this->extend($request, $paramsOmitted));
             } else {
-                $response = $this->privatePostSellMarketPair($this->extend($request, $params));
+                $response = $this->privatePostSellMarketPair($this->extend($request, $paramsOmitted));
             }
         } elseif ($type === 'instant') {
             if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyInstantPair($this->extend($request, $params));
+                $response = $this->privatePostBuyInstantPair($this->extend($request, $paramsOmitted));
             } else {
-                $response = $this->privatePostSellInstantPair($this->extend($request, $params));
+                $response = $this->privatePostSellInstantPair($this->extend($request, $paramsOmitted));
             }
         } else {
             $request['price'] = $this->price_to_precision($symbol, $price);
             if ($capitalizedSide === 'Buy') {
-                $response = $this->privatePostBuyPair($this->extend($request, $params));
+                $response = $this->privatePostBuyPair($this->extend($request, $paramsOmitted));
             } else {
-                $response = $this->privatePostSellPair($this->extend($request, $params));
+                $response = $this->privatePostSellPair($this->extend($request, $paramsOmitted));
             }
         }
         $orderResponse = ($response === null) ? array() : $response;
@@ -1736,11 +1770,11 @@ class bitstamp extends Exchange {
         $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOrderId' ));
         } else {
             $request['id'] = $id;
         }
-        $response = $this->privatePostReplaceOrder($this->extend($request, $params));
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId' )) : $params;
+        $response = $this->privatePostReplaceOrder($this->extend($request, $paramsOmitted));
         $order = $this->parse_order($response, $market);
         $order['type'] = $type;
         return $order;
@@ -1819,7 +1853,7 @@ class bitstamp extends Exchange {
         return $this->parse_orders($canceled);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'In Queue' => 'open',
             'Open' => 'open',
@@ -1834,15 +1868,15 @@ class bitstamp extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $clientOrderId = $this->safe_value_2($params, 'client_order_id', 'clientOrderId');
+        $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         $request = array();
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'client_order_id', 'clientOrderId' ));
         } else {
             $request['id'] = $id;
         }
-        $response = $this->privatePostOrderStatus($this->extend($request, $params));
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'client_order_id', 'clientOrderId' )) : $params;
+        $response = $this->privatePostOrderStatus($this->extend($request, $paramsOmitted));
         return $this->parse_order_status($this->safe_string($response, 'status'));
     }
 
@@ -1864,15 +1898,15 @@ class bitstamp extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $clientOrderId = $this->safe_value_2($params, 'client_order_id', 'clientOrderId');
+        $clientOrderId = $this->safe_string_2($params, 'client_order_id', 'clientOrderId');
         $request = array();
         if ($clientOrderId !== null) {
             $request['client_order_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'client_order_id', 'clientOrderId' ));
         } else {
             $request['id'] = $id;
         }
-        $response = $this->privatePostOrderStatus($this->extend($request, $params));
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'client_order_id', 'clientOrderId' )) : $params;
+        $response = $this->privatePostOrderStatus($this->extend($request, $paramsOmitted));
         //
         //      {
         //          "status": "Finished",
@@ -1944,10 +1978,9 @@ class bitstamp extends Exchange {
          * @param {string} [$params->subType] "linear" or "inverse"
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingRateHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $params);
+            return $this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $paramsPaginate);
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -1961,11 +1994,11 @@ class bitstamp extends Exchange {
         if ($since !== null) {
             $request['since_timestamp'] = (int) round($since / 1000);
         }
-        list($request, $params) = $this->handle_until_option('until_timestamp', $request, $params, 0.001);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('until_timestamp', $request, $paramsPaginate, 0.001);
         if ($limit !== null) {
-            $request['limit'] = $limit;
+            $requestUntil['limit'] = $limit;
         }
-        $response = $this->publicGetFundingRateHistoryPair($this->extend($request, $params));
+        $response = $this->publicGetFundingRateHistoryPair($this->extend($requestUntil, $paramsUntil));
         //
         //     {
         //         "market": "BTC/USD-PERP",
@@ -1981,17 +2014,17 @@ class bitstamp extends Exchange {
         return $this->parse_funding_rate_histories($values, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate_history(array $contract, ?array $market = null): array {
         //
         //     {
         //         "funding_rate": "0.0024",
         //         "timestamp": "1644406050"
         //     }
         //
-        $timestamp = $this->safe_integer_product($contract, 'timestamp', 0.001);
+        $timestamp = $this->safe_integer_product($contract, 'timestamp', 1000);
         return array(
             'info' => $contract,
-            'symbol' => null,
+            'symbol' => $this->safe_symbol(null, $market),
             'fundingRate' => $this->safe_number($contract, 'funding_rate'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -2147,13 +2180,14 @@ class bitstamp extends Exchange {
         $feeCost = $this->safe_string($transaction, 'fee');
         $feeCurrency = null;
         $amount = null;
-        if (is_array($transaction) && array_key_exists('amount' ?? '', $transaction)) {
-            $amount = $this->safe_string($transaction, 'amount');
+        $transactionAmount = $this->safe_string($transaction, 'amount');
+        if ($transactionAmount !== null) {
+            $amount = $transactionAmount;
         } elseif ($currency !== null) {
-            $amount = $this->safe_string($transaction, $currency['id'], $amount);
-            $feeCurrency = $currency['code'];
+            $amount = $this->safe_string($transaction, $currency['id']);
+            $feeCurrency = $this->safe_string($currency, 'code');
         } elseif (($code !== null) && ($currencyId !== null)) {
-            $amount = $this->safe_string($transaction, $currencyId, $amount);
+            $amount = $this->safe_string($transaction, $currencyId);
             $feeCurrency = $code;
         }
         if ($amount !== null) {
@@ -2161,13 +2195,14 @@ class bitstamp extends Exchange {
             $amount = Precise::string_abs($amount);
         }
         $status = 'ok';
-        if (is_array($transaction) && array_key_exists('status' ?? '', $transaction)) {
-            $status = $this->parse_transaction_status($this->safe_string($transaction, 'status'));
+        $rawStatus = $this->safe_string($transaction, 'status');
+        if ($rawStatus !== null) {
+            $status = $this->parse_transaction_status($rawStatus);
         }
         $type = null;
-        if (is_array($transaction) && array_key_exists('type' ?? '', $transaction)) {
+        $rawType = $this->safe_string($transaction, 'type');
+        if ($rawType !== null) {
             // from fetchDepositsWithdrawals
-            $rawType = $this->safe_string($transaction, 'type');
             if ($rawType === '0') {
                 $type = 'deposit';
             } elseif ($rawType === '1') {
@@ -2178,14 +2213,15 @@ class bitstamp extends Exchange {
             $type = 'withdrawal';
         }
         $tag = null;
-        $address = $this->safe_string($transaction, 'address');
-        if ($address !== null) {
+        $address = null;
+        $addressRaw = $this->safe_string($transaction, 'address');
+        if ($addressRaw !== null) {
             // dt (destination tag) is embedded into the address field
-            $addressParts = explode('?dt=', $address);
-            $numParts = count($addressParts);
-            if ($numParts > 1) {
-                $address = $addressParts[0];
-                $tag = $addressParts[1];
+            $addressParts = explode('?dt=', $addressRaw);
+            $address = $this->safe_string($addressParts, 0);
+            $addressPartsLength = count($addressParts);
+            if ($addressPartsLength > 1) {
+                $tag = $this->safe_string($addressParts, 1);
             }
         }
         $fee = array(
@@ -2224,7 +2260,7 @@ class bitstamp extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         //
         //   withdrawals:
         //   0 (open), 1 (in process), 2 (finished), 3 (canceled) or 4 (failed).
@@ -2383,19 +2419,21 @@ class bitstamp extends Exchange {
         if ($type === 'trade') {
             $parsedTrade = $this->parse_trade($item);
             $market = null;
-            $keys = is_array($item) ? array_keys($item) : array();
+            $itemDict = $this->extend(array(), $item);
+            $keys = is_array($itemDict) ? array_keys($itemDict) : array();
             for ($i = 0; $i < count($keys); $i++) {
-                if (mb_strpos($keys[$i], '_') !== false) {
-                    $marketId = str_replace('_', '', $keys[$i]);
+                $currentKey = $keys[$i];
+                if (mb_strpos($currentKey, '_') !== false) {
+                    $marketId = str_replace('_', '', $currentKey);
                     $market = $this->safe_market($marketId, $market);
                 }
             }
             // if the market is still not defined
             // try to deduce it from used keys
-            if ($market === null) {
+            if ($this->safe_string($market, 'id') === null) {
                 $market = $this->get_market_from_trade($item);
             }
-            $direction = ($parsedTrade['side'] === 'buy') ? 'in' : 'out';
+            $direction = ($this->safe_string($parsedTrade, 'side') === 'buy') ? 'in' : 'out';
             return $this->safe_ledger_entry(array(
                 'info' => $item,
                 'id' => $parsedTrade['id'],
@@ -2416,13 +2454,17 @@ class bitstamp extends Exchange {
         } else {
             $parsedTransaction = $this->parse_transaction($item, $currency);
             $direction = null;
-            if (is_array($item) && array_key_exists('amount' ?? '', $item)) {
-                $amount = $this->safe_string($item, 'amount');
-                $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
-            } elseif ((is_array($parsedTransaction) && array_key_exists('currency' ?? '', $parsedTransaction)) && $parsedTransaction['currency'] !== null) {
-                $currencyCode = $this->safe_string($parsedTransaction, 'currency');
-                $currency = $this->currency($currencyCode);
-                $amount = $this->safe_string($item, $currency['id']);
+            $transactionCurrency = $this->safe_string($parsedTransaction, 'currency');
+            $itemAmount = $this->safe_string($item, 'amount');
+            $hasTransactionCurrency = ($itemAmount === null) && ($transactionCurrency !== null);
+            $currencyResolved = $currency;
+            if ($hasTransactionCurrency) {
+                $currencyResolved = $this->currency($this->safe_string($parsedTransaction, 'currency'));
+            }
+            if ($itemAmount !== null) {
+                $direction = Precise::string_gt($itemAmount, '0') ? 'in' : 'out';
+            } elseif ($transactionCurrency !== null) {
+                $amount = $this->safe_string($item, $this->safe_string($currencyResolved, 'id'));
                 $direction = Precise::string_gt($amount, '0') ? 'in' : 'out';
             }
             return $this->safe_ledger_entry(array(
@@ -2441,7 +2483,7 @@ class bitstamp extends Exchange {
                 'after' => null,
                 'status' => $parsedTransaction['status'],
                 'fee' => $parsedTransaction['fee'],
-            ), $currency);
+            ), $currencyResolved);
         }
     }
 
@@ -2501,7 +2543,7 @@ class bitstamp extends Exchange {
         return $this->parse_funding_rate($response, $market);
     }
 
-    public function parse_funding_rate(mixed $fundingRate, ?array $market = null): array {
+    public function parse_funding_rate(?array $fundingRate, ?array $market = null): array {
         //
         //     {
         //         "funding_rate": "0.0024",
@@ -2586,7 +2628,7 @@ class bitstamp extends Exchange {
         return strtolower($code);
     }
 
-    public function is_fiat(mixed $code): bool {
+    public function is_fiat(?string $code): bool {
         return $code === 'USD' || $code === 'EUR' || $code === 'GBP';
     }
 
@@ -2603,10 +2645,9 @@ class bitstamp extends Exchange {
         if ($this->is_fiat($code)) {
             throw new NotSupported($this->id . ' fiat fetchDepositAddress() for ' . $code . ' is not supported!');
         }
-        $name = $this->get_currency_name($code);
         // the per-currency implicit methods (privatePostBtcAddress etc.) all route
         // through request(), called here directly to avoid dynamic dispatch
-        $response = $this->request($name . '_address/', 'private', 'POST', $params);
+        $response = $this->request($this->get_currency_name($code) . '_address/', array( 'private' ), 'POST', $params);
         $address = $this->safe_string($response, 'address');
         $tag = $this->safe_string_2($response, 'memo_id', 'destination_tag');
         $this->check_address($address);
@@ -2619,7 +2660,7 @@ class bitstamp extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -2629,44 +2670,43 @@ class bitstamp extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
         // For fiat withdrawals please provide all required additional parameters in the 'params'
         // Check https://www.bitstamp.net/api/ under 'Open bank withdrawal' for list and description.
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $this->check_address($address);
+        $this->check_address($address, $code, $tagWithdrawTag);
         $request = array(
             'amount' => $amount,
         );
         $currency = null;
         $response = null;
         if (!$this->is_fiat($code)) {
-            $name = $this->get_currency_name($code);
             if ($code === 'XRP') {
-                if ($tag !== null) {
-                    $request['destination_tag'] = $tag;
+                if ($tagWithdrawTag !== null) {
+                    $request['destination_tag'] = $tagWithdrawTag;
                 }
             } elseif ($code === 'XLM' || $code === 'HBAR') {
-                if ($tag !== null) {
-                    $request['memo_id'] = $tag;
+                if ($tagWithdrawTag !== null) {
+                    $request['memo_id'] = $tagWithdrawTag;
                 }
             }
             $request['address'] = $address;
             // the per-currency implicit methods (privatePostBtcWithdrawal etc.) all
             // route through request(), called here directly to avoid dynamic dispatch
-            $response = $this->request($name . '_withdrawal/', 'private', 'POST', $this->extend($request, $params));
+            $response = $this->request($this->get_currency_name($code) . '_withdrawal/', array( 'private' ), 'POST', $this->extend($request, $paramsWithdrawTag));
         } else {
             $currency = $this->currency($code);
             $request['iban'] = $address;
             $request['account_currency'] = $currency['id'];
-            $response = $this->privatePostWithdrawalOpen($this->extend($request, $params));
+            $response = $this->privatePostWithdrawalOpen($this->extend($request, $paramsWithdrawTag));
         }
-        return $this->parse_transaction($response, $currency);
+        return $this->parse_transaction($this->extend(array(), $response), $currency);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
@@ -2689,7 +2729,7 @@ class bitstamp extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'amount' => $this->parse_to_numeric($this->currency_to_precision($code, $amount)),
-            'currency' => strtoupper($currency['id']),
+            'currency' => $this->safe_string_upper($currency, 'id'),
         );
         $response = null;
         if ($fromAccount === 'main') {
@@ -2699,7 +2739,7 @@ class bitstamp extends Exchange {
             $request['subAccount'] = $fromAccount;
             $response = $this->privatePostTransferToMain($this->extend($request, $params));
         } else {
-            throw new BadRequest($this->id . ' $transfer() only supports from or to main');
+            throw new BadRequest($this->id . ' transfer() only supports from or to main');
         }
         //
         //    { status: 'ok' }
@@ -2741,18 +2781,36 @@ class bitstamp extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(mixed $path, $api = 'public', mixed $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $url = $this->urls['api'][$api] . '/';
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . '/';
         $url .= $this->version . '/';
         $url .= $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
-        if ($api === 'public') {
-            if (count($query) > 0) {
-                $url .= '?' . $this->urlencode($query);
+        $isPrivatePost = ($apiName !== 'public') && ($method === 'POST');
+        // an empty POST triggers an API0020 error, so empty requests send a dummy object
+        // https://github.com/ccxt/ccxt/issues/6846
+        $queryString = $this->urlencode($query);
+        $postBody = $this->urlencode(array( 'foo' => 'bar' ));
+        if ($queryString !== '') {
+            $postBody = $queryString;
+        }
+        $requestBody = null;
+        if ($isPrivatePost) {
+            $requestBody = $postBody;
+        }
+        $privateHeaders = array();
+        if ($apiName === 'public') {
+            if ($queryString !== '') {
+                $url .= '?' . $queryString;
             }
         } else {
             $this->check_required_credentials();
@@ -2761,36 +2819,29 @@ class bitstamp extends Exchange {
             $xAuthTimestamp = (string) $this->milliseconds();
             $xAuthVersion = 'v2';
             $contentType = '';
-            $headers = array(
+            $privateHeaders = array(
                 'X-Auth' => $xAuth,
                 'X-Auth-Nonce' => $xAuthNonce,
                 'X-Auth-Timestamp' => $xAuthTimestamp,
                 'X-Auth-Version' => $xAuthVersion,
             );
             if ($method === 'POST') {
-                if (count($query) > 0) {
-                    $body = $this->urlencode($query);
-                    $contentType = 'application/x-www-form-urlencoded';
-                    $headers['Content-Type'] = $contentType;
-                } else {
-                    // sending an empty POST request will trigger
-                    // an API0020 error returned by the exchange
-                    // therefore for empty requests we send a dummy object
-                    // https://github.com/ccxt/ccxt/issues/6846
-                    $body = $this->urlencode(array( 'foo' => 'bar' ));
-                    $contentType = 'application/x-www-form-urlencoded';
-                    $headers['Content-Type'] = $contentType;
-                }
+                $contentType = 'application/x-www-form-urlencoded';
+                $privateHeaders['Content-Type'] = $contentType;
             }
-            $authBody = ($body !== null && $body !== '') ? $body : '';
+            $authBody = '';
+            if ($isPrivatePost && $postBody !== '') {
+                $authBody = $postBody;
+            }
             $auth = $xAuth . $method . str_replace('https://', '', $url) . $contentType . $xAuthNonce . $xAuthTimestamp . $xAuthVersion . $authBody;
             $signature = $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256');
-            $headers['X-Auth-Signature'] = $signature;
+            $privateHeaders['X-Auth-Signature'] = $signature;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $requestHeaders = ($apiName === 'public') ? null : $privateHeaders;
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -2806,7 +2857,8 @@ class bitstamp extends Exchange {
             if (gettype($error) === 'string') {
                 $errors[] = $error;
             } elseif ($error !== null) {
-                $keys = is_array($error) ? array_keys($error) : array();
+                $errorDict = $this->extend(array(), $error);
+                $keys = is_array($errorDict) ? array_keys($errorDict) : array();
                 for ($i = 0; $i < count($keys); $i++) {
                     $key = $keys[$i];
                     $value = $this->safe_value($error, $key);
@@ -2826,13 +2878,13 @@ class bitstamp extends Exchange {
                     $errors[] = $all[$i];
                 }
             }
-            $code = $this->safe_string($response, 'code');
-            if ($code === 'API0005') {
+            $codeError = $this->safe_string($response, 'code');
+            if ($codeError === 'API0005') {
                 throw new AuthenticationError($this->id . ' invalid signature, use the uid for the main account if you have subaccounts');
             }
             $feedback = $this->id . ' ' . $body;
             for ($i = 0; $i < count($errors); $i++) {
-                $value = $errors[$i];
+                $value = $this->safe_string($errors, $i);
                 $this->throw_exactly_matched_exception($this->exceptions['exact'], $value, $feedback);
                 $this->throw_broadly_matched_exception($this->exceptions['broad'], $value, $feedback);
             }

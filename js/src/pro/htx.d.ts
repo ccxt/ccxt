@@ -1,9 +1,10 @@
 import htxRest from '../htx.js';
-import type { Balances, Bool, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import type { Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 export default class htx extends htxRest {
-    describe(): any;
-    requestId(): any;
+    describe(): Dict;
+    requestId(): int;
     /**
      * @method
      * @name htx#watchTicker
@@ -25,7 +26,7 @@ export default class htx extends htxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol: string, params?: {}): Promise<any>;
+    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
     handleTicker(client: Client, message: Dict): Dict;
     /**
      * @method
@@ -52,7 +53,7 @@ export default class htx extends htxRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTrades(symbol: string, params?: {}): Promise<any>;
+    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
     handleTrades(client: Client, message: Dict): Dict;
     /**
      * @method
@@ -111,9 +112,9 @@ export default class htx extends htxRest {
      */
     unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
     handleOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): void;
-    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<any>;
+    watchOrderBookSnapshot(client: Client, message: Dict, subscription: Dict): Promise<WsOrderBook | undefined>;
     handleDelta(bookside: any, delta: any): void;
-    handleDeltas(bookside: any, deltas: any): void;
+    handleDeltas(bookside: any, deltas: any[]): void;
     handleOrderBookMessage(client: Client, message: Dict): void;
     handleOrderBook(client: Client, message: Dict): void;
     handleOrderBookSubscription(client: Client, message: Dict, subscription: Dict): void;
@@ -130,7 +131,7 @@ export default class htx extends htxRest {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
-    getOrderChannelAndMessageHash(type: Str, subType: Str, market?: Market, params?: Dict): Str[];
+    getOrderChannelAndMessageHash(type: Str, subType: Str, market?: Market, params?: Dict): [string, string];
     getV5LinearChannelAndMessageHash(topic: Str, market?: Market, params?: Dict): any[];
     /**
      * @method
@@ -163,6 +164,7 @@ export default class htx extends htxRest {
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
     handlePositions(client: Client, message: Dict): void;
+    resolvePositionsByMarginMode(client: Client, marginMode: string, marginModePositions: Position[]): void;
     /**
      * @method
      * @name htx#watchBalance
@@ -182,11 +184,11 @@ export default class htx extends htxRest {
     pong(client: Client, message: Dict): Promise<void>;
     handlePing(client: Client, message: Dict): void;
     handleAuthenticate(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     handleMyTrade(client: Client, message: Dict, extendParams?: Dict): void;
     parseWsTrade(trade: Dict, market?: Market): Trade;
-    getUrlByMarketType(type: any, isLinear?: boolean, isPrivate?: boolean, isFeed?: boolean, isV5?: boolean): Str;
+    getUrlByMarketType(type: Str, isLinear?: boolean, isPrivate?: boolean, isFeed?: boolean, isV5?: boolean): Str;
     subscribePublic(url: Str, symbol: Str, messageHash: Str, method?: any, params?: Dict): Promise<any>;
     unsubscribePublic(market: Market, subMessageHash: string, topic: string, params?: Dict): Promise<any>;
     subscribePrivate(channel: Str, messageHash: Str, type: Str, subtype: Str, params?: Dict, subscriptionParams?: Dict): Promise<any>;

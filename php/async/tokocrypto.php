@@ -22,7 +22,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\TICK_SIZE;
 
 class tokocrypto extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'tokocrypto',
             'name' => 'Tokocrypto',
@@ -249,7 +249,7 @@ class tokocrypto extends Exchange {
                 // 'fetchTradesMethod': 'binanceGetTrades', // binanceGetTrades, binanceGetAggTrades
                 'createMarketBuyOrderRequiresPrice' => true,
                 'defaultTimeInForce' => 'GTC', // 'GTC' = Good To Cancel (default), 'IOC' = Immediate Or Cancel
-                // 'defaultType': 'spot', // 'spot', 'future', 'margin', 'delivery'
+                // 'defaultType': 'spot', // 'spot', 'margin', 'swap', 'future'
                 'hasAlreadyAuthenticatedSuccessfully' => false,
                 'warnOnFetchOpenOrdersWithoutSymbol' => true,
                 // 'fetchPositions': 'positionRisk', // or 'account'
@@ -273,7 +273,7 @@ class tokocrypto extends Exchange {
                 'reverseNetworks' => array(
                     'tronscan.org' => 'TRC20',
                     'etherscan.io' => 'ERC20',
-                    'bscscan.com' => 'BSC',
+                    'bscscan.com' => 'BEP20',
                     'explorer.binance.org' => 'BEP2',
                     'bithomp.com' => 'XRP',
                     'bloks.io' => 'EOS',
@@ -711,8 +711,8 @@ class tokocrypto extends Exchange {
         ));
     }
 
-    public function nonce(): float {
-        return $this->milliseconds() - $this->options['timeDifference'];
+    public function nonce(): int {
+        return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
     public function fetch_time($params = array()): PromiseInterface {
@@ -747,11 +747,11 @@ class tokocrypto extends Exchange {
     private function do_fetch_markets($params = array()) {
         /**
          *
-         * @see https://www.tokocrypto.com/apidocs/#get-all-supported-trading-$symbol
+         * @see https://www.tokocrypto.com/apidocs/#get-all-supported-trading-symbol
          *
          * retrieves $data on all markets for tokocrypto
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} an array of objects representing $market $data
+         * @return {array[]} an array of objects representing market $data
          */
         $response = Async\await($this->publicGetOpenV1CommonSymbols($params));
         //
@@ -790,122 +790,126 @@ class tokocrypto extends Exchange {
         //         "timestamp":1659492212507
         //     }
         //
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
         }
         $data = $this->safe_dict($response, 'data', array());
         $list = $this->safe_list($data, 'list', array());
-        $result = array();
-        for ($i = 0; $i < count($list); $i++) {
-            $market = $list[$i];
-            $baseId = $this->safe_string($market, 'baseAsset');
-            $quoteId = $this->safe_string($market, 'quoteAsset');
-            $id = $this->safe_string($market, 'symbol');
-            $lowercaseId = $this->safe_string_lower($market, 'symbol');
-            $settleId = $this->safe_string($market, 'marginAsset');
-            $base = $this->safe_currency_code($baseId);
-            $quote = $this->safe_currency_code($quoteId);
-            $settle = $this->safe_currency_code($settleId);
-            $symbol = $base . '/' . $quote;
-            $filters = $this->safe_list($market, 'filters', array());
-            $filtersByType = $this->index_by($filters, 'filterType');
-            $status = $this->safe_string($market, 'spotTradingEnable');
-            $active = ($status === '1');
-            $permissions = $this->safe_list($market, 'permissions', array());
-            for ($j = 0; $j < count($permissions); $j++) {
-                if ($permissions[$j] === 'TRD_GRP_003') {
-                    $active = false;
-                    break;
-                }
-            }
-            $marginTradingEnable = $this->safe_string($market, 'marginTradingEnable');
-            $entry = array(
-                'id' => $id,
-                'lowercaseId' => $lowercaseId,
-                'symbol' => $symbol,
-                'base' => $base,
-                'quote' => $quote,
-                'settle' => $settle,
-                'baseId' => $baseId,
-                'quoteId' => $quoteId,
-                'settleId' => $settleId,
-                'type' => 'spot',
-                'spot' => true,
-                'margin' => ($marginTradingEnable === '1'),
-                'swap' => false,
-                'future' => false,
-                'option' => false,
-                'active' => $active,
-                'contract' => false,
-                'linear' => null,
-                'inverse' => null,
-                'contractSize' => null,
-                'expiry' => null,
-                'expiryDatetime' => null,
-                'strike' => null,
-                'optionType' => null,
-                'precision' => array(
-                    'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityPrecision'))),
-                    'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision'))),
-                    'base' => $this->parse_number($this->parse_precision($this->safe_string($market, 'basePrecision'))),
-                    'quote' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quotePrecision'))),
-                ),
-                'limits' => array(
-                    'leverage' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                    'amount' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                    'price' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                    'cost' => array(
-                        'min' => null,
-                        'max' => null,
-                    ),
-                ),
-                'created' => null,
-                'info' => $market,
-            );
-            if (is_array($filtersByType) && array_key_exists('PRICE_FILTER' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'PRICE_FILTER', array());
-                $entry['precision']['price'] = $this->safe_number($filter, 'tickSize');
-                // PRICE_FILTER reports zero values for maxPrice
-                // since they updated filter types in November 2018
-                // https://github.com/ccxt/ccxt/issues/4286
-                // therefore limits['price']['max'] doesn't have any meaningful value except undefined
-                $entry['limits']['price'] = array(
-                    'min' => $this->safe_number($filter, 'minPrice'),
-                    'max' => $this->safe_number($filter, 'maxPrice'),
-                );
-                $entry['precision']['price'] = $filter['tickSize'];
-            }
-            if (is_array($filtersByType) && array_key_exists('LOT_SIZE' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
-                $entry['precision']['amount'] = $this->safe_number($filter, 'stepSize');
-                $entry['limits']['amount'] = array(
-                    'min' => $this->safe_number($filter, 'minQty'),
-                    'max' => $this->safe_number($filter, 'maxQty'),
-                );
-            }
-            if (is_array($filtersByType) && array_key_exists('MARKET_LOT_SIZE' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'MARKET_LOT_SIZE', array());
-                $entry['limits']['market'] = array(
-                    'min' => $this->safe_number($filter, 'minQty'),
-                    'max' => $this->safe_number($filter, 'maxQty'),
-                );
-            }
-            if (is_array($filtersByType) && array_key_exists('MIN_NOTIONAL' ?? '', $filtersByType)) {
-                $filter = $this->safe_dict($filtersByType, 'MIN_NOTIONAL', array());
-                $entry['limits']['cost']['min'] = $this->safe_number_2($filter, 'minNotional', 'notional');
-            }
-            $result[] = $entry;
+        return $this->parse_markets($list);
+    }
+
+    public function parse_market(array $market): array {
+        $baseId = $this->safe_string($market, 'baseAsset');
+        $quoteId = $this->safe_string($market, 'quoteAsset');
+        $id = $this->safe_string($market, 'symbol');
+        $lowercaseId = $this->safe_string_lower($market, 'symbol');
+        $settleId = $this->safe_string($market, 'marginAsset');
+        $base = $this->safe_currency_code($baseId);
+        $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
         }
-        return $result;
+        $settle = $this->safe_currency_code($settleId);
+        $symbol = $base . '/' . $quote;
+        $filters = $this->safe_list($market, 'filters', array());
+        $filtersByType = $this->index_by($filters, 'filterType');
+        $status = $this->safe_string($market, 'spotTradingEnable');
+        $active = ($status === '1');
+        $permissions = $this->safe_list($market, 'permissions', array());
+        for ($j = 0; $j < count($permissions); $j++) {
+            if ($this->safe_string($permissions, $j) === 'TRD_GRP_003') {
+                $active = false;
+                break;
+            }
+        }
+        $marginTradingEnable = $this->safe_string($market, 'marginTradingEnable');
+        $costMin = null;
+        $precision = array(
+            'amount' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quantityPrecision'))),
+            'price' => $this->parse_number($this->parse_precision($this->safe_string($market, 'pricePrecision'))),
+            'base' => $this->parse_number($this->parse_precision($this->safe_string($market, 'basePrecision'))),
+            'quote' => $this->parse_number($this->parse_precision($this->safe_string($market, 'quotePrecision'))),
+        );
+        $limits = array(
+            'leverage' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'amount' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'price' => array(
+                'min' => null,
+                'max' => null,
+            ),
+            'cost' => array(
+                'min' => $costMin,
+                'max' => null,
+            ),
+        );
+        if (is_array($filtersByType) && array_key_exists('PRICE_FILTER' ?? '', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'PRICE_FILTER', array());
+            // PRICE_FILTER reports zero values for maxPrice
+            // since they updated filter types in November 2018
+            // https://github.com/ccxt/ccxt/issues/4286
+            // therefore limits['price']['max'] doesn't have any meaningful value except undefined
+            $limits['price'] = array(
+                'min' => $this->safe_number($filter, 'minPrice'),
+                'max' => $this->safe_number($filter, 'maxPrice'),
+            );
+            $precision['price'] = $filter['tickSize'];
+        }
+        if (is_array($filtersByType) && array_key_exists('LOT_SIZE' ?? '', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
+            $precision['amount'] = $this->safe_number($filter, 'stepSize');
+            $limits['amount'] = array(
+                'min' => $this->safe_number($filter, 'minQty'),
+                'max' => $this->safe_number($filter, 'maxQty'),
+            );
+        }
+        if (is_array($filtersByType) && array_key_exists('MARKET_LOT_SIZE' ?? '', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'MARKET_LOT_SIZE', array());
+            $limits['market'] = array(
+                'min' => $this->safe_number($filter, 'minQty'),
+                'max' => $this->safe_number($filter, 'maxQty'),
+            );
+        }
+        $entry = array(
+            'id' => $id,
+            'lowercaseId' => $lowercaseId,
+            'symbol' => $symbol,
+            'base' => $base,
+            'quote' => $quote,
+            'settle' => $settle,
+            'baseId' => $baseId,
+            'quoteId' => $quoteId,
+            'settleId' => $settleId,
+            'type' => 'spot',
+            'spot' => true,
+            'margin' => ($marginTradingEnable === '1'),
+            'swap' => false,
+            'future' => false,
+            'option' => false,
+            'active' => $active,
+            'contract' => false,
+            'linear' => null,
+            'inverse' => null,
+            'contractSize' => null,
+            'expiry' => null,
+            'expiryDatetime' => null,
+            'strike' => null,
+            'optionType' => null,
+            'precision' => $precision,
+            'limits' => $limits,
+            'created' => null,
+            'info' => $market,
+        );
+        if (is_array($filtersByType) && array_key_exists('MIN_NOTIONAL' ?? '', $filtersByType)) {
+            $filter = $this->safe_dict($filtersByType, 'MIN_NOTIONAL', array());
+            $costMin = $this->safe_number_2($filter, 'minNotional', 'notional');
+        }
+        return $entry;
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1081,27 +1085,27 @@ class tokocrypto extends Exchange {
         $buyerMaker = $this->safe_bool_2($trade, 'm', 'isBuyerMaker');
         $takerOrMaker = null;
         if ($buyerMaker !== null) {
-            $side = ($buyerMaker === true) ? 'sell' : 'buy'; // this is reversed intentionally
+            $side = ($buyerMaker) ? 'sell' : 'buy'; // this is reversed intentionally
             $takerOrMaker = 'taker';
-        } elseif (is_array($trade) && array_key_exists('side' ?? '', $trade)) {
+        } elseif ($this->safe_string($trade, 'side') !== null) {
             $side = $this->safe_string_lower($trade, 'side');
         } else {
-            if (is_array($trade) && array_key_exists('isBuyer' ?? '', $trade)) {
-                $side = ($trade['isBuyer'] === true) ? 'buy' : 'sell'; // this is a true side
+            if ($this->safe_string($trade, 'isBuyer') !== null) {
+                $side = ($this->safe_bool($trade, 'isBuyer', false)) ? 'buy' : 'sell'; // this is a true side
             }
         }
         $fee = null;
-        if (is_array($trade) && array_key_exists('commission' ?? '', $trade)) {
+        if ($this->safe_string($trade, 'commission') !== null) {
             $fee = array(
                 'cost' => $this->safe_string($trade, 'commission'),
                 'currency' => $this->safe_currency_code($this->safe_string($trade, 'commissionAsset')),
             );
         }
-        if (is_array($trade) && array_key_exists('isMaker' ?? '', $trade)) {
-            $takerOrMaker = ($trade['isMaker'] === true) ? 'maker' : 'taker';
+        if ($this->safe_string($trade, 'isMaker') !== null) {
+            $takerOrMaker = ($this->safe_bool($trade, 'isMaker', false)) ? 'maker' : 'taker';
         }
-        if (is_array($trade) && array_key_exists('maker' ?? '', $trade)) {
-            $takerOrMaker = ($trade['maker'] === true) ? 'maker' : 'taker';
+        if ($this->safe_string($trade, 'maker') !== null) {
+            $takerOrMaker = ($this->safe_bool($trade, 'maker', false)) ? 'maker' : 'taker';
         }
         return $this->safe_trade(array(
             'info' => $trade,
@@ -1290,7 +1294,7 @@ class tokocrypto extends Exchange {
         $marketId = $this->safe_string($ticker, 'symbol');
         $symbol = $this->safe_symbol($marketId, $market);
         $last = $this->safe_string($ticker, 'lastPrice');
-        $isCoinm = (is_array($ticker) && array_key_exists('baseVolume' ?? '', $ticker));
+        $isCoinm = ($this->safe_string($ticker, 'baseVolume') !== null);
         $baseVolume = null;
         $quoteVolume = null;
         if ($isCoinm) {
@@ -1412,7 +1416,7 @@ class tokocrypto extends Exchange {
             $firstTicker = $this->safe_dict($response, 0, array());
             return $this->parse_ticker($firstTicker, $market);
         }
-        return $this->parse_ticker($response, $market);
+        return $this->parse_ticker($this->extend(array(), $response), $market);
     }
 
     public function fetch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
@@ -1510,11 +1514,14 @@ class tokocrypto extends Exchange {
         $maxLimit = 1500;
         $price = $this->safe_string($params, 'price');
         $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'price', 'until' ));
-        $limit = ($limit === null) ? $defaultLimit : min($limit, $maxLimit);
+        $paramsOmitted = $this->omit($params, array( 'price', 'until' ));
+        $limitValue = $defaultLimit;
+        if ($limit !== null) {
+            $limitValue = min($limit, $maxLimit);
+        }
         $request = array(
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
-            'limit' => $limit,
+            'limit' => $limitValue,
         );
         if ($price === 'index') {
             $request['pair'] = $market['id'];   // Index price takes this argument instead of symbol
@@ -1527,12 +1534,6 @@ class tokocrypto extends Exchange {
         }
         if ($until !== null) {
             $request['endTime'] = $until;
-        }
-        $response = null;
-        if ($this->is_native_market($market)) {
-            $response = Async\await($this->publicGetOpenV1MarketKlines($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->binanceGetKlines($this->extend($request, $params)));
         }
         //
         // binanceGetKlines
@@ -1568,9 +1569,8 @@ class tokocrypto extends Exchange {
         //     }
         //
         $data = array();
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            $data = $response;
-        } else {
+        if ($this->is_native_market($market)) {
+            $response = Async\await($this->publicGetOpenV1MarketKlines($this->extend($request, $paramsOmitted)));
             $dataList = $this->safe_list($response, 'data');
             if ($dataList !== null) {
                 $data = $dataList;
@@ -1578,8 +1578,10 @@ class tokocrypto extends Exchange {
                 $dataDict = $this->safe_dict($response, 'data', array());
                 $data = $this->safe_list($dataDict, 'list', array());
             }
+        } else {
+            $data = Async\await($this->binanceGetKlines($this->extend($request, $paramsOmitted)));
         }
-        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitValue);
     }
 
     public function fetch_balance($params = array()): PromiseInterface {
@@ -1593,7 +1595,7 @@ class tokocrypto extends Exchange {
          *
          * query for balance and get the amount of funds available for trading or funds locked in orders
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->type] 'future', 'delivery', 'savings', 'funding', or 'spot'
+         * @param {string} [$params->type] 'spot', 'margin', 'swap', 'future', 'savings' or 'funding'
          * @param {string} [$params->marginMode] 'cross' or 'isolated', for margin trading, uses $this->options.defaultMarginMode if not passed, defaults to null/None/null
          * @param {string[]|null} [$params->symbols] unified market symbols, only used in isolated margin mode
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
@@ -1644,7 +1646,7 @@ class tokocrypto extends Exchange {
         $data = $this->safe_dict($response, 'data', array());
         $balances = $this->safe_list($data, 'accountAssets', array());
         for ($i = 0; $i < count($balances); $i++) {
-            $balance = $balances[$i];
+            $balance = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($balance, 'asset');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1657,7 +1659,7 @@ class tokocrypto extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             '-2' => 'open',
             '0' => 'open', // NEW
@@ -1789,7 +1791,8 @@ class tokocrypto extends Exchange {
         //   Note this is not the actual cost, since Binance futures uses leverage to calculate margins.
         $cost = $this->safe_string_n($order, array( 'cummulativeQuoteQty', 'cumQuote', 'executedQuoteQty', 'cumBase' ));
         $id = $this->safe_string($order, 'orderId');
-        $type = $this->parse_order_type($this->safe_string_lower($order, 'type'));
+        $rawOrderType = $this->safe_string_lower($order, 'type');
+        $type = $this->parse_order_type($rawOrderType);
         $side = $this->safe_string_lower($order, 'side');
         if ($side === '0') {
             $side = 'buy';
@@ -1798,12 +1801,12 @@ class tokocrypto extends Exchange {
         }
         $fills = $this->safe_list($order, 'fills', array());
         $clientOrderId = $this->safe_string_2($order, 'clientOrderId', 'clientId');
-        $timeInForce = $this->safe_string($order, 'timeInForce');
-        if ($timeInForce === 'GTX') {
-            // GTX means "Good Till Crossing" and is an equivalent way of saying Post Only
-            $timeInForce = 'PO';
-        }
-        $postOnly = ($type === 'limit_maker') || ($timeInForce === 'PO');
+        $timeInForce = $this->parse_time_in_force($this->safe_string($order, 'timeInForce'));
+        // the order type carries the post only flag on its own, 7 on the open/v1
+        // payloads and LIMIT_MAKER on the binance shaped ones, so the time force
+        // echoed back by the venue is only the third witness
+        $isLimitMaker = ($rawOrderType === '7') || ($rawOrderType === 'limit_maker');
+        $postOnly = $isLimitMaker || ($timeInForce === 'PO');
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
@@ -1815,7 +1818,7 @@ class tokocrypto extends Exchange {
             'type' => $type,
             'timeInForce' => $timeInForce,
             'postOnly' => $postOnly,
-            'reduceOnly' => $this->safe_value($order, 'reduceOnly'),
+            'reduceOnly' => $this->safe_bool($order, 'reduceOnly'),
             'side' => $side,
             'price' => $price,
             'triggerPrice' => $this->parse_number($this->omit_zero($this->safe_string($order, 'stopPrice'))),
@@ -1828,6 +1831,17 @@ class tokocrypto extends Exchange {
             'fee' => null,
             'trades' => $fills,
         ), $market);
+    }
+
+    public function parse_time_in_force(?string $timeInForce): ?string {
+        $timeInForces = array(
+            '1' => 'GTC',
+            '2' => 'IOC',
+            '3' => 'FOK',
+            '4' => 'PO', // GTX, good till crossing, the venue spelling of post only
+            'GTX' => 'PO',
+        );
+        return $this->safe_string($timeInForces, $timeInForce, $timeInForce);
     }
 
     public function parse_order_type(?string $status): ?string {
@@ -1858,6 +1872,8 @@ class tokocrypto extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {float} [$params->triggerPrice] the $price at which a trigger order would be triggered
          * @param {float} [$params->cost] for spot $market buy orders, the quote quantity that can be used as an alternative for the $amount
+         * @param {string} [$params->timeInForce] 'GTC', 'IOC' or 'FOK', defaults to the $defaultTimeInForce option on the order types that rest on the book, $market orders accept 'IOC' as a no-op and reject the rest
+         * @param {bool} [$params->postOnly] true for a post only order, the 'PO' and 'GTX' $timeInForce spellings do the same
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-structure order structure~
          */
         if ($this->markets === null) {
@@ -1865,17 +1881,31 @@ class tokocrypto extends Exchange {
         }
         $market = $this->market($symbol);
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clientId');
-        $postOnly = $this->safe_bool($params, 'postOnly', false);
+        $requestedType = strtoupper($type);
+        $requestedTimeInForce = $this->safe_string_upper($params, 'timeInForce');
+        $isMarketOrder = ($requestedType === 'MARKET');
+        // GTX is the venue spelling of post only, on top of the two unified spellings
+        $isPostOnlyTimeInForce = ($requestedTimeInForce === 'GTX');
+        list($postOnly, $paramsPostOnly) = $this->handle_post_only($isMarketOrder, $isPostOnlyTimeInForce, $params);
         // only supported for spot/margin api
-        if ($postOnly === true) {
-            $type = 'LIMIT_MAKER';
+        $typeResolved = $type;
+        if ($postOnly) {
+            $typeResolved = 'LIMIT_MAKER';
         }
-        $params = $this->omit($params, array( 'clientId', 'clientOrderId' ));
-        $initialUppercaseType = strtoupper($type);
+        // post only is expressed by the order type here, not by a time force
+        $timeInForceResolved = $requestedTimeInForce;
+        if ($postOnly) {
+            $timeInForceResolved = null;
+        }
+        $initialUppercaseType = strtoupper($typeResolved);
         $uppercaseType = $initialUppercaseType;
         $triggerPrice = $this->safe_value_2($params, 'triggerPrice', 'stopPrice');
+        $paramsRequest = $this->omit($paramsPostOnly, array( 'clientId', 'clientOrderId', 'timeInForce' ));
         if ($triggerPrice !== null) {
-            $params = $this->omit($params, array( 'triggerPrice', 'stopPrice' ));
+            $paramsRequest = $this->omit($paramsRequest, array( 'triggerPrice', 'stopPrice' ));
+            if ($postOnly) {
+                throw new InvalidOrder($this->id . ' createOrder() does not support post only trigger orders, the venue has no post only trigger order type');
+            }
             if ($uppercaseType === 'MARKET') {
                 $uppercaseType = 'STOP_LOSS';
             } elseif ($uppercaseType === 'LIMIT') {
@@ -1885,9 +1915,9 @@ class tokocrypto extends Exchange {
         $validOrderTypes = $this->safe_value($market['info'], 'orderTypes');
         if (!$this->in_array($uppercaseType, $validOrderTypes)) {
             if ($initialUppercaseType !== $uppercaseType) {
-                throw new InvalidOrder($this->id . ' $triggerPrice parameter is not allowed for ' . $symbol . ' ' . $type . ' orders');
+                throw new InvalidOrder($this->id . ' triggerPrice parameter is not allowed for ' . $symbol . ' ' . $typeResolved . ' orders');
             } else {
-                throw new InvalidOrder($this->id . ' ' . $type . ' is not a valid order $type for the ' . $symbol . ' market');
+                throw new InvalidOrder($this->id . ' ' . $typeResolved . ' is not a valid order type for the ' . $symbol . ' market');
             }
         }
         $reverseOrderTypeMapping = array(
@@ -1899,8 +1929,10 @@ class tokocrypto extends Exchange {
             'TAKE_PROFIT_LIMIT' => 6,
             'LIMIT_MAKER' => 7,
         );
+        $baseId = $this->safe_string($market, 'baseId', '');
+        $quoteId = $this->safe_string($market, 'quoteId', '');
         $request = array(
-            'symbol' => $market['baseId'] . '_' . $market['quoteId'],
+            'symbol' => $baseId . '_' . $quoteId,
             'type' => $this->safe_string($reverseOrderTypeMapping, $uppercaseType),
         );
         if ($side === 'buy') {
@@ -1923,6 +1955,7 @@ class tokocrypto extends Exchange {
         $priceIsRequired = false;
         $triggerPriceIsRequired = false;
         $quantityIsRequired = false;
+        $timeInForceIsRequired = false;
         //
         // spot/margin
         //
@@ -1936,17 +1969,18 @@ class tokocrypto extends Exchange {
         //
         if ($uppercaseType === 'MARKET') {
             if ($side === 'buy') {
-                $precision = $market['precision']['price'];
+                $marketPrecision = $this->safe_dict($market, 'precision', array());
+                $precision = $marketPrecision['price'];
                 $quoteAmount = null;
                 $createMarketBuyOrderRequiresPrice = true;
-                list($createMarketBuyOrderRequiresPrice, $params) = $this->handle_option_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                $cost = $this->safe_number_2($params, 'cost', 'quoteOrderQty');
-                $params = $this->omit($params, array( 'cost', 'quoteOrderQty' ));
+                list($createMarketBuyOrderRequiresPrice, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                $cost = $this->safe_number_2($paramsRequest, 'cost', 'quoteOrderQty');
+                $paramsRequest = $this->omit($paramsRequest, array( 'cost', 'quoteOrderQty' ));
                 if ($cost !== null) {
                     $quoteAmount = $cost;
                 } elseif ($createMarketBuyOrderRequiresPrice) {
                     if ($price === null) {
-                        throw new InvalidOrder($this->id . ' createOrder() requires the $price argument for $market buy orders to calculate the total $cost to spend ($amount * $price), alternatively set the $createMarketBuyOrderRequiresPrice option or param to false and pass the $cost to spend (quote quantity) in the $amount argument');
+                        throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                     } else {
                         $amountString = $this->number_to_string($amount);
                         $priceString = $this->number_to_string($price);
@@ -1962,16 +1996,18 @@ class tokocrypto extends Exchange {
         } elseif ($uppercaseType === 'LIMIT') {
             $priceIsRequired = true;
             $quantityIsRequired = true;
+            $timeInForceIsRequired = true;
         } elseif (($uppercaseType === 'STOP_LOSS') || ($uppercaseType === 'TAKE_PROFIT')) {
             $triggerPriceIsRequired = true;
             $quantityIsRequired = true;
-            if (($market['linear'] === true) || ($market['inverse'] === true)) {
+            if (($this->safe_bool($market, 'linear', false)) || ($this->safe_bool($market, 'inverse', false))) {
                 $priceIsRequired = true;
             }
         } elseif (($uppercaseType === 'STOP_LOSS_LIMIT') || ($uppercaseType === 'TAKE_PROFIT_LIMIT')) {
             $quantityIsRequired = true;
             $triggerPriceIsRequired = true;
             $priceIsRequired = true;
+            $timeInForceIsRequired = true;
         } elseif ($uppercaseType === 'LIMIT_MAKER') {
             $priceIsRequired = true;
             $quantityIsRequired = true;
@@ -1981,18 +2017,45 @@ class tokocrypto extends Exchange {
         }
         if ($priceIsRequired) {
             if ($price === null) {
-                throw new InvalidOrder($this->id . ' createOrder() requires a $price argument for a ' . $type . ' order');
+                throw new InvalidOrder($this->id . ' createOrder() requires a price argument for a ' . $typeResolved . ' order');
             }
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         if ($triggerPriceIsRequired) {
             if ($triggerPrice === null) {
-                throw new InvalidOrder($this->id . ' createOrder() requires a $triggerPrice extra param for a ' . $type . ' order');
+                throw new InvalidOrder($this->id . ' createOrder() requires a triggerPrice extra param for a ' . $typeResolved . ' order');
             } else {
                 $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
             }
         }
-        $response = Async\await($this->privatePostOpenV1Orders($this->extend($request, $params)));
+        if ($timeInForceIsRequired) {
+            $defaultTimeInForce = $this->safe_string($this->options, 'defaultTimeInForce', 'GTC');
+            $timeInForce = $defaultTimeInForce;
+            if ($timeInForceResolved !== null) {
+                $timeInForce = $timeInForceResolved;
+            }
+            // the endpoint takes the time force as a numeric code, post only is
+            // placed as a LIMIT_MAKER order rather than as the GTX code
+            $timeInForceCodes = array(
+                'GTC' => '1',
+                'IOC' => '2',
+                'FOK' => '3',
+            );
+            $timeInForceCode = $this->safe_string($timeInForceCodes, $timeInForce);
+            if ($timeInForceCode === null) {
+                throw new InvalidOrder($this->id . ' createOrder() does not support the ' . $timeInForce . ' timeInForce, use GTC, IOC, FOK or the postOnly parameter');
+            }
+            $request['timeInForce'] = $timeInForceCode;
+        } elseif ($timeInForceResolved !== null) {
+            // a market order fills immediately or not at all, so an IOC asks for
+            // what the order type already does and gets accepted as a no-op, while
+            // any other time force would be a promise the venue cannot keep here
+            $isRedundantImmediateOrCancel = $isMarketOrder && ($timeInForceResolved === 'IOC');
+            if (!$isRedundantImmediateOrCancel) {
+                throw new NotSupported($this->id . ' createOrder() does not support the ' . $timeInForceResolved . ' timeInForce for ' . $type . ' orders');
+            }
+        }
+        $response = Async\await($this->privatePostOpenV1Orders($this->extend($request, $paramsRequest)));
         //
         //     {
         //         "code": 0,
@@ -2097,7 +2160,7 @@ class tokocrypto extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2265,7 +2328,7 @@ class tokocrypto extends Exchange {
          * @return {Trade[]} a list of ~@link https://docs.ccxt.com/?id=trade-structure trade structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2278,14 +2341,14 @@ class tokocrypto extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
+        $paramsOmitted = ($endTime !== null) ? $this->omit($params, array( 'endTime', 'until' )) : $params;
         if ($endTime !== null) {
             $request['endTime'] = $endTime;
-            $params = $this->omit($params, array( 'endTime', 'until' ));
         }
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = Async\await($this->privateGetOpenV1OrdersTrades($this->extend($request, $params)));
+        $response = Async\await($this->privateGetOpenV1OrdersTrades($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "code": 0,
@@ -2341,13 +2404,13 @@ class tokocrypto extends Exchange {
         $networks = $this->safe_dict($this->options, 'networks', array());
         $network = $this->safe_string_upper($params, 'network'); // this line allows the user to specify either ERC20 or ETH
         $network = $this->safe_string($networks, $network, $network); // handle ERC20>ETH alias
+        $paramsOmitted = ($network !== null) ? $this->omit($params, 'network') : $params;
         if ($network !== null) {
             $request['network'] = $network;
-            $params = $this->omit($params, 'network');
         }
         // has support for the 'network' parameter
         // https://binance-docs.github.io/apidocs/spot/en/#deposit-address-supporting-network-user_data
-        $response = Async\await($this->privateGetOpenV1DepositsAddress($this->extend($request, $params)));
+        $response = Async\await($this->privateGetOpenV1DepositsAddress($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "code":0,
@@ -2373,7 +2436,7 @@ class tokocrypto extends Exchange {
         return array(
             'info' => $response,
             'currency' => $code,
-            'network' => $this->safe_string($data, 'network'),
+            'network' => $this->network_id_to_code($this->safe_string($data, 'network'), $code),
             'address' => $address,
             'tag' => $tag,
         );
@@ -2629,7 +2692,7 @@ class tokocrypto extends Exchange {
             'txid' => $txid,
             'type' => $type,
             'currency' => $code,
-            'network' => $this->safe_string($transaction, 'network'),
+            'network' => $this->network_id_to_code($this->safe_string($transaction, 'network'), $code),
             'amount' => $this->safe_number($transaction, 'amount'),
             'status' => $this->parse_transaction_status_by_type($this->safe_string($transaction, 'status'), $type),
             'timestamp' => $timestamp,
@@ -2647,11 +2710,11 @@ class tokocrypto extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          *
          * @see https://www.tokocrypto.com/apidocs/#withdraw-signed
@@ -2660,15 +2723,15 @@ class tokocrypto extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $this->check_address($address);
+        $this->check_address($address, $code, $tagWithdrawTag);
         $currency = $this->currency($code);
         $request = array(
             'asset' => $currency['id'],
@@ -2678,10 +2741,10 @@ class tokocrypto extends Exchange {
             // 'addressTag': 'string', // for coins like XRP, XMR, etc
             'amount' => $this->number_to_string($amount),
         );
-        if ($tag !== null) {
-            $request['addressTag'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['addressTag'] = $tagWithdrawTag;
         }
-        list($networkCode, $query) = $this->handle_network_code_and_params($params);
+        list($networkCode, $query) = $this->handle_network_code_and_params($paramsWithdrawTag);
         $networkId = $this->network_code_to_id($networkCode, $code);
         if ($networkId !== null) {
             $request['network'] = strtoupper($networkId);
@@ -2700,32 +2763,36 @@ class tokocrypto extends Exchange {
         return $this->parse_transaction($response, $currency);
     }
 
-    public function sign(mixed $path, $api = 'public', mixed $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        if (!(is_array($this->urls['api']['rest']) && array_key_exists($api ?? '', $this->urls['api']['rest']))) {
-            throw new NotSupported($this->id . ' does not have a testnet/sandbox URL for ' . $api . ' endpoints');
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $restUrls = $this->extend(array(), $this->safe_dict($this->urls['api'], 'rest', array()));
+        if (!(is_array($restUrls) && array_key_exists($apiName ?? '', $restUrls))) {
+            throw new NotSupported($this->id . ' does not have a testnet/sandbox URL for ' . $apiName . ' endpoints');
         }
-        $url = $this->urls['api']['rest'][$api];
-        $url .= '/' . $path;
-        if ($api === 'wapi') {
+        $baseApiUrl = $this->safe_string($this->urls['api']['rest'], $apiName);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $baseApiUrl . '/' . $path;
+        if ($apiName === 'wapi') {
             $url .= '.html';
         }
         $userDataStream = ($path === 'userDataStream') || ($path === 'listenKey');
         if ($userDataStream) {
             if (($this->apiKey !== null) && ($this->apiKey !== '')) {
                 // v1 special case for userDataStream
-                $headers = array(
+                $headersStream = array(
                     'X-MBX-APIKEY' => $this->apiKey,
                     'Content-Type' => 'application/x-www-form-urlencoded',
                 );
-                if ($method !== 'GET') {
-                    $body = $this->urlencode($params);
-                }
+                $bodyStream = ($method !== 'GET') ? $this->urlencode($params) : null;
+                return array( 'url' => $url, 'method' => $method, 'body' => $bodyStream, 'headers' => $headersStream );
             } else {
-                throw new AuthenticationError($this->id . ' $userDataStream endpoint requires `apiKey` credential');
+                throw new AuthenticationError($this->id . ' userDataStream endpoint requires `apiKey` credential');
             }
-        } elseif (($api === 'private') || ($api === 'sapi' && $path !== 'system/status') || ($api === 'sapiV3') || ($api === 'wapi' && $path !== 'systemStatus') || ($api === 'dapiPrivate') || ($api === 'dapiPrivateV2') || ($api === 'fapiPrivate') || ($api === 'fapiPrivateV2')) {
+        } elseif (($apiName === 'private') || ($apiName === 'sapi' && $path !== 'system/status') || ($apiName === 'sapiV3') || ($apiName === 'wapi' && $path !== 'systemStatus') || ($apiName === 'dapiPrivate') || ($apiName === 'dapiPrivateV2') || ($apiName === 'fapiPrivate') || ($apiName === 'fapiPrivateV2')) {
             $this->check_required_credentials();
-            $query = null;
+            $query = '';
             $defaultRecvWindow = $this->safe_integer($this->options, 'recvWindow');
             $extendedParams = $this->extend(array(
                 'timestamp' => $this->nonce(),
@@ -2737,7 +2804,7 @@ class tokocrypto extends Exchange {
             if ($recvWindow !== null) {
                 $extendedParams['recvWindow'] = $recvWindow;
             }
-            if (($api === 'sapi') && ($path === 'asset/dust')) {
+            if (($apiName === 'sapi') && ($path === 'asset/dust')) {
                 $query = $this->urlencode_with_array_repeat($extendedParams);
             } elseif (($path === 'batchOrders') || (mb_strpos($path, 'sub-account') !== false) || ($path === 'capital/withdraw/apply') || (mb_strpos($path, 'staking') !== false)) {
                 $query = $this->rawencode($extendedParams);
@@ -2746,24 +2813,27 @@ class tokocrypto extends Exchange {
             }
             $signature = $this->hmac($this->encode($query), $this->encode($this->secret), 'sha256');
             $query .= '&' . 'signature=' . $signature;
-            $headers = array(
+            $headersSigned = array(
                 'X-MBX-APIKEY' => $this->apiKey,
             );
-            if (($method === 'GET') || ($method === 'DELETE') || ($api === 'wapi')) {
+            $queryInUrl = ($method === 'GET') || ($method === 'DELETE') || ($apiName === 'wapi');
+            $bodySigned = null;
+            if ($queryInUrl) {
                 $url .= '?' . $query;
             } else {
-                $body = $query;
-                $headers['Content-Type'] = 'application/x-www-form-urlencoded';
+                $bodySigned = $query;
+                $headersSigned['Content-Type'] = 'application/x-www-form-urlencoded';
             }
+            return array( 'url' => $url, 'method' => $method, 'body' => $bodySigned, 'headers' => $headersSigned );
         } else {
             if (count($params) > 0) {
                 $url .= '?' . $this->urlencode($params);
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 418) || ($code === 429)) {
             throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . ' ' . $body);
         }
@@ -2787,28 +2857,25 @@ class tokocrypto extends Exchange {
         // check success value for wapi endpoints
         // response in format {'msg': 'The coin does not exist.', 'success': true/false}
         $success = $this->safe_bool($response, 'success', true);
-        if ($success !== true) {
+        $responseParsed = $response;
+        if (!$success) {
             $messageInner = $this->safe_string($response, 'msg');
-            $parsedMessage = null;
             if ($messageInner !== null) {
                 try {
-                    $parsedMessage = json_decode($messageInner, $as_associative_array = true);
+                    $responseParsed = json_decode($messageInner, $as_associative_array = true);
                 } catch (Exception $e) {
                     // do nothing
-                    $parsedMessage = null;
-                }
-                if ($parsedMessage !== null) {
-                    $response = $parsedMessage;
+                    $responseParsed = $response;
                 }
             }
         }
-        $message = $this->safe_string($response, 'msg');
+        $message = $this->safe_string($responseParsed, 'msg');
         if ($message !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $this->id . ' ' . $message);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $this->id . ' ' . $message);
         }
         // checks against error codes
-        $error = $this->safe_string($response, 'code');
+        $error = $this->safe_string($responseParsed, 'code');
         if ($error !== null) {
             // https://github.com/ccxt/ccxt/issues/6501
             // https://github.com/ccxt/ccxt/issues/7742
@@ -2818,7 +2885,7 @@ class tokocrypto extends Exchange {
             // a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
             // despite that their message is very confusing, it is raised by Binance
             // on a temporary ban, the API key is valid, but disabled for a while
-            if (($error === '-2015') && ($this->options['hasAlreadyAuthenticatedSuccessfully'] === true)) {
+            if (($error === '-2015') && ($this->safe_bool($this->options, 'hasAlreadyAuthenticatedSuccessfully', false))) {
                 throw new DDoSProtection($this->id . ' ' . $body);
             }
             $feedback = $this->id . ' ' . $body;
@@ -2833,26 +2900,28 @@ class tokocrypto extends Exchange {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $feedback);
             throw new ExchangeError($feedback);
         }
-        if ($success !== true) {
+        if (!$success) {
             throw new ExchangeError($this->id . ' ' . $body);
         }
         return null;
     }
 
-    public function calculate_rate_limiter_cost(mixed $api, mixed $method, mixed $path, mixed $params, mixed $config = array()) {
-        if ((is_array($config) && array_key_exists('noCoin' ?? '', $config)) && !(is_array($params) && array_key_exists('coin' ?? '', $params))) {
-            return $config['noCoin'];
-        } elseif ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params))) {
-            return $config['noSymbol'];
-        } elseif ((is_array($config) && array_key_exists('noPoolId' ?? '', $config)) && !(is_array($params) && array_key_exists('poolId' ?? '', $params))) {
-            return $config['noPoolId'];
-        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && (is_array($params) && array_key_exists('limit' ?? '', $params))) {
-            $limit = $params['limit'];
-            $byLimit = $this->safe_list($config, 'byLimit', array());
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+        $paramsDict = $this->extend(array(), $params);
+        $byLimit = $this->safe_list($config, 'byLimit', array());
+        if ((is_array($paramsDict) && array_key_exists('noCoin' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('coin' ?? '', $paramsDict))) {
+            return $this->safe_integer($config, 'noCoin');
+        } elseif ((is_array($paramsDict) && array_key_exists('noSymbol' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('symbol' ?? '', $paramsDict))) {
+            return $this->safe_integer($config, 'noSymbol');
+        } elseif ((is_array($paramsDict) && array_key_exists('noPoolId' ?? '', $paramsDict)) && !(is_array($paramsDict) && array_key_exists('poolId' ?? '', $paramsDict))) {
+            return $this->safe_integer($config, 'noPoolId');
+        } elseif (is_array($paramsDict) && array_key_exists('limit' ?? '', $paramsDict)) {
+            $limit = $this->safe_integer($paramsDict, 'limit');
             for ($i = 0; $i < count($byLimit); $i++) {
                 $entry = $byLimit[$i];
-                if ($limit <= $entry[0]) {
-                    return $entry[1];
+                $entryLimit = $this->safe_integer($entry, 0);
+                if (($limit !== null) && ($entryLimit !== null) && ($limit <= $entryLimit)) {
+                    return $this->safe_integer($entry, 1);
                 }
             }
         }

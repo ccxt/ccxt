@@ -22,7 +22,7 @@ use ccxt\pro\ArrayCache;
 use ccxt\pro\ArrayCacheByOutcomeById;
 
 class myriad extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'myriad',
             'name' => 'Myriad',
@@ -278,13 +278,11 @@ class myriad extends Exchange {
                 'state' => $state,
                 'limit' => $limit,
             ), $rest)));
-            $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-            $foundList = ($responseIsArray) ? $response : $this->safe_list($response, 'data', array());
-            $found = ($foundList !== null) ? $foundList : array();
+            $found = $this->safe_list($response, 'data', array());
             for ($j = 0; $j < count($found); $j++) {
                 $raw = $found[$j];
-                $networkId = $this->safe_string($raw, 'networkId');
-                $marketId = $this->safe_string($raw, 'id');
+                $networkId = $this->safe_string($raw, 'networkId', '');
+                $marketId = $this->safe_string($raw, 'id', '');
                 $key = $networkId . ':' . $marketId;
                 if (!(is_array($seen) && array_key_exists($key ?? '', $seen))) {
                     $seen[$key] = true;
@@ -330,9 +328,7 @@ class myriad extends Exchange {
                 'page' => $page,
                 'trading_model' => $tradingModel,
             ), $rest)));
-            $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-            $rawMarketsList = ($responseIsArray) ? $response : $this->safe_list($response, 'data', array());
-            $rawMarkets = ($rawMarketsList !== null) ? $rawMarketsList : array();
+            $rawMarkets = $this->safe_list($response, 'data', array());
             $rawMarketsLength = count($rawMarkets);
             if ($rawMarketsLength === 0) {
                 break;
@@ -340,7 +336,7 @@ class myriad extends Exchange {
             for ($i = 0; $i < $rawMarketsLength; $i++) {
                 if ($collected < $maxMarkets) {
                     $allRawMarkets[] = $rawMarkets[$i];
-                    $collected = $this->sum($collected, 1);
+                    $collected = count($allRawMarkets);
                 }
             }
             $page = $this->sum($page, 1);
@@ -367,7 +363,7 @@ class myriad extends Exchange {
          */
         if (mb_strpos($id, ':') === false) {
             $rawQuestion = Async\await($this->fetch_raw_question_by_id($id, $params));
-            $orderBookEvent = $this->parse_event($rawQuestion);
+            $orderBookEvent = $this->parse_event($this->extend(array(), $rawQuestion));
             $this->index_event_outcomes($orderBookEvent);
             return $orderBookEvent;
         }
@@ -470,9 +466,7 @@ class myriad extends Exchange {
                 'keyword' => $q,
                 'limit' => $limit,
             ), $rest)));
-            $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-            $foundList = ($responseIsArray) ? $response : $this->safe_list($response, 'data', array());
-            $found = ($foundList !== null) ? $foundList : array();
+            $found = $this->safe_list($response, 'data', array());
             for ($j = 0; $j < count($found); $j++) {
                 $raw = $found[$j];
                 $questionId = $this->safe_string($raw, 'id');
@@ -514,9 +508,7 @@ class myriad extends Exchange {
                 $request['state'] = $state;
             }
             $response = Async\await($this->myriadPublicGetQuestions($this->extend($request, $rest)));
-            $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-            $rawQuestionsList = ($responseIsArray) ? $response : $this->safe_list($response, 'data', array());
-            $rawQuestions = ($rawQuestionsList !== null) ? $rawQuestionsList : array();
+            $rawQuestions = $this->safe_list($response, 'data', array());
             $rawQuestionsLength = count($rawQuestions);
             if ($rawQuestionsLength === 0) {
                 break;
@@ -532,7 +524,7 @@ class myriad extends Exchange {
                 }
                 if ($collected < $maxQuestions) {
                     $allRawQuestions[] = $rawQuestion;
-                    $collected = $this->sum($collected, 1);
+                    $collected = count($allRawQuestions);
                 }
             }
             $page = $this->sum($page, 1);
@@ -556,13 +548,13 @@ class myriad extends Exchange {
          * @param {string[]} [$outcomes] unified $outcomes to filter by
          * @param {array} [$params] extra exchange-specific parameters
          * @param {string} [$params->address] the wallet $address to query, defaults to $this->walletAddress
-         * @return {array[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
+         * @return {array[]} a list of [prediction $position structures](https://docs.ccxt.com/#/?id=prediction-$position-structure)
          */
         // resolve the owner the same way fetchBalance does — derive from the configured privateKey
         // when no explicit walletAddress/param is set, so a privateKey-only config works for both
         $address = $this->safe_string_2($params, 'address', 'user', $this->wallet_address_or_undefined());
         if ($address === null) {
-            throw new ArgumentsRequired($this->id . ' fetchPositions() requires a walletAddress or an $address parameter');
+            throw new ArgumentsRequired($this->id . ' fetchPositions() requires a walletAddress or an address parameter');
         }
         $rest = $this->omit($params, array( 'address', 'user' ));
         $response = Async\await($this->myriadPublicGetUsersAddressPortfolio($this->extend(array( 'address' => $address ), $rest)));
@@ -612,9 +604,12 @@ class myriad extends Exchange {
         $data = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $result[] = $this->parse_prediction_position($data[$i]);
+            $position = $this->parse_prediction_position($this->safe_dict($data, $i, array()));
+            if (($outcomes === null) || $this->in_array($position['outcome'], $outcomes)) {
+                $result[] = $position;
+            }
         }
-        return $this->filter_by_array($result, 'outcome', $outcomes, false);
+        return $result;
     }
 
     public function parse_prediction_position(array $position, ?array $market = null): array {
@@ -629,10 +624,8 @@ class myriad extends Exchange {
         $outcomeTitle = $this->safe_string($position, 'outcomeTitle', '');
         $outcome = $this->slug_to_outcome_symbol($marketSlug, $marketSlug, $outcomeTitle);
         $marketSymbol = $this->slug_to_market_symbol($marketSlug, $marketSlug);
-        $networkId = $this->safe_string($position, 'networkId');
-        $marketId = $this->safe_string($position, 'marketId');
         $outcomeId = $this->safe_string($position, 'outcomeId');
-        $id = $networkId . ':' . $marketId . '/' . $outcomeId;
+        $id = $this->safe_string($position, 'networkId', '') . ':' . $this->safe_string($position, 'marketId', '') . '/' . $this->safe_string($position, 'outcomeId', '');
         $shares = $this->safe_number($position, 'shares');
         $value = $this->safe_number($position, 'value');
         $profit = $this->safe_number($position, 'profit');
@@ -659,11 +652,11 @@ class myriad extends Exchange {
         ));
     }
 
-    public function fetch_trade_quote(?string $outcome, ?string $side, ?float $amount, $params = array()): PromiseInterface {
+    public function fetch_trade_quote(string $outcome, string $side, ?float $amount, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_trade_quote(...))($outcome, $side, $amount, $params);
     }
 
-    private function do_fetch_trade_quote(?string $outcome, ?string $side, ?float $amount, $params = array()) {
+    private function do_fetch_trade_quote(string $outcome, string $side, ?float $amount, $params = array()) {
         /**
          * fetches a trade quote — price, shares, fees and the on-chain calldata — for buying or selling an $outcome-> Myriad settles trades on-chain, so this returns the calldata to submit to the prediction-market contract rather than placing an off-chain order
          *
@@ -717,7 +710,7 @@ class myriad extends Exchange {
         return $this->parse_trade_quote($this->extend($response, array( 'action' => $sideStr )), $outcomeObj);
     }
 
-    public function parse_trade_quote(array $quote, mixed $market = null): array {
+    public function parse_trade_quote(array $quote, ?array $market = null): array {
         /**
          * @ignore
          * parses a raw myriad $quote response into a unified-ish $quote object
@@ -777,22 +770,16 @@ class myriad extends Exchange {
         $payload = '02' . $this->rlp_encode_list($fields);
         $hashHex = $this->hash($this->base16_to_binary($payload), 'keccak', 'hex');
         $signature = $this->ecdsa($hashHex, $this->remove0x_prefix($privateKey), 'secp256k1', null);
-        $rHex = $this->safe_string($signature, 'r');
-        $sHex = $this->safe_string($signature, 's');
-        if ($rHex === null) {
+        $rHexRaw = $this->safe_string($signature, 'r', '');
+        if ($rHexRaw === '') {
             throw new ExchangeError($this->id . ' signEvmTransaction() missing rHex');
         }
-        $rHexLength = count($rHex);
-        if ((fmod($rHexLength, 2)) !== 0) {
-            $rHex = '0' . $rHex;
-        }
-        if ($sHex === null) {
+        $sHexRaw = $this->safe_string($signature, 's', '');
+        if ($sHexRaw === '') {
             throw new ExchangeError($this->id . ' signEvmTransaction() missing sHex');
         }
-        $sHexLength = count($sHex);
-        if ((fmod($sHexLength, 2)) !== 0) {
-            $sHex = '0' . $sHex;
-        }
+        $rHex = $this->pad_hex_to_even($rHexRaw);
+        $sHex = $this->pad_hex_to_even($sHexRaw);
         $yParity = $this->safe_integer($signature, 'v');
         $signedFields = array();
         for ($i = 0; $i < count($fields); $i++) {
@@ -829,7 +816,8 @@ class myriad extends Exchange {
         // allowance(owner, spender)
         $allowanceData = '0xdd62ed3e' . $this->pad_hex_address($owner) . $this->pad_hex_address($spender);
         $current = Async\await($this->eth_rpc($rpcUrl, 'eth_call', array( array( 'to' => $token, 'data' => $allowanceData ), 'latest' )));
-        $trimmed = $this->hex_to_rlp_bytes($current);
+        $currentHex = $this->safe_string(array( $current ), 0);
+        $trimmed = $this->hex_to_rlp_bytes($currentHex);
         // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
         if (strlen($trimmed) >= 50) {
             return null;
@@ -842,11 +830,11 @@ class myriad extends Exchange {
         return null;
     }
 
-    public function create_order(string $outcome, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): PromiseInterface {
+    public function create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
         return Async\async(self::do_create_order(...))($outcome, $type, $side, $amount, $price, $params);
     }
 
-    private function do_create_order(string $outcome, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()) {
+    private function do_create_order(string $outcome, string $type, string $side, float $amount, ?float $price = null, $params = array()) {
         /**
          * create a trade order. Myriad has two trading models => a gasless order book (CLOB) where an EIP-712 signed order is posted off-chain and settled by the operator, and an on-chain AMM. Order-book markets are used by default; the model can be forced via $params->tradingModel
          *
@@ -874,8 +862,8 @@ class myriad extends Exchange {
         // the on-chain AMM path requires native gas and has not been verified end to end; keep it behind
         // an explicit opt-in so callers do not silently hit an untested signing/broadcast path
         $enableAmm = $this->safe_bool_2($params, 'enableAmm', 'enableAmmOrders', $this->safe_bool($this->options, 'enableAmmOrders', false));
-        if ($enableAmm !== true) {
-            throw new NotSupported($this->id . ' createOrder() only supports the gasless order book; this market uses the on-chain AMM (needs native gas and is unverified) — pass $params->enableAmm=true to opt in');
+        if (!$enableAmm) {
+            throw new NotSupported($this->id . ' createOrder() only supports the gasless order book; this market uses the on-chain AMM (needs native gas and is unverified) — pass params.enableAmm=true to opt in');
         }
         return Async\await($this->create_amm_order($outcome, $type, $side, $amount, $price, $this->omit($rest, array( 'enableAmm', 'enableAmmOrders' ))));
     }
@@ -938,7 +926,7 @@ class myriad extends Exchange {
         if (($this->safe_number($parsed, 'price') === null) && ($price !== null)) {
             $parsed['price'] = $price;
         }
-        if (($this->safe_number($parsed, 'amount') === null) && ($amount !== null)) {
+        if ($this->safe_number($parsed, 'amount') === null) {
             $parsed['amount'] = $amount;
         }
         if ($this->safe_string($parsed, 'status') === null) {
@@ -966,28 +954,28 @@ class myriad extends Exchange {
         $sideStr = strtolower($side);
         $sideInt = ($sideStr === 'buy') ? 0 : 1;
         $isMarket = ($typeStr === 'market');
-        $defaultTif = $isMarket ? 'FOK' : 'GTC';
-        $timeInForce = $this->safe_string_upper($params, 'timeInForce', $defaultTif);
-        $priceValue = $price;
-        if ($priceValue === null) {
-            if ($isMarket) {
-                $priceValue = ($sideInt === 0) ? 1 : 0;
-            } else {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a $price for limit orders');
-            }
+        $defaultTif = 'GTC';
+        if ($isMarket) {
+            $defaultTif = 'FOK';
         }
+        $timeInForce = $this->safe_string_upper($params, 'timeInForce', $defaultTif);
+        if (($price === null) && !$isMarket) {
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a price for limit orders');
+        }
+        $marketPrice = ($sideInt === 0) ? 1 : 0;
+        $priceValue = ($price !== null) ? $price : $marketPrice;
         $priceWei = $this->to_orderbook_wei($priceValue);
         if (Precise::string_lt($priceWei, '1')) {
             $priceWei = '1';
         }
         // price is a fraction in (0, 1] encoded as 1..1e18 wei (tick is 1 wei); reject out-of-range early
         if (Precise::string_gt($priceWei, '1000000000000000000')) {
-            throw new InvalidOrder($this->id . ' createOrder() $price must be a fraction between 0 and 1');
+            throw new InvalidOrder($this->id . ' createOrder() price must be a fraction between 0 and 1');
         }
         $amountWei = $this->to_orderbook_wei($amount);
         // shares are integer wei (1e18 = 1 share); a sub-wei amount that rounds to zero is invalid
         if (Precise::string_lt($amountWei, '1')) {
-            throw new InvalidOrder($this->id . ' createOrder() $amount is too small (rounds to zero shares)');
+            throw new InvalidOrder($this->id . ' createOrder() amount is too small (rounds to zero shares)');
         }
         $nonce = $this->safe_string($params, 'nonce', $this->number_to_string($this->milliseconds()));
         $expiration = $this->safe_string($params, 'expiration', '0');
@@ -1038,7 +1026,7 @@ class myriad extends Exchange {
         Async\await($this->load_outcomes($orderOutcomes));
         $result = array();
         for ($i = 0; $i < $ordersLength; $i++) {
-            $o = $orders[$i];
+            $o = $this->safe_dict($orders, $i);
             $outcome = $this->safe_string($o, 'outcome');
             $type = $this->safe_string($o, 'type');
             $side = $this->safe_string($o, 'side');
@@ -1051,11 +1039,11 @@ class myriad extends Exchange {
         return $result;
     }
 
-    public function edit_order(string $id, string $outcome, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
+    public function edit_order(string $id, string $outcome, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
         return Async\async(self::do_edit_order(...))($id, $outcome, $type, $side, $amount, $price, $params);
     }
 
-    private function do_edit_order(string $id, string $outcome, ?string $type, ?string $side, ?float $amount = null, ?float $price = null, $params = array()) {
+    private function do_edit_order(string $id, string $outcome, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()) {
         /**
          * edits an open order by cancelling it and placing a replacement (gasless). Myriad's
          * batch-modify endpoint is not reliable, so the cancel and replace are submitted sequentially
@@ -1079,11 +1067,11 @@ class myriad extends Exchange {
         return Async\await($this->create_orderbook_order($outcome, $type, $side, $amount, $price, $params));
     }
 
-    public function create_amm_order(string $outcome, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): PromiseInterface {
+    public function create_amm_order(string $outcome, ?string $type, string $side, ?float $amount, ?float $price = null, $params = array()): PromiseInterface {
         return Async\async(self::do_create_amm_order(...))($outcome, $type, $side, $amount, $price, $params);
     }
 
-    private function do_create_amm_order(string $outcome, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()) {
+    private function do_create_amm_order(string $outcome, ?string $type, string $side, ?float $amount, ?float $price = null, $params = array()) {
         /**
          * @ignore
          * buys or sells $outcome shares by submitting the quote's $calldata as an on-chain AMM transaction. Requires a privateKey with gas . collateral on the market's network
@@ -1103,10 +1091,10 @@ class myriad extends Exchange {
         // would silently size `amount` as dollars (inconsistent with every other venue and the wiki).
         // route dollar-sizing through createMarketBuyOrderWithCost (which sets costDenominated); a
         // plain createOrder buy on the AMM is rejected so it can't misinterpret shares as collateral
-        $sideLower = ($side !== null) ? strtolower($side) : null;
+        $sideLower = strtolower($side);
         $isCostDenominated = $this->safe_bool($params, 'costDenominated', false);
-        if (($sideLower === 'buy') && ($isCostDenominated !== true)) {
-            throw new NotSupported($this->id . ' createOrder() market buy on the AMM sizes by collateral, not shares — use createMarketBuyOrderWithCost($outcome, collateral) for a dollar buy, or the default order book (omit enableAmm) for a share-denominated order');
+        if (($sideLower === 'buy') && (!$isCostDenominated)) {
+            throw new NotSupported($this->id . ' createOrder() market buy on the AMM sizes by collateral, not shares — use createMarketBuyOrderWithCost(outcome, collateral) for a dollar buy, or the default order book (omit enableAmm) for a share-denominated order');
         }
         if ($this->privateKey === null) {
             throw new ArgumentsRequired($this->id . ' createOrder() requires a privateKey to sign the on-chain transaction');
@@ -1132,24 +1120,27 @@ class myriad extends Exchange {
         }
         $calldata = $this->safe_string($this->safe_dict($quote, 'info', array()), 'calldata');
         if ($calldata === null) {
-            throw new BadRequest($this->id . ' createAmmOrder is missing $calldata from fetchTradeQuote');
+            throw new BadRequest($this->id . ' createAmmOrder is missing calldata from fetchTradeQuote');
         }
         $fromAddress = $this->eth_get_address_from_private_key($this->privateKey);
         $txHashParam = $this->safe_string_2($params, 'transactionHash', 'txHash');
         $hasPreBroadcastTxHash = ($txHashParam !== null);
         $skipAllowance = $this->safe_bool($params, 'skipAllowance', $hasPreBroadcastTxHash);
-        if (($sideStr === 'buy') && ($tokenAddress !== null) && ($skipAllowance !== true)) {
+        if (($sideStr === 'buy') && ($tokenAddress !== null) && (!$skipAllowance)) {
             Async\await($this->ensure_erc20_allowance($rpcUrl, $networkId, $tokenAddress, $fromAddress, $predictionMarket));
         }
         $skipWaitForReceipt = $this->safe_bool($params, 'skipWaitForReceipt', $hasPreBroadcastTxHash);
-        $txHash = $txHashParam;
-        if ($txHash === null) {
-            $txHash = Async\await($this->send_evm_transaction($rpcUrl, $this->parse_to_int($networkId), $fromAddress, $predictionMarket, '0x0', $calldata, $gasLimit));
+        if ($txHashParam !== null) {
+            if (!$skipWaitForReceipt) {
+                Async\await($this->wait_for_transaction_receipt($rpcUrl, $txHashParam));
+            }
+            return $this->parse_trade_tx($txHashParam, $quote, $outcomeObj, $sideStr);
         }
-        if ($skipWaitForReceipt !== true) {
-            Async\await($this->wait_for_transaction_receipt($rpcUrl, $txHash));
+        $sentHash = Async\await($this->send_evm_transaction($rpcUrl, $this->parse_to_int($networkId), $fromAddress, $predictionMarket, '0x0', $calldata, $gasLimit));
+        if (!$skipWaitForReceipt) {
+            Async\await($this->wait_for_transaction_receipt($rpcUrl, $sentHash));
         }
-        return $this->parse_trade_tx($txHash, $quote, $outcomeObj, $sideStr);
+        return $this->parse_trade_tx($sentHash, $quote, $outcomeObj, $sideStr);
     }
 
     public function create_market_buy_order_with_cost(string $outcome, float $cost, $params = array()): PromiseInterface {
@@ -1196,8 +1187,8 @@ class myriad extends Exchange {
         $encoded = $this->eth_encode_structured_data($domain, $types, $message);
         $digest = $this->hash($encoded, 'keccak', 'hex');
         $signature = $this->ecdsa($digest, $this->remove0x_prefix($this->privateKey), 'secp256k1', null);
-        $rRaw = $signature['r'];
-        $sRaw = $signature['s'];
+        $rRaw = $this->safe_string($signature, 'r', '');
+        $sRaw = $this->safe_string($signature, 's', '');
         $r = str_pad($rRaw, 64, '0', STR_PAD_LEFT);
         $s = str_pad($sRaw, 64, '0', STR_PAD_LEFT);
         $v = $this->sum(27, $signature['v']);
@@ -1264,7 +1255,7 @@ class myriad extends Exchange {
         );
     }
 
-    public function get_order_response_from_params(?string $id, $params = array()): mixed {
+    public function get_order_response_from_params(?string $id, $params = array()): ?array {
         /**
          * @ignore
          * extracts an optional pre-fetched order response from $params for static tests and higher-level callers that already resolved the original order
@@ -1343,7 +1334,10 @@ class myriad extends Exchange {
         $inner = $this->safe_dict($order, 'order', array());
         $orderHash = $this->safe_string_2($order, 'orderHash', 'hash');
         $sideInt = $this->safe_integer($inner, 'side');
-        $side = ($sideInt === 1) ? 'sell' : 'buy';
+        $side = 'buy';
+        if ($sideInt === 1) {
+            $side = 'sell';
+        }
         $amountWei = $this->safe_string($inner, 'amount');
         $priceWei = $this->safe_string($inner, 'price');
         $filledWei = $this->safe_string($order, 'filledAmount');
@@ -1356,7 +1350,12 @@ class myriad extends Exchange {
         $tif = $this->safe_string_upper($order, 'timeInForce');
         $isMarketTif = ($tif === 'FOK') || ($tif === 'FAK');
         // resolve the outcome from market/outcome ids when no market was passed (e.g. fetchOrders without a outcome)
-        $outcome = ($market === null) ? null : $this->safe_string($market, 'outcome');
+        $outcome = null;
+        if ($market === null) {
+            $outcome = null;
+        } else {
+            $outcome = $this->safe_string($market, 'outcome');
+        }
         $outcomeObj = $market;
         if ($outcome === null) {
             // the REST order has no top-level networkId; order book lives on the default network
@@ -1416,14 +1415,10 @@ class myriad extends Exchange {
         $outcomeObj = $this->safe_outcome($composite, $market);
         $marketSlug = $this->safe_string($trade, 'marketSlug', $marketId);
         $outcomeTitle = $this->safe_string($trade, 'outcomeTitle', $rawOutcomeId);
-        $outcome = $this->safe_string($outcomeObj, 'outcome');
-        if ($outcome === null) {
-            $outcome = $this->slug_to_outcome_symbol($marketSlug, $marketSlug, $outcomeTitle);
-        }
-        $marketSymbol = $this->safe_string($outcomeObj, 'market');
-        if ($marketSymbol === null) {
-            $marketSymbol = $this->slug_to_market_symbol($marketSlug, $marketSlug);
-        }
+        $outcomeValue = $this->safe_string($outcomeObj, 'outcome');
+        $outcome = ($outcomeValue !== null) ? $outcomeValue : $this->slug_to_outcome_symbol($marketSlug, $marketSlug, $outcomeTitle);
+        $marketSymbolValue = $this->safe_string($outcomeObj, 'market');
+        $marketSymbol = ($marketSymbolValue !== null) ? $marketSymbolValue : $this->slug_to_market_symbol($marketSlug, $marketSlug);
         $label = $this->safe_string($outcomeObj, 'label');
         if ($label === null) {
             $label = $outcomeTitle;
@@ -1484,12 +1479,9 @@ class myriad extends Exchange {
         if (($requestedStatus === 'open') || ($requestedStatus === 'cancelled') || ($requestedStatus === 'canceled') || ($requestedStatus === 'expired')) {
             return array();
         }
-        $trader = $this->safe_string_2($params, 'trader', 'address');
+        $trader = $this->safe_string_2($params, 'trader', 'address', $this->wallet_address_or_undefined());
         if ($trader === null) {
-            $trader = $this->wallet_address_or_undefined();
-        }
-        if ($trader === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrders() for AMM history requires a $trader address or wallet/privateKey');
+            throw new ArgumentsRequired($this->id . ' fetchOrders() for AMM history requires a trader address or wallet/privateKey');
         }
         $request = array(
             'address' => $trader,
@@ -1511,8 +1503,8 @@ class myriad extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $params = $this->omit($params, array( 'trader', 'address', 'status' ));
-        $response = Async\await($this->myriadPublicGetUsersAddressEvents($this->extend($request, $params)));
+        $paramsOmitted = $this->omit($params, array( 'trader', 'address', 'status' ));
+        $response = Async\await($this->myriadPublicGetUsersAddressEvents($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "data": [
@@ -1586,9 +1578,9 @@ class myriad extends Exchange {
         }
         $fetched = $this->get_order_response_from_params($id, $params);
         $networkIdParam = $this->safe_string_2($params, 'networkId', 'network_id');
-        $params = $this->omit($params, array( 'orderResponse', 'orderResponses', 'rawOrder', 'networkId', 'network_id' ));
+        $paramsOmitted = $this->omit($params, array( 'orderResponse', 'orderResponses', 'rawOrder', 'networkId', 'network_id' ));
         if ($fetched === null) {
-            $fetched = Async\await($this->myriadPublicGetOrdersHash($this->extend(array( 'hash' => $id ), $params)));
+            $fetched = Async\await($this->myriadPublicGetOrdersHash($this->extend(array( 'hash' => $id ), $paramsOmitted)));
         }
         $fetchedInfo = $this->safe_dict($fetched, 'info', array());
         $rawOrder = $this->safe_dict($fetched, 'order', array());
@@ -1615,7 +1607,7 @@ class myriad extends Exchange {
             'signature' => $signature,
             'network_id' => $this->parse_to_int($networkId),
         );
-        $response = Async\await($this->myriadPublicDeleteOrdersHash($this->extend($request, $params)));
+        $response = Async\await($this->myriadPublicDeleteOrdersHash($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
@@ -1706,7 +1698,7 @@ class myriad extends Exchange {
         }
         $paramsForLookup = $params;
         $networkIdParam = $this->safe_string_2($params, 'networkId', 'network_id');
-        $params = $this->omit($params, array( 'orderResponse', 'orderResponses', 'rawOrder', 'networkId', 'network_id' ));
+        $paramsOmitted = $this->omit($params, array( 'orderResponse', 'orderResponses', 'rawOrder', 'networkId', 'network_id' ));
         $idsLength = count($ids);
         $signedOrders = array();
         $wrappers = array();
@@ -1743,7 +1735,7 @@ class myriad extends Exchange {
             'orders' => $signedOrders,
             'network_id' => $this->parse_to_int($networkId),
         );
-        Async\await($this->myriadPublicPostOrdersCancelBatch($this->extend($request, $params)));
+        Async\await($this->myriadPublicPostOrdersCancelBatch($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "cancelled": [
@@ -1833,7 +1825,7 @@ class myriad extends Exchange {
             }
         }
         $requestedTradingModel = $this->safe_string_lower_2($params, 'tradingModel', 'trading_model');
-        $params = $this->omit($params, array( 'tradingModel', 'trading_model' ));
+        $paramsOmitted = $this->omit($params, array( 'tradingModel', 'trading_model' ));
         $outcomeObj = null;
         $outcomeSymbol = null;
         if ($outcome !== null) {
@@ -1845,9 +1837,9 @@ class myriad extends Exchange {
             }
         }
         if ($requestedTradingModel === 'amm') {
-            return Async\await($this->fetch_amm_orders($outcome, $since, $limit, $params));
+            return Async\await($this->fetch_amm_orders($outcome, $since, $limit, $paramsOmitted));
         }
-        $response = Async\await($this->myriadPublicGetOrders($this->extend($request, $params)));
+        $response = Async\await($this->myriadPublicGetOrders($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "data": [
@@ -2040,7 +2032,7 @@ class myriad extends Exchange {
         $rpcUrl = $this->safe_string_2($params, 'rpcUrl', 'rpc', $this->safe_string($chainConfig, 'rpcUrl'));
         $token = $this->safe_string_2($params, 'token', 'tokenAddress', $this->safe_string($chainConfig, 'collateralToken'));
         if ($token === null) {
-            throw new NotSupported($this->id . ' fetchBalance() has no collateral $token configured for network ' . $networkId);
+            throw new NotSupported($this->id . ' fetchBalance() has no collateral token configured for network ' . $networkId);
         }
         $currency = $this->safe_string($params, 'currency', $this->safe_string($chainConfig, 'collateralCurrency', 'USD1'));
         $decimals = $this->safe_integer($params, 'decimals', $this->safe_integer($chainConfig, 'collateralDecimals', 18));
@@ -2063,7 +2055,7 @@ class myriad extends Exchange {
     public function hex_to_decimal_string(string $hexValue): ?string {
         // portable hex -> decimal string (avoids convertToBigInt, which is not uniform across languages)
         $stripped = $this->remove0x_prefix($hexValue);
-        if (($stripped === null) || ($stripped === '')) {
+        if ($stripped === '') {
             return null;
         }
         $chars = $this->string_to_chars_array(strtolower($stripped));
@@ -2090,13 +2082,14 @@ class myriad extends Exchange {
         if ($decimals === null) {
             throw new ExchangeError($this->id . ' fromWeiWithDecimals() missing decimals');
         }
-        for ($i = 0; $i < $decimals; $i++) {
+        $decimalsCount = $this->parse_to_int($decimals);
+        for ($i = 0; $i < $decimalsCount; $i++) {
             $scale = $scale . '0';
         }
         return Precise::string_div($decimalString, $scale);
     }
 
-    public function parse_trade_tx(?string $txHash, array $quote, mixed $market, ?string $side): array {
+    public function parse_trade_tx(?string $txHash, array $quote, array $market, string $side): array {
         return $this->safe_prediction_order(array(
             'id' => $txHash,
             'clientOrderId' => null,
@@ -2115,7 +2108,7 @@ class myriad extends Exchange {
         ), $market);
     }
 
-    public function parse_market_to_event(array $raw, mixed $market): mixed {
+    public function parse_market_to_event(array $raw, mixed $market): array {
         /**
          * @ignore
          * wraps a parsed myriad $market into a unified event structure
@@ -2127,9 +2120,9 @@ class myriad extends Exchange {
         $state = $this->safe_string($raw, 'state', 'open');
         $endDate = $this->safe_string($raw, 'expiresAt');
         return array(
-            'id' => $market['id'],
+            'id' => $this->safe_string($market, 'id', ''),
             'slug' => $slug,
-            'event' => $market['market'],
+            'event' => $this->safe_string($market, 'market', ''),
             'title' => $this->safe_string_2($raw, 'title', 'shortName'),
             'description' => $this->safe_string($raw, 'description'),
             'markets' => array( $market ),
@@ -2204,7 +2197,7 @@ class myriad extends Exchange {
                 if ($winnerRaw) {
                     $resolvedOutcome = $outcomeHandle;
                 }
-            } elseif ($voided === true) {
+            } elseif ($voided) {
                 $winnerRaw = false;
             }
             // effectively-final copies for the object literal below (Java cannot capture a
@@ -2240,19 +2233,24 @@ class myriad extends Exchange {
             );
         }
         $marketTradingModel = $this->safe_string($raw, 'tradingModel', 'amm');
-        $marketExecutionModel = ($marketTradingModel === 'amm') ? 'amm' : 'clob';
+        $marketExecutionModel = 'clob';
+        if ($marketTradingModel === 'amm') {
+            $marketExecutionModel = 'amm';
+        }
         $outcomesLength = count($outcomes);
         // effectively-final copy for the market object literal below (reassigned in the loop)
         $marketResolvedOutcome = $resolvedOutcome;
+        $compositeId = $this->safe_string($raw, 'networkId', '') . ':' . $this->safe_string($raw, 'id', '');
+        $compositeBaseId = $this->safe_string($raw, 'networkId', '') . ':' . $this->safe_string($raw, 'id', '');
         return array(
-            'id' => $networkId . ':' . $marketId,
+            'id' => $compositeId,
             'market' => $marketSymbol,
             'marketType' => ($outcomesLength > 2) ? 'categorical' : 'binary',
             'executionModel' => $marketExecutionModel,
             'base' => $slug,
             'quote' => $quoteCurrency,
             'settle' => null,
-            'baseId' => $networkId . ':' . $marketId,
+            'baseId' => $compositeBaseId,
             'quoteId' => $quoteCurrency,
             'settleId' => null,
             'type' => 'prediction',
@@ -2269,7 +2267,7 @@ class myriad extends Exchange {
             'linear' => null,
             'inverse' => null,
             'contractSize' => null,
-            'expiry' => ($endDate !== null && $endDate !== '') ? $this->parse8601($endDate) : null,
+            'expiry' => $this->parse8601($endDate),
             'expiryDatetime' => $endDate,
             'strike' => null,
             'optionType' => null,
@@ -2522,29 +2520,29 @@ class myriad extends Exchange {
         //         "externalSources": []
         //     }
         //
-        $outcomeId = ($market !== null && $market !== null) ? $this->safe_string($market['info'], 'outcomeId') : null;
+        $outcomeId = $this->safe_string($this->safe_dict($market, 'info'), 'outcomeId');
         $outcomes = $this->safe_list($raw, 'outcomes', array());
         $price = null;
         $change = null;
-        for ($i = 0; $i < count($outcomes); $i++) {
-            $o = $outcomes[$i];
-            if ($this->safe_string($o, 'outcomeId', $this->safe_string($o, 'id')) === $outcomeId) {
-                $price = $this->safe_number($o, 'price');
-                $change = $this->safe_number($o, 'priceChange24h');
-                break;
-            }
-        }
-        // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE
-        // percentage from it — setting percentage = the absolute change (as before) was wrong
+        // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
         $previousClose = null;
         $percentage = null;
-        if (($price !== null) && ($change !== null)) {
-            $previousClose = $price - $change;
-            if ($previousClose === null) {
-                throw new ExchangeError($this->id . ' method() missing previousClose');
-            }
-            if ($previousClose !== 0) {
-                $percentage = $change / $previousClose * 100;
+        for ($i = 0; $i < count($outcomes); $i++) {
+            $o = $this->safe_dict($outcomes, $i);
+            $entryOutcomeId = $this->safe_string($o, 'outcomeId', $this->safe_string($o, 'id'));
+            if ($entryOutcomeId === $outcomeId) {
+                $priceValue = $this->safe_number($o, 'price');
+                $changeValue = $this->safe_number($o, 'priceChange24h');
+                $price = $priceValue;
+                $change = $changeValue;
+                if (($priceValue !== null) && ($changeValue !== null)) {
+                    $previousCloseValue = $priceValue - $changeValue;
+                    $previousClose = $previousCloseValue;
+                    if ($priceValue !== $changeValue) {
+                        $percentage = $changeValue / $previousCloseValue * 100;
+                    }
+                }
+                break;
             }
         }
         return $this->safe_prediction_ticker(array(
@@ -2577,11 +2575,11 @@ class myriad extends Exchange {
         ), $market);
     }
 
-    public function fetch_order_book(?string $outcome, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_order_book(string $outcome, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_order_book(...))($outcome, $limit, $params);
     }
 
-    private function do_fetch_order_book(?string $outcome, ?int $limit = null, $params = array()) {
+    private function do_fetch_order_book(string $outcome, ?int $limit = null, $params = array()) {
         /**
          * fetches the real order book for order-book markets, or synthesizes a one-level book from the AMM $price otherwise
          *
@@ -2691,23 +2689,23 @@ class myriad extends Exchange {
         //     }
         //
         $outcomes = $this->safe_list($response, 'outcomes', array());
-        $price = null;
-        for ($i = 0; $i < count($outcomes); $i++) {
-            $o = $outcomes[$i];
-            if ($this->safe_string($o, 'outcomeId', $this->safe_string($o, 'id')) === $outcomeId) {
-                $price = $this->safe_number($o, 'price');
-                break;
-            }
-        }
         // AMM: synthesize a single bid/ask pair around the current implied price, clamped into the valid (0, 1) range
         $bid = null;
         $ask = null;
-        if ($price !== null) {
-            if ($price > 0.001) {
-                $bid = $this->parse_number(Precise::string_sub($this->number_to_string($price), '0.001'));
-            }
-            if ($price < 0.999) {
-                $ask = $this->parse_number(Precise::string_add($this->number_to_string($price), '0.001'));
+        for ($i = 0; $i < count($outcomes); $i++) {
+            $o = $this->safe_dict($outcomes, $i);
+            $entryOutcomeId = $this->safe_string($o, 'outcomeId', $this->safe_string($o, 'id'));
+            if ($entryOutcomeId === $outcomeId) {
+                $price = $this->safe_number($o, 'price');
+                if ($price !== null) {
+                    if ($price > 0.001) {
+                        $bid = $this->parse_number(Precise::string_sub($this->number_to_string($price), '0.001'));
+                    }
+                    if (0.999 > $price) {
+                        $ask = $this->parse_number(Precise::string_add($this->number_to_string($price), '0.001'));
+                    }
+                }
+                break;
             }
         }
         // the synthetic size must be a parsed float, an int literal breaks the typed go wrapper conversion
@@ -2743,14 +2741,14 @@ class myriad extends Exchange {
         $rawAsks = $this->safe_list($response, 'asks', array());
         $bids = array();
         for ($i = 0; $i < count($rawBids); $i++) {
-            $row = $rawBids[$i];
+            $row = $this->safe_list($rawBids, $i);
             $rowPrice = Precise::string_div($this->safe_string($row, 0), '1000000000000000000');
             $rowAmount = Precise::string_div($this->safe_string($row, 1), '1000000000000000000');
             $bids[] = array( $this->parse_number($rowPrice), $this->parse_number($rowAmount) );
         }
         $asks = array();
         for ($i = 0; $i < count($rawAsks); $i++) {
-            $row = $rawAsks[$i];
+            $row = $this->safe_list($rawAsks, $i);
             $rowPrice = Precise::string_div($this->safe_string($row, 0), '1000000000000000000');
             $rowAmount = Precise::string_div($this->safe_string($row, 1), '1000000000000000000');
             $asks[] = array( $this->parse_number($rowPrice), $this->parse_number($rowAmount) );
@@ -2784,8 +2782,8 @@ class myriad extends Exchange {
          */
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $outcomeInfo = $this->safe_dict($outcomeObj, 'info', array());
-        $networkId = $this->safe_string($outcomeObj['info'], 'networkId');
-        $marketId = $this->safe_string($outcomeObj['info'], 'marketId');
+        $networkId = $this->safe_string($outcomeInfo, 'networkId');
+        $marketId = $this->safe_string($outcomeInfo, 'marketId');
         $outcomeId = $this->safe_string($outcomeInfo, 'outcomeId', $this->safe_string($outcomeInfo, 'id'));
         $outcomeTitle = $this->safe_string($outcomeInfo, 'outcomeLabel', $this->safe_string($outcomeInfo, 'label', $this->safe_string($outcomeInfo, 'title')));
         $bucketKey = $this->safe_string($this->timeframes, $timeframe, '30d');
@@ -2832,6 +2830,7 @@ class myriad extends Exchange {
         //
         $outcomes = $this->safe_list($response, 'outcomes', array());
         $selectedOutcome = null;
+        $outcomeSelected = false;
         for ($i = 0; $i < count($outcomes); $i++) {
             $oc = $outcomes[$i];
             $currentId = $this->safe_string($oc, 'id', $this->safe_string($oc, 'outcomeId'));
@@ -2840,8 +2839,9 @@ class myriad extends Exchange {
                 $selectedOutcome = $oc;
                 break;
             }
-            if (($selectedOutcome === null) && ($outcomeTitle !== null) && ($currentTitle === $outcomeTitle)) {
+            if ((!$outcomeSelected) && ($outcomeTitle !== null) && ($currentTitle === $outcomeTitle)) {
                 $selectedOutcome = $oc;
+                $outcomeSelected = true;
             }
         }
         // price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
@@ -2857,14 +2857,13 @@ class myriad extends Exchange {
             }
         } else {
             $chartsDict = $this->safe_dict($selectedOutcome, 'price_charts', array());
-            $chart = $this->safe_value($chartsDict, $bucketKey);
+            $chart = $this->safe_dict($chartsDict, $bucketKey);
         }
-        $pointsList = $this->safe_list($chart, 'prices', $this->safe_list($chart, 'data', $chart));
-        $points = ($pointsList !== null) ? $pointsList : array();
+        $points = $this->safe_list($chart, 'prices', $this->safe_list($chart, 'data', array()));
         $pointsLength = count($points);
         if ($pointsLength === 0) {
             $priceCharts = $this->safe_dict($response, 'price_charts', array());
-            $bucket = $this->safe_value($priceCharts, $bucketKey, array());
+            $bucket = $this->safe_dict($priceCharts, $bucketKey, array());
             $points = $this->safe_list($bucket, $outcomeId, $this->safe_list($bucket, 'data', array()));
         }
         $usablePoints = array();
@@ -2929,7 +2928,7 @@ class myriad extends Exchange {
          * @return {array} a dictionary of [prediction $ticker structures](https://docs.ccxt.com/#/?id=prediction-$ticker-structure) indexed by outcome
          */
         if ($outcomes === null) {
-            throw new ArgumentsRequired($this->id . ' fetchTickers() requires an $outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())');
+            throw new ArgumentsRequired($this->id . ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())');
         }
         $result = array();
         // resolve the uncached outcomes first, then group by parent market to fetch each market only once
@@ -2939,8 +2938,8 @@ class myriad extends Exchange {
         for ($i = 0; $i < count($outcomes); $i++) {
             $outcomeObj = $this->outcome($outcomes[$i]);
             $info = $this->safe_dict($outcomeObj, 'info', array());
-            $networkId = $this->safe_string($info, 'networkId');
-            $marketId = $this->safe_string($info, 'marketId');
+            $networkId = $this->safe_string($info, 'networkId', '');
+            $marketId = $this->safe_string($info, 'marketId', '');
             $key = $networkId . ':' . $marketId;
             if (!(is_array($outcomesByMarket) && array_key_exists($key ?? '', $outcomesByMarket))) {
                 $outcomesByMarket[$key] = array();
@@ -2955,7 +2954,7 @@ class myriad extends Exchange {
         for ($i = 0; $i < count($marketKeys); $i++) {
             $key = $marketKeys[$i];
             $grouped = $outcomesByMarket[$key];
-            $firstOutcome = $grouped[0];
+            $firstOutcome = $this->safe_dict($grouped, 0);
             $info = $this->safe_dict($firstOutcome, 'info', array());
             $promises[] = $this->myriadPublicGetMarketsId($this->extend(array(
                 'id' => $this->safe_string($info, 'marketId'),
@@ -2965,7 +2964,7 @@ class myriad extends Exchange {
         $responses = Async\await(Promise\all($promises));
         for ($i = 0; $i < count($marketKeys); $i++) {
             $key = $marketKeys[$i];
-            $response = $responses[$i];
+            $response = $this->safe_dict($responses, $i, array());
             $grouped = $outcomesByMarket[$key];
             for ($j = 0; $j < count($grouped); $j++) {
                 $outcomeObj = $grouped[$j];
@@ -3030,12 +3029,10 @@ class myriad extends Exchange {
         //         ]
         //     }
         //
-        $responseIsArray = (gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)));
-        $rowsList = ($responseIsArray) ? $response : $this->safe_list($response, 'data', array());
-        $rows = ($rowsList !== null) ? $rowsList : array();
+        $rows = $this->safe_list($response, 'data', array());
         $trades = array();
         for ($i = 0; $i < count($rows); $i++) {
-            $row = $rows[$i];
+            $row = $this->safe_dict($rows, $i);
             $action = $this->safe_string($row, 'action');
             if (($action !== 'buy') && ($action !== 'sell')) {
                 continue;
@@ -3104,7 +3101,7 @@ class myriad extends Exchange {
          * @return {array[]} an array of event structures
          */
         $allowUnscopedFetchEvents = $this->safe_bool($this->options, 'allowUnscopedFetchEvents', false);
-        if ($allowUnscopedFetchEvents !== true) {
+        if (!$allowUnscopedFetchEvents) {
             $this->require_event_query($params);
         }
         $queries = $this->parse_search_queries($params);
@@ -3150,7 +3147,7 @@ class myriad extends Exchange {
                 $tagQueries = array();
                 for ($i = 0; $i < $requestedTagsLength; $i++) {
                     // tag slugs are hyphenated ('world-cup'); search with spaces so titles match
-                    $tagSlug = $requestedTags[$i];
+                    $tagSlug = $this->safe_string($requestedTags, $i, '');
                     $tagQueries[] = str_replace('-', ' ', $tagSlug);
                 }
                 // run both searches in parallel; some events are only discoverable from questions,
@@ -3170,8 +3167,7 @@ class myriad extends Exchange {
         $result = array();
         $rawQuestionsLength = count($rawQuestions);
         for ($i = 0; $i < $rawQuestionsLength; $i++) {
-            $rawQuestion = $rawQuestions[$i];
-            $ev = $this->parse_event($rawQuestion);
+            $ev = $this->parse_event($this->extend(array(), $rawQuestions[$i]));
             $evMarkets = $this->safe_list($ev, 'markets', array());
             $evMarketsLength = count($evMarkets);
             $filteredMarkets = array();
@@ -3220,7 +3216,7 @@ class myriad extends Exchange {
         return $this->apply_event_fetch_params($result, $postParams, $queries);
     }
 
-    public function parse_event(array $rawEvent): mixed {
+    public function parse_event(array $rawEvent): array {
         /**
          * @ignore
          * parses a raw myriad question object into the unified event shape with a nested markets list
@@ -3260,16 +3256,17 @@ class myriad extends Exchange {
         ));
     }
 
-    public function request_id(?string $url): float {
+    public function request_id(?string $url): int {
         $existing = $this->safe_value($this->options, 'requestId');
         if ($existing === null) {
             $this->options['requestId'] = $this->create_safe_dictionary();
         }
-        $options = $this->options['requestId'];
+        $options = $this->safe_dict($this->options, 'requestId', array());
         $previousValue = $this->safe_integer($options, $url, 0);
         $newValue = $this->sum($previousValue, 1);
         if ($url !== null) {
-            $this->options['requestId'][$url] = $newValue;
+            $options[$url] = $newValue;
+            $this->options['requestId'] = $options;
         }
         return $newValue;
     }
@@ -3300,8 +3297,7 @@ class myriad extends Exchange {
         // connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
         // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
         $client = $this->client($url);
-        $connectSent = $this->safe_value($client->subscriptions, 'connect');
-        if ($connectSent === null) {
+        if (!(is_array($client->subscriptions) && array_key_exists('connect' ?? '', $client->subscriptions))) {
             $this->options['wsConnected'] = false;
             $requestId = $this->request_id($url);
             // give the anonymous connect a name so the params object is non-empty (PHP serialises an
@@ -3317,11 +3313,11 @@ class myriad extends Exchange {
         return Async\await($client->future('centrifugoConnected'));
     }
 
-    public function pong(Client $client, mixed $message = null) {
+    public function pong(Client $client, ?array $message = null) {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
-    private function do_pong(Client $client, mixed $message = null) {
+    private function do_pong(Client $client, ?array $message = null) {
         // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
         Async\await($client->send('{}'));
     }
@@ -3339,29 +3335,28 @@ class myriad extends Exchange {
         return Async\await($this->watch($url, $messageHash, $subscribeMsg, $channel));
     }
 
-    public function handle_message(mixed $client, mixed $message) {
+    public function handle_text_message(Client $client, string $message) {
+        $lines = explode('\n', $message);
+        $linesLength = count($lines);
+        for ($i = 0; $i < $linesLength; $i++) {
+            $line = $lines[$i];
+            if ($line !== '') {
+                $this->handle_centrifugo_frame($client, $this->extend(array(), json_decode($line, $as_associative_array = true)));
+            }
+        }
+    }
+
+    public function handle_message(Client $client, array $message) {
         // Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the
         // base JSON.parse and arrives here as a raw string, a single command arrives already parsed
-        if (gettype($message) === 'string') {
-            $lines = explode('\n', $message);
-            $linesLength = count($lines);
-            for ($i = 0; $i < $linesLength; $i++) {
-                $line = $lines[$i];
-                if (strlen($line) > 0) {
-                    $parsed = json_decode($line, $as_associative_array = true);
-                    $this->handle_centrifugo_frame($client, $parsed);
-                }
-            }
-            return;
-        }
         $this->handle_centrifugo_frame($client, $message);
     }
 
-    public function handle_centrifugo_frame(Client $client, mixed $msg) {
+    public function handle_centrifugo_frame(Client $client, array $msg) {
         $keys = is_array($msg) ? array_keys($msg) : array();
         $keysLength = count($keys);
         if ($keysLength === 0) {
-            $this->spawn(array($this, 'pong'), $client, $msg);
+            $this->spawn(array($this, 'pong'), $client);
             return;
         }
         $connectReply = $this->safe_dict($msg, 'connect');
@@ -3413,8 +3408,8 @@ class myriad extends Exchange {
          */
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $info = $this->safe_dict($outcomeObj, 'info', array());
-        $networkId = $this->safe_string($info, 'networkId');
-        $marketId = $this->safe_string($info, 'marketId');
+        $networkId = $this->safe_string($info, 'networkId', '');
+        $marketId = $this->safe_string($info, 'marketId', '');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
         $channel = 'orderbook:' . $networkId . ':' . $marketId;
         $messageHash = 'orderbook::' . $sym;
@@ -3422,7 +3417,7 @@ class myriad extends Exchange {
         // finish the connect handshake first so the client exists and the subscribe follows the connect reply
         Async\await($this->connect_centrifugo($url));
         $client = $this->client($url);
-        $isNewSubscription = $this->safe_value($client->subscriptions, $channel) === null;
+        $isNewSubscription = !(is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions));
         if ($isNewSubscription) {
             // the channel only streams deltas, so (re)seed the live book from the REST snapshot on a
             // fresh subscription (first call or after a reconnect that cleared client.subscriptions)
@@ -3439,11 +3434,11 @@ class myriad extends Exchange {
         return $orderbook->limit();
     }
 
-    public function seed_order_book(?string $outcome, ?string $sym, ?int $limit = null) {
+    public function seed_order_book(string $outcome, ?string $sym, ?int $limit = null) {
         return Async\async(self::do_seed_order_book(...))($outcome, $sym, $limit);
     }
 
-    private function do_seed_order_book(?string $outcome, ?string $sym, ?int $limit = null) {
+    private function do_seed_order_book(string $outcome, ?string $sym, ?int $limit = null) {
         // the order book channel streams deltas only, so seed the live book from the REST snapshot
         $snapshot = Async\await($this->fetch_order_book($outcome, $limit));
         $orderbook = $this->order_book(array());
@@ -3451,7 +3446,7 @@ class myriad extends Exchange {
         $this->orderbooks[$sym] = $orderbook;
     }
 
-    public function handle_order_book(mixed $client, mixed $data) {
+    public function handle_order_book(Client $client, array $data) {
         $networkId = $this->safe_string($data, 'networkId');
         $marketId = $this->safe_string($data, 'marketId');
         $ts = $this->safe_integer($data, 'ts');
@@ -3459,7 +3454,7 @@ class myriad extends Exchange {
         $changesLength = count($changes);
         $updated = array();
         for ($i = 0; $i < $changesLength; $i++) {
-            $change = $changes[$i];
+            $change = $this->safe_dict($changes, $i);
             $outcomeId = $this->safe_string($change, 'outcome');
             $sym = $this->market_outcome_to_symbol($networkId, $marketId, $outcomeId);
             if ($sym === null) {
@@ -3504,8 +3499,8 @@ class myriad extends Exchange {
          */
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $info = $this->safe_dict($outcomeObj, 'info', array());
-        $networkId = $this->safe_string($info, 'networkId');
-        $marketId = $this->safe_string($info, 'marketId');
+        $networkId = $this->safe_string($info, 'networkId', '');
+        $marketId = $this->safe_string($info, 'marketId', '');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
         $channel = 'trades:' . $networkId . ':' . $marketId;
         $messageHash = 'trades::' . $sym;
@@ -3531,13 +3526,13 @@ class myriad extends Exchange {
          * @return {array[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
          */
         if ($outcome === null) {
-            throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a $outcome (the $trades $channel is per-market)');
+            throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a outcome (the trades channel is per-market)');
         }
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $info = $this->safe_dict($outcomeObj, 'info', array());
-        $networkId = $this->safe_string($info, 'networkId');
-        $marketId = $this->safe_string($info, 'marketId');
-        $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
+        $networkId = $this->safe_string($info, 'networkId', '');
+        $marketId = $this->safe_string($info, 'marketId', '');
+        $sym = $this->safe_string($outcomeObj, 'outcome');
         $channel = 'trades:' . $networkId . ':' . $marketId;
         $messageHash = 'myTrades';
         $trades = Async\await($this->subscribe_myriad_channel($messageHash, $channel, $params));
@@ -3546,7 +3541,7 @@ class myriad extends Exchange {
 
     public function wallet_address_or_undefined(): ?string {
         // like walletAddressFromKeys but returns undefined instead of throwing when no wallet is configured
-        if (($this->walletAddress !== null) && (strlen($this->walletAddress) > 0)) {
+        if (($this->walletAddress !== null) && ($this->walletAddress !== '')) {
             return strtolower($this->walletAddress);
         }
         if ($this->privateKey !== null) {
@@ -3555,7 +3550,7 @@ class myriad extends Exchange {
         return null;
     }
 
-    public function handle_trades(mixed $client, mixed $data) {
+    public function handle_trades(Client $client, array $data) {
         $networkId = $this->safe_string($data, 'networkId');
         $marketId = $this->safe_string($data, 'marketId');
         $ts = $this->safe_integer($data, 'ts');
@@ -3675,8 +3670,8 @@ class myriad extends Exchange {
          */
         $outcomeObj = Async\await($this->load_outcome($outcome));
         $info = $this->safe_dict($outcomeObj, 'info', array());
-        $networkId = $this->safe_string($info, 'networkId');
-        $marketId = $this->safe_string($info, 'marketId');
+        $networkId = $this->safe_string($info, 'networkId', '');
+        $marketId = $this->safe_string($info, 'marketId', '');
         $sym = $this->safe_outcome_symbol($outcome, $outcomeObj);
         $channel = 'prices:' . $networkId . ':' . $marketId;
         $messageHash = 'ticker::' . $sym;
@@ -3698,7 +3693,7 @@ class myriad extends Exchange {
          * @return {array} a dict of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
          */
         if ($outcomes === null) {
-            throw new ArgumentsRequired($this->id . ' watchTickers() requires a list of $outcomes (the prices $channel is per-market)');
+            throw new ArgumentsRequired($this->id . ' watchTickers() requires a list of outcomes (the prices channel is per-market)');
         }
         $symbolsLength = count($outcomes);
         $url = $this->safe_string($this->urls['api'], 'ws');
@@ -3710,11 +3705,11 @@ class myriad extends Exchange {
         for ($i = 0; $i < $symbolsLength; $i++) {
             $outcomeObj = $this->outcome($outcomes[$i]);
             $info = $this->safe_dict($outcomeObj, 'info', array());
-            $networkId = $this->safe_string($info, 'networkId');
-            $marketId = $this->safe_string($info, 'marketId');
+            $networkId = $this->safe_string($info, 'networkId', '');
+            $marketId = $this->safe_string($info, 'marketId', '');
             $channel = 'prices:' . $networkId . ':' . $marketId;
             $resolvedSymbols[] = $this->safe_outcome_symbol($outcomes[$i], $outcomeObj);
-            if ($this->safe_value($seenChannels, $channel) === null) {
+            if (!(is_array($seenChannels) && array_key_exists($channel ?? '', $seenChannels))) {
                 $seenChannels[$channel] = true;
                 $requestId = $this->request_id($url);
                 $subscribeMsg = array( 'subscribe' => array( 'channel' => $channel ), 'id' => $requestId );
@@ -3725,11 +3720,11 @@ class myriad extends Exchange {
         return $this->filter_by_array($tickers, 'outcome', $resolvedSymbols, true);
     }
 
-    public function watch_ohlcv(string $outcome, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function watch_ohlcv(string $outcome, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_watch_ohlcv(...))($outcome, $timeframe, $since, $limit, $params);
     }
 
-    private function do_watch_ohlcv(string $outcome, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_watch_ohlcv(string $outcome, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * streams OHLCV candles for an $outcome, synthesised from the live $trades channel
          *
@@ -3744,7 +3739,7 @@ class myriad extends Exchange {
          */
         // Myriad has no OHLCV websocket channel, so build candles from the live trade stream
         $trades = Async\await($this->watch_trades($outcome, $since, $limit, $params));
-        $ohlcvc = $this->build_ohlcv($trades, $timeframe, 0, 2147483647);
+        $ohlcvc = $this->build_ohlcvc($trades, $timeframe, 0, 2147483647);
         $result = array();
         $ohlcvcLength = count($ohlcvc);
         for ($i = 0; $i < $ohlcvcLength; $i++) {
@@ -3754,15 +3749,13 @@ class myriad extends Exchange {
         return $this->filter_by_since_limit($result, $since, $limit, 0, true);
     }
 
-    public function handle_ticker(mixed $client, mixed $data) {
+    public function handle_ticker(Client $client, array $data) {
         $networkId = $this->safe_string($data, 'networkId');
         $marketId = $this->safe_string($data, 'marketId');
         $ts = $this->safe_integer($data, 'ts');
         $outcomes = $this->safe_list($data, 'outcomes', array());
         $outcomesLength = count($outcomes);
-        if ($this->tickers === null) {
-            $this->tickers = $this->create_safe_dictionary();
-        }
+        $cachedTickers = $this->safe_dict($this->options, 'wsTickers', array());
         for ($i = 0; $i < $outcomesLength; $i++) {
             $oc = $outcomes[$i];
             $outcomeId = $this->safe_string($oc, 'outcome');
@@ -3798,10 +3791,11 @@ class myriad extends Exchange {
                 'quoteVolume' => null,
                 'info' => $oc,
             ), $market);
-            $this->tickers[$sym] = $ticker;
+            $cachedTickers[$sym] = $ticker;
             $client->resolve($ticker, 'ticker::' . $sym);
         }
-        $client->resolve($this->tickers, 'tickers');
+        $this->options['wsTickers'] = $cachedTickers;
+        $client->resolve($cachedTickers, 'tickers');
     }
 
     public function watch_orders(?string $outcome = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3822,19 +3816,20 @@ class myriad extends Exchange {
          */
         $trader = $this->wallet_address_from_keys();
         $networkId = $this->safe_string($this->options, 'defaultNetworkId', '56');
-        if ($outcome !== null) {
-            $outcomeObj = Async\await($this->load_outcome($outcome));
+        $outcomeResolved = $outcome;
+        if ($outcomeResolved !== null) {
+            $outcomeObj = Async\await($this->load_outcome($outcomeResolved));
             $info = $this->safe_dict($outcomeObj, 'info', array());
             $networkId = $this->safe_string($info, 'networkId', $networkId);
-            $outcome = $this->safe_outcome_symbol($outcome, $outcomeObj);
+            $outcomeResolved = $this->safe_string($outcomeObj, 'outcome');
         }
         $channel = 'orders:' . $networkId . ':' . $trader;
         $messageHash = 'orders';
         $orders = Async\await($this->subscribe_myriad_channel($messageHash, $channel, $params));
-        return $this->filter_by_value_since_limit($orders, 'outcome', $outcome, $since, $limit, 'timestamp', true);
+        return $this->filter_by_outcome_since_limit($orders, $outcomeResolved, $since, $limit, true);
     }
 
-    public function handle_order(mixed $client, mixed $data) {
+    public function handle_order(Client $client, array $data) {
         if ($this->orders === null) {
             $limit = $this->safe_integer($this->options, 'ordersLimit', 1000);
             $this->orders = new ArrayCacheByOutcomeById($limit);
@@ -3908,7 +3903,7 @@ class myriad extends Exchange {
         $url = $this->safe_string($this->urls['api'], 'ws');
         Async\await($this->connect_centrifugo($url));
         $client = $this->client($url);
-        $isNewSubscription = $this->safe_value($client->subscriptions, $channel) === null;
+        $isNewSubscription = !(is_array($client->subscriptions) && array_key_exists($channel ?? '', $client->subscriptions));
         if ($isNewSubscription) {
             // the channel pushes only signed deltas; seed absolute share balances from REST so
             // handlePosition can maintain a running contracts figure
@@ -3932,7 +3927,7 @@ class myriad extends Exchange {
         $balances = array();
         $positionsLength = count($positions);
         for ($i = 0; $i < $positionsLength; $i++) {
-            $p = $positions[$i];
+            $p = $this->safe_dict($positions, $i);
             $id = $this->safe_string($p, 'id');
             if ($id !== null) {
                 $balances[$id] = $this->number_to_string($this->safe_number($p, 'contracts', 0));
@@ -3941,7 +3936,7 @@ class myriad extends Exchange {
         $this->options['positionBalances'] = $balances;
     }
 
-    public function handle_position(mixed $client, mixed $data) {
+    public function handle_position(Client $client, array $data) {
         if ($this->positions === null) {
             $limit = $this->safe_integer($this->options, 'positionsLimit', 1000);
             $this->positions = new ArrayCacheByOutcomeById($limit);
@@ -3999,18 +3994,16 @@ class myriad extends Exchange {
         // the orders/positions channels are keyed by the lowercase trader address (Centrifugo channels
         // are case-sensitive); lowercase here so the channel matches regardless of the address checksum.
         // check length too: an unset walletAddress is an empty string (not undefined) in some languages
-        $address = $this->walletAddress;
-        $hasWallet = ($address !== null) && (strlen($this->walletAddress) > 0);
-        if (!$hasWallet) {
-            if ($this->privateKey === null) {
-                throw new ArgumentsRequired($this->id . ' requires a walletAddress or privateKey to watch private channels');
-            }
-            $address = $this->eth_get_address_from_private_key($this->privateKey);
+        if (($this->walletAddress !== null) && ($this->walletAddress !== '')) {
+            return strtolower($this->walletAddress);
         }
-        return strtolower($address);
+        if ($this->privateKey === null) {
+            throw new ArgumentsRequired($this->id . ' requires a walletAddress or privateKey to watch private channels');
+        }
+        return strtolower($this->eth_get_address_from_private_key($this->privateKey));
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // Myriad error responses are { "error": "<message>", "details": [...] } with a 4xx status
         if ($response === null) {
             return null;
@@ -4025,7 +4018,7 @@ class myriad extends Exchange {
         throw new ExchangeError($feedback);
     }
 
-    public function sign(mixed $path, mixed $api = 'myriad', $method = 'GET', $params = array(), mixed $headers = null, mixed $body = null) {
+    public function sign(string $path, array $api = array('myriad'), string $method = 'GET', $params = array()) {
         /**
          * @ignore
          * builds the request $url and attaches the apiKey header for private endpoints
@@ -4033,11 +4026,9 @@ class myriad extends Exchange {
          * @param {string|string[]} $api the $api group and access level
          * @param {string} $method the http $method
          * @param {array} $params the request parameters
-         * @param {array} [$headers] request $headers
-         * @param {string} [$body] the request $body
-         * @return {array} a dict with $url, $method, $body and $headers
+         * @return {array} a dict with $url, $method, body and headers
          */
-        $apiGroup = gettype($api) === 'string' ? $api : $api[0];
+        $apiGroup = $api[0];
         $baseUrls = $this->urls['api'];
         $baseUrl = $this->safe_string($baseUrls, $apiGroup, $baseUrls['myriad']);
         $url = $baseUrl . '/' . $this->implode_params($path, $params);
@@ -4048,18 +4039,17 @@ class myriad extends Exchange {
                 $url .= '?' . $querystring;
             }
         }
-        $existingHeaders = ($headers !== null) ? $headers : array();
-        $headers = $this->extend(array(
+        $existingHeaders = array();
+        $headersValue = $this->extend(array(
             'Accept' => 'application/json',
             'Content-Type' => 'application/json',
         ), $existingHeaders);
         // non-GET requests carry the params as a JSON body (public POSTs like markets/quote
         // included — the previous logic only sent a body for authenticated requests)
+        $bodyValue = null;
         if ($method !== 'GET') {
-            $queryKeys = is_array($query) ? array_keys($query) : array();
-            $queryKeysLength = count($queryKeys);
-            if ($queryKeysLength > 0) {
-                $body = $this->json($query);
+            if (count($query) > 0) {
+                $bodyValue = $this->json($query);
             }
         }
         if (($this->apiKey !== null) && ($this->apiKey !== '')) {
@@ -4073,8 +4063,8 @@ class myriad extends Exchange {
             $headerKey = 'x-api' . '-key';
             $headersKey = array();
             $headersKey[$headerKey] = $this->apiKey;
-            $headers = $this->extend($headers, $headersKey);
+            $headersValue = $this->extend($headersValue, $headersKey);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyValue, 'headers' => $headersValue );
     }
 }

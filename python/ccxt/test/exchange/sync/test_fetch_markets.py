@@ -22,7 +22,8 @@ def test_fetch_markets(exchange, skipped_properties):
     market_values = list(markets.values())
     test_shared_methods.assert_non_emtpy_array(exchange, skipped_properties, method, market_values)
     for i in range(0, len(market_values)):
-        test_market(exchange, skipped_properties, method, market_values[i])
+        market_item = exchange.safe_dict(market_values, i, {})
+        test_market(exchange, skipped_properties, method, market_item)
     detect_market_conflicts(exchange, markets)
     return True
 
@@ -31,7 +32,7 @@ def detect_market_conflicts(exchange, market_values):
     # detect if there are markets with different ids for the same symbol
     ids = {}
     for i in range(0, len(market_values)):
-        market = market_values[i]
+        market = exchange.safe_dict(market_values, i, {})
         symbol = market['symbol']
         if not (symbol in ids):
             ids[symbol] = market['id']

@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testCurrency(BaseExchange exchange, object skippedProperties, object method, object entry)
+    public static void testCurrency(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, IDictionary<string, object> entry)
     {
         if ((entry == null))
         {
@@ -20,18 +20,19 @@ public partial class testMainClass : BaseTest
         // todo: remove fee from empty
         List<object> emptyAllowedFor = new List<object>() {"name", "fee"};
         // todo: info key needs to be added in base, when exchange does not have fetchCurrencies
-        bool isNative = (!isEqual(getValue(exchange.has, "fetchCurrencies"), null)) && (!isEqual(getValue(exchange.has, "fetchCurrencies"), false)) && (!isEqual(getValue(exchange.has, "fetchCurrencies"), "emulated"));
+        bool isNative = (((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) != null)) && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is false))
+            && (!((exchange.has != null && exchange.has.ContainsKey("fetchCurrencies") ? exchange.has["fetchCurrencies"] : null) is "emulated"));
         string? currencyType = exchange.safeString(entry, "type");
-        if ((isNative == true))
+        if (isNative)
         {
-            ((IDictionary<string,object>)format)["info"] = new Dictionary<string, object>() {};
+            format["info"] = new Dictionary<string, object>() {};
             // todo: 'name': 'Bitcoin', // uppercase string, base currency, 2 or more letters
-            ((IDictionary<string,object>)format)["withdraw"] = true; // withdraw enabled
-            ((IDictionary<string,object>)format)["deposit"] = true; // deposit enabled
-            ((IDictionary<string,object>)format)["precision"] = exchange.parseNumber("0.0001"); // in case of SIGNIFICANT_DIGITS it will be 4 - number of digits "after the dot"
-            ((IDictionary<string,object>)format)["fee"] = exchange.parseNumber("0.001");
-            ((IDictionary<string,object>)format)["networks"] = new Dictionary<string, object>() {};
-            ((IDictionary<string,object>)format)["limits"] = new Dictionary<string, object>() {
+            format["withdraw"] = true; // withdraw enabled
+            format["deposit"] = true; // deposit enabled
+            format["precision"] = exchange.parseNumber("0.0001"); // in case of SIGNIFICANT_DIGITS it will be 4 - number of digits "after the dot"
+            format["fee"] = exchange.parseNumber("0.001");
+            format["networks"] = new Dictionary<string, object>() {};
+            format["limits"] = new Dictionary<string, object>() {
                 { "withdraw", new Dictionary<string, object>() {
                     { "min", exchange.parseNumber("0.01") },
                     { "max", exchange.parseNumber("1000") },
@@ -41,29 +42,33 @@ public partial class testMainClass : BaseTest
                     { "max", exchange.parseNumber("1000") },
                 } },
             };
-            ((IDictionary<string,object>)format)["type"] = "crypto"; // crypto, fiat, leverage, other
+            format["type"] = "crypto"; // crypto, fiat, leverage, other
             testSharedMethods.assertInArray(exchange, skippedProperties, method, entry, "type", new List<object>() {"fiat", "crypto", "leveraged", "other", null}); // todo: remove undefined
             // only require "deposit" & "withdraw" values, when currency is not fiat, or when it's fiat, but not skipped
-            if ((currencyType != "crypto") && (inOp(skippedProperties, "depositForNonCrypto")))
+            if (currencyType != "crypto" && ((skippedProperties != null && skippedProperties.ContainsKey("depositForNonCrypto"))))
             {
-                ((IList<object>)emptyAllowedFor).Add("deposit");
+                emptyAllowedFor.Add("deposit");
             }
-            if ((currencyType != "crypto") && (inOp(skippedProperties, "withdrawForNonCrypto")))
+            if (currencyType != "crypto" && ((skippedProperties != null && skippedProperties.ContainsKey("withdrawForNonCrypto"))))
             {
-                ((IList<object>)emptyAllowedFor).Add("withdraw");
+                emptyAllowedFor.Add("withdraw");
             }
-            if ((currencyType == "leveraged") || (currencyType == "other"))
+            if (currencyType == "leveraged" || currencyType == "other")
             {
-                ((IList<object>)emptyAllowedFor).Add("precision");
+                emptyAllowedFor.Add("precision");
             }
         }
         //
-        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, getValue(entry, "code"));
+        testSharedMethods.assertCurrencyCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
         // check if empty networks should be skipped
         IDictionary<string, object> networks = exchange.safeDict(entry, "networks", new Dictionary<string, object>() {});
         List<object> networkKeys = new List<object>(((IDictionary<string,object>)networks).Keys);
         int networkKeysLength = networkKeys.Count;
-        if ((networkKeysLength == 0) && (inOp(skippedProperties, "skipCurrenciesWithoutNetworks")))
+        for (int i = 0; i < networkKeysLength; i++)
+        {
+            testSharedMethods.assertUnifiedNetworkCode(exchange, skippedProperties, method, entry, (networkKeys != null && i >= 0 && i < networkKeys.Count ? networkKeys[i] : null));
+        }
+        if ((networkKeysLength == 0) && ((skippedProperties != null && skippedProperties.ContainsKey("skipCurrenciesWithoutNetworks"))))
         {
             return;
         }
@@ -77,17 +82,17 @@ public partial class testMainClass : BaseTest
             if (((string)message).IndexOf("\"id\" key", StringComparison.Ordinal) >= 0)
             {
                 // @ts-ignore
-                ((IDictionary<string,object>)format)["id"] = 123;
+                format["id"] = 123;
                 testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
             } else
             {
-                assert(isEqual(message, ""), message);
+                assert((message is ""), message);
             }
         }
         //
         testSharedMethods.checkPrecisionAccuracy(exchange, skippedProperties, method, entry, "precision");
         testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "fee", "0");
-        if (!(inOp(skippedProperties, "limits")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("limits"))))
         {
             object limits = exchange.safeValue(entry, "limits", new Dictionary<string, object>() {});
             object withdrawLimits = exchange.safeValue(limits, "withdraw", new Dictionary<string, object>() {});
@@ -109,7 +114,7 @@ public partial class testMainClass : BaseTest
                 testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, depositLimits, "max", minStringDeposit);
             }
             // check valid ID & CODE
-            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, getValue(entry, "id"), getValue(entry, "code"));
+            testSharedMethods.assertValidCurrencyIdAndCode(exchange, skippedProperties, method, entry, (entry != null && entry.ContainsKey("id") ? entry["id"] : null), (entry != null && entry.ContainsKey("code") ? entry["code"] : null));
         }
     }
 

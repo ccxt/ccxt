@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, OrderBook, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Int, OrderBook, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import BadRequest
@@ -13,7 +13,7 @@ from ccxt.base.errors import BadRequest
 
 class p2b(ccxt.async_support.p2b):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(p2b, self).describe(), {
             'has': {
                 'ws': True,
@@ -109,9 +109,10 @@ class p2b(ccxt.async_support.p2b):
         ]
         messageHash = 'kline::' + market['symbol']
         ohlcv = await self.subscribe('kline.subscribe', messageHash, request, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbol, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -129,14 +130,14 @@ class p2b(ccxt.async_support.p2b):
             await self.load_markets()
         watchTickerOptions = self.safe_dict(self.options, 'watchTicker')
         name = self.safe_string(watchTickerOptions, 'name', 'state')  # or price
-        name, params = self.handle_option_and_params(params, 'watchTicker', 'name', name)
+        nameOption, paramsName = self.handle_option_string_and_params(params, 'watchTicker', 'name', name)
         market = self.market(symbol)
-        symbol = market['symbol']
-        self.options['tickerSubs'][market['id']] = True  # we need to re-subscribe to all tickers upon watching a new ticker
-        tickerSubs = self.options['tickerSubs']
+        tickerSubs = self.safe_dict(self.options, 'tickerSubs', {})
+        tickerSubId = self.safe_string(market, 'id', '')
+        tickerSubs[tickerSubId] = True  # we need to re-subscribe to all tickers upon watching a new ticker
         request = list(tickerSubs.keys())
-        messageHash = name + '::' + market['symbol']
-        return await self.subscribe(name + '.subscribe', messageHash, request, params)
+        self.options['tickerSubs'] = tickerSubs
+        return await self.subscribe(nameOption + '.subscribe', nameOption + '::' + self.safe_string(market, 'symbol', ''), request, paramsName)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -152,26 +153,26 @@ class p2b(ccxt.async_support.p2b):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         watchTickerOptions = self.safe_dict(self.options, 'watchTicker')
         name = self.safe_string(watchTickerOptions, 'name', 'state')  # or price
-        name, params = self.handle_option_and_params(params, 'watchTickers', 'name', name)
+        nameOption, paramsName = self.handle_option_string_and_params(params, 'watchTickers', 'name', name)
         messageHashes = []
         args = []
-        for i in range(0, len((symbols))):
-            market = self.market((symbols)[i])
-            messageHashes.append(name + '::' + market['symbol'])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
+            messageHashes.append(nameOption + '::' + self.safe_string(market, 'symbol', ''))
             args.append(market['id'])
         url = self.urls['api']['ws']
         request = {
-            'method': name + '.subscribe',
+            'method': nameOption + '.subscribe',
             'params': args,
             'id': self.milliseconds(),
         }
-        await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        await self.watch_multiple(url, messageHashes, self.extend(request, paramsName), messageHashes)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -183,7 +184,7 @@ class p2b(ccxt.async_support.p2b):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -199,12 +200,12 @@ class p2b(ccxt.async_support.p2b):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, False, True, True)
         messageHashes = []
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                messageHashes.append('deals::' + symbols[i])
-        marketIds = self.market_ids(symbols)
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                messageHashes.append('deals::' + symbolsNormalized[i])
+        marketIds = self.market_ids(symbolsNormalized)
         url = self.urls['api']['ws']
         subscribe = {
             'method': 'deals.subscribe',
@@ -213,13 +214,14 @@ class p2b(ccxt.async_support.p2b):
         }
         query = self.extend(subscribe, params)
         trades = await self.watch_multiple(url, messageHashes, query, messageHashes)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_dict(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def watch_order_book(self, symbol: str, limit: Int = None, params={}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -237,11 +239,10 @@ class p2b(ccxt.async_support.p2b):
         name = 'depth.subscribe'
         messageHash = 'orderbook::' + market['symbol']
         interval = self.safe_string(params, 'interval', '0.001')
-        if limit is None:
-            limit = 100
+        limitResolved = 100 if (limit is None) else limit
         request = [
             market['id'],
-            limit,
+            limitResolved,
             interval,
         ]
         orderbook = await self.subscribe(name, messageHash, request, params)
@@ -266,8 +267,8 @@ class p2b(ccxt.async_support.p2b):
         #        "id": null
         #    }
         #
-        data = self.safe_list(message, 'params')
-        data = self.safe_list(data, 0)
+        params = self.safe_list(message, 'params')
+        data = self.safe_list(params, 0)
         method = self.safe_string(message, 'method')
         splitMethod = method.split('.')
         channel = self.safe_string(splitMethod, 0)
@@ -276,9 +277,8 @@ class p2b(ccxt.async_support.p2b):
         timeframes = self.safe_dict(self.options, 'timeframes', {})
         timeframe = self.find_timeframe(channel, timeframes)
         symbol = self.safe_string(market, 'symbol')
-        messageHash = channel + '::' + symbol
         parsed = self.parse_ohlcv(data, market)
-        self.ohlcvs[symbol] = self.safe_value(self.ohlcvs, symbol, {})
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         stored = self.safe_value(self.ohlcvs[symbol], timeframe)
         if symbol is not None:
             if stored is None:
@@ -286,7 +286,9 @@ class p2b(ccxt.async_support.p2b):
                 stored = ArrayCacheByTimestamp(limit)
                 self.ohlcvs[symbol][timeframe] = stored
             stored.append(parsed)
-            client.resolve(stored, messageHash)
+            if channel is not None:
+                messageHash = channel + '::' + symbol
+                client.resolve(stored, messageHash)
         return message
 
     def handle_trade(self, client: Client, message: dict) -> dict:
@@ -310,18 +312,17 @@ class p2b(ccxt.async_support.p2b):
         #    }
         #
         data = self.safe_list(message, 'params', [])
-        trades = self.safe_list(data, 1)
+        trades = self.safe_list(data, 1, [])
         marketId = self.safe_string(data, 0)
         market = self.safe_market(marketId)
-        symbol = self.safe_string(market, 'symbol')
+        symbol = self.safe_string(market, 'symbol', '')
         tradesArray = self.safe_value(self.trades, symbol)
         if tradesArray is None:
             tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
             tradesArray = ArrayCache(tradesLimit)
             self.trades[symbol] = tradesArray
-        for i in range(0, len((trades))):
-            item = (trades)[i]
-            trade = self.parse_trade(item, market)
+        for i in range(0, len(trades)):
+            trade = self.parse_trade(self.safe_dict(trades, i, {}), market)
             tradesArray.append(trade)
         messageHash = 'deals::' + symbol
         client.resolve(tradesArray, messageHash)
@@ -377,10 +378,11 @@ class p2b(ccxt.async_support.p2b):
             })
         else:
             ticker = self.parse_ticker(tickerData, market)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol', '')
         self.tickers[symbol] = ticker
-        messageHash = messageHashStart + '::' + symbol
-        client.resolve(ticker, messageHash)
+        if messageHashStart is not None:
+            messageHash = messageHashStart + '::' + symbol
+            client.resolve(ticker, messageHash)
         return message
 
     def handle_order_book(self, client: Client, message: dict):
@@ -409,15 +411,15 @@ class p2b(ccxt.async_support.p2b):
         bids = self.safe_list(data, 'bids')
         marketId = self.safe_string(params, 2)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
-        messageHash = 'orderbook::' + market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook::' + symbol
         subscription = self.safe_dict(client.subscriptions, messageHash, {})
         limit = self.safe_integer(subscription, 'limit')
         orderbook = self.safe_value(self.orderbooks, symbol)
         if orderbook is None:
             self.orderbooks[symbol] = self.order_book({}, limit)
             orderbook = self.orderbooks[symbol]
-        if isFullUpdate is True:
+        if isFullUpdate:
             # the first parameter signals whether the message carries all
             # records or only the changed ones, a full set replaces the book,
             # otherwise stale levels that left the depth window would linger
@@ -459,7 +461,7 @@ class p2b(ccxt.async_support.p2b):
         if endpoint is not None:
             endpoint(client, message)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         error = self.safe_string(message, 'error')
         if error is not None:
             raise ExchangeError(self.id + ' error: ' + self.json(error))

@@ -1,6 +1,6 @@
 import { List, Dict } from '../../base/types.js';
 import { default as _Exchange } from '../../base/PredictionExchange.js';
-interface Exchange {
+declare abstract class Exchange extends _Exchange {
     gammaPublicGetStatus(params?: {}): Promise<string>;
     gammaPublicGetComments(params?: {}): Promise<List>;
     gammaPublicGetCommentsId(params?: {}): Promise<List>;
@@ -124,12 +124,17 @@ interface Exchange {
     dataPublicGetV1Leaderboard(params?: {}): Promise<List>;
     dataPublicGetV1MarketPositions(params?: {}): Promise<List>;
     dataPublicGetV1PositionsCombos(params?: {}): Promise<Dict>;
+    dataPublicGetV2Positions(params?: {}): Promise<Dict>;
     dataPublicGetValue(params?: {}): Promise<List>;
+    perpsPublicPostAccountInternalTransfer(params?: {}): Promise<Dict>;
+    rpcPublicPostCall(params?: {}): Promise<Dict>;
+    relayerPublicGetDeployed(params?: {}): Promise<Dict>;
+    relayerPublicGetV1AccountTransactionsParams(params?: {}): Promise<Dict>;
+    relayerPrivateGetV1AccountTransactionsId(params?: {}): Promise<Dict>;
+    relayerPrivatePostSubmit(params?: {}): Promise<Dict>;
     combosPublicGetV1RfqComboMarkets(params?: {}): Promise<Dict>;
     combosPrivatePostV1MakerConfirmations(params?: {}): Promise<Dict>;
     combosPrivatePostV1MakerQuotes(params?: {}): Promise<Dict>;
     combosPrivatePostV1MakerQuotesCancel(params?: {}): Promise<Dict>;
-}
-declare abstract class Exchange extends _Exchange {
 }
 export default Exchange;

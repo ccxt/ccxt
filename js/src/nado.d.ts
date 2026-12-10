@@ -1,11 +1,11 @@
 import Exchange from './abstract/nado.js';
-import type { Balances, Currencies, Currency, Dict, NullableDict, FundingHistory, FundingRate, FundingRates, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, Status, OpenInterest, OpenInterests } from './base/types.js';
+import type { Balances, Bool, Currencies, Currency, Dict, NullableDict, FundingHistory, FundingRate, FundingRates, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, Transaction, Status, OpenInterest, OpenInterests, int } from './base/types.js';
 /**
  * @class nado
  * @augments Exchange
  */
 export default class nado extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name nado#createOrder
@@ -362,7 +362,7 @@ export default class nado extends Exchange {
      * @param {boolean} [params.edge] whether to retrieve volume and open interest metrics for all chains, defaults to true
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    fetchFundingRate(symbol: string, params?: {}): Promise<FundingRate>;
+    fetchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
     /**
      * @method
      * @name nado#fetchFundingHistory
@@ -449,39 +449,32 @@ export default class nado extends Exchange {
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
     parseTrade(trade: Dict, market?: Market): Trade;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
-    parseFundingHistory(funding: Dict, market?: Market): {
-        info: Dict;
-        symbol: string;
-        code: Str;
-        timestamp: Int;
-        datetime: string | undefined;
-        id: Str;
-        amount: number | undefined;
-    };
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseFundingRate(contract: NullableDict, market?: Market): FundingRate;
+    parseFundingHistory(funding: Dict, market?: Market): Dict;
+    parseOpenInterest(interest: NullableDict, market?: Market): OpenInterest;
     parseTicker(ticker: Dict, market?: Market): Ticker;
     parseCurrency(rawCurrency: Dict): Currency;
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     parseTransaction(transaction: Dict, currency?: Currency): Transaction;
     parsePosition(position: Dict, market?: Market): Position;
     isArchiveOrderClosed(order: Dict): boolean;
     parseOrder(order: Dict, market?: Market): Order;
     parseOrderTimeInForce(timeInForce: Str): Str;
-    convertToX18(value: Str): string | undefined;
-    parseX18(value: Str): number | undefined;
+    convertToX18(value: Str): Str;
+    parseX18(value: Str): Num;
     createOrderNonce(recvWindow: Int): Str;
     createOrderAppendix(isTriggerOrder: boolean, params?: Dict): Str;
     createSubaccount(walletAddress: Str, subaccount?: Str): string;
     queryContracts(params?: Dict): Promise<Dict>;
     orderVerifyingContract(productId: Int): string;
-    padHex(value: string, length: Int, left?: boolean): string;
+    padHex(value: string, length: int, left?: boolean): string;
     signOrder(order: Dict, productId: Int, chainId: Str): string;
     signCancellation(cancellation: Dict, chainId: Str, endpointAddress: Str): string;
     signCancellationProducts(cancellation: Dict, chainId: Str, endpointAddress: Str): string;
     signFetchTriggerOrders(tx: Dict, chainId: Str, endpointAddress: Str): string;
     signHash(hash: string, privateKey: Str): string;
-    removeMarketSuffix(marketId: Str): string | undefined;
-    sign(path: any, api?: any, method?: string, params?: Dict, headers?: NullableDict, body?: Str): Dict;
-    handleErrors(httpCode: Int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    removeMarketSuffix(marketId: Str): Str;
+    calculateRateLimiterCost(api: string[], method: string, path: string, params: Dict, config?: Dict): any;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
 }

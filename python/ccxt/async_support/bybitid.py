@@ -5,11 +5,12 @@
 
 from ccxt.async_support.bybit import bybit
 from ccxt.abstract.bybitid import ImplicitAPI
+from ccxt.base.errors import PermissionDenied
 
 
 class bybitid(bybit, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         # Bybit Indonesia serves the same v5 API as the global exchange, with the
         # same product categories (spot, linear, inverse, option) but its own
         # listings and accounts, so only the identity and hostname differ here.
@@ -28,5 +29,8 @@ class bybitid(bybit, ImplicitAPI):
                 ],
                 'fees': 'https://help.bybit.com/hc/en-us/articles/360039261154',
                 'referral': None,
+            },
+            'httpExceptions': {
+                '403': PermissionDenied,  # error:The Amazon CloudFront distribution is configured to block access from your country
             },
         })

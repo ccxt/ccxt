@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestMarginModification extends BaseTest {
-    public static void testMarginModification(BaseExchange exchange, Object skippedProperties, Object method, Object entry)
+    public static void testMarginModification(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -27,9 +26,9 @@ public class TestMarginModification extends BaseTest {
             put( "symbol", "ADA/USDT:USDT" );
             put( "status", "ok" );
         }};
-        List<Object> emptyAllowedFor = new ArrayList<Object>(Arrays.asList("status", "symbol", "code", "total", "amount"));
+        List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("status", "symbol", "code", "total", "amount"));
         TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
-        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, ((Map<String, Object>)entry).get("code"));
+        TestSharedMethods.AssertCurrencyCode(exchange, skippedProperties, method, entry, (String) (((Map<String, Object>)entry).get("code")));
         //
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "amount", "0");
         TestSharedMethods.AssertGreaterOrEqual(exchange, skippedProperties, method, entry, "total", "0");

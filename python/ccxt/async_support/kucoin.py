@@ -9,7 +9,7 @@ import asyncio
 import hashlib
 import math
 import json
-from ccxt.base.types import Account, ADL, Balances, BorrowInterest, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFee, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Account, ADL, Balances, BorrowInterest, Bool, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, MarginMode, MarginModification, MarginLoan, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFee, DepositWithdrawFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -33,7 +33,7 @@ from ccxt.base.precise import Precise
 
 class kucoin(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(kucoin, self).describe(), {
             'id': 'kucoin',
             'name': 'KuCoin',
@@ -588,6 +588,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'utaV2': {
                     'get': {
                         'market/funding-rate': {'cost': 6},  # 3PW
+                        'market/orderbook': {'cost': 10},  # 5PW for depth <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, see calculateRateLimiterCost
                     },
                 },
                 'utaPrivate': {
@@ -673,6 +674,7 @@ class kucoin(Exchange, ImplicitAPI):
                     '405': NotSupported,
                     '415': NotSupported,
                     '429': RateLimitExceeded,
+                    '429000': RateLimitExceeded,  # {"code":"429000","msg":"Too many requests. System-level rate limit exceeded."}
                     '500': ExchangeNotAvailable,  # Internal Server Error -- We had a problem with our server. Try again later.
                     '503': ExchangeNotAvailable,
                     '101030': PermissionDenied,  # {"code":"101030","msg":"You haven't yet enabled the margin trading"}
@@ -771,6 +773,7 @@ class kucoin(Exchange, ImplicitAPI):
                     '411100': AccountSuspended,
                     '415000': BadRequest,  # {"code":"415000","msg":"Unsupported Media Type"}
                     '400303': PermissionDenied,  # {"msg":"To enjoy the full range of our products and services, we kindly request you complete the identity verification process.","code":"400303"}
+                    '400304': PermissionDenied,  # {"msg":"To enjoy the full range of our products and services, log in to your master account and complete the identity verification process.","code":"400304"}
                     '500000': ExchangeNotAvailable,  # {"code":"500000","msg":"Internal Server Error"}
                     '260220': InvalidAddress,  # { "code": "260220", "msg": "deposit.address.not.exists" }
                     '600100': InsufficientFunds,  # {"msg":"Funds below the minimum requirement.","code":"600100"}
@@ -784,6 +787,7 @@ class kucoin(Exchange, ImplicitAPI):
                     '300003': InsufficientFunds,
                     '300012': InvalidOrder,
                     '404000': NotSupported,  # URL Not Found -- The requested resource could not be found
+                    '300011': InvalidOrder,
                     '300009': InvalidOrder,  # {"msg":"No open positions to close.","code":"300009"}
                     '330008': InsufficientFunds,  # {"msg":"Your current margin and leverage have reached the maximum open limit. Please increase your margin or raise your leverage to open larger positions.","code":"330008"}
                 },
@@ -930,7 +934,7 @@ class kucoin(Exchange, ImplicitAPI):
                 'uta': None,
                 'version': 'v1',
                 'symbolSeparator': '-',
-                'fetchMyTradesMethod': 'private_get_fills',
+                'fetchMyTradesMethod': 'privateGetFills',
                 'timeDifference': 0,  # the difference between system clock and exchange clock
                 'adjustForTimeDifference': False,  # controls the adjustment logic upon instantiation
                 'fetchCurrencies': {
@@ -992,7 +996,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'private': {
                         'GET': {
                             # account
-                            'user-info': 'v2',
+                            'user-info': 'v3',  # https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-summary-info-v3
                             'hf/margin/account/ledgers': 'v3',
                             'sub/user': 'v2',
                             'sub-accounts': 'v2',
@@ -1150,9 +1154,7 @@ class kucoin(Exchange, ImplicitAPI):
                     'BTC': 'btc',
                     'BRC20': 'btc',
                     'BTCNATIVESEGWIT': 'bech32',
-                    'ETH': 'eth',
                     'ERC20': 'eth',
-                    'TRX': 'trx',
                     'TRC20': 'trx',
                     'HECO': 'heco',
                     'HRC20': 'heco',
@@ -1530,8 +1532,8 @@ class kucoin(Exchange, ImplicitAPI):
             'rollingWindowSize': 30000.0,  # https://www.kucoin.com/docs-new/rate-limit
         })
 
-    def nonce(self) -> float:
-        return self.milliseconds() - self.options['timeDifference']
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
@@ -1543,9 +1545,8 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int: the current integer timestamp in milliseconds from the exchange server
         """
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTime', None, params)
-        response = None
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTime', None, params)
+        response: dict
         if (type != 'spot') and (type != 'margin'):
             #
             #    {
@@ -1553,7 +1554,7 @@ class kucoin(Exchange, ImplicitAPI):
             #        "data": 1637385119302,
             #    }
             #
-            response = await self.futuresPublicGetTimestamp(params)
+            response = await self.futuresPublicGetTimestamp(paramsMarketType)
         else:
             #
             #     {
@@ -1562,7 +1563,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         "data":1546837113087
             #     }
             #
-            response = await self.publicGetTimestamp(params)
+            response = await self.publicGetTimestamp(paramsMarketType)
         return self.safe_integer(response, 'data')
 
     async def fetch_status(self, params: dict = {}) -> Status:
@@ -1580,18 +1581,19 @@ class kucoin(Exchange, ImplicitAPI):
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchStatus', 'uta', uta)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchStatus', None, params)
-        response = None
-        if uta:
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchStatus', 'uta', uta)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchStatus', None, paramsUta)
+        response: dict
+        if utaOption:
             defaultType = self.safe_string(self.options, 'defaultType', 'spot')
-            defaultTradeType = 'SPOT' if (defaultType == 'spot') else 'FUTURES'
-            tradeType = self.safe_string_upper(params, 'tradeType', defaultTradeType)
+            defaultTradeType = 'FUTURES'
+            if defaultType == 'spot':
+                defaultTradeType = 'SPOT'
+            tradeType = self.safe_string_upper(paramsMarketType, 'tradeType', defaultTradeType)
             request = {
                 'tradeType': tradeType,
             }
-            response = await self.utaGetServerStatus(self.extend(request, params))
+            response = await self.utaGetServerStatus(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -1603,7 +1605,7 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
         elif (type != 'spot') and (type != 'margin'):
-            response = await self.futuresPublicGetStatus(params)
+            response = await self.futuresPublicGetStatus(paramsMarketType)
             #
             #    {
             #        "code": "200000",
@@ -1614,7 +1616,7 @@ class kucoin(Exchange, ImplicitAPI):
             #    }
             #
         else:
-            response = await self.publicGetStatus(params)
+            response = await self.publicGetStatus(paramsMarketType)
             #
             #     {
             #         "code":"200000",
@@ -1646,18 +1648,19 @@ class kucoin(Exchange, ImplicitAPI):
         :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
         :returns dict[]: an array of objects representing market data
         """
-        fetchTickersFees = None
-        fetchTickersFees, params = self.handle_option_and_params(params, 'fetchMarkets', 'fetchTickersFees', True)
+        fetchTickersFees = True
+        paramsRequest = None
+        fetchTickersFees, paramsRequest = self.handle_option_bool_and_params(params, 'fetchMarkets', 'fetchTickersFees', True)
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchMarkets', 'uta', uta)
+        uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchMarkets', 'uta', uta)
         if uta:
-            return await self.fetch_uta_markets(params)
+            return await self.fetch_uta_markets(paramsRequest)
         defaultTypes = ['spot', 'swap', 'future', 'contract']
         fetchMarketsOptions = self.safe_dict(self.options, 'fetchMarkets')
         types = self.safe_list(fetchMarketsOptions, 'types', defaultTypes)
         credentialsSet = self.check_required_credentials(False)
-        requestMarginables = credentialsSet and self.safe_bool(params, 'marginables', True)
-        params = self.omit(params, 'marginables')
+        requestMarginables = credentialsSet and self.safe_bool(paramsRequest, 'marginables', True)
+        paramsRequest = self.omit(paramsRequest, 'marginables')
         fetchContractMarkets = False
         if self.in_array('swap', types) or self.in_array('future', types) or self.in_array('contract', types):
             fetchContractMarkets = True
@@ -1665,7 +1668,7 @@ class kucoin(Exchange, ImplicitAPI):
         fetchTickersFees = fetchTickersFees and fetchSpotMarkets  # tickers and fees are only fetched for spot markets
         promises = []
         if fetchSpotMarkets:
-            promises.append(self.publicGetSymbols(params))
+            promises.append(self.publicGetSymbols(paramsRequest))
             #
             #     {
             #         "code": "200000",
@@ -1689,8 +1692,8 @@ class kucoin(Exchange, ImplicitAPI):
             #                 "enableTrading": true
             #             },
             #
-        if requestMarginables is True:
-            promises.append(self.privateGetMarginSymbols(params))  # cross margin symbols
+        if requestMarginables:
+            promises.append(self.privateGetMarginSymbols(paramsRequest))  # cross margin symbols
             #
             #    {
             #        "code": "200000",
@@ -1702,7 +1705,7 @@ class kucoin(Exchange, ImplicitAPI):
             #                    "minFunds": "0.1"
             #                },
             #
-            promises.append(self.privateGetIsolatedSymbols(params))  # isolated margin symbols
+            promises.append(self.privateGetIsolatedSymbols(paramsRequest))  # isolated margin symbols
             #
             #    {
             #        "code": "200000",
@@ -1750,14 +1753,16 @@ class kucoin(Exchange, ImplicitAPI):
             #                     "makerCoefficient": "1" // Maker Fee Coefficient
             #                 }
             #
-            promises.append(self.publicGetMarketAllTickers(params))
+            promises.append(self.publicGetMarketAllTickers(paramsRequest))
         if fetchContractMarkets:
-            promises.append(self.fetch_contract_markets(params))
+            promises.append(self.fetch_contract_markets(paramsRequest))
         if credentialsSet:
             # load migration status for account
             promises.append(self.load_migration_status())
         responses = await asyncio.gather(*promises)
-        symbolsData = self.safe_list(responses[0], 'data', []) if fetchSpotMarkets else []
+        symbolsData = []
+        if fetchSpotMarkets:
+            symbolsData = self.safe_list(self.safe_dict(responses, 0, {}), 'data', [])
         crossIndex = 0
         isolatedIndex = 0
         tickersIndex = 0
@@ -1765,19 +1770,20 @@ class kucoin(Exchange, ImplicitAPI):
         nextIndex = 0
         if fetchSpotMarkets:
             nextIndex = 1
-        if requestMarginables is True:
+        if requestMarginables:
             crossIndex = nextIndex
-            nextIndex = self.sum(nextIndex, 2)
-            isolatedIndex = self.sum(crossIndex, 1)
+            nextIndex = nextIndex + 1
+            isolatedIndex = nextIndex
+            nextIndex = nextIndex + 1
         if fetchTickersFees:
             tickersIndex = nextIndex
-            nextIndex = self.sum(nextIndex, 1)
+            nextIndex = nextIndex + 1
         if fetchContractMarkets:
             contractIndex = nextIndex
-        crossData = self.safe_dict(responses[crossIndex], 'data', {}) if (requestMarginables is True) else {}
+        crossData = self.safe_dict(self.safe_dict(responses, crossIndex, {}), 'data', {}) if (requestMarginables) else {}
         crossItems = self.safe_list(crossData, 'items', [])
         crossById = self.index_by(crossItems, 'symbol')
-        isolatedData = responses[isolatedIndex] if (requestMarginables is True) else {}
+        isolatedData = self.safe_dict(responses, isolatedIndex, {}) if (requestMarginables) else {}
         isolatedItems = self.safe_list(isolatedData, 'data', [])
         isolatedById = self.index_by(isolatedItems, 'symbol')
         tickersResponse = self.safe_dict(responses, tickersIndex, {}) if fetchTickersFees else {}
@@ -1789,9 +1795,13 @@ class kucoin(Exchange, ImplicitAPI):
             id = self.safe_string(market, 'symbol')
             if id is None:
                 continue
-            baseId, quoteId = id.split('-')
+            idParts = id.split('-')
+            baseId = idParts[0]
+            quoteId = idParts[1]
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             # const quoteIncrement = this.safeNumber (market, 'quoteIncrement');
             ticker = self.safe_dict(tickersById, id, {})
             makerFeeRate = self.safe_string(ticker, 'makerFeeRate')
@@ -1857,9 +1867,8 @@ class kucoin(Exchange, ImplicitAPI):
                 'info': market,
             })
         if fetchContractMarkets:
-            contractMarkets = self.safe_list(responses, contractIndex, [])
-            result = self.array_concat(result, contractMarkets)
-        if self.options['adjustForTimeDifference'] is True:
+            result = self.array_concat(result, self.safe_list(responses, contractIndex, []))
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
         return result
 
@@ -1940,13 +1949,15 @@ class kucoin(Exchange, ImplicitAPI):
             settleId = self.safe_string(market, 'settleCurrency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             settle = self.safe_currency_code(settleId)
             symbol = base + '/' + quote + ':' + settle
             type = 'swap'
             if future:
-                symbol = symbol + '-' + self.yymmdd(expiry, '')
+                symbol = base + '/' + quote + ':' + settle + '-' + self.yymmdd(expiry, '')
                 type = 'future'
-            inverse = self.safe_value(market, 'isInverse')
+            inverse = self.safe_bool(market, 'isInverse')
             status = self.safe_string(market, 'status')
             multiplier = self.safe_string(market, 'multiplier')
             tickSize = self.safe_number(market, 'tickSize')
@@ -2103,9 +2114,13 @@ class kucoin(Exchange, ImplicitAPI):
             settleId = self.safe_string(market, 'settlementCurrency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             settle = self.safe_currency_code(settleId)
             hasMargin = self.safe_string(market, 'marginMode')
-            isMarginable = True if (hasMargin == '1') else False
+            isMarginable = False
+            if hasMargin == '1':
+                isMarginable = True
             symbol = base + '/' + quote
             if settle is not None:
                 symbol += ':' + settle
@@ -2185,11 +2200,11 @@ class kucoin(Exchange, ImplicitAPI):
                 'created': self.safe_integer(market, 'launchTime'),
                 'info': market,
             })
-        if self.options['adjustForTimeDifference'] is True:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
         return result
 
-    async def load_migration_status(self, force: bool = False):
+    async def load_migration_status(self, force: bool = False) -> bool:
         """
         :param boolean force: load account state for non hf
         loads the migration status for the account(hf or not)
@@ -2198,22 +2213,20 @@ class kucoin(Exchange, ImplicitAPI):
 
         :returns any: ignore
         """
-        if not ('hf' in self.options) or (self.options['hf'] is None) or force:
+        if not ('hf' in self.options) or (self.safe_bool(self.options, 'hf') is None) or force:
             result = await self.privateGetHfAccountsOpened()
             self.options['hf'] = self.safe_bool(result, 'data')
         return True
 
     def handle_hf_and_params(self, params: dict = {}) -> list:
         migrated = self.safe_bool(self.options, 'hf', False)
-        loadedHf = None
-        if migrated is not None:
-            if migrated:
-                loadedHf = True
-            else:
-                loadedHf = False
-        hf = self.safe_bool(params, 'hf', loadedHf)
-        params = self.omit(params, 'hf')
-        return [hf, params]
+        hf = False
+        if migrated:
+            hf = True
+        hfParam, paramsOmitted = self.handle_param_bool(params, 'hf')
+        if hfParam is not None:
+            hf = (hfParam is True)
+        return [hf, paramsOmitted]
 
     async def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
@@ -2229,10 +2242,10 @@ class kucoin(Exchange, ImplicitAPI):
         uta = False
         if self.check_required_credentials(False):
             uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchCurrencies', 'uta', uta)
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchCurrencies', 'uta', uta)
         response = None
-        if uta:
-            response = await self.utaGetAssetCurrencies(params)
+        if utaOption:
+            response = await self.utaGetAssetCurrencies(paramsUta)
             #
             #     {
             #         "code": "200000",
@@ -2305,21 +2318,19 @@ class kucoin(Exchange, ImplicitAPI):
             #        ]
             #    }
             #
-            response = await self.publicGetCurrencies(params)
-        currenciesData = self.safe_list(response, 'data', [])
+            response = await self.publicGetCurrencies(paramsUta)
         brokenCurrencies = self.handle_option('fetchCurrencies', 'brokenCurrencies', [])
-        filteredCurrencies = self.filter_out_by_array(currenciesData, 'currency', brokenCurrencies)  # remove broken entries
+        filteredCurrencies = self.filter_out_by_array(self.safe_list(response, 'data', []), 'currency', brokenCurrencies)  # remove broken entries
         return self.parse_currencies(filteredCurrencies)
 
     def parse_currency(self, currency: dict) -> CurrencyInterface:
-        entry = currency
-        id = self.safe_string(entry, 'currency')
+        id = self.safe_string(currency, 'currency')
         code = self.safe_currency_code(id)
         networks = {}
-        chains = self.safe_list_2(entry, 'chains', 'items', [])
+        chains = self.safe_list_2(currency, 'chains', 'items', [])
         chainsLength = len(chains)
         for j in range(0, chainsLength):
-            chain = chains[j]
+            chain = self.safe_dict(chains, j, {})
             chainId = self.safe_string(chain, 'chainId')
             networkCode = self.network_id_to_code(chainId, code)
             if networkCode is not None:
@@ -2345,16 +2356,16 @@ class kucoin(Exchange, ImplicitAPI):
                     },
                 }
         # kucoin has determined 'fiat' currencies with below logic
-        rawPrecision = self.safe_string(entry, 'precision')
+        rawPrecision = self.safe_string(currency, 'precision')
         precision = self.parse_number(self.parse_precision(rawPrecision))
         isFiat = chainsLength == 0
         return self.safe_currency_structure({
             'id': id,
-            'name': self.safe_string(entry, 'fullName'),
+            'name': self.safe_string(currency, 'fullName'),
             'code': code,
             'type': 'fiat' if isFiat else 'crypto',
             'precision': precision,
-            'info': entry,
+            'info': currency,
             'networks': networks,
             'deposit': None,
             'withdraw': None,
@@ -2374,11 +2385,11 @@ class kucoin(Exchange, ImplicitAPI):
         :returns dict: a dictionary of `account structures <https://docs.ccxt.com/?id=account-structure>` indexed by the account type
         """
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchAccounts', 'uta', uta)
-        response = None
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchAccounts', 'uta', uta)
+        response: dict
         data = []
-        if uta:
-            response = await self.utaPrivateGetAccountModeAccountOverview(self.extend(params, {'accountMode': 'unified'}))
+        if utaOption:
+            response = await self.utaPrivateGetAccountModeAccountOverview(self.extend(paramsUta, {'accountMode': 'unified'}))
             #
             #     {
             #         "code": "200000",
@@ -2394,8 +2405,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            dataDict = self.safe_dict(response, 'data', {})
-            data = [dataDict]
+            data = [self.safe_dict(response, 'data', {})]
         else:
             #
             #     {
@@ -2420,7 +2430,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = await self.privateGetAccounts(params)
+            response = await self.privateGetAccounts(paramsUta)
             data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
@@ -2454,13 +2464,12 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
+            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
-        response = await self.privateGetWithdrawalsQuotas(self.extend(request, params))
+        response = await self.privateGetWithdrawalsQuotas(self.extend(request, paramsNetworkCode))
         data = self.safe_dict(response, 'data', {})
         withdrawFees = {}
         withdrawFees[code] = self.safe_number(data, 'withdrawMinFee')
@@ -2487,13 +2496,12 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
+            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
-        response = await self.privateGetWithdrawalsQuotas(self.extend(request, params))
+        response = await self.privateGetWithdrawalsQuotas(self.extend(request, paramsNetworkCode))
         #
         #    {
         #        "code": "200000",
@@ -2546,12 +2554,13 @@ class kucoin(Exchange, ImplicitAPI):
                 'networks': {},
             }
             chains = self.safe_list(fee, 'chains', [])
+            networksNew = {}
             for i in range(0, len(chains)):
-                chain = chains[i]
+                chain = self.safe_dict(chains, i)
                 chainId = self.safe_string(chain, 'chainId')
                 networkCodeNew = self.network_id_to_code(chainId, self.safe_string(currency, 'code'))
                 if networkCodeNew is not None:
-                    resultNew['networks'][networkCodeNew] = {
+                    networksNew[networkCodeNew] = {
                         'withdraw': {
                             'fee': self.safe_number_2(chain, 'withdrawalMinFee', 'withdrawMinFee'),
                             'percentage': False,
@@ -2561,6 +2570,7 @@ class kucoin(Exchange, ImplicitAPI):
                             'percentage': None,
                         },
                     }
+            resultNew['networks'] = networksNew
             return resultNew
         minWithdrawFee = self.safe_number(fee, 'withdrawMinFee')
         result = {
@@ -2577,16 +2587,21 @@ class kucoin(Exchange, ImplicitAPI):
         }
         networkId = self.safe_string(fee, 'chain')
         currencyId = self.safe_string(fee, 'currency')
-        currency = self.safe_currency(currencyId, currency)
-        networkCode = self.network_id_to_code(networkId, currency['code'])
+        currencyResolved = self.safe_currency(currencyId, currency)
+        networkCode = self.network_id_to_code(networkId, self.safe_string(currencyResolved, 'code'))
         if networkCode is not None:
-            result['networks'][networkCode] = {
-                'withdraw': minWithdrawFee,
+            networks = {}
+            networks[networkCode] = {
+                'withdraw': {
+                    'fee': minWithdrawFee,
+                    'percentage': False,
+                },
                 'deposit': {
                     'fee': None,
                     'percentage': None,
                 },
             }
+            result['networks'] = networks
         return result
 
     def is_futures_method(self, methodName: str, params: dict) -> bool:
@@ -2603,7 +2618,6 @@ class kucoin(Exchange, ImplicitAPI):
         if type is None:
             keys = list(accountsByType.keys())
             raise ExchangeError(self.id + ' isFuturesMethod() type must be one of ' + ', '.join(keys))
-        params = self.omit(params, 'type')
         return(type == 'contract') or (type == 'future') or (type == 'futures')  # * (type === 'futures') deprecated, use (type === 'future')
 
     def parse_spot_or_uta_ticker(self, ticker: dict, market: Market = None) -> Ticker:
@@ -2705,8 +2719,8 @@ class kucoin(Exchange, ImplicitAPI):
         last = self.safe_string_n(ticker, ['last', 'lastTradedPrice', 'lastPrice'])
         last = self.safe_string(ticker, 'price', last)
         marketId = self.safe_string(ticker, 'symbol')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         percentage = self.safe_string(ticker, 'changeRate')
         if percentage is not None:
             percentage = Precise.string_mul(percentage, '100')
@@ -2715,7 +2729,7 @@ class kucoin(Exchange, ImplicitAPI):
             # uta spot sends a ratio under this name and uta swap sends a percentage.
             # An unresolved market has no `spot` key at all, so read it the way okx
             # does and leave the value alone rather than scaling on a guess.
-            if self.safe_bool(market, 'spot', False):
+            if self.safe_bool(marketResolved, 'spot', False):
                 percentage = Precise.string_mul(percentage, '100')
         baseVolume = self.safe_string_2(ticker, 'vol', 'baseVolume')
         quoteVolume = self.safe_string_2(ticker, 'volValue', 'quoteVolume')
@@ -2743,7 +2757,7 @@ class kucoin(Exchange, ImplicitAPI):
             'markPrice': self.safe_string_2(ticker, 'markPrice', 'value'),
             'indexPrice': self.safe_string(ticker, 'indexPrice'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         # wrapper for parseTickers
@@ -2838,7 +2852,7 @@ class kucoin(Exchange, ImplicitAPI):
         # }
         #
         marketId = self.safe_string(ticker, 'symbol')
-        market = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-')
         last = self.safe_string_2(ticker, 'price', 'lastTradePrice')
         timestamp = self.safe_integer_product(ticker, 'ts', 0.000001)
         change = self.safe_string(ticker, 'priceChg')
@@ -2847,7 +2861,7 @@ class kucoin(Exchange, ImplicitAPI):
             percentage = Precise.string_mul(self.safe_string(ticker, 'priceChgPct'), '100')
         # Otherwise safeTicker derives percentage from last and change, since priceChgPct can be inconsistent.
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'high': self.safe_string(ticker, 'highPrice'),
@@ -2869,16 +2883,14 @@ class kucoin(Exchange, ImplicitAPI):
             'markPrice': self.safe_string_2(ticker, 'markPrice', 'value'),
             'indexPrice': self.safe_string(ticker, 'indexPrice'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
-    def type_to_trade_type(self, type: Str) -> Str:
+    def type_to_trade_type(self, type: str) -> Str:
         tradeTypes = {
             'spot': 'SPOT',
             'margin': 'MARGIN',
             'swap': 'FUTURES',
         }
-        if type is None:
-            return None
         return self.safe_string(tradeTypes, type, type)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -2899,22 +2911,21 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        symbols = self.market_symbols(symbols, None, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchTickers', 'uta', uta)
-        tradeType = self.safe_string(params, 'tradeType')
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTickers', 'uta', uta)
+        tradeType = self.safe_string(paramsUta, 'tradeType')
         firstMarket = None
-        if symbols is not None:
-            firstSymbol = self.safe_string(symbols, 0)
+        if symbolsNormalized is not None:
+            firstSymbol = self.safe_string(symbolsNormalized, 0)
             if firstSymbol is not None:
                 firstMarket = self.market(firstSymbol)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTickers', firstMarket, params)
-        response = None
-        if (tradeType is not None) or uta:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', firstMarket, paramsUta)
+        response: dict
+        if (tradeType is not None) or utaOption:
             if tradeType is None:
                 request['tradeType'] = self.type_to_trade_type(type)
-            response = await self.utaGetMarketTicker(self.extend(request, params))
+            response = await self.utaGetMarketTicker(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -2942,9 +2953,9 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
         elif (type != 'spot') and (type != 'margin'):
-            return await self.fetch_contract_tickers(symbols, params)
+            return await self.fetch_contract_tickers(symbolsNormalized, paramsMarketType)
         else:
-            response = await self.publicGetMarketAllTickers(params)
+            response = await self.publicGetMarketAllTickers(paramsMarketType)
             #
             #     {
             #         "code": "200000",
@@ -2978,21 +2989,19 @@ class kucoin(Exchange, ImplicitAPI):
         time = self.safe_integer_2(data, 'time', 'ts')
         result = {}
         for i in range(0, len(tickers)):
-            tickers[i]['time'] = time
-            ticker = self.parse_spot_or_uta_ticker(tickers[i])
+            ticker = self.parse_spot_or_uta_ticker(self.extend(tickers[i], {'time': time}))
             symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_contract_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
-        method = None
-        method, params = self.handle_option_and_params(params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive')
-        response = None
+        method, paramsMethod = self.handle_option_string_and_params(params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive')
+        response: dict
         if method == 'futuresPublicGetAllTickers':
-            response = await self.futuresPublicGetAllTickers(params)
+            response = await self.futuresPublicGetAllTickers(paramsMethod)
         else:
-            response = await self.futuresPublicGetContractsActive(params)
+            response = await self.futuresPublicGetContractsActive(paramsMethod)
         #
         #    {
         #        "code": "200000",
@@ -3071,7 +3080,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        self.market_symbols(symbols)
         response = await self.publicGetMarkPriceAllSymbols(params)
         data = self.safe_list(response, 'data', [])
         return self.parse_tickers(data)
@@ -3096,14 +3105,13 @@ class kucoin(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchTicker', 'uta', uta)
-        response = None
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTicker', 'uta', uta)
+        response: dict
         result = None
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTicker', market, params)
-        if uta:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTicker', market, paramsUta)
+        if utaOption:
             request['tradeType'] = self.type_to_trade_type(type)
-            response = await self.utaGetMarketTicker(self.extend(request, params))
+            response = await self.utaGetMarketTicker(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -3136,8 +3144,8 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             resultList = self.safe_list(data, 'list', [])
             result = self.safe_dict(resultList, 0, {})
-        elif market['contract'] is True:
-            response = await self.futuresPublicGetTicker(self.extend(request, params))
+        elif self.safe_bool(market, 'contract', False):
+            response = await self.futuresPublicGetTicker(self.extend(request, paramsMarketType))
             #
             #    {
             #        "code": "200000",
@@ -3159,7 +3167,7 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             return self.parse_ticker(data, market)
         else:
-            response = await self.publicGetMarketStats(self.extend(request, params))
+            response = await self.publicGetMarketStats(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -3203,8 +3211,8 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        response = None
-        if market['contract'] is True:
+        response: dict
+        if self.safe_bool(market, 'contract', False):
             response = await self.futuresPublicGetMarkPriceSymbolCurrent(self.extend(request, params))
             data = self.safe_dict(response, 'data', {})
             return self.parse_ticker(data, market)
@@ -3268,16 +3276,17 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchOHLCV', 'uta', uta)
-        priceType = self.safe_string(params, 'price')
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'uta', uta)
+        priceType = self.safe_string(paramsRequest, 'price')
         if (priceType is not None) and (not uta):
             uta = True  # mark, index, premiumIndex price types are only available for UTA
         if uta:
-            return await self.fetch_utaohlcv(symbol, timeframe, since, limit, params)
-        elif market['contract'] is True:
-            return await self.fetch_contract_ohlcv(symbol, timeframe, since, limit, params)
+            return await self.fetch_utaohlcv(symbol, timeframe, since, limit, paramsRequest)
+        elif self.safe_bool(market, 'contract', False):
+            return await self.fetch_contract_ohlcv(symbol, timeframe, since, limit, paramsRequest)
         else:
-            return await self.fetch_spot_ohlcv(symbol, timeframe, since, limit, params)
+            return await self.fetch_spot_ohlcv(symbol, timeframe, since, limit, paramsRequest)
 
     async def fetch_utaohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -3296,48 +3305,48 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         maxLimit = 1500
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchUTAOHLCV', symbol, since, limit, timeframe, params, maxLimit)
+            return await self.fetch_paginated_call_deterministic('fetchUTAOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         duration = self.parse_timeframe(timeframe) * 1000
-        endAt = self.milliseconds()  # required param
+        now = self.milliseconds()  # required param
         denominator = 1000
+        # For each query, the system would return at most 1500 pieces of data.
+        # To obtain more data, please page the data by time.
+        windowLimit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit) if (limit is None) else limit
+        limitResolved = windowLimit if (since is not None) else limit
+        sinceResolved = since
+        if (since is None) and (limit is not None):
+            sinceResolved = now - limit * duration
+        endAt = self.parse_to_int(self.sum(since, windowLimit * duration)) if (since is not None) else now
         if since is not None:
             request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
-            if limit is None:
-                # For each query, the system would return at most 1500 pieces of data.
-                # To obtain more data, please page the data by time.
-                limit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit)
-            endAt = self.sum(since, limit * duration)
         elif limit is not None:
-            since = endAt - limit * duration
-            request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
+            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration)) / denominator))
         request['endAt'] = self.parse_to_int(int(math.floor(endAt / denominator)))
-        type = None
-        type, params = self.handle_market_type_and_params('fetchOHLCV', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOHLCV', market, paramsPaginate)
         if (type == 'spot') or (type == 'margin'):
             request['tradeType'] = 'SPOT'
         else:
             request['tradeType'] = 'FUTURES'
         priceType = None
-        priceType, params = self.handle_option_and_params(params, 'fetchOHLCV', 'price', priceType)
-        if priceType is not None:
+        priceTypePrice, paramsPrice = self.handle_option_string_and_params(paramsMarketType, 'fetchOHLCV', 'price', priceType)
+        if priceTypePrice is not None:
             priceTypes = {
                 'mark': 'mark-price',
                 'index': 'index-price',
                 'premiumIndex': 'premium-index',
             }
-            suffix = self.safe_string(priceTypes, priceType)
+            suffix = self.safe_string(priceTypes, priceTypePrice)
             if suffix is None:
                 raise NotSupported(self.id + ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"')
-            request['symbol'] = market['id'] + '-' + suffix
-        response = await self.utaGetMarketKline(self.extend(request, params))
+            request['symbol'] = self.safe_string(market, 'id', '') + '-' + suffix
+        response = await self.utaGetMarketKline(self.extend(request, paramsPrice))
         #
         #     {
         #         "code": "200000",
@@ -3354,7 +3363,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         result = self.safe_list(data, 'list', [])
-        return self.parse_ohlcvs(result, market, timeframe, since, limit)
+        return self.parse_ohlcvs(result, market, timeframe, sinceResolved, limitResolved)
 
     async def fetch_spot_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -3373,30 +3382,31 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         maxLimit = 1500
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchSpotOHLCV', symbol, since, limit, timeframe, params, maxLimit)
+            return await self.fetch_paginated_call_deterministic('fetchSpotOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
             'type': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         duration = self.parse_timeframe(timeframe) * 1000
-        endAt = self.milliseconds()  # required param
+        now = self.milliseconds()  # required param
         denominator = 1000
+        # For each query, the system would return at most 1500 pieces of data.
+        # To obtain more data, please page the data by time.
+        windowLimit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit) if (limit is None) else limit
+        limitResolved = windowLimit if (since is not None) else limit
+        sinceResolved = since
+        if (since is None) and (limit is not None):
+            sinceResolved = now - limit * duration
+        endAt = self.parse_to_int(self.sum(since, windowLimit * duration)) if (since is not None) else now
         if since is not None:
             request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
-            if limit is None:
-                # For each query, the system would return at most 1500 pieces of data.
-                # To obtain more data, please page the data by time.
-                limit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit)
-            endAt = self.sum(since, limit * duration)
         elif limit is not None:
-            since = endAt - limit * duration
-            request['startAt'] = self.parse_to_int(int(math.floor(since / denominator)))
+            request['startAt'] = self.parse_to_int(int(math.floor((now - limit * duration)) / denominator))
         request['endAt'] = self.parse_to_int(int(math.floor(endAt / denominator)))
-        response = await self.publicGetMarketCandles(self.extend(request, params))
+        response = await self.publicGetMarketCandles(self.extend(request, paramsPaginate))
         #
         #     {
         #         "code":"200000",
@@ -3408,7 +3418,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(data, market, timeframe, since, limit)
+        return self.parse_ohlcvs(data, market, timeframe, sinceResolved, limitResolved)
 
     async def fetch_contract_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -3427,10 +3437,9 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         maxLimit = 200
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchContractOHLCV', symbol, since, limit, timeframe, params, maxLimit)
+            return await self.fetch_paginated_call_deterministic('fetchContractOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -3443,19 +3452,22 @@ class kucoin(Exchange, ImplicitAPI):
         else:
             request['granularity'] = timeframe
         duration = self.parse_timeframe(timeframe) * 1000
-        endAt = self.milliseconds()  # required param
+        now = self.milliseconds()  # required param
+        # For each query, the system would return at most 200 pieces of data.
+        # To obtain more data, please page the data by time.
+        windowLimit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit) if (limit is None) else limit
+        limitResolved = windowLimit if (since is not None) else limit
+        sinceResolved = since
+        if (since is None) and (limit is not None):
+            sinceResolved = now - limit * duration
+        endAt = now
         if since is not None:
             request['from'] = since
-            if limit is None:
-                # For each query, the system would return at most 200 pieces of data.
-                # To obtain more data, please page the data by time.
-                limit = self.safe_integer(self.options, 'fetchOHLCVLimit', maxLimit)
-            endAt = self.sum(since, limit * duration)
+            endAt = self.sum(since, windowLimit * duration)
         elif limit is not None:
-            since = endAt - limit * duration
-            request['from'] = since
+            request['from'] = sinceResolved
         request['to'] = endAt
-        response = await self.futuresPublicGetKlineQuery(self.extend(request, params))
+        response = await self.futuresPublicGetKlineQuery(self.extend(request, paramsPaginate))
         #
         #    {
         #        "code": "200000",
@@ -3467,7 +3479,7 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(data, market, timeframe, since, limit)
+        return self.parse_ohlcvs(data, market, timeframe, sinceResolved, limitResolved)
 
     async def create_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
@@ -3486,11 +3498,10 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         if networkCode is not None:
-            request['chain'] = self.network_code_to_id(networkCode, currency['code'])  # docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
-        response = await self.privatePostDepositAddressCreate(self.extend(request, params))
+            request['chain'] = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))  # docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
+        response = await self.privatePostDepositAddressCreate(self.extend(request, paramsNetworkCode))
         # {"code":"260000","msg":"Deposit address already exists."}
         #
         #   {
@@ -3526,15 +3537,16 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         accountType = 'main'
-        accountType, params = self.handle_option_and_params(params, 'fetchDepositAddress', 'accountType', accountType)
+        paramsRequest: dict
+        accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchDepositAddress', 'accountType', accountType)
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
+        accountId = self.safe_string(accountsByType, accountType, accountType)
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchDepositAddress', 'uta', uta)
-        if accountType == 'contract':
-            return await self.fetch_contract_deposit_address(code, params)
-        elif uta or (accountType == 'uta') or (accountType == 'unified'):
-            return await super(kucoin, self).fetch_deposit_address(code, self.extend(params, {'uta': True}))
+        uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchDepositAddress', 'uta', uta)
+        if accountId == 'contract':
+            return await self.fetch_contract_deposit_address(code, paramsRequest)
+        elif uta or (accountId == 'uta') or (accountId == 'unified'):
+            return await super(kucoin, self).fetch_deposit_address(code, self.extend(paramsRequest, {'uta': True}))
         currency = self.currency(code)
         request = {
             'currency': currency['id'],
@@ -3543,17 +3555,17 @@ class kucoin(Exchange, ImplicitAPI):
             # 'chain': 'ERC20', // optional
         }
         networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsRequest = self.handle_network_code_and_params(paramsRequest)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
+            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
-        version = self.options['versions']['private']['GET']['deposit-addresses']
-        self.options['versions']['private']['GET']['deposit-addresses'] = 'v1'
-        response = await self.privateGetDepositAddresses(self.extend(request, params))
+        version = self.get_deposit_addresses_version()
+        self.set_deposit_addresses_version('v1')
+        response = await self.privateGetDepositAddresses(self.extend(request, paramsRequest))
         # BCH {"code":"200000","data":{"address":"bitcoincash:qza3m4nj9rx7l9r0cdadfqxts6f92shvhvr5ls4q7z","memo":""}}
         # BTC {"code":"200000","data":{"address":"36SjucKqQpQSvsak9A7h6qzFjrVXpRNZhE","memo":""}}
-        self.options['versions']['private']['GET']['deposit-addresses'] = version
+        self.set_deposit_addresses_version(version)
         data = self.safe_dict(response, 'data')
         if data is None:
             raise ExchangeError(self.id + ' fetchDepositAddress() returned an empty response, you might try to run createDepositAddress() first and try again')
@@ -3594,19 +3606,20 @@ class kucoin(Exchange, ImplicitAPI):
         return {
             'info': response,
             'currency': currencyId,
-            'network': self.safe_string(data, 'chain'),
+            'network': self.network_id_to_code(self.safe_string(data, 'chain'), code),
             'address': address,
             'tag': self.safe_string(data, 'memo'),
         }
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         address = self.safe_string(depositAddress, 'address')
         # BCH/BSV is returned with a "bitcoincash:" prefix, which we cut off here and only keep the address
         if address is not None:
             address = address.replace('bitcoincash:', '')
         code = None
         if currency is not None:
-            code = self.safe_currency_code(currency['id'])
+            currencyId = self.safe_string(currency, 'id')
+            code = self.safe_currency_code(currencyId)
             if code != 'NIM':
                 # contains spaces
                 self.check_address(address)
@@ -3638,11 +3651,12 @@ class kucoin(Exchange, ImplicitAPI):
             'currency': currency['id'],
         }
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchDepositAddressesByNetwork', 'uta', uta)
-        response = None
+        paramsRequest: dict
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchDepositAddressesByNetwork', 'uta', uta)
+        response: dict
         if uta:
             networkCode = None
-            networkCode, params = self.handle_network_code_and_params(params)
+            networkCode, paramsRequest = self.handle_network_code_and_params(paramsRequest)
             if networkCode is not None:
                 _netIdTmp = self.network_code_to_id(networkCode, code)
                 if _netIdTmp is not None:
@@ -3665,11 +3679,11 @@ class kucoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = await self.utaPrivateGetAssetDepositAddress(self.extend(request, params))
+            response = await self.utaPrivateGetAssetDepositAddress(self.extend(request, paramsRequest))
         else:
-            version = self.options['versions']['private']['GET']['deposit-addresses']
-            self.options['versions']['private']['GET']['deposit-addresses'] = 'v2'
-            response = await self.privateGetDepositAddresses(self.extend(request, params))
+            version = self.get_deposit_addresses_version()
+            self.set_deposit_addresses_version('v2')
+            response = await self.privateGetDepositAddresses(self.extend(request, paramsRequest))
             #
             #     {
             #         "code": "200000",
@@ -3685,9 +3699,9 @@ class kucoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            self.options['versions']['private']['GET']['deposit-addresses'] = version
+            self.set_deposit_addresses_version(version)
         chains = self.safe_list(response, 'data', [])
-        parsed = self.parse_deposit_addresses(chains, [currency['code']], False, {
+        parsed = self.parse_deposit_addresses(chains, [self.safe_string(currency, 'code', '')], False, {
             'currency': currency['code'],
         })
         return self.index_by(parsed, 'network')
@@ -3699,12 +3713,12 @@ class kucoin(Exchange, ImplicitAPI):
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-part-orderbook
         https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-full-orderbook
         https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-part-orderbook
-        https://www.kucoin.com/docs-new/rest/ua/get-orderbook
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-orderbook
 
         :param str symbol: unified symbol of the market to fetch the order book for
-        :param int [limit]: the maximum amount of order book entries to return
+        :param int [limit]: the maximum amount of order book entries to return, for uta any depth is accepted and the full book is returned when omitted
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False
+        :param boolean [params.uta]: set to True for the unified trading account(uta), defaults to False, the uta orderbook endpoint is public
         :returns dict: an `order book structure <https://docs.ccxt.com/?id=order-book-structure>`
         """
         if self.markets is None:
@@ -3714,23 +3728,21 @@ class kucoin(Exchange, ImplicitAPI):
         request = {'symbol': market['id']}
         isAuthenticated = self.check_required_credentials(False)
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchOrderBook', 'uta', uta)
-        response = None
-        type = None
-        type, params = self.handle_market_type_and_params('fetchOrderBook', market, params)
-        if uta:
-            limitString = '20'
-            if (limit is None) or (limit >= 100):
-                limitString = 'FULL'
-            elif limit > 20:
-                limitString = '100'
-            request['limit'] = limitString
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchOrderBook', 'uta', uta)
+        response: dict
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrderBook', market, paramsUta)
+        if utaOption:
+            # the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
+            if (limit is None) or (limit > 1000):
+                request['limit'] = 'FULL'
+            else:
+                request['limit'] = limit
             request['symbol'] = market['id']
             if (type == 'spot') or (type == 'margin'):
                 request['tradeType'] = 'SPOT'
             else:
                 request['tradeType'] = 'FUTURES'
-            response = await self.utaPrivateGetMarketOrderbook(self.extend(request, params))
+            response = await self.utaV2GetMarketOrderbook(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -3745,7 +3757,8 @@ class kucoin(Exchange, ImplicitAPI):
             #             "asks": [
             #                 ["104700.1","1.4082106"],
             #                 ["104700.5","0.02866269"],
-            #             ]
+            #             ],
+            #             "ts": 1793775536210000000 // futures only
             #         }
             #     }
             #
@@ -3756,7 +3769,7 @@ class kucoin(Exchange, ImplicitAPI):
                 # full L2 snapshot - required for correct ws diff-sync: the futures delta
                 # stream covers the whole book while depth20/depth100 truncate the snapshot,
                 # see https://github.com/ccxt/ccxt/issues/22063
-                response = await self.futuresPublicGetLevel2Snapshot(self.extend(request, params))
+                response = await self.futuresPublicGetLevel2Snapshot(self.extend(request, paramsMarketType))
             elif limit == 20:
                 #
                 #     {
@@ -3776,9 +3789,9 @@ class kucoin(Exchange, ImplicitAPI):
                 #         }
                 #     }
                 #
-                response = await self.futuresPublicGetLevel2Depth20(self.extend(request, params))
+                response = await self.futuresPublicGetLevel2Depth20(self.extend(request, paramsMarketType))
             elif limit == 100:
-                response = await self.futuresPublicGetLevel2Depth100(self.extend(request, params))
+                response = await self.futuresPublicGetLevel2Depth100(self.extend(request, paramsMarketType))
             else:
                 raise BadRequest(self.id + ' fetchOrderBook() limit argument must be 20 or 100')
         elif not isAuthenticated or limit is not None:
@@ -3790,9 +3803,9 @@ class kucoin(Exchange, ImplicitAPI):
                     else:
                         raise ExchangeError(self.id + ' fetchOrderBook() limit argument must be 20 or 100')
                 request['limit'] = limit if (limit is not None) else 100
-            response = await self.publicGetMarketOrderbookLevelLevelLimit(self.extend(request, params))
+            response = await self.publicGetMarketOrderbookLevelLevelLimit(self.extend(request, paramsMarketType))
         else:
-            response = await self.privateGetMarketOrderbookLevel2(self.extend(request, params))
+            response = await self.privateGetMarketOrderbookLevel2(self.extend(request, paramsMarketType))
         #
         # public (v1) market/orderbook/level2_20 and market/orderbook/level2_100
         #
@@ -3834,7 +3847,7 @@ class kucoin(Exchange, ImplicitAPI):
         orderbook['nonce'] = self.safe_integer(data, 'sequence')
         return orderbook
 
-    def handle_trigger_prices(self, params: dict) -> list:
+    def check_trigger_prices(self, params: dict):
         triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
         stopLossPrice = self.safe_number(params, 'stopLossPrice')
         takeProfitPrice = self.safe_number(params, 'takeProfitPrice')
@@ -3842,7 +3855,6 @@ class kucoin(Exchange, ImplicitAPI):
         isTakeProfit = takeProfitPrice is not None
         if (isStopLoss and isTakeProfit) or ((triggerPrice is not None) and (stopLossPrice is not None)) or ((triggerPrice is not None) and isTakeProfit):
             raise ExchangeError(self.id + ' createOrder() - you should use either triggerPrice or stopLossPrice or takeProfitPrice')
-        return [triggerPrice, stopLossPrice, takeProfitPrice]
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3874,15 +3886,15 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'createOrder', 'uta', uta)
-        if uta:
-            return await self.create_uta_order(symbol, type, side, amount, price, params)
-        elif market['spot'] is True:
-            return await self.create_spot_order(symbol, type, side, amount, price, params)
-        elif market['contract'] is True:
-            return await self.create_contract_order(symbol, type, side, amount, price, params)
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'createOrder', 'uta', uta)
+        if utaOption:
+            return await self.create_uta_order(symbol, type, side, amount, price, paramsUta)
+        elif self.safe_bool(market, 'spot', False):
+            return await self.create_spot_order(symbol, type, side, amount, price, paramsUta)
+        elif self.safe_bool(market, 'contract', False):
+            return await self.create_contract_order(symbol, type, side, amount, price, paramsUta)
         else:
-            raise NotSupported(self.id + ' createOrder() does not support market ' + market['type'])
+            raise NotSupported(self.id + ' createOrder() does not support market ' + self.safe_string(market, 'type', ''))
 
     async def create_spot_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3933,26 +3945,24 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         testOrder = self.safe_bool(params, 'test', False)
-        params = self.omit(params, 'test')
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
-        useSync = False
-        useSync, params = self.handle_option_and_params(params, 'createOrder', 'sync', False)
-        triggerPrice, stopLossPrice, takeProfitPrice = self.handle_trigger_prices(params)
-        tradeType = self.safe_string(params, 'tradeType')  # keep it for backward compatibility
+        paramsOmitted = self.omit(params, 'test')
+        hf, paramsHf = self.handle_hf_and_params(paramsOmitted)
+        useSync, paramsSync = self.handle_option_bool_and_params(paramsHf, 'createOrder', 'sync', False)
+        self.check_trigger_prices(paramsSync)
+        triggerPrice = self.safe_number_2(paramsSync, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(paramsSync, 'stopLossPrice')
+        takeProfitPrice = self.safe_number(paramsSync, 'takeProfitPrice')
+        tradeType = self.safe_string(paramsSync, 'tradeType')  # keep it for backward compatibility
         isTriggerOrder = (triggerPrice is not None) or (stopLossPrice is not None) or (takeProfitPrice is not None)
-        marginResult = self.handle_margin_mode_and_params('createOrder', params)
-        marginMode = self.safe_string(marginResult, 0)
+        marginMode = self.handle_margin_mode_and_params('createOrder', paramsSync)[0]
         isMarginOrder = tradeType == 'MARGIN_TRADE' or marginMode is not None
         # don't omit anything before calling createOrderRequest
-        orderRequest = self.create_spot_order_request(symbol, type, side, amount, price, params)
-        response = None
-        if testOrder is True:
+        orderRequest = self.create_spot_order_request(symbol, type, side, amount, price, paramsSync)
+        response: dict
+        if testOrder:
             if isMarginOrder:
-                if hf is True:
-                    response = await self.privatePostHfMarginOrderTest(orderRequest)
-                else:
-                    response = await self.privatePostMarginOrderTest(orderRequest)
+                # the classic margin order endpoints are deprecated
+                response = await self.privatePostHfMarginOrderTest(orderRequest)
             elif hf is True:
                 response = await self.privatePostHfOrdersTest(orderRequest)
             else:
@@ -3963,10 +3973,7 @@ class kucoin(Exchange, ImplicitAPI):
             else:
                 response = await self.privatePostStopOrder(orderRequest)
         elif isMarginOrder:
-            if hf is True:
-                response = await self.privatePostHfMarginOrder(orderRequest)
-            else:
-                response = await self.privatePostMarginOrder(orderRequest)
+            response = await self.privatePostHfMarginOrder(orderRequest)
         elif useSync:
             response = await self.privatePostHfOrdersSync(orderRequest)
         elif hf is True:
@@ -3982,7 +3989,7 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def create_spot_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -3992,21 +3999,21 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         # required param, cannot be used twice
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId', self.uuid())
-        params = self.omit(params, ['clientOid', 'clientOrderId'])
+        paramsOmitted = self.omit(params, ['clientOid', 'clientOrderId'])
         request = {
             'clientOid': clientOrderId,
             'side': side,
             'symbol': market['id'],
             'type': type,  # limit or market
         }
-        quoteAmount = self.safe_number_2(params, 'cost', 'funds')
+        quoteAmount = self.safe_number_2(paramsOmitted, 'cost', 'funds')
         amountString = None
         costString = None
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('createOrder', params)
+        marginMode, paramsOmitted = self.handle_margin_mode_and_params('createOrder', paramsOmitted)
         if type == 'market':
             if quoteAmount is not None:
-                params = self.omit(params, ['cost', 'funds'])
+                paramsOmitted = self.omit(paramsOmitted, ['cost', 'funds'])
                 # kucoin uses base precision even for quote values
                 costString = self.market_order_amount_to_precision(symbol, quoteAmount)
                 request['funds'] = costString
@@ -4017,11 +4024,14 @@ class kucoin(Exchange, ImplicitAPI):
             amountString = self.amount_to_precision(symbol, amount)
             request['size'] = amountString
             request['price'] = self.price_to_precision(symbol, price)
-        tradeType = self.safe_string(params, 'tradeType')  # keep it for backward compatibility
-        triggerPrice, stopLossPrice, takeProfitPrice = self.handle_trigger_prices(params)
+        tradeType = self.safe_string(paramsOmitted, 'tradeType')  # keep it for backward compatibility
+        self.check_trigger_prices(paramsOmitted)
+        triggerPrice = self.safe_number_2(paramsOmitted, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(paramsOmitted, 'stopLossPrice')
+        takeProfitPrice = self.safe_number(paramsOmitted, 'takeProfitPrice')
         isTriggerOrder = (triggerPrice is not None) or (stopLossPrice is not None) or (takeProfitPrice is not None)
         isMarginOrder = tradeType == 'MARGIN_TRADE' or marginMode is not None
-        params = self.omit(params, ['stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice'])
+        paramsOmitted = self.omit(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice'])
         if isTriggerOrder:
             if triggerPrice is not None:
                 request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
@@ -4035,21 +4045,25 @@ class kucoin(Exchange, ImplicitAPI):
             if marginMode == 'isolated':
                 raise BadRequest(self.id + ' createOrder does not support isolated margin for stop orders')
             elif marginMode == 'cross':
-                request['tradeType'] = self.options['marginModes'][marginMode]
+                marginModes = self.safe_dict(self.options, 'marginModes', {})
+                request['tradeType'] = self.safe_string(marginModes, marginMode)
         elif isMarginOrder:
             if marginMode == 'isolated':
-                request['marginModel'] = 'isolated'
+                request['isIsolated'] = True
         postOnly = None
-        postOnly, params = self.handle_post_only(type == 'market', False, params)
-        if postOnly is True:
+        postOnly, paramsOmitted = self.handle_post_only(type == 'market', False, paramsOmitted)
+        if postOnly:
             request['postOnly'] = True
-        return self.extend(request, params)
+        return self.extend(request, paramsOmitted)
 
-    def market_order_amount_to_precision(self, symbol: Str, amount: object):
+    def market_order_amount_to_precision(self, symbol: Str, amount: object) -> str:
         market = self.market(symbol)
-        result = self.decimal_to_precision(amount, TRUNCATE, market['info']['quoteIncrement'], self.precisionMode, self.paddingMode)
+        marketInfo = self.safe_dict(market, 'info', {})
+        marketPrecision = self.safe_dict(market, 'precision', {})
+        result = self.decimal_to_precision(amount, TRUNCATE, marketInfo['quoteIncrement'], self.precisionMode, self.paddingMode)
         if result == '0':
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(market['precision']['amount']))
+            minPrecision = self.safe_string(marketPrecision, 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     async def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
@@ -4094,11 +4108,11 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         testOrder = self.safe_bool(params, 'test', False)
-        params = self.omit(params, 'test')
-        hasTpOrSlOrder = (self.safe_value(params, 'stopLoss') is not None) or (self.safe_value(params, 'takeProfit') is not None)
-        orderRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
-        response = None
-        if testOrder is True:
+        paramsOmitted = self.omit(params, 'test')
+        hasTpOrSlOrder = (self.safe_dict(paramsOmitted, 'stopLoss') is not None) or (self.safe_dict(paramsOmitted, 'takeProfit') is not None)
+        orderRequest = self.create_contract_order_request(symbol, type, side, amount, price, paramsOmitted)
+        response: dict
+        if testOrder:
             response = await self.futuresPrivatePostOrdersTest(orderRequest)
         else:
             if hasTpOrSlOrder:
@@ -4114,7 +4128,7 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def create_contract_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
@@ -4124,7 +4138,7 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         # required param, cannot be used twice
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId', self.uuid())
-        params = self.omit(params, ['clientOid', 'clientOrderId'])
+        paramsOmitted2 = self.omit(params, ['clientOid', 'clientOrderId'])
         request = {
             'clientOid': clientOrderId,
             'side': side,
@@ -4132,25 +4146,29 @@ class kucoin(Exchange, ImplicitAPI):
             'type': type,  # limit or market
             'leverage': 1,
         }
-        marginModeUpper = self.safe_string_upper(params, 'marginMode')
+        marginModeUpper = self.safe_string_upper(paramsOmitted2, 'marginMode')
+        paramsOmitted = self.omit(paramsOmitted2, 'marginMode') if (marginModeUpper is not None) else paramsOmitted2
         if marginModeUpper is not None:
-            params = self.omit(params, 'marginMode')
             request['marginMode'] = marginModeUpper
-        cost = self.safe_string(params, 'cost')
-        params = self.omit(params, 'cost')
+        cost = self.safe_string(paramsOmitted, 'cost')
+        paramsOmitted = self.omit(paramsOmitted, 'cost')
         if cost is not None:
             request['valueQty'] = self.cost_to_precision(symbol, cost)
         else:
             if amount is None:
                 raise ArgumentsRequired(self.id + ' requires an amount argument')
-            if amount < 1:
+            amountInt = self.parse_to_int(amount)
+            if amountInt < 1:
                 raise InvalidOrder(self.id + ' createOrder() minimum contract order amount is 1')
             sizeString = self.amount_to_precision(symbol, amount)
             if sizeString is not None:
-                request['size'] = int(sizeString)
-        triggerPrice, stopLossPrice, takeProfitPrice = self.handle_trigger_prices(params)
-        stopLoss = self.safe_dict(params, 'stopLoss')
-        takeProfit = self.safe_dict(params, 'takeProfit')
+                request['size'] = self.parse_to_int(sizeString)
+        self.check_trigger_prices(paramsOmitted)
+        triggerPrice = self.safe_number_2(paramsOmitted, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(paramsOmitted, 'stopLossPrice')
+        takeProfitPrice = self.safe_number(paramsOmitted, 'takeProfitPrice')
+        stopLoss = self.safe_dict(paramsOmitted, 'stopLoss')
+        takeProfit = self.safe_dict(paramsOmitted, 'takeProfit')
         hasStopLoss = stopLoss is not None
         hasTakeProfit = takeProfit is not None
         # const isTpAndSl = stopLossPrice && takeProfitPrice;
@@ -4159,9 +4177,9 @@ class kucoin(Exchange, ImplicitAPI):
             'last': 'TP',
             'index': 'IP',
         }
-        triggerPriceType = self.safe_string(params, 'triggerPriceType', 'mark')
+        triggerPriceType = self.safe_string(paramsOmitted, 'triggerPriceType', 'mark')
         triggerPriceTypeValue = self.safe_string(triggerPriceTypes, triggerPriceType, triggerPriceType)
-        params = self.omit(params, ['stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice', 'takeProfit', 'stopLoss'])
+        paramsOmitted = self.omit(paramsOmitted, ['stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice', 'takeProfit', 'stopLoss'])
         if triggerPrice is not None:
             request['stop'] = 'up' if (side == 'buy') else 'down'
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
@@ -4189,7 +4207,7 @@ class kucoin(Exchange, ImplicitAPI):
             request['reduceOnly'] = True
             request['stopPriceType'] = triggerPriceTypeValue
         uppercaseType = type.upper()
-        timeInForce = self.safe_string_upper(params, 'timeInForce')
+        timeInForce = self.safe_string_upper(paramsOmitted, 'timeInForce')
         if uppercaseType == 'LIMIT':
             if price is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price argument for limit orders')
@@ -4198,31 +4216,35 @@ class kucoin(Exchange, ImplicitAPI):
             if timeInForce is not None:
                 request['timeInForce'] = timeInForce
         postOnly = None
-        postOnly, params = self.handle_post_only(type == 'market', False, params)
-        if postOnly is True:
+        postOnly, paramsOmitted = self.handle_post_only(type == 'market', False, paramsOmitted)
+        if postOnly:
             request['postOnly'] = True
-        hidden = self.safe_value(params, 'hidden')
-        if (postOnly is True) and (hidden is not None):
+        hidden = self.safe_value(paramsOmitted, 'hidden')
+        if (postOnly) and (hidden is not None):
             raise BadRequest(self.id + ' createOrder() does not support the postOnly parameter together with a hidden parameter')
-        iceberg = self.safe_value(params, 'iceberg')
-        if (iceberg is not None) and (iceberg is not False):
-            visibleSize = self.safe_value(params, 'visibleSize')
+        iceberg = self.safe_bool(paramsOmitted, 'iceberg', False)
+        if iceberg:
+            visibleSize = self.safe_string(paramsOmitted, 'visibleSize')
             if visibleSize is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a visibleSize parameter for iceberg orders')
-        reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+        reduceOnly = self.safe_bool(paramsOmitted, 'reduceOnly', False)
         hedged = None
-        hedged, params = self.handle_param_bool(params, 'hedged', False)
-        if reduceOnly is True:
+        hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', False)
+        if reduceOnly:
             request['reduceOnly'] = reduceOnly
             if hedged is True:
-                reduceOnlyPosSide = 'LONG' if (side == 'sell') else 'SHORT'
+                reduceOnlyPosSide = 'SHORT'
+                if side == 'sell':
+                    reduceOnlyPosSide = 'LONG'
                 request['positionSide'] = reduceOnlyPosSide
         else:
             if hedged is True:
-                posSide = 'LONG' if (side == 'buy') else 'SHORT'
+                posSide = 'SHORT'
+                if side == 'buy':
+                    posSide = 'LONG'
                 request['positionSide'] = posSide
-        params = self.omit(params, ['timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged'])  # Time in force only valid for limit orders, exchange error when gtc for market orders
-        return self.extend(request, params)
+        paramsOmitted = self.omit(paramsOmitted, ['timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged'])  # Time in force only valid for limit orders, exchange error when gtc for market orders
+        return self.extend(request, paramsOmitted)
 
     async def create_uta_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -4278,9 +4300,9 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
-    def create_uta_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+    def create_uta_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         market = self.market(symbol)
@@ -4289,13 +4311,14 @@ class kucoin(Exchange, ImplicitAPI):
         isSpot = market['spot']
         isContract = market['contract']
         accountMode = 'unified'
-        accountMode, params = self.handle_option_and_params(params, 'createOrder', 'accountMode', accountMode)
+        paramsRequest = None
+        accountMode, paramsRequest = self.handle_option_string_and_params(params, 'createOrder', 'accountMode', accountMode)
         isUnified = (accountMode == 'unified')
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('createOrder', params)
-        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, params)
-        clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId', self.uuid())
-        params = self.omit(params, ['clientOid', 'clientOrderId'])
+        marginMode, paramsRequest = self.handle_margin_mode_and_params('createOrder', paramsRequest)
+        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, paramsRequest)
+        clientOrderId = self.safe_string_2(paramsRequest, 'clientOid', 'clientOrderId', self.uuid())
+        paramsRequest = self.omit(paramsRequest, ['clientOid', 'clientOrderId'])
         request = {
             'accountMode': accountMode,  # 'unified' or 'classic',
             'tradeType': tradeType,  # 'SPOT', 'FUTURES', 'MARGIN', 'ISOLATED' or 'CROSS'
@@ -4329,9 +4352,9 @@ class kucoin(Exchange, ImplicitAPI):
             request['tradeType'] = tradeType
         request['clientOid'] = clientOrderId
         isMarketOrder = (type == 'market')
-        cost = self.safe_string(params, 'cost')
+        cost = self.safe_string(paramsRequest, 'cost')
         if cost is not None:
-            params = self.omit(params, 'cost')
+            paramsRequest = self.omit(paramsRequest, 'cost')
             if (isSpot is True) and isMarketOrder:
                 request['sizeUnit'] = 'QUOTECCY'
                 request['size'] = self.market_order_amount_to_precision(symbol, cost)
@@ -4340,39 +4363,44 @@ class kucoin(Exchange, ImplicitAPI):
         else:
             sizeUnit = 'BASECCY'
             if isContract is True:
-                sizeUnit, params = self.handle_option_and_params(params, 'createOrder', 'sizeUnit', 'UNIT')
+                sizeUnit, paramsRequest = self.handle_option_string_and_params(paramsRequest, 'createOrder', 'sizeUnit', 'UNIT')
             request['sizeUnit'] = sizeUnit
             request['size'] = self.amount_to_precision(symbol, amount)
         if not isMarketOrder:
             request['price'] = self.price_to_precision(symbol, price)
         postOnly = None
-        postOnly, params = self.handle_post_only(isMarketOrder, False, params)
-        timeInForce = self.handle_time_in_force(params)
+        postOnly, paramsRequest = self.handle_post_only(isMarketOrder, False, paramsRequest)
+        timeInForce = self.handle_time_in_force(paramsRequest)
+        paramsOmitted = self.omit(paramsRequest, 'timeInForce') if (timeInForce is not None) else paramsRequest
         if (timeInForce is not None):
-            params = self.omit(params, 'timeInForce')
             request['timeInForce'] = timeInForce
-        if postOnly is True:
+        if postOnly:
             request['postOnly'] = True
         if isContract is True:
             if not isUnified:
                 if marginMode is not None:
                     request['marginMode'] = marginMode.upper()
                     if marginMode == 'isolated':
-                        leverage = self.safe_integer(params, 'leverage')
+                        leverage = self.safe_integer(paramsOmitted, 'leverage')
                         if leverage is None:
                             request['leverage'] = 1
-                reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+                reduceOnly = self.safe_bool(paramsOmitted, 'reduceOnly', False)
                 hedged = False
-                hedged, params = self.handle_param_bool(params, 'hedged', hedged)
+                hedged, paramsOmitted = self.handle_param_bool(paramsOmitted, 'hedged', False)
                 if hedged is True:
-                    positionSide = 'LONG' if (side == 'buy') else 'SHORT'
-                    if reduceOnly is True:
+                    positionSide = 'SHORT'
+                    if side == 'buy':
+                        positionSide = 'LONG'
+                    if reduceOnly:
                         positionSide = 'SHORT' if (positionSide == 'LONG') else 'LONG'
                     request['positionSide'] = positionSide
         # handling with conditional orders
-        triggerPrice, stopLossPrice, takeProfitPrice = self.handle_trigger_prices(params)
-        stopLoss = self.safe_dict(params, 'stopLoss')
-        takeProfit = self.safe_dict(params, 'takeProfit')
+        self.check_trigger_prices(paramsOmitted)
+        triggerPrice = self.safe_number_2(paramsOmitted, 'triggerPrice', 'stopPrice')
+        stopLossPrice = self.safe_number(paramsOmitted, 'stopLossPrice')
+        takeProfitPrice = self.safe_number(paramsOmitted, 'takeProfitPrice')
+        stopLoss = self.safe_dict(paramsOmitted, 'stopLoss')
+        takeProfit = self.safe_dict(paramsOmitted, 'takeProfit')
         hasStopLoss = stopLoss is not None
         hasTakeProfit = takeProfit is not None
         triggerPriceTypes = {
@@ -4381,7 +4409,7 @@ class kucoin(Exchange, ImplicitAPI):
             'index': 'IP',
         }
         if triggerPrice is not None:
-            triggerDirection = self.safe_string(params, 'triggerDirection')
+            triggerDirection = self.safe_string(paramsOmitted, 'triggerDirection')
             if triggerDirection is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a triggerDirection parameter for trigger orders. Provide params.tringgerDirection or use params.stopLossPrice or params.takeProfitPrice instead of params.triggerPrice')
             request['triggerDirection'] = 'UP' if (triggerDirection == 'ascending') else 'DOWN'
@@ -4404,16 +4432,16 @@ class kucoin(Exchange, ImplicitAPI):
                 request['triggerDirection'] = 'UP' if (side == 'buy') else 'DOWN'
                 request['triggerPrice'] = self.price_to_precision(symbol, stopLossPrice)
                 if isContract is True:
-                    stopLossPriceType = self.safe_string_2(params, 'stopLossPriceType', 'triggerPriceType', 'mark')
+                    stopLossPriceType = self.safe_string_2(paramsOmitted, 'stopLossPriceType', 'triggerPriceType', 'mark')
                     request['triggerPriceType'] = self.safe_string(triggerPriceTypes, stopLossPriceType, stopLossPriceType)
             else:
                 request['triggerDirection'] = 'DOWN' if (side == 'buy') else 'UP'
                 request['triggerPrice'] = self.price_to_precision(symbol, takeProfitPrice)
                 if isContract is True:
-                    takeProfitPriceType = self.safe_string_2(params, 'takeProfitPriceType', 'triggerPriceType', 'mark')
+                    takeProfitPriceType = self.safe_string_2(paramsOmitted, 'takeProfitPriceType', 'triggerPriceType', 'mark')
                     request['triggerPriceType'] = self.safe_string(triggerPriceTypes, takeProfitPriceType, takeProfitPriceType)
-        params = self.omit(params, ['triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'triggerPriceType', 'triggerDirection', 'stopLoss', 'takeProfit', 'hedged'])
-        return self.extend(request, params)
+        paramsOmitted = self.omit(paramsOmitted, ['triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'triggerPriceType', 'triggerDirection', 'stopLoss', 'takeProfit', 'hedged'])
+        return self.extend(request, paramsOmitted)
 
     async def create_market_order_with_cost(self, symbol: str, side: OrderSide, cost: float, params: dict = {}) -> Order:
         """
@@ -4489,9 +4517,9 @@ class kucoin(Exchange, ImplicitAPI):
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             market = self.market(symbol)
-            if market['spot'] is True:
+            if self.safe_bool(market, 'spot', False):
                 isSpot = True
-            elif market['contract'] is True:
+            elif self.safe_bool(market, 'contract', False):
                 isContract = True
         if isSpot and isContract:
             raise BadRequest(self.id + ' createOrders() requires all orders to be either spot or contract')
@@ -4521,7 +4549,7 @@ class kucoin(Exchange, ImplicitAPI):
         ordersRequests = []
         symbol = None
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             if marketId is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
@@ -4534,8 +4562,8 @@ class kucoin(Exchange, ImplicitAPI):
             if type != 'limit':
                 raise BadRequest(self.id + ' createOrders() only supports limit orders')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_spot_order_request(marketId, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
@@ -4546,17 +4574,15 @@ class kucoin(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'orderList': ordersRequests,
         }
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
-        useSync = False
-        useSync, params = self.handle_option_and_params(params, 'createOrders', 'sync', False)
-        response = None
+        hf, paramsHf = self.handle_hf_and_params(params)
+        useSync, paramsSync = self.handle_option_bool_and_params(paramsHf, 'createOrders', 'sync', False)
+        response: dict
         if useSync:
-            response = await self.privatePostHfOrdersMultiSync(self.extend(request, params))
+            response = await self.privatePostHfOrdersMultiSync(self.extend(request, paramsSync))
         elif hf is True:
-            response = await self.privatePostHfOrdersMulti(self.extend(request, params))
+            response = await self.privatePostHfOrdersMulti(self.extend(request, paramsSync))
         else:
-            response = await self.privatePostOrdersMulti(self.extend(request, params))
+            response = await self.privatePostOrdersMulti(self.extend(request, paramsSync))
         #
         # {
         #     "code": "200000",
@@ -4587,8 +4613,7 @@ class kucoin(Exchange, ImplicitAPI):
         #           },
         # }
         #
-        data = self.safe_dict(response, 'data', {})
-        data = self.safe_list(data, 'data', [])
+        data = self.safe_list(self.safe_dict(response, 'data', {}), 'data', [])
         return self.parse_orders(data)
 
     async def create_contract_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
@@ -4605,14 +4630,14 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         ordersRequests = []
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             symbol = self.safe_string(rawOrder, 'symbol')
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             type = self.safe_string(rawOrder, 'type', '')
             side = self.safe_string(rawOrder, 'side')
-            amount = self.safe_value(rawOrder, 'amount')
-            price = self.safe_value(rawOrder, 'price')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
             orderRequest = self.create_contract_order_request(symbol, type, side, amount, price, orderParams)
             ordersRequests.append(orderRequest)
@@ -4660,6 +4685,8 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        if self.safe_bool(market, 'contract', False):
+            raise NotSupported(self.id + ' editOrder() supports spot markets only')
         request = {
             'symbol': market['id'],
         }
@@ -4682,7 +4709,7 @@ class kucoin(Exchange, ImplicitAPI):
         # }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4714,18 +4741,17 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'cancelOrder', 'uta', uta)
-        if uta:
-            return await self.cancel_uta_order(id, symbol, params)
-        marketType = None
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'cancelOrder', 'uta', uta)
+        if utaOption:
+            return await self.cancel_uta_order(id, symbol, paramsUta)
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType, params = self.handle_market_type_and_params('cancelOrder', market, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, paramsUta)
         if (marketType == 'spot') or (marketType == 'margin'):
-            return await self.cancel_spot_order(id, symbol, params)
+            return await self.cancel_spot_order(id, symbol, paramsMarketType)
         else:
-            return await self.cancel_contract_order(id, symbol, params)
+            return await self.cancel_contract_order(id, symbol, paramsMarketType)
 
     async def cancel_spot_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4756,27 +4782,24 @@ class kucoin(Exchange, ImplicitAPI):
         request = {}
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
-        useSync = False
-        useSync, params = self.handle_option_and_params(params, 'cancelOrder', 'sync', False)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('cancelOrder', params)
-        tradeType = self.safe_string(params, 'tradeType')  # keep it for backward compatibility
+        hf, paramsHf = self.handle_hf_and_params(params)
+        useSync, paramsSync = self.handle_option_bool_and_params(paramsHf, 'cancelOrder', 'sync', False)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelOrder', paramsSync)
+        tradeType = self.safe_string(paramsMarginMode, 'tradeType')  # keep it for backward compatibility
         isMarginOrder = tradeType == 'MARGIN_TRADE' or marginMode is not None
         if (hf is True) or useSync or isMarginOrder:
-            if trigger is not True:
+            if not trigger:
                 if symbol is None:
                     raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol parameter for hf orders')
                 market = self.market(symbol)
                 request['symbol'] = market['id']
         response = None
-        params = self.omit(params, ['clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType'])
+        paramsOmitted = self.omit(paramsMarginMode, ['clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType'])
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            if trigger is True:
+            if trigger:
                 if isMarginOrder:
-                    response = await self.privateDeleteHfMarginStopOrderCancelByClientOid(self.extend(request, params))
+                    response = await self.privateDeleteHfMarginStopOrderCancelByClientOid(self.extend(request, paramsOmitted))
                     data = self.safe_dict(response, 'data')
                     orderIds = self.safe_list(data, 'cancelledOrderIds', [])
                     orderId = self.safe_string(orderIds, 0)
@@ -4794,13 +4817,13 @@ class kucoin(Exchange, ImplicitAPI):
                     #        }
                     #    }
                     #
-                    response = await self.privateDeleteStopOrderCancelOrderByClientOid(self.extend(request, params))
+                    response = await self.privateDeleteStopOrderCancelOrderByClientOid(self.extend(request, paramsOmitted))
             elif isMarginOrder:
-                response = await self.privateDeleteHfMarginOrdersClientOrderClientOid(self.extend(request, params))
+                response = await self.privateDeleteHfMarginOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
             elif useSync:
-                response = await self.privateDeleteHfOrdersSyncClientOrderClientOid(self.extend(request, params))
+                response = await self.privateDeleteHfOrdersSyncClientOrderClientOid(self.extend(request, paramsOmitted))
             elif hf is True:
-                response = await self.privateDeleteHfOrdersClientOrderClientOid(self.extend(request, params))
+                response = await self.privateDeleteHfOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
                 #
                 #    {
                 #        "code": "200000",
@@ -4810,7 +4833,7 @@ class kucoin(Exchange, ImplicitAPI):
                 #    }
                 #
             else:
-                response = await self.privateDeleteOrderClientOrderClientOid(self.extend(request, params))
+                response = await self.privateDeleteOrderClientOrderClientOid(self.extend(request, paramsOmitted))
                 #
                 #    {
                 #        code: '200000',
@@ -4821,13 +4844,12 @@ class kucoin(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-            response = self.safe_dict(response, 'data')
-            return self.parse_order(response)
+            return self.parse_order(self.safe_dict(response, 'data', {}))
         else:
             request['orderId'] = id
-            if trigger is True:
+            if trigger:
                 if isMarginOrder:
-                    response = await self.privateDeleteHfMarginStopOrderCancelById(self.extend(request, params))
+                    response = await self.privateDeleteHfMarginStopOrderCancelById(self.extend(request, paramsOmitted))
                 else:
                     #
                     #    {
@@ -4835,13 +4857,13 @@ class kucoin(Exchange, ImplicitAPI):
                     #        data: { cancelledOrderIds: [ 'vs8lgpiuaco91qk8003vebu9' ] }
                     #    }
                     #
-                    response = await self.privateDeleteStopOrderOrderId(self.extend(request, params))
+                    response = await self.privateDeleteStopOrderOrderId(self.extend(request, paramsOmitted))
             elif isMarginOrder:
-                response = await self.privateDeleteHfMarginOrdersOrderId(self.extend(request, params))
+                response = await self.privateDeleteHfMarginOrdersOrderId(self.extend(request, paramsOmitted))
             elif useSync:
-                response = await self.privateDeleteHfOrdersSyncOrderId(self.extend(request, params))
+                response = await self.privateDeleteHfOrdersSyncOrderId(self.extend(request, paramsOmitted))
             elif hf is True:
-                response = await self.privateDeleteHfOrdersOrderId(self.extend(request, params))
+                response = await self.privateDeleteHfOrdersOrderId(self.extend(request, paramsOmitted))
                 #
                 #    {
                 #        "code": "200000",
@@ -4850,10 +4872,9 @@ class kucoin(Exchange, ImplicitAPI):
                 #        }
                 #    }
                 #
-                response = self.safe_dict(response, 'data', {})
-                return self.parse_order(response)
+                return self.parse_order(self.safe_dict(response, 'data', {}))
             else:
-                response = await self.privateDeleteOrdersOrderId(self.extend(request, params))
+                response = await self.privateDeleteOrdersOrderId(self.extend(request, paramsOmitted))
                 #
                 #    {
                 #        code: '200000',
@@ -4885,19 +4906,19 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
-        params = self.omit(params, ['clientOrderId'])
+        paramsOmitted = self.omit(params, ['clientOrderId'])
         request = {}
-        response = None
+        response: dict
         if clientOrderId is not None:
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument when cancelling by clientOrderId')
             market = self.market(symbol)
             request['symbol'] = market['id']
             request['clientOid'] = clientOrderId
-            response = await self.futuresPrivateDeleteOrdersClientOrderClientOid(self.extend(request, params))
+            response = await self.futuresPrivateDeleteOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
         else:
             request['orderId'] = id
-            response = await self.futuresPrivateDeleteOrdersOrderId(self.extend(request, params))
+            response = await self.futuresPrivateDeleteOrdersOrderId(self.extend(request, paramsOmitted))
         #
         #   {
         #       "code": "200000",
@@ -4930,26 +4951,26 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {}
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
+        paramsOmitted = self.omit(params, ['clientOid', 'clientOrderId']) if (clientOrderId is not None) else params
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            params = self.omit(params, ['clientOid', 'clientOrderId'])
         else:
             if id is None:
-                raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument or clientOrderId parameter')
+                raise ArgumentsRequired(self.id + ' cancelOrder() requires an id argument or clientOrderId parameter')
             request['orderId'] = id
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         request['symbol'] = market['id']
         accountMode = 'unified'
-        accountMode, params = self.handle_option_and_params(params, 'cancelOrder', 'accountMode', accountMode)
+        accountMode, paramsOmitted = self.handle_option_string_and_params(paramsOmitted, 'cancelOrder', 'accountMode', accountMode)
         request['accountMode'] = accountMode
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('cancelOrder', params)
+        marginMode, paramsOmitted = self.handle_margin_mode_and_params('cancelOrder', paramsOmitted)
         isUnified = (accountMode == 'unified')
-        tradeType = self.handle_trade_type(market['contract'], marginMode, isUnified, params)
+        tradeType = self.handle_trade_type(self.safe_bool(market, 'contract', False), marginMode, isUnified, paramsOmitted)
         request['tradeType'] = tradeType
-        response = await self.utaPrivatePostAccountModeOrderCancel(self.extend(request, params))
+        response = await self.utaPrivatePostAccountModeOrderCancel(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "200000",
@@ -4962,7 +4983,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -4988,18 +5009,17 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'cancelAllOrders', 'uta', uta)
-        if uta:
-            return await self.cancel_all_uta_orders(symbol, params)
-        marketType = None
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'cancelAllOrders', 'uta', uta)
+        if utaOption:
+            return await self.cancel_all_uta_orders(symbol, paramsUta)
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType, params = self.handle_market_type_and_params('cancelAllOrders', market, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, paramsUta)
         if (marketType == 'spot') or (marketType == 'margin'):
-            return await self.cancel_all_spot_orders(symbol, params)
+            return await self.cancel_all_spot_orders(symbol, paramsMarketType)
         else:
-            return await self.cancel_all_contract_orders(symbol, params)
+            return await self.cancel_all_contract_orders(symbol, paramsMarketType)
 
     async def cancel_all_spot_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -5023,21 +5043,21 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         request = {}
         trigger = self.safe_bool_2(params, 'trigger', 'stop', False)
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
-        params = self.omit(params, ['stop', 'trigger'])
-        marginMode, query = self.handle_margin_mode_and_params('cancelAllOrders', params)
+        hf, paramsHf = self.handle_hf_and_params(params)
+        paramsOmitted = self.omit(paramsHf, ['stop', 'trigger'])
+        marginMode, query = self.handle_margin_mode_and_params('cancelAllOrders', paramsOmitted)
         isMarginOrders = marginMode is not None
         if symbol is not None:
             request['symbol'] = self.market_id(symbol)
-        elif (trigger is not True) and isMarginOrders:
+        elif (not trigger) and isMarginOrders:
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument for margin non-trigger orders')
-        if isMarginOrders:
-            request['tradeType'] = self.options['marginModes'][marginMode]
-            if marginMode == 'isolated' and (trigger is True):
+        if marginMode is not None:
+            marginModes = self.safe_dict(self.options, 'marginModes', {})
+            request['tradeType'] = self.safe_string(marginModes, marginMode)
+            if marginMode == 'isolated' and (trigger):
                 raise BadRequest(self.id + ' cancelAllOrders does not support isolated margin for stop orders')
         response = None
-        if trigger is True:
+        if trigger:
             if isMarginOrders:
                 response = await self.privateDeleteHfMarginStopOrderCancel(self.extend(request, query))
             else:
@@ -5070,13 +5090,13 @@ class kucoin(Exchange, ImplicitAPI):
         request = {}
         if symbol is not None:
             request['symbol'] = self.market_id(symbol)
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
-        params = self.omit(params, ['stop', 'trigger'])
-        response = None
-        if (trigger is not None) and (trigger is not False):
-            response = await self.futuresPrivateDeleteStopOrders(self.extend(request, params))
+        trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
+        response: dict
+        if trigger:
+            response = await self.futuresPrivateDeleteStopOrders(self.extend(request, paramsOmitted))
         else:
-            response = await self.futuresPrivateDeleteOrders(self.extend(request, params))
+            response = await self.futuresPrivateDeleteOrders(self.extend(request, paramsOmitted))
         #
         #   {
         #       "code": "200000",
@@ -5108,17 +5128,21 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         isContract = market['contract']
-        tradeType = 'FUTURES' if (isContract is True) else 'SPOT'
+        tradeType = 'SPOT'
+        if isContract is True:
+            tradeType = 'FUTURES'
         trigger = False
-        trigger, params = self.handle_param_bool(params, 'trigger', trigger)
-        orderFilter = 'ADVANCED' if (trigger is True) else 'NORMAL'
+        triggerOption, paramsTrigger = self.handle_param_bool(params, 'trigger', trigger)
+        orderFilter = 'NORMAL'
+        if triggerOption is True:
+            orderFilter = 'ADVANCED'
         request = {
             'accountMode': 'unified',  # only unified account is supported for batch cancelling orders
             'symbol': market['id'],
             'tradeType': tradeType,
             'orderFilter': orderFilter,
         }
-        response = await self.utaPrivatePostAccountModeOrderCancelAll(self.extend(request, params))
+        response = await self.utaPrivatePostAccountModeOrderCancelAll(self.extend(request, paramsTrigger))
         #
         #     {
         #         "code": "200000",
@@ -5137,7 +5161,7 @@ class kucoin(Exchange, ImplicitAPI):
         orders = self.safe_list(data, 'items', [])
         return self.parse_orders(orders, market, None, None, {'status': 'canceled'})
 
-    async def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches a list of orders placed on the exchange
 
@@ -5164,14 +5188,15 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchOrdersByStatus', 'uta', uta)
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'uta', uta)
         marketType = None
         if symbol is None:
-            type = self.safe_string(params, 'type')  # exchange has specific param for order type
+            type = self.safe_string(paramsRequest, 'type')  # exchange has specific param for order type
             # todo check for better way to determine market type without symbol
             if type == 'spot' or type == 'margin' or type == 'swap' or type == 'future' or type == 'contract':
                 marketType = type
-                params = self.omit(params, 'type')
+                paramsRequest = self.omit(paramsRequest, 'type')
             else:
                 methodOptions = self.safe_dict(self.options, 'fetchOrdersByStatus', {})
                 methodDefaultType = self.safe_string_2(methodOptions, 'defaultType', 'type')
@@ -5181,17 +5206,17 @@ class kucoin(Exchange, ImplicitAPI):
                     marketType = methodDefaultType
         else:
             market = self.market(symbol)
-            marketType = market['type']
+            marketType = self.safe_string(market, 'type')
         if uta:
-            params = self.omit(params, 'uta')
-            params = self.extend(params, {'marketType': marketType})
-            return await self.fetch_uta_orders_by_status(status, symbol, since, limit, params)
-        elif (marketType == 'spot') or (marketType == 'margin'):
-            return await self.fetch_spot_orders_by_status(status, symbol, since, limit, params)
+            paramsRequest = self.omit(paramsRequest, 'uta')
+            paramsRequest = self.extend(paramsRequest, {'marketType': marketType})
+            return await self.fetch_uta_orders_by_status(status, symbol, since, limit, paramsRequest)
+        elif self.in_array(marketType, ['spot', 'margin']):
+            return await self.fetch_spot_orders_by_status(status, symbol, since, limit, paramsRequest)
         else:
-            return await self.fetch_contract_orders_by_status(status, symbol, since, limit, params)
+            return await self.fetch_contract_orders_by_status(status, symbol, since, limit, paramsRequest)
 
-    async def fetch_spot_orders_by_status(self, status: object, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_spot_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetch a list of spot orders
 
@@ -5223,12 +5248,11 @@ class kucoin(Exchange, ImplicitAPI):
         lowercaseStatus = status.lower()
         until = self.safe_integer(params, 'until')
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
+        hf, paramsHf = self.handle_hf_and_params(params)
         if (hf is True) and (symbol is None):
             raise ArgumentsRequired(self.id + ' fetchOrdersByStatus() requires a symbol parameter for hf orders')
-        params = self.omit(params, ['stop', 'trigger', 'till', 'until'])
-        marginMode, query = self.handle_margin_mode_and_params('fetchOrdersByStatus', params)
+        paramsOmitted = self.omit(paramsHf, ['stop', 'trigger', 'till', 'until'])
+        marginMode, query = self.handle_margin_mode_and_params('fetchOrdersByStatus', paramsOmitted)
         isMarginOrder = marginMode is not None
         if lowercaseStatus == 'open':
             lowercaseStatus = 'active'
@@ -5241,7 +5265,7 @@ class kucoin(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         request['tradeType'] = self.safe_string(self.options['marginModes'], marginMode, 'TRADE')
         response = None
-        if isMarginOrder and lowercaseStatus == 'active' and (trigger is not True):
+        if isMarginOrder and lowercaseStatus == 'active' and (not trigger):
             # hf margin open non-trigger orders require only symbol and tradeType params
             response = await self.privateGetHfMarginOrdersActive(self.extend(request, query))
         else:
@@ -5250,10 +5274,13 @@ class kucoin(Exchange, ImplicitAPI):
             if since is not None:
                 request['startAt'] = since
             if limit is not None:
-                request['pageSize'] = limit
+                if limit < 10:
+                    request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
+                else:
+                    request['pageSize'] = limit
             if (until is not None) and (until != 0):
                 request['endAt'] = until
-            if trigger is True:
+            if trigger:
                 if isMarginOrder:
                     response = await self.privateGetHfMarginStopOrders(self.extend(request, query))
                 else:
@@ -5317,7 +5344,7 @@ class kucoin(Exchange, ImplicitAPI):
         orders = self.safe_list(responseData, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
-    async def fetch_contract_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_contract_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         fetches a list of contract orders placed on the exchange
 
@@ -5338,21 +5365,27 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOrdersByStatus', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOrdersByStatus', symbol, since, limit, params)
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        until = self.safe_integer(params, 'until')
-        params = self.omit(params, ['stop', 'until', 'trigger'])
-        if status == 'closed':
-            status = 'done'
-        elif status == 'open':
-            status = 'active'
+            # paginate a (symbol, since, limit, params) method pinned to the contract endpoint
+            paramsContract = self.extend(paramsPaginate, {'paginate': False, 'uta': False})
+            if symbol is None:
+                paramsContract = self.extend(paramsContract, {'type': 'contract'})
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsContract)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsContract)
+        trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
+        until = self.safe_integer(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, ['stop', 'until', 'trigger'])
+        statuses = {
+            'closed': 'done',
+            'open': 'active',
+        }
+        statusRequest = self.safe_string(statuses, status, status)
         request = {}
         if trigger is not True:
-            request['status'] = status
-        elif status != 'active':
+            request['status'] = statusRequest
+        elif statusRequest != 'active':
             raise BadRequest(self.id + ' fetchOrdersByStatus() can only fetch untriggered stop orders')
         market = None
         if symbol is not None:
@@ -5362,11 +5395,11 @@ class kucoin(Exchange, ImplicitAPI):
             request['startAt'] = since
         if until is not None:
             request['endAt'] = until
-        response = None
+        response: dict
         if trigger is True:
-            response = await self.futuresPrivateGetStopOrders(self.extend(request, params))
+            response = await self.futuresPrivateGetStopOrders(self.extend(request, paramsOmitted))
         else:
-            response = await self.futuresPrivateGetOrders(self.extend(request, params))
+            response = await self.futuresPrivateGetOrders(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "200000",
@@ -5422,7 +5455,7 @@ class kucoin(Exchange, ImplicitAPI):
         orders = self.safe_list(responseData, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
-    async def fetch_uta_orders_by_status(self, status: object, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_uta_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
         helper method for fetching orders by status with uta endpoint
 
@@ -5443,44 +5476,48 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
         maxLimit = 200
-        paginate, params = self.handle_option_and_params(params, 'fetchOrdersByStatus', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrdersByStatus', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOrdersByStatus', symbol, since, limit, params, maxLimit)
+            # paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            paramsUtaPaginate = self.extend(paramsPaginate, {'paginate': False, 'uta': True})
+            if symbol is None:
+                paramsUtaPaginate = self.extend(paramsUtaPaginate, {'type': self.safe_string(paramsPaginate, 'marketType')})
+            if (status == 'active') or (status == 'open'):
+                return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsUtaPaginate, maxLimit)
         accountMode = 'unified'
-        accountMode, params = self.handle_option_and_params(params, 'fetchUtaOrdersByStatus', 'accountMode', accountMode)
+        accountModeOption, paramsAccountMode = self.handle_option_string_and_params(paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', accountMode)
         request = {
-            'accountMode': accountMode,
+            'accountMode': accountModeOption,
         }
         marketType = None
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            marketType = market['type']
+            marketType = self.safe_string(market, 'type')
             request['symbol'] = market['id']
         else:
-            marketType = self.safe_string(params, 'marketType')
-        params = self.omit(params, 'marketType')
+            marketType = self.safe_string(paramsAccountMode, 'marketType')
+        paramsOmitted = self.omit(paramsAccountMode, 'marketType')
         isContract = (marketType != 'spot') and (marketType != 'margin')
         if not isContract and (symbol is None):
             raise ArgumentsRequired(self.id + ' fetchOrdersByStatus() requires a symbol argument for spot and margin markets when using uta endpoint')
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchOrdersByStatus', params)
-        isUnified = (accountMode == 'unified')
-        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, params)
-        params['tradeType'] = tradeType
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrdersByStatus', paramsOmitted)
+        isUnified = (accountModeOption == 'unified')
+        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, paramsMarginMode)
+        paramsTradeType = self.extend(paramsMarginMode, {'tradeType': tradeType})
         if since is not None:
             request['startAt'] = since
-        request, params = self.handle_until_option('endAt', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsTradeType)
         if limit is not None:
-            request['pageSize'] = limit
+            requestUntil['pageSize'] = limit
         lowercaseStatus = status.lower()
         if lowercaseStatus == 'open':
             lowercaseStatus = 'active'
         elif lowercaseStatus == 'closed':
             lowercaseStatus = 'done'
-        response = None
+        response: dict
         if lowercaseStatus == 'active':
             #
             #     {
@@ -5530,9 +5567,9 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.utaPrivateGetAccountModeOrderOpenList(self.extend(request, params))
+            response = await self.utaPrivateGetAccountModeOrderOpenList(self.extend(requestUntil, paramsUntil))
         else:
-            response = await self.utaPrivateGetAccountModeOrderHistory(self.extend(request, params))
+            response = await self.utaPrivateGetAccountModeOrderHistory(self.extend(requestUntil, paramsUntil))
         data = self.safe_dict(response, 'data', {})
         orders = self.safe_list(data, 'items', [])
         return self.parse_orders(orders, market, since, limit)
@@ -5564,11 +5601,10 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchClosedOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, params)
-        return await self.fetch_orders_by_status('done', symbol, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate)
+        return await self.fetch_orders_by_status('done', symbol, since, limit, paramsPaginate)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -5600,11 +5636,10 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, params)
-        return await self.fetch_orders_by_status('active', symbol, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsPaginate)
+        return await self.fetch_orders_by_status('active', symbol, since, limit, paramsPaginate)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5632,23 +5667,27 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        if id is None:
-            raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument')
+        clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clientOid')
+        if (id is None) and (clientOrderId is None):
+            raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument or a clientOrderId parameter')
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchOrder', 'uta', uta)
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchOrder', 'uta', uta)
+        paramsOmitted = paramsRequest
         if uta:
-            params = self.omit(params, 'uta')
-            return await self.fetch_uta_order(id, symbol, params)
+            paramsOmitted = self.omit(paramsRequest, 'uta')
+        if uta:
+            return await self.fetch_uta_order(id, symbol, paramsOmitted)
         marketType = None
         if symbol is None:
-            marketType, params = self.handle_market_type_and_params('fetchOrder', None, params)
+            marketType, paramsOmitted = self.handle_market_type_and_params('fetchOrder', None, paramsOmitted)
         else:
             market = self.market(symbol)
-            marketType = market['type']
+            marketType = self.safe_string(market, 'type')
         if (marketType == 'spot') or (marketType == 'margin'):
-            return await self.fetch_spot_order(id, symbol, params)
+            return await self.fetch_spot_order(id, symbol, paramsOmitted)
         else:
-            return await self.fetch_contract_order(id, symbol, params)
+            return await self.fetch_contract_order(id, symbol, paramsOmitted)
 
     async def fetch_spot_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5677,36 +5716,34 @@ class kucoin(Exchange, ImplicitAPI):
         request = {}
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchOrder', params)
+        hf, paramsHf = self.handle_hf_and_params(params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrder', paramsHf)
         isMarginOrder = marginMode is not None
         market = None
         if symbol is not None:
             market = self.market(symbol)
         if (hf is True) or isMarginOrder:
-            if trigger is not True:
+            if not trigger:
                 if symbol is None:
                     raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol parameter for hf and margin orders')
                 request['symbol'] = self.safe_string(market, 'id')
-        params = self.omit(params, ['stop', 'clientOid', 'clientOrderId', 'trigger'])
-        response = None
+        paramsOmitted = self.omit(paramsMarginMode, ['stop', 'clientOid', 'clientOrderId', 'trigger'])
+        response: dict
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            if trigger is True:
+            if trigger:
                 if isMarginOrder:
-                    response = await self.privateGetHfMarginStopOrderClientOid(self.extend(request, params))
+                    response = await self.privateGetHfMarginStopOrderClientOid(self.extend(request, paramsOmitted))
                 else:
                     if symbol is not None:
                         request['symbol'] = self.safe_string(market, 'id')
-                    response = await self.privateGetStopOrderQueryOrderByClientOid(self.extend(request, params))
+                    response = await self.privateGetStopOrderQueryOrderByClientOid(self.extend(request, paramsOmitted))
             elif isMarginOrder:
-                response = await self.privateGetHfMarginOrdersClientOrderClientOid(self.extend(request, params))
+                response = await self.privateGetHfMarginOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
             elif hf is True:
-                response = await self.privateGetHfOrdersClientOrderClientOid(self.extend(request, params))
+                response = await self.privateGetHfOrdersClientOrderClientOid(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateGetOrderClientOrderClientOid(self.extend(request, params))
+                response = await self.privateGetOrderClientOrderClientOid(self.extend(request, paramsOmitted))
         else:
             # a special case for undefined ids
             # otherwise a wrong endpoint for all orders will be triggered
@@ -5714,21 +5751,21 @@ class kucoin(Exchange, ImplicitAPI):
             if id is None:
                 raise InvalidOrder(self.id + ' fetchOrder() requires an order id')
             request['orderId'] = id
-            if trigger is True:
+            if trigger:
                 if isMarginOrder:
-                    response = await self.privateGetHfMarginStopOrderOrderId(self.extend(request, params))
+                    response = await self.privateGetHfMarginStopOrderOrderId(self.extend(request, paramsOmitted))
                 else:
-                    response = await self.privateGetStopOrderOrderId(self.extend(request, params))
+                    response = await self.privateGetStopOrderOrderId(self.extend(request, paramsOmitted))
             elif isMarginOrder:
-                response = await self.privateGetHfMarginOrdersOrderId(self.extend(request, params))
+                response = await self.privateGetHfMarginOrdersOrderId(self.extend(request, paramsOmitted))
             elif hf is True:
-                response = await self.privateGetHfOrdersOrderId(self.extend(request, params))
+                response = await self.privateGetHfOrdersOrderId(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateGetOrdersOrderId(self.extend(request, params))
-        responseData = self.safe_dict(response, 'data', {})
-        if isinstance(responseData, list):
-            responseData = self.safe_value(responseData, 0)
-        return self.parse_order(responseData, market)
+                response = await self.privateGetOrdersOrderId(self.extend(request, paramsOmitted))
+        responseData = self.safe_dict(response, 'data')
+        if responseData is None:
+            responseData = self.safe_dict(self.safe_list(response, 'data', []), 0, {})
+        return self.parse_order(self.extend({}, responseData), market)
 
     async def fetch_contract_order(self, id: Str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5745,12 +5782,11 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        response = None
+        response: dict
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            params = self.omit(params, ['clientOid', 'clientOrderId'])
-            response = await self.futuresPrivateGetOrdersByClientOid(self.extend(request, params))
+            response = await self.futuresPrivateGetOrdersByClientOid(self.extend(request, self.omit(params, ['clientOid', 'clientOrderId'])))
         else:
             if id is None:
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires an order id argument or clientOrderId in params')
@@ -5801,7 +5837,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         market = self.market(symbol) if (symbol is not None) else None
         responseData = self.safe_dict(response, 'data', {})
-        return self.parse_order(responseData, market)
+        return self.parse_order(self.extend({}, responseData), market)
 
     async def fetch_uta_order(self, id: Str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -5821,9 +5857,9 @@ class kucoin(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrder() requires a symbol argument for uta orders')
         request = {}
         clientOrderId = self.safe_string_2(params, 'clientOid', 'clientOrderId')
+        paramsOmitted = self.omit(params, ['clientOid', 'clientOrderId']) if (clientOrderId is not None) else params
         if clientOrderId is not None:
             request['clientOid'] = clientOrderId
-            params = self.omit(params, ['clientOid', 'clientOrderId'])
         else:
             if id is None:
                 raise ArgumentsRequired(self.id + ' fetchOrder() requires an id argument or clientOrderId parameter')
@@ -5833,14 +5869,14 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request['symbol'] = market['id']
         accountMode = 'unified'
-        accountMode, params = self.handle_option_and_params(params, 'fetchOrder', 'accountMode', accountMode)
+        accountMode, paramsOmitted = self.handle_option_string_and_params(paramsOmitted, 'fetchOrder', 'accountMode', accountMode)
         request['accountMode'] = accountMode
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchOrder', params)
+        marginMode, paramsOmitted = self.handle_margin_mode_and_params('fetchOrder', paramsOmitted)
         isUnified = (accountMode == 'unified')
-        tradeType = self.handle_trade_type(market['contract'], marginMode, isUnified, params)
+        tradeType = self.handle_trade_type(self.safe_bool(market, 'contract', False), marginMode, isUnified, paramsOmitted)
         request['tradeType'] = tradeType
-        response = await self.utaPrivateGetAccountModeOrderDetail(self.extend(request, params))
+        response = await self.utaPrivateGetAccountModeOrderDetail(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "200000",
@@ -5883,7 +5919,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def handle_trade_type(self, isContractMarket: bool = False, marginMode: Str = None, isUnified: bool = False, params: dict = {}) -> Str:
         tradeType = self.safe_string(params, 'tradeType')
@@ -5905,16 +5941,16 @@ class kucoin(Exchange, ImplicitAPI):
         tradeType = self.safe_string(order, 'tradeType')
         utaTradeTypes = ['SPOT', 'CROSS', 'ISOLATED', 'FUTURES']  # tradeType specific for uta endpoint
         isUtaOrder = self.in_array(tradeType, utaTradeTypes)
-        if 'sizeUnit' in order:  # property specific for uta endpoint
+        if self.safe_string(order, 'sizeUnit') is not None:  # property specific for uta endpoint
             isUtaOrder = True
         if isUtaOrder:
             return self.parse_uta_order(order, market)
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
-        if (market is not None) and (market['contract'] is True):
-            return self.parse_contract_order(order, market)
+        marketResolved = self.safe_market(marketId, market)
+        if (marketResolved is not None) and (self.safe_bool(marketResolved, 'contract', False)):
+            return self.parse_contract_order(order, marketResolved)
         else:
-            return self.parse_spot_order(order, market)
+            return self.parse_spot_order(order, marketResolved)
 
     def parse_contract_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -5976,8 +6012,8 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         orderId = self.safe_string_2(order, 'id', 'orderId')
         type = self.safe_string(order, 'type')
         timestamp = self.safe_integer(order, 'createdAt')
@@ -5994,8 +6030,8 @@ class kucoin(Exchange, ImplicitAPI):
         cost = self.safe_string(order, 'filledValue')
         average = self.safe_string(order, 'avgDealPrice')
         if (average is None) and Precise.string_gt(filled, '0'):
-            contractSize = self.safe_string(market, 'contractSize')
-            if market['linear'] is True:
+            contractSize = self.safe_string(marketResolved, 'contractSize')
+            if self.safe_bool(marketResolved, 'linear', False):
                 average = Precise.string_div(cost, Precise.string_mul(contractSize, filled))
             else:
                 average = Precise.string_div(Precise.string_mul(contractSize, filled), cost)
@@ -6006,8 +6042,8 @@ class kucoin(Exchange, ImplicitAPI):
         cancelExist = self.safe_bool(order, 'cancelExist', False)
         status = None
         if isActive is not None:
-            status = 'open' if (isActive is True) else 'closed'
-        status = 'canceled' if (cancelExist is True) else status
+            status = 'open' if (isActive) else 'closed'
+        status = 'canceled' if (cancelExist) else status
         fee = None
         if feeCost is not None:
             fee = {
@@ -6043,7 +6079,7 @@ class kucoin(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': lastUpdateTimestamp,
             'average': average,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
     def parse_spot_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -6178,16 +6214,16 @@ class kucoin(Exchange, ImplicitAPI):
         responseStatus = self.safe_string(order, 'status')
         status = None
         if isActive is not None:
-            if isActive is True:
+            if isActive:
                 status = 'open'
             else:
                 status = 'closed'
         if trigger:
             if responseStatus == 'NEW':
                 status = 'open'
-            elif (isActive is not True) and (stopTriggered is not True):
+            elif (isActive is not True) and (not stopTriggered):
                 status = 'cancelled'
-        if cancelExist is True:
+        if cancelExist:
             status = 'canceled'
         if responseStatus == 'fail':
             status = 'rejected'
@@ -6267,8 +6303,8 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         timestamp = self.safe_integer_product_2(order, 'orderTime', 'ts', 0.000001)
         lastUpdateTimestamp = self.safe_integer_product(order, 'updatedTime', 0.000001)
         rawTimeInForce = self.safe_string(order, 'timeInForce')
@@ -6315,7 +6351,7 @@ class kucoin(Exchange, ImplicitAPI):
             'stopLossPrice': self.safe_string(order, 'slTriggerPrice'),
             'takeProfitPrice': self.safe_string(order, 'tpTriggerPrice'),
             'info': order,
-        }, market)
+        }, marketResolved)
 
     def parse_order_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
@@ -6388,16 +6424,17 @@ class kucoin(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType, params = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        paramsRequest = None
+        marketType, paramsRequest = self.handle_market_type_and_params('fetchMyTrades', market, params)
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchMyTrades', 'uta', uta)
+        uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchMyTrades', 'uta', uta)
         if uta:
-            params = self.extend(params, {'marketType': marketType})
-            return await self.fetch_my_uta_trades(symbol, since, limit, params)
+            paramsRequest = self.extend(paramsRequest, {'marketType': marketType})
+            return await self.fetch_my_uta_trades(symbol, since, limit, paramsRequest)
         if (marketType == 'spot') or (marketType == 'margin'):
-            return await self.fetch_my_spot_trades(symbol, since, limit, params)
+            return await self.fetch_my_spot_trades(symbol, since, limit, paramsRequest)
         else:
-            return await self.fetch_my_contract_trades(symbol, since, limit, params)
+            return await self.fetch_my_contract_trades(symbol, since, limit, paramsRequest)
 
     async def fetch_my_spot_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -6419,28 +6456,29 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paramsRequest = None
+        paginate, paramsRequest = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsRequest)
         request = {}
         hf = None
-        hf, params = self.handle_hf_and_params(params)
+        hf, paramsRequest = self.handle_hf_and_params(paramsRequest)
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchMyTrades', params)
+        marginMode, paramsRequest = self.handle_margin_mode_and_params('fetchMyTrades', paramsRequest)
         isMargin = marginMode is not None
         if isMargin:
             hf = True
-            request['tradeType'] = None if (marginMode is None) else self.safe_string(self.options['marginModes'], marginMode, marginMode)
+            request['tradeType'] = self.safe_string(self.options['marginModes'], marginMode, marginMode)
         if (hf is True) and symbol is None:
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol parameter for hf or margin orders')
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        method = self.options['fetchMyTradesMethod']
+        method = self.safe_string(self.options, 'fetchMyTradesMethod')
         parseResponseData = False
         response = None
-        request, params = self.handle_until_option('endAt', request, params)
+        request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
         if hf is True:
             # does not return trades earlier than 2019-02-18T00:00:00Z
             if limit is not None:
@@ -6449,21 +6487,21 @@ class kucoin(Exchange, ImplicitAPI):
                 # only returns trades up to one week after the since param
                 request['startAt'] = since
             if isMargin:
-                response = await self.privateGetHfMarginFills(self.extend(request, params))
+                response = await self.privateGetHfMarginFills(self.extend(request, paramsRequest))
             else:
-                response = await self.privateGetHfFills(self.extend(request, params))
-        elif method == 'private_get_fills':
+                response = await self.privateGetHfFills(self.extend(request, paramsRequest))
+        elif (method == 'privateGetFills') or (method == 'private_get_fills'):
             # does not return trades earlier than 2019-02-18T00:00:00Z
             if since is not None:
                 # only returns trades up to one week after the since param
                 request['startAt'] = since
-            response = await self.privateGetFills(self.extend(request, params))
-        elif method == 'private_get_limit_fills':
+            response = await self.privateGetFills(self.extend(request, paramsRequest))
+        elif (method == 'privateGetLimitFills') or (method == 'private_get_limit_fills'):
             # does not return trades earlier than 2019-02-18T00:00:00Z
             # takes no params
             # only returns first 1000 trades (not only "in the last 24 hours" as stated in the docs)
             parseResponseData = True
-            response = await self.privateGetLimitFills(self.extend(request, params))
+            response = await self.privateGetLimitFills(self.extend(request, paramsRequest))
         else:
             raise ExchangeError(self.id + ' fetchMyTradesMethod() invalid method')
         #
@@ -6510,13 +6548,12 @@ class kucoin(Exchange, ImplicitAPI):
         # v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         trades = None
         if parseResponseData:
-            trades = data
+            trades = self.safe_list(response, 'data', [])
         else:
             trades = self.safe_list(data, 'items', [])
-        # v1 may put a bare list or dict under data; normalize once for parseTrades
         tradesList = []
         if trades is not None:
-            tradesList = self.to_array(trades)
+            tradesList = trades
         return self.parse_trades(tradesList, market, since, limit)
 
     async def fetch_my_contract_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -6535,10 +6572,9 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
         request = {
             # orderId (String) [optional] Fills for a specific order (other parameters can be ignored if specified)
             # symbol (String) [optional] Symbol of the contract
@@ -6555,8 +6591,8 @@ class kucoin(Exchange, ImplicitAPI):
             request['startAt'] = since
         if limit is not None:
             request['pageSize'] = min(1000, limit)
-        request, params = self.handle_until_option('endAt', request, params)
-        response = await self.futuresPrivateGetFills(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsPaginate)
+        response = await self.futuresPrivateGetFills(self.extend(requestUntil, paramsUntil))
         #
         #    {
         #        "code": "200000",
@@ -6616,38 +6652,36 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paginate, paramsRequest = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
-        marketType = self.safe_string(params, 'marketType')
-        if marketType is not None:
-            params = self.omit(params, 'marketType')
+            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsRequest)
+        marketType = self.safe_string(paramsRequest, 'marketType')
+        paramsOmitted = self.omit(paramsRequest, 'marketType') if (marketType is not None) else paramsRequest
         request = {}
         isContract = False
         market = None
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-            isContract = market['contract']
+            isContract = self.safe_bool(market, 'contract', False)
         elif (marketType == 'spot') or (marketType == 'margin'):
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol parameter for uta spot or margin trades')
         else:
             isContract = True
         accountMode = 'unified'
-        accountMode, params = self.handle_option_and_params(params, 'fetchMyTrades', 'accountMode', accountMode)
+        accountMode, paramsOmitted = self.handle_option_string_and_params(paramsOmitted, 'fetchMyTrades', 'accountMode', accountMode)
         request['accountMode'] = accountMode
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchMyTrades', params)
+        marginMode, paramsOmitted = self.handle_margin_mode_and_params('fetchMyTrades', paramsOmitted)
         isUnified = (accountMode == 'unified')
-        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, params)
+        tradeType = self.handle_trade_type(isContract, marginMode, isUnified, paramsOmitted)
         request['tradeType'] = tradeType
         if since is not None:
             request['startAt'] = since
         if limit is not None:
             request['pageSize'] = limit
-        request, params = self.handle_until_option('endAt', request, params)
-        response = await self.utaPrivateGetAccountModeOrderExecution(self.extend(request, params))
+        request, paramsOmitted = self.handle_until_option('endAt', request, paramsOmitted)
+        response = await self.utaPrivateGetAccountModeOrderExecution(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "200000",
@@ -6711,17 +6745,16 @@ class kucoin(Exchange, ImplicitAPI):
         #     request['pageSize'] = limit;
         # }
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchTrades', 'uta', uta)
-        response = None
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTrades', 'uta', uta)
+        response: dict
         trades = None
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTrades', market, params)
-        if uta:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTrades', market, paramsUta)
+        if utaOption:
             if (type == 'spot') or (type == 'margin'):
                 request['tradeType'] = 'SPOT'
             else:
                 request['tradeType'] = 'FUTURES'
-            response = await self.utaGetMarketTrade(self.extend(request, params))
+            response = await self.utaGetMarketTrade(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -6743,7 +6776,7 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             trades = self.safe_list(data, 'list', [])
         elif (type == 'spot') or (type == 'margin'):
-            response = await self.publicGetMarketHistories(self.extend(request, params))
+            response = await self.publicGetMarketHistories(self.extend(request, paramsMarketType))
             #
             #     {
             #         "code": "200000",
@@ -6760,7 +6793,7 @@ class kucoin(Exchange, ImplicitAPI):
             #
             trades = self.safe_list(response, 'data', [])
         else:
-            response = await self.futuresPublicGetTradeHistory(self.extend(request, params))
+            response = await self.futuresPublicGetTradeHistory(self.extend(request, paramsMarketType))
             #
             #      {
             #          "code": "200000",
@@ -6785,14 +6818,14 @@ class kucoin(Exchange, ImplicitAPI):
         return self.parse_trades(tradesList, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
-        if 'liquidityRole' in trade:  # property specific to myTrades from uta endpoint
+        if self.safe_string(trade, 'liquidityRole') is not None:  # property specific to myTrades from uta endpoint
             return self.parse_my_uta_trade(trade, market)
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market)
-        if (market is None) or (market['spot'] is True):
-            return self.parse_spot_or_uta_trade(trade, market)
+        marketResolved = self.safe_market(marketId, market)
+        if (marketResolved is None) or (self.safe_bool(marketResolved, 'spot', False)):
+            return self.parse_spot_or_uta_trade(trade, marketResolved)
         else:
-            return self.parse_contract_trade(trade, market)
+            return self.parse_contract_trade(trade, marketResolved)
 
     def parse_spot_or_uta_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -6883,18 +6916,18 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-')
         id = self.safe_string_2(trade, 'tradeId', 'id')
         orderId = self.safe_string(trade, 'orderId')
         takerOrMaker = self.safe_string(trade, 'liquidity')
-        timestamp = self.safe_integer_2(trade, 'time', 'ts')
-        if timestamp is not None:
-            timestamp = self.parse_to_int(timestamp / 1000000)
-        else:
-            timestamp = self.safe_integer(trade, 'createdAt')
-            # if it's a historical v1 trade, the exchange returns timestamp in seconds
-            if ('dealValue' in trade) and (timestamp is not None):
-                timestamp = timestamp * 1000
+        nanoseconds = self.safe_integer_2(trade, 'time', 'ts')
+        createdAt = self.safe_integer(trade, 'createdAt')
+        # if it's a historical v1 trade, the exchange returns timestamp in seconds
+        timestamp = createdAt
+        if (self.safe_string(trade, 'dealValue') is not None) and (createdAt is not None):
+            timestamp = createdAt * 1000
+        if nanoseconds is not None:
+            timestamp = self.parse_to_int(nanoseconds / 1000000)
         priceString = self.safe_string_2(trade, 'price', 'dealPrice')
         amountString = self.safe_string_2(trade, 'size', 'amount')
         side = self.safe_string(trade, 'side')
@@ -6904,7 +6937,7 @@ class kucoin(Exchange, ImplicitAPI):
             feeCurrencyId = self.safe_string(trade, 'feeCurrency')
             feeCurrency = self.safe_currency_code(feeCurrencyId)
             if feeCurrency is None:
-                feeCurrency = market['quote'] if (side == 'sell') else market['base']
+                feeCurrency = marketResolved['quote'] if (side == 'sell') else marketResolved['base']
             fee = {
                 'cost': feeCostString,
                 'currency': feeCurrency,
@@ -6920,7 +6953,7 @@ class kucoin(Exchange, ImplicitAPI):
             'order': orderId,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'takerOrMaker': takerOrMaker,
             'side': side,
@@ -6928,7 +6961,7 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def parse_contract_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -7007,18 +7040,18 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market, '-')
         id = self.safe_string_2(trade, 'tradeId', 'id')
         orderId = self.safe_string(trade, 'orderId')
         takerOrMaker = self.safe_string(trade, 'liquidity')
-        timestamp = self.safe_integer(trade, 'ts')
-        if timestamp is not None:
-            timestamp = self.parse_to_int(timestamp / 1000000)
-        else:
-            timestamp = self.safe_integer(trade, 'createdAt')
-            # if it's a historical v1 trade, the exchange returns timestamp in seconds
-            if ('dealValue' in trade) and (timestamp is not None):
-                timestamp = timestamp * 1000
+        nanoseconds = self.safe_integer(trade, 'ts')
+        createdAt = self.safe_integer(trade, 'createdAt')
+        # if it's a historical v1 trade, the exchange returns timestamp in seconds
+        timestamp = createdAt
+        if (self.safe_string(trade, 'dealValue') is not None) and (createdAt is not None):
+            timestamp = createdAt * 1000
+        if nanoseconds is not None:
+            timestamp = self.parse_to_int(nanoseconds / 1000000)
         priceString = self.safe_string_2(trade, 'price', 'dealPrice')
         amountString = self.safe_string_2(trade, 'size', 'amount')
         side = self.safe_string(trade, 'side')
@@ -7028,7 +7061,7 @@ class kucoin(Exchange, ImplicitAPI):
             feeCurrencyId = self.safe_string(trade, 'feeCurrency')
             feeCurrency = self.safe_currency_code(feeCurrencyId)
             if feeCurrency is None:
-                feeCurrency = market['quote'] if (side == 'sell') else market['base']
+                feeCurrency = marketResolved['quote'] if (side == 'sell') else marketResolved['base']
             fee = {
                 'cost': feeCostString,
                 'currency': feeCurrency,
@@ -7039,7 +7072,7 @@ class kucoin(Exchange, ImplicitAPI):
             type = None
         costString = self.safe_string_2(trade, 'funds', 'value')
         if costString is None:
-            contractSize = self.safe_string(market, 'contractSize')
+            contractSize = self.safe_string(marketResolved, 'contractSize')
             contractCost = Precise.string_mul(priceString, amountString)
             costString = Precise.string_mul(contractCost, contractSize)
         return self.safe_trade({
@@ -7048,7 +7081,7 @@ class kucoin(Exchange, ImplicitAPI):
             'order': orderId,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'takerOrMaker': takerOrMaker,
             'side': side,
@@ -7056,7 +7089,7 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def parse_my_uta_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -7078,7 +7111,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer_product(trade, 'executionTime', 0.000001)
         fee = {
             'cost': self.safe_string(trade, 'fee'),
@@ -7090,7 +7123,7 @@ class kucoin(Exchange, ImplicitAPI):
             'order': self.safe_string(trade, 'orderId'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': self.safe_string_lower(trade, 'orderType'),
             'takerOrMaker': self.safe_string_lower(trade, 'liquidityRole'),
             'side': self.safe_string_lower(trade, 'side'),
@@ -7098,7 +7131,7 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': self.safe_string(trade, 'size'),
             'cost': self.safe_string(trade, 'value'),
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
@@ -7117,17 +7150,17 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchTradingFee', 'uta', uta)
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchTradingFee', 'uta', uta)
         request = {}
-        response = None
+        response: dict
         entry = None
-        if uta:
-            if market['spot'] is True:
+        if utaOption:
+            if self.safe_bool(market, 'spot', False):
                 request['tradeType'] = 'SPOT'
             else:
                 request['tradeType'] = 'FUTURES'
             request['symbol'] = market['id']
-            response = await self.utaPrivateGetUserFeeRate(self.extend(request, params))
+            response = await self.utaPrivateGetUserFeeRate(self.extend(request, paramsUta))
             #
             #     {
             #         "code": "200000",
@@ -7146,9 +7179,9 @@ class kucoin(Exchange, ImplicitAPI):
             data = self.safe_dict(response, 'data', {})
             dataList = self.safe_list(data, 'list', [])
             entry = self.safe_dict(dataList, 0)
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             request['symbols'] = market['id']
-            response = await self.privateGetTradeFees(self.extend(request, params))
+            response = await self.privateGetTradeFees(self.extend(request, paramsUta))
             #
             #     {
             #         "code": "200000",
@@ -7165,7 +7198,7 @@ class kucoin(Exchange, ImplicitAPI):
             entry = self.safe_dict(data, 0)
         else:
             request['symbol'] = market['id']
-            response = await self.futuresPrivateGetTradeFees(self.extend(request, params))
+            response = await self.futuresPrivateGetTradeFees(self.extend(request, paramsUta))
             #
             #     {
             #         "code": "200000",
@@ -7188,7 +7221,7 @@ class kucoin(Exchange, ImplicitAPI):
             'tierBased': True,
         }
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -7197,14 +7230,14 @@ class kucoin(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         if self.markets is None:
             await self.load_markets()
-        self.check_address(address)
+        self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
         request = {
             'currency': currency['id'],
@@ -7215,22 +7248,20 @@ class kucoin(Exchange, ImplicitAPI):
             # 'remark': 'optional',
             # 'chain': 'OMNI', // 'ERC20', 'TRC20', default is ERC20, This only apply for multi-chain currency, and there is no need for single chain currency.
         }
-        if tag is not None:
-            request['memo'] = tag
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        if tagWithdrawTag is not None:
+            request['memo'] = tagWithdrawTag
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
-            _netIdTmp = self.network_code_to_id(networkCode, currency['code'])
+            _netIdTmp = self.network_code_to_id(networkCode, self.safe_string(currency, 'code'))
             if _netIdTmp is not None:
                 request['chain'] = _netIdTmp.lower()
         amountString = self.currency_to_precision(code, amount, networkCode)
         if amountString is not None:
             request['amount'] = float(amountString)
-        includeFee = None
-        includeFee, params = self.handle_option_and_params(params, 'withdraw', 'includeFee', False)
+        includeFee, paramsIncludeFee = self.handle_option_bool_and_params(paramsNetworkCode, 'withdraw', 'includeFee', False)
         if includeFee:
             request['feeDeductType'] = 'INTERNAL'
-        response = await self.privatePostWithdrawals(self.extend(request, params))
+        response = await self.privatePostWithdrawals(self.extend(request, paramsIncludeFee))
         #
         # the id is inside "data"
         #
@@ -7242,9 +7273,17 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_transaction(data, currency)
+        transaction = self.parse_transaction(data, currency)
+        # the response only has the withdrawalId
+        withdrawal = self.extend(transaction, {
+            'type': 'withdrawal',
+            'amount': self.parse_number(amountString),
+            'address': address,
+            'addressTo': address,
+        })
+        return withdrawal
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'SUCCESS': 'ok',
             'PROCESSING': 'pending',
@@ -7302,16 +7341,20 @@ class kucoin(Exchange, ImplicitAPI):
         code = self.safe_currency_code(currencyId, currency)
         address = self.safe_string(transaction, 'address')
         amount = self.safe_string(transaction, 'amount')
-        txid = self.safe_string(transaction, 'walletTxId')
-        if txid is not None:
-            txidParts = txid.split('@')
+        walletTxId = self.safe_string(transaction, 'walletTxId')
+        txid = None
+        if walletTxId is not None:
+            txidParts = walletTxId.split('@')
             numTxidParts = len(txidParts)
             if numTxidParts > 1:
+                txidAddress = txidParts[1]
                 if address is None:
-                    if len(txidParts[1]) > 1:
-                        address = txidParts[1]
-            txid = txidParts[0]
-        type = 'withdrawal' if (txid is None) else 'deposit'
+                    if len(txidAddress) > 1:
+                        address = txidAddress
+            txid = self.safe_string(txidParts, 0)
+        type = 'deposit'
+        if txid is None:
+            type = 'withdrawal'
         rawStatus = self.safe_string(transaction, 'status')
         fee = None
         feeCost = self.safe_string(transaction, 'fee')
@@ -7324,16 +7367,19 @@ class kucoin(Exchange, ImplicitAPI):
                 'rate': self.parse_number(rate),
                 'currency': code,
             }
-        timestamp = self.safe_integer_2(transaction, 'createdAt', 'createAt')
-        updated = self.safe_integer(transaction, 'updatedAt')
-        isV1 = not ('createdAt' in transaction)
+        createdAt = self.safe_integer_2(transaction, 'createdAt', 'createAt')
+        updatedAt = self.safe_integer(transaction, 'updatedAt')
+        isV1 = (self.safe_integer(transaction, 'createdAt') is None)
         # if it's a v1 structure
         if isV1:
-            type = 'withdrawal' if ('address' in transaction) else 'deposit'
-            if timestamp is not None:
-                timestamp = timestamp * 1000
-            if updated is not None:
-                updated = updated * 1000
+            if self.safe_string(transaction, 'address') is not None:
+                type = 'withdrawal'
+            else:
+                type = 'deposit'
+        createdAtMs = None if (createdAt is None) else createdAt * 1000
+        updatedAtMs = None if (updatedAt is None) else updatedAt * 1000
+        timestamp = createdAtMs if isV1 else createdAt
+        updated = updatedAtMs if isV1 else updatedAt
         internal = self.safe_bool(transaction, 'isInner')
         tag = self.safe_string(transaction, 'memo')
         chainId = self.safe_string(transaction, 'chain')
@@ -7379,32 +7425,36 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         accountType = 'main'
-        accountType, params = self.handle_option_and_params(params, 'fetchDeposits', 'accountType', accountType)
+        paramsRequest = None
+        accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchDeposits', 'accountType', accountType)
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
-        if accountType == 'contract':
-            return await self.fetch_contract_deposits(code, since, limit, params)
+        accountId = self.safe_string(accountsByType, accountType, accountType)
+        if accountId == 'contract':
+            return await self.fetch_contract_deposits(code, since, limit, paramsRequest)
         paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchDeposits', 'paginate')
+        paginate, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchDeposits', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, paramsRequest)
         request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
         if limit is not None:
-            request['pageSize'] = limit
-        request, params = self.handle_until_option('endAt', request, params)
+            if limit < 10:
+                request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
+            else:
+                request['pageSize'] = limit
+        request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
         response = None
         if since is not None and since < 1550448000000:
             # if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = self.parse_to_int(since / 1000)
-            response = await self.privateGetHistDeposits(self.extend(request, params))
+            response = await self.privateGetHistDeposits(self.extend(request, paramsRequest))
         else:
             if since is not None:
                 request['startAt'] = since
-            response = await self.privateGetDeposits(self.extend(request, params))
+            response = await self.privateGetDeposits(self.extend(request, paramsRequest))
         #
         #     {
         #         "code": "200000",
@@ -7518,33 +7568,37 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         accountType = 'main'
-        accountType, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'accountType', accountType)
+        paramsRequest = None
+        accountType, paramsRequest = self.handle_option_string_and_params(params, 'fetchWithdrawals', 'accountType', accountType)
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
-        accountType = self.safe_string(accountsByType, accountType, accountType)
-        if accountType == 'contract':
-            return await self.fetch_contract_withdrawals(code, since, limit, params)
+        accountId = self.safe_string(accountsByType, accountType, accountType)
+        if accountId == 'contract':
+            return await self.fetch_contract_withdrawals(code, since, limit, paramsRequest)
         maxLimit = 500
         paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'paginate')
+        paginate, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchWithdrawals', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, params, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, paramsRequest, maxLimit)
         request = {}
         currency = None
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
         if limit is not None:
-            request['pageSize'] = limit
-        request, params = self.handle_until_option('endAt', request, params)
+            if limit < 10:
+                request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
+            else:
+                request['pageSize'] = limit
+        request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
         response = None
         if since is not None and since < 1550448000000:
             # if since is earlier than 2019-02-18T00:00:00Z
             request['startAt'] = self.parse_to_int(since / 1000)
-            response = await self.privateGetHistWithdrawals(self.extend(request, params))
+            response = await self.privateGetHistWithdrawals(self.extend(request, paramsRequest))
         else:
             if since is not None:
                 request['startAt'] = since
-            response = await self.privateGetWithdrawals(self.extend(request, params))
+            response = await self.privateGetWithdrawals(self.extend(request, paramsRequest))
         #
         #     {
         #         "code": "200000",
@@ -7671,41 +7725,38 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchBalance', 'uta', uta)
-        if uta:
-            return await self.fetch_uta_balance(params)
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchBalance', 'uta', uta)
+        if utaOption:
+            return await self.fetch_uta_balance(paramsUta)
         response = None
         request = {}
-        code = self.safe_string(params, 'code')
+        code = self.safe_string(paramsUta, 'code')
         currency = None
         if code is not None:
             currency = self.currency(code)
-        requestedType = 'spot'
-        requestedType, params = self.handle_market_type_and_params('fetchBalance', None, params)
+        requestedType, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, paramsUta)
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         type = self.safe_string(accountsByType, requestedType, requestedType)
-        params = self.omit(params, 'type')
+        paramsOmitted = self.omit(paramsMarketType, 'type')
         if type == 'contract':
-            return await self.fetch_contract_balance(params)
-        hf = None
-        hf, params = self.handle_hf_and_params(params)
+            return await self.fetch_contract_balance(paramsOmitted)
+        hf, paramsHf = self.handle_hf_and_params(paramsOmitted)
         if (hf is True) and (type != 'main'):
             type = 'trade_hf'
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchBalance', params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBalance', paramsHf)
         isolated = (marginMode == 'isolated') or (type == 'isolated')
         cross = (marginMode == 'cross') or (type == 'margin')
         if isolated:
             if currency is not None:
                 request['balanceCurrency'] = currency['id']
-            response = await self.privateGetIsolatedAccounts(self.extend(request, params))
+            response = await self.privateGetIsolatedAccounts(self.extend(request, paramsMarginMode))
         elif cross:
-            response = await self.privateGetMarginAccount(self.extend(request, params))
+            response = await self.privateGetMarginAccount(self.extend(request, paramsMarginMode))
         else:
             if currency is not None:
                 request['currency'] = currency['id']
             request['type'] = type
-            response = await self.privateGetAccounts(self.extend(request, params))
+            response = await self.privateGetAccounts(self.extend(request, paramsMarginMode))
         #
         # Spot
         #
@@ -7790,9 +7841,9 @@ class kucoin(Exchange, ImplicitAPI):
         }
         if isolated:
             data = self.safe_dict(response, 'data', {})
-            assets = self.safe_value(data, 'assets', data)
+            assets = self.safe_list(data, 'assets', [])
             for i in range(0, len(assets)):
-                entry = assets[i]
+                entry = self.safe_dict(assets, i)
                 base = self.safe_dict(entry, 'baseAsset', {})
                 quote = self.safe_dict(entry, 'quoteAsset', {})
                 baseCode = self.safe_currency_code(self.safe_string(base, 'currency'))
@@ -7813,7 +7864,7 @@ class kucoin(Exchange, ImplicitAPI):
         else:
             data = self.safe_list(response, 'data', [])
             for i in range(0, len(data)):
-                balance = data[i]
+                balance = self.safe_dict(data, i)
                 balanceType = self.safe_string(balance, 'type')
                 if balanceType == type:
                     currencyId = self.safe_string(balance, 'currency')
@@ -7895,18 +7946,19 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         requestedType = 'unified'
-        requestedType, params = self.handle_market_type_and_params('fetchUtaBalance', None, params, requestedType)
+        paramsRequest: dict
+        requestedType, paramsRequest = self.handle_market_type_and_params('fetchUtaBalance', None, params, requestedType)
         if requestedType == 'margin':
             # assume cross margin if margin is specified but marginMode is not specified
             marginMode = 'cross'
-            marginMode, params = self.handle_margin_mode_and_params('fetchUtaBalance', params, marginMode)
+            marginMode, paramsRequest = self.handle_option_string_and_params(paramsRequest, 'fetchUtaBalance', 'marginMode', marginMode)
             requestedType = marginMode
         utaAccountsByType = self.safe_dict(self.options, 'utaAccountsByType', {})
         type = None
         type = self.safe_string(utaAccountsByType, requestedType, requestedType)
         isIsolated = (type == 'ISOLATED')
         request = {}
-        response = None
+        response: dict
         if type == 'unified':
             request['accountMode'] = type
             # uta
@@ -7940,7 +7992,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.utaPrivateGetAccountModeAccountBalance(self.extend(request, params))
+            response = await self.utaPrivateGetAccountModeAccountBalance(self.extend(request, paramsRequest))
         else:
             request['accountType'] = type
             #
@@ -7975,7 +8027,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.utaPrivateGetAccountBalance(self.extend(request, params))
+            response = await self.utaPrivateGetAccountBalance(self.extend(request, paramsRequest))
         data = self.safe_dict(response, 'data', {})
         timestamp = self.safe_integer(data, 'ts')
         result = {
@@ -7986,7 +8038,7 @@ class kucoin(Exchange, ImplicitAPI):
         accounts = self.safe_list(data, 'accounts', [])
         if isIsolated:
             for i in range(0, len(accounts)):
-                entry = accounts[i]
+                entry = self.safe_dict(accounts, i)
                 currencies = self.safe_list(entry, 'currencies', [])
                 for j in range(0, len(currencies)):
                     currencyEntry = self.safe_dict(currencies, j, {})
@@ -8024,10 +8076,10 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'transfer', 'uta', uta)
-        if uta:
-            return await self.transfer_uta(code, amount, fromAccount, toAccount, params)
-        return await self.transfer_classic(code, amount, fromAccount, toAccount, params)
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'transfer', 'uta', uta)
+        if utaOption:
+            return await self.transfer_uta(code, amount, fromAccount, toAccount, paramsUta)
+        return await self.transfer_classic(code, amount, fromAccount, toAccount, paramsUta)
 
     async def transfer_uta(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
         """
@@ -8054,24 +8106,24 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': requestedAmount,
         }
         transferType = 'INTERNAL'
-        transferType, params = self.handle_param_string_2(params, 'transferType', 'type', transferType)
+        transferTypeOption, paramsTransferType = self.handle_param_string_2(params, 'transferType', 'type', transferType)
         fromUserId = None
-        fromUserId, params = self.handle_param_string_2(params, 'fromUserId', 'fromUid', fromUserId)
+        fromUserIdOption, paramsFromUserId = self.handle_param_string_2(paramsTransferType, 'fromUserId', 'fromUid', fromUserId)
         toUserId = None
-        toUserId, params = self.handle_param_string_2(params, 'toUserId', 'toUid', toUserId)
-        if transferType == 'PARENT_TO_SUB' or transferType == 'SUB_TO_SUB':
-            if toUserId is None:
+        toUserIdOption, paramsToUserId = self.handle_param_string_2(paramsFromUserId, 'toUserId', 'toUid', toUserId)
+        if transferTypeOption == 'PARENT_TO_SUB' or transferTypeOption == 'SUB_TO_SUB':
+            if toUserIdOption is None:
                 raise ExchangeError(self.id + ' transfer() requires a toUserId param for PARENT_TO_SUB or SUB_TO_SUB transfers')
             else:
-                request['toUid'] = toUserId
-        elif transferType == 'SUB_TO_PARENT' or transferType == 'SUB_TO_SUB':
-            if fromUserId is None:
+                request['toUid'] = toUserIdOption
+        elif transferTypeOption == 'SUB_TO_PARENT' or transferTypeOption == 'SUB_TO_SUB':
+            if fromUserIdOption is None:
                 raise ExchangeError(self.id + ' transfer() requires a fromUserId param for SUB_TO_PARENT or SUB_TO_SUB transfers')
             else:
-                request['fromUid'] = fromUserId
+                request['fromUid'] = fromUserIdOption
         clientOid = self.uuid()
-        clientOid, params = self.handle_param_string_2(params, 'clientOid', 'clientOrderId', clientOid)
-        request['clientOid'] = clientOid
+        clientOidOption, paramsClientOid = self.handle_param_string_2(paramsToUserId, 'clientOid', 'clientOrderId', clientOid)
+        request['clientOid'] = clientOidOption
         fromId = self.convert_type_to_account(fromAccount)
         toId = self.convert_type_to_account(toAccount)
         exchangeIds = [] if (self.ids is None) else self.ids
@@ -8094,15 +8146,15 @@ class kucoin(Exchange, ImplicitAPI):
             'SUB_TO_PARENT': '2',
             'SUB_TO_SUB': '3',
         }
-        request['type'] = self.safe_string(types, transferType, transferType)
-        response = await self.utaPrivatePostAccountTransfer(self.extend(request, params))
+        request['type'] = self.safe_string(types, transferTypeOption, transferTypeOption)
+        response = await self.utaPrivatePostAccountTransfer(self.extend(request, paramsClientOid))
         #
         #
         data = self.safe_dict(response, 'data', {})
         transfer = self.parse_transfer(data, currency)
         transferOptions = self.safe_dict(self.options, 'transfer', {})
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
+        if fillResponseFromRequest:
             transfer['amount'] = amount
             transfer['fromAccount'] = fromAccount
             transfer['toAccount'] = toAccount
@@ -8134,14 +8186,14 @@ class kucoin(Exchange, ImplicitAPI):
             'amount': requestedAmount,
         }
         transferType = 'INTERNAL'
-        transferType, params = self.handle_param_string_2(params, 'transferType', 'type', transferType)
-        if transferType == 'PARENT_TO_SUB':
-            if not ('toUserId' in params):
+        transferTypeOption, paramsTransferType = self.handle_param_string_2(params, 'transferType', 'type', transferType)
+        if transferTypeOption == 'PARENT_TO_SUB':
+            if not ('toUserId' in paramsTransferType):
                 raise ExchangeError(self.id + ' transfer() requires a toUserId param for PARENT_TO_SUB transfers')
-        elif transferType == 'SUB_TO_PARENT':
-            if not ('fromUserId' in params):
+        elif transferTypeOption == 'SUB_TO_PARENT':
+            if not ('fromUserId' in paramsTransferType):
                 raise ExchangeError(self.id + ' transfer() requires a fromUserId param for SUB_TO_PARENT transfers')
-        if not ('clientOid' in params):
+        if not ('clientOid' in paramsTransferType):
             request['clientOid'] = self.uuid()
         fromId = self.convert_type_to_account(fromAccount)
         toId = self.convert_type_to_account(toAccount)
@@ -8155,15 +8207,15 @@ class kucoin(Exchange, ImplicitAPI):
             request['toAccountTag'] = toId
             toId = 'isolated'
         hfOrMining = self.is_hf_or_mining(fromId, toId)
-        response = None
+        response: dict
         if hfOrMining:
             # new endpoint does not support hf and mining transfers
             # use old endpoint for hf and mining transfers
             request['from'] = fromId
             request['to'] = toId
-            response = await self.privatePostAccountsInnerTransfer(self.extend(request, params))
+            response = await self.privatePostAccountsInnerTransfer(self.extend(request, paramsTransferType))
         else:
-            request['type'] = transferType
+            request['type'] = transferTypeOption
             request['fromAccountType'] = fromId.upper()
             request['toAccountType'] = toId.upper()
             #
@@ -8174,12 +8226,12 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.privatePostAccountsUniversalTransfer(self.extend(request, params))
+            response = await self.privatePostAccountsUniversalTransfer(self.extend(request, paramsTransferType))
         data = self.safe_dict(response, 'data', {})
         transfer = self.parse_transfer(data, currency)
         transferOptions = self.safe_dict(self.options, 'transfer', {})
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
+        if fillResponseFromRequest:
             transfer['amount'] = amount
             transfer['fromAccount'] = fromAccount
             transfer['toAccount'] = toAccount
@@ -8187,7 +8239,7 @@ class kucoin(Exchange, ImplicitAPI):
         return transfer
 
     def is_hf_or_mining(self, fromId: Str, toId: Str) -> bool:
-        return(fromId == 'trade_hf' or toId == 'trade_hf' or fromId == 'pool' or toId == 'pool')
+        return self.in_array(fromId, ['trade_hf', 'pool']) or self.in_array(toId, ['trade_hf', 'pool'])
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -8421,7 +8473,7 @@ class kucoin(Exchange, ImplicitAPI):
         id = self.safe_string(item, 'id')
         currencyId = self.safe_string(item, 'currency')
         code = self.safe_currency_code(currencyId, currency)
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         amount = self.safe_string(item, 'amount')
         balanceAfter = self.safe_number_omit_zero(item, 'balance')
         bizType = self.safe_string_n(item, ['bizType', 'businessType', 'type'])
@@ -8487,7 +8539,7 @@ class kucoin(Exchange, ImplicitAPI):
             'after': balanceAfter,
             'status': self.parse_ledger_status(status),
             'fee': fee,
-        }, currency)
+        }, currencyResolved)
 
     async def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -8512,19 +8564,20 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        await self.load_accounts()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchLedger', 'uta', uta)
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchLedger', 'uta', uta)
         hf = None
-        hf, params = self.handle_hf_and_params(params)
+        hf, paramsRequest = self.handle_hf_and_params(paramsRequest)
         requestedType = None
         if uta:
             requestedType = 'UNIFIED'
-        requestedType, params = self.handle_market_type_and_params('fetchLedger', None, params, requestedType)
+        requestedType, paramsRequest = self.handle_market_type_and_params('fetchLedger', None, paramsRequest, requestedType)
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchLedger', params)
+        marginMode, paramsRequest = self.handle_margin_mode_and_params('fetchLedger', paramsRequest)
         if uta and (requestedType == 'margin'):
-            marginMode = 'cross' if (marginMode is None) else marginMode  # default to cross margin for UTA if margin is requested but marginMode is not specified
+            if marginMode is None:
+                marginMode = 'cross'  # default to cross margin for UTA if margin is requested but marginMode is not specified
             requestedType = marginMode
         accountsByType = self.safe_dict(self.options, 'accountsByType')
         if uta:
@@ -8542,9 +8595,9 @@ class kucoin(Exchange, ImplicitAPI):
             elif type == 'FUTURES':
                 maxLimit = 100
         paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchLedger', 'paginate')
+        paginate, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'fetchLedger', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, params, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsRequest, maxLimit)
         request = {
             # 'currency': currency['id'], // can choose up to 10, if not provided returns for all currencies by default
             # 'direction': 'in', // 'out'
@@ -8559,23 +8612,26 @@ class kucoin(Exchange, ImplicitAPI):
         if code is not None:
             currency = self.currency(code)
             request['currency'] = currency['id']
-        request, params = self.handle_until_option('endAt', request, params)
+        request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
         if limit is not None:
             if type == 'contract':
                 request['maxCount'] = limit
             elif hf is True:
                 request['limit'] = limit
             else:
-                request['pageSize'] = limit
-        response = None
+                if limit < 10:
+                    request['pageSize'] = 10  # minimum page size, the result is trimmed to the limit
+                else:
+                    request['pageSize'] = limit
+        response: dict
         if uta:
             request['accountType'] = type
-            response = await self.utaPrivateGetAccountLedger(self.extend(request, params))
+            response = await self.utaPrivateGetAccountLedger(self.extend(request, paramsRequest))
         elif hf is True:
             if marginMode is not None:
-                response = await self.privateGetHfMarginAccountLedgers(self.extend(request, params))
+                response = await self.privateGetHfMarginAccountLedgers(self.extend(request, paramsRequest))
             else:
-                response = await self.privateGetHfAccountsLedgers(self.extend(request, params))
+                response = await self.privateGetHfAccountsLedgers(self.extend(request, paramsRequest))
         elif type == 'contract':
             #
             #     {
@@ -8598,9 +8654,9 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.futuresPrivateGetTransactionHistory(self.extend(request, params))
+            response = await self.futuresPrivateGetTransactionHistory(self.extend(request, paramsRequest))
         else:
-            response = await self.privateGetAccountsLedgers(self.extend(request, params))
+            response = await self.privateGetAccountsLedgers(self.extend(request, paramsRequest))
         #
         #     {
         #         "code":"200000",
@@ -8645,19 +8701,32 @@ class kucoin(Exchange, ImplicitAPI):
         items = self.safe_list_2(data, 'items', 'dataList', [])
         return self.parse_ledger(items, currency, since, limit)
 
-    def calculate_rate_limiter_cost(self, api: object, method: object, path: object, params: object, config: object = {}):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: object, config: dict = {}):
         versions = self.safe_dict(self.options, 'versions', {})
-        apiVersions = self.safe_dict(versions, api, {})
+        apiVersions = self.safe_dict(versions, self.safe_string(api, 0), {})
         methodVersions = self.safe_dict(apiVersions, method, {})
         defaultVersion = self.safe_string(methodVersions, path, self.options['version'])
         version = self.safe_string(params, 'version', defaultVersion)
+        if (self.safe_string(api, 0) == 'utaV2') and (path == 'market/orderbook'):
+            # https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
+            # 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
+            depth = self.safe_integer(params, 'limit')  # undefined for 'FULL'
+            if depth is None:
+                return 500
+            elif depth > 500:
+                return 500
+            elif depth > 100:
+                return 100
+            elif depth > 20:
+                return 40
+            return 10
         if version == 'v3' and ('v3' in config):
             return config['v3']
         elif version == 'v2' and ('v2' in config):
             return config['v2']
         elif version == 'v1' and ('v1' in config):
             return config['v1']
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)
 
     def parse_borrow_rate(self, info: object, currency: Currency = None):
         #
@@ -8692,9 +8761,13 @@ class kucoin(Exchange, ImplicitAPI):
         if timestampId is not None:
             timestamp = self.parse_to_int(timestampId[0:13])
         currencyId = self.safe_string(info, 'currency')
+        rate = self.safe_string_n(info, ['dailyIntRate', 'dayRatio', 'currentRateDaily'])
+        hourlyRate = self.safe_string(info, 'hourlyBorrowRate')
+        if (rate is None) and (hourlyRate is not None):
+            rate = Precise.string_mul(hourlyRate, '24')
         return {
             'currency': self.safe_currency_code(currencyId, currency),
-            'rate': self.safe_number_n(info, ['dailyIntRate', 'dayRatio', 'currentRateDaily']),
+            'rate': self.parse_number(rate),
             'period': 86400000,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -8718,8 +8791,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchBorrowInterest', params, 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBorrowInterest', params, 'cross')
         request = {}
         currency = None
         if code is not None:
@@ -8731,11 +8803,11 @@ class kucoin(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        response = None
+        response: dict
         if marginMode == 'isolated':
-            response = await self.privateGetIsolatedAccounts(self.extend(request, params))
+            response = await self.privateGetIsolatedAccounts(self.extend(request, paramsMarginMode))
         else:
-            response = await self.privateGetMarginAccounts(self.extend(request, params))
+            response = await self.privateGetMarginAccounts(self.extend(request, paramsMarginMode))
         #
         # Cross
         #
@@ -8801,7 +8873,8 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        assets = self.safe_list(data, 'assets', []) if (marginMode == 'isolated') else self.safe_list(data, 'accounts', [])
+        assetsKey = 'assets' if (marginMode == 'isolated') else 'accounts'
+        assets = self.safe_list(data, assetsKey, [])
         interest = self.parse_borrow_interests(assets, market)
         filteredByCurrency = self.filter_by_currency_since_limit(interest, code, since, limit)
         return self.filter_by_symbol_since_limit(filteredByCurrency, symbol, since, limit)
@@ -8856,9 +8929,11 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(info, 'symbol')
-        marginMode = 'cross' if (marketId is None) else 'isolated'
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_string(market, 'symbol')
+        marginMode = 'isolated'
+        if marketId is None:
+            marginMode = 'cross'
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         isolatedBase = self.safe_dict(info, 'baseAsset', {})
         amountBorrowed = None
         interest = None
@@ -8899,18 +8974,17 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marginResult = self.handle_margin_mode_and_params('fetchBorrowRateHistories', params)
-        marginMode = self.safe_string(marginResult, 0, 'cross')
+        marginMode = self.handle_margin_mode_and_params('fetchBorrowRateHistories', params, 'cross')[0]
         isIsolated = (marginMode == 'isolated')  # true-isolated, false-cross
         request = {
             'isIsolated': isIsolated,
         }
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
         if limit is not None:
             request['pageSize'] = limit  # default:50, min:10, max:500
-        response = await self.privateGetMarginInterest(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        response = await self.privateGetMarginInterest(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": "200000",
@@ -8951,8 +9025,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marginResult = self.handle_margin_mode_and_params('fetchBorrowRateHistories', params)
-        marginMode = self.safe_string(marginResult, 0, 'cross')
+        marginMode = self.handle_margin_mode_and_params('fetchBorrowRateHistories', params, 'cross')[0]
         isIsolated = (marginMode == 'isolated')  # true-isolated, false-cross
         currency = self.currency(code)
         request = {
@@ -8961,10 +9034,10 @@ class kucoin(Exchange, ImplicitAPI):
         }
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
         if limit is not None:
             request['pageSize'] = limit  # default:50, min:10, max:500
-        response = await self.privateGetMarginInterest(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        response = await self.privateGetMarginInterest(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": "200000",
@@ -9002,7 +9075,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         borrowRateHistories = {}
         for i in range(0, len(response)):
-            item = response[i]
+            item = self.safe_dict(response, i)
             code = self.safe_currency_code(self.safe_string(item, 'currency'))
             if (code is not None) and (codes is None or self.in_array(code, codes)):
                 if not (code in borrowRateHistories):
@@ -9016,7 +9089,7 @@ class kucoin(Exchange, ImplicitAPI):
             borrowRateHistories[code] = self.filter_by_currency_since_limit(borrowRateHistories[code], code, since, limit)
         return borrowRateHistories
 
-    async def fetch_cross_borrow_rate(self, code: str, params={}) -> CrossBorrowRate:
+    async def fetch_cross_borrow_rate(self, code: str, params: dict = {}) -> CrossBorrowRate:
         """
         fetch the rate of interest to borrow a currency for margin trading
 
@@ -9032,7 +9105,25 @@ class kucoin(Exchange, ImplicitAPI):
         request = {
             'currency': currency['id'],
         }
-        response = await self.utaPrivateGetAccountInterestLimits(self.extend(request, params))
+        uta = await self.is_uta_enabled()
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchCrossBorrowRate', 'uta', uta)
+        if not uta:
+            responseClassic = await self.privateGetMarginBorrowRate(self.extend(request, paramsRequest))
+            #
+            #     {
+            #         "code": "200000",
+            #         "data": {
+            #             "vipLevel": 0,
+            #             "items": [ { "currency": "USDT", "hourlyBorrowRate": "0.00000597", "annualizedBorrowRate": "0.0523" } ]
+            #         }
+            #     }
+            #
+            dataClassic = self.safe_dict(responseClassic, 'data', {})
+            items = self.safe_list(dataClassic, 'items', [])
+            item = self.safe_dict(items, 0, {})
+            return self.parse_borrow_rate(item, currency)
+        response = await self.utaPrivateGetAccountInterestLimits(self.extend(request, paramsRequest))
         #
         #     {
         #         "code": "200000",
@@ -9197,7 +9288,7 @@ class kucoin(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_margin_loan(data, currency)
 
-    def parse_margin_loan(self, info: object, currency: Currency = None) -> MarginLoan:
+    def parse_margin_loan(self, info: dict, currency: Currency = None) -> MarginLoan:
         #
         #     {
         #         "orderNo": "5da6dba0f943c0c81f5d5db5",
@@ -9259,19 +9350,18 @@ class kucoin(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
         """
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params(symbol, params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchLeverage', params, 'cross')
         if marginMode != 'cross':
             raise NotSupported(self.id + ' fetchLeverage() currently supports only params["marginMode"] = "cross"')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise NotSupported(self.id + ' fetchLeverage() supports contract markets only')
         request = {
             'symbol': market['id'],
         }
-        response = await self.futuresPrivateGetGetCrossUserLeverage(self.extend(request, params))
+        response = await self.futuresPrivateGetGetCrossUserLeverage(self.extend(request, paramsMarginMode))
         #
         #    {
         #        "code": "200000",
@@ -9286,6 +9376,17 @@ class kucoin(Exchange, ImplicitAPI):
         return self.extend(parsed, {
             'marginMode': marginMode,
         })
+
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        marketId = self.safe_string(leverage, 'symbol')
+        leverageValue = self.safe_integer(leverage, 'leverage')
+        return {
+            'info': leverage,
+            'symbol': self.safe_symbol(marketId, market, None, 'contract'),
+            'marginMode': None,
+            'longLeverage': leverageValue,
+            'shortLeverage': leverageValue,
+        }
 
     async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
         """
@@ -9308,31 +9409,32 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         market = None
         marketType = None
-        marketType, params = self.handle_market_type_and_params('setLeverage', None, params)
+        paramsRequest: dict
+        marketType, paramsRequest = self.handle_market_type_and_params('setLeverage', None, params)
         if (symbol is not None) or ((marketType != 'spot') and (marketType != 'margin')):
             if symbol is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a symbol argument for contract markets')
             market = self.market(symbol)
-            if market['contract'] is True:
-                return await self.set_contract_leverage(leverage, symbol, params)
+            if self.safe_bool(market, 'contract', False):
+                return await self.set_contract_leverage(leverage, symbol, paramsRequest)
         request = {
             'leverage': self.number_to_string(leverage),
         }
         marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('setLeverage', params)
+        marginMode, paramsRequest = self.handle_margin_mode_and_params('setLeverage', paramsRequest)
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'setLeverage', 'uta', uta)
+        uta, paramsRequest = self.handle_option_bool_and_params(paramsRequest, 'setLeverage', 'uta', uta)
         response = {}
         if uta:
             if marginMode == 'isolated':
                 raise NotSupported(self.id + ' unified trading account does not support isolated margin')
             request['accountMode'] = 'unified'
             code = None
-            code, params = self.handle_option_and_params_2(params, 'setLeverage', 'currency', 'code')
+            code, paramsRequest = self.handle_option_string_and_params_2(paramsRequest, 'setLeverage', 'currency', 'code')
             if code is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a currency code in the params["code"] for unified trading account')
             request['currency'] = self.currency_id(code)
-            response = await self.utaPrivatePostAccountModeAccountModifyLeverageMarginCross(self.extend(request, params))
+            response = await self.utaPrivatePostAccountModeAccountModifyLeverageMarginCross(self.extend(request, paramsRequest))
         else:
             if marginMode is None:
                 raise ArgumentsRequired(self.id + ' setLeverage requires a marginMode parameter')
@@ -9341,7 +9443,7 @@ class kucoin(Exchange, ImplicitAPI):
             if symbol is not None:
                 request['symbol'] = self.safe_string(market, 'id')
             request['isIsolated'] = (marginMode == 'isolated')
-            response = await self.privatePostPositionUpdateUserLeverage(self.extend(request, params))
+            response = await self.privatePostPositionUpdateUserLeverage(self.extend(request, paramsRequest))
         return response
 
     async def set_contract_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> Leverage:
@@ -9359,8 +9461,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' setLeverage() requires a symbol argument')
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params(symbol, params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('setLeverage', params)
         if (marginMode is not None) and (marginMode != 'cross'):
             raise NotSupported(self.id + ' setLeverage() currently supports only params["marginMode"] = "cross" for contracts')
         if self.markets is None:
@@ -9368,14 +9469,14 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
-            'leverage': str(leverage),
+            'leverage': self.number_to_string(leverage),
         }
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'setLeverage', 'uta', uta)
-        response = None
-        if uta:
+        utaOption, paramsUta = self.handle_option_bool_and_params(paramsMarginMode, 'setLeverage', 'uta', uta)
+        response: dict
+        if utaOption:
             request['accountMode'] = 'unified'
-            response = await self.utaPrivatePostAccountModeAccountModifyLeverage(self.extend(request, params))
+            response = await self.utaPrivatePostAccountModeAccountModifyLeverage(self.extend(request, paramsUta))
         else:
             #
             #    {
@@ -9383,9 +9484,10 @@ class kucoin(Exchange, ImplicitAPI):
             #        "data": true
             #    }
             #
-            response = await self.futuresPrivatePostChangeCrossUserLeverage(self.extend(request, params))
+            response = await self.futuresPrivatePostChangeCrossUserLeverage(self.extend(request, paramsUta))
         data = self.safe_dict(response, 'data', {})
-        leverageNum = self.safe_number(data, 'leverage')
+        # the classic endpoint returns data: true, fall back to the requested leverage
+        leverageNum = self.safe_number(data, 'leverage', leverage)
         return {
             'info': response,
             'symbol': market['symbol'],
@@ -9407,7 +9509,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         return await self.fetch_funding_rate(symbol, params)
 
-    async def fetch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
 
@@ -9426,9 +9528,9 @@ class kucoin(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchFundingRate', 'uta', uta)
-        response = None
-        if uta:
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchFundingRate', 'uta', uta)
+        response: dict
+        if utaOption:
             #
             #     {
             #         "code": "200000",
@@ -9444,7 +9546,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.utaGetMarketFundingRate(self.extend(request, params))
+            response = await self.utaGetMarketFundingRate(self.extend(request, paramsUta))
         else:
             #
             #     {
@@ -9462,7 +9564,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.futuresPublicGetFundingRateSymbolCurrent(self.extend(request, params))
+            response = await self.futuresPublicGetFundingRateSymbolCurrent(self.extend(request, paramsUta))
         data = self.safe_dict(response, 'data', {})
         return self.parse_funding_rate(data, market)
 
@@ -9480,7 +9582,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = await self.utaV2GetMarketFundingRate(params)
         #
         #     {
@@ -9508,9 +9610,9 @@ class kucoin(Exchange, ImplicitAPI):
             isFundingIndex = (marketId is not None) and (marketId.startswith('.'))
             if not isFundingIndex:
                 rates.append(entry)
-        return self.parse_funding_rates(rates, symbols)
+        return self.parse_funding_rates(rates, symbolsNormalized)
 
-    def parse_funding_rate(self, data: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, data: dict, market: Market = None) -> FundingRate:
         # uta
         #     {
         #         "symbol": ".ETHUSDTMFPI8H",
@@ -9597,8 +9699,8 @@ class kucoin(Exchange, ImplicitAPI):
         }
         until = self.safe_integer(params, 'until')
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'uta', uta)
-        params = self.omit(params, 'until')
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'uta', uta)
+        paramsOmitted = self.omit(paramsUta, 'until')
         start = since
         end = until
         if since is None:
@@ -9607,7 +9709,7 @@ class kucoin(Exchange, ImplicitAPI):
             end = self.milliseconds()
         response = None
         resultKey = 'data'
-        if uta:
+        if utaOption:
             request['startAt'] = start
             request['endAt'] = end
             #
@@ -9624,7 +9726,7 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            utaResponse = await self.utaGetMarketFundingRateHistory(self.extend(request, params))
+            utaResponse = await self.utaGetMarketFundingRateHistory(self.extend(request, paramsOmitted))
             response = self.safe_dict(utaResponse, 'data', {})
             resultKey = 'list'
         else:
@@ -9642,11 +9744,11 @@ class kucoin(Exchange, ImplicitAPI):
             #         ]
             #     }
             #
-            response = await self.futuresPublicGetContractFundingRates(self.extend(request, params))
+            response = await self.futuresPublicGetContractFundingRates(self.extend(request, paramsOmitted))
         result = self.safe_list(response, resultKey, [])
         return self.parse_funding_rate_histories(result, market, since, limit)
 
-    def parse_funding_rate_history(self, info: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, info: dict, market: Market = None) -> FundingRateHistory:
         #
         # uta
         #     {
@@ -9687,12 +9789,14 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchFundingHistory', 'uta', uta)
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchFundingHistory', 'uta', uta)
         request = {}
         market = None
         if symbol is not None:
-            market = self.market(symbol)
-            request['symbol'] = market['id']
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['symbol'] = symbolMarket['id']
         elif not uta:
             raise ArgumentsRequired(self.id + ' fetchFundingHistory() requires a symbol argument')
         if since is not None:
@@ -9701,8 +9805,8 @@ class kucoin(Exchange, ImplicitAPI):
         if uta:
             if limit is not None:
                 request['pageSize'] = limit
-            request, params = self.handle_until_option('endAt', request, params)
-            response = await self.utaPrivateGetPositionFundingHistory(self.extend(request, params))
+            request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
+            response = await self.utaPrivateGetPositionFundingHistory(self.extend(request, paramsRequest))
             #
             #     {
             #         "code": "200000",
@@ -9729,7 +9833,7 @@ class kucoin(Exchange, ImplicitAPI):
             if limit is not None:
                 # * Since is ignored if limit is defined
                 request['maxCount'] = limit
-            response = await self.futuresPrivateGetFundingHistory(self.extend(request, params))
+            response = await self.futuresPrivateGetFundingHistory(self.extend(request, paramsRequest))
             #
             #    {
             #        "code": "200000",
@@ -9795,12 +9899,11 @@ class kucoin(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchPosition', 'uta', uta)
-        response = None
-        position = None
-        if uta:
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchPosition', 'uta', uta)
+        response: dict
+        if utaOption:
             request['accountMode'] = 'unified'
-            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend(request, params))
+            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend(request, paramsUta))
             #
             #     {
             #         "code": "200000",
@@ -9826,9 +9929,9 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             #
             data = self.safe_list(response, 'data', [])
-            position = self.safe_dict(data, 0, {})
+            return self.parse_position(self.safe_dict(data, 0, {}), market)
         else:
-            response = await self.futuresPrivateGetPosition(self.extend(request, params))
+            response = await self.futuresPrivateGetPosition(self.extend(request, paramsUta))
             #
             #    {
             #        "code": "200000",
@@ -9874,7 +9977,7 @@ class kucoin(Exchange, ImplicitAPI):
             #    }
             #
             position = self.safe_dict(response, 'data', {})
-        return self.parse_position(position, market)
+            return self.parse_position(position, market)
 
     async def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
         """
@@ -9893,12 +9996,12 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchPositions', 'uta', uta)
-        response = None
-        if uta:
-            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend({'accountMode': 'unified', 'limit': 200}, params))
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchPositions', 'uta', uta)
+        response: dict
+        if utaOption:
+            response = await self.utaPrivateGetAccountModePositionOpenList(self.extend({'accountMode': 'unified', 'limit': 200}, paramsUta))
         else:
-            response = await self.futuresPrivateGetPositions(params)
+            response = await self.futuresPrivateGetPositions(paramsUta)
             #
             #    {
             #        "code": "200000",
@@ -9967,21 +10070,22 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'fetchPositionsHistory', 'uta', uta)
-        response = None
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'fetchPositionsHistory', 'uta', uta)
+        response: dict
         request = {}
-        symbols = self.market_symbols(symbols)
-        if symbols is not None:
-            length = len(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if symbolsNormalized is not None:
+            length = len(symbolsNormalized)
             if length == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 request['symbol'] = market['id']
         if uta:
             if since is not None:
                 request['startAt'] = since
             if limit is not None:
                 request['pageSize'] = limit
-            request, params = self.handle_until_option('endAt', request, params)
+            request, paramsRequest = self.handle_until_option('endAt', request, paramsRequest)
             #
             #     {
             #         "code": "200000",
@@ -10009,16 +10113,14 @@ class kucoin(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-            response = await self.utaPrivateGetPositionHistory(self.extend(request, params))
+            response = await self.utaPrivateGetPositionHistory(self.extend(request, paramsRequest))
         else:
-            if limit is None:
-                limit = 200
-            request['limit'] = limit
+            request['limit'] = 200 if (limit is None) else limit
             if since is not None:
                 request['from'] = since
-            until = self.safe_integer(params, 'until')
+            until = self.safe_integer(paramsRequest, 'until')
             if until is not None:
-                params = self.omit(params, 'until')
+                paramsRequest = self.omit(paramsRequest, 'until')
                 request['to'] = until
             #
             # {
@@ -10058,10 +10160,10 @@ class kucoin(Exchange, ImplicitAPI):
             #     }
             # }
             #
-            response = await self.futuresPrivateGetHistoryPositions(self.extend(request, params))
+            response = await self.futuresPrivateGetHistoryPositions(self.extend(request, paramsRequest))
         data = self.safe_dict(response, 'data')
         items = self.safe_list(data, 'items', [])
-        return self.parse_positions(items, symbols)
+        return self.parse_positions(items, symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -10172,7 +10274,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         symbol = self.safe_string(position, 'symbol')
-        market = self.safe_market(symbol, market)
+        marketResolved = self.safe_market(symbol, market)
         timestamp = self.safe_integer(position, 'currentTimestamp')
         if timestamp is None:
             timestamp = self.safe_integer_product(position, 'creationTime', 0.000001)
@@ -10199,17 +10301,31 @@ class kucoin(Exchange, ImplicitAPI):
         # currently crossMode is always set to false and only isolated positions are supported
         marginMode = self.safe_string_lower(position, 'marginMode')
         if crossMode is not None:
-            marginMode = 'cross' if (crossMode is True) else 'isolated'
+            marginMode = 'cross' if (crossMode) else 'isolated'
+        collateralString = self.safe_string(position, 'maintMargin')
+        marginString = None
+        if (collateralString is None) and (marginMode == 'isolated'):
+            posMargin = self.safe_string(position, 'posMargin')
+            if posMargin is None:
+                posComm = self.safe_string(position, 'posComm')
+                posCross = self.safe_string(position, 'posCross')
+                if (initialMargin is not None) and (posComm is not None):
+                    posMargin = Precise.string_add(initialMargin, posComm)
+                    if posCross is not None:
+                        posMargin = Precise.string_add(posMargin, posCross)
+            if posMargin is not None:
+                marginString = posMargin
+                collateralString = Precise.string_add(posMargin, unrealisedPnl) if (unrealisedPnl is not None) else posMargin
         lastUpdateTimestamp = self.safe_integer(position, 'closeTime')
         if lastUpdateTimestamp is None:
-            if 'closingTime' in position:
+            if self.safe_string(position, 'closingTime') is not None:
                 lastUpdateTimestamp = self.safe_integer_product(position, 'closingTime', 0.000001)
-            elif 'updateTime' in position:
+            elif self.safe_string(position, 'updateTime') is not None:
                 lastUpdateTimestamp = self.safe_integer_product(position, 'updateTime', 0.000001)
         return self.safe_position({
             'info': position,
             'id': self.safe_string_n(position, ['id', 'positionId', 'closeId']),
-            'symbol': self.safe_string(market, 'symbol'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastUpdateTimestamp': lastUpdateTimestamp,
@@ -10222,13 +10338,14 @@ class kucoin(Exchange, ImplicitAPI):
             'leverage': self.safe_number_2(position, 'realLeverage', 'leverage'),
             'unrealizedPnl': self.parse_number(unrealisedPnl),
             'contracts': self.parse_number(Precise.string_abs(size)),
-            'contractSize': self.safe_value(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'realizedPnl': self.safe_number_n(position, ['realisedPnl', 'pnl', 'realizedPnL']),
             'marginRatio': None,
             'liquidationPrice': self.safe_number(position, 'liquidationPrice'),
             'markPrice': self.safe_number(position, 'markPrice'),
             'lastPrice': self.safe_number(position, 'closePrice'),
-            'collateral': self.safe_number(position, 'maintMargin'),
+            'positionMargin': self.parse_number(marginString),
+            'collateral': self.parse_number(collateralString),
             'marginMode': marginMode,
             'side': side,
             'percentage': None,
@@ -10255,19 +10372,21 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         uta = await self.is_uta_enabled()
-        uta, params = self.handle_option_and_params(params, 'cancelOrders', 'uta', uta)
+        paramsRequest = None
+        uta, paramsRequest = self.handle_option_bool_and_params(params, 'cancelOrders', 'uta', uta)
         market = None
         isContractMarket = True  # default to contract market orders if symbol is not provided, uta endpoint requires a symbol to be provided
         if symbol is not None:
             market = self.market(symbol)
             isContractMarket = market['contract']
             if isContractMarket is not True:
-                uta = True  # spot market orders can only be cancelled via the uta endpoint
+                if not uta:
+                    raise NotSupported(self.id + ' cancelOrders() supports spot markets only for unified trading accounts')
         elif uta:
             raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument for uta endpoint')
         ordersRequests = []
-        clientOrderIds = self.safe_list_2(params, 'clientOrderIds', 'clientOids', [])
-        params = self.omit(params, ['clientOrderIds', 'clientOids'])
+        clientOrderIds = self.safe_list_2(paramsRequest, 'clientOrderIds', 'clientOids', [])
+        paramsRequest = self.omit(paramsRequest, ['clientOrderIds', 'clientOids'])
         useClientorderId = False
         for i in range(0, len(clientOrderIds)):
             useClientorderId = True
@@ -10278,34 +10397,36 @@ class kucoin(Exchange, ImplicitAPI):
                 'clientOid': self.safe_string(clientOrderIds, i),
             })
         for i in range(0, len(ids)):
-            orderId = ids[i]
+            orderId = self.safe_string(ids, i)
             if uta:
                 ordersRequests.append({
                     'orderId': orderId,
                     'symbol': self.safe_string(market, 'id'),
                 })
             else:
-                ordersRequests.append(ids[i])
+                ordersRequests.append(orderId)
         request = {}
-        response = None
+        response: dict
         orders = []
         if uta:
             accountMode = 'unified'
-            accountMode, params = self.handle_option_and_params(params, 'cancelOrders', 'accountMode', accountMode)
+            accountMode, paramsRequest = self.handle_option_string_and_params(paramsRequest, 'cancelOrders', 'accountMode', accountMode)
             request['accountMode'] = accountMode
             marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('cancelOrders', params)
+            marginMode, paramsRequest = self.handle_margin_mode_and_params('cancelOrders', paramsRequest)
             isUnified = (accountMode == 'unified')
-            tradeType = self.handle_trade_type(isContractMarket, marginMode, isUnified, params)
+            tradeType = self.handle_trade_type(isContractMarket, marginMode, isUnified, paramsRequest)
             request['tradeType'] = tradeType
             request['cancelOrderList'] = ordersRequests
-            response = await self.utaPrivatePostAccountModeOrderCancelBatch(self.extend(request, params))
+            response = await self.utaPrivatePostAccountModeOrderCancelBatch(self.extend(request, paramsRequest))
             data = self.safe_dict(response, 'data', {})
             orders = self.safe_list(data, 'items', [])
         else:
-            requestKey = 'clientOidsList' if useClientorderId else 'orderIdsList'
+            requestKey = 'orderIdsList'
+            if useClientorderId:
+                requestKey = 'clientOidsList'
             request[requestKey] = ordersRequests
-            response = await self.futuresPrivateDeleteOrdersMultiCancel(self.extend(request, params))
+            response = await self.futuresPrivateDeleteOrdersMultiCancel(self.extend(request, paramsRequest))
             #
             #   {
             #       "code": "200000",
@@ -10329,7 +10450,7 @@ class kucoin(Exchange, ImplicitAPI):
             orders = self.safe_list(response, 'data', [])
         return self.parse_orders(orders, market)
 
-    async def add_margin(self, symbol: str, amount: float, params={}) -> MarginModification:
+    async def add_margin(self, symbol: str, amount: float, params: dict = {}) -> MarginModification:
         """
         add margin
 
@@ -10347,7 +10468,7 @@ class kucoin(Exchange, ImplicitAPI):
         uuid = self.uuid()
         request = {
             'symbol': market['id'],
-            'margin': self.amount_to_precision(symbol, amount),
+            'margin': self.number_to_string(amount),
             'bizNo': uuid,
         }
         response = await self.futuresPrivatePostPositionMarginDepositMargin(self.extend(request, params))
@@ -10402,7 +10523,7 @@ class kucoin(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         return self.extend(self.parse_margin_modification(data, market), {
-            'amount': self.amount_to_precision(symbol, amount),
+            'amount': amount,
             'direction': 'in',
         })
 
@@ -10421,7 +10542,7 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        amountString = self.amount_to_precision(symbol, amount)
+        amountString = self.number_to_string(amount)
         request = {
             'symbol': market['id'],
             'withdrawAmount': amountString,
@@ -10495,15 +10616,15 @@ class kucoin(Exchange, ImplicitAPI):
         #    }
         #
         id = self.safe_string(info, 'id')
-        market = self.safe_market(id, market)
+        marketResolved = self.safe_market(id, market)
         currencyId = self.safe_string(info, 'settleCurrency')
-        crossMode = self.safe_bool(info, 'crossMode')
-        mode = 'cross' if (crossMode is True) else 'isolated'
-        marketId = self.safe_string(market, 'symbol')
+        crossMode = self.safe_bool(info, 'crossMode', False)
+        mode = 'cross' if crossMode else 'isolated'
+        marketId = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(info, 'currentTimestamp')
         return {
             'info': info,
-            'symbol': self.safe_symbol(marketId, market),
+            'symbol': self.safe_symbol(marketId, marketResolved),
             'type': None,
             'marginMode': mode,
             'amount': None,
@@ -10569,7 +10690,7 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise NotSupported(self.id + ' setMarginMode() supports contract markets only')
         request = {
             'symbol': market['id'],
@@ -10588,7 +10709,7 @@ class kucoin(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         return self.parse_margin_mode(data, market)  # widened to Dict to match the base setMarginMode return ({}) — narrowing it to MarginMode breaks the Go IExchange interface
 
-    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    async def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -10601,7 +10722,9 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        posMode = '1' if hedged else '0'
+        posMode = '0'
+        if hedged:
+            posMode = '1'
         request = {
             'positionMode': posMode,
         }
@@ -10634,7 +10757,7 @@ class kucoin(Exchange, ImplicitAPI):
             'hedged': positionMode == 1,
         }
 
-    async def close_position(self, symbol: str, side: OrderSide = None, params: dict = {}) -> Order:
+    async def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
         """
         closes open positions for a market
 
@@ -10652,7 +10775,8 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         clientOrderId = self.safe_string(params, 'clientOrderId')
         testOrder = self.safe_bool(params, 'test', False)
-        params = self.omit(params, ['test', 'clientOrderId'])
+        marginMode = self.safe_string_upper(params, 'marginMode')
+        paramsOmitted = self.omit(params, ['test', 'clientOrderId', 'marginMode'])
         if clientOrderId is None:
             clientOrderId = self.number_to_string(self.nonce())
         request = {
@@ -10661,12 +10785,14 @@ class kucoin(Exchange, ImplicitAPI):
             'clientOid': clientOrderId,
             'type': 'market',
         }
+        if marginMode is not None:
+            request['marginMode'] = marginMode
         response = None
-        if testOrder is True:
-            response = await self.futuresPrivatePostOrdersTest(self.extend(request, params))
+        if testOrder:
+            response = await self.futuresPrivatePostOrdersTest(self.extend(request, paramsOmitted))
         else:
-            response = await self.futuresPrivatePostOrders(self.extend(request, params))
-        return self.parse_order(response, market)
+            response = await self.futuresPrivatePostOrders(self.extend(request, paramsOmitted))
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
         """
@@ -10682,17 +10808,18 @@ class kucoin(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchMarketLeverageTiers() supports contract markets only')
         uta = False
-        uta, params = self.handle_option_and_params(params, 'fetchMarketLeverageTiers', 'uta', uta)
-        if uta:
-            result = await self.fetch_leverage_tiers([symbol], params)
-            return self.safe_list(result, symbol, [])
+        utaOption, paramsUta = self.handle_option_bool_and_params(params, 'fetchMarketLeverageTiers', 'uta', uta)
+        if utaOption:
+            result = await self.fetch_leverage_tiers([symbol], paramsUta)
+            tiers = self.safe_list(result, symbol, [])
+            return tiers
         request = {
             'symbol': market['id'],
         }
-        response = await self.futuresPublicGetContractsRiskLimitSymbol(self.extend(request, params))
+        response = await self.futuresPublicGetContractsRiskLimitSymbol(self.extend(request, paramsUta))
         #
         #    {
         #        "code": "200000",
@@ -10742,15 +10869,17 @@ class kucoin(Exchange, ImplicitAPI):
         #         "maintainMarginRate": "0.0050000000"
         #     }
         #
+        marketCursor = market
         tiers = []
         for i in range(0, len(info)):
             tier = self.safe_dict(info, i, {})
             marketId = self.safe_string(tier, 'symbol')
-            market = self.safe_market(marketId, market)
+            tierMarket = self.safe_market(marketId, marketCursor)
+            marketCursor = tierMarket
             tiers.append({
                 'tier': self.safe_number_2(tier, 'level', 'tier'),
-                'symbol': market['symbol'],
-                'currency': market['base'],
+                'symbol': tierMarket['symbol'],
+                'currency': tierMarket['base'],
                 'minNotional': self.safe_number_2(tier, 'minRiskLimit', 'minSize'),
                 'maxNotional': self.safe_number_2(tier, 'maxRiskLimit', 'maxSize'),
                 'maintenanceMarginRate': self.safe_number_2(tier, 'maintainMargin', 'maintainMarginRate'),
@@ -10773,21 +10902,19 @@ class kucoin(Exchange, ImplicitAPI):
             await self.load_markets()
         if symbols is None:
             raise ArgumentsRequired(self.id + ' fetchLeverageTiers() requires a symbols argument')
-        symbols = self.market_symbols(symbols, 'swap', False, True)
-        marginMode = 'cross'
-        marginMode, params = self.handle_margin_mode_and_params('fetchLeverageTiers', params, marginMode)
-        marginMode = marginMode.upper()
-        if marginMode != 'CROSS':
+        symbolsNormalized = self.market_symbols(symbols, 'swap', False, True)
+        marginMode, paramsRequest = self.handle_option_string_and_params(params, 'fetchLeverageTiers', 'marginMode', 'cross')
+        if marginMode.upper() != 'CROSS':
             raise BadRequest(self.id + ' fetchLeverageTiers() supports cross margin only')
-        marketIds = self.market_ids(symbols)
+        marketIds = self.market_ids(symbolsNormalized)
         request = {
             'tradeType': 'FUTURES',
-            'marginMode': marginMode,
+            'marginMode': 'CROSS',
             'data': 'RISK_LIMIT',
             'accountType': 'UNIFIED',
             'symbol': ','.join(marketIds),
         }
-        response = await self.utaGetMarketPositionTiers(self.extend(request, params))
+        response = await self.utaGetMarketPositionTiers(self.extend(request, paramsRequest))
         #
         #     {
         #         "code": "200000",
@@ -10837,14 +10964,14 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
-        if symbols is not None:
-            length = len(symbols)
+        if symbolsNormalized is not None:
+            length = len(symbolsNormalized)
             if length < 11:
                 # the endpoint does not accept more than 10 symbols at a time
                 # if user provided more than 10 symbols, we will fetch all symbols
-                marketIds = self.market_ids(symbols)
+                marketIds = self.market_ids(symbolsNormalized)
                 request['symbol'] = ','.join(marketIds)
         response = await self.utaGetMarketOpenInterest(self.extend(request, params))
         #
@@ -10860,9 +10987,9 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_open_interests(data, symbols)
+        return self.parse_open_interests(data, symbolsNormalized)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "symbol": "ETHUSDTM",
@@ -10871,7 +10998,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(interest, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(interest, 'ts')
         return self.safe_open_interest({
             'symbol': self.safe_symbol(marketId),
@@ -10880,7 +11007,7 @@ class kucoin(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
-        }, market)
+        }, marketResolved)
 
     async def fetch_open_interest_history(self, symbol: str, timeframe='5m', since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -10919,9 +11046,9 @@ class kucoin(Exchange, ImplicitAPI):
         market = self.market(symbol)
         maxLimit = 200
         paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenInterestHistory', 'paginate', paginate)
-        if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, timeframe, params, maxLimit)
+        paginateOption, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenInterestHistory', 'paginate', paginate)
+        if paginateOption:
+            return await self.fetch_paginated_call_deterministic('fetchOpenInterestHistory', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         request = {
             'symbol': market['id'],
             'interval': interval,
@@ -10930,109 +11057,126 @@ class kucoin(Exchange, ImplicitAPI):
             request['startAt'] = since
         if limit is not None:
             request['pageSize'] = limit
-        request, params = self.handle_until_option('endAt', request, params)
-        response = await self.utaGetMarketOpenInterest(self.extend(request, params))
-        data = self.safe_list(response, 'data')
+        requestUntil, paramsUntil = self.handle_until_option('endAt', request, paramsPaginate)
+        response = await self.utaGetMarketOpenInterest(self.extend(requestUntil, paramsUntil))
+        data = self.safe_list(response, 'data', [])
         return self.parse_open_interests_history(data, market, since, limit)
 
     async def is_uta_enabled(self, params: dict = {}) -> bool:
         """
 
-        https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+        https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
 
         returns True or False so the user can check if unified account is enabled
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns boolean: True if unified account is enabled, False otherwise
         """
-        uta = self.safe_bool(self.options, 'uta')
-        if uta is None:
+        if self.safe_bool(self.options, 'uta') is None:
             response = await self.utaPrivateGetAccountMode(params)
             data = self.safe_dict(response, 'data', {})
             accountMode = self.safe_string(data, 'selfAccountMode')
-            uta = (accountMode == 'UNIFIED')
-            self.options['uta'] = uta
+            self.options['uta'] = (accountMode == 'UNIFIED')
+        uta = self.safe_bool(self.options, 'uta') is True
         return uta
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def get_deposit_addresses_version(self) -> str:
+        getVersions = self.safe_dict(self.safe_dict(self.safe_dict(self.options, 'versions', {}), 'private', {}), 'GET', {})
+        return self.safe_string(getVersions, 'deposit-addresses', 'v1')
+
+    def set_deposit_addresses_version(self, version: str):
+        versions = self.safe_dict(self.options, 'versions', {})
+        privateVersions = self.safe_dict(versions, 'private', {})
+        getVersions = self.safe_dict(privateVersions, 'GET', {})
+        getVersions['deposit-addresses'] = version
+        privateVersions['GET'] = getVersions
+        versions['private'] = privateVersions
+        self.options['versions'] = versions
+
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         #
         # the v2 URL is https://openapi-v2.kucoin.com/api/v1/endpoint
         #                                ↑                 ↑
         #                                ↑                 ↑
         #
         versions = self.safe_dict(self.options, 'versions', {})
-        apiVersions = self.safe_dict(versions, api, {})
+        apiVersions = self.safe_dict(versions, apiName, {})
         methodVersions = self.safe_dict(apiVersions, method, {})
         defaultVersion = self.safe_string(methodVersions, path, self.options['version'])
         version = self.safe_string(params, 'version', defaultVersion)
-        params = self.omit(params, 'version')
-        endpoint = '/api/' + version + '/' + self.implode_params(path, params)
-        if api == 'utaV2':
-            endpoint = '/api/ua/v2/' + self.implode_params(path, params)
-        if api == 'webExchange':
-            endpoint = '/' + self.implode_params(path, params)
-        if api == 'earn':
-            endpoint = '/api/v1/' + self.implode_params(path, params)
+        paramsOmitted = self.omit(params, 'version')
+        endpoint = '/api/' + version + '/' + self.implode_params(path, paramsOmitted)
+        if apiName == 'utaV2':
+            endpoint = '/api/ua/v2/' + self.implode_params(path, paramsOmitted)
+        if apiName == 'webExchange':
+            endpoint = '/' + self.implode_params(path, paramsOmitted)
+        if apiName == 'earn':
+            endpoint = '/api/v1/' + self.implode_params(path, paramsOmitted)
         isUtaPrivate = False
-        if (api == 'uta') or (api == 'utaPrivate'):
-            endpoint = '/api/ua/v1/' + self.implode_params(path, params)
-            if api == 'utaPrivate':
+        if (apiName == 'uta') or (apiName == 'utaPrivate'):
+            utaVersion = 'v2' if ((apiName == 'utaPrivate') and (path == 'account/mode')) else 'v1'
+            endpoint = '/api/ua/' + utaVersion + '/' + self.implode_params(path, paramsOmitted)
+            if apiName == 'utaPrivate':
                 isUtaPrivate = True
-        query = self.omit(params, self.extract_params(path))
+        query = self.omit(paramsOmitted, self.extract_params(path))
         endpart = ''
-        headers = headers if (headers is not None) else {}
-        url = self.urls['api'][api]
-        tradeType = self.safe_string(query, 'tradeType')
+        headersBase = {}
+        bodyJson = None
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        tradeType = self.safe_string(query, 'tradeType', '')
         if not self.is_empty(query):
             if ((method == 'GET') or (method == 'DELETE')) and (path != 'orders/multi-cancel'):
                 endpoint += '?' + self.rawencode(query)
             else:
                 if (endpoint == '/api/ua/v1/classic/order/place') or (endpoint == '/api/ua/v1/classic/order/place/batch') or (endpoint == '/api/ua/v1/classic/order/cancel') or (endpoint == '/api/ua/v1/classic/order/cancel/batch'):
                     endpoint += '?tradeType=' + tradeType
-                body = self.json(query)
-                endpart = body
-                headers['Content-Type'] = 'application/json'
-        url = url + endpoint
-        isFuturePrivate = (api == 'futuresPrivate')
-        isPrivate = (api == 'private')
-        isBroker = (api == 'broker')
-        isEarn = (api == 'earn')
+                endpart = self.json(query)
+                bodyJson = endpart
+                headersBase['Content-Type'] = 'application/json'
+        headersResult = headersBase
+        isFuturePrivate = (apiName == 'futuresPrivate')
+        isPrivate = (apiName == 'private')
+        isBroker = (apiName == 'broker')
+        isEarn = (apiName == 'earn')
         if isPrivate or isFuturePrivate or isBroker or isEarn or isUtaPrivate:
             self.check_required_credentials()
             timestamp = str(self.nonce())
-            headers = self.extend({
+            headersSigned = self.extend({
                 'KC-API-KEY-VERSION': '2',
                 'KC-API-KEY': self.apiKey,
                 'KC-API-TIMESTAMP': timestamp,
-            }, headers)
-            headers = {} if (headers is None) else headers
-            apiKeyVersion = self.safe_string(headers, 'KC-API-KEY-VERSION')
+            }, headersBase)
+            apiKeyVersion = self.safe_string(headersSigned, 'KC-API-KEY-VERSION')
             if apiKeyVersion == '2':
                 passphrase = self.hmac(self.encode(self.password), self.encode(self.secret), hashlib.sha256, 'base64')
-                headers['KC-API-PASSPHRASE'] = passphrase
+                headersSigned['KC-API-PASSPHRASE'] = passphrase
             else:
-                headers['KC-API-PASSPHRASE'] = self.password
+                headersSigned['KC-API-PASSPHRASE'] = self.password
             payload = timestamp + method + endpoint + endpart
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
-            headers['KC-API-SIGN'] = signature
+            headersSigned['KC-API-SIGN'] = signature
             partner = self.safe_dict(self.options, 'partner', {})
             isUtaFuturePrivate = isUtaPrivate and (tradeType == 'FUTURES')
             isFuturePartner = isFuturePrivate or isUtaFuturePrivate
-            partner = self.safe_value(partner, 'future', partner) if isFuturePartner else self.safe_value(partner, 'spot', partner)
+            partner = self.safe_dict(partner, 'future', partner) if isFuturePartner else self.safe_dict(partner, 'spot', partner)
             partnerId = self.safe_string(partner, 'id')
             partnerSecret = self.safe_string_2(partner, 'secret', 'key')
             if (partnerId is not None) and (partnerSecret is not None):
                 partnerPayload = timestamp + partnerId + self.apiKey
                 partnerSignature = self.hmac(self.encode(partnerPayload), self.encode(partnerSecret), hashlib.sha256, 'base64')
-                headers['KC-API-PARTNER-SIGN'] = partnerSignature
-                headers['KC-API-PARTNER'] = partnerId
-                headers['KC-API-PARTNER-VERIFY'] = 'true'
+                headersSigned['KC-API-PARTNER-SIGN'] = partnerSignature
+                headersSigned['KC-API-PARTNER'] = partnerId
+                headersSigned['KC-API-PARTNER-VERIFY'] = 'true'
             if isBroker:
                 brokerName = self.safe_string(partner, 'name')
                 if brokerName is not None:
-                    headers['KC-BROKER-NAME'] = brokerName
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+                    headersSigned['KC-BROKER-NAME'] = brokerName
+            headersResult = headersSigned
+        return {'url': apiUrl + endpoint, 'method': method, 'body': bodyJson, 'headers': headersResult}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             self.throw_broadly_matched_exception(self.exceptions['broad'], body, body)
             return None
@@ -11043,9 +11187,8 @@ class kucoin(Exchange, ImplicitAPI):
         #     { code: '200000', data: { ... }}
         #
         errorCode = self.safe_string(response, 'code')
-        message = self.safe_string_2(response, 'msg', 'data', '')
         feedback = self.id + ' ' + body
-        self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
+        self.throw_exactly_matched_exception(self.exceptions['exact'], self.safe_string_2(response, 'msg', 'data', ''), feedback)
         self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
         self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
         if errorCode != '200000' and errorCode != '200':
@@ -11068,16 +11211,15 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTransfers', 'paginate')
+        paginate, paramsRequest = self.handle_option_bool_and_params(params, 'fetchTransfers', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchTransfers', code, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchTransfers', code, since, limit, paramsRequest)
         request = {
             'bizType': 'TRANSFER',
         }
-        until = self.safe_integer(params, 'until')
+        until = self.safe_integer(paramsRequest, 'until')
+        paramsOmitted = self.omit(paramsRequest, 'until') if (until is not None) else paramsRequest
         if until is not None:
-            params = self.omit(params, 'until')
             request['endAt'] = until
         currency = None
         if code is not None:
@@ -11089,8 +11231,8 @@ class kucoin(Exchange, ImplicitAPI):
             request['pageSize'] = limit
         else:
             request['pageSize'] = 500
-        request, params = self.handle_until_option('endAt', request, params)
-        response = await self.privateGetAccountsLedgers(self.extend(request, params))
+        request, paramsOmitted = self.handle_until_option('endAt', request, paramsOmitted)
+        response = await self.privateGetAccountsLedgers(self.extend(request, paramsOmitted))
         #
         # {
         #     "code": "200000",
@@ -11132,7 +11274,7 @@ class kucoin(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
         response = await self.futuresPrivateGetPositions(params)
         #
         #     {
@@ -11181,7 +11323,7 @@ class kucoin(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_adl_ranks(data, symbols)
+        return self.parse_adl_ranks(data, symbolsNormalized)
 
     def parse_adl_rank(self, info: dict, market: Market = None) -> ADL:
         #

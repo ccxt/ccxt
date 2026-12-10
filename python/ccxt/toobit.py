@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.toobit import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import PermissionDenied
 from ccxt.base.errors import ArgumentsRequired
@@ -25,7 +25,7 @@ from ccxt.base.precise import Precise
 
 class toobit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(toobit, self).describe(), {
             'id': 'toobit',
             'name': 'Toobit',
@@ -460,7 +460,6 @@ class toobit(Exchange, ImplicitAPI):
                 'networks': {
                     'BTC': 'BTC',
                     'ERC20': 'ETH',
-                    'ETH': 'ETH',
                     'BEP20': 'BSC',
                     'TRC20': 'TRX',
                     'SOL': 'SOL',
@@ -497,7 +496,7 @@ class toobit(Exchange, ImplicitAPI):
                     'sandbox': False,
                     'createOrder': {
                         'marginMode': False,
-                        'triggerPrice': True,
+                        'triggerPrice': False,
                         'triggerPriceType': None,
                         'triggerDirection': False,
                         'stopLossPrice': False,
@@ -532,7 +531,7 @@ class toobit(Exchange, ImplicitAPI):
                         'marginMode': False,
                         'trigger': False,
                         'trailing': False,
-                        'symbolRequired': False,
+                        'symbolRequired': True,
                     },
                     'fetchOpenOrders': {
                         'marginMode': False,
@@ -553,10 +552,76 @@ class toobit(Exchange, ImplicitAPI):
                     'fetchClosedOrders': None,
                 },
                 'forDerivatives': {
+                    'sandbox': False,
+                    'createOrder': {
+                        'marginMode': False,
+                        'triggerPrice': False,
+                        'triggerPriceType': None,
+                        'triggerDirection': False,
+                        'stopLossPrice': False,
+                        'takeProfitPrice': False,
+                        'attachedStopLossTakeProfit': {
+                            'triggerPriceType': {
+                                'last': True,
+                                'mark': True,
+                                'index': False,
+                            },
+                            'price': True,
+                        },
+                        'timeInForce': {
+                            'IOC': True,
+                            'FOK': True,
+                            'PO': False,
+                            'GTD': False,
+                        },
+                        'hedged': False,
+                        'trailing': False,
+                        'leverage': False,
+                        'marketBuyRequiresPrice': False,
+                        'marketBuyByCost': False,
+                        'selfTradePrevention': False,
+                        'iceberg': False,
+                    },
                     'createOrders': None,
+                    'fetchOHLCV': {
+                        'limit': 1000,
+                    },
+                    'fetchMyTrades': {
+                        'marginMode': False,
+                        'limit': None,
+                        'daysBack': None,
+                        'untilDays': None,
+                        'symbolRequired': True,
+                    },
+                    'fetchOrder': {
+                        'marginMode': False,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': True,
+                    },
+                    'fetchOpenOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
+                    'fetchOrders': None,
+                    'fetchClosedOrders': {
+                        'marginMode': False,
+                        'limit': None,
+                        'daysBack': None,
+                        'daysBackCanceled': None,
+                        'untilDays': None,
+                        'trigger': False,
+                        'trailing': False,
+                        'symbolRequired': False,
+                    },
                 },
                 'swap': {
-                    'linear': None,
+                    'linear': {
+                        'extends': 'forDerivatives',
+                    },
                     'inverse': None,
                 },
                 'future': {
@@ -569,9 +634,6 @@ class toobit(Exchange, ImplicitAPI):
     def fetch_status(self, params: dict = {}) -> Status:
         """
         the latest known information on the availability of the exchange API
-
-        https://toobit-docs.github.io/apidocs/spot/v1/en/#test-connectivity
-
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
@@ -746,7 +808,7 @@ class toobit(Exchange, ImplicitAPI):
             coin = coins[i]
             parsed = self.parse_currency(coin)
             if parsed is not None:
-                code = parsed['code']
+                code = self.safe_string(parsed, 'code', '')
                 result[code] = parsed
         return result
 
@@ -815,8 +877,9 @@ class toobit(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        response = self.safe_dict(self.options, 'exchangeInfo')
-        if response is not None:
+        cachedInfo = self.safe_dict(self.options, 'exchangeInfo')
+        response = cachedInfo
+        if cachedInfo is not None:
             self.options['exchangeInfo'] = None  # reset it to avoid using old cached data
         else:
             response = self.commonGetApiV1ExchangeInfo(params)
@@ -953,8 +1016,7 @@ class toobit(Exchange, ImplicitAPI):
         all = self.array_concat(symbols, contracts)
         result = []
         for i in range(0, len(all)):
-            market = all[i]
-            parsed = self.parse_market(market)
+            parsed = self.parse_market(self.safe_dict(all, i, {}))
             if parsed is not None:
                 result.append(parsed)
         return result
@@ -964,9 +1026,11 @@ class toobit(Exchange, ImplicitAPI):
         baseId = self.safe_string(market, 'baseAsset', '')
         quoteId = self.safe_string(market, 'quoteAsset')
         baseParts = baseId.split('-')
-        baseIdClean = baseParts[0]
+        baseIdClean = self.safe_string(baseParts, 0)
         base = self.safe_currency_code(baseIdClean)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         settleId = self.safe_string(market, 'marginToken')
         settle = self.safe_currency_code(settleId)
         status = self.safe_string(market, 'status')
@@ -977,11 +1041,11 @@ class toobit(Exchange, ImplicitAPI):
         lotSizeFilter = self.safe_dict(filtersByType, 'LOT_SIZE', {})
         minNotionalFilter = self.safe_dict(filtersByType, 'MIN_NOTIONAL', {})
         symbol = base + '/' + quote
-        isContract = ('contractMultiplier' in market)
+        isContract = (self.safe_string(market, 'contractMultiplier') is not None)
         inverse = self.safe_bool_2(market, 'isInverse', 'inverse')
         if isContract:
-            symbol += ':' + settle
-        return self.safe_market_structure({
+            symbol = base + '/' + quote + ':' + settle
+        result = {
             'id': id,
             'symbol': symbol,
             'base': base,
@@ -998,8 +1062,8 @@ class toobit(Exchange, ImplicitAPI):
             'option': False,
             'active': active,
             'contract': isContract,
-            'linear': (inverse is not True) if isContract else None,
-            'inverse': inverse if isContract else None,
+            'linear': None,
+            'inverse': None,
             'contractSize': self.safe_number(market, 'contractMultiplier'),
             'expiry': None,
             'expiryDatetime': None,
@@ -1029,7 +1093,11 @@ class toobit(Exchange, ImplicitAPI):
             },
             'created': None,
             'info': market,
-        })
+        }
+        if isContract:
+            result['linear'] = (inverse is not True)
+            result['inverse'] = inverse
+        return self.safe_market_structure(result)
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -1161,20 +1229,16 @@ class toobit(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_2(trade, 't', 'time')
         priceString = self.safe_string_2(trade, 'p', 'price')
         amountString = self.safe_string_2(trade, 'q', 'qty')
-        isBuyer = self.safe_bool(trade, 'isBuyer')
+        isBuyer = self.safe_bool(trade, 'isBuyer', False)
         side = None
         isBuyerMaker = self.safe_bool(trade, 'ibm')
-        if isBuyerMaker is None:
-            isBuyerTaker = self.safe_bool(trade, 'm')
-            if isBuyerTaker is not None:
-                isBuyerMaker = not isBuyerTaker
+        isBuyerTaker = self.safe_bool(trade, 'm')
         if isBuyerMaker is not None:
-            if isBuyerMaker:
-                side = 'sell'
-            else:
-                side = 'buy'
+            side = 'sell' if isBuyerMaker else 'buy'
+        elif isBuyerTaker is not None:
+            side = 'buy' if isBuyerTaker else 'sell'
         else:
-            if isBuyer is True:
+            if isBuyer:
                 side = 'buy'
             else:
                 side = 'sell'
@@ -1190,8 +1254,8 @@ class toobit(Exchange, ImplicitAPI):
         takerOrMaker = None
         if isMaker is not None:
             takerOrMaker = 'maker' if isMaker else 'taker'
-        market = self.safe_market(None, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(None, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_trade({
             'info': trade,
             'timestamp': timestamp,
@@ -1206,7 +1270,7 @@ class toobit(Exchange, ImplicitAPI):
             'cost': None,
             'takerOrMaker': takerOrMaker,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -1222,6 +1286,8 @@ class toobit(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest candle to fetch
         :param int [limit]: the maximum amount of candles to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.price]: "mark" or "index" for mark price and index price candles
+        :param int [params.until]: timestamp in ms of the latest candle to fetch
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
         if self.markets is None:
@@ -1231,19 +1297,38 @@ class toobit(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'interval': self.safe_string(self.timeframes, timeframe, timeframe),
         }
-        if since is not None:
-            request['startTime'] = since
         until = self.safe_integer(params, 'until')
+        paramsOmitted = self.omit(params, 'until') if (until is not None) else params
+        endpoint, paramsPrice = self.handle_option_string_and_params(paramsOmitted, 'fetchOHLCV', 'price')
+        isPriceKlines = (endpoint == 'index') or (endpoint == 'mark')
+        startKey = 'startTime'
+        endKey = 'endTime'
+        if isPriceKlines:
+            startKey = 'from'
+            endKey = 'to'
+        if since is not None:
+            request[startKey] = since
         if until is not None:
-            params = self.omit(params, 'until')
-            request['endTime'] = until
+            request[endKey] = until
+        elif isPriceKlines and (since is not None):
+            # mark and index klines walk backwards from `to` and ignore a lone `from`
+            duration = self.parse_timeframe(timeframe)
+            if limit is None:
+                request['to'] = self.sum(since, duration * 2000 * 1000)  # exchange default limit
+            else:
+                request['to'] = self.sum(since, duration * limit * 1000)
+        elif (since is not None) and (limit is not None):
+            # without an end time the exchange returns the latest candles, not the ones starting at since
+            durationMs = self.parse_timeframe(timeframe) * 1000
+            # last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            request['endTime'] = min(since - (1 - durationMs * limit), self.milliseconds())
         if limit is not None:
             request['limit'] = limit
-        response = []
-        endpoint = None
-        endpoint, params = self.handle_option_and_params(params, 'fetchOHLCV', 'price')
+        candles = []
         if endpoint == 'index':
-            response = self.commonGetQuoteV1IndexKlines(self.extend(request, params))
+            request['symbol'] = self.safe_string(market['info'], 'indexToken')  # index klines take the index id instead of the market id
+            indexResponse = self.commonGetQuoteV1IndexKlines(self.extend(request, paramsPrice))
+            candles = self.safe_list(indexResponse, 'data', [])
             #
             #     {
             #         "code": 200,
@@ -1272,7 +1357,8 @@ class toobit(Exchange, ImplicitAPI):
             #     }
             #
         elif endpoint == 'mark':
-            response = self.commonGetQuoteV1MarkPriceKlines(self.extend(request, params))
+            markResponse = self.commonGetQuoteV1MarkPriceKlines(self.extend(request, paramsPrice))
+            candles = self.safe_list(markResponse, 'data', [])
             #
             #     {
             #         "code": 200,
@@ -1291,7 +1377,7 @@ class toobit(Exchange, ImplicitAPI):
             #     }
             #
         else:
-            response = self.commonGetQuoteV1Klines(self.extend(request, params))
+            candles = self.commonGetQuoteV1Klines(self.extend(request, paramsPrice))
             #
             #    [
             #        [
@@ -1309,9 +1395,6 @@ class toobit(Exchange, ImplicitAPI):
             #        ],
             #        ...
             #
-        candles = []
-        if isinstance(response, list):
-            candles = response
         return self.parse_ohlcvs(candles, market, timeframe, since, limit)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
@@ -1337,23 +1420,22 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
-        type = None
+        symbolsNormalized = self.market_symbols(symbols)
         market = None
         request = {}
-        if symbols is not None:
-            symbol = self.safe_string(symbols, 0)
+        if symbolsNormalized is not None:
+            symbol = self.safe_string(symbolsNormalized, 0)
             if symbol is not None:
                 market = self.market(symbol)
-            length = len(symbols)
+            length = len(symbolsNormalized)
             if (length == 1) and (market is not None):
                 request['symbol'] = market['id']
-        type, params = self.handle_market_type_and_params('fetchTickers', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         response = None
         if type == 'spot':
-            response = self.commonGetQuoteV1Ticker24hr(self.extend(request, params))
+            response = self.commonGetQuoteV1Ticker24hr(self.extend(request, paramsMarketType))
         else:
-            response = self.commonGetQuoteV1ContractTicker24hr(self.extend(request, params))
+            response = self.commonGetQuoteV1ContractTicker24hr(self.extend(request, paramsMarketType))
         #
         #    [
         #        {
@@ -1370,26 +1452,33 @@ class toobit(Exchange, ImplicitAPI):
         #        },
         #        ...
         #
-        return self.parse_tickers(response, symbols, params)
+        rows = []
+        for i in range(0, len(response)):
+            ticker = response[i]
+            marketId = self.safe_string(ticker, 's')
+            if (marketId is not None) and (self.markets_by_id is not None) and (marketId in self.markets_by_id):
+                rows.append(ticker)
+        return self.parse_tickers(rows, symbolsNormalized, paramsMarketType)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 's')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(ticker, 't')
         last = self.safe_string(ticker, 'c')
         baseVolume = self.safe_string(ticker, 'v')
-        if (market['contract'] is True) and (market['contractSize'] is not None):
+        contractSize = self.safe_number(marketResolved, 'contractSize')
+        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSize is not None):
             # 'v' counts contracts, and a ticker reports base volume
-            baseVolume = Precise.string_mul(baseVolume, self.number_to_string(market['contractSize']))
+            baseVolume = Precise.string_mul(baseVolume, self.number_to_string(contractSize))
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'high': self.safe_string(ticker, 'h'),
             'low': self.safe_string(ticker, 'l'),
-            'bid': None,
+            'bid': self.safe_string(ticker, 'b'),
             'bidVolume': None,
-            'ask': None,
+            'ask': self.safe_string(ticker, 'a'),
             'askVolume': None,
             'vwap': None,
             'open': self.safe_string(ticker, 'o'),
@@ -1403,14 +1492,14 @@ class toobit(Exchange, ImplicitAPI):
             'baseVolume': baseVolume,
             'quoteVolume': self.safe_string(ticker, 'qv'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     def fetch_last_prices(self, symbols: Strings = None, params: dict = {}) -> LastPrices:
         """
         fetches the last price for multiple markets
 
         https://api-docs.toobit.com/api/spot-market-data.html#symbol-price-ticker
-        https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-price-ticker
+        https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-price-ticker
 
         :param str[]|None symbols: unified symbols of the markets to fetch the last prices
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1418,12 +1507,12 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
-        if symbols is not None:
-            length = len(symbols)
+        if symbolsNormalized is not None:
+            length = len(symbolsNormalized)
             if length == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 request['symbol'] = market['id']
         response = self.commonGetQuoteV1TickerPrice(self.extend(request, params))
         #
@@ -1434,16 +1523,16 @@ class toobit(Exchange, ImplicitAPI):
         #            "p": "0.823"
         #        },
         #
-        return self.parse_last_prices(response, symbols)
+        return self.parse_last_prices(response, symbolsNormalized)
 
-    def parse_last_price(self, entry: object, market: Market = None) -> LastPrice:
+    def parse_last_price(self, entry: dict, market: Market = None) -> LastPrice:
         marketId = self.safe_string(entry, 's')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         return {
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': None,
             'datetime': None,
-            'price': self.safe_number_omit_zero(entry, 'price'),
+            'price': self.safe_number_omit_zero(entry, 'p'),
             'side': None,
             'info': entry,
         }
@@ -1453,7 +1542,7 @@ class toobit(Exchange, ImplicitAPI):
         fetches the bid and ask price and volume for multiple markets
 
         https://api-docs.toobit.com/api/spot-market-data.html#symbol-order-book-ticker
-        https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-order-book-ticker
+        https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-order-book-ticker
 
         :param str[] [symbols]: unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
         :param dict [params]: extra parameters specific to the exchange API endpoint
@@ -1461,12 +1550,12 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
-        if symbols is not None:
-            length = len(symbols)
+        if symbolsNormalized is not None:
+            length = len(symbolsNormalized)
             if length == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 request['symbol'] = market['id']
         response = self.commonGetQuoteV1TickerBookTicker(self.extend(request, params))
         #
@@ -1480,16 +1569,16 @@ class toobit(Exchange, ImplicitAPI):
         #            "t": "1755936610506"
         #        }, ...
         #
-        return self.parse_bids_asks_custom(response, symbols)
+        return self.parse_bids_asks_custom(response, symbolsNormalized, {})
 
-    def parse_bids_asks_custom(self, tickers: object, symbols: Strings = None, params: dict = {}) -> Tickers:
+    def parse_bids_asks_custom(self, tickers: list[dict], symbols: Strings, params: dict) -> Tickers:
         results = []
         for i in range(0, len(tickers)):
             parsedTicker = self.parse_bid_ask_custom(tickers[i])
             ticker = self.extend(parsedTicker, params)
             results.append(ticker)
-        symbols = self.market_symbols(symbols)
-        return self.filter_by_array(results, 'symbol', symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        return self.filter_by_array_tickers(results, 'symbol', symbolsNormalized)
 
     def parse_bid_ask_custom(self, ticker: dict) -> dict:
         # 's' is the exchange id and 't' a millisecond integer, the pair parseTicker
@@ -1520,12 +1609,12 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
-        if symbols is not None:
-            length = len(symbols)
+        if symbolsNormalized is not None:
+            length = len(symbolsNormalized)
             if length == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 request['symbol'] = market['id']
         response = self.commonGetApiV1FuturesFundingRate(self.extend(request, params))
         #
@@ -1536,9 +1625,9 @@ class toobit(Exchange, ImplicitAPI):
         #            "nextFundingTime": "1755964800000"
         #        },...
         #
-        return self.parse_funding_rates(response, symbols)
+        return self.parse_funding_rates(response, symbolsNormalized)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         marketId = self.safe_string(contract, 'symbol')
         symbol = self.safe_symbol(marketId, market)
         nextFundingRate = self.safe_number(contract, 'rate')
@@ -1580,10 +1669,9 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', params)
+            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate)
         if symbol is None:
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         market = self.market(symbol)
@@ -1592,7 +1680,7 @@ class toobit(Exchange, ImplicitAPI):
         }
         if limit is not None:
             request['limit'] = limit
-        response = self.commonGetApiV1FuturesHistoryFundingRate(self.extend(request, params))
+        response = self.commonGetApiV1FuturesHistoryFundingRate(self.extend(request, paramsPaginate))
         #
         #    [
         #        {
@@ -1604,7 +1692,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         return self.parse_funding_rate_histories(response, market, since, limit)
 
-    def parse_funding_rate_history(self, contract: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, contract: dict, market: Market = None) -> FundingRateHistory:
         timestamp = self.safe_integer(contract, 'settleTime')
         marketId = self.safe_string(contract, 'symbol')
         return {
@@ -1628,8 +1716,7 @@ class toobit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         response = None
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchBalance', None, params)
+        marketType = self.handle_market_type_and_params('fetchBalance', None, params)[0]
         if self.in_array(marketType, ['swap', 'future']):
             response = self.privateGetApiV1FuturesBalance()
             #
@@ -1661,9 +1748,9 @@ class toobit(Exchange, ImplicitAPI):
             #        ]
             #    }
             #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: object) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
@@ -1671,7 +1758,7 @@ class toobit(Exchange, ImplicitAPI):
         }
         balances = self.safe_list(response, 'balances', response)
         for i in range(0, len(balances)):
-            balance = balances[i]
+            balance = self.safe_dict(balances, i)
             code = self.safe_currency_code(self.safe_string(balance, 'asset'))
             account = self.account()
             account['free'] = self.safe_string_2(balance, 'free', 'availableBalance')
@@ -1700,14 +1787,13 @@ class toobit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        request = {}
         response = {}
-        if market['spot'] is True:
-            request, params = self.create_order_request(symbol, type, side, amount, price, params)
-            response = self.privatePostApiV1SpotOrder(self.extend(request, params))
+        if self.safe_bool(market, 'spot', False):
+            request, paramsRequest = self.create_order_request(symbol, type, side, amount, price, params)
+            response = self.privatePostApiV1SpotOrder(self.extend(request, paramsRequest))
         else:
-            request, params = self.create_contract_order_request(symbol, type, side, amount, price, params)
-            response = self.privatePostApiV1FuturesOrder(self.extend(request, params))
+            request, paramsRequest = self.create_contract_order_request(symbol, type, side, amount, price, params)
+            response = self.privatePostApiV1FuturesOrder(self.extend(request, paramsRequest))
         #
         #     {
         #         "symbol": "ETHUSDT",
@@ -1731,9 +1817,9 @@ class toobit(Exchange, ImplicitAPI):
         #         "priceType": "INPUT"                   // only in contract
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
-    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> list:
+    def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> list:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         market = self.market(symbol)
@@ -1746,23 +1832,21 @@ class toobit(Exchange, ImplicitAPI):
         }
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
-        cost = None
-        cost, params = self.handle_param_string(params, 'cost')
+        cost, paramsCost = self.handle_param_string(params, 'cost')
         if type == 'market' and side == 'buy':
             if cost is None:
                 raise ArgumentsRequired(self.id + ' createOrder() requires params["cost"] for market buy order')
             request['quantity'] = self.cost_to_precision(symbol, cost)
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
-        isPostOnly = None
-        isPostOnly, params = self.handle_post_only(type == 'market', False, params)
-        if isPostOnly is True:
+        isPostOnly, paramsPostOnly = self.handle_post_only(type == 'market', False, paramsCost)
+        if isPostOnly:
             request['type'] = 'LIMIT_MAKER'
         else:
             request['type'] = type.upper()
-        return [request, params]
+        return [request, paramsPostOnly]
 
-    def create_contract_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> list:
+    def create_contract_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> list:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -1772,13 +1856,13 @@ class toobit(Exchange, ImplicitAPI):
             'symbol': market['id'],
             'quantity': self.amount_to_precision(symbol, amount),
         }
-        reduceOnly = None
-        reduceOnly, params = self.handle_param_bool(params, 'reduceOnly')
+        reduceOnly, paramsReduceOnly = self.handle_param_bool(params, 'reduceOnly')
         if side == 'buy':
-            side = 'BUY_CLOSE' if (reduceOnly is True) else 'BUY_OPEN'
+            request['side'] = 'BUY_CLOSE' if (reduceOnly is True) else 'BUY_OPEN'
         elif side == 'sell':
-            side = 'SELL_CLOSE' if (reduceOnly is True) else 'SELL_OPEN'
-        request['side'] = side
+            request['side'] = 'SELL_CLOSE' if (reduceOnly is True) else 'SELL_OPEN'
+        else:
+            request['side'] = side
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
         if self.in_array(type, ['limit', 'LIMIT']):
@@ -1787,17 +1871,16 @@ class toobit(Exchange, ImplicitAPI):
         elif type == 'market':
             request['type'] = 'LIMIT'  # weird, but exchange works this way
             request['priceType'] = 'MARKET'
-        isPostOnly = None
-        isPostOnly, params = self.handle_post_only(type == 'market', False, params)
-        if isPostOnly is True:
+        isPostOnly, paramsPostOnly = self.handle_post_only(type == 'market', False, paramsReduceOnly)
+        if isPostOnly:
             request['timeInForce'] = 'LIMIT_MAKER'
-        values = self.handle_trigger_prices_and_params(symbol, params)
+        values = self.handle_trigger_prices_and_params(symbol, paramsPostOnly)
         triggerPrice = values[0]
-        params = values[3]
+        paramsTrigger = values[3]
         if triggerPrice is not None:
             request['stopPrice'] = triggerPrice
-        stopLoss = self.safe_dict(params, 'stopLoss')
-        takeProfit = self.safe_dict(params, 'takeProfit')
+        stopLoss = self.safe_dict(paramsTrigger, 'stopLoss')
+        takeProfit = self.safe_dict(paramsTrigger, 'takeProfit')
         hasStopLoss = (stopLoss is not None)
         hasTakeProfit = (takeProfit is not None)
         triggerPriceTypes = {
@@ -1806,27 +1889,26 @@ class toobit(Exchange, ImplicitAPI):
         }
         if hasStopLoss:
             request['stopLoss'] = self.safe_value(stopLoss, 'triggerPrice')
-            limitPrice = self.safe_value(stopLoss, 'price')
+            limitPrice = self.safe_string(stopLoss, 'price')
             if limitPrice is not None:
                 request['slOrderType'] = 'LIMIT'
                 request['slLimitPrice'] = self.price_to_precision(symbol, limitPrice)
             triggerPriceType = self.safe_string(stopLoss, 'triggerPriceType')
             if triggerPriceType is not None:
                 request['slTriggerBy'] = self.safe_string(triggerPriceTypes, triggerPriceType, triggerPriceType)
-            params = self.omit(params, 'stopLoss')
         if hasTakeProfit:
             request['takeProfit'] = self.safe_value(takeProfit, 'triggerPrice')
-            limitPrice = self.safe_value(takeProfit, 'price')
+            limitPrice = self.safe_string(takeProfit, 'price')
             if limitPrice is not None:
                 request['tpOrderType'] = 'LIMIT'
                 request['tpLimitPrice'] = self.price_to_precision(symbol, limitPrice)
             triggerPriceType = self.safe_string(takeProfit, 'triggerPriceType')
             if triggerPriceType is not None:
                 request['tpTriggerBy'] = self.safe_string(triggerPriceTypes, triggerPriceType, triggerPriceType)
-            params = self.omit(params, 'takeProfit')
-        if not ('newClientOrderId' in params):
+        paramsOmitted = self.omit(paramsTrigger, ['stopLoss', 'takeProfit'])
+        if self.safe_string(paramsOmitted, 'newClientOrderId') is None:
             request['newClientOrderId'] = self.uuid()
-        return [request, params]
+        return [request, paramsOmitted]
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1889,7 +1971,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         timestamp = self.safe_integer_2(order, 'transactTime', 'time')
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         rawType = self.safe_string(order, 'type')
         rawSideLower = self.safe_string_lower(order, 'side')
         reduceOnly = None
@@ -1902,9 +1984,8 @@ class toobit(Exchange, ImplicitAPI):
             if sideSuffix is not None:
                 reduceOnly = (sideSuffix == 'close')
             rawSideLower = self.safe_string(sideParts, 0)
+        # omitZero already maps '0.0' to undefined
         triggerPrice = self.omit_zero(self.safe_string(order, 'stopPrice'))
-        if triggerPrice == '0.0':
-            triggerPrice = None
         return self.safe_order({
             'info': order,
             'id': self.safe_string(order, 'orderId'),
@@ -1914,7 +1995,7 @@ class toobit(Exchange, ImplicitAPI):
             'lastTradeTimestamp': None,
             'lastUpdateTimestamp': self.safe_integer(order, 'updateTime'),
             'status': self.parse_order_status(self.safe_string(order, 'status')),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': self.parse_order_type(rawType),
             'timeInForce': self.safe_string(order, 'timeInForce'),
             'postOnly': (rawType == 'LIMIT_MAKER'),
@@ -1932,9 +2013,9 @@ class toobit(Exchange, ImplicitAPI):
             'reduceOnly': reduceOnly,
             'leverage': None,
             'hedged': None,
-        }, market)
+        }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'PENDING_NEW': 'open',
             'NEW': 'open',
@@ -1948,7 +2029,7 @@ class toobit(Exchange, ImplicitAPI):
             return None
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, status: Str):
+    def parse_order_type(self, status: Str) -> Str:
         statuses = {
             'MARKET': 'market',
             'LIMIT': 'limit',
@@ -1970,6 +2051,8 @@ class toobit(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
+        if self.markets is None:
+            self.load_markets()
         request = {}
         if self.safe_string(params, 'clientOrderId') is None:
             request['orderId'] = id
@@ -1977,20 +2060,19 @@ class toobit(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('cancelOrder', market, params, 'none')
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
         response = {}
         if marketType == 'spot':
-            response = self.privateDeleteApiV1SpotOrder(self.extend(request, params))
+            response = self.privateDeleteApiV1SpotOrder(self.extend(request, paramsMarketType))
         else:
-            response = self.privateDeleteApiV1FuturesOrder(self.extend(request, params))
+            response = self.privateDeleteApiV1FuturesOrder(self.extend(request, paramsMarketType))
         # response same as in `createOrder`
         status = self.parse_order_status(self.safe_string(response, 'status'))
         if status != 'open':
             raise OrderNotFound(self.id + ' order ' + id + ' can not be canceled, ' + self.json(response))
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2010,18 +2092,17 @@ class toobit(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('cancelAllOrders', market, params, 'none')
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelAllOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
         response = None
         if marketType == 'spot':
-            response = self.privateDeleteApiV1SpotOpenOrders(self.extend(request, params))
+            response = self.privateDeleteApiV1SpotOpenOrders(self.extend(request, paramsMarketType))
             #
             # {"success":true}  // always same response
             #
         else:
-            response = self.privateDeleteApiV1FuturesBatchOrders(self.extend(request, params))
+            response = self.privateDeleteApiV1FuturesBatchOrders(self.extend(request, paramsMarketType))
             #
             # { "code": 200, "message":"success", "timestamp":1541161088303 }
             #
@@ -2045,25 +2126,23 @@ class toobit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        idsString = ','.join(ids)
         request = {
-            'ids': idsString,
+            'ids': ','.join(ids),
         }
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('cancelOrders', market, params, 'none')
+        marketType, paramsMarketType = self.handle_market_type_and_params('cancelOrders', market, params, 'none')
         if marketType == 'none':
             raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument or the "defaultType" parameter to be set to "spot" or "swap"')
         response = None
         if marketType == 'spot':
-            response = self.privateDeleteApiV1SpotCancelOrderByIds(self.extend(request, params))
+            response = self.privateDeleteApiV1SpotCancelOrderByIds(self.extend(request, paramsMarketType))
             #
             # {"success":true}  // always same response
             #
         else:
-            response = self.privateDeleteApiV1FuturesCancelOrderByIds(self.extend(request, params))
+            response = self.privateDeleteApiV1FuturesCancelOrderByIds(self.extend(request, paramsMarketType))
             #
             # {
             #     "code":200,
@@ -2104,7 +2183,7 @@ class toobit(Exchange, ImplicitAPI):
         }
         market = self.market(symbol)
         response = {}
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             response = self.privateGetApiV1SpotOrder(self.extend(request, params))
         else:
             response = self.privateGetApiV1FuturesOrder(self.extend(request, params))
@@ -2136,7 +2215,7 @@ class toobit(Exchange, ImplicitAPI):
         #        "priceType": "INPUT"                 // only in CONTRACT
         #    }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -2160,11 +2239,10 @@ class toobit(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if limit is not None:
             request['limit'] = limit
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchOpenOrders', market, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchOpenOrders', market, params)
         response = []
         if marketType == 'spot':
-            response = self.privateGetApiV1SpotOpenOrders(self.extend(request, params))
+            response = self.privateGetApiV1SpotOpenOrders(self.extend(request, paramsMarketType))
             #
             #    [
             #        {
@@ -2193,7 +2271,7 @@ class toobit(Exchange, ImplicitAPI):
             #    ]
             #
         else:
-            response = self.privateGetApiV1FuturesOpenOrders(self.extend(request, params))
+            response = self.privateGetApiV1FuturesOpenOrders(self.extend(request, paramsMarketType))
         return self.parse_orders(response, market, since, limit)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -2215,16 +2293,15 @@ class toobit(Exchange, ImplicitAPI):
             request['limit'] = limit
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            request['symbol'] = market['id']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchOrders', market, params)
+            requestUntil['symbol'] = market['id']
+        marketType = self.handle_market_type_and_params('fetchOrders', market, paramsUntil)[0]
         response = []
         if marketType == 'spot':
-            response = self.privateGetApiV1SpotTradeOrders(request)
+            response = self.privateGetApiV1SpotTradeOrders(requestUntil)
             #
             #    [
             #        {
@@ -2278,14 +2355,13 @@ class toobit(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchClosedOrders', market, params)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        marketType = self.handle_market_type_and_params('fetchClosedOrders', market, paramsUntil)[0]
         response = []
         if marketType == 'spot':
-            raise NotSupported(self.id + ' fetchOrders() is not supported for ' + marketType + ' markets')
+            raise NotSupported(self.id + ' fetchClosedOrders() is not supported for ' + marketType + ' markets')
         else:
-            response = self.privateGetApiV1FuturesHistoryOrders(request)
+            response = self.privateGetApiV1FuturesHistoryOrders(requestUntil)
             #
             #    [
             #        {
@@ -2345,12 +2421,11 @@ class toobit(Exchange, ImplicitAPI):
             request['limit'] = limit
         market = self.market(symbol)
         request['symbol'] = market['id']
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        request, params = self.handle_until_option('endTime', request, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, paramsMarketType)
         response = []
         if marketType == 'spot':
-            response = self.privateGetApiV1AccountTrades(self.extend(request, params))
+            response = self.privateGetApiV1AccountTrades(self.extend(requestUntil, paramsUntil))
             #
             #    [
             #        {
@@ -2377,7 +2452,7 @@ class toobit(Exchange, ImplicitAPI):
             #        }, ...
             #
         else:
-            response = self.privateGetApiV1FuturesUserTrades(request)
+            response = self.privateGetApiV1FuturesUserTrades(requestUntil)
             #
             #    [
             #        {
@@ -2476,16 +2551,15 @@ class toobit(Exchange, ImplicitAPI):
             request['coin'] = currency['id']
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         if limit is not None:
-            request['limit'] = limit
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchLedger', None, params)
+            requestUntil['limit'] = limit
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, paramsUntil)
         response = None
         if marketType == 'spot':
-            response = self.privateGetApiV1AccountBalanceFlow(self.extend(request, params))
+            response = self.privateGetApiV1AccountBalanceFlow(self.extend(requestUntil, paramsMarketType))
         else:
-            response = self.privateGetApiV1FuturesBalanceFlow(self.extend(request, params))
+            response = self.privateGetApiV1FuturesBalanceFlow(self.extend(requestUntil, paramsMarketType))
         #
         # both answers are same format
         #
@@ -2508,7 +2582,7 @@ class toobit(Exchange, ImplicitAPI):
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         currencyId = self.safe_string(item, 'coinId')
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         timestamp = self.safe_integer(item, 'created')
         after = self.safe_number(item, 'total')
         amountRaw = self.safe_string(item, 'change', '')
@@ -2526,13 +2600,13 @@ class toobit(Exchange, ImplicitAPI):
             'referenceId': None,
             'referenceAccount': None,
             'type': self.parse_ledger_type(self.safe_string(item, 'flowType')),
-            'currency': currency['code'],
+            'currency': currencyResolved['code'],
             'amount': amount,
             'before': None,
             'after': after,
             'status': None,
             'fee': None,
-        }, currency)
+        }, currencyResolved)
 
     def parse_ledger_type(self, type: Str) -> Str:
         types = {
@@ -2553,21 +2627,20 @@ class toobit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         response = None
-        marketType = None
         market = None
-        marketType, params = self.handle_market_type_and_params('fetchTradingFees', None, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchTradingFees', None, params)
         if marketType == 'spot':
             raise NotSupported(self.id + ' fetchTradingFees(): does not support ' + marketType + ' markets')
         elif self.in_array(marketType, ['swap', 'future']):
-            symbol = None
-            symbol, params = self.handle_param_string(params, 'symbol')
+            symbol, paramsSymbol = self.handle_param_string(paramsMarketType, 'symbol')
             if symbol is None:
                 raise BadRequest(self.id + ' fetchTradingFees requires a params["symbol"]')
-            market = self.market(symbol)
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
             request = {
-                'symbol': market['id'],
+                'symbol': symbolMarket['id'],
             }
-            response = self.privateGetApiV1FuturesCommissionRate(self.extend(request, params))
+            response = self.privateGetApiV1FuturesCommissionRate(self.extend(request, paramsSymbol))
         #
         # {
         #     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
@@ -2577,11 +2650,10 @@ class toobit(Exchange, ImplicitAPI):
         # }
         #
         result = {}
-        entry = response
-        marketId = self.safe_string(entry, 'symbol')
-        market = self.safe_market(marketId, market)
-        fee = self.parse_trading_fee(entry, market)
-        result[market['symbol']] = fee
+        marketResolved = self.safe_market(self.safe_string(response, 'symbol'), market)
+        fee = self.parse_trading_fee(response, marketResolved)
+        feeSymbol = self.safe_string(marketResolved, 'symbol', '')
+        result[feeSymbol] = fee
         return result
 
     def parse_trading_fee(self, data: dict, market: Market = None) -> TradingFeeInterface:
@@ -2633,12 +2705,12 @@ class toobit(Exchange, ImplicitAPI):
             request['coin'] = currency['id']
         if since is not None:
             request['startTime'] = since
-        request, params = self.handle_until_option('endTime', request, params)
         if limit is not None:
             request['limit'] = limit
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
         response = []
         if type == 'deposits':
-            response = self.privateGetApiV1AccountDepositOrders(self.extend(request, params))
+            response = self.privateGetApiV1AccountDepositOrders(self.extend(requestUntil, paramsUntil))
             #
             # [
             #     {
@@ -2661,7 +2733,7 @@ class toobit(Exchange, ImplicitAPI):
             # ]
             #
         elif type == 'withdrawals':
-            response = self.privateGetApiV1AccountWithdrawOrders(self.extend(request, params))
+            response = self.privateGetApiV1AccountWithdrawOrders(self.extend(requestUntil, paramsUntil))
             #
             # [
             #     {
@@ -2689,7 +2761,20 @@ class toobit(Exchange, ImplicitAPI):
             #     }
             # ]
             #
-        return self.parse_transactions(response, currency, since, limit, params)
+        transactType = 'deposit' if (type == 'deposits') else 'withdrawal'
+        results = []
+        for i in range(0, len(response)):
+            results.append(self.extend(self.parse_transaction_with_type(self.safe_dict(response, i, {}), currency, transactType), paramsUntil))
+        sorted = self.sort_by(results, 'timestamp')
+        currencyCode = self.safe_string(currency, 'code') if (currency is not None) else None
+        return self.filter_by_currency_since_limit(sorted, currencyCode, since, limit)
+
+    def parse_transaction_with_type(self, transaction: dict, currency: Currency = None, transactType: Str = None) -> Transaction:
+        result = self.parse_transaction(transaction, currency)
+        if transactType is not None:
+            result['type'] = transactType
+            result['status'] = self.parse_transaction_status(self.safe_string(transaction, 'status'), transactType)
+        return result
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -2747,7 +2832,9 @@ class toobit(Exchange, ImplicitAPI):
         tagFrom = self.safe_string(transaction, 'fromAddressTag')
         addressTo = self.safe_string(transaction, 'address')
         addressFrom = self.safe_string(transaction, 'fromAddress')
-        isWithdraw = ('arriveQuantity' in transaction)
+        arriveQuantity = self.safe_string(transaction, 'arriveQuantity')
+        success = self.safe_bool(transaction, 'success')
+        isWithdraw = (arriveQuantity is not None) or (success is not None)
         type = 'withdrawal' if isWithdraw else 'deposit'
         return {
             'info': transaction,
@@ -2765,22 +2852,35 @@ class toobit(Exchange, ImplicitAPI):
             'type': type,
             'amount': self.safe_number(transaction, 'quantity'),
             'currency': code,
-            'status': self.parse_transaction_status(self.safe_string(transaction, 'status')),
+            'status': self.parse_transaction_status(self.safe_string(transaction, 'status'), type),
             'updated': None,
             'fee': fee,
             'comment': None,
             'internal': None,
         }
 
-    def parse_transaction_status(self, status: Str):
-        statuses = {
-            '2': 'pending',
-            '12': 'pending',
-            '11': 'failed',
-            '3': 'ok',
+    def parse_transaction_status(self, status: Str, type: Str = None) -> Str:
+        statusesByType = {
+            'deposit': {
+                '2': 'ok',  # DEPOSIT_CAN_WITHDRAW
+                '11': 'failed',  # REJECT
+                '12': 'pending',  # AUDIT
+            },
+            'withdrawal': {
+                '0': 'pending',  # WITHDRAWAL_STATUS_UNKNOWN
+                '1': 'pending',  # BROKER_AUDITING_STATUS
+                '2': 'failed',  # BROKER_REJECT_STATUS
+                '3': 'pending',  # AUDITING_STATUS
+                '6': 'ok',  # WITHDRAWAL_SUCCESS_STATUS
+                '7': 'failed',  # WITHDRAWAL_FAILURE_STATUS
+                '9': 'canceled',  # WITHDRAWAL_CANCELLED_STATUS
+                '10': 'pending',  # WAIT_MERCHANT_PASS
+                '11': 'pending',  # APPLY_CANCEL, cancellation requested but not final yet
+            },
         }
         if status is None:
             return None
+        statuses = self.safe_dict(statusesByType, type, {})
         return self.safe_string(statuses, status, status)
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
@@ -2817,7 +2917,7 @@ class toobit(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_address(response, currency)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         address = self.safe_string(depositAddress, 'address')
         self.check_address(address)
         return {
@@ -2828,7 +2928,7 @@ class toobit(Exchange, ImplicitAPI):
             'tag': self.safe_string(depositAddress, 'addressExt'),
         }
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -2837,14 +2937,14 @@ class toobit(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag: a memo for the transaction
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.addressType]: recipient identifier type, one of BLOCK_CHAIN, PHONE_NUMBER, EMAIL, or UID
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
+        tag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         self.check_address(address)
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is None:
             raise ArgumentsRequired(self.id + ' withdraw() : param["network"] is required')
         if self.markets is None:
@@ -2853,13 +2953,13 @@ class toobit(Exchange, ImplicitAPI):
         request = {
             'coin': currency['id'],
             'address': address,
-            'quantity': self.currency_to_precision(currency['code'], amount),
+            'quantity': self.currency_to_precision(self.safe_string(currency, 'code'), amount),
             'chainType': self.network_code_to_id(networkCode, code),
             'clientOrderId': self.milliseconds(),
         }
         if tag is not None:
             request['addressExt'] = tag
-        response = self.privatePostApiV1AccountWithdraw(self.extend(request, params))
+        response = self.privatePostApiV1AccountWithdraw(self.extend(request, paramsNetworkCode))
         #
         # {
         #     "status": 0,
@@ -2889,10 +2989,10 @@ class toobit(Exchange, ImplicitAPI):
         market = self.market(symbol)
         if market['type'] != 'swap':
             raise BadSymbol(self.id + ' setMarginMode() supports swap contracts only')
-        marginMode = marginMode.upper()
+        marginModeValue = marginMode.upper()
         request = {
             'symbol': market['id'],
-            'marginType': marginMode,
+            'marginType': marginModeValue,
         }
         response = self.privatePostApiV1FuturesMarginType(self.extend(request, params))
         #
@@ -3018,14 +3118,14 @@ class toobit(Exchange, ImplicitAPI):
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         marketId = self.safe_string(position, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         side = self.safe_string_lower(position, 'side')
         quantity = self.safe_string(position, 'position')
         leverage = self.safe_integer(position, 'leverage')
         return self.safe_position({
             'info': position,
             'id': self.safe_string(position, 'id'),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'entryPrice': self.safe_number(position, 'avgPrice'),
             'markPrice': self.safe_number(position, 'markPrice'),
             'lastPrice': self.safe_number(position, 'lastPrice'),
@@ -3034,7 +3134,7 @@ class toobit(Exchange, ImplicitAPI):
             'unrealizedPnl': self.safe_number(position, 'unrealizedPnL'),
             'side': side,
             'contracts': self.parse_number(quantity),
-            'contractSize': None,
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'timestamp': None,
             'datetime': None,
             'hedged': None,
@@ -3049,16 +3149,21 @@ class toobit(Exchange, ImplicitAPI):
             'percentage': None,
         })
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.urls['api'][api] + '/' + self.implode_params(path, params)
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        baseApiUrl = self.safe_string(self.urls['api'], apiName)
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        baseUrl = baseApiUrl
+        url = baseUrl + '/' + self.implode_params(path, params)
         isPost = method == 'POST'
         isDelete = method == 'DELETE'
         extraQuery = {}
         query = self.omit(params, self.extract_params(path))
-        if api != 'private':
+        if apiName != 'private':
             # Public endpoints
             if not isPost:
-                if len(query) > 0:
+                if not self.is_empty(query):
                     url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
@@ -3068,33 +3173,38 @@ class toobit(Exchange, ImplicitAPI):
             extraQuery['timestamp'] = str(timestamp)
             queryExtended = self.extend(query, extraQuery)
             queryString = ''
+            privateBody = ''
             if isPost or isDelete:
                 # everything else except Batch-Orders
                 if not isinstance(params, list):
-                    body = self.urlencode(queryExtended)
+                    privateBody = self.urlencode(queryExtended)
                 else:
                     queryString = self.urlencode(extraQuery)
-                    body = self.json(query)
+                    privateBody = self.json(query)
             else:
                 queryString = self.urlencode(queryExtended)
             payload = queryString
-            if body is not None:
-                payload = body + payload
+            if isPost or isDelete:
+                payload = privateBody + queryString
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'hex')
             if queryString != '':
                 queryString += '&signature=' + signature
                 url += '?' + queryString
             else:
-                body += '&signature=' + signature
-            headers = {
+                privateBody += '&signature=' + signature
+            privateHeaders = {
                 'Referrer': 'CCXT',
                 'X-BB-APIKEY': self.apiKey,
                 'X-BB-API-PLATFORM': self.safe_string(self.options, 'brokerId', '177321641268789'),
                 'Content-Type': 'application/x-www-form-urlencoded',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            requestBody = None
+            if isPost or isDelete:
+                requestBody = privateBody
+            return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders}
+        return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         errorCode = self.safe_string(response, 'code')

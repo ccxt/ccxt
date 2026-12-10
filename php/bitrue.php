@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitrue as Exchange;
 
 class bitrue extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitrue',
             'name' => 'Bitrue',
@@ -659,8 +659,8 @@ class bitrue extends Exchange {
         ));
     }
 
-    public function nonce(): float {
-        return $this->milliseconds() - $this->options['timeDifference'];
+    public function nonce(): int {
+        return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
     public function fetch_status($params = array()): array {
@@ -680,7 +680,10 @@ class bitrue extends Exchange {
         //
         $keys = is_array($response) ? array_keys($response) : array();
         $keysLength = count($keys);
-        $formattedStatus = ($keysLength > 0) ? 'maintenance' : 'ok';
+        $formattedStatus = 'ok';
+        if ($keysLength > 0) {
+            $formattedStatus = 'maintenance';
+        }
         return array(
             'status' => $formattedStatus,
             'updated' => null,
@@ -827,7 +830,8 @@ class bitrue extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} an array of objects representing market data
          */
-        $promisesRaw = array();
+        $spotPromises = array();
+        $contractPromises = array();
         $types = null;
         $defaultTypes = array( 'spot', 'linear', 'inverse' );
         $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
@@ -838,23 +842,22 @@ class bitrue extends Exchange {
             $types = $this->safe_list($this->options, 'fetchMarkets', $defaultTypes);
         }
         for ($i = 0; $i < count($types); $i++) {
-            $marketType = $types[$i];
+            $marketType = $this->safe_string($types, $i, '');
             if ($marketType === 'spot') {
-                $promisesRaw[] = $this->spotV1PublicGetExchangeInfo($params);
+                $spotPromises[] = $this->spotV1PublicGetExchangeInfo($params);
             } elseif ($marketType === 'linear') {
-                $promisesRaw[] = $this->fapiV1PublicGetContracts($params);
+                $contractPromises[] = $this->fapiV1PublicGetContracts($params);
             } elseif ($marketType === 'inverse') {
-                $promisesRaw[] = $this->dapiV1PublicGetContracts($params);
+                $contractPromises[] = $this->dapiV1PublicGetContracts($params);
             } else {
                 throw new ExchangeError($this->id . ' fetchMarkets() $this->options fetchMarkets "' . $marketType . '" is not a supported market type');
             }
         }
-        $promises = $promisesRaw;
-        $spotMarkets = $this->safe_list($this->safe_dict($promises, 0), 'symbols', array());
-        $futureMarkets = $this->safe_value($promises, 1);
-        $deliveryMarkets = $this->safe_value($promises, 2);
-        $markets = $spotMarkets;
-        $markets = $this->array_concat($markets, $futureMarkets);
+        $spotResponses = $spotPromises;
+        $contractResponses = $contractPromises;
+        $futureMarkets = $this->safe_list($contractResponses, 0, array());
+        $deliveryMarkets = $this->safe_list($contractResponses, 1, array());
+        $markets = $this->array_concat($this->safe_list($this->safe_dict($spotResponses, 0), 'symbols', array()), $futureMarkets);
         $markets = $this->array_concat($markets, $deliveryMarkets);
         //
         // spot
@@ -920,7 +923,7 @@ class bitrue extends Exchange {
         //         }
         //     ]
         //
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             $this->load_time_difference();
         }
         return $this->parse_markets($markets);
@@ -958,6 +961,9 @@ class bitrue extends Exchange {
         }
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $symbol = $base . '/' . $quote;
         if ($settle !== null) {
             $symbol .= ':' . $settle;
@@ -965,6 +971,8 @@ class bitrue extends Exchange {
         $filters = $this->safe_list($market, 'filters', array());
         $filtersByType = $this->index_by($filters, 'filterType');
         $status = $this->safe_string($market, 'status');
+        // spot markets say TRADING, futures contracts 1 (0 when offline)
+        $active = ($status === 'TRADING') || ($status === '1');
         $priceFilter = $this->safe_dict($filtersByType, 'PRICE_FILTER', array());
         $amountFilter = $this->safe_dict($filtersByType, 'LOT_SIZE', array());
         $defaultPricePrecision = $this->safe_string($market, 'pricePrecision');
@@ -997,7 +1005,7 @@ class bitrue extends Exchange {
             'swap' => $isContract,
             'future' => false,
             'option' => false,
-            'active' => ($status === 'TRADING'),
+            'active' => $active,
             'contract' => $isContract,
             'linear' => $isLinear,
             'inverse' => $isInverse,
@@ -1033,7 +1041,7 @@ class bitrue extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         // spot
         //
@@ -1086,7 +1094,7 @@ class bitrue extends Exchange {
         $timestamp = $this->safe_integer($response, 'updateTime');
         $balances = $this->safe_list_2($response, 'balances', 'account', array());
         for ($i = 0; $i < count($balances); $i++) {
-            $balance = $balances[$i];
+            $balance = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string_2($balance, 'asset', 'marginCoin');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1117,15 +1125,13 @@ class bitrue extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchBalance', null, $params);
-        $subType = null;
-        list($subType, $params) = $this->handle_sub_type_and_params('fetchBalance', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('fetchBalance', null, $paramsMarketType);
         $response = null;
         $result = null;
         if ($type === 'swap') {
             if ($subType !== null && $subType === 'inverse') {
-                $response = $this->dapiV2PrivateGetAccount($params);
+                $response = $this->dapiV2PrivateGetAccount($paramsSubType);
                 $result = $this->safe_dict($response, 'data', array());
                 //
                 // {
@@ -1158,7 +1164,7 @@ class bitrue extends Exchange {
                 //     }
                 //
             } else {
-                $response = $this->fapiV2PrivateGetAccount($params);
+                $response = $this->fapiV2PrivateGetAccount($paramsSubType);
                 $result = $this->safe_dict($response, 'data', array());
                 //
                 //     {
@@ -1192,7 +1198,7 @@ class bitrue extends Exchange {
                 //
             }
         } else {
-            $response = $this->spotV1PrivateGetAccount($params);
+            $response = $this->spotV1PrivateGetAccount($paramsSubType);
             $result = $response;
             //
             //     {
@@ -1233,30 +1239,24 @@ class bitrue extends Exchange {
         }
         $market = $this->market($symbol);
         $response = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request = array(
                 'contractName' => $market['id'],
             );
             if ($limit !== null) {
-                if ($limit > 100) {
-                    $limit = 100;
-                }
-                $request['limit'] = $limit; // default 100, max 100, see https://www.bitrue.com/api-docs#order-book
+                $request['limit'] = min($limit, 100); // default 100, max 100, see https://www.bitrue.com/api-docs#order-book
             }
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV1PublicGetDepth($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV1PublicGetDepth($this->extend($request, $params));
             }
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request = array(
                 'symbol' => $market['id'],
             );
             if ($limit !== null) {
-                if ($limit > 1000) {
-                    $limit = 1000;
-                }
-                $request['limit'] = $limit; // default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
+                $request['limit'] = min($limit, 1000); // default 100, max 1000, see https://github.com/Bitrue-exchange/bitrue-official-api-docs#order-book
             }
             $response = $this->spotV1PublicGetDepth($this->extend($request, $params));
         } else {
@@ -1333,7 +1333,7 @@ class bitrue extends Exchange {
         $last = $this->safe_string_2($ticker, 'lastPrice', 'last');
         $timestamp = $this->safe_integer($ticker, 'time');
         $percentage = null;
-        if ($this->safe_bool($market, 'swap') === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $percentage = Precise::string_mul($this->safe_string($ticker, 'rose'), '100');
         } else {
             $percentage = $this->safe_string($ticker, 'priceChangePercent');
@@ -1380,22 +1380,22 @@ class bitrue extends Exchange {
         $market = $this->market($symbol);
         $response = null;
         $data = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request = array(
                 'contractName' => $market['id'],
             );
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV1PublicGetTicker($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV1PublicGetTicker($this->extend($request, $params));
             }
-            $data = $response;
-        } elseif ($market['spot'] === true) {
+            $data = $this->extend($data, $response);
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request = array(
                 'symbol' => $market['id'],
             );
             $response = $this->spotV1PublicGetTicker24hr($this->extend($request, $params));
-            $data = $this->safe_dict($response, 0, array());
+            $data = $this->extend($data, $this->safe_dict($response, 0, array()));
         } else {
             throw new NotSupported($this->id . ' fetchTicker only support spot & swap markets');
         }
@@ -1462,7 +1462,7 @@ class bitrue extends Exchange {
         $timeframes = $this->safe_dict($this->options, 'timeframes', array());
         $response = null;
         $data = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $timeframesFuture = $this->safe_dict($timeframes, 'future', array());
             $request = array(
                 'contractName' => $market['id'],
@@ -1472,13 +1472,12 @@ class bitrue extends Exchange {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            if ($market['linear'] === true) {
-                $response = $this->fapiV1PublicGetKlines($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
-                $response = $this->dapiV1PublicGetKlines($this->extend($request, $params));
+            if ($this->safe_bool($market, 'linear', false)) {
+                $data = $this->fapiV1PublicGetKlines($this->extend($request, $params));
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
+                $data = $this->dapiV1PublicGetKlines($this->extend($request, $params));
             }
-            $data = $response;
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $timeframesSpot = $this->safe_dict($timeframes, 'spot', array());
             $request = array(
                 'symbol' => $market['id'],
@@ -1490,10 +1489,10 @@ class bitrue extends Exchange {
             }
             $until = $this->safe_integer($params, 'until');
             if ($until !== null) {
-                $params = $this->omit($params, 'until');
                 $request['fromIdx'] = $until;
             }
-            $response = $this->spotV1PublicGetMarketKline($this->extend($request, $params));
+            $paramsOmitted = ($until !== null) ? $this->omit($params, 'until') : $params;
+            $response = $this->spotV1PublicGetMarketKline($this->extend($request, $paramsOmitted));
             $data = $this->safe_list($response, 'data', array());
         } else {
             throw new NotSupported($this->id . ' fetchOHLCV only support spot & swap markets');
@@ -1587,20 +1586,20 @@ class bitrue extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols, null, false);
-        $first = $this->safe_string($symbols, 0);
+        $symbolsNormalized = $this->market_symbols($symbols, null, false);
+        $first = $this->safe_string($symbolsNormalized, 0);
         $market = $this->market($first);
         $response = null;
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request = array(
                 'contractName' => $market['id'],
             );
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV1PublicGetTicker($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV1PublicGetTicker($this->extend($request, $params));
             }
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request = array(
                 'symbol' => $market['id'],
             );
@@ -1633,8 +1632,9 @@ class bitrue extends Exchange {
         //     }
         //
         $data = array();
-        $data[($market['id'])] = $response;
-        return $this->parse_tickers($data, $symbols);
+        $tickerKey = $this->safe_string($market, 'id', '');
+        $data[$tickerKey] = $response;
+        return $this->parse_tickers($data, $symbolsNormalized);
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
@@ -1652,28 +1652,27 @@ class bitrue extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = array();
         $data = array();
         $request = array();
-        $type = null;
-        if ($symbols !== null) {
-            $first = $this->safe_string($symbols, 0);
+        if ($symbolsNormalized !== null) {
+            $first = $this->safe_string($symbolsNormalized, 0);
             $market = $this->market($first);
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 throw new NotSupported($this->id . ' fetchTickers does not support swap markets, please use fetchTicker instead');
-            } elseif ($market['spot'] === true) {
+            } elseif ($this->safe_bool($market, 'spot', false)) {
                 $response = $this->spotV1PublicGetTicker24hr($this->extend($request, $params));
                 $data = $this->to_array($response);
             } else {
                 throw new NotSupported($this->id . ' fetchTickers only support spot & swap markets');
             }
         } else {
-            list($type, $params) = $this->handle_market_type_and_params('fetchTickers', null, $params);
-            if ($type !== 'spot') {
-                throw new NotSupported($this->id . ' fetchTickers only support spot when $symbols are not proved');
+            list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', null, $params);
+            if ($marketType !== 'spot') {
+                throw new NotSupported($this->id . ' fetchTickers only support spot when symbols are not proved');
             }
-            $response = $this->spotV1PublicGetTicker24hr($this->extend($request, $params));
+            $response = $this->spotV1PublicGetTicker24hr($this->extend($request, $paramsMarketType));
             $data = $this->to_array($response);
         }
         //
@@ -1727,9 +1726,10 @@ class bitrue extends Exchange {
                 continue;
             }
             $market = $this->safe_market($marketId);
-            $tickers[($market['id'])] = $ticker;
+            $tickerKey = $this->safe_string($market, 'id', '');
+            $tickers[$tickerKey] = $ticker;
         }
-        return $this->parse_tickers($tickers, $symbols);
+        return $this->parse_tickers($tickers, $symbolsNormalized);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -1843,7 +1843,7 @@ class bitrue extends Exchange {
         }
         $market = $this->market($symbol);
         $response = array();
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $request = array(
                 'symbol' => $market['id'],
                 // 'limit': 100, // default 100, max = 1000
@@ -1872,7 +1872,7 @@ class bitrue extends Exchange {
         return $this->parse_trades($response, $market, $since, $limit);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'INIT' => 'open',
             'PENDING_CREATE' => 'open',
@@ -1948,16 +1948,19 @@ class bitrue extends Exchange {
         $filled = $this->safe_string($order, 'executedQty');
         $timestamp = null;
         $lastTradeTimestamp = null;
-        if (is_array($order) && array_key_exists('time' ?? '', $order)) {
-            $timestamp = $this->safe_integer($order, 'time');
-        } elseif (is_array($order) && array_key_exists('transactTime' ?? '', $order)) {
-            $timestamp = $this->safe_integer($order, 'transactTime');
-        } elseif (is_array($order) && array_key_exists('updateTime' ?? '', $order)) {
+        $time = $this->safe_integer($order, 'time');
+        $transactTime = $this->safe_integer($order, 'transactTime');
+        $updateTime = $this->safe_integer($order, 'updateTime');
+        if ($time !== null) {
+            $timestamp = $time;
+        } elseif ($transactTime !== null) {
+            $timestamp = $transactTime;
+        } elseif ($updateTime !== null) {
             if ($status === 'open') {
                 if (Precise::string_gt($filled, '0')) {
-                    $lastTradeTimestamp = $this->safe_integer($order, 'updateTime');
+                    $lastTradeTimestamp = $updateTime;
                 } else {
-                    $timestamp = $this->safe_integer($order, 'updateTime');
+                    $timestamp = $updateTime;
                 }
             }
         }
@@ -2020,7 +2023,7 @@ class bitrue extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new NotSupported($this->id . ' createMarketBuyOrderWithCost() supports swap orders only');
         }
         $params['createMarketBuyOrderRequiresPrice'] = false;
@@ -2070,14 +2073,14 @@ class bitrue extends Exchange {
         );
         if ($uppercaseType === 'LIMIT') {
             if ($price === null) {
-                throw new InvalidOrder($this->id . ' createOrder() requires a $price argument');
+                throw new InvalidOrder($this->id . ' createOrder() requires a price argument');
             }
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $isMarket = $uppercaseType === 'MARKET';
             $timeInForce = $this->safe_string_lower($params, 'timeInForce');
-            $postOnly = $this->is_post_only($isMarket, null, $params);
+            $postOnly = $this->is_post_only($isMarket, false, $params);
             if ($postOnly) {
                 $request['type'] = 'POST_ONLY';
             } elseif ($timeInForce === 'fok') {
@@ -2086,18 +2089,24 @@ class bitrue extends Exchange {
                 $request['type'] = 'IOC';
             }
             $request['contractName'] = $market['id'];
-            $createMarketBuyOrderRequiresPrice = true;
-            list($createMarketBuyOrderRequiresPrice, $params) = $this->handle_option_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-            if ($isMarket && ($side === 'buy') && $createMarketBuyOrderRequiresPrice) {
-                $cost = $this->safe_string($params, 'cost');
-                $params = $this->omit($params, 'cost');
+            list($createMarketBuyOrderRequiresPrice, $paramsRequiresPrice) = $this->handle_option_bool_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+            $isMarketBuyWithPrice = $isMarket && ($side === 'buy') && $createMarketBuyOrderRequiresPrice;
+            $paramsNoCost = $paramsRequiresPrice;
+            if ($isMarketBuyWithPrice) {
+                $paramsNoCost = $this->omit($paramsRequiresPrice, 'cost');
+            }
+            if ($isMarketBuyWithPrice) {
+                $cost = $this->safe_string($paramsRequiresPrice, 'cost');
                 if ($price === null && $cost === null) {
-                    throw new InvalidOrder($this->id . ' createOrder() requires the $price argument with swap $market buy orders to calculate total order $cost ($amount to spend), where $cost = $amount * $price-> Supply a $price argument to createOrder() call if you want the $cost to be calculated for you from $price and $amount, or, alternatively, add .options["createMarketBuyOrderRequiresPrice"] = false to supply the $cost in the $amount argument (the exchange-specific behaviour)');
+                    throw new InvalidOrder($this->id . ' createOrder() requires the price argument with swap market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options["createMarketBuyOrderRequiresPrice"] = false to supply the cost in the amount argument (the exchange-specific behaviour)');
                 } else {
                     $amountString = $this->number_to_string($amount);
                     $priceString = $this->number_to_string($price);
                     $quoteAmount = Precise::string_mul($amountString, $priceString);
-                    $requestAmount = ($cost !== null) ? $cost : $quoteAmount;
+                    $requestAmount = $quoteAmount;
+                    if ($cost !== null) {
+                        $requestAmount = $cost;
+                    }
                     $request['amount'] = $this->cost_to_precision($symbol, $requestAmount);
                     $request['volume'] = $this->cost_to_precision($symbol, $requestAmount);
                 }
@@ -2106,35 +2115,35 @@ class bitrue extends Exchange {
                 $request['volume'] = $this->parse_to_numeric($amount);
             }
             $request['positionType'] = 1;
-            $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
+            $reduceOnly = $this->safe_bool_2($paramsNoCost, 'reduceOnly', 'reduce_only');
             $request['open'] = ($reduceOnly === true) ? 'CLOSE' : 'OPEN';
-            $leverage = $this->safe_string($params, 'leverage', '1');
+            $leverage = $this->safe_string($paramsNoCost, 'leverage', '1');
             $request['leverage'] = $this->parse_to_numeric($leverage);
-            $params = $this->omit($params, array( 'leverage', 'reduceOnly', 'reduce_only', 'timeInForce' ));
-            if ($market['linear'] === true) {
-                $response = $this->fapiV2PrivatePostOrder($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
-                $response = $this->dapiV2PrivatePostOrder($this->extend($request, $params));
+            $paramsSwap = $this->omit($paramsNoCost, array( 'leverage', 'reduceOnly', 'reduce_only', 'timeInForce' ));
+            if ($this->safe_bool($market, 'linear', false)) {
+                $response = $this->fapiV2PrivatePostOrder($this->extend($request, $paramsSwap));
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
+                $response = $this->dapiV2PrivatePostOrder($this->extend($request, $paramsSwap));
             }
             $data = $this->safe_dict($response, 'data', array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbol'] = $market['id'];
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
-            $validOrderTypes = $this->safe_value($market['info'], 'orderTypes');
+            $validOrderTypes = $this->safe_list($market['info'], 'orderTypes', array());
             if (!$this->in_array($uppercaseType, $validOrderTypes)) {
-                throw new InvalidOrder($this->id . ' ' . $type . ' is not a valid order $type in $market ' . $symbol);
+                throw new InvalidOrder($this->id . ' ' . $type . ' is not a valid order type in market ' . $symbol);
             }
             $clientOrderId = $this->safe_string_2($params, 'newClientOrderId', 'clientOrderId');
             if ($clientOrderId !== null) {
-                $params = $this->omit($params, array( 'newClientOrderId', 'clientOrderId' ));
                 $request['newClientOrderId'] = $clientOrderId;
             }
-            $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
+            $paramsNoClientOrderId = ($clientOrderId !== null) ? $this->omit($params, array( 'newClientOrderId', 'clientOrderId' )) : $params;
+            $triggerPrice = $this->safe_number_2($paramsNoClientOrderId, 'triggerPrice', 'stopPrice');
             if ($triggerPrice !== null) {
-                $params = $this->omit($params, array( 'triggerPrice', 'stopPrice' ));
                 $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
             }
-            $response = $this->spotV1PrivatePostOrder($this->extend($request, $params));
+            $paramsSpot = ($triggerPrice !== null) ? $this->omit($paramsNoClientOrderId, array( 'triggerPrice', 'stopPrice' )) : $paramsNoClientOrderId;
+            $response = $this->spotV1PrivatePostOrder($this->extend($request, $paramsSpot));
             $data = $response;
         } else {
             throw new NotSupported($this->id . ' createOrder only support spot & swap markets');
@@ -2160,7 +2169,7 @@ class bitrue extends Exchange {
         //         }
         //     }
         //
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2176,38 +2185,38 @@ class bitrue extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
         $origClientOrderId = $this->safe_string_2($params, 'origClientOrderId', 'clientOrderId');
-        $params = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
         $response = null;
         $data = array();
         $request = array();
         if ($origClientOrderId === null) {
             $request['orderId'] = $id;
         } else {
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 $request['clientOrderId'] = $origClientOrderId;
             } else {
                 $request['origClientOrderId'] = $origClientOrderId;
             }
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['contractName'] = $market['id'];
-            if ($market['linear'] === true) {
-                $response = $this->fapiV2PrivateGetOrder($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
-                $response = $this->dapiV2PrivateGetOrder($this->extend($request, $params));
+            if ($this->safe_bool($market, 'linear', false)) {
+                $response = $this->fapiV2PrivateGetOrder($this->extend($request, $paramsOmitted));
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
+                $response = $this->dapiV2PrivateGetOrder($this->extend($request, $paramsOmitted));
             }
             $data = $this->safe_dict($response, 'data', array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['orderId'] = $id; // spot market id is mandatory
             $request['symbol'] = $market['id'];
-            $response = $this->spotV1PrivateGetOrder($this->extend($request, $params));
+            $response = $this->spotV1PrivateGetOrder($this->extend($request, $paramsOmitted));
             $data = $response;
         } else {
             throw new NotSupported($this->id . ' fetchOrder only support spot & swap markets');
@@ -2255,7 +2264,7 @@ class bitrue extends Exchange {
         //         }
         //     }
         //
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2271,13 +2280,13 @@ class bitrue extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchClosedOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
+        if (!$this->safe_bool($market, 'spot', false)) {
             throw new NotSupported($this->id . ' fetchClosedOrders only support spot markets');
         }
         $request = array(
@@ -2333,7 +2342,7 @@ class bitrue extends Exchange {
          * @return {Order[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2342,15 +2351,15 @@ class bitrue extends Exchange {
         $response = null;
         $data = array();
         $request = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['contractName'] = $market['id'];
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV2PrivateGetOpenOrders($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV2PrivateGetOpenOrders($this->extend($request, $params));
             }
             $data = $this->safe_list($response, 'data', array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbol'] = $market['id'];
             $response = $this->spotV1PrivateGetOpenOrders($this->extend($request, $params));
             $data = $response;
@@ -2420,37 +2429,37 @@ class bitrue extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
         $origClientOrderId = $this->safe_string_2($params, 'origClientOrderId', 'clientOrderId');
-        $params = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'origClientOrderId', 'clientOrderId' ));
         $response = null;
         $data = array();
         $request = array();
         if ($origClientOrderId === null) {
             $request['orderId'] = $id;
         } else {
-            if ($market['swap'] === true) {
+            if ($this->safe_bool($market, 'swap', false)) {
                 $request['clientOrderId'] = $origClientOrderId;
             } else {
                 $request['origClientOrderId'] = $origClientOrderId;
             }
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['contractName'] = $market['id'];
-            if ($market['linear'] === true) {
-                $response = $this->fapiV2PrivatePostCancel($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
-                $response = $this->dapiV2PrivatePostCancel($this->extend($request, $params));
+            if ($this->safe_bool($market, 'linear', false)) {
+                $response = $this->fapiV2PrivatePostCancel($this->extend($request, $paramsOmitted));
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
+                $response = $this->dapiV2PrivatePostCancel($this->extend($request, $paramsOmitted));
             }
             $data = $this->safe_dict($response, 'data', array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbol'] = $market['id'];
-            $response = $this->spotV1PrivateDeleteOrder($this->extend($request, $params));
+            $response = $this->spotV1PrivateDeleteOrder($this->extend($request, $paramsOmitted));
             $data = $response;
         } else {
             throw new NotSupported($this->id . ' cancelOrder only support spot & swap markets');
@@ -2475,7 +2484,7 @@ class bitrue extends Exchange {
         //         }
         //     }
         //
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -2496,13 +2505,13 @@ class bitrue extends Exchange {
         $market = $this->market($symbol);
         $response = null;
         $data = array();
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request = array(
                 'contractName' => $market['id'],
             );
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV2PrivatePostAllOpenOrders($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV2PrivatePostAllOpenOrders($this->extend($request, $params));
             }
             $data = $this->safe_list($response, 'data', array());
@@ -2538,7 +2547,7 @@ class bitrue extends Exchange {
             $this->load_markets();
         }
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol argument');
         }
         $market = $this->market($symbol);
         $response = null;
@@ -2547,24 +2556,23 @@ class bitrue extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
+        $limitResolved = null;
         if ($limit !== null) {
-            if ($limit > 1000) {
-                $limit = 1000;
-            }
-            $request['limit'] = $limit;
+            $limitResolved = ($limit > 1000) ? 1000 : $limit;
+            $request['limit'] = $limitResolved;
         }
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             $request['contractName'] = $market['id'];
-            if ($market['linear'] === true) {
+            if ($this->safe_bool($market, 'linear', false)) {
                 $response = $this->fapiV2PrivateGetMyTrades($this->extend($request, $params));
-            } elseif ($market['inverse'] === true) {
+            } elseif ($this->safe_bool($market, 'inverse', false)) {
                 $response = $this->dapiV2PrivateGetMyTrades($this->extend($request, $params));
             }
             $data = $this->safe_list($response, 'data', array());
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbol'] = $market['id'];
-            $response = $this->spotV2PrivateGetMyTrades($this->extend($request, $params));
-            $data = $response;
+            $spotResponse = $this->spotV2PrivateGetMyTrades($this->extend($request, $params));
+            $data = $spotResponse;
         } else {
             throw new NotSupported($this->id . ' fetchMyTrades only support spot & swap markets');
         }
@@ -2613,7 +2621,7 @@ class bitrue extends Exchange {
         //         ]
         //     }
         //
-        return $this->parse_trades($data, $market, $since, $limit);
+        return $this->parse_trades($data, $market, $since, $limitResolved);
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2629,7 +2637,7 @@ class bitrue extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
         if ($code === null) {
-            throw new ArgumentsRequired($this->id . ' fetchDeposits() requires a $code argument');
+            throw new ArgumentsRequired($this->id . ' fetchDeposits() requires a code argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2704,7 +2712,7 @@ class bitrue extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
         if ($code === null) {
-            throw new ArgumentsRequired($this->id . ' fetchWithdrawals() requires a $code argument');
+            throw new ArgumentsRequired($this->id . ' fetchWithdrawals() requires a code argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2853,7 +2861,10 @@ class bitrue extends Exchange {
         $updated = $this->safe_integer($transaction, 'updatedAt');
         $payAmount = (is_array($transaction) && array_key_exists('payAmount' ?? '', $transaction));
         $ctime = (is_array($transaction) && array_key_exists('ctime' ?? '', $transaction));
-        $type = ($payAmount || $ctime) ? 'withdrawal' : 'deposit';
+        $type = 'deposit';
+        if ($payAmount || $ctime) {
+            $type = 'withdrawal';
+        }
         $status = $this->parse_transaction_status_by_type($this->safe_string($transaction, 'status'), $type);
         $amount = $this->safe_number($transaction, 'amount');
         $network = null;
@@ -2863,7 +2874,7 @@ class bitrue extends Exchange {
             $currencyId = $this->safe_string($parts, 0);
             $networkId = $this->safe_string($parts, 1);
             if ($networkId !== null) {
-                $network = strtoupper($networkId);
+                $network = $this->network_id_to_code(strtoupper($networkId));
             }
         }
         $code = $this->safe_currency_code($currencyId, $currency);
@@ -2896,7 +2907,7 @@ class bitrue extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -2905,12 +2916,12 @@ class bitrue extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -2924,15 +2935,14 @@ class bitrue extends Exchange {
             // 'addrType': '', // type of address
             // 'tag': tag,
         );
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         if ($networkCode !== null) {
-            $request['chainName'] = $this->network_code_to_id($networkCode, $currency['code']);
+            $request['chainName'] = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
         }
-        if ($tag !== null) {
-            $request['tag'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['tag'] = $tagWithdrawTag;
         }
-        $response = $this->spotV1PrivatePostWithdrawCommit($this->extend($request, $params));
+        $response = $this->spotV1PrivatePostWithdrawCommit($this->extend($request, $paramsNetworkCode));
         //
         //     {
         //         "code": 200,
@@ -2952,7 +2962,7 @@ class bitrue extends Exchange {
         return $this->parse_transaction($data, $currency);
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
         //
         //   {
         //       "coin": "adx",
@@ -2963,6 +2973,7 @@ class bitrue extends Exchange {
         //
         $chainDetails = $this->safe_list($fee, 'chainDetail', array());
         $chainDetailLength = count($chainDetails);
+        $networks = array();
         $result = array(
             'info' => $fee,
             'withdraw' => array(
@@ -2973,26 +2984,25 @@ class bitrue extends Exchange {
                 'fee' => null,
                 'percentage' => null,
             ),
-            'networks' => array(),
         );
         if ($chainDetailLength !== 0) {
             for ($i = 0; $i < $chainDetailLength; $i++) {
-                $chainDetail = $chainDetails[$i];
+                $chainDetail = $this->safe_dict($chainDetails, $i);
                 $networkId = $this->safe_string($chainDetail, 'chain');
                 $currencyCode = $this->safe_string($currency, 'code');
                 $networkCode = $this->network_id_to_code($networkId, $currencyCode);
                 if ($networkCode !== null) {
-                    $result['networks'][$networkCode] = array(
+                    $networks[$networkCode] = array(
                         'deposit' => array( 'fee' => null, 'percentage' => null ),
                         'withdraw' => array( 'fee' => $this->safe_number($chainDetail, 'withdrawFee'), 'percentage' => false ),
                     );
                 }
                 if ($chainDetailLength === 1) {
-                    $result['withdraw']['fee'] = $this->safe_number($chainDetail, 'withdrawFee');
-                    $result['withdraw']['percentage'] = false;
+                    $result['withdraw'] = array( 'fee' => $this->safe_number($chainDetail, 'withdrawFee'), 'percentage' => false );
                 }
             }
         }
+        $result['networks'] = $networks;
         return $result;
     }
 
@@ -3082,18 +3092,17 @@ class bitrue extends Exchange {
         if ($since !== null) {
             $request['beginTime'] = $since;
         }
+        $limitResolved = null;
         if ($limit !== null) {
-            if ($limit > 200) {
-                $limit = 200;
-            }
-            $request['limit'] = $limit;
+            $limitResolved = ($limit > 200) ? 200 : $limit;
+            $request['limit'] = $limitResolved;
         }
         $until = $this->safe_integer($params, 'until');
         if ($until !== null) {
-            $params = $this->omit($params, 'until');
             $request['endTime'] = $until;
         }
-        $response = $this->fapiV2PrivateGetFuturesTransferHistory($this->extend($request, $params));
+        $paramsOmitted = ($until !== null) ? $this->omit($params, 'until') : $params;
+        $response = $this->fapiV2PrivateGetFuturesTransferHistory($this->extend($request, $paramsOmitted));
         //
         //     {
         //         'code': '0',
@@ -3108,7 +3117,7 @@ class bitrue extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_transfers($data, $currency, $since, $limit);
+        return $this->parse_transfers($data, $currency, $since, $limitResolved);
     }
 
     public function transfer(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): array {
@@ -3162,10 +3171,10 @@ class bitrue extends Exchange {
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if (($leverage < 1) || ($leverage > 125)) {
-            throw new BadRequest($this->id . ' $leverage should be between 1 and 125');
+            throw new BadRequest($this->id . ' leverage should be between 1 and 125');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -3176,18 +3185,18 @@ class bitrue extends Exchange {
             'contractName' => $market['id'],
             'leverage' => $leverage,
         );
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new NotSupported($this->id . ' setLeverage only support swap markets');
         }
-        if ($market['linear'] === true) {
+        if ($this->safe_bool($market, 'linear', false)) {
             $response = $this->fapiV2PrivatePostLevelEdit($this->extend($request, $params));
-        } elseif ($market['inverse'] === true) {
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
             $response = $this->dapiV2PrivatePostLevelEdit($this->extend($request, $params));
         }
         return $response;
     }
 
-    public function parse_margin_modification(mixed $data, ?array $market = null): array {
+    public function parse_margin_modification(array $data, ?array $market = null): array {
         //
         // setMargin
         //
@@ -3227,19 +3236,13 @@ class bitrue extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new NotSupported($this->id . ' setMargin only support swap markets');
         }
-        $response = null;
         $request = array(
             'contractName' => $market['id'],
             'amount' => $this->parse_to_numeric($amount),
         );
-        if ($market['linear'] === true) {
-            $response = $this->fapiV2PrivatePostPositionMargin($this->extend($request, $params));
-        } elseif ($market['inverse'] === true) {
-            $response = $this->dapiV2PrivatePostPositionMargin($this->extend($request, $params));
-        }
         //
         //     {
         //         "code": 0,
@@ -3247,71 +3250,82 @@ class bitrue extends Exchange {
         //         "data": null
         //     }
         //
-        return $this->parse_margin_modification($response, $market);
+        if ($this->safe_bool($market, 'linear', false)) {
+            $response = $this->fapiV2PrivatePostPositionMargin($this->extend($request, $params));
+            return $this->parse_margin_modification($response, $market);
+        } elseif ($this->safe_bool($market, 'inverse', false)) {
+            $response = $this->dapiV2PrivatePostPositionMargin($this->extend($request, $params));
+            return $this->parse_margin_modification($response, $market);
+        }
+        throw new NotSupported($this->id . ' setMargin only support linear or inverse swap markets');
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $type = $this->safe_string($api, 0);
-        $version = $this->safe_string($api, 1);
-        $access = $this->safe_string($api, 2);
-        $url = null;
-        if (($type === 'api' && $version === 'kline') || ($type === 'open' && mb_strpos($path, 'listenKey') !== false)) {
-            $url = $this->urls['api'][$type];
-        } else {
-            $url = $this->urls['api'][$type] . '/' . $version;
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $requestBody = null;
+        $requestHeaders = null;
+        $type = $api[0];
+        $version = $api[1];
+        $access = $api[2];
+        $apiUrl = $this->safe_string($this->urls['api'], $type);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $url = $url . '/' . $this->implode_params($path, $params);
-        $params = $this->omit($params, $this->extract_params($path));
+        $endpointPath = $this->implode_params($path, $params);
+        $url = $apiUrl . '/' . $endpointPath;
+        if (!(($type === 'api' && $version === 'kline') || ($type === 'open' && mb_strpos($path, 'listenKey') !== false))) {
+            $url = $apiUrl . '/' . $version . '/' . $endpointPath;
+        }
+        $paramsOmitted = $this->omit($params, $this->extract_params($path));
         if ($access === 'private') {
             $this->check_required_credentials();
             $recvWindow = $this->safe_integer($this->options, 'recvWindow', 5000);
             if ($type === 'spot' || $type === 'open') {
-                $query = $this->urlencode($this->extend(array(
+                $unsignedQuery = $this->urlencode($this->extend(array(
                     'timestamp' => $this->nonce(),
                     'recvWindow' => $recvWindow,
-                ), $params));
-                $signature = $this->hmac($this->encode($query), $this->encode($this->secret), 'sha256');
-                $query .= '&' . 'signature=' . $signature;
-                $headers = array(
-                    'X-MBX-APIKEY' => $this->apiKey,
-                );
+                ), $paramsOmitted));
+                $signature = $this->hmac($this->encode($unsignedQuery), $this->encode($this->secret), 'sha256');
+                $signedQuery = $unsignedQuery . '&' . 'signature=' . $signature;
                 if (($method === 'GET') || ($method === 'DELETE')) {
-                    $url .= '?' . $query;
+                    $url .= '?' . $signedQuery;
+                    $requestHeaders = array(
+                        'X-MBX-APIKEY' => $this->apiKey,
+                    );
                 } else {
-                    $body = $query;
-                    $headers['Content-Type'] = 'application/x-www-form-urlencoded';
+                    $requestBody = $signedQuery;
+                    $requestHeaders = array(
+                        'X-MBX-APIKEY' => $this->apiKey,
+                        'Content-Type' => 'application/x-www-form-urlencoded',
+                    );
                 }
             } else {
                 $timestamp = (string) $this->nonce();
-                $signPath = null;
+                $signPrefix = '';
                 if ($type === 'fapi') {
-                    $signPath = '/fapi';
+                    $signPrefix = '/fapi';
                 } elseif ($type === 'dapi') {
-                    $signPath = '/dapi';
+                    $signPrefix = '/dapi';
                 }
-                $signPath = $signPath . '/' . $version . '/' . $path;
-                $signMessage = $timestamp . $method . $signPath;
+                $signMessage = $timestamp . $method . ($signPrefix . '/' . $version . '/' . $path);
                 if ($method === 'GET') {
-                    $keys = is_array($params) ? array_keys($params) : array();
-                    $keysLength = count($keys);
-                    if ($keysLength > 0) {
-                        $signMessage .= '?' . $this->urlencode($params);
+                    if (count($paramsOmitted) > 0) {
+                        $signMessage .= '?' . $this->urlencode($paramsOmitted);
                     }
                     $signature = $this->hmac($this->encode($signMessage), $this->encode($this->secret), 'sha256');
-                    $headers = array(
+                    $requestHeaders = array(
                         'X-CH-APIKEY' => $this->apiKey,
                         'X-CH-SIGN' => $signature,
                         'X-CH-TS' => $timestamp,
                     );
-                    $url .= '?' . $this->urlencode($params);
+                    $url .= '?' . $this->urlencode($paramsOmitted);
                 } else {
                     $query = $this->extend(array(
                         'recvWindow' => $recvWindow,
-                    ), $params);
-                    $body = $this->json($query);
-                    $signMessage .= $body;
+                    ), $paramsOmitted);
+                    $requestBody = $this->json($query);
+                    $signMessage .= $requestBody;
                     $signature = $this->hmac($this->encode($signMessage), $this->encode($this->secret), 'sha256');
-                    $headers = array(
+                    $requestHeaders = array(
                         'Content-Type' => 'application/json',
                         'X-CH-APIKEY' => $this->apiKey,
                         'X-CH-SIGN' => $signature,
@@ -3320,21 +3334,24 @@ class bitrue extends Exchange {
                 }
             }
         } else {
-            if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
+            if (count($paramsOmitted) > 0) {
+                $url .= '?' . $this->urlencode($paramsOmitted);
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $bodyResult = $requestBody;
+        $headersResult = $requestHeaders;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersResult );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($code === 418) || ($code === 429)) {
-            throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . ' ' . $body);
+            throw new DDoSProtection($this->id . ' ' . (string) $code . ' ' . $reason . (' ' . $body));
         }
         // error response in a form: { "code": -1013, "msg": "Invalid quantity." }
         // following block contains legacy checks against message patterns in "msg" property
         // will switch "code" checks eventually, when we know all of them
-        if ($code >= 400) {
+        $statusCode = $this->parse_to_int($code);
+        if ($statusCode >= 400) {
             if (mb_strpos($body, 'Price * QTY is zero or less') !== false) {
                 throw new InvalidOrder($this->id . ' order cost = amount * price is zero or less ' . $body);
             }
@@ -3351,28 +3368,21 @@ class bitrue extends Exchange {
         // check success value for wapi endpoints
         // response in format {'msg': 'The coin does not exist.', 'success': true/false}
         $success = $this->safe_bool($response, 'success', true);
-        if ($success !== true) {
+        $parsedMessage = null;
+        if (!$success) {
             $messageInner = $this->safe_string($response, 'msg');
-            $parsedMessage = null;
             if ($messageInner !== null) {
-                try {
-                    $parsedMessage = json_decode($messageInner, $as_associative_array = true);
-                } catch (Exception $e) {
-                    // do nothing
-                    $parsedMessage = null;
-                }
-                if ($parsedMessage !== null) {
-                    $response = $parsedMessage;
-                }
+                $parsedMessage = $this->parse_json($messageInner);
             }
         }
-        $message = $this->safe_string($response, 'msg');
+        $errorResponse = ($parsedMessage !== null) ? $parsedMessage : $response;
+        $message = $this->safe_string($errorResponse, 'msg');
         if ($message !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $this->id . ' ' . $message);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $this->id . ' ' . $message);
         }
         // checks against error codes
-        $error = $this->safe_string($response, 'code');
+        $error = $this->safe_string($errorResponse, 'code');
         if ($error !== null) {
             // https://github.com/ccxt/ccxt/issues/6501
             // https://github.com/ccxt/ccxt/issues/7742
@@ -3382,32 +3392,35 @@ class bitrue extends Exchange {
             // a workaround for {"code":-2015,"msg":"Invalid API-key, IP, or permissions for action."}
             // despite that their message is very confusing, it is raised by Binance
             // on a temporary ban, the API key is valid, but disabled for a while
-            if (($error === '-2015') && ($this->options['hasAlreadyAuthenticatedSuccessfully'] === true)) {
+            if (($error === '-2015') && $this->safe_bool($this->options, 'hasAlreadyAuthenticatedSuccessfully', false)) {
                 throw new DDoSProtection($this->id . ' temporary banned => ' . $body);
             }
             $feedback = $this->id . ' ' . $body;
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $feedback);
             throw new ExchangeError($feedback);
         }
-        if ($success !== true) {
+        if (!$success) {
             throw new ExchangeError($this->id . ' ' . $body);
         }
         return null;
     }
 
-    public function calculate_rate_limiter_cost(mixed $api, mixed $method, mixed $path, mixed $params, mixed $config = array()) {
-        if ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && !(is_array($params) && array_key_exists('symbol' ?? '', $params))) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+        $paramsSymbol = $this->safe_string($params, 'symbol');
+        $paramsLimit = $this->safe_string($params, 'limit');
+        if ((is_array($config) && array_key_exists('noSymbol' ?? '', $config)) && ($paramsSymbol === null)) {
             return $config['noSymbol'];
-        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && (is_array($params) && array_key_exists('limit' ?? '', $params))) {
-            $limit = $params['limit'];
+        } elseif ((is_array($config) && array_key_exists('byLimit' ?? '', $config)) && ($paramsLimit !== null)) {
+            $limit = $this->safe_integer($params, 'limit');
             $byLimit = $this->safe_list($config, 'byLimit', array());
             for ($i = 0; $i < count($byLimit); $i++) {
                 $entry = $byLimit[$i];
-                if ($limit <= $entry[0]) {
-                    return $entry[1];
+                $threshold = $this->safe_integer($entry, 0);
+                if ($limit !== null && $threshold !== null && $limit <= $threshold) {
+                    return $this->safe_number($entry, 1);
                 }
             }
         }
-        return $this->safe_number($config, 'cost', 1);
+        return $this->safe_value($config, 'cost', 1);
     }
 }

@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bitvavo import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, DepositWithdrawFees, Transaction, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -14,6 +14,7 @@ from ccxt.base.errors import AccountSuspended
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import BadSymbol
+from ccxt.base.errors import MarketClosed
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidAddress
 from ccxt.base.errors import InvalidOrder
@@ -28,7 +29,7 @@ from ccxt.base.precise import Precise
 
 class bitvavo(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitvavo, self).describe(), {
             'id': 'bitvavo',
             'name': 'Bitvavo',
@@ -234,35 +235,43 @@ class bitvavo(Exchange, ImplicitAPI):
                 },
             },
             'fees': {
+                # https://bitvavo.com/en/fees
                 'trading': {
                     'tierBased': True,
                     'percentage': True,
                     'taker': self.parse_number('0.0025'),
-                    'maker': self.parse_number('0.002'),
+                    'maker': self.parse_number('0.0015'),
                     'tiers': {
                         'taker': [
                             [self.parse_number('0'), self.parse_number('0.0025')],
                             [self.parse_number('100000'), self.parse_number('0.0020')],
-                            [self.parse_number('250000'), self.parse_number('0.0016')],
-                            [self.parse_number('500000'), self.parse_number('0.0012')],
-                            [self.parse_number('1000000'), self.parse_number('0.0010')],
-                            [self.parse_number('2500000'), self.parse_number('0.0008')],
-                            [self.parse_number('5000000'), self.parse_number('0.0006')],
-                            [self.parse_number('10000000'), self.parse_number('0.0005')],
+                            [self.parse_number('250000'), self.parse_number('0.0018')],
+                            [self.parse_number('500000'), self.parse_number('0.0016')],
+                            [self.parse_number('1000000'), self.parse_number('0.0014')],
+                            [self.parse_number('2500000'), self.parse_number('0.0012')],
+                            [self.parse_number('5000000'), self.parse_number('0.0010')],
+                            [self.parse_number('10000000'), self.parse_number('0.0008')],
                             [self.parse_number('25000000'), self.parse_number('0.0004')],
+                            [self.parse_number('100000000'), self.parse_number('0.0002')],
                         ],
                         'maker': [
                             [self.parse_number('0'), self.parse_number('0.0015')],
                             [self.parse_number('100000'), self.parse_number('0.0010')],
-                            [self.parse_number('250000'), self.parse_number('0.0008')],
-                            [self.parse_number('500000'), self.parse_number('0.0006')],
+                            [self.parse_number('250000'), self.parse_number('0.0009')],
+                            [self.parse_number('500000'), self.parse_number('0.0008')],
                             [self.parse_number('1000000'), self.parse_number('0.0005')],
-                            [self.parse_number('2500000'), self.parse_number('0.0004')],
-                            [self.parse_number('5000000'), self.parse_number('0.0004')],
-                            [self.parse_number('10000000'), self.parse_number('0.0003')],
-                            [self.parse_number('25000000'), self.parse_number('0.0003')],
+                            [self.parse_number('2500000'), self.parse_number('0.0003')],
+                            [self.parse_number('5000000'), self.parse_number('0.0001')],
+                            [self.parse_number('10000000'), self.parse_number('0')],
+                            [self.parse_number('25000000'), self.parse_number('0')],
+                            [self.parse_number('100000000'), self.parse_number('0')],
                         ],
                     },
+                },
+                'byCategory': {
+                    'B': {'maker': self.parse_number('0.0005'), 'taker': self.parse_number('0.0005')},
+                    'C': {'maker': self.parse_number('0.001'), 'taker': self.parse_number('0.001')},
+                    'D': {'maker': self.parse_number('0'), 'taker': self.parse_number('0.0001')},
                 },
             },
             'requiredCredentials': {
@@ -408,6 +417,7 @@ class bitvavo(Exchange, ImplicitAPI):
                     '412': InvalidAddress,  # {"errorCode":412,"error":"eth_address_invalid."}
                     '413': InvalidAddress,  # This address violates the whitelist.
                     '414': ExchangeError,  # You cannot withdraw assets within 2 minutes of logging in.
+                    '431': MarketClosed,  # {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 },
                 'broad': {
                     'start parameter is invalid': BadRequest,  # {"errorCode":205,"error":"start parameter is invalid."}
@@ -482,17 +492,22 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_markets(response)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list):
         result = []
-        fees = self.fees
+        defaultFees = self.safe_dict(self.fees, 'trading', {})
+        feesByCategory = self.safe_dict(self.fees, 'byCategory', {})
         for i in range(0, len(markets)):
-            market = markets[i]
+            market = self.safe_dict(markets, i)
             id = self.safe_string(market, 'market')
             baseId = self.safe_string(market, 'base')
             quoteId = self.safe_string(market, 'quote')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             status = self.safe_string(market, 'status')
+            feeCategory = self.safe_string(market, 'feeCategory')
+            fees = self.safe_dict(feesByCategory, feeCategory, defaultFees)
             result.append(self.safe_market_structure({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -517,8 +532,8 @@ class bitvavo(Exchange, ImplicitAPI):
                 'expiryDatetime': None,
                 'strike': None,
                 'optionType': None,
-                'taker': fees['trading']['taker'],
-                'maker': fees['trading']['maker'],
+                'taker': self.safe_number(fees, 'taker'),
+                'maker': self.safe_number(fees, 'maker'),
                 'precision': {
                     'amount': self.parse_number(self.parse_precision(self.safe_string(market, 'quantityDecimals'))),
                     'price': self.safe_number(market, 'tickSize'),
@@ -720,7 +735,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #         "timestamp":1590381666900
         #     }
         #
-        return self.parse_ticker(response, market)
+        return self.parse_ticker(self.extend({}, response), market)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -821,10 +836,9 @@ class bitvavo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchTrades', symbol, since, limit, paramsPaginate)
         request = {
             'market': market['id'],
             # "limit": 500, // default 500, max 1000
@@ -837,8 +851,8 @@ class bitvavo(Exchange, ImplicitAPI):
             request['limit'] = min(limit, 1000)
         if since is not None:
             request['start'] = since
-        request, params = self.handle_until_option('end', request, params)
-        response = self.publicGetMarketTrades(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        response = self.publicGetMarketTrades(self.extend(requestUntil, paramsUntil))
         #
         #     [
         #         {
@@ -919,7 +933,7 @@ class bitvavo(Exchange, ImplicitAPI):
         taker = self.safe_bool(trade, 'taker')
         takerOrMaker = None
         if taker is not None:
-            takerOrMaker = 'taker' if (taker is True) else 'maker'
+            takerOrMaker = 'taker' if (taker) else 'maker'
         feeCostString = self.safe_string(trade, 'fee')
         fee = None
         if feeCostString is not None:
@@ -984,7 +998,7 @@ class bitvavo(Exchange, ImplicitAPI):
         taker = self.safe_number(feesValue, 'taker')
         result = {}
         for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+            symbol = self.safe_string(self.symbols, i, '')
             result[symbol] = {
                 'info': fees,
                 'symbol': symbol,
@@ -1105,17 +1119,16 @@ class bitvavo(Exchange, ImplicitAPI):
             # https://github.com/ccxt/ccxt/issues/9227
             duration = self.parse_timeframe(timeframe)
             request['start'] = since
-            if limit is None:
-                limit = 1440
-            else:
-                limit = min(limit, 1440)
-            request['end'] = self.sum(since, limit * duration * 1000)
-        request, params = self.handle_until_option('end', request, params)
+            sinceLimit = 1440 if (limit is None) else min(limit, 1440)
+            request['end'] = self.sum(since, sinceLimit * duration * 1000)
         if limit is not None:
-            request['limit'] = limit  # default 1440, max 1440
-        return self.extend(request, params)
+            request['limit'] = min(limit, 1440)  # default 1440, max 1440
+        elif since is not None:
+            request['limit'] = 1440
+        requestUntil, paramsUntil = self.handle_until_option('end', request, params)
+        return self.extend(requestUntil, paramsUntil)
 
-    def fetch_ohlcv(self, symbol: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
+    def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
 
         https://docs.bitvavo.com/docs/rest-api/get-candlestick-data/
@@ -1133,11 +1146,10 @@ class bitvavo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 1440)
-        request = self.fetch_ohlcv_request(symbol, timeframe, since, limit, params)
+            return self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1440)
+        request = self.fetch_ohlcv_request(symbol, timeframe, since, limit, paramsPaginate)
         response = self.publicGetMarketCandles(request)
         #
         #     [
@@ -1148,14 +1160,14 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_ohlcvs(self.to_array(response), market, timeframe, since, limit)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list[dict]) -> Balances:
         result = {
             'info': response,
             'timestamp': None,
             'datetime': None,
         }
         for i in range(0, len(response)):
-            balance = response[i]
+            balance = self.safe_dict(response, i)
             currencyId = self.safe_string(balance, 'symbol')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -1186,7 +1198,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        return self.parse_balance(response)
+        return self.parse_balance_list(response)
 
     def fetch_accounts(self, params: dict = {}) -> list[Account]:
         """
@@ -1244,19 +1256,16 @@ class bitvavo(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        subaccountId = self.safe_string(params, 'subaccountId')
-        params = self.omit(params, 'subaccountId')
         direction = None
+        subaccountId = None
         if (fromAccount == 'master') and (toAccount == 'master'):
             raise ArgumentsRequired(self.id + ' transfer() requires fromAccount and toAccount to be different (one master and one subaccount id)')
         elif fromAccount == 'master':
             direction = 'masterToSub'
-            if subaccountId is None:
-                subaccountId = toAccount
+            subaccountId = self.safe_string(params, 'subaccountId', toAccount)
         elif toAccount == 'master':
             direction = 'subToMaster'
-            if subaccountId is None:
-                subaccountId = fromAccount
+            subaccountId = self.safe_string(params, 'subaccountId', fromAccount)
         else:
             raise ArgumentsRequired(self.id + ' transfer() requires either fromAccount or toAccount to be master')
         if subaccountId is None:
@@ -1267,7 +1276,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'symbol': currency['id'],
             'amount': self.currency_to_precision(code, amount),
         }
-        response = self.privatePostSubaccountsTransfers(self.extend(request, params))
+        response = self.privatePostSubaccountsTransfers(self.extend(request, self.omit(params, 'subaccountId')))
         #
         #     {
         #         "transferId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -1310,8 +1319,8 @@ class bitvavo(Exchange, ImplicitAPI):
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('end', request, params)
-        response = self.privateGetSubaccountsTransfers(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('end', request, params)
+        response = self.privateGetSubaccountsTransfers(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "items": [
@@ -1438,7 +1447,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'tag': tag,
         }
 
-    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
+    def create_order_request(self, symbol: Str, type: OrderType, side: OrderSide, amount: Num, price: Num = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
@@ -1456,7 +1465,10 @@ class bitvavo(Exchange, ImplicitAPI):
         postOnly = self.is_post_only(isMarketOrder, False, params)
         stopLossPrice = self.safe_string(params, 'stopLossPrice')  # trigger when price crosses from above to below this value
         takeProfitPrice = self.safe_string(params, 'takeProfitPrice')  # trigger when price crosses from below to above this value
-        params = self.omit(params, ['timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice'])
+        paramsOmitted = self.omit(params, ['timeInForce', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice'])
+        paramsCost = paramsOmitted
+        if isMarketOrder:
+            paramsCost = self.omit(paramsOmitted, ['cost'])
         if isMarketOrder:
             cost = None
             if price is not None:
@@ -1465,13 +1477,12 @@ class bitvavo(Exchange, ImplicitAPI):
                 quoteAmount = Precise.string_mul(amountString, priceString)
                 cost = self.parse_number(quoteAmount)
             else:
-                cost = self.safe_number(params, 'cost')
+                cost = self.safe_number(paramsOmitted, 'cost')
             if cost is not None:
-                precision = self.currency(market['quote'])['precision']
+                precision = self.safe_number(self.currency(self.safe_string(market, 'quote')), 'precision')
                 request['amountQuote'] = self.decimal_to_precision(cost, TRUNCATE, precision, self.precisionMode)
             else:
                 request['amount'] = self.amount_to_precision(symbol, amount)
-            params = self.omit(params, ['cost'])
         elif isLimitOrder:
             request['price'] = self.price_to_precision(symbol, price)
             request['amount'] = self.amount_to_precision(symbol, amount)
@@ -1493,20 +1504,18 @@ class bitvavo(Exchange, ImplicitAPI):
             request['timeInForce'] = timeInForce
         if postOnly:
             request['postOnly'] = True
-        operatorId = None
-        operatorId, params = self.handle_option_and_params(params, 'createOrder', 'operatorId')
+        operatorId, paramsOperatorId = self.handle_option_and_params(paramsCost, 'createOrder', 'operatorId')
         if operatorId is not None:
             request['operatorId'] = self.parse_to_int(operatorId)
         else:
             raise ArgumentsRequired(self.id + ' createOrder() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890')
-        selfTradePrevention = None
-        selfTradePrevention, params = self.handle_option_and_params(params, 'createOrder', 'selfTradePrevention')
+        selfTradePrevention, paramsSelfTradePrevention = self.handle_option_string_and_params(paramsOperatorId, 'createOrder', 'selfTradePrevention')
         if selfTradePrevention is not None:
             if selfTradePrevention == 'EXPIRE_BOTH':
                 request['selfTradePrevention'] = 'cancelBoth'
             else:
                 request['selfTradePrevention'] = selfTradePrevention
-        return self.extend(request, params)
+        return self.extend(request, paramsSelfTradePrevention)
 
     def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1580,12 +1589,12 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_order(response, market)
 
-    def edit_order_request(self, id: str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
+    def edit_order_request(self, id: str, symbol: Str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         request = {}
         market = self.market(symbol)
         amountRemaining = self.safe_number(params, 'amountRemaining')
         triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPrice', 'triggerAmount'])
-        params = self.omit(params, ['amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount'])
+        paramsOmitted = self.omit(params, ['amountRemaining', 'triggerPrice', 'stopPrice', 'triggerAmount'])
         if price is not None:
             request['price'] = self.price_to_precision(symbol, price)
         if amount is not None:
@@ -1594,14 +1603,13 @@ class bitvavo(Exchange, ImplicitAPI):
             request['amountRemaining'] = self.amount_to_precision(symbol, amountRemaining)
         if triggerPrice is not None:
             request['triggerAmount'] = self.price_to_precision(symbol, triggerPrice)
-        request = self.extend(request, params)
+        request = self.extend(request, paramsOmitted)
         if self.is_empty(request):
             raise ArgumentsRequired(self.id + ' editOrder() requires an amount argument, or a price argument, or non-empty params')
-        clientOrderId = self.safe_string(params, 'clientOrderId')
+        clientOrderId = self.safe_string(paramsOmitted, 'clientOrderId')
         if clientOrderId is None:
             request['orderId'] = id
-        operatorId = None
-        operatorId, params = self.handle_option_and_params(params, 'editOrder', 'operatorId')
+        operatorId = self.handle_option_and_params(paramsOmitted, 'editOrder', 'operatorId')[0]
         if operatorId is not None:
             request['operatorId'] = self.parse_to_int(operatorId)
         else:
@@ -1641,13 +1649,12 @@ class bitvavo(Exchange, ImplicitAPI):
         clientOrderId = self.safe_string(params, 'clientOrderId')
         if clientOrderId is None:
             request['orderId'] = id
-        operatorId = None
-        operatorId, params = self.handle_option_and_params(params, 'cancelOrder', 'operatorId')
+        operatorId, paramsOperatorId = self.handle_option_and_params(params, 'cancelOrder', 'operatorId')
         if operatorId is not None:
             request['operatorId'] = self.parse_to_int(operatorId)
         else:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890')
-        return self.extend(request, params)
+        return self.extend(request, paramsOperatorId)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1689,13 +1696,12 @@ class bitvavo(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['market'] = market['id']
-        operatorId = None
-        operatorId, params = self.handle_option_and_params(params, 'cancelAllOrders', 'operatorId')
+        operatorId, paramsOperatorId = self.handle_option_and_params(params, 'cancelAllOrders', 'operatorId')
         if operatorId is not None:
             request['operatorId'] = self.parse_to_int(operatorId)
         else:
-            raise ArgumentsRequired(self.id + ' canceAllOrders() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890')
-        response = self.privateDeleteOrders(self.extend(request, params))
+            raise ArgumentsRequired(self.id + ' cancelAllOrders() requires an operatorId in params or options, eg: exchange.options[\'operatorId\'] = 1234567890')
+        response = self.privateDeleteOrders(self.extend(request, paramsOperatorId))
         #
         #     [
         #         {
@@ -1722,13 +1728,12 @@ class bitvavo(Exchange, ImplicitAPI):
             raise BadRequest(self.id + ' cancelAllOrdersAfter() timeout should be 0 or greater than or equal to 10000 milliseconds')
         if self.markets is None:
             self.load_markets()
-        codGroupId = None
-        codGroupId, params = self.handle_option_and_params(params, 'cancelAllOrdersAfter', 'codGroupId', 1)
+        codGroupId, paramsCodGroupId = self.handle_option_integer_and_params(params, 'cancelAllOrdersAfter', 'codGroupId', 1)
         request = {
             'codGroupId': codGroupId,
             'expiryAfterSeconds': self.parse_to_int(timeout / 1000) if (timeout > 0) else 0,
         }
-        response = self.privatePostCancelOrdersAfter(self.extend(request, params))
+        response = self.privatePostCancelOrdersAfter(self.extend(request, paramsCodGroupId))
         #
         #     {
         #         "codGroupId": 1,
@@ -1810,8 +1815,8 @@ class bitvavo(Exchange, ImplicitAPI):
             request['start'] = since
         if limit is not None:
             request['limit'] = limit  # default 500, max 1000
-        request, params = self.handle_until_option('end', request, params)
-        return self.extend(request, params)
+        requestUntil, paramsUntil = self.handle_until_option('end', request, params)
+        return self.extend(requestUntil, paramsUntil)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1831,12 +1836,11 @@ class bitvavo(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchOrders() requires a symbol argument')
         if self.markets is None:
             self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOrders', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchOrders', symbol, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchOrders', symbol, since, limit, paramsPaginate)
         market = self.market(symbol)
-        request = self.fetch_orders_request(symbol, since, limit, params)
+        request = self.fetch_orders_request(symbol, since, limit, paramsPaginate)
         response = self.privateGetOrders(request)
         #
         #     [
@@ -1936,7 +1940,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_orders(response, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'new': 'open',
             'canceled': 'canceled',
@@ -2003,8 +2007,8 @@ class bitvavo(Exchange, ImplicitAPI):
         id = self.safe_string(order, 'orderId')
         timestamp = self.safe_integer(order, 'created')
         marketId = self.safe_string(order, 'market')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         status = self.parse_order_status(self.safe_string(order, 'status'))
         side = self.safe_string(order, 'side')
         type = self.safe_string(order, 'orderType')
@@ -2028,7 +2032,7 @@ class bitvavo(Exchange, ImplicitAPI):
             }
         rawTrades = self.safe_list(order, 'fills', [])
         timeInForce = self.safe_string(order, 'timeInForce')
-        postOnly = self.safe_value(order, 'postOnly')
+        postOnly = self.safe_bool(order, 'postOnly')
         # https://github.com/ccxt/ccxt/issues/8489
         return self.safe_order({
             'info': order,
@@ -2052,7 +2056,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': rawTrades,
-        }, market)
+        }, marketResolved)
 
     def fetch_my_trades_request(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> dict:
         market = self.market(symbol)
@@ -2068,8 +2072,8 @@ class bitvavo(Exchange, ImplicitAPI):
             request['start'] = since
         if limit is not None:
             request['limit'] = limit  # default 500, max 1000
-        request, params = self.handle_until_option('end', request, params)
-        return self.extend(request, params)
+        requestUntil, paramsUntil = self.handle_until_option('end', request, params)
+        return self.extend(requestUntil, paramsUntil)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2089,12 +2093,11 @@ class bitvavo(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchMyTrades() requires a symbol argument')
         if self.markets is None:
             self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
+            return self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
         market = self.market(symbol)
-        request = self.fetch_my_trades_request(symbol, since, limit, params)
+        request = self.fetch_my_trades_request(symbol, since, limit, paramsPaginate)
         response = self.privateGetTrades(request)
         #
         #     [
@@ -2139,8 +2142,8 @@ class bitvavo(Exchange, ImplicitAPI):
             request['fromDate'] = since
         if limit is not None:
             request['maxItems'] = min(limit, 100)
-        request, params = self.handle_until_option('toDate', request, params)
-        response = self.privateGetAccountHistory(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('toDate', request, params)
+        response = self.privateGetAccountHistory(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "items": [
@@ -2167,7 +2170,7 @@ class bitvavo(Exchange, ImplicitAPI):
         items = self.safe_list(response, 'items', [])
         return self.parse_ledger(items, currency, since, limit)
 
-    def parse_ledger_entry_type(self, type: Str):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         types = {
             'buy': 'trade',
             'sell': 'trade',
@@ -2190,7 +2193,7 @@ class bitvavo(Exchange, ImplicitAPI):
             amount = self.safe_string(item, 'sentAmount')
             direction = 'out'
         code = self.safe_currency_code(currencyId)
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         timestamp = self.parse8601(self.safe_string(item, 'executedAt'))
         fee = None
         feeCost = self.safe_string(item, 'feesAmount')
@@ -2217,7 +2220,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'after': None,
             'status': 'ok',
             'fee': fee,
-        }, currency)
+        }, currencyResolved)
 
     def withdraw_request(self, code: Str, amount: float, address: str, tag: Str = None, params: dict = {}) -> dict:
         currency = self.currency(code)
@@ -2232,7 +2235,7 @@ class bitvavo(Exchange, ImplicitAPI):
             request['paymentId'] = tag
         return self.extend(request, params)
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
 
         https://docs.bitvavo.com/docs/rest-api/withdraw-assets/
@@ -2241,16 +2244,16 @@ class bitvavo(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
-        request = self.withdraw_request(code, amount, address, tag, params)
+        request = self.withdraw_request(code, amount, address, tagWithdrawTag, paramsWithdrawTag)
         response = self.privatePostWithdrawal(request)
         #
         #     {
@@ -2363,7 +2366,7 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_transactions(response, currency, since, limit, {'type': 'deposit'})
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'awaiting_processing': 'pending',
             'awaiting_email_confirmation': 'pending',
@@ -2411,7 +2414,6 @@ class bitvavo(Exchange, ImplicitAPI):
         #         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         #     }
         #
-        id = None
         timestamp = self.safe_integer(transaction, 'timestamp')
         currencyId = self.safe_string(transaction, 'symbol')
         code = self.safe_currency_code(currencyId, currency)
@@ -2427,14 +2429,14 @@ class bitvavo(Exchange, ImplicitAPI):
                 'currency': code,
             }
         type = None
-        if ('success' in transaction) or ('address' in transaction):
+        if (self.safe_bool(transaction, 'success') is not None) or (self.safe_string(transaction, 'address') is not None):
             type = 'withdrawal'
         else:
             type = 'deposit'
         tag = self.safe_string(transaction, 'paymentId')
         return {
             'info': transaction,
-            'id': id,
+            'id': None,
             'txid': txid,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -2455,7 +2457,7 @@ class bitvavo(Exchange, ImplicitAPI):
             'internal': None,
         }
 
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
         #
         #   {
         #       "symbol": "1INCH",
@@ -2491,11 +2493,13 @@ class bitvavo(Exchange, ImplicitAPI):
         if networkId == 'Mainnet':
             networkId = currencyCode
         networkCode = self.network_id_to_code(networkId, currencyCode)
+        networkFees = {}
         if networkCode is not None:
-            result['networks'][networkCode] = {
+            networkFees[networkCode] = {
                 'deposit': result['deposit'],
                 'withdraw': result['withdraw'],
             }
+        result['networks'] = networkFees
         return result
 
     def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -2532,36 +2536,42 @@ class bitvavo(Exchange, ImplicitAPI):
         #
         return self.parse_deposit_withdraw_fees(response, codes, 'symbol')
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        requestHeaders = None
+        requestBody = None
         query = self.omit(params, self.extract_params(path))
         url = '/' + self.version + '/' + self.implode_params(path, params)
         getOrDelete = (method == 'GET') or (method == 'DELETE')
         if getOrDelete:
-            if len(query) > 0:
+            if not self.is_empty(query):
                 url += '?' + self.urlencode(query)
-        if api == 'private':
+        if apiName == 'private':
             self.check_required_credentials()
             payload = ''
             if not getOrDelete:
-                if len(query) > 0:
-                    body = self.json(query)
-                    payload = body
+                if not self.is_empty(query):
+                    payload = self.json(query)
+                    requestBody = payload
             timestamp = str(self.milliseconds())
             auth = timestamp + method + url + payload
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
             accessWindow = self.safe_string_2(self.options, 'recvWindow', 'BITVAVO-ACCESS-WINDOW', '10000')
-            headers = {
+            requestHeaders = {
                 'BITVAVO-ACCESS-KEY': self.apiKey,
                 'BITVAVO-ACCESS-SIGNATURE': signature,
                 'BITVAVO-ACCESS-TIMESTAMP': timestamp,
                 'BITVAVO-ACCESS-WINDOW': accessWindow,
             }
             if not getOrDelete:
-                headers['Content-Type'] = 'application/json'
-        url = self.urls['api'][api] + url
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+                requestHeaders['Content-Type'] = 'application/json'
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        fullUrl = apiUrl + url
+        return {'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -2578,7 +2588,8 @@ class bitvavo(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    def calculate_rate_limiter_cost(self, api: object, method: object, path: object, params: object, config: object = {}):
-        if ('noMarket' in config) and not ('market' in params):
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}):
+        marketId = self.safe_string(params, 'market')
+        if ('noMarket' in config) and (marketId is None):
             return config['noMarket']
-        return self.safe_number(config, 'cost', 1)
+        return self.safe_integer(config, 'cost', 1)

@@ -1,13 +1,14 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -16,41 +17,42 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchTrades extends BaseTest {
-    public CompletableFuture<Object> testWatchTrades(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testWatchTrades(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchTrades";
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 15000);
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
         Integer maxIdleTime = 5000;
         Boolean idle = false;
-        while ((Helpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(idle))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
             Object response = new ArrayList<Object>(Arrays.asList());
             Boolean success = true;
-            Object startTime = exchange.milliseconds();
+            Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchTrades", new Object[]{symbol})).join();
+                response = (exchange.watchTrades(symbol, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
                 success = false;
             }
             now = exchange.milliseconds();
-            if (java.util.Objects.equals(success, true))
+            if (Boolean.TRUE.equals(success))
             {
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, response);
                 for (var i = 0; i < ((List<?>)response).size(); i++)
                 {
                     TestTrade.testTrade(exchange, skippedProperties, method, (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i)), symbol, now, true);
                 }
-                if (Helpers.isGreaterThan((Helpers.subtract(now, startTime)), maxIdleTime))
+                if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {
                     idle = true;
                 }

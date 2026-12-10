@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,26 +10,26 @@ use ccxt::exchange_generated::ExchangeBase;
 pub fn testUrlencodeNested() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
     // todo: add nulls
     // todo: add key sort (for different langs)
-    let mut dict2: Value = Value::Map({
+    let dict2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("b".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("c".to_string(), Value::Int(2));
-        m.insert("target".to_string(), Value::Str("+&".to_string()));
+        m.insert("target".to_string(), Value::Str("+&".into()));
     m
 }));
-            m.insert("d".to_string(), Value::List(vec![Value::Int(1), Value::Int(2)]));
+            m.insert("d".to_string(), Value::from(vec![Value::Int(1), Value::Int(2)]));
         m
     });
-    let mut expected2a: Value = Value::Str("b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2".to_string());
-    let mut expected2c: Value = Value::Str("b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2".to_string());
-    let mut expected2b: Value = Value::Str("d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26".to_string());
-    let mut expected2d: Value = Value::Str("d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2".to_string());
-    let mut result2: Value = exchange.urlencode_nested(dict2.clone(), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result2, &expected2a) || is_equal(&result2, &expected2b) || is_equal(&result2, &expected2c) || is_equal(&result2, &expected2d)))));
+    let expected2a: String = "b[c]=2&b[target]=%2B%26&d[0]=1&d[1]=2".to_string();
+    let expected2c: String = "b[target]=%2B%26&b[c]=2&d[0]=1&d[1]=2".to_string();
+    let expected2b: String = "d[0]=1&d[1]=2&b[c]=2&b[target]=%2B%26".to_string();
+    let expected2d: String = "d[0]=1&d[1]=2&b[target]=%2B%26&b[c]=2".to_string();
+    let result2: String = exchange.urlencode_nested(dict2, &[]);
+    assert!((result2 == expected2a) || (result2 == expected2b) || (result2 == expected2c) || (result2 == expected2d));
 }

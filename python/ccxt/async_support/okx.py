@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.okx import ImplicitAPI
 import asyncio
 import hashlib
-from ccxt.base.types import Account, Balances, BorrowInterest, Conversion, CrossBorrowRate, Currencies, Currency, CurrencyInterface, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, Balances, BorrowInterest, Bool, Conversion, CrossBorrowRate, Currencies, Currency, DepositAddress, DepositAddresses, FundingHistory, Greeks, AllGreeks, Int, LedgerEntry, Leverage, LeverageTier, LongShortRatio, MarginModification, MarginLoan, Market, Num, Option, OptionChain, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, PositionModeInfo, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, DepositWithdrawFees, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -40,13 +40,13 @@ from ccxt.base.precise import Precise
 
 class okx(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(okx, self).describe(), {
             'id': 'okx',
             'name': 'OKX',
             'countries': ['CN', 'US'],
             'version': 'v5',
-            'rateLimit': 100 * 1.10,  # 10% tolerance because of #26973
+            'rateLimit': 110,  # 100 plus 10% tolerance because of #26973
             'pro': True,
             'certified': True,
             'has': {
@@ -82,6 +82,7 @@ class okx(Exchange, ImplicitAPI):
                 'createTrailingPercentOrder': True,
                 'createTriggerOrder': True,
                 'editOrder': True,
+                'editOrders': True,
                 'fetchAccounts': True,
                 'fetchAllGreeks': True,
                 'fetchBalance': True,
@@ -130,7 +131,7 @@ class okx(Exchange, ImplicitAPI):
                 'fetchMarkOHLCV': True,
                 'fetchMarkPrice': True,
                 'fetchMarkPrices': True,
-                'fetchMySettlementHistory': False,
+                'fetchMySettlementHistory': True,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
                 'fetchOpenInterest': True,
@@ -281,6 +282,7 @@ class okx(Exchange, ImplicitAPI):
                         'public/vip-interest-rate-loan-quota': {'cost': 10},  # not documented
                         'public/mm-instrument-types': {'cost': 4},
                         'public/delta-hedge-currencies': {'cost': 1},
+                        'public/corporate-actions': {'cost': 1},
                         # rubik
                         'rubik/stat/trading-data/support-coin': {'cost': 4},
                         'rubik/stat/contracts/open-interest-history': {'cost': 2},
@@ -383,6 +385,7 @@ class okx(Exchange, ImplicitAPI):
                         'asset/deposit-history': {'cost': 5 / 3},
                         'asset/withdrawal-history': {'cost': 5 / 3},
                         'asset/deposit-withdraw-status': {'cost': 20},
+                        'asset/travel-rule/get-locked': {'cost': 10 / 3},
                         'asset/monthly-statement': {'cost': 2},
                         'asset/convert/currencies': {'cost': 5 / 3},
                         'asset/convert/currency-pair': {'cost': 5 / 3},
@@ -543,6 +546,7 @@ class okx(Exchange, ImplicitAPI):
                         'affiliate/invitee/detail': {'cost': 1},
                         'affiliate/performance/summary': {'cost': 10 / 3},
                         'affiliate/invitee/list': {'cost': 10 / 3},
+                        'affiliate/invitee/relation': {'cost': 10 / 3},
                         'affiliate/link/list': {'cost': 10 / 3},
                         'affiliate/co-inviter/list': {'cost': 10 / 3},
                         'affiliate/sub-affiliate/list': {'cost': 10 / 3},
@@ -594,6 +598,7 @@ class okx(Exchange, ImplicitAPI):
                         'asset/withdrawal': {'cost': 5 / 3},
                         'asset/withdrawal-lightning': {'cost': 5},  # not documented
                         'asset/cancel-withdrawal': {'cost': 5 / 3},
+                        'asset/travel-rule/unlock': {'cost': 10 / 3},
                         'asset/convert-dust-assets': {'cost': 10},
                         'asset/monthly-statement': {'cost': 1296000},  # 20 req/month, 10/20*30*24*60*60 = 1296000
                         'asset/convert/estimate-quote': {'cost': 50},
@@ -796,8 +801,10 @@ class okx(Exchange, ImplicitAPI):
                     '50026': ExchangeNotAvailable,  # System error, please try again later.
                     '50027': PermissionDenied,  # The account is restricted from trading
                     '50028': ExchangeError,  # Unable to take the order, please reach out to support center for details
+                    '50030': PermissionDenied,  # You don't have permission to use this API endpoint
+                    '50040': RateLimitExceeded,  # Too frequent operations, please try again later
                     '50044': BadRequest,  # Must select one broker type
-                    '50061': ExchangeError,  # You've reached the maximum order rate limit for this account.
+                    '50061': RateLimitExceeded,  # You've reached the maximum order rate limit for this account.
                     '50062': ExchangeError,  # This feature is currently unavailable.
                     # API Class
                     '50100': ExchangeError,  # API frozen, please contact customer service
@@ -816,6 +823,8 @@ class okx(Exchange, ImplicitAPI):
                     '50113': AuthenticationError,  # Invalid signature
                     '50114': AuthenticationError,  # Invalid authorization
                     '50115': BadRequest,  # Invalid request method
+                    '50120': PermissionDenied,  # This API key doesn't have permission to use this function
+                    '50123': PermissionDenied,  # This API Key does not have trading permission for the Crypto.
                     # Trade Class
                     '51000': BadRequest,  # Parameter {0} error
                     '51001': BadSymbol,  # Instrument ID does not exist
@@ -907,6 +916,8 @@ class okx(Exchange, ImplicitAPI):
                     '51162': InvalidOrder,  # You have {instrument} open orders. Cancel these orders and try again
                     '51163': InvalidOrder,  # You hold {instrument} positions. Close these positions and try again
                     '51166': InvalidOrder,  # Currently, we don't support leading trades with this instrument
+                    '51169': InvalidOrder,  # Order failed because you don't have any positions in this direction for this contract to reduce or close.
+                    '51170': InvalidOrder,  # Failed to place order. A reduce-only order can't be the same trading direction as your existing positions.
                     '51174': InvalidOrder,  # The number of {param0} pending orders reached the upper limit of {param1} (orders).
                     '51185': InvalidOrder,  # The maximum value allowed per order is {maxOrderValue} USD
                     '51201': InvalidOrder,  # Value of per market order cannot exceed 100,000 USDT
@@ -967,10 +978,10 @@ class okx(Exchange, ImplicitAPI):
                     '51500': ExchangeError,  # Either order price or amount is required
                     '51501': ExchangeError,  # Maximum {0} orders can be modified
                     '51502': InsufficientFunds,  # Order modification failed for insufficient margin or balance
-                    '51503': ExchangeError,  # Order modification failed as the order does not exist
+                    '51503': OrderNotFound,  # Order modification failed as the order does not exist
                     '51506': ExchangeError,  # Order modification unavailable for the order type
                     '51508': ExchangeError,  # Orders are not allowed to be modified during the call auction
-                    '51509': ExchangeError,  # Modification failed as the order has been canceled
+                    '51509': OrderNotFound,  # Modification failed as the order has been canceled
                     '51510': ExchangeError,  # Modification failed as the order has been completed
                     '51511': ExchangeError,  # Modification failed as the order price did not meet the requirement for Post Only
                     '51600': ExchangeError,  # Status not found
@@ -1068,6 +1079,11 @@ class okx(Exchange, ImplicitAPI):
                     '58229': InsufficientFunds,  # Insufficient funding account balance to pay fees {fee} USDT
                     '58300': ExchangeError,  # Deposit-address count exceeds the limit
                     '58350': InsufficientFunds,  # Insufficient balance
+                    '58385': BadRequest,  # Travel Rule questionnaire response format is invalid
+                    '58386': BadRequest,  # Missing required field in the Travel Rule questionnaire response
+                    '58387': BadRequest,  # Invalid enum value, country, or date in the Travel Rule questionnaire response
+                    '58388': ManualInteractionNeeded,  # Control test required, please complete it in App/Web
+                    '58389': OperationRejected,  # Unlocking unsuccessful, reach out to CS for further details
                     # Account error codes 59000-59999
                     '59000': ExchangeError,  # Your settings failed as you have positions or open orders
                     '59001': ExchangeError,  # Switching unavailable as you have borrowings
@@ -1196,15 +1212,11 @@ class okx(Exchange, ImplicitAPI):
                 'networks': {
                     'BTC': 'Bitcoin',
                     'BTCLIGHTNING': 'Lightning',
-                    'BSC': 'BSC',
                     'BEP20': 'BSC',
                     'BRC20': 'BRC20',
-                    'ETH': 'ERC20',
                     'ERC20': 'ERC20',
-                    'TRX': 'TRC20',
                     'TRC20': 'TRC20',
                     'CRC20': 'Crypto',
-                    'CRONOS': 'Crypto',
                     'ACA': 'Acala',
                     'ALGO': 'Algorand',
                     'APT': 'Aptos',
@@ -1438,7 +1450,12 @@ class okx(Exchange, ImplicitAPI):
                         'trailing': True,
                         'iceberg': True,  # todo implement
                         'leverage': False,
-                        'selfTradePrevention': True,  # todo implement
+                        'selfTradePrevention': {
+                            'EXPIRE_MAKER': True,
+                            'EXPIRE_TAKER': True,
+                            'EXPIRE_BOTH': True,
+                            'NONE': False,  # okx enforces stp at the account level, it cannot be turned off
+                        },
                         'marketBuyByCost': True,
                         'marketBuyRequiresPrice': False,
                     },
@@ -1519,15 +1536,15 @@ class okx(Exchange, ImplicitAPI):
             'rollingWindowSize': 0.0,  # okx always receives rateLimitExceeded with rolling window
         })
 
-    def handle_market_type_and_params(self, methodName: str, market: Market = None, params: dict = {}, defaultValue: object = None) -> object:
+    def handle_market_type_and_params(self, methodName: str, market: Market = None, params: dict = {}, defaultValue: Str = None) -> list:
         instType = self.safe_string(params, 'instType')
-        params = self.omit(params, 'instType')
-        type = self.safe_string(params, 'type')
+        paramsOmitted = self.omit(params, 'instType')
+        type = self.safe_string(paramsOmitted, 'type')
         if (type is None) and (instType is not None):
-            params['type'] = instType
-        return super(okx, self).handle_market_type_and_params(methodName, market, params, defaultValue)
+            paramsOmitted['type'] = instType
+        return super(okx, self).handle_market_type_and_params(methodName, market, paramsOmitted, defaultValue)
 
-    def convert_to_instrument_type(self, type: object):
+    def convert_to_instrument_type(self, type: Str) -> Str:
         exchangeTypes = self.safe_dict(self.options, 'exchangeType', {})
         return self.safe_string(exchangeTypes, type, type)
 
@@ -1536,26 +1553,23 @@ class okx(Exchange, ImplicitAPI):
         quote = 'USD'
         optionParts = symbol.split('-')
         symbolBase = symbol.split('/')
-        base = None
+        base = self.safe_string(optionParts, 0, '')
         if symbol.find('/') > -1:
-            base = self.safe_string(symbolBase, 0)
-        else:
-            base = self.safe_string(optionParts, 0)
-        settle = base
-        expiry = self.safe_string(optionParts, 2)
-        strike = self.safe_string(optionParts, 3)
-        optionType = self.safe_string(optionParts, 4)
-        datetime = None if (expiry is None) else self.convert_expire_date(expiry)
+            base = self.safe_string(symbolBase, 0, '')
+        expiry = self.safe_string(optionParts, 2, '')
+        strike = self.safe_string(optionParts, 3, '')
+        optionType = self.safe_string(optionParts, 4, '')
+        datetime = None if (expiry == '') else self.convert_expire_date(expiry)
         timestamp = self.parse8601(datetime)
         return {
             'id': base + '-' + quote + '-' + expiry + '-' + strike + '-' + optionType,
-            'symbol': base + '/' + quote + ':' + settle + '-' + expiry + '-' + strike + '-' + optionType,
+            'symbol': base + '/' + quote + ':' + base + '-' + expiry + '-' + strike + '-' + optionType,
             'base': base,
             'quote': quote,
-            'settle': settle,
+            'settle': base,
             'baseId': base,
             'quoteId': quote,
-            'settleId': settle,
+            'settleId': base,
             'active': False,
             'type': 'option',
             'linear': None,
@@ -1649,7 +1663,7 @@ class okx(Exchange, ImplicitAPI):
             'info': response,
         }
         for i in range(0, len(data)):
-            event = data[i]
+            event = self.safe_dict(data, i)
             state = self.safe_string(event, 'state')
             update['eta'] = self.safe_integer(event, 'end')
             update['url'] = self.safe_string(event, 'href')
@@ -1749,8 +1763,11 @@ class okx(Exchange, ImplicitAPI):
             })
         return result
 
-    def nonce(self) -> float:
-        return self.milliseconds() - self.options['timeDifference']
+    def nonce(self) -> int:
+        timeDifference = self.safe_integer(self.options, 'timeDifference')
+        if timeDifference is None:
+            raise ExchangeError(self.id + ' nonce() requires a numeric options["timeDifference"]')
+        return self.milliseconds() - timeDifference
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -1761,7 +1778,7 @@ class okx(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        if self.options['adjustForTimeDifference'] is True:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
         types = ['spot', 'future', 'swap', 'option']
         fetchMarketsOption = self.safe_dict(self.options, 'fetchMarkets')
@@ -1772,10 +1789,10 @@ class okx(Exchange, ImplicitAPI):
         promises = []
         result = []
         for i in range(0, len(types)):
-            promises.append(self.fetch_markets_by_type(types[i], params))
-        promises = await asyncio.gather(*promises)
-        for i in range(0, len(promises)):
-            result = self.array_concat(result, promises[i])
+            promises.append(self.fetch_markets_by_type(self.safe_string(types, i, ''), params))
+        responses = await asyncio.gather(*promises)
+        for i in range(0, len(responses)):
+            result = self.array_concat(result, responses[i])
         return result
 
     def parse_market(self, market: dict) -> Market:
@@ -1860,34 +1877,39 @@ class okx(Exchange, ImplicitAPI):
             quoteId = self.safe_string(parts, 1, '')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
-        symbol = base + '/' + quote
+        if (base is None) or (quote is None):
+            return None
+        baseSymbol = base + '/' + quote
         # handle preopen empty markets
         if base == '' or quote == '':
-            symbol = id
+            baseSymbol = id + ''
+        symbol = baseSymbol
         expiry = None
         strikePrice = None
         optionType = None
         if contract:
+            settledSymbol = baseSymbol
             if settle is not None:
-                symbol = symbol + ':' + settle
+                settledSymbol = baseSymbol + ':' + settle
+            symbol = settledSymbol
             if future:
                 expiry = self.safe_integer(market, 'expTime')
                 if expiry is not None:
-                    ymd = self.yymmdd(expiry)
-                    symbol = symbol + '-' + ymd
+                    symbol = settledSymbol + '-' + self.yymmdd(expiry)
             elif option:
                 expiry = self.safe_integer(market, 'expTime')
                 strikePrice = self.safe_string(market, 'stk')
                 optionType = self.safe_string(market, 'optType')
                 if expiry is not None:
-                    ymd = self.yymmdd(expiry)
-                    symbol = symbol + '-' + ymd + '-' + strikePrice + '-' + optionType
+                    symbol = settledSymbol + '-' + self.yymmdd(expiry) + '-' + strikePrice + '-' + optionType
                     optionType = 'put' if (optionType == 'P') else 'call'
         feesType = '' if (type is None) else type
         fees = self.safe_dict_2(self.fees, feesType, 'trading', {})
         maxLeverage = self.safe_string(market, 'lever', '1')
         maxLeverage = Precise.string_max(maxLeverage, '1')
         maxSpotCost = self.safe_number(market, 'maxMktSz')
+        if contract:
+            maxSpotCost = None
         leverageAboveOne = Precise.string_gt(maxLeverage, '1')
         quoteEqualSettle = (quoteId == settleId)
         baseEqualSettle = (baseId == settleId)
@@ -1938,13 +1960,13 @@ class okx(Exchange, ImplicitAPI):
                 },
                 'cost': {
                     'min': None,
-                    'max': None if contract else maxSpotCost,
+                    'max': maxSpotCost,
                 },
             },
             'info': market,
         })
 
-    async def fetch_markets_by_type(self, type: object, params: dict = {}) -> list[Market]:
+    async def fetch_markets_by_type(self, type: str, params: dict = {}) -> list[Market]:
         request = {
             'instType': self.convert_to_instrument_type(type),
         }
@@ -1952,8 +1974,7 @@ class okx(Exchange, ImplicitAPI):
             optionsUnderlying = self.safe_list(self.options, 'defaultUnderlying', ['BTC-USD', 'ETH-USD'])
             promises = []
             for i in range(0, len(optionsUnderlying)):
-                underlying = optionsUnderlying[i]
-                request['uly'] = underlying
+                request['uly'] = self.safe_string(optionsUnderlying, i)
                 promises.append(self.publicGetPublicInstruments(self.extend(request, params)))
             promisesResult = await asyncio.gather(*promises)
             markets = []
@@ -2024,7 +2045,7 @@ class okx(Exchange, ImplicitAPI):
         # therefore we check the keys here
         # and fallback to generating the currencies from the markets
         isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        if not self.check_required_credentials(False) or (isSandboxMode is True):
+        if not self.check_required_credentials(False) or (isSandboxMode):
             return {}
         #
         # has['fetchCurrencies'] is currently set to true, but an unauthorized request returns
@@ -2077,65 +2098,66 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         dataByCurrencyId = self.group_by(data, 'ccy')
-        currencies = list(dataByCurrencyId.values())
-        return self.parse_currencies(currencies)
-
-    def parse_currency(self, currency: dict) -> CurrencyInterface:
-        chains = currency
-        # currencies are grouped by chain entries, so there is at least one entry
-        firstChain = self.safe_dict(chains, 0, {})
-        currencyId = self.safe_string(firstChain, 'ccy')
-        code = self.safe_currency_code(currencyId)
-        networks = {}
-        type = 'crypto'
-        chainsLength = len(chains)
-        for j in range(0, chainsLength):
-            chain = chains[j]
-            # allow empty string for rare fiat-currencies, e.g. TRY
-            networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
-            if networkId == '':
-                # only happens for fiat 'TRY' currency
-                type = 'fiat'
-            idParts = networkId.split('-')
-            parts = self.array_slice(idParts, 1)
-            chainPart = '-'.join(parts)
-            networkCode = self.network_id_to_code(chainPart, code)
-            if networkCode is not None:
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+        keys = list(dataByCurrencyId.keys())
+        result = {}
+        for i in range(0, len(keys)):
+            key = keys[i]
+            chains = dataByCurrencyId[key]
+            firstChain = self.safe_dict(chains, 0, {})
+            currencyId = self.safe_string(firstChain, 'ccy')
+            code = self.safe_currency_code(currencyId)
+            networks = {}
+            currencyType = 'crypto'
+            chainsLength = len(chains)
+            for j in range(0, chainsLength):
+                chain = self.safe_dict(chains, j)
+                # allow empty string for rare fiat-currencies, e.g. TRY
+                networkId = self.safe_string(chain, 'chain', '')  # USDT-BEP20, USDT-Avalance-C, etc
+                if networkId == '':
+                    # only happens for fiat 'TRY' currency
+                    currencyType = 'fiat'
+                idParts = networkId.split('-')
+                parts = self.array_slice(idParts, 1)
+                chainPart = '-'.join(parts)
+                networkCode = self.network_id_to_code(chainPart, code)
+                if networkCode is not None:
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': None,
+                        'deposit': self.safe_bool(chain, 'canDep'),
+                        'withdraw': self.safe_bool(chain, 'canWd'),
+                        'fee': self.safe_number(chain, 'fee'),
+                        'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                        'limits': {
+                            'withdraw': {
+                                'min': self.safe_number(chain, 'minWd'),
+                                'max': self.safe_number(chain, 'maxWd'),
+                            },
+                        },
+                        'info': chain,
+                    }
+            if code is not None:
+                result[code] = self.safe_currency_structure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': self.safe_string(firstChain, 'name'),
                     'active': None,
-                    'deposit': self.safe_bool(chain, 'canDep'),
-                    'withdraw': self.safe_bool(chain, 'canWd'),
-                    'fee': self.safe_number(chain, 'fee'),
-                    'precision': self.parse_number(self.parse_precision(self.safe_string(chain, 'wdTickSz'))),
+                    'deposit': None,
+                    'withdraw': None,
+                    'fee': None,
+                    'precision': None,
                     'limits': {
-                        'withdraw': {
-                            'min': self.safe_number(chain, 'minWd'),
-                            'max': self.safe_number(chain, 'maxWd'),
+                        'amount': {
+                            'min': None,
+                            'max': None,
                         },
                     },
-                    'info': chain,
-                }
-        return self.safe_currency_structure({
-            'info': chains,
-            'code': code,
-            'id': currencyId,
-            'name': self.safe_string(firstChain, 'name'),
-            'active': None,
-            'deposit': None,
-            'withdraw': None,
-            'fee': None,
-            'precision': None,
-            'limits': {
-                'amount': {
-                    'min': None,
-                    'max': None,
-                },
-            },
-            'type': type,
-            'networks': networks,
-        })
+                    'type': currencyType,
+                    'networks': networks,
+                })
+        return result
 
     async def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -2158,26 +2180,23 @@ class okx(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
         }
-        rpi = False
-        rpi, params = self.handle_option_and_params(params, 'fetchOrderBook', 'rpi')
-        method = None
-        method, params = self.handle_option_and_params(params, 'fetchOrderBook', 'method', 'publicGetMarketBooks')
-        if method == 'publicGetMarketBooksFull' and limit is None:
-            limit = 5000
-        limit = 100 if (limit is None) else limit
-        if rpi and (limit > 400):
-            # the rpi book hard-errors with 51000 "Parameter sz error." above 400,
-            # including the 5000 that publicGetMarketBooksFull defaults to
-            limit = 400
-        if limit is not None:
-            request['sz'] = limit  # max 400
-        response = None
+        rpi, paramsRpi = self.handle_option_bool_and_params(params, 'fetchOrderBook', 'rpi', False)
+        method, paramsMethod = self.handle_option_string_and_params(paramsRpi, 'fetchOrderBook', 'method', 'publicGetMarketBooks')
+        defaultLimit = 5000 if (method == 'publicGetMarketBooksFull') else 100
+        requestedLimit = defaultLimit if (limit is None) else limit
+        # the rpi book hard-errors with 51000 "Parameter sz error." above 400,
+        # including the 5000 that publicGetMarketBooksFull defaults to
+        isFullBook = (method == 'publicGetMarketBooksFull')
+        largeLimit = ((limit is None) and isFullBook) or ((limit is not None) and (limit > 400))
+        limitResolved = 400 if (rpi and largeLimit) else requestedLimit
+        request['sz'] = limitResolved  # max 400
+        response: dict
         if rpi:
-            response = await self.publicGetMarketBooksRpi(self.extend(request, params))
-        elif (method == 'publicGetMarketBooksFull') or (limit > 400):
-            response = await self.publicGetMarketBooksFull(self.extend(request, params))
+            response = await self.publicGetMarketBooksRpi(self.extend(request, paramsMethod))
+        elif isFullBook or largeLimit:
+            response = await self.publicGetMarketBooksFull(self.extend(request, paramsMethod))
         else:
-            response = await self.publicGetMarketBooks(self.extend(request, params))
+            response = await self.publicGetMarketBooks(self.extend(request, paramsMethod))
         #
         #     {
         #         "code": "0",
@@ -2246,12 +2265,12 @@ class okx(Exchange, ImplicitAPI):
             marketType = 'spot' if (instType == 'SPOT') else 'swap'
         timestamp = self.safe_integer(ticker, 'ts')
         marketId = self.safe_string(ticker, 'instId')
-        market = self.safe_market(marketId, market, '-', marketType)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-', marketType)
+        symbol = self.safe_string(marketResolved, 'symbol')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open24h')
-        spot = self.safe_bool(market, 'spot', False)
-        quoteVolume = self.safe_string(ticker, 'volCcy24h') if (spot is True) else None
+        spot = self.safe_bool(marketResolved, 'spot', False)
+        quoteVolume = self.safe_string(ticker, 'volCcy24h') if (spot) else None
         baseVolume = self.safe_string(ticker, 'vol24h')
         high = self.safe_string(ticker, 'high24h')
         low = self.safe_string(ticker, 'low24h')
@@ -2278,7 +2297,7 @@ class okx(Exchange, ImplicitAPI):
             'markPrice': self.safe_string(ticker, 'markPx'),
             'indexPrice': self.safe_string(ticker, 'idxPx'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -2339,21 +2358,20 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        market = self.get_market_from_symbols(symbols)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchTickers', market, params)
+        symbolsNormalized = self.market_symbols(symbols)
+        market = self.get_market_from_symbols(symbolsNormalized)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
         request = {
             'instType': self.convert_to_instrument_type(marketType),
         }
         if marketType == 'option':
             defaultUnderlying = self.safe_string(self.options, 'defaultUnderlying', 'BTC-USD')
-            currencyId = self.safe_string_2(params, 'uly', 'marketId', defaultUnderlying)
+            currencyId = self.safe_string_2(paramsMarketType, 'uly', 'marketId', defaultUnderlying)
             if currencyId is None:
                 raise ArgumentsRequired(self.id + ' fetchTickers() requires an underlying uly or marketId parameter for options markets')
             else:
                 request['uly'] = currencyId
-        response = await self.publicGetMarketTickers(self.extend(request, params))
+        response = await self.publicGetMarketTickers(self.extend(request, paramsMarketType))
         #
         #     {
         #         "code": "0",
@@ -2381,7 +2399,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         tickers = self.safe_list(response, 'data', [])
-        return self.parse_tickers(tickers, symbols)
+        return self.parse_tickers(tickers, symbolsNormalized)
 
     async def fetch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -2415,7 +2433,7 @@ class okx(Exchange, ImplicitAPI):
         # }
         #
         data = self.safe_list(response, 'data')
-        return self.parse_ticker(self.safe_dict(data, 0), market)
+        return self.parse_ticker(self.safe_dict(data, 0, {}), market)
 
     async def fetch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -2429,23 +2447,22 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        market = self.get_market_from_symbols(symbols)
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchMarkPrices', market, params, 'swap')
+        symbolsNormalized = self.market_symbols(symbols)
+        market = self.get_market_from_symbols(symbolsNormalized)
+        marketType, paramsMarketType = self.handle_market_type_and_params('fetchMarkPrices', market, params, 'swap')
         request = {
             'instType': self.convert_to_instrument_type(marketType),
         }
         if marketType == 'option':
             defaultUnderlying = self.safe_string(self.options, 'defaultUnderlying', 'BTC-USD')
-            currencyId = self.safe_string_2(params, 'uly', 'marketId', defaultUnderlying)
+            currencyId = self.safe_string_2(paramsMarketType, 'uly', 'marketId', defaultUnderlying)
             if currencyId is None:
                 raise ArgumentsRequired(self.id + ' fetchMarkPrices() requires an underlying uly or marketId parameter for options markets')
             else:
                 request['uly'] = currencyId
-        response = await self.publicGetPublicMarkPrice(self.extend(request, params))
+        response = await self.publicGetPublicMarkPrice(self.extend(request, paramsMarketType))
         tickers = self.safe_list(response, 'data', [])
-        return self.parse_tickers(tickers, symbols)
+        return self.parse_tickers(tickers, symbolsNormalized)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -2499,8 +2516,8 @@ class okx(Exchange, ImplicitAPI):
         #
         id = self.safe_string(trade, 'tradeId')
         marketId = self.safe_string(trade, 'instId')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(trade, 'ts')
         price = self.safe_string_2(trade, 'fillPx', 'px')
         amount = self.safe_string_2(trade, 'fillSz', 'sz')
@@ -2535,7 +2552,7 @@ class okx(Exchange, ImplicitAPI):
             'amount': amount,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2555,26 +2572,24 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_cursor('fetchTrades', symbol, since, limit, params, 'tradeId', 'after', None, 100)
+            return await self.fetch_paginated_call_cursor('fetchTrades', symbol, since, limit, paramsPaginate, 'tradeId', 'after', None, 100)
         market = self.market(symbol)
         request = {
             'instId': market['id'],
         }
         response = None
-        if market['option'] is True:
-            response = await self.publicGetPublicOptionTrades(self.extend(request, params))
+        if self.safe_bool(market, 'option', False):
+            response = await self.publicGetPublicOptionTrades(self.extend(request, paramsPaginate))
         else:
             if limit is not None:
                 request['limit'] = limit  # default 100
-            method = None
-            method, params = self.handle_option_and_params(params, 'fetchTrades', 'method', 'publicGetMarketTrades')
+            method, paramsMethod = self.handle_option_string_and_params(paramsPaginate, 'fetchTrades', 'method', 'publicGetMarketTrades')
             if method == 'publicGetMarketTrades':
-                response = await self.publicGetMarketTrades(self.extend(request, params))
+                response = await self.publicGetMarketTrades(self.extend(request, paramsMethod))
             elif method == 'publicGetMarketHistoryTrades':
-                response = await self.publicGetMarketHistoryTrades(self.extend(request, params))
+                response = await self.publicGetMarketHistoryTrades(self.extend(request, paramsMethod))
         #
         #     {
         #         "code": "0",
@@ -2626,8 +2641,7 @@ class okx(Exchange, ImplicitAPI):
         #         "0" // candlestick state
         #     ]
         #
-        res = self.handle_market_type_and_params('fetchOHLCV', market, None)
-        type = res[0]
+        type = self.handle_market_type_and_params('fetchOHLCV', market, None)[0]
         volumeIndex = 5 if (type == 'spot') else 6
         return [
             self.safe_integer(ohlcv, 0),
@@ -2664,21 +2678,23 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate')
-        if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 200)
-        priceType = self.safe_string(params, 'price')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
+        priceType = self.safe_string(paramsPaginate, 'price')
         isMarkOrIndex = self.in_array(priceType, ['mark', 'index'])
-        params = self.omit(params, 'price')
+        if paginate:
+            maxEntriesPerRequest = 100 if (isMarkOrIndex) else 200
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxEntriesPerRequest)
+        paramsPrice = self.omit(paramsPaginate, 'price')
         options = self.safe_dict(self.options, 'fetchOHLCV', {})
         timezone = self.safe_string(options, 'timezone', 'UTC')
         limitIsUndefined = (limit is None)
-        if limit is None:
-            limit = 100  # default 100, max 300
-        else:
-            maxLimit = 100 if isMarkOrIndex else 300  # default 300, only 100 if 'mark' or 'index'
-            limit = min(limit, maxLimit)
+        # default 100, max 300, only 100 if 'mark' or 'index'
+        requestMaxLimit = 300
+        if isMarkOrIndex:
+            requestMaxLimit = 100
+        limitResolved = self.parse_to_int(100)
+        if limit is not None:
+            limitResolved = self.parse_to_int(min(limit, requestMaxLimit))
         duration = self.parse_timeframe(timeframe)
         bar = self.safe_string(self.timeframes, timeframe, timeframe)
         if (timezone == 'UTC') and (duration >= 21600):  # if utc and timeframe >= 6h
@@ -2686,49 +2702,51 @@ class okx(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
             'bar': bar,
-            'limit': limit,
+            'limit': limitResolved,
         }
         defaultType = 'Candles'
         if since is not None:
             now = self.milliseconds()
             durationInMilliseconds = duration * 1000
             # switch to history candles if since is past the cutoff for current candles
-            historyBorder = now - ((1440 - 1) * durationInMilliseconds)
+            historyBorder = now - (1439 * durationInMilliseconds)
             if since < historyBorder:
+                # limitResolved is already at most 100 for mark or index candles and 300 otherwise
                 defaultType = 'HistoryCandles'
-                maxLimit = 100 if isMarkOrIndex else 300
-                limit = min(limit, maxLimit)
-            startTime = max(since - 1, 0)
+            startTime = (since - 1) if (since > 1) else 0
             request['before'] = startTime
-            request['after'] = self.sum(since, durationInMilliseconds * limit)
-        until = self.safe_integer(params, 'until')
+            request['after'] = self.sum(since, durationInMilliseconds * limitResolved)
+        until = self.safe_integer(paramsPrice, 'until')
         if until is not None:
-            request['after'] = until
-            params = self.omit(params, 'until')
+            afterSince = self.safe_integer(request, 'after')
+            if (afterSince is None) or (until < afterSince):
+                request['after'] = until
+        paramsUntil = self.omit(paramsPrice, 'until') if (until is not None) else paramsPrice
         defaultType = self.safe_string(options, 'type', defaultType)  # Candles or HistoryCandles
-        type = self.safe_string(params, 'type', defaultType)
-        params = self.omit(params, 'type')
+        type = self.safe_string(paramsUntil, 'type', defaultType)
+        paramsType = self.omit(paramsUntil, 'type')
         isHistoryCandles = (type == 'HistoryCandles')
         response = None
         if priceType == 'mark':
             if isHistoryCandles:
-                response = await self.publicGetMarketHistoryMarkPriceCandles(self.extend(request, params))
+                response = await self.publicGetMarketHistoryMarkPriceCandles(self.extend(request, paramsType))
             else:
-                response = await self.publicGetMarketMarkPriceCandles(self.extend(request, params))
+                response = await self.publicGetMarketMarkPriceCandles(self.extend(request, paramsType))
         elif priceType == 'index':
-            request['instId'] = market['info']['instFamily']  # okx index candles require instFamily instead of instId
+            marketInfo = self.safe_dict(market, 'info', {})
+            request['instId'] = marketInfo['instFamily']  # okx index candles require instFamily instead of instId
             if isHistoryCandles:
-                response = await self.publicGetMarketHistoryIndexCandles(self.extend(request, params))
+                response = await self.publicGetMarketHistoryIndexCandles(self.extend(request, paramsType))
             else:
-                response = await self.publicGetMarketIndexCandles(self.extend(request, params))
+                response = await self.publicGetMarketIndexCandles(self.extend(request, paramsType))
         else:
             if isHistoryCandles:
-                if limitIsUndefined and (limit == 100):
-                    limit = 300
+                if limitIsUndefined and (limitResolved == 100):
+                    limitResolved = self.parse_to_int(300)
                     request['limit'] = 300  # reassign to 300, but this whole logic needs to be simplified...
-                response = await self.publicGetMarketHistoryCandles(self.extend(request, params))
+                response = await self.publicGetMarketHistoryCandles(self.extend(request, paramsType))
             else:
-                response = await self.publicGetMarketCandles(self.extend(request, params))
+                response = await self.publicGetMarketCandles(self.extend(request, paramsType))
         #
         #     {
         #         "code": "0",
@@ -2741,7 +2759,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_ohlcvs(data, market, timeframe, since, limit)
+        return self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
 
     async def fetch_funding_rate_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingRateHistory]:
         """
@@ -2753,6 +2771,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [since]: timestamp in ms of the earliest funding rate to fetch
         :param int [limit]: the maximum amount of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>` to fetch
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: timestamp in ms of the latest funding rate
         :param boolean [params.paginate]: default False, when True will automatically paginate by calling self endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
         :returns dict[]: a list of `funding rate structures <https://docs.ccxt.com/?id=funding-rate-history-structure>`
         """
@@ -2760,10 +2779,9 @@ class okx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', params, 100)
+            return await self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 400)
         market = self.market(symbol)
         request = {
             'instId': market['id'],
@@ -2772,7 +2790,11 @@ class okx(Exchange, ImplicitAPI):
             request['before'] = max(since - 1, 0)
         if limit is not None:
             request['limit'] = limit
-        response = await self.publicGetPublicFundingRateHistory(self.extend(request, params))
+        until = self.safe_integer(paramsPaginate, 'until')
+        if until is not None:
+            request['after'] = until
+        paramsUntil = self.omit(paramsPaginate, 'until') if (until is not None) else paramsPaginate
+        response = await self.publicGetPublicFundingRateHistory(self.extend(request, paramsUntil))
         #
         #     {
         #         "code":"0",
@@ -2808,7 +2830,7 @@ class okx(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
     def parse_balance_by_type(self, type: Str, response: dict) -> Balances:
         if type == 'funding':
@@ -2823,7 +2845,7 @@ class okx(Exchange, ImplicitAPI):
         timestamp = self.safe_integer(first, 'uTime')
         details = self.safe_list(first, 'details', [])
         for i in range(0, len(details)):
-            balance = details[i]
+            balance = self.safe_dict(details, i)
             currencyId = self.safe_string(balance, 'ccy')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -2846,7 +2868,7 @@ class okx(Exchange, ImplicitAPI):
         result = {'info': response}
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
-            balance = data[i]
+            balance = self.safe_dict(data, i)
             currencyId = self.safe_string(balance, 'ccy')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -2896,15 +2918,15 @@ class okx(Exchange, ImplicitAPI):
             await self.load_markets()
         market = self.market(symbol)
         request = {
-            'instType': self.convert_to_instrument_type(market['type']),  # SPOT, MARGIN, SWAP, FUTURES, OPTION
+            'instType': self.convert_to_instrument_type(self.safe_string(market, 'type')),  # SPOT, MARGIN, SWAP, FUTURES, OPTION
             # "instId": market["id"], // only applicable to SPOT/MARGIN
             # "uly": market["id"], // only applicable to FUTURES/SWAP/OPTION
             # "category": "1", // 1 = Class A, 2 = Class B, 3 = Class C, 4 = Class D
         }
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             request['instId'] = market['id']
-        elif (market['swap'] is True) or (market['future'] is True) or (market['option'] is True):
-            request['uly'] = market['baseId'] + '-' + market['quoteId']
+        elif (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)) or (self.safe_bool(market, 'option', False)):
+            request['uly'] = self.safe_string(market, 'baseId', '') + '-' + self.safe_string(market, 'quoteId', '')
         else:
             raise NotSupported(self.id + ' fetchTradingFee() supports spot, swap, future or option markets only')
         response = await self.privateGetAccountTradeFee(self.extend(request, params))
@@ -2947,7 +2969,7 @@ class okx(Exchange, ImplicitAPI):
         request = {
             # 'ccy': 'BTC,ETH', // comma-separated list of currency ids
         }
-        response = None
+        response: dict
         if marketType == 'funding':
             response = await self.privateGetAssetBalances(self.extend(request, query))
         else:
@@ -3070,7 +3092,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot markets only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -3092,7 +3114,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketSellOrderWithCost() supports spot markets only')
         req = {
             'createMarketBuyOrderRequiresPrice': False,
@@ -3106,8 +3128,8 @@ class okx(Exchange, ImplicitAPI):
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        takeProfitPrice = self.safe_value_2(params, 'takeProfitPrice', 'tpTriggerPx')
-        stopLossPrice = self.safe_value_2(params, 'stopLossPrice', 'slTriggerPx')
+        takeProfitPrice = self.safe_string_2(params, 'takeProfitPrice', 'tpTriggerPx')
+        stopLossPrice = self.safe_string_2(params, 'stopLossPrice', 'slTriggerPx')
         conditional = (stopLossPrice is not None) or (takeProfitPrice is not None) or (type == 'conditional')
         request = {
             'instId': market['id'],
@@ -3140,9 +3162,9 @@ class okx(Exchange, ImplicitAPI):
         shouldOmitSize = isConditionalOrOCO and closeFraction is not None
         if not shouldOmitSize:
             request['sz'] = self.amount_to_precision(symbol, amount)
-        spot = market['spot']
-        contract = market['contract']
-        triggerPrice = self.safe_value_n(params, ['triggerPrice', 'stopPrice', 'triggerPx'])
+        spot = self.safe_bool(market, 'spot', False)
+        contract = self.safe_bool(market, 'contract')
+        triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPrice', 'triggerPx'])
         timeInForce = self.safe_string(params, 'timeInForce', 'GTC')
         # const takeProfitPrice = this.safeValue2 (params, 'takeProfitPrice', 'tpTriggerPx');
         tpOrdPx = self.safe_number(params, 'tpOrdPx', price)
@@ -3157,34 +3179,44 @@ class okx(Exchange, ImplicitAPI):
         hasTakeProfit = (takeProfit is not None)
         trailingPercent = self.safe_string_2(params, 'trailingPercent', 'callbackRatio')
         isTrailingPercentOrder = trailingPercent is not None
-        trailingPrice = self.safe_string_2(params, 'trailingPrice', 'callbackSpread')
+        trailingPrice = self.safe_string_n(params, ['trailingAmount', 'trailingPrice', 'callbackSpread'])
         isTrailingPriceOrder = trailingPrice is not None
         trigger = (triggerPrice is not None) or (type == 'trigger')
-        isReduceOnly = (self.safe_bool(params, 'reduceOnly', False) is True) or (closeFraction is not None)
+        isReduceOnly = (self.safe_bool(params, 'reduceOnly', False)) or (closeFraction is not None)
         defaultMarginMode = self.safe_string_2(self.options, 'defaultMarginMode', 'marginMode', 'cross')
         marginMode = self.safe_string_2(params, 'marginMode', 'tdMode')  # cross or isolated, tdMode not omitted so as to be extended into the request
-        margin = False
-        if (marginMode is not None) and (marginMode != 'cash'):
-            margin = True
-        else:
+        marginModeIsExplicit = (marginMode is not None) and (marginMode != 'cash')
+        if not marginModeIsExplicit:
             marginMode = defaultMarginMode
-            margin = self.safe_bool(params, 'margin', False)
-        if spot is True:
-            if margin is True:
+        marginParam = self.safe_bool(params, 'margin', False)
+        margin = marginModeIsExplicit or marginParam
+        # position side / hedged options only apply to swap and future orders
+        isSwapOrFuture = (contract is True) and ((market['swap'] is True) or (market['future'] is True))
+        positionSide, paramsPositionSide = self.handle_option_string_and_params(params, 'createOrder', 'positionSide')
+        paramsSwapOrFuture = params
+        if isSwapOrFuture:
+            paramsSwapOrFuture = paramsPositionSide
+        usesHedged = isSwapOrFuture and (positionSide is None)
+        hedged, paramsHedgedOption = self.handle_option_bool_and_params(paramsSwapOrFuture, 'createOrder', 'hedged')
+        paramsHedged = paramsSwapOrFuture
+        if usesHedged:
+            paramsHedged = paramsHedgedOption
+        omitReduceOnly = usesHedged and (hedged is True) and isReduceOnly
+        paramsReduceOnly = paramsHedged
+        if omitReduceOnly:
+            paramsReduceOnly = self.omit(paramsHedged, 'reduceOnly')
+        if spot:
+            if margin:
                 defaultCurrency = market['quote'] if (side == 'buy') else market['base']
                 currency = self.safe_string(params, 'ccy', defaultCurrency)
                 request['ccy'] = self.safe_currency_code(currency)
-            tradeMode = marginMode if (margin is True) else 'cash'
+            tradeMode = marginMode if (margin) else 'cash'
             request['tdMode'] = tradeMode
         elif contract is True:
-            if (market['swap'] is True) or (market['future'] is True):
-                positionSide = None
-                positionSide, params = self.handle_option_and_params(params, 'createOrder', 'positionSide')
+            if (self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False)):
                 if positionSide is not None:
                     request['posSide'] = positionSide
                 else:
-                    hedged = None
-                    hedged, params = self.handle_option_and_params(params, 'createOrder', 'hedged')
                     if hedged is True:
                         isBuy = (side == 'buy')
                         isProtective = (takeProfitPrice is not None) or (stopLossPrice is not None) or isReduceOnly
@@ -3192,45 +3224,43 @@ class okx(Exchange, ImplicitAPI):
                             # in case of protective orders, the posSide should be opposite of position side
                             # reduceOnly is emulated and not natively supported by the exchange
                             request['posSide'] = 'short' if isBuy else 'long'
-                            if isReduceOnly:
-                                params = self.omit(params, 'reduceOnly')
                         else:
                             request['posSide'] = 'long' if isBuy else 'short'
             request['tdMode'] = marginMode
         isMarketOrder = type == 'market'
-        postOnly = False
-        postOnly, params = self.handle_post_only(isMarketOrder, type == 'post_only', params)
-        params = self.omit(params, ['currency', 'ccy', 'marginMode', 'timeInForce', 'stopPrice', 'triggerPrice', 'clientOrderId', 'stopLossPrice', 'takeProfitPrice', 'slOrdPx', 'tpOrdPx', 'margin', 'stopLoss', 'takeProfit', 'trailingPercent'])
+        postOnly, paramsPostOnly = self.handle_post_only(isMarketOrder, type == 'post_only', paramsReduceOnly)
+        orderParams = self.omit(paramsPostOnly, ['currency', 'ccy', 'marginMode', 'timeInForce', 'stopPrice', 'triggerPrice', 'clientOrderId', 'stopLossPrice', 'takeProfitPrice', 'slOrdPx', 'tpOrdPx', 'margin', 'stopLoss', 'takeProfit', 'trailingPercent', 'trailingAmount', 'trailingPrice'])
         ioc = (timeInForce == 'IOC') or (type == 'ioc')
         fok = (timeInForce == 'FOK') or (type == 'fok')
         # const conditional = (stopLossPrice !== undefined) || (takeProfitPrice !== undefined) || (type === 'conditional');
         marketIOC = (isMarketOrder and ioc) or (type == 'optimal_limit_ioc')
         defaultTgtCcy = self.safe_string(self.options, 'tgtCcy', 'base_ccy')
-        tgtCcy = self.safe_string(params, 'tgtCcy', defaultTgtCcy)
-        if (contract is not True) and (margin is not True):
+        tgtCcy = self.safe_string(orderParams, 'tgtCcy', defaultTgtCcy)
+        # conditional sell orders must not carry tgtCcy
+        if (contract is not True) and (not margin) and (trigger or (not conditional) or (side != 'sell')):
             request['tgtCcy'] = tgtCcy
         if isMarketOrder or marketIOC:
             request['ordType'] = 'market'
-            if (spot is True) and (side == 'buy'):
+            if spot and (side == 'buy'):
                 # spot market buy: "sz" can refer either to base currency units or to quote currency units
                 # see documentation: https://www.okx.com/docs-v5/en/#rest-api-trade-place-order
                 if tgtCcy == 'quote_ccy':
                     # quote_ccy: sz refers to units of quote currency
-                    createMarketBuyOrderRequiresPrice = True
-                    createMarketBuyOrderRequiresPrice, params = self.handle_option_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-                    notional = self.safe_number_2(params, 'cost', 'sz')
-                    params = self.omit(params, ['cost', 'sz'])
+                    createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(orderParams, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+                    notionalParam = self.safe_number_2(paramsRequiresPrice, 'cost', 'sz')
+                    notional = notionalParam
+                    orderParams = self.omit(paramsRequiresPrice, ['cost', 'sz'])
                     if createMarketBuyOrderRequiresPrice:
                         if price is not None:
-                            if notional is None:
+                            if notionalParam is None:
                                 amountString = self.number_to_string(amount)
                                 priceString = self.number_to_string(price)
                                 quoteAmount = Precise.string_mul(amountString, priceString)
                                 notional = self.parse_number(quoteAmount)
-                        elif notional is None:
+                        elif notionalParam is None:
                             raise InvalidOrder(self.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = False and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)")
                     else:
-                        notional = amount if (notional is None) else notional
+                        notional = amount if (notionalParam is None) else notionalParam
                     request['sz'] = self.cost_to_precision(symbol, notional)
             if marketIOC and (contract is True):
                 request['ordType'] = 'optimal_limit_ioc'
@@ -3253,13 +3283,13 @@ class okx(Exchange, ImplicitAPI):
         elif hasStopLoss or hasTakeProfit:
             attachAlgoOrd = {}
             if hasStopLoss:
-                stopLossTriggerPrice = self.safe_value_n(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx'])
+                stopLossTriggerPrice = self.safe_string_n(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx'])
                 if stopLossTriggerPrice is None:
                     raise InvalidOrder(self.id + ' createOrder() requires a trigger price in params["stopLoss"]["triggerPrice"], or params["stopLoss"]["stopPrice"], or params["stopLoss"]["slTriggerPx"] for a stop loss order')
                 slTriggerPx = self.price_to_precision(symbol, stopLossTriggerPrice)
                 slOrder = {}
                 slOrder['slTriggerPx'] = slTriggerPx
-                stopLossLimitPrice = self.safe_value_n(stopLoss, ['price', 'stopLossPrice', 'slOrdPx'])
+                stopLossLimitPrice = self.safe_string_n(stopLoss, ['price', 'stopLossPrice', 'slOrdPx'])
                 stopLossOrderType = self.safe_string(stopLoss, 'type')
                 if stopLossOrderType is not None:
                     stopLossLimitOrderType = (stopLossOrderType == 'limit')
@@ -3284,12 +3314,12 @@ class okx(Exchange, ImplicitAPI):
                     slOrder['slTriggerPxType'] = stopLossTriggerPriceType
                 attachAlgoOrd = self.extend(attachAlgoOrd, slOrder)
             if hasTakeProfit:
-                takeProfitTriggerPrice = self.safe_value_n(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx'])
+                takeProfitTriggerPrice = self.safe_string_n(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx'])
                 if takeProfitTriggerPrice is None:
                     raise InvalidOrder(self.id + ' createOrder() requires a trigger price in params["takeProfit"]["triggerPrice"], or params["takeProfit"]["stopPrice"], or params["takeProfit"]["tpTriggerPx"] for a take profit order')
                 tpOrder = {}
                 tpOrder['tpTriggerPx'] = self.price_to_precision(symbol, takeProfitTriggerPrice)
-                takeProfitLimitPrice = self.safe_value_n(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx'])
+                takeProfitLimitPrice = self.safe_string_n(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx'])
                 takeProfitOrderType = self.safe_string_2(takeProfit, 'type', 'tpOrdKind')
                 if takeProfitOrderType is not None:
                     takeProfitLimitOrderType = (takeProfitOrderType == 'limit')
@@ -3332,9 +3362,7 @@ class okx(Exchange, ImplicitAPI):
             # tpOrdKind is 'condition' which is the default
             if twoWayCondition:
                 request['ordType'] = 'oco'
-            if side == 'sell':
-                request = self.omit(request, 'tgtCcy')
-            if self.safe_string(request, 'tdMode') == 'cash':
+            if spot and (not margin):
                 # for some reason tdMode = cash throws
                 # {"code":"1","data":[{"algoClOrdId":"","algoId":"","clOrdId":"","sCode":"51000","sMsg":"Parameter tdMode error ","tag":""}],"msg":""}
                 request['tdMode'] = marginMode
@@ -3352,6 +3380,26 @@ class okx(Exchange, ImplicitAPI):
                     slOrdPxReq = self.price_to_precision(symbol, slOrdPx)
                 request['slOrdPx'] = slOrdPxReq
                 request['slTriggerPxType'] = slTriggerPxType
+        # unified stp
+        selfTradePrevention = None
+        selfTradePrevention, orderParams = self.handle_option_string_and_params(orderParams, 'createOrder', 'selfTradePrevention')
+        if selfTradePrevention is not None:
+            stpModes = {
+                'EXPIRE_MAKER': 'cancel_maker',
+                'EXPIRE_TAKER': 'cancel_taker',
+                'EXPIRE_BOTH': 'cancel_both',
+            }
+            selfTradePreventionUpper = selfTradePrevention.upper()
+            if selfTradePreventionUpper == 'NONE':
+                raise NotSupported(self.id + ' createOrder() does not support NONE for selfTradePrevention, okx enforces self trade prevention at the account level and it cannot be turned off per order')
+            stpMode = self.safe_string(stpModes, selfTradePreventionUpper, selfTradePrevention.lower())
+            algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
+            requestOrdType = self.safe_string(request, 'ordType')
+            if (requestOrdType is not None) and (requestOrdType in algoOrderTypes):
+                raise NotSupported(self.id + ' createOrder() selfTradePrevention is not supported for algo orders, the venue silently ignores stpMode on that endpoint')
+            if (stpMode == 'cancel_both') and (requestOrdType == 'fok'):
+                raise InvalidOrder(self.id + ' createOrder() EXPIRE_BOTH for selfTradePrevention is not supported for fok orders')
+            request['stpMode'] = stpMode
         if clientOrderId is None:
             brokerId = self.safe_string(self.options, 'brokerId')
             if brokerId is not None:
@@ -3359,8 +3407,8 @@ class okx(Exchange, ImplicitAPI):
                 request['tag'] = brokerId
         else:
             request['clOrdId'] = clientOrderId
-            params = self.omit(params, ['clOrdId', 'clientOrderId'])
-        return self.extend(request, params)
+            orderParams = self.omit(orderParams, ['clOrdId', 'clientOrderId'])
+        return self.extend(request, orderParams)
 
     async def create_order(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3393,6 +3441,7 @@ class okx(Exchange, ImplicitAPI):
         :param str [params.marginMode]: 'cross' or 'isolated', the default is 'cross'
         :param bool [params.rpiTakerAccess]: True to a taker order match against retail price improvement liquidity
         :param bool [params.rpiPxRound]: *rpi orders only* True to round the price outward to the nearest placeable non-crossing level
+        :param str [params.selfTradePrevention]: set unified value for stp, EXPIRE_MAKER, EXPIRE_TAKER or EXPIRE_BOTH, other values are forwarded as-is, NONE is not supported, not supported for algo orders, and EXPIRE_BOTH is not supported for fok orders
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -3401,7 +3450,7 @@ class okx(Exchange, ImplicitAPI):
         request = self.create_order_request(symbol, type, side, amount, price, params)
         method = self.safe_string(self.options, 'createOrder', 'privatePostTradeBatchOrders')
         requestOrdType = self.safe_string(request, 'ordType')
-        if (requestOrdType == 'trigger') or (requestOrdType == 'conditional') or (requestOrdType == 'move_order_stop') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
+        if (requestOrdType == 'trigger') or (requestOrdType == 'conditional') or (requestOrdType == 'move_order_stop') or (requestOrdType == 'oco') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
             method = 'privatePostTradeOrderAlgo'
         if (method != 'privatePostTradeOrder') and (method != 'privatePostTradeOrderAlgo') and (method != 'privatePostTradeBatchOrders'):
             raise ExchangeError(self.id + ' createOrder() self.options["createOrder"] must be either privatePostTradeBatchOrders or privatePostTradeOrder or privatePostTradeOrderAlgo')
@@ -3410,7 +3459,7 @@ class okx(Exchange, ImplicitAPI):
             # submit a single order in an array to the batch order endpoint
             # because it has a lower ratelimit
             request = [request]
-        response = None
+        response: dict
         if method == 'privatePostTradeOrder':
             response = await self.privatePostTradeOrder(request)
         elif method == 'privatePostTradeOrderAlgo':
@@ -3438,12 +3487,16 @@ class okx(Exchange, ImplicitAPI):
             await self.load_markets()
         ordersRequests = []
         for i in range(0, len(orders)):
-            rawOrder = orders[i]
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
-            if marketId is None:
-                raise ArgumentsRequired(self.id + ' createOrders() requires a symbol for each order')
             type = self.safe_string(rawOrder, 'type', '')
             side = self.safe_string(rawOrder, 'side')
+            if (marketId is None) or (side is None):
+                # a missing side is the createOrderRequest () error
+                reason = ' requires a side argument'
+                if marketId is None:
+                    reason = ' createOrders() requires a symbol for each order'
+                raise ArgumentsRequired(self.id + reason)
             amount = self.safe_number(rawOrder, 'amount')
             price = self.safe_number(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
@@ -3476,7 +3529,7 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data)
 
-    def edit_order_request(self, id: str, symbol: Str, type: Str, side: Str, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
+    def edit_order_request(self, id: Str, symbol: Str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> dict:
         market = self.market(symbol)
         request = {
             'instId': market['id'],
@@ -3506,8 +3559,13 @@ class okx(Exchange, ImplicitAPI):
         hasStopLoss = (stopLoss is not None)
         hasTakeProfit = (takeProfit is not None)
         if isAlgoOrder:
-            if (stopLossTriggerPrice is None) and (takeProfitTriggerPrice is None):
-                raise BadRequest(self.id + ' editOrder() requires a stopLossPrice or takeProfitPrice parameter for editing an algo order')
+            triggerPrice = self.safe_number_2(params, 'triggerPrice', 'newTriggerPx')
+            if triggerPrice is not None:
+                request['newTriggerPx'] = self.price_to_precision(symbol, triggerPrice)
+                request['newOrdPx'] = '-1' if (price is None) else self.price_to_precision(symbol, price)
+                request['newTriggerPxType'] = self.safe_string(params, 'newTriggerPxType', 'last')
+            if (stopLossTriggerPrice is None) and (takeProfitTriggerPrice is None) and (triggerPrice is None) and (amount is None):
+                raise BadRequest(self.id + ' editOrder() requires a triggerPrice, stopLossPrice, takeProfitPrice or amount for editing an algo order')
             if stopLossTriggerPrice is not None:
                 if stopLossPrice is None:
                     raise BadRequest(self.id + ' editOrder() requires a newSlOrdPx parameter for editing an algo order')
@@ -3549,8 +3607,8 @@ class okx(Exchange, ImplicitAPI):
         if not isAlgoOrder:
             if price is not None:
                 request['newPx'] = self.price_to_precision(symbol, price)
-        params = self.omit(params, ['clOrdId', 'clientOrderId', 'takeProfitPrice', 'stopLossPrice', 'stopLoss', 'takeProfit', 'postOnly'])
-        return self.extend(request, params)
+        paramsOmitted = self.omit(params, ['clOrdId', 'clientOrderId', 'takeProfitPrice', 'stopLossPrice', 'stopLoss', 'takeProfit', 'postOnly', 'triggerPrice'])
+        return self.extend(request, paramsOmitted)
 
     async def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -3591,7 +3649,7 @@ class okx(Exchange, ImplicitAPI):
         isAlgoOrder = None
         if (type == 'trigger') or (type == 'conditional') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
             isAlgoOrder = True
-        response = None
+        response: dict
         if isAlgoOrder:
             response = await self.privatePostTradeAmendAlgos(self.extend(request, params))
         else:
@@ -3618,6 +3676,60 @@ class okx(Exchange, ImplicitAPI):
         order['side'] = side
         return order
 
+    async def edit_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
+        """
+        edit a list of trade orders
+
+        https://www.okx.com/docs-v5/en/#order-book-trading-trade-post-amend-multiple-orders
+
+        :param Array orders: list of orders to edit, each object should contain the parameters required by editOrder, namely id, symbol, type, side, amount, price and params
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        ordersRequests = []
+        for i in range(0, len(orders)):
+            rawOrder = self.safe_dict(orders, i)
+            symbol = self.safe_string(rawOrder, 'symbol')
+            if symbol is None:
+                raise ArgumentsRequired(self.id + ' editOrders() requires a symbol for each order')
+            id = self.safe_string(rawOrder, 'id')
+            orderParams = self.safe_dict(rawOrder, 'params', {})
+            clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'clOrdId')
+            if (id is None) and (clientOrderId is None):
+                raise ArgumentsRequired(self.id + ' editOrders() requires an id or params.clientOrderId for each order')
+            type = self.safe_string(rawOrder, 'type', '')
+            if (type == 'trigger') or (type == 'conditional') or (type == 'move_order_stop') or (type == 'oco') or (type == 'iceberg') or (type == 'twap'):
+                raise NotSupported(self.id + ' editOrders() does not support algo orders, use editOrder() instead')
+            side = self.safe_string(rawOrder, 'side', '')
+            amount = self.safe_number(rawOrder, 'amount')
+            price = self.safe_number(rawOrder, 'price')
+            extendedParams = self.extend(orderParams, params)  # the request body is a list, so common params are merged into each order
+            orderRequest = self.edit_order_request(id, symbol, type, side, amount, price, extendedParams)
+            ordersRequests.append(orderRequest)
+        response = await self.privatePostTradeAmendBatchOrders(ordersRequests)
+        #
+        #     {
+        #         "code": "0",
+        #         "data": [
+        #             {
+        #                 "clOrdId": "",
+        #                 "ordId": "12344",
+        #                 "ts": "1695190491421",
+        #                 "reqId": "b12344",
+        #                 "sCode": "0",
+        #                 "sMsg": ""
+        #             }
+        #         ],
+        #         "inTime": "1695190491421339",
+        #         "msg": "",
+        #         "outTime": "1695190491423240"
+        #     }
+        #
+        data = self.safe_list(response, 'data', [])
+        return self.parse_orders(data)
+
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         cancels an open order
@@ -3634,12 +3746,13 @@ class okx(Exchange, ImplicitAPI):
         """
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrder() requires a symbol argument')
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(params, 'stop', 'trigger')
         trailing = self.safe_bool(params, 'trailing', False)
-        isTrigger = (trigger is not None) and (trigger is not False)
-        if isTrigger or (trailing is True):
+        isTrigger = (trigger is True)
+        if isTrigger or (trailing):
             orderInner = await self.cancel_orders([id], symbol, params)
-            return self.safe_dict(orderInner, 0)
+            canceledInner = self.safe_dict(orderInner, 0)
+            return canceledInner
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -3657,10 +3770,9 @@ class okx(Exchange, ImplicitAPI):
         response = await self.privatePostTradeCancelOrder(self.extend(request, query))
         # {"code":"0","data":[{"clOrdId":"","ordId":"317251910906576896","sCode":"0","sMsg":""}],"msg":""}
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
-    def parse_ids(self, ids: object):
+    def parse_ids(self, ids: object) -> Strings:
         """
  @ignore
         :param string[]|str ids: order ids
@@ -3669,7 +3781,7 @@ class okx(Exchange, ImplicitAPI):
         if (ids is not None) and isinstance(ids, str):
             return ids.split(',')
         else:
-            return ids
+            return self.safe_string_list([ids], [0])
 
     async def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3685,7 +3797,6 @@ class okx(Exchange, ImplicitAPI):
         :param boolean [params.trailing]: set to True if you want to cancel trailing orders
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        # TODO : the original endpoint signature differs, according to that you can skip individual symbol and assign ids in batch. At this moment, `params` is not being used too.
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol argument')
         if self.markets is None:
@@ -3697,43 +3808,44 @@ class okx(Exchange, ImplicitAPI):
         method = self.safe_string(params, 'method', defaultMethod)
         clientOrderIds = self.parse_ids(self.safe_value_2(params, 'clOrdId', 'clientOrderId'))
         algoIds = self.parse_ids(self.safe_value(params, 'algoId'))
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(params, 'stop', 'trigger')
         trailing = self.safe_bool(params, 'trailing', False)
-        isTrigger = (trigger is not None) and (trigger is not False)
-        if isTrigger or (trailing is True):
+        isTrigger = (trigger is True)
+        if isTrigger or (trailing):
             method = 'privatePostTradeCancelAlgos'
         if clientOrderIds is None:
-            ids = self.parse_ids(ids)
+            orderIds = self.parse_ids(ids)
             if algoIds is not None:
                 for i in range(0, len(algoIds)):
                     request.append({
-                        'algoId': algoIds[i],
+                        'algoId': self.safe_string(algoIds, i),
                         'instId': market['id'],
                     })
-            for i in range(0, len(ids)):
-                if (trailing is True) or (trigger is not None):
-                    request.append({
-                        'algoId': ids[i],
-                        'instId': market['id'],
-                    })
-                else:
-                    request.append({
-                        'ordId': ids[i],
-                        'instId': market['id'],
-                    })
+            if orderIds is not None:
+                for i in range(0, len(orderIds)):
+                    if (trailing) or isTrigger:
+                        request.append({
+                            'algoId': self.safe_string(orderIds, i),
+                            'instId': market['id'],
+                        })
+                    else:
+                        request.append({
+                            'ordId': self.safe_string(orderIds, i),
+                            'instId': market['id'],
+                        })
         else:
             for i in range(0, len(clientOrderIds)):
-                if (trailing is True) or (trigger is not None):
+                if (trailing) or isTrigger:
                     request.append({
                         'instId': market['id'],
-                        'algoClOrdId': clientOrderIds[i],
+                        'algoClOrdId': self.safe_string(clientOrderIds, i),
                     })
                 else:
                     request.append({
                         'instId': market['id'],
-                        'clOrdId': clientOrderIds[i],
+                        'clOrdId': self.safe_string(clientOrderIds, i),
                     })
-        response = None
+        response: dict
         if method == 'privatePostTradeCancelAlgos':
             response = await self.privatePostTradeCancelAlgos(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
         else:
@@ -3794,11 +3906,11 @@ class okx(Exchange, ImplicitAPI):
         method = self.safe_string(params, 'method', defaultMethod)
         trigger = self.safe_bool_2(params, 'stop', 'trigger')
         trailing = self.safe_bool(params, 'trailing', False)
-        isStopOrTrailing = (trigger is True) or (trailing is True)
-        if isStopOrTrailing is True:
+        isStopOrTrailing = (trigger is True) or (trailing)
+        if isStopOrTrailing:
             method = 'privatePostTradeCancelAlgos'
         for i in range(0, len(orders)):
-            order = orders[i]
+            order = self.safe_dict(orders, i)
             id = self.safe_string(order, 'id')
             clientOrderId = self.safe_string_2(order, 'clOrdId', 'clientOrderId')
             symbol = self.safe_string(order, 'symbol')
@@ -3806,7 +3918,7 @@ class okx(Exchange, ImplicitAPI):
                 raise ArgumentsRequired(self.id + ' cancelOrders() requires a symbol for each order')
             market = self.market(symbol)
             idKey = 'ordId'
-            if isStopOrTrailing is True:
+            if isStopOrTrailing:
                 idKey = 'algoId'
             elif clientOrderId is not None:
                 idKey = 'clOrdId'
@@ -3815,7 +3927,7 @@ class okx(Exchange, ImplicitAPI):
             }
             requestItem[idKey] = clientOrderId if (clientOrderId is not None) else id
             request.append(requestItem)
-        response = None
+        response: dict
         if method == 'privatePostTradeCancelAlgos':
             response = await self.privatePostTradeCancelAlgos(request)  # * dont extend with params, otherwise ARRAY will be turned into OBJECT
         else:
@@ -3885,7 +3997,7 @@ class okx(Exchange, ImplicitAPI):
         #
         return response
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'canceled': 'canceled',
             'order_failed': 'canceled',
@@ -4114,8 +4226,8 @@ class okx(Exchange, ImplicitAPI):
             postOnly = True
             type = 'limit'
         marketId = self.safe_string(order, 'instId')
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_symbol(marketId, market, '-')
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_symbol(marketId, marketResolved, '-')
         filled = self.safe_string(order, 'accFillSz')
         price = self.safe_string_2(order, 'px', 'ordPx')
         average = self.safe_string(order, 'avgPx')
@@ -4148,6 +4260,14 @@ class okx(Exchange, ImplicitAPI):
             clientOrderId = None  # fix empty clientOrderId string
         stopLossPrice = self.safe_number_2(order, 'slTriggerPx', 'slOrdPx')
         takeProfitPrice = self.safe_number_2(order, 'tpTriggerPx', 'tpOrdPx')
+        # regular orders carry attached sl/tp inside attachAlgoOrds
+        attachAlgoOrds = self.safe_list(order, 'attachAlgoOrds', [])
+        for i in range(0, len(attachAlgoOrds)):
+            attached = attachAlgoOrds[i]
+            if stopLossPrice is None:
+                stopLossPrice = self.safe_number(attached, 'slTriggerPx')
+            if takeProfitPrice is None:
+                takeProfitPrice = self.safe_number(attached, 'tpTriggerPx')
         reduceOnlyRaw = self.safe_string(order, 'reduceOnly')
         reduceOnly = False
         if reduceOnlyRaw is not None:
@@ -4178,7 +4298,7 @@ class okx(Exchange, ImplicitAPI):
             'fee': fee,
             'trades': None,
             'reduceOnly': reduceOnly,
-        }, market)
+        }, marketResolved)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -4208,9 +4328,9 @@ class okx(Exchange, ImplicitAPI):
         options = self.safe_dict(self.options, 'fetchOrder', {})
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrder')
         method = self.safe_string(params, 'method', defaultMethod)
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
-        isTrigger = (trigger is not None) and (trigger is not False)
-        if isTrigger:
+        trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
+        trailing = self.safe_bool(params, 'trailing', False)
+        if trigger or trailing:
             method = 'privateGetTradeOrderAlgo'
             if clientOrderId is not None:
                 request['algoClOrdId'] = clientOrderId
@@ -4221,8 +4341,8 @@ class okx(Exchange, ImplicitAPI):
                 request['clOrdId'] = clientOrderId
             else:
                 request['ordId'] = id
-        query = self.omit(params, ['method', 'clOrdId', 'clientOrderId', 'stop', 'trigger'])
-        response = None
+        query = self.omit(params, ['method', 'clOrdId', 'clientOrderId', 'stop', 'trigger', 'trailing'])
+        response: dict
         if method == 'privateGetTradeOrderAlgo':
             response = await self.privateGetTradeOrderAlgo(self.extend(request, query))
         else:
@@ -4324,8 +4444,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     async def fetch_open_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -4348,10 +4467,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         maxLimit = 100
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOpenOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOpenOrders', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, params, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchOpenOrders', symbol, since, limit, paramsPaginate, maxLimit)
         request = {
             # 'instType': 'SPOT', // SPOT, MARGIN, SWAP, FUTURES, OPTION
             # 'uly': currency['id'],
@@ -4371,19 +4489,19 @@ class okx(Exchange, ImplicitAPI):
         options = self.safe_dict(self.options, 'fetchOpenOrders', {})
         algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersPending')
-        method = self.safe_string(params, 'method', defaultMethod)
-        ordType = self.safe_string(params, 'ordType')
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
-        trailing = self.safe_bool(params, 'trailing', False)
-        isTrigger = (trigger is not None) and (trigger is not False)
-        if (trailing is True) or isTrigger or ((ordType is not None) and (ordType in algoOrderTypes)):
+        method = self.safe_string(paramsPaginate, 'method', defaultMethod)
+        ordType = self.safe_string(paramsPaginate, 'ordType')
+        trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
+        trailing = self.safe_bool(paramsPaginate, 'trailing', False)
+        isTrigger = (trigger is True)
+        if (trailing) or isTrigger or ((ordType is not None) and (ordType in algoOrderTypes)):
             method = 'privateGetTradeOrdersAlgoPending'
-        if trailing is True:
+        if trailing:
             request['ordType'] = 'move_order_stop'
-        elif (trigger is not None) and (ordType is None):
+        elif isTrigger and (ordType is None):
             request['ordType'] = 'trigger'
-        query = self.omit(params, ['method', 'stop', 'trigger', 'trailing'])
-        response = None
+        query = self.omit(paramsPaginate, ['method', 'stop', 'trigger', 'trailing'])
+        response: dict
         if method == 'privateGetTradeOrdersAlgoPending':
             response = await self.privateGetTradeOrdersAlgoPending(self.extend(request, query))
         else:
@@ -4533,10 +4651,10 @@ class okx(Exchange, ImplicitAPI):
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersHistory')
         method = self.safe_string(params, 'method', defaultMethod)
         ordType = self.safe_string(params, 'ordType')
-        trigger = self.safe_value_2(params, 'stop', 'trigger')
+        trigger = self.safe_bool_2(params, 'stop', 'trigger')
         trailing = self.safe_bool(params, 'trailing', False)
-        isTrigger = (trigger is not None) and (trigger is not False)
-        if trailing is True:
+        isTrigger = (trigger is True)
+        if trailing:
             method = 'privateGetTradeOrdersAlgoHistory'
             request['ordType'] = 'move_order_stop'
         elif isTrigger or ((ordType is not None) and (ordType in algoOrderTypes)):
@@ -4544,7 +4662,6 @@ class okx(Exchange, ImplicitAPI):
             algoId = self.safe_string(params, 'algoId')
             if algoId is not None:
                 request['algoId'] = algoId
-                params = self.omit(params, 'algoId')
             if isTrigger:
                 if ordType is None:
                     raise ArgumentsRequired(self.id + ' fetchCanceledOrders() requires an "ordType" string parameter, "conditional", "oco", "trigger", "move_order_stop", "iceberg", or "twap"')
@@ -4556,7 +4673,7 @@ class okx(Exchange, ImplicitAPI):
                 request['end'] = until
                 query = self.omit(query, ['until'])
         send = self.omit(query, ['method', 'stop', 'trigger', 'trailing'])
-        response = None
+        response: dict
         if method == 'privateGetTradeOrdersAlgoHistory':
             response = await self.privateGetTradeOrdersAlgoHistory(self.extend(request, send))
         else:
@@ -4687,10 +4804,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         maxLimit = 100
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchClosedOrders', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchClosedOrders', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, params, maxLimit)
+            return await self.fetch_paginated_call_dynamic('fetchClosedOrders', symbol, since, limit, paramsPaginate, maxLimit)
         request = {
             # 'instType': type.toUpperCase (), // SPOT, MARGIN, SWAP, FUTURES, OPTION
             # 'uly': currency['id'],
@@ -4708,21 +4824,21 @@ class okx(Exchange, ImplicitAPI):
             request['instId'] = market['id']
         type = None
         query: dict
-        type, query = self.handle_market_type_and_params('fetchClosedOrders', market, params)
+        type, query = self.handle_market_type_and_params('fetchClosedOrders', market, paramsPaginate)
         request['instType'] = self.convert_to_instrument_type(type)
         if limit is not None:
             request['limit'] = min(limit, maxLimit)  # default 100, max 100
         options = self.safe_dict(self.options, 'fetchClosedOrders', {})
         algoOrderTypes = self.safe_dict(self.options, 'algoOrderTypes', {})
         defaultMethod = self.safe_string(options, 'method', 'privateGetTradeOrdersHistory')
-        method = self.safe_string(params, 'method', defaultMethod)
-        ordType = self.safe_string(params, 'ordType')
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        trailing = self.safe_bool(params, 'trailing', False)
-        if (trailing is True) or (trigger is True) or ((ordType is not None) and (ordType in algoOrderTypes)):
+        method = self.safe_string(paramsPaginate, 'method', defaultMethod)
+        ordType = self.safe_string(paramsPaginate, 'ordType')
+        trigger = self.safe_bool_2(paramsPaginate, 'stop', 'trigger')
+        trailing = self.safe_bool(paramsPaginate, 'trailing', False)
+        if (trailing) or (trigger is True) or ((ordType is not None) and (ordType in algoOrderTypes)):
             method = 'privateGetTradeOrdersAlgoHistory'
             request['state'] = 'effective'
-        if trailing is True:
+        if trailing:
             request['ordType'] = 'move_order_stop'
         elif trigger is True:
             if ordType is None:
@@ -4736,7 +4852,7 @@ class okx(Exchange, ImplicitAPI):
                 query = self.omit(query, ['until'])
             request['state'] = 'filled'
         send = self.omit(query, ['method', 'stop', 'trigger', 'trailing'])
-        response = None
+        response: dict
         if method == 'privateGetTradeOrdersAlgoHistory':
             response = await self.privateGetTradeOrdersAlgoHistory(self.extend(request, send))
         elif method == 'privateGetTradeOrdersHistoryArchive':
@@ -4857,10 +4973,9 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchMyTrades', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchMyTrades', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchMyTrades', symbol, since, limit, paramsPaginate)
         request = {
             # 'instType': 'SPOT', // SPOT, MARGIN, SWAP, FUTURES, OPTION
             # 'uly': currency['id'],
@@ -4876,12 +4991,12 @@ class okx(Exchange, ImplicitAPI):
             request['instId'] = market['id']
         if since is not None:
             request['begin'] = since
-        request, params = self.handle_until_option('end', request, params)
-        type, query = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        request['instType'] = self.convert_to_instrument_type(type)
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
+        type, query = self.handle_market_type_and_params('fetchMyTrades', market, paramsUntil)
+        requestUntil['instType'] = self.convert_to_instrument_type(type)
         if (limit is not None) and (since is None):  # let limit = n, okx will return the n most recent results, instead of the n results after limit, so limit should only be sent when since is undefined
-            request['limit'] = limit  # default 100, max 100
-        response = await self.privateGetTradeFillsHistory(self.extend(request, query))
+            requestUntil['limit'] = limit  # default 100, max 100
+        response = await self.privateGetTradeFillsHistory(self.extend(requestUntil, query))
         #
         #     {
         #         "code": "0",
@@ -4951,14 +5066,13 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchLedger', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchLedger', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchLedger', code, since, limit, paramsPaginate)
         options = self.safe_dict(self.options, 'fetchLedger', {})
         method = self.safe_string(options, 'method')
-        method = self.safe_string(params, 'method', method)
-        params = self.omit(params, 'method')
+        method = self.safe_string(paramsPaginate, 'method', method)
+        paramsOmitted = self.omit(paramsPaginate, 'method')
         request = {
             # 'instType': undefined, // 'SPOT', 'MARGIN', 'SWAP', 'FUTURES", 'OPTION'
             # 'ccy': undefined, // currency['id'],
@@ -4972,14 +5086,14 @@ class okx(Exchange, ImplicitAPI):
             # 'before': 'id', // return records newer than the requested bill id
             # 'limit': 100, // default 100, max 100
         }
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchLedger', params)
+        marginModeOption, paramsMarginMode = self.handle_margin_mode_and_params('fetchLedger', paramsOmitted)
+        marginMode = marginModeOption
         if marginMode is None:
-            marginMode = self.safe_string(params, 'mgnMode')
+            marginMode = self.safe_string(paramsMarginMode, 'mgnMode')
         if method != 'privateGetAssetBills':
             if marginMode is not None:
                 request['mgnMode'] = marginMode
-        type, query = self.handle_market_type_and_params('fetchLedger', None, params)
+        type, query = self.handle_market_type_and_params('fetchLedger', None, paramsMarginMode)
         if type is not None:
             request['instType'] = self.convert_to_instrument_type(type)
         if limit is not None:
@@ -4988,14 +5102,14 @@ class okx(Exchange, ImplicitAPI):
         if code is not None:
             currency = self.currency(code)
             request['ccy'] = currency['id']
-        request, params = self.handle_until_option('end', request, params)
-        response = None
+        requestUntil = self.handle_until_option('end', request, paramsMarginMode)[0]
+        response: dict
         if method == 'privateGetAccountBillsArchive':
-            response = await self.privateGetAccountBillsArchive(self.extend(request, query))
+            response = await self.privateGetAccountBillsArchive(self.extend(requestUntil, query))
         elif method == 'privateGetAssetBills':
-            response = await self.privateGetAssetBills(self.extend(request, query))
+            response = await self.privateGetAssetBills(self.extend(requestUntil, query))
         else:
-            response = await self.privateGetAccountBills(self.extend(request, query))
+            response = await self.privateGetAccountBills(self.extend(requestUntil, query))
         #
         # privateGetAccountBills, privateGetAccountBillsArchive
         #
@@ -5102,7 +5216,7 @@ class okx(Exchange, ImplicitAPI):
         #
         currencyId = self.safe_string(item, 'ccy')
         code = self.safe_currency_code(currencyId, currency)
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         timestamp = self.safe_integer(item, 'ts')
         feeCostString = self.safe_string(item, 'fee')
         fee = None
@@ -5129,9 +5243,9 @@ class okx(Exchange, ImplicitAPI):
             'after': self.safe_number(item, 'bal'),
             'status': 'ok',
             'fee': fee,
-        }, currency)
+        }, currencyResolved)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "addr": "okbtothemoon",
@@ -5166,10 +5280,10 @@ class okx(Exchange, ImplicitAPI):
             addrEx = self.safe_dict(depositAddress, 'addrEx', {})
             tag = self.safe_string(addrEx, 'comment')
         currencyId = self.safe_string(depositAddress, 'ccy')
-        currency = self.safe_currency(currencyId, currency)
-        code = currency['code']
+        currencyResolved = self.safe_currency(currencyId, currency)
+        code = self.safe_string(currencyResolved, 'code')
         chain = self.safe_string(depositAddress, 'chain')
-        networks = self.safe_dict(currency, 'networks', {})
+        networks = self.safe_dict(currencyResolved, 'networks', {})
         networksById = self.index_by(networks, 'id')
         networkData = None if (chain is None) else self.safe_dict(networksById, chain)
         # inconsistent naming responses from exchange
@@ -5266,7 +5380,7 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         filtered = self.filter_by(data, 'selected', True)
-        parsed = self.parse_deposit_addresses(filtered, [currency['code']], False)
+        parsed = self.parse_deposit_addresses(filtered, [self.safe_string(currency, 'code', '')], False)
         return self.index_by(parsed, 'network')
 
     async def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
@@ -5283,25 +5397,26 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         rawNetwork = self.safe_string(params, 'network')  # some networks are like "Dora Vota Mainnet"
-        params = self.omit(params, 'network')
-        code = self.safe_currency_code(code)
-        network = self.network_id_to_code(rawNetwork, code)
-        responseRaw = await self.fetch_deposit_addresses_by_network(code, params)
+        paramsOmitted = self.omit(params, 'network')
+        codeValue = self.safe_currency_code(code)
+        network = self.network_id_to_code(rawNetwork, codeValue)
+        responseRaw = await self.fetch_deposit_addresses_by_network(codeValue, paramsOmitted)
         response = responseRaw
         if network is not None:
             result = self.safe_dict(response, network)
             if result is None:
-                raise InvalidAddress(self.id + ' fetchDepositAddress() cannot find ' + network + ' deposit address for ' + code)
+                raise InvalidAddress(self.id + ' fetchDepositAddress() cannot find ' + network + ' deposit address for ' + codeValue)
             return result
-        codeNetwork = self.network_id_to_code(code, code)
+        codeNetwork = self.network_id_to_code(codeValue, codeValue)
         if (codeNetwork is not None) and (codeNetwork in response):
-            return response[codeNetwork]
+            return self.safe_dict(response, codeNetwork)
         # if the network is not specified, return the first address
-        keys = list(response.keys())
+        responseDict = self.extend({}, response)
+        keys = list(responseDict.keys())
         first = self.safe_string(keys, 0, '')
         return self.safe_dict(response, first)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -5310,40 +5425,44 @@ class okx(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        if (tag is not None) and (len(tag) > 0):
-            address = address + ':' + tag
+        hasTag = (tagWithdrawTag is not None) and (tagWithdrawTag != '')
+        addressWithTag = address
+        if hasTag:
+            addressWithTag = address + ':' + tagWithdrawTag
         request = {
             'ccy': currency['id'],
-            'toAddr': address,
+            'toAddr': addressWithTag,
             'dest': '4',  # 2 = OKCoin International, 3 = OKX 4 = others
             'amt': self.number_to_string(amount),
         }
-        network = self.safe_string(params, 'network')  # this line allows the user to specify either ERC20 or ETH
+        network = self.safe_string(paramsWithdrawTag, 'network')  # this line allows the user to specify either ERC20 or ETH
         if network is not None:
             networks = self.safe_dict(self.options, 'networks', {})
-            network = self.safe_string(networks, network.upper(), network)  # handle ETH>ERC20 alias
-            request['chain'] = currency['id'] + '-' + network
-            params = self.omit(params, 'network')
-        fee = self.safe_string(params, 'fee')
+            networkUpper = network.upper()
+            networkKey = self.safe_string(self.networkAliases, networkUpper, networkUpper)
+            network = self.safe_string(networks, networkKey, network)  # resolve aliases to the unified key
+            request['chain'] = self.safe_string(currency, 'id', '') + '-' + network
+        omitKeys = ['fee']
+        if network is not None:
+            omitKeys.append('network')
+        fee = self.safe_string(paramsWithdrawTag, 'fee')
         if fee is None:
-            currencies = await self.fetch_currencies()
-            self.currencies = self.map_to_safe_map(self.deep_extend(self.currencies, currencies))
-            networkCodeResolved = self.network_id_to_code(network, currency['code'])
-            targetNetwork = {} if (networkCodeResolved is None) else self.safe_dict(currency['networks'], networkCodeResolved, {})
+            # the network fee comes from currencies cached by loadMarkets, the endpoint does not require it
+            networkCodeResolved = self.network_id_to_code(network, self.safe_string(currency, 'code'))
+            targetNetwork = {} if (networkCodeResolved is None) else self.safe_dict(self.safe_dict(currency, 'networks', {}), networkCodeResolved, {})
             fee = self.safe_string(targetNetwork, 'fee')
-            if fee is None:
-                raise ArgumentsRequired(self.id + ' withdraw() requires a "fee" string parameter, network transaction fee must be ≥ 0. Withdrawals to OKCoin or OKX are fee-free, please set "0". Withdrawing to external digital asset address requires network transaction fee.')
-        request['fee'] = self.number_to_string(fee)  # withdrawals to OKCoin or OKX are fee-free, please set 0
-        query = self.omit(params, ['fee'])
+        if fee is not None:
+            request['fee'] = self.number_to_string(fee)
+        query = self.omit(paramsWithdrawTag, omitKeys)
         response = await self.privatePostAssetWithdrawal(self.extend(request, query))
         #
         #     {
@@ -5359,7 +5478,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        transaction = self.safe_dict(data, 0)
+        transaction = self.safe_dict(data, 0, {})
         return self.parse_transaction(transaction, currency)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -5378,10 +5497,9 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchDeposits', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchDeposits', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchDeposits', code, since, limit, paramsPaginate)
         request = {
             # 'ccy': currency['id'],
             # 'state': 2, // 0 waiting for confirmation, 1 deposit credited, 2 deposit successful
@@ -5397,8 +5515,8 @@ class okx(Exchange, ImplicitAPI):
             request['before'] = max(since - 1, 0)
         if limit is not None:
             request['limit'] = limit  # default 100, max 100
-        request, params = self.handle_until_option('after', request, params)
-        response = await self.privateGetAssetDepositHistory(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('after', request, paramsPaginate)
+        response = await self.privateGetAssetDepositHistory(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": "0",
@@ -5438,7 +5556,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit, params)
+        return self.parse_transactions(data, currency, since, limit, paramsUntil)
 
     async def fetch_deposit(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
@@ -5481,10 +5599,9 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchWithdrawals', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchWithdrawals', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, params)
+            return await self.fetch_paginated_call_dynamic('fetchWithdrawals', code, since, limit, paramsPaginate)
         request = {
             # 'ccy': currency['id'],
             # 'state': 2, // -3: pending cancel, -2 canceled, -1 failed, 0, pending, 1 sending, 2 sent, 3 awaiting email verification, 4 awaiting manual verification, 5 awaiting identity verification
@@ -5500,8 +5617,8 @@ class okx(Exchange, ImplicitAPI):
             request['before'] = max(since - 1, 0)
         if limit is not None:
             request['limit'] = limit  # default 100, max 100
-        request, params = self.handle_until_option('after', request, params)
-        response = await self.privateGetAssetWithdrawalHistory(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('after', request, paramsPaginate)
+        response = await self.privateGetAssetWithdrawalHistory(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": "0",
@@ -5533,7 +5650,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit, params)
+        return self.parse_transactions(data, currency, since, limit, paramsUntil)
 
     async def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
@@ -5581,7 +5698,7 @@ class okx(Exchange, ImplicitAPI):
         withdrawal = self.safe_dict(data, 0, {})
         return self.parse_transaction(withdrawal)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         #
         # deposit statuses
         #
@@ -5675,7 +5792,10 @@ class okx(Exchange, ImplicitAPI):
         addressTo = self.safe_string(transaction, 'to')
         address = addressTo
         tagTo = self.safe_string_2(transaction, 'tag', 'memo')
-        tagTo = self.safe_string(transaction, 'pmtId') if (tagTo is None) else self.safe_string_2(transaction, 'pmtId', tagTo)
+        if tagTo is None:
+            tagTo = self.safe_string(transaction, 'pmtId')
+        else:
+            tagTo = self.safe_string_2(transaction, 'pmtId', tagTo)
         if withdrawalId is not None:
             type = 'withdrawal'
             id = withdrawalId
@@ -5691,8 +5811,7 @@ class okx(Exchange, ImplicitAPI):
             chainParts = chain.split('-')
             networkParts = self.array_slice(chainParts, 1)
             networkId = '-'.join(networkParts)
-            if networkId is not None:
-                network = self.network_id_to_code(networkId, code)
+            network = self.network_id_to_code(networkId, code)
         amount = self.safe_number(transaction, 'amt')
         status = self.parse_transaction_status(self.safe_string(transaction, 'state'))
         txid = self.safe_string(transaction, 'txId')
@@ -5742,10 +5861,9 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchLeverage', params)
-        if marginMode is None:
-            marginMode = self.safe_string(params, 'mgnMode', 'cross')  # cross as default marginMode
+        # cross as default marginMode
+        defaultMarginMode = self.safe_string(params, 'mgnMode', 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchLeverage', params, defaultMarginMode)
         if (marginMode != 'cross') and (marginMode != 'isolated'):
             raise BadRequest(self.id + ' fetchLeverage() requires a marginMode parameter that must be either cross or isolated')
         market = self.market(symbol)
@@ -5753,7 +5871,7 @@ class okx(Exchange, ImplicitAPI):
             'instId': market['id'],
             'mgnMode': marginMode,
         }
-        response = await self.privateGetAccountLeverageInfo(self.extend(request, params))
+        response = await self.privateGetAccountLeverageInfo(self.extend(request, paramsMarginMode))
         #
         #     {
         #        "code": "0",
@@ -5769,25 +5887,39 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_leverage(data, market)
-
-    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
         marketId = None
-        marginMode = None
+        rowMarginMode = None
         longLeverage = None
         shortLeverage = None
-        for i in range(0, len(leverage)):
-            entry = leverage[i]
-            marginMode = self.safe_string_lower(entry, 'mgnMode')
+        for i in range(0, len(data)):
+            entry = self.safe_dict(data, i)
+            rowMarginMode = self.safe_string_lower(entry, 'mgnMode')
             marketId = self.safe_string(entry, 'instId')
             positionSide = self.safe_string_lower(entry, 'posSide')
-            if positionSide == 'long':
-                longLeverage = self.safe_integer(entry, 'lever')
-            elif positionSide == 'short':
-                shortLeverage = self.safe_integer(entry, 'lever')
-            else:
-                longLeverage = self.safe_integer(entry, 'lever')
-                shortLeverage = self.safe_integer(entry, 'lever')
+            lever = self.safe_integer(entry, 'lever')
+            if positionSide != 'short':
+                longLeverage = lever
+            if positionSide != 'long':
+                shortLeverage = lever
+        return {
+            'info': data,
+            'symbol': self.safe_symbol(marketId, market),
+            'marginMode': rowMarginMode,
+            'longLeverage': longLeverage,
+            'shortLeverage': shortLeverage,
+        }
+
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        marketId = self.safe_string(leverage, 'instId')
+        positionSide = self.safe_string_lower(leverage, 'posSide')
+        lever = self.safe_integer(leverage, 'lever')
+        marginMode = self.safe_string_lower(leverage, 'mgnMode')
+        longLeverage = None
+        shortLeverage = None
+        if positionSide != 'short':
+            longLeverage = lever
+        if positionSide != 'long':
+            shortLeverage = lever
         return {
             'info': leverage,
             'symbol': self.safe_symbol(marketId, market),
@@ -5866,8 +5998,9 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        position = self.safe_dict(data, 0)
-        if position is None:
+        position = self.safe_dict(data, 0, {})
+        numPositions = len(data)
+        if numPositions == 0:
             raise NullResponse(self.id + ' fetchPosition() could not find a position for ' + symbol)
         return self.parse_position(position, market)
 
@@ -5895,13 +6028,14 @@ class okx(Exchange, ImplicitAPI):
             for i in range(0, len(symbols)):
                 entry = symbols[i]
                 market = self.market(entry)
-                marketIds.append(market['id'])
+                marketId = self.safe_string(market, 'id', '')
+                marketIds.append(marketId)
             marketIdsLength = len(marketIds)
             if marketIdsLength > 0:
                 request['instId'] = ','.join(marketIds)
         fetchPositionsOptions = self.safe_dict(self.options, 'fetchPositions', {})
         method = self.safe_string(fetchPositionsOptions, 'method', 'privateGetAccountPositions')
-        response = None
+        response: dict
         if method == 'privateGetAccountPositionsHistory':
             response = await self.privateGetAccountPositionsHistory(self.extend(request, params))
         else:
@@ -5955,8 +6089,9 @@ class okx(Exchange, ImplicitAPI):
         positions = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(positions)):
-            result.append(self.parse_position(positions[i]))
-        return self.filter_by_array_positions(result, 'symbol', self.market_symbols(symbols), False)
+            parsedPosition = self.parse_position(self.safe_dict(positions, i, {}))
+            result.append(parsedPosition)
+        return self.filter_by_array_positions(result, 'symbol', self.market_symbols(symbols))
 
     async def fetch_positions_for_symbol(self, symbol: str, params: dict = {}) -> list[Position]:
         """
@@ -6039,20 +6174,20 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         marketId = self.safe_string(position, 'instId')
-        market = self.safe_market(marketId, market, None, 'contract')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, None, 'contract')
+        symbol = self.safe_string(marketResolved, 'symbol')
         pos = self.safe_string(position, 'pos')  # 'pos' field: One way mode: 0 if position is not open, 1 if open | Two way (hedge) mode: -1 if short, 1 if long, 0 if position is not open
         contractsAbs = Precise.string_abs(pos)
         side = self.safe_string_2(position, 'posSide', 'direction')
         hedged = side != 'net'
         contracts = self.parse_number(contractsAbs)
-        if market['margin'] is True:
+        if self.safe_bool(marketResolved, 'margin', False):
             # margin position
             if side == 'net':
                 posCcy = self.safe_string(position, 'posCcy')
                 parsedCurrency = self.safe_currency_code(posCcy)
                 if parsedCurrency is not None:
-                    side = 'long' if (market['base'] == parsedCurrency) else 'short'
+                    side = 'long' if (self.safe_string(marketResolved, 'base') == parsedCurrency) else 'short'
             if side is None:
                 side = self.safe_string(position, 'direction')
         else:
@@ -6064,11 +6199,11 @@ class okx(Exchange, ImplicitAPI):
                         side = 'short'
                     else:
                         side = None
-        contractSize = self.safe_number(market, 'contractSize')
+        contractSize = self.safe_number(marketResolved, 'contractSize')
         contractSizeString = self.number_to_string(contractSize)
         markPriceString = self.safe_string(position, 'markPx')
         notionalString = self.safe_string(position, 'notionalUsd')
-        if market['inverse'] is True:
+        if self.safe_bool(marketResolved, 'inverse', False):
             notionalString = Precise.string_div(Precise.string_mul(contractsAbs, contractSizeString), markPriceString)
         notional = self.parse_number(notionalString)
         marginMode = self.safe_string(position, 'mgnMode')
@@ -6078,26 +6213,33 @@ class okx(Exchange, ImplicitAPI):
         leverageString = self.safe_string(position, 'lever')
         initialMarginPercentage = None
         collateralString = None
+        marginString = None
         if marginMode == 'cross':
             initialMarginString = self.safe_string(position, 'imr')
-            collateralString = Precise.string_add(initialMarginString, unrealizedPnlString)
+            collateralString = Precise.string_add(initialMarginString, unrealizedPnlString) if (unrealizedPnlString is not None) else initialMarginString
         elif marginMode == 'isolated':
             initialMarginPercentage = Precise.string_div('1', leverageString)
-            collateralString = self.safe_string(position, 'margin')
+            isolatedMarginString = self.omit_zero(self.safe_string(position, 'margin'))
+            if isolatedMarginString is not None:
+                initialMarginString = isolatedMarginString
+                marginString = isolatedMarginString
+                collateralString = Precise.string_add(isolatedMarginString, unrealizedPnlString) if (unrealizedPnlString is not None) else isolatedMarginString
         maintenanceMarginString = self.safe_string(position, 'mmr')
         maintenanceMargin = self.parse_number(maintenanceMarginString)
         maintenanceMarginPercentageString = Precise.string_div(maintenanceMarginString, notionalString)
         if initialMarginPercentage is None:
             initialMarginPercentage = self.parse_number(Precise.string_div(initialMarginString, notionalString, 4))
         elif initialMarginString is None:
-            if market['linear'] is True:
+            if self.safe_bool(marketResolved, 'linear', False):
                 initialMarginPercentageString = self.number_to_string(initialMarginPercentage)
                 initialMarginString = Precise.string_mul(initialMarginPercentageString, notionalString)
             else:
                 initialMarginString = Precise.string_div(Precise.string_div(Precise.string_mul(contractsAbs, contractSizeString), entryPriceString), leverageString)
         rounder = '0.00005'  # round to closest 0.01%
-        maintenanceMarginPercentage = self.parse_number(Precise.string_div(Precise.string_add(maintenanceMarginPercentageString, rounder), '1', 4))
-        liquidationPrice = self.safe_number(position, 'liqPx')
+        maintenanceMarginPercentage = self.parse_number(Precise.string_div(Precise.string_add(maintenanceMarginPercentageString, rounder), '1', 4)) if (maintenanceMarginPercentageString is not None) else None
+        # okx always reports liqPx for open positions; no local estimate (it depends on the account fee tier)
+        liquidationPriceString = self.omit_zero(self.safe_string(position, 'liqPx'))
+        liquidationPrice = self.parse_number(liquidationPriceString) if ((liquidationPriceString is not None) and Precise.string_gt(liquidationPriceString, '0')) else None
         percentageString = self.safe_string(position, 'uplRatio')
         percentage = self.parse_number(Precise.string_mul(percentageString, '100'))
         timestamp = self.safe_integer(position, 'cTime')
@@ -6124,6 +6266,7 @@ class okx(Exchange, ImplicitAPI):
             'lastUpdateTimestamp': self.safe_integer(position, 'uTime'),
             'maintenanceMargin': maintenanceMargin,
             'maintenanceMarginPercentage': maintenanceMarginPercentage,
+            'positionMargin': self.parse_number(marginString),
             'collateral': self.parse_number(collateralString),
             'initialMargin': self.parse_number(initialMarginString),
             'initialMarginPercentage': self.parse_number(initialMarginPercentage),
@@ -6316,7 +6459,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        transfer = self.safe_dict(data, 0)
+        transfer = self.safe_dict(data, 0, {})
         return self.parse_transfer(transfer)
 
     async def fetch_transfers(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[TransferEntry]:
@@ -6380,35 +6523,57 @@ class okx(Exchange, ImplicitAPI):
         transfers = self.safe_list(response, 'data', [])
         return self.parse_transfers(transfers, currency, since, limit, params)
 
-    def sign(self, path: object, api: object = 'public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         isArray = isinstance(params, list)
         request = '/api/' + self.version + '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        url = self.implode_hostname(self.urls['api']['rest']) + request
+        baseApiUrl = self.safe_string(self.urls['api'], 'rest')
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_hostname(baseApiUrl) + request
+        privateHeaders = None
+        hasJsonBody = False
+        jsonBody = ''
+        batchBody = ''
         # const type = this.getPathAuthenticationType (path);
-        if api == 'public':
-            if len(query) > 0:
+        if apiName == 'public':
+            if not self.is_empty(query):
                 url += '?' + self.urlencode(query)
-        elif api == 'private':
+        elif apiName == 'private':
             self.check_required_credentials()
             # inject id in implicit api call
             if method == 'POST' and (path == 'trade/batch-orders' or path == 'trade/order-algo' or path == 'trade/order'):
                 brokerId = self.safe_string(self.options, 'brokerId', '6b9ad766b55dBCDE')
                 if isinstance(params, list):
+                    taggedOrders = []
                     for i in range(0, len(params)):
                         entry = params[i]
                         clientOrderId = self.safe_string(entry, 'clOrdId')
                         if clientOrderId is None:
-                            entry['clOrdId'] = brokerId + self.uuid16()
-                            entry['tag'] = brokerId
-                            params[i] = entry
+                            taggedEntry = self.extend({}, entry)
+                            taggedEntry['clOrdId'] = brokerId + self.uuid16()
+                            taggedEntry['tag'] = brokerId
+                            taggedOrders.append(taggedEntry)
+                        else:
+                            taggedOrders.append(entry)
+                    batchBody = self.json(taggedOrders)
                 else:
                     clientOrderId = self.safe_string(params, 'clOrdId')
                     if clientOrderId is None:
-                        params['clOrdId'] = brokerId + self.uuid16()
-                        params['tag'] = brokerId
+                        taggedOrder = self.extend({}, query)
+                        taggedOrder['clOrdId'] = brokerId + self.uuid16()
+                        taggedOrder['tag'] = brokerId
+                        batchBody = self.json(taggedOrder)
+            hasJsonBody = (method != 'GET') and (isArray or (not self.is_empty(query)))
+            if hasJsonBody:
+                jsonBody = self.json(query)
+                if batchBody != '':
+                    jsonBody = batchBody
             timestamp = self.iso8601(self.nonce())
-            headers = {
+            if timestamp is None:
+                raise ExchangeError(self.id + ' sign() could not format the request timestamp')
+            privateHeaders = {
                 'OK-ACCESS-KEY': self.apiKey,
                 'OK-ACCESS-PASSPHRASE': self.password,
                 'OK-ACCESS-TIMESTAMP': timestamp,
@@ -6418,20 +6583,23 @@ class okx(Exchange, ImplicitAPI):
             }
             auth = timestamp + method + request
             if method == 'GET':
-                if len(query) > 0:
+                if not self.is_empty(query):
                     urlencodedQuery = '?' + self.urlencode(query)
                     url += urlencodedQuery
                     auth += urlencodedQuery
             else:
-                if isArray or (len(query) > 0):
-                    body = self.json(query)
-                    auth += body
-                headers['Content-Type'] = 'application/json'
+                if hasJsonBody:
+                    auth += jsonBody
+                privateHeaders['Content-Type'] = 'application/json'
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256, 'base64')
-            headers['OK-ACCESS-SIGN'] = signature
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            privateHeaders['OK-ACCESS-SIGN'] = signature
+        requestBody = None
+        if hasJsonBody:
+            requestBody = jsonBody
+        requestHeaders = privateHeaders if (apiName == 'private') else None
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #    {
         #        "fundingRate": "0.00027815",
@@ -6514,7 +6682,7 @@ class okx(Exchange, ImplicitAPI):
         """
         return await self.fetch_funding_rate(symbol, params)
 
-    async def fetch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
 
@@ -6530,7 +6698,7 @@ class okx(Exchange, ImplicitAPI):
         marketInfo = self.safe_dict(market, 'info', {})
         ruleType = self.safe_string(marketInfo, 'ruleType')
         isExtendedPerpetual = (ruleType == 'xperp')  # long-dated futures that still pay funding, e.g. ETH-USD_UM_XPERP-310404
-        if (market['swap'] is not True) and not isExtendedPerpetual:
+        if (not self.safe_bool(market, 'swap', False)) and not isExtendedPerpetual:
             raise ExchangeError(self.id + ' fetchFundingRate() is only valid for swap markets or XPERP futures')
         request = {
             'instId': market['id'],
@@ -6568,15 +6736,15 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True)
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                market = self.market(symbols[i])
+        symbolsNormalized = self.market_symbols(symbols, None, True)
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                market = self.market(symbolsNormalized[i])
                 marketInfo = self.safe_dict(market, 'info', {})
                 ruleType = self.safe_string(marketInfo, 'ruleType')
                 isExtendedPerpetual = (ruleType == 'xperp')  # long-dated futures that still pay funding, e.g. ETH-USD_UM_XPERP-310404
-                if (market['swap'] is not True) and not isExtendedPerpetual:
-                    raise BadRequest(self.id + ' fetchFundingRates() symbols must be swap markets or XPERP futures, ' + symbols[i] + ' is not')
+                if (not self.safe_bool(market, 'swap', False)) and not isExtendedPerpetual:
+                    raise BadRequest(self.id + ' fetchFundingRates() symbols must be swap markets or XPERP futures, ' + self.safe_string(symbolsNormalized, i, '') + ' is not')
         request = {'instId': 'ANY'}
         response = await self.publicGetPublicFundingRate(self.extend(request, params))
         #
@@ -6596,7 +6764,7 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_funding_rates(data, symbols)
+        return self.parse_funding_rates(data, symbolsNormalized)
 
     async def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
         """
@@ -6608,6 +6776,7 @@ class okx(Exchange, ImplicitAPI):
         :param int [since]: the earliest time in ms to fetch funding history for
         :param int [limit]: the maximum number of funding history structures to retrieve
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms to fetch funding history for
         :returns dict: a `funding history structure <https://docs.ccxt.com/?id=funding-history-structure>`
         """
         if self.markets is None:
@@ -6689,23 +6858,27 @@ class okx(Exchange, ImplicitAPI):
             # "limit": "100", // default 100, max 100
         }
         if limit is not None:
-            request['limit'] = str(limit)  # default 100, max 100
+            request['limit'] = self.number_to_string(limit)  # default 100, max 100
         market = None
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            if market['contract'] is True:
-                if market['linear'] is True:
+            request['instId'] = market['id']
+            if self.safe_bool(market, 'contract', False):
+                if self.safe_bool(market, 'linear', False):
                     request['ctType'] = 'linear'
                     request['ccy'] = market['quoteId']
                 else:
                     request['ctType'] = 'inverse'
                     request['ccy'] = market['baseId']
-        type, query = self.handle_market_type_and_params('fetchFundingHistory', market, params)
+        if since is not None:
+            request['begin'] = since
+        requestUntil, paramsUntil = self.handle_until_option('end', request, params)
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else None
+        type, query = self.handle_market_type_and_params('fetchFundingHistory', market, paramsUntil)
         if type == 'swap':
-            request['instType'] = self.convert_to_instrument_type(type)
+            requestUntil['instType'] = self.convert_to_instrument_type(type)
         # AccountBillsArchive has the same cost as AccountBills but supports three months of data
-        response = await self.privateGetAccountBillsArchive(self.extend(request, query))
+        response = await self.privateGetAccountBillsArchive(self.extend(requestUntil, query))
         #
         #    {
         #        "bal": "0.0242946200998573",
@@ -6756,7 +6929,7 @@ class okx(Exchange, ImplicitAPI):
                 'amount': self.parse_number(amount),
             })
         sorted = self.sort_by(result, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
+        return self.filter_by_symbol_since_limit(sorted, symbolResolved, since, limit)
 
     async def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}) -> dict:
         """
@@ -6780,10 +6953,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('setLeverage', params)
-        if marginMode is None:
-            marginMode = self.safe_string(params, 'mgnMode', 'cross')  # cross as default marginMode
+        # cross as default marginMode
+        defaultMarginMode = self.safe_string(params, 'mgnMode', 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('setLeverage', params, defaultMarginMode)
         if (marginMode != 'cross') and (marginMode != 'isolated'):
             raise BadRequest(self.id + ' setLeverage() requires a marginMode parameter that must be either cross or isolated')
         request = {
@@ -6791,12 +6963,12 @@ class okx(Exchange, ImplicitAPI):
             'mgnMode': marginMode,
             'instId': market['id'],
         }
-        posSide = self.safe_string(params, 'posSide', 'net')
+        posSide = self.safe_string(paramsMarginMode, 'posSide', 'net')
         if marginMode == 'isolated':
             if posSide != 'long' and posSide != 'short' and posSide != 'net':
                 raise BadRequest(self.id + ' setLeverage() requires the posSide argument to be either "long", "short" or "net"')
             request['posSide'] = posSide
-        response = await self.privatePostAccountSetLeverage(self.extend(request, params))
+        response = await self.privatePostAccountSetLeverage(self.extend(request, paramsMarginMode))
         #
         #     {
         #       "code": "0",
@@ -6826,18 +6998,20 @@ class okx(Exchange, ImplicitAPI):
         """
         accounts = await self.fetch_accounts()
         length = len(accounts)
-        selectedAccount: dict
+        selectedAccount = None
         if length > 1:
             accountId = self.safe_string(params, 'accountId')
             if accountId is None:
-                accountIds = self.get_list_from_object_values(accounts, 'id')
+                accountIds = []
+                for i in range(0, length):
+                    accountIds.append(self.safe_string(self.safe_dict(accounts, i), 'id', ''))
                 raise ExchangeError(self.id + ' fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params["accountId"] to desired id from: ' + ', '.join(accountIds))
             else:
                 accountsById = self.index_by(accounts, 'id')
                 selectedAccount = self.safe_dict(accountsById, accountId)
-        else:
+        elif length > 0:
             selectedAccount = accounts[0]
-        mainAccount = selectedAccount['info']
+        mainAccount = self.extend({}, self.safe_dict(selectedAccount, 'info'))
         posMode = self.safe_string(mainAccount, 'posMode')  # long_short_mode, net_mode
         isHedged = posMode == 'long_short_mode'
         return {
@@ -6894,8 +7068,8 @@ class okx(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' setMarginMode() requires a symbol argument')
         # WARNING: THIS WILL INCREASE LIQUIDATION PRICE FOR OPEN ISOLATED LONG POSITIONS
         # AND DECREASE LIQUIDATION PRICE FOR OPEN ISOLATED SHORT POSITIONS
-        marginMode = marginMode.lower()
-        if (marginMode != 'cross') and (marginMode != 'isolated'):
+        marginModeValue = marginMode.lower()
+        if (marginModeValue != 'cross') and (marginModeValue != 'isolated'):
             raise BadRequest(self.id + ' setMarginMode() marginMode must be either cross or isolated')
         if self.markets is None:
             await self.load_markets()
@@ -6903,13 +7077,13 @@ class okx(Exchange, ImplicitAPI):
         lever = self.safe_integer_2(params, 'lever', 'leverage')
         if (lever is None) or (lever < 1) or (lever > 125):
             raise BadRequest(self.id + ' setMarginMode() params["lever"] should be between 1 and 125')
-        params = self.omit(params, ['leverage'])
+        paramsOmitted = self.omit(params, ['leverage'])
         request = {
             'lever': lever,
-            'mgnMode': marginMode,
+            'mgnMode': marginModeValue,
             'instId': market['id'],
         }
-        response = await self.privatePostAccountSetLeverage(self.extend(request, params))
+        response = await self.privatePostAccountSetLeverage(self.extend(request, paramsOmitted))
         #
         #     {
         #       "code": "0",
@@ -6960,7 +7134,7 @@ class okx(Exchange, ImplicitAPI):
                 rates[code] = rate
         return rates
 
-    async def fetch_cross_borrow_rate(self, code: str, params={}) -> CrossBorrowRate:
+    async def fetch_cross_borrow_rate(self, code: str, params: dict = {}) -> CrossBorrowRate:
         """
         fetch the rate of interest to borrow a currency for margin trading
 
@@ -7028,7 +7202,7 @@ class okx(Exchange, ImplicitAPI):
         #
         borrowRateHistories = {}
         for i in range(0, len(response)):
-            item = response[i]
+            item = self.safe_dict(response, i)
             code = self.safe_currency_code(self.safe_string(item, 'ccy'))
             if (code is not None) and (codes is None or self.in_array(code, codes)):
                 if not (code in borrowRateHistories):
@@ -7129,19 +7303,19 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_borrow_rate_history(data, code, since, limit)
 
-    async def modify_margin_helper(self, symbol: str, amount: object, type: object, params: dict = {}) -> MarginModification:
+    async def modify_margin_helper(self, symbol: str, amount: float, type: object, params: dict = {}) -> MarginModification:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
         posSide = self.safe_string(params, 'posSide', 'net')
-        params = self.omit(params, ['posSide'])
+        paramsOmitted = self.omit(params, ['posSide'])
         request = {
             'instId': market['id'],
             'amt': amount,
             'type': type,
             'posSide': posSide,
         }
-        response = await self.privatePostAccountPositionMarginBalance(self.extend(request, params))
+        response = await self.privatePostAccountPositionMarginBalance(self.extend(request, paramsOmitted))
         #
         #     {
         #       "code": "0",
@@ -7222,13 +7396,13 @@ class okx(Exchange, ImplicitAPI):
         amount = Precise.string_abs(amountRaw)
         marketId = self.safe_string(data, 'instId')
         responseMarket = self.safe_market(marketId, market)
-        code = responseMarket['base'] if (responseMarket['inverse'] is True) else responseMarket['quote']
+        code = responseMarket['base'] if (self.safe_bool(responseMarket, 'inverse', False)) else responseMarket['quote']
         timestamp = self.safe_integer(data, 'ts')
         return {
             'info': data,
             'symbol': responseMarket['symbol'],
             # unified values are 'add'|'reduce'|'set'; ledger '6' is mapped above; pass through otherwise
-            'type': type['type'],
+            'type': type,
             'marginMode': 'isolated',
             'amount': self.parse_number(amount),
             'code': code,
@@ -7278,23 +7452,22 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        type = 'MARGIN' if (market['spot'] is True) else self.convert_to_instrument_type(market['type'])
-        uly = self.safe_string(market['info'], 'uly')
-        if (uly is None) or (uly == ''):
+        type = 'MARGIN' if (self.safe_bool(market, 'spot', False)) else self.convert_to_instrument_type(self.safe_string(market, 'type'))
+        instFamily = self.safe_string(market['info'], 'instFamily')
+        if (instFamily is None) or (instFamily == ''):
             if type != 'MARGIN':
                 raise BadRequest(self.id + ' fetchMarketLeverageTiers() cannot fetch leverage tiers for ' + symbol)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchMarketLeverageTiers', params)
-        if marginMode is None:
-            marginMode = self.safe_string(params, 'tdMode', 'cross')  # cross as default marginMode
+        # cross as default marginMode
+        defaultMarginMode = self.safe_string(params, 'tdMode', 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMarketLeverageTiers', params, defaultMarginMode)
         request = {
             'instType': type,
             'tdMode': marginMode,
-            'uly': uly,
+            'instFamily': instFamily,
         }
         if type == 'MARGIN':
             request['instId'] = market['id']
-        response = await self.publicGetPublicPositionTiers(self.extend(request, params))
+        response = await self.publicGetPublicPositionTiers(self.extend(request, paramsMarginMode))
         #
         #    {
         #        "code": "0",
@@ -7345,7 +7518,7 @@ class okx(Exchange, ImplicitAPI):
         #
         tiers = []
         for i in range(0, len(info)):
-            tier = info[i]
+            tier = self.safe_dict(info, i)
             marketId = self.safe_string(tier, 'instId')
             tiers.append({
                 'tier': self.safe_integer(tier, 'tier'),
@@ -7376,10 +7549,9 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchBorrowInterest', params)
-        if marginMode is None:
-            marginMode = self.safe_string(params, 'mgnMode', 'cross')  # cross as default marginMode
+        # cross as default marginMode
+        defaultMarginMode = self.safe_string(params, 'mgnMode', 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBorrowInterest', params, defaultMarginMode)
         request = {
             'mgnMode': marginMode,
         }
@@ -7394,7 +7566,7 @@ class okx(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['instId'] = market['id']
-        response = await self.privateGetAccountInterestAccrued(self.extend(request, params))
+        response = await self.privateGetAccountInterestAccrued(self.extend(request, paramsMarginMode))
         #
         #    {
         #        "code": "0",
@@ -7420,12 +7592,11 @@ class okx(Exchange, ImplicitAPI):
 
     def parse_borrow_interest(self, info: dict, market: Market = None) -> BorrowInterest:
         instId = self.safe_string(info, 'instId')
-        if instId is not None:
-            market = self.safe_market(instId, market)
+        marketResolved = self.safe_market(instId, market) if (instId is not None) else market
         timestamp = self.safe_integer(info, 'ts')
         return {
             'info': info,
-            'symbol': self.safe_string(market, 'symbol'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
             'currency': self.safe_currency_code(self.safe_string(info, 'ccy')),
             'interest': self.safe_number(info, 'interest'),
             'interestRate': self.safe_number(info, 'interestRate'),
@@ -7489,7 +7660,7 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         id = self.safe_string_2(params, 'id', 'ordId')
-        params = self.omit(params, 'id')
+        paramsOmitted = self.omit(params, 'id')
         if id is None:
             raise ArgumentsRequired(self.id + ' repayCrossMargin() requires an id parameter')
         currency = self.currency(code)
@@ -7499,7 +7670,7 @@ class okx(Exchange, ImplicitAPI):
             'side': 'repay',
             'ordId': id,
         }
-        response = await self.privatePostAccountBorrowRepay(self.extend(request, params))
+        response = await self.privatePostAccountBorrowRepay(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "0",
@@ -7555,9 +7726,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest() supports contract markets only')
-        type = self.convert_to_instrument_type(market['type'])
+        type = self.convert_to_instrument_type(self.safe_string(market, 'type'))
         uly = self.safe_string(market['info'], 'uly')
         request = {
             'instType': type,
@@ -7598,27 +7769,30 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
         market = None
-        if symbols is not None:
-            market = self.market(symbols[0])
+        if symbolsNormalized is not None:
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         marketType = None
-        marketType, params = self.handle_sub_type_and_params('fetchOpenInterests', market, params, 'swap')
+        paramsSubType = {}
+        marketType, paramsSubType = self.handle_sub_type_and_params('fetchOpenInterests', market, params, 'swap')
         instType = 'SWAP'
         if marketType == 'future':
             instType = 'FUTURES'
         elif instType == 'option':
             instType = 'OPTION'
         request = {'instType': instType}
-        uly = self.safe_string(params, 'uly')
+        uly = self.safe_string(paramsSubType, 'uly')
         if uly is not None:
             request['uly'] = uly
-        instFamily = self.safe_string(params, 'instFamily')
+        instFamily = self.safe_string(paramsSubType, 'instFamily')
         if instFamily is not None:
             request['instFamily'] = instFamily
         if instType == 'OPTION' and uly is None and instFamily is None:
             raise BadRequest(self.id + ' fetchOpenInterests() requires either uly or instFamily parameter for OPTION markets')
-        response = await self.publicGetPublicOpenInterest(self.extend(request, params))
+        response = await self.publicGetPublicOpenInterest(self.extend(request, paramsSubType))
         #
         #     {
         #         "code": "0",
@@ -7635,27 +7809,28 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_open_interests(data, symbols)
+        return self.parse_open_interests(data, symbolsNormalized)
 
-    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1d', since: Int = None, limit: Int = None, params: dict = {}):
+    async def fetch_open_interest_history(self, symbol: str, timeframe: str = '1d', since: Int = None, limit: Int = None, params: dict = {}) -> list[OpenInterest]:
         """
-        Retrieves the open interest history of a currency
+        Retrieves the open interest history of a swap or future market, or of a currency when a currency code is given
 
-        https://www.okx.com/docs-v5/en/#rest-api-trading-data-get-contracts-open-interest-and-volume
-        https://www.okx.com/docs-v5/en/#rest-api-trading-data-get-options-open-interest-and-volume
+        https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contract-open-interest-history
+        https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-contracts-open-interest-and-volume
+        https://www.okx.com/docs-v5/en/#trading-statistics-rest-api-get-options-open-interest-and-volume
 
-        :param str symbol: Unified CCXT currency code or unified symbol
+        :param str symbol: unified symbol of a swap or future market for the history of that instrument, otherwise a unified currency code, or the symbol of a spot or option market, for the aggregate over all contracts of the currency
         :param str timeframe: "5m", "1h", or "1d" for option only "1d" or "8h"
         :param int [since]: The time in ms of the earliest record to retrieve as a unix timestamp
-        :param int [limit]: Not used by okx, but parsed internally by CCXT
+        :param int [limit]: the maximum number of records to retrieve, at most 100 for a swap or future market; not used by the currency aggregate
         :param dict [params]: Exchange specific parameters
         :param int [params.until]: The time in ms of the latest record to retrieve as a unix timestamp
         :returns: An array of `open interest structures <https://docs.ccxt.com/?id=open-interest-structure>`
         """
         options = self.safe_dict(self.options, 'fetchOpenInterestHistory', {})
         timeframes = self.safe_dict(options, 'timeframes', {})
-        timeframe = self.safe_string(timeframes, timeframe, timeframe)
-        if timeframe != '5m' and timeframe != '1H' and timeframe != '1D':
+        timeframeValue = self.safe_string(timeframes, timeframe, timeframe)
+        if timeframeValue != '5m' and timeframeValue != '1H' and timeframeValue != '1D':
             raise BadRequest(self.id + ' fetchOpenInterestHistory cannot only use the 5m, 1h, and 1d timeframe')
         if self.markets is None:
             await self.load_markets()
@@ -7664,27 +7839,53 @@ class okx(Exchange, ImplicitAPI):
         market = None
         if ((self.markets is not None) and (symbol in self.markets)) or ((self.markets_by_id is not None) and (symbol in self.markets_by_id)):
             market = self.market(symbol)
-            currencyId = market['baseId']
+            currencyId = self.safe_string(market, 'baseId')
         else:
             currency = self.currency(symbol)
-            currencyId = currency['id']
+            currencyId = self.safe_string(currency, 'id')
         request = {
             'ccy': currencyId,
-            'period': timeframe,
+            'period': timeframeValue,
         }
-        type = None
-        response = None
-        type, params = self.handle_market_type_and_params('fetchOpenInterestHistory', market, params)
+        response: dict
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOpenInterestHistory', market, params)
+        if (market is not None) and ((self.safe_bool(market, 'swap', False)) or (self.safe_bool(market, 'future', False))):
+            instrumentRequest = {
+                'instId': market['id'],
+                'period': timeframeValue,
+            }
+            instrumentRequestWindow, paramsWindow = self.handle_trading_statistics_window(instrumentRequest, timeframeValue, since, limit, paramsMarketType)
+            response = await self.publicGetRubikStatContractsOpenInterestHistory(self.extend(instrumentRequestWindow, paramsWindow))
+            #
+            #    {
+            #        "code": "0",
+            #        "data": [
+            #            [
+            #                "1790550000000",  // timestamp
+            #                "2800476.45",  // open interest (contracts)
+            #                "28006.5419",  // open interest (base currency)
+            #                "2360916466.88",  // open interest (USD)
+            #            ],
+            #            ...
+            #        ],
+            #        "msg": ""
+            #    }
+            #
+            instrumentData = self.safe_list(response, 'data', [])
+            instrumentInterests = []
+            for i in range(0, len(instrumentData)):
+                instrumentInterests.append(self.parse_open_interest_row(self.safe_list(instrumentData, i, []), market))
+            return self.filter_by_symbol_since_limit(self.sort_by(instrumentInterests, 'timestamp'), self.safe_string(market, 'symbol'), since, limit)
         if type == 'option':
-            response = await self.publicGetRubikStatOptionOpenInterestVolume(self.extend(request, params))
+            response = await self.publicGetRubikStatOptionOpenInterestVolume(self.extend(request, paramsMarketType))
         else:
             if since is not None:
                 request['begin'] = since
-            until = self.safe_integer(params, 'until')
+            until = self.safe_integer(paramsMarketType, 'until')
             if until is not None:
                 request['end'] = until
-                params = self.omit(params, ['until'])
-            response = await self.publicGetRubikStatContractsOpenInterestVolume(self.extend(request, params))
+            paramsOmitted = self.omit(paramsMarketType, ['until']) if (until is not None) else paramsMarketType
+            response = await self.publicGetRubikStatContractsOpenInterestVolume(self.extend(request, paramsOmitted))
         #
         #    {
         #        "code": "0",
@@ -7700,9 +7901,12 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_open_interests_history(data, None, since, limit)
+        interests = []
+        for i in range(0, len(data)):
+            interests.append(self.parse_open_interest_row(self.safe_list(data, i, []), None))
+        return self.filter_by_symbol_since_limit(self.sort_by(interests, 'timestamp'), None, since, limit)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest_row(self, interest: list, market: Market = None) -> OpenInterest:
         #
         # fetchOpenInterestHistory
         #
@@ -7711,6 +7915,92 @@ class okx(Exchange, ImplicitAPI):
         #        "2183354317.945",  // open interest (USD) - (coin) for options
         #        "74285877.617",  // volume (USD) - (coin) for options
         #    ]
+        #
+        # fetchOpenInterestHistory for a swap or future market
+        #
+        #    [
+        #        "1790550000000",  // timestamp
+        #        "2800476.45",  // open interest (contracts)
+        #        "28006.5419",  // open interest (base currency)
+        #        "2360916466.88",  // open interest (USD)
+        #    ]
+        #
+        marketResolved = self.safe_market(None, market)
+        timestamp = self.safe_integer(interest, 0)
+        baseVolume = None
+        quoteVolume = None
+        openInterestAmount = None
+        openInterestValue = None
+        type = self.safe_string(self.options, 'defaultType')
+        numFields = len(interest)
+        if numFields > 3:
+            openInterestAmount = self.safe_number(interest, 1)
+            baseVolume = self.safe_number(interest, 2)
+            openInterestValue = self.safe_number(interest, 3)
+        elif type == 'option':
+            openInterestAmount = self.safe_number(interest, 1)
+            baseVolume = self.safe_number(interest, 2)
+        else:
+            openInterestValue = self.safe_number(interest, 1)
+            quoteVolume = self.safe_number(interest, 2)
+        return self.safe_open_interest({
+            'symbol': self.safe_symbol(None),
+            'baseVolume': baseVolume,  # deprecated
+            'quoteVolume': quoteVolume,  # deprecated
+            'openInterestAmount': openInterestAmount,
+            'openInterestValue': openInterestValue,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'info': interest,
+        }, marketResolved)
+
+    def handle_trading_statistics_window(self, request: dict, period: str, since: Int = None, limit: Int = None, params: dict = {}) -> list:
+        """
+ @ignore
+        sets begin, end and limit of a trading statistics history request: okx treats both bounds as exclusive and returns the latest entries first, while since and until are inclusive and since with a limit asks for the earliest entries from since on
+        :param dict request: the request of the history endpoint
+        :param str period: the okx period of the request, e.g. 5m, 1H, 2D, 1M or 6Hutc
+        :param int [since]: the earliest time in ms of the entries to fetch
+        :param int [limit]: the maximum number of entries to fetch, at most 100
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.until]: the latest time in ms of the entries to fetch
+        :returns dict[]: the request and the remaining params
+        """
+        maxLimit = 100
+        effectiveLimit = 100
+        if (limit is not None) and (100 > limit):
+            effectiveLimit = self.parse_to_int(limit)
+        if limit is not None:
+            request['limit'] = effectiveLimit
+        if since is not None:
+            request['begin'] = since - 1
+        until = self.safe_integer(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
+        end = None
+        if until is not None:
+            end = self.parse_to_int(self.sum(until, 1))
+        if since is not None:
+            # end the window after limit periods, so that the earliest entries from since on come back
+            # okx periods are 5m, 1H, 2D, 1W, 1M, 3M and so on, optionally with a utc suffix that only moves the opening time
+            unitPeriod = period[0:-3] if period.endswith('utc') else period
+            unit = unitPeriod[-1:]
+            windowDuration = None
+            if unit == 'M':
+                # calendar months last 28 to 31 days: the window spans limit of the longest months, but no more than 100 of the shortest,
+                # all entries in it are requested and the caller keeps the earliest limit of them
+                months = self.parse_to_int(unitPeriod[0:-1])
+                day = 86400000
+                windowDuration = min(effectiveLimit * months * 31 * day, maxLimit * months * 28 * day)
+                request['limit'] = maxLimit
+            else:
+                windowDuration = effectiveLimit * self.parse_timeframe(unitPeriod.lower()) * 1000
+            windowEnd = self.parse_to_int(self.sum(since, windowDuration))
+            end = windowEnd if (end is None) else self.parse_to_int(min(end, windowEnd))
+        if end is not None:
+            request['end'] = end
+        return [request, paramsOmitted]
+
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         # fetchOpenInterest
         #
@@ -7724,35 +8014,18 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         id = self.safe_string(interest, 'instId')
-        market = self.safe_market(id, market)
-        time = self.safe_integer(interest, 'ts')
-        timestamp = self.safe_integer(interest, 0, time)
-        baseVolume = None
-        quoteVolume = None
-        openInterestAmount = None
-        openInterestValue = None
-        type = self.safe_string(self.options, 'defaultType')
-        if isinstance(interest, list):
-            if type == 'option':
-                openInterestAmount = self.safe_number(interest, 1)
-                baseVolume = self.safe_number(interest, 2)
-            else:
-                openInterestValue = self.safe_number(interest, 1)
-                quoteVolume = self.safe_number(interest, 2)
-        else:
-            baseVolume = self.safe_number(interest, 'oiCcy')
-            openInterestAmount = self.safe_number(interest, 'oi')
-            openInterestValue = self.safe_number(interest, 'oiUsd')
+        marketResolved = self.safe_market(id, market)
+        timestamp = self.safe_integer(interest, 'ts')
         return self.safe_open_interest({
             'symbol': self.safe_symbol(id),
-            'baseVolume': baseVolume,  # deprecated
-            'quoteVolume': quoteVolume,  # deprecated
-            'openInterestAmount': openInterestAmount,
-            'openInterestValue': openInterestValue,
+            'baseVolume': self.safe_number(interest, 'oiCcy'),  # deprecated
+            'quoteVolume': None,  # deprecated
+            'openInterestAmount': self.safe_number(interest, 'oi'),
+            'openInterestValue': self.safe_number(interest, 'oiUsd'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
-        }, market)
+        }, marketResolved)
 
     def set_sandbox_mode(self, enable: bool):
         super(okx, self).set_sandbox_mode(enable)
@@ -7848,37 +8121,45 @@ class okx(Exchange, ImplicitAPI):
         # ]
         #
         depositWithdrawFees = {}
-        codes = self.market_codes(codes)
-        for i in range(0, len(response)):
-            feeInfo = response[i]
-            currencyId = self.safe_string(feeInfo, 'ccy')
-            code = self.safe_currency_code(currencyId)
-            if (code is not None) and ((codes is None) or (self.in_array(code, codes))):
-                depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
-                if depositWithdrawFee is None:
-                    depositWithdrawFees[code] = self.deposit_withdraw_fee({})
-                if currencyId is not None:
-                    depositWithdrawFees[code]['info'][currencyId] = feeInfo
-                chain = self.safe_string(feeInfo, 'chain')
-                if chain is None:
-                    continue
-                chainSplit = chain.split('-')
-                networkId = self.safe_string(chainSplit, 1)
-                withdrawFee = self.safe_number(feeInfo, 'fee')
-                withdrawResult = {
-                    'fee': withdrawFee,
-                    'percentage': False if (withdrawFee is not None) else None,
-                }
-                depositResult = {
-                    'fee': None,
-                    'percentage': None,
-                }
-                networkCode = self.network_id_to_code(networkId, code)
-                if networkCode is not None:
-                    depositWithdrawFees[code]['networks'][networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
+        codesValue = self.market_codes(codes)
+        if isinstance(response, list):
+            for i in range(0, len(response)):
+                feeInfo = self.extend({}, self.safe_dict(response, i))
+                currencyId = self.safe_string(feeInfo, 'ccy')
+                code = self.safe_currency_code(currencyId)
+                if (code is not None) and ((codesValue is None) or (self.in_array(code, codesValue))):
+                    depositWithdrawFee = self.safe_dict(depositWithdrawFees, code)
+                    if depositWithdrawFee is None:
+                        depositWithdrawFees[code] = self.deposit_withdraw_fee({})
+                    feeEntry = self.safe_dict(depositWithdrawFees, code, {})
+                    if currencyId is not None:
+                        feeEntryInfo = self.safe_dict(feeEntry, 'info', {})
+                        feeEntryInfo[currencyId] = feeInfo
+                        feeEntry['info'] = feeEntryInfo
+                    depositWithdrawFees[code] = feeEntry
+                    chain = self.safe_string(feeInfo, 'chain')
+                    if chain is None:
+                        continue
+                    chainSplit = chain.split('-')
+                    networkId = self.safe_string(chainSplit, 1)
+                    withdrawFee = self.safe_number(feeInfo, 'fee')
+                    withdrawResult = {
+                        'fee': withdrawFee,
+                        'percentage': False if (withdrawFee is not None) else None,
                     }
+                    depositResult = {
+                        'fee': None,
+                        'percentage': None,
+                    }
+                    networkCode = self.network_id_to_code(networkId, code)
+                    if networkCode is not None:
+                        feeEntryNetworks = self.safe_dict(feeEntry, 'networks', {})
+                        feeEntryNetworks[networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        }
+                        feeEntry['networks'] = feeEntryNetworks
+                        depositWithdrawFees[code] = feeEntry
         depositWithdrawCodes = list(depositWithdrawFees.keys())
         for i in range(0, len(depositWithdrawCodes)):
             code = depositWithdrawCodes[i]
@@ -7903,19 +8184,18 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchSettlementHistory', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchSettlementHistory', market, params)
         if type != 'future' and type != 'option':
             raise NotSupported(self.id + ' fetchSettlementHistory() supports futures and options markets only')
         request = {
             'instType': self.convert_to_instrument_type(type),
-            'uly': market['baseId'] + '-' + market['quoteId'],
+            'instFamily': self.safe_string(market['info'], 'instFamily'),
         }
         if since is not None:
             request['before'] = since - 1
         if limit is not None:
             request['limit'] = limit
-        response = await self.publicGetPublicDeliveryExerciseHistory(self.extend(request, params))
+        response = await self.publicGetPublicDeliveryExerciseHistory(self.extend(request, paramsMarketType))
         #
         #     {
         #         "code": "0",
@@ -7935,9 +8215,57 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        settlements = self.parse_settlements(data, market)
+        # rows cover every contract of the instrument family, including expired ids missing from markets
+        settlements = self.parse_settlements(data, None)
         sorted = self.sort_by(settlements, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_since_limit(sorted, since, limit)
+
+    async def fetch_my_settlement_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[dict]:
+        """
+        fetches historical settlement records of the user, derived from delivery and exercise account bills
+
+        https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-3-months
+        https://www.okx.com/docs-v5/en/#trading-account-rest-api-get-bills-details-last-7-days
+
+        :param str [symbol]: unified market symbol of the settlement history
+        :param int [since]: timestamp in ms
+        :param int [limit]: number of records, max 100
+        :param dict [params]: exchange specific params
+        :param str [params.method]: 'privateGetAccountBillsArchive'(default, last 3 months) or 'privateGetAccountBills'(last 7 days)
+        :param int [params.until]: timestamp in ms of the latest record to fetch
+        :returns dict[]: a list of `settlement history objects <https://docs.ccxt.com/?id=settlement-history-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        market = None
+        request = {
+            'type': '3',  # delivery
+        }
+        if symbol is not None:
+            symbolMarket = self.market(symbol)
+            market = symbolMarket
+            request['instId'] = symbolMarket['id']
+            request['instType'] = self.convert_to_instrument_type(self.safe_string(symbolMarket, 'type'))
+        if since is not None:
+            request['begin'] = since
+        if limit is not None:
+            request['limit'] = limit
+        method, paramsMethod = self.handle_option_string_and_params(params, 'fetchMySettlementHistory', 'method', 'privateGetAccountBillsArchive')
+        until = self.safe_integer(paramsMethod, 'until')
+        if until is not None:
+            request['end'] = until
+        query = self.omit(paramsMethod, 'until')
+        response = {}
+        if method == 'privateGetAccountBills':
+            response = await self.privateGetAccountBills(self.extend(request, query))
+        else:
+            response = await self.privateGetAccountBillsArchive(self.extend(request, query))
+        data = self.safe_list(response, 'data', [])
+        result = []
+        for i in range(0, len(data)):
+            result.append(self.parse_settlement(self.extend({}, data[i]), market))
+        sorted = self.sort_by(result, 'timestamp')
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
     def parse_settlement(self, settlement: dict, market: Market) -> dict:
         #
@@ -7947,13 +8275,29 @@ class okx(Exchange, ImplicitAPI):
         #         "type": "exercised"
         #     }
         #
-        marketId = self.safe_string(settlement, 'insId')
+        # fetchMySettlementHistory (account bills, type 3 delivery)
+        #
+        #     {
+        #         "instId": "BTC-USD-241227",
+        #         "instType": "FUTURES",
+        #         "px": "94012.3",
+        #         "sz": "1",
+        #         "pnl": "0.0001",
+        #         "fee": "0",
+        #         "ccy": "BTC",
+        #         "type": "3",
+        #         "subType": "14",
+        #         "ts": "1735286400000"
+        #     }
+        #
+        marketId = self.safe_string_2(settlement, 'insId', 'instId')
+        timestamp = self.safe_integer(settlement, 'ts')
         return {
             'info': settlement,
             'symbol': self.safe_symbol(marketId, market),
             'price': self.safe_number(settlement, 'px'),
-            'timestamp': None,
-            'datetime': None,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
         }
 
     def parse_settlements(self, settlements: list, market: Market) -> list:
@@ -7971,11 +8315,11 @@ class okx(Exchange, ImplicitAPI):
         #
         result = []
         for i in range(0, len(settlements)):
-            entry = settlements[i]
+            entry = self.safe_dict(settlements, i)
             timestamp = self.safe_integer(entry, 'ts')
             details = self.safe_list(entry, 'details', [])
             for j in range(0, len(details)):
-                settlement = self.parse_settlement(details[j], market)
+                settlement = self.parse_settlement(self.extend({}, details[j]), market)
                 result.append(self.extend(settlement, {
                     'timestamp': timestamp,
                     'datetime': self.iso8601(timestamp),
@@ -7994,16 +8338,17 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('fetchUnderlyingAssets', None, params)
-        if (marketType is None) or (marketType == 'spot'):
+        marketTypeOption, paramsMarketType = self.handle_market_type_and_params('fetchUnderlyingAssets', None, params)
+        isSpotOrUndefined = (marketTypeOption is None) or (marketTypeOption == 'spot')
+        marketType = marketTypeOption
+        if isSpotOrUndefined:
             marketType = 'option'
         if (marketType != 'option') and (marketType != 'swap') and (marketType != 'future'):
             raise NotSupported(self.id + ' fetchUnderlyingAssets() supports contract markets only')
         request = {
             'instType': self.convert_to_instrument_type(marketType),
         }
-        response = await self.publicGetPublicUnderlying(self.extend(request, params))
+        response = await self.publicGetPublicUnderlying(self.extend(request, paramsMarketType))
         #
         #     {
         #         "code": "0",
@@ -8017,7 +8362,13 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         underlyings = self.safe_list(response, 'data', [])
-        return underlyings[0]
+        first = self.safe_list(underlyings, 0, [])
+        result = []
+        for i in range(0, len(first)):
+            item = self.safe_string(first, i)
+            if item is not None:
+                result.append(item)
+        return result
 
     async def fetch_greeks(self, symbol: str, params: dict = {}) -> Greeks:
         """
@@ -8034,9 +8385,10 @@ class okx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         marketId = self.safe_string(market, 'id', '')
         optionParts = marketId.split('-')
+        marketInfo = self.safe_dict(market, 'info', {})
         request = {
-            'uly': market['info']['uly'],
-            'instFamily': market['info']['instFamily'],
+            'uly': marketInfo['uly'],
+            'instFamily': marketInfo['instFamily'],
             'expTime': self.safe_string(optionParts, 2),
         }
         response = await self.publicGetPublicOptSummary(self.extend(request, params))
@@ -8071,7 +8423,7 @@ class okx(Exchange, ImplicitAPI):
         #
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_dict(data, i, {})
             entryMarketId = self.safe_string(entry, 'instId')
             if entryMarketId == marketId:
                 return self.parse_greeks(entry, market)
@@ -8092,11 +8444,9 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        symbols = self.market_symbols(symbols, None, True, True, True)
-        symbolsLength = None
-        if symbols is not None:
-            symbolsLength = len(symbols)
-        if (symbols is None) or (symbolsLength != 1):
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
+        symbolsLength = 0 if (symbolsNormalized is None) else len(symbolsNormalized)
+        if (symbolsNormalized is None) or (symbolsLength != 1):
             uly = self.safe_string(params, 'uly')
             if uly is not None:
                 request['uly'] = uly
@@ -8106,16 +8456,17 @@ class okx(Exchange, ImplicitAPI):
             if (uly is None) and (instFamily is None):
                 raise BadRequest(self.id + ' fetchAllGreeks() requires either a uly or instFamily parameter')
         market = None
-        if symbols is not None:
+        if symbolsNormalized is not None:
             if symbolsLength == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 marketId = self.safe_string(market, 'id', '')
                 optionParts = marketId.split('-')
-                request['uly'] = market['info']['uly']
-                request['instFamily'] = market['info']['instFamily']
+                marketInfo = self.safe_dict(market, 'info', {})
+                request['uly'] = marketInfo['uly']
+                request['instFamily'] = marketInfo['instFamily']
                 request['expTime'] = self.safe_string(optionParts, 2)
-        params = self.omit(params, ['uly', 'instFamily'])
-        response = await self.publicGetPublicOptSummary(self.extend(request, params))
+        paramsOmitted = self.omit(params, ['uly', 'instFamily'])
+        response = await self.publicGetPublicOptSummary(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": "0",
@@ -8146,7 +8497,7 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'data', [])
-        return self.parse_all_greeks(data, symbols)
+        return self.parse_all_greeks(data, symbolsNormalized)
 
     def parse_greeks(self, greeks: dict, market: Market = None) -> Greeks:
         #
@@ -8197,7 +8548,7 @@ class okx(Exchange, ImplicitAPI):
             'info': greeks,
         }
 
-    async def close_position(self, symbol: str, side: OrderSide = None, params: dict = {}) -> Order:
+    async def close_position(self, symbol: str, side: Str = None, params: dict = {}) -> Order:
         """
         closes open positions for a market
 
@@ -8220,8 +8571,7 @@ class okx(Exchange, ImplicitAPI):
         market = self.market(symbol)
         clientOrderId = self.safe_string(params, 'clientOrderId')
         code = self.safe_string(params, 'code')
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('closePosition', params, 'cross')
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('closePosition', params, 'cross')
         request = {
             'instId': market['id'],
             'mgnMode': marginMode,
@@ -8238,7 +8588,7 @@ class okx(Exchange, ImplicitAPI):
         if code is not None:
             currency = self.currency(code)
             request['ccy'] = currency['id']
-        response = await self.privatePostTradeClosePosition(self.extend(request, params))
+        response = await self.privatePostTradeClosePosition(self.extend(request, paramsMarginMode))
         #
         #    {
         #        "code": "1",
@@ -8257,8 +8607,7 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        order = self.safe_dict(data, 0)
-        return self.parse_order(order, market)
+        return self.parse_order(self.safe_dict(data, 0, {}), market)
 
     async def fetch_option(self, symbol: str, params: dict = {}) -> Option:
         """
@@ -8322,7 +8671,7 @@ class okx(Exchange, ImplicitAPI):
             await self.load_markets()
         currency = self.currency(code)
         request = {
-            'uly': currency['code'] + '-USD',
+            'uly': self.safe_string(currency, 'code', '') + '-USD',
             'instType': 'OPTION',
         }
         response = await self.publicGetMarketTickers(self.extend(request, params))
@@ -8377,12 +8726,12 @@ class okx(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(chain, 'instId')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(chain, 'ts')
         return {
             'info': chain,
             'currency': None,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'impliedVolatility': None,
@@ -8572,12 +8921,12 @@ class okx(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         request = {}
-        request, params = self.handle_until_option('after', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('after', request, params)
         if since is not None:
-            request['before'] = since
+            requestUntil['before'] = since
         if limit is not None:
-            request['limit'] = limit
-        response = await self.privateGetAssetConvertHistory(self.extend(request, params))
+            requestUntil['limit'] = limit
+        response = await self.privateGetAssetConvertHistory(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": "0",
@@ -8599,8 +8948,7 @@ class okx(Exchange, ImplicitAPI):
         #         "msg": ""
         #     }
         #
-        rows = self.safe_list(response, 'data', [])
-        return self.parse_conversions(rows, code, 'baseCcy', 'quoteCcy', since, limit)
+        return self.parse_conversions(self.safe_list(response, 'data', []), code, 'baseCcy', 'quoteCcy', since, limit)
 
     def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
         #
@@ -8735,7 +9083,7 @@ class okx(Exchange, ImplicitAPI):
                 }
         return result
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #
@@ -8758,21 +9106,21 @@ class okx(Exchange, ImplicitAPI):
         #        "msg": "Incorrect trade password"
         #    }
         #
-        code = self.safe_string(response, 'code')
-        if (code != '0') and (code != '2'):  # 2 means that bulk operation partially succeeded
+        codeError = self.safe_string(response, 'code')
+        if (codeError != '0') and (codeError != '2'):  # 2 means that bulk operation partially succeeded
             feedback = self.id + ' ' + body
             data = self.safe_list(response, 'data', [])
             for i in range(0, len(data)):
-                error = data[i]
+                error = self.safe_dict(data, i)
                 errorCode = self.safe_string(error, 'sCode')
                 message = self.safe_string(error, 'sMsg')
                 self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
                 self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Num = None, limit: Num = None, params: dict = {}) -> list[MarginModification]:
+    async def fetch_margin_adjustment_history(self, symbol: Str = None, type: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[MarginModification]:
         """
         fetches the history of margin added or reduced from contract isolated positions
 
@@ -8789,12 +9137,12 @@ class okx(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        auto = self.safe_bool(params, 'auto')
+        auto = self.safe_bool(params, 'auto', False)
         if type is None:
             raise ArgumentsRequired(self.id + ' fetchMarginAdjustmentHistory () requires a type argument')
         isAdd = type == 'add'
         subType = '160' if isAdd else '161'
-        if auto is True:
+        if auto:
             if isAdd:
                 subType = '162'
             else:
@@ -8804,21 +9152,21 @@ class okx(Exchange, ImplicitAPI):
             'mgnMode': 'isolated',
         }
         until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
         if since is not None:
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
         if until is not None:
             request['endTime'] = until
-        response = None
+        response: dict
         now = self.milliseconds()
         oneWeekAgo = now - 604800000
         threeMonthsAgo = now - 7776000000
         if (since is None) or (since > oneWeekAgo):
-            response = await self.privateGetAccountBills(self.extend(request, params))
+            response = await self.privateGetAccountBills(self.extend(request, paramsOmitted))
         elif since > threeMonthsAgo:
-            response = await self.privateGetAccountBillsArchive(self.extend(request, params))
+            response = await self.privateGetAccountBillsArchive(self.extend(request, paramsOmitted))
         else:
             raise BadRequest(self.id + ' fetchMarginAdjustmentHistory () cannot fetch margin adjustments older than 3 months')
         #
@@ -8891,11 +9239,10 @@ class okx(Exchange, ImplicitAPI):
             await self.load_markets()
         marginMode = self.safe_string(params, 'marginMode')
         instType = self.safe_string_upper(params, 'instType')
-        params = self.omit(params, ['until', 'marginMode', 'instType'])
-        if limit is None:
-            limit = 100
+        paramsOmitted = self.omit(params, ['until', 'marginMode', 'instType'])
+        limitResolved = 100 if (limit is None) else limit
         request = {
-            'limit': limit,
+            'limit': limitResolved,
         }
         if symbols is not None:
             symbolsLength = len(symbols)
@@ -8906,7 +9253,7 @@ class okx(Exchange, ImplicitAPI):
             request['mgnMode'] = marginMode
         if instType is not None:
             request['instType'] = instType
-        response = await self.privateGetAccountPositionsHistory(self.extend(request, params))
+        response = await self.privateGetAccountPositionsHistory(self.extend(request, paramsOmitted))
         #
         #    {
         #        code: '0',
@@ -8941,8 +9288,8 @@ class okx(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        positions = self.parse_positions(data, symbols, params)
-        return self.filter_by_since_limit(positions, since, limit)
+        positions = self.parse_positions(data, symbols, paramsOmitted)
+        return self.filter_by_since_limit(positions, since, limitResolved)
 
     async def fetch_long_short_ratio_history(self, symbol: Str = None, timeframe: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LongShortRatio]:
         """
@@ -8966,17 +9313,12 @@ class okx(Exchange, ImplicitAPI):
         request = {
             'instId': market['id'],
         }
-        until = self.safe_string_2(params, 'until', 'end')
-        params = self.omit(params, 'until')
-        if until is not None:
-            request['end'] = until
+        period = '5m'  # the default period of the endpoint
         if timeframe is not None:
-            request['period'] = self.safe_string(self.timeframes, timeframe, timeframe)
-        if since is not None:
-            request['begin'] = since
-        if limit is not None:
-            request['limit'] = limit
-        response = await self.publicGetRubikStatContractsLongShortAccountRatioContract(self.extend(request, params))
+            period = self.safe_string(self.timeframes, timeframe, timeframe)
+            request['period'] = period
+        requestWindow, paramsWindow = self.handle_trading_statistics_window(request, period, since, limit, params)
+        response = await self.publicGetRubikStatContractsLongShortAccountRatioContract(self.extend(requestWindow, paramsWindow))
         #
         #     {
         #         "code": "0",
@@ -8991,18 +9333,18 @@ class okx(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         result = []
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_list(data, i)
             result.append({
                 'timestamp': self.safe_string(entry, 0),
                 'longShortRatio': self.safe_string(entry, 1),
             })
-        return self.parse_long_short_ratio_history(result, market)
+        return self.parse_long_short_ratio_history(result, market, since, limit)
 
     def parse_long_short_ratio(self, info: dict, market: Market = None) -> LongShortRatio:
         timestamp = self.safe_integer(info, 'timestamp')
         symbol = None
         if market is not None:
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol')
         return {
             'info': info,
             'symbol': symbol,

@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -17,7 +16,7 @@ import java.util.Map;
 
 
 public class TestLiquidation extends BaseTest {
-    public static void testLiquidation(BaseExchange exchange, Object skippedProperties, Object method, Object entry, Object symbol)
+    public static void testLiquidation(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry, String symbol)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "info", new HashMap<String, Object>() {{}} );
@@ -31,7 +30,7 @@ public class TestLiquidation extends BaseTest {
             put( "datetime", "2017-09-01T00:00:00" );
         }};
         // todo: atm, many exchanges fail, so temporarily decrease stict mode
-        List<Object> emptyAllowedFor = new ArrayList<Object>(Arrays.asList("timestamp", "datetime", "quoteValue", "baseValue", "previousClose", "price", "contractSize", "contracts"));
+        List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("timestamp", "datetime", "quoteValue", "baseValue", "previousClose", "price", "contractSize", "contracts"));
         TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry);
         Object logText = TestSharedMethods.logTemplate(exchange, method, entry);

@@ -4,7 +4,7 @@
 
 # ----------------------------------------------------------------------------
 
-__version__ = '4.5.82'
+__version__ = '4.5.97'
 
 # ----------------------------------------------------------------------------
 
@@ -67,10 +67,10 @@ from ccxt.pro.binancecoinm import binancecoinm                            # noqa
 from ccxt.pro.binanceus import binanceus                                  # noqa: F401
 from ccxt.pro.binanceusdm import binanceusdm                              # noqa: F401
 from ccxt.pro.bingx import bingx                                          # noqa: F401
+from ccxt.pro.bit2me import bit2me                                        # noqa: F401
 from ccxt.pro.bitfinex import bitfinex                                    # noqa: F401
 from ccxt.pro.bitget import bitget                                        # noqa: F401
 from ccxt.pro.bithumb import bithumb                                      # noqa: F401
-from ccxt.pro.bitmex import bitmex                                        # noqa: F401
 from ccxt.pro.bitopro import bitopro                                      # noqa: F401
 from ccxt.pro.bitrue import bitrue                                        # noqa: F401
 from ccxt.pro.bitstamp import bitstamp                                    # noqa: F401
@@ -82,13 +82,11 @@ from ccxt.pro.bullish import bullish                                      # noqa
 from ccxt.pro.bybit import bybit                                          # noqa: F401
 from ccxt.pro.bybiteu import bybiteu                                      # noqa: F401
 from ccxt.pro.bybitid import bybitid                                      # noqa: F401
-from ccxt.pro.bydfi import bydfi                                          # noqa: F401
 from ccxt.pro.cex import cex                                              # noqa: F401
 from ccxt.pro.coinbase import coinbase                                    # noqa: F401
 from ccxt.pro.coinbaseexchange import coinbaseexchange                    # noqa: F401
 from ccxt.pro.coinbaseinternational import coinbaseinternational          # noqa: F401
 from ccxt.pro.coincheck import coincheck                                  # noqa: F401
-from ccxt.pro.coinex import coinex                                        # noqa: F401
 from ccxt.pro.coinone import coinone                                      # noqa: F401
 from ccxt.pro.cryptocom import cryptocom                                  # noqa: F401
 from ccxt.pro.deepcoin import deepcoin                                    # noqa: F401
@@ -106,6 +104,7 @@ from ccxt.pro.hollaex import hollaex                                      # noqa
 from ccxt.pro.htx import htx                                              # noqa: F401
 from ccxt.pro.hyperliquid import hyperliquid                              # noqa: F401
 from ccxt.pro.independentreserve import independentreserve                # noqa: F401
+from ccxt.pro.interactivebrokers import interactivebrokers                # noqa: F401
 from ccxt.pro.kraken import kraken                                        # noqa: F401
 from ccxt.pro.krakenfutures import krakenfutures                          # noqa: F401
 from ccxt.pro.kucoin import kucoin                                        # noqa: F401
@@ -127,6 +126,7 @@ from ccxt.pro.pacifica import pacifica                                    # noqa
 from ccxt.pro.paradex import paradex                                      # noqa: F401
 from ccxt.pro.phemex import phemex                                        # noqa: F401
 from ccxt.pro.poloniex import poloniex                                    # noqa: F401
+from ccxt.pro.polymarket import polymarket                                # noqa: F401
 from ccxt.pro.toobit import toobit                                        # noqa: F401
 from ccxt.pro.upbit import upbit                                          # noqa: F401
 from ccxt.pro.weex import weex                                            # noqa: F401
@@ -146,10 +146,10 @@ exchanges = [
     'binanceus',
     'binanceusdm',
     'bingx',
+    'bit2me',
     'bitfinex',
     'bitget',
     'bithumb',
-    'bitmex',
     'bitopro',
     'bitrue',
     'bitstamp',
@@ -161,13 +161,11 @@ exchanges = [
     'bybit',
     'bybiteu',
     'bybitid',
-    'bydfi',
     'cex',
     'coinbase',
     'coinbaseexchange',
     'coinbaseinternational',
     'coincheck',
-    'coinex',
     'coinone',
     'cryptocom',
     'deepcoin',
@@ -185,6 +183,7 @@ exchanges = [
     'htx',
     'hyperliquid',
     'independentreserve',
+    'interactivebrokers',
     'kraken',
     'krakenfutures',
     'kucoin',
@@ -206,6 +205,7 @@ exchanges = [
     'paradex',
     'phemex',
     'poloniex',
+    'polymarket',
     'toobit',
     'upbit',
     'weex',

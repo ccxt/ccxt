@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,7 +10,7 @@ use ccxt::exchange_generated::ExchangeBase;
 pub async fn testSetMarketsFromExchange() -> Value {
     let mut emptyExchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sample0".to_string()));
+            m.insert("id".to_string(), Value::Str("sample0".into()));
         m
     }));
     // @SKIP (rust): Exchange-as-value not supported

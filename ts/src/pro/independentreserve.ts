@@ -1,16 +1,17 @@
 //  ---------------------------------------------------------------------------
 
 import independentreserveRest from '../independentreserve.js';
-import { NotSupported, ChecksumError } from '../base/errors.js';
+import { NotSupported, ChecksumError, ExchangeError } from '../base/errors.js';
 import { ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from '../base/functions/number.js';
 import { ArrayCache } from '../base/ws/Cache.js';
-import type { Int, OrderBook, Trade, Dict , Market, Num } from '../base/types.js';
+import type { Int, OrderBook, Trade, Dict , Market, Num, Bool } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class independentreserve extends independentreserveRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -56,9 +57,15 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        const url = this.urls['api']['ws'] + '?subscribe=ticker-' + market['base'] + '-' + market['quote'];
-        const messageHash = 'trades:' + symbol;
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        if (wsUrl === undefined) {
+            throw new ExchangeError (this.id + ' watchTrades() has no websocket url');
+        }
+        const baseId = this.safeString (market, 'base', '');
+        const quoteId = this.safeString (market, 'quote', '');
+        const url = wsUrl + '?subscribe=ticker-' + baseId + '-' + quoteId;
+        const messageHash = 'trades:' + symbolValue;
         const trades = await this.watch (url, messageHash, undefined, messageHash);
         return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
     }
@@ -95,7 +102,7 @@ export default class independentreserve extends independentreserveRest {
         const trade = this.parseWsTrade (data);
         stored.append (trade);
         this.trades[symbol] = stored;
-        client.resolve (this.trades[symbol], messageHash);
+        client.resolve (stored, messageHash);
     }
 
     override parseWsTrade (trade: Dict, market: Market = undefined): Trade {
@@ -144,17 +151,21 @@ export default class independentreserve extends independentreserveRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        if (limit === undefined) {
-            limit = 100;
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const limitResolved: Int = (limit === undefined) ? 100 : limit;
+        const limitString = this.numberToString (limitResolved);
+        const wsUrl = this.safeString (this.urls['api'], 'ws');
+        if (wsUrl === undefined) {
+            throw new ExchangeError (this.id + ' watchOrderBook() has no websocket url');
         }
-        const limitString = this.numberToString (limit);
-        const url = this.urls['api']['ws'] + '/orderbook/' + limitString + '?subscribe=' + market['base'] + '-' + market['quote'];
-        const messageHash = 'orderbook:' + symbol + ':' + limitString;
+        const baseId = this.safeString (market, 'base', '');
+        const quoteId = this.safeString (market, 'quote', '');
+        const url = wsUrl + '/orderbook/' + limitString + '?subscribe=' + baseId + '-' + quoteId;
+        const messageHash = 'orderbook:' + symbolValue + ':' + limitString;
         const subscription: Dict = {
             'receivedSnapshot': false,
         };
-        const orderbook = await this.watch (url, messageHash, undefined, messageHash, subscription);
+        const orderbook: WsOrderBook = await this.watch (url, messageHash, undefined, messageHash, subscription);
         return orderbook.limit ();
     }
 
@@ -187,11 +198,14 @@ export default class independentreserve extends independentreserveRest {
             return;
         }
         const parts = channel.split ('/');
-        const depth = this.safeString (parts, 1);
+        const depth = this.safeString (parts, 1, '');
         const baseId = this.safeString (parts, 2);
         const quoteId = this.safeString (parts, 3);
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return;
+        }
         const symbol = base + '/' + quote;
         const orderBook = this.safeDict (message, 'Data', {});
         const messageHash = 'orderbook:' + symbol + ':' + depth;
@@ -219,8 +233,8 @@ export default class independentreserve extends independentreserveRest {
             orderbook['timestamp'] = timestamp;
             orderbook['datetime'] = this.iso8601 (timestamp);
         }
-        const checksum = this.handleOption ('watchOrderBook', 'checksum', true);
-        if ((checksum === true) && (receivedSnapshot === true)) {
+        const checksum: Bool = this.handleOption ('watchOrderBook', 'checksum', true);
+        if ((checksum === true) && (receivedSnapshot)) {
             const storedAsks = orderbook['asks'];
             const storedBids = orderbook['bids'];
             const asksLength = storedAsks.length;
@@ -228,12 +242,12 @@ export default class independentreserve extends independentreserveRest {
             let payload = '';
             for (let i = 0; i < 10; i++) {
                 if (i < bidsLength) {
-                    payload = payload + this.valueToChecksum (storedBids[i][0]) + this.valueToChecksum (storedBids[i][1]);
+                    payload = payload + this.valueToChecksum (this.safeNumber (storedBids[i], 0)) + this.valueToChecksum (this.safeNumber (storedBids[i], 1));
                 }
             }
             for (let i = 0; i < 10; i++) {
                 if (i < asksLength) {
-                    payload = payload + this.valueToChecksum (storedAsks[i][0]) + this.valueToChecksum (storedAsks[i][1]);
+                    payload = payload + this.valueToChecksum (this.safeNumber (storedAsks[i], 0)) + this.valueToChecksum (this.safeNumber (storedAsks[i], 1));
                 }
             }
             const calculatedChecksum = this.crc32 (payload, false);
@@ -246,7 +260,7 @@ export default class independentreserve extends independentreserveRest {
                 return;
             }
         }
-        if (receivedSnapshot === true) {
+        if (receivedSnapshot) {
             client.resolve (orderbook, messageHash);
         }
     }
@@ -255,11 +269,13 @@ export default class independentreserve extends independentreserveRest {
         // toFixed returns a zero-padded *string* in js but a *number* in
         // go/c#/java, dropping trailing zeros. decimalToPrecision with
         // PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        let result: any = this.decimalToPrecision (value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
-        result = result.replace ('.', '');
+        const padded: string = this.decimalToPrecision (value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
+        const digits = padded.replace ('.', '');
         // remove leading zeros
-        result = this.parseNumber (result);
-        result = this.numberToString (result);
+        const result = this.numberToString (this.parseNumber (digits));
+        if (result === undefined) {
+            return '';
+        }
         return result;
     }
 
@@ -268,7 +284,7 @@ export default class independentreserve extends independentreserveRest {
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any) {
+    override handleDeltas (bookside: any, deltas: any[]) {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -304,7 +320,7 @@ export default class independentreserve extends independentreserveRest {
             'OrderBookSnapshot': this.handleOrderBook,
             'OrderBookChange': this.handleOrderBook,
         };
-        const handler = (event === undefined) ? undefined : this.safeValue (handlers, event);
+        const handler = this.safeValue (handlers, event);
         if (handler !== undefined) {
             handler.call (this, client, message);
             return;

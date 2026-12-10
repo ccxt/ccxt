@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,24 +10,24 @@ use ccxt::exchange_generated::ExchangeBase;
 pub fn testEncode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    let mut input: Value = Value::Str("encode-test".to_string());
-    let mut encoded: Value = exchange.encode(input.clone());
-    let mut decoded: Value = exchange.decode(encoded.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&decoded, &input)))));
+    let input: Value = Value::Str("encode-test".into());
+    let encoded: ccxt::value::Bytes = exchange.encode(input.clone());
+    let decoded: Option<String> = exchange.decode(&encoded).as_str().map(str::to_owned);
+    assert!(((decoded.as_deref() == input.as_str())));
 }
 pub fn testDecode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    let mut input: Value = Value::Str("decode-test".to_string());
-    let mut encoded: Value = exchange.encode(input.clone());
-    let mut decoded: Value = exchange.decode(encoded.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&decoded, &input)))));
+    let input: Value = Value::Str("decode-test".into());
+    let encoded: ccxt::value::Bytes = exchange.encode(input.clone());
+    let decoded: Option<String> = exchange.decode(&encoded).as_str().map(str::to_owned);
+    assert!(((decoded.as_deref() == input.as_str())));
 }
 pub fn testEncodeDecode() {
     testEncode();

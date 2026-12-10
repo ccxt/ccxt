@@ -6,7 +6,7 @@ import Exchange from './abstract/bit2c.js';
 import { ExchangeError, InvalidNonce, AuthenticationError, PermissionDenied, NotSupported, OrderNotFound, ArgumentsRequired } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress, NullableDict, FeeString, Endpoint, List } from './base/types.js';
+import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, TradingFees, int, DepositAddress, NullableDict, FeeString, Endpoint, List, Bool } from './base/types.js';
 
 ;
 
@@ -17,7 +17,7 @@ import type { Balances, Currency, Dict, Int, Market, Num, Order, OrderBook, Orde
  * @augments Exchange
  */
 export default class bit2c extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'bit2c',
             'name': 'Bit2C',
@@ -213,7 +213,7 @@ export default class bit2c extends Exchange {
             },
             'options': {
                 'fetchTrades': {
-                    'method': 'public_get_exchanges_pair_trades',
+                    'method': 'publicGetExchangesPairTrades',
                 },
             },
             'features': {
@@ -291,7 +291,7 @@ export default class bit2c extends Exchange {
         });
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
@@ -302,8 +302,9 @@ export default class bit2c extends Exchange {
             const code = codes[i];
             const account = this.account ();
             const currency = this.currency (code);
-            const uppercase = currency['id'].toUpperCase ();
-            if (uppercase in response) {
+            const currencyId = this.safeString (currency, 'id', '');
+            const uppercase = currencyId.toUpperCase ();
+            if (this.safeString (response, uppercase) !== undefined) {
                 account['free'] = this.safeString (response, 'AVAILABLE_' + uppercase);
                 account['total'] = this.safeString (response, uppercase);
             }
@@ -396,8 +397,8 @@ export default class bit2c extends Exchange {
         // feed filters these rows out, so a non-positive amount is a dead order
         // their full snapshot failed to purge - it is removed here, which also
         // uncrosses the book. rows are positional price and amount pairs
-        const rawBids = this.safeList (orderbook, 'bids', []);
-        const rawAsks = this.safeList (orderbook, 'asks', []);
+        const rawBids: any[][] = this.safeList (orderbook, 'bids', []);
+        const rawAsks: any[][] = this.safeList (orderbook, 'asks', []);
         const bids = [];
         const asks = [];
         for (let i = 0; i < rawBids.length; i++) {
@@ -486,7 +487,7 @@ export default class bit2c extends Exchange {
         }
         const market = this.market (symbol);
         const optionValue = this.safeString (this.options, 'fetchTradesMethod'); // kept here for backward compatibility #29154
-        const method = this.handleOption ('fetchTrades', 'method', optionValue); // public_get_exchanges_pair_trades or public_get_exchanges_pair_lasttrades
+        const method = this.safeString (this.handleOptionAndParams ({}, 'fetchTrades', 'method', optionValue), 0); // publicGetExchangesPairTrades or publicGetExchangesPairLasttrades
         const request: Dict = {
             'pair': market['id'],
         };
@@ -497,7 +498,7 @@ export default class bit2c extends Exchange {
             request['limit'] = limit; // max 100000
         }
         let responseList: Dict[] = [];
-        if (method === 'public_get_exchanges_pair_trades') {
+        if ((method === 'publicGetExchangesPairTrades') || (method === 'public_get_exchanges_pair_trades')) {
             const response = await this.publicGetExchangesPairTrades (this.extend (request, params));
             //
             //     [
@@ -728,8 +729,9 @@ export default class bit2c extends Exchange {
         //
         let orderUnified: NullableDict = undefined;
         let isNewOrder = false;
-        if ('NewOrder' in order) {
-            orderUnified = order['NewOrder'];
+        const newOrder = this.safeValue (order, 'NewOrder');
+        if (newOrder !== undefined) {
+            orderUnified = newOrder;
             isNewOrder = true;
         } else {
             orderUnified = order;
@@ -831,7 +833,8 @@ export default class bit2c extends Exchange {
         }
         request['take'] = limit;
         if (since !== undefined) {
-            request['toTime'] = this.yyyymmdd (this.milliseconds (), '.');
+            const toMs = this.milliseconds ();
+            request['toTime'] = this.yyyymmdd (toMs, '.');
             request['fromTime'] = this.yyyymmdd (since, '.');
         }
         if (symbol !== undefined) {
@@ -877,14 +880,11 @@ export default class bit2c extends Exchange {
         //         }
         //     ]
         //
-        let responseList: Dict[] = [];
-        if (response !== undefined) {
-            responseList = this.toArray (response);
-        }
+        const responseList = this.toArray (response);
         return this.parseTrades (responseList, market, since, limit);
     }
 
-    removeCommaFromValue (str: any) {
+    removeCommaFromValue (str: string): string {
         let newString = '';
         const strParts = str.split (',');
         for (let i = 0; i < strParts.length; i++) {
@@ -934,20 +934,26 @@ export default class bit2c extends Exchange {
         let fee: FeeString = undefined;
         let side: string;
         let makerOrTaker: Str = undefined;
+        let tradeMarket: Market = undefined;
         const reference = this.safeString (trade, 'reference');
         if (reference !== undefined) {
             id = reference;
             timestamp = this.safeTimestamp (trade, 'ticks');
-            price = this.safeString (trade, 'price');
-            price = this.removeCommaFromValue (price);
+            const rawPrice = this.safeString (trade, 'price');
+            if (rawPrice !== undefined) {
+                price = this.removeCommaFromValue (rawPrice);
+            }
             amount = this.safeString (trade, 'firstAmount');
             const reference_parts = reference.split ('|'); // reference contains 'pair|orderId_by_taker|orderId_by_maker'
             const marketId = this.safeString (trade, 'pair');
-            market = this.safeMarket (marketId, market);
-            market = this.safeMarket (reference_parts[0], market);
-            const isMaker = this.safeBool (trade, 'isMaker');
-            makerOrTaker = (isMaker === true) ? 'maker' : 'taker';
-            orderId = (isMaker === true) ? reference_parts[2] : reference_parts[1];
+            const marketByPair = this.safeMarket (marketId, market);
+            tradeMarket = this.safeMarket (reference_parts[0], marketByPair);
+            const isMaker = this.safeBool (trade, 'isMaker', false);
+            makerOrTaker = isMaker ? 'maker' : 'taker';
+            orderId = this.safeString (reference_parts, 1);
+            if (isMaker) {
+                orderId = this.safeString (reference_parts, 2);
+            }
             const action = this.safeInteger (trade, 'action');
             if (action === 0) {
                 side = 'buy';
@@ -966,22 +972,20 @@ export default class bit2c extends Exchange {
             id = this.safeString (trade, 'tid');
             price = this.safeString (trade, 'price');
             amount = this.safeString (trade, 'amount');
+            tradeMarket = this.safeMarket (undefined, market);
             side = this.safeValue (trade, 'isBid');
             if (side !== undefined) {
-                if ((side !== undefined) && (side !== '')) {
-                    side = 'buy';
-                } else {
-                    side = 'sell';
-                }
+                // safeValue already drops an empty string, so a present isBid is a buy here
+                side = 'buy';
             }
         }
-        market = this.safeMarket (undefined, market);
+        const marketResolved = this.safeMarket (undefined, tradeMarket);
         return this.safeTrade ({
             'info': trade,
             'id': id,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': orderId,
             'type': undefined,
             'side': side,
@@ -990,7 +994,7 @@ export default class bit2c extends Exchange {
             'amount': amount,
             'cost': undefined,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
 
     isFiat (code: Str): boolean {
@@ -1027,7 +1031,7 @@ export default class bit2c extends Exchange {
         return this.parseDepositAddress (response, currency);
     }
 
-    override parseDepositAddress (depositAddress: any, currency: Currency = undefined): DepositAddress {
+    override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
         //
         //     {
         //         "address": "0xf14b94518d74aff2b1a6d3429471bcfcd3881d42",
@@ -1046,17 +1050,24 @@ export default class bit2c extends Exchange {
         } as DepositAddress;
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
-        let url = this.urls['api']['rest'] + '/' + this.implodeParams (path, params);
-        if (api === 'public') {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const apiUrl = this.safeString (this.urls['api'], 'rest');
+        if (apiUrl === undefined) {
+            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + '/' + this.implodeParams (path, params);
+        let requestBody: Str = undefined;
+        let requestHeaders: NullableDict = undefined;
+        if (api[0] === 'public') {
             url += '.json';
         } else {
             this.checkRequiredCredentials ();
-            const nonce = this.nonce ();
+            // bit2c requires an increasing nonce per key
+            const nonce = this.incrementingNonce ();
             const query = this.extend ({
                 'nonce': nonce,
             }, params);
@@ -1066,19 +1077,21 @@ export default class bit2c extends Exchange {
                     url += '?' + auth;
                 }
             } else {
-                body = auth;
+                requestBody = auth;
             }
             const signature = this.hmac (this.encode (auth), this.encode (this.secret), sha512, 'base64');
-            headers = {
+            requestHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'key': this.apiKey,
                 'sign': signature,
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const bodyResult = requestBody;
+        const headersResult = requestHeaders;
+        return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

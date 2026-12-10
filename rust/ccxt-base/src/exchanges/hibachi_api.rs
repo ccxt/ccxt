@@ -8,148 +8,148 @@
 #![allow(non_snake_case, unused, dead_code, clippy::all)]
 
 use crate::Value;
-use super::hibachi::HibachiCore;
+use super::hibachi::Hibachi;
 use crate::exchange::ExchangeRuntime;
 
-impl HibachiCore {
+impl Hibachi {
     /// Auto-generated wrapper for the `publicGetMarketExchangeInfo` implicit endpoint.
-    pub async fn public_get_market_exchange_info(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_exchange_info".to_string()), optional_args).await
+    pub async fn public_get_market_exchange_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_exchange_info", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketInventory` implicit endpoint.
-    pub async fn public_get_market_inventory(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_inventory".to_string()), optional_args).await
+    pub async fn public_get_market_inventory(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_market_inventory".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataPrices` implicit endpoint.
-    pub async fn public_get_market_data_prices(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_prices".to_string()), optional_args).await
+    pub async fn public_get_market_data_prices(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_market_data_prices".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataStats` implicit endpoint.
-    pub async fn public_get_market_data_stats(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_stats".to_string()), optional_args).await
+    pub async fn public_get_market_data_stats(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("public_get_market_data_stats".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataTrades` implicit endpoint.
-    pub async fn public_get_market_data_trades(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_trades".to_string()), optional_args).await
+    pub async fn public_get_market_data_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_data_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataKlines` implicit endpoint.
-    pub async fn public_get_market_data_klines(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_klines".to_string()), optional_args).await
+    pub async fn public_get_market_data_klines(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_data_klines", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataOpenInterest` implicit endpoint.
-    pub async fn public_get_market_data_open_interest(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_open_interest".to_string()), optional_args).await
+    pub async fn public_get_market_data_open_interest(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_data_open_interest", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataOrderbook` implicit endpoint.
-    pub async fn public_get_market_data_orderbook(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_orderbook".to_string()), optional_args).await
+    pub async fn public_get_market_data_orderbook(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_data_orderbook", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetMarketDataFundingRates` implicit endpoint.
-    pub async fn public_get_market_data_funding_rates(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_market_data_funding_rates".to_string()), optional_args).await
+    pub async fn public_get_market_data_funding_rates(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_market_data_funding_rates", optional_args).await
     }
 
     /// Auto-generated wrapper for the `publicGetExchangeUtcTimestamp` implicit endpoint.
-    pub async fn public_get_exchange_utc_timestamp(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("public_get_exchange_utc_timestamp".to_string()), optional_args).await
+    pub async fn public_get_exchange_utc_timestamp(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("public_get_exchange_utc_timestamp", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetCapitalBalance` implicit endpoint.
-    pub async fn private_get_capital_balance(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_capital_balance".to_string()), optional_args).await
+    pub async fn private_get_capital_balance(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_capital_balance".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetCapitalHistory` implicit endpoint.
-    pub async fn private_get_capital_history(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_capital_history".to_string()), optional_args).await
+    pub async fn private_get_capital_history(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_capital_history".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetCapitalDepositInfo` implicit endpoint.
-    pub async fn private_get_capital_deposit_info(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_capital_deposit_info".to_string()), optional_args).await
+    pub async fn private_get_capital_deposit_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_capital_deposit_info", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeAccountInfo` implicit endpoint.
-    pub async fn private_get_trade_account_info(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_account_info".to_string()), optional_args).await
+    pub async fn private_get_trade_account_info(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_trade_account_info", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeAccountTrades` implicit endpoint.
-    pub async fn private_get_trade_account_trades(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_account_trades".to_string()), optional_args).await
+    pub async fn private_get_trade_account_trades(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_trade_account_trades", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeAccountTradingHistory` implicit endpoint.
-    pub async fn private_get_trade_account_trading_history(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_account_trading_history".to_string()), optional_args).await
+    pub async fn private_get_trade_account_trading_history(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_get_trade_account_trading_history".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeAccountSettlementsHistory` implicit endpoint.
-    pub async fn private_get_trade_account_settlements_history(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_account_settlements_history".to_string()), optional_args).await
+    pub async fn private_get_trade_account_settlements_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_trade_account_settlements_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeOrders` implicit endpoint.
-    pub async fn private_get_trade_orders(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_orders".to_string()), optional_args).await
+    pub async fn private_get_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::List> {
+        self.call_method_as("private_get_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeOrder` implicit endpoint.
-    pub async fn private_get_trade_order(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_order".to_string()), optional_args).await
+    pub async fn private_get_trade_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_trade_order", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateGetTradeOrdersHistory` implicit endpoint.
-    pub async fn private_get_trade_orders_history(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_get_trade_orders_history".to_string()), optional_args).await
+    pub async fn private_get_trade_orders_history(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_get_trade_orders_history", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePutTradeOrder` implicit endpoint.
-    pub async fn private_put_trade_order(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_put_trade_order".to_string()), optional_args).await
+    pub async fn private_put_trade_order(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_put_trade_order".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteTradeOrder` implicit endpoint.
-    pub async fn private_delete_trade_order(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_delete_trade_order".to_string()), optional_args).await
+    pub async fn private_delete_trade_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_delete_trade_order", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privateDeleteTradeOrders` implicit endpoint.
-    pub async fn private_delete_trade_orders(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_delete_trade_orders".to_string()), optional_args).await
+    pub async fn private_delete_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_delete_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeOrder` implicit endpoint.
-    pub async fn private_post_trade_order(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_post_trade_order".to_string()), optional_args).await
+    pub async fn private_post_trade_order(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_post_trade_order", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeOrders` implicit endpoint.
-    pub async fn private_post_trade_orders(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_post_trade_orders".to_string()), optional_args).await
+    pub async fn private_post_trade_orders(&mut self, optional_args: &[&Value]) -> Option<crate::value::Dict> {
+        self.call_method_as("private_post_trade_orders", optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCapitalWithdraw` implicit endpoint.
-    pub async fn private_post_capital_withdraw(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_post_capital_withdraw".to_string()), optional_args).await
+    pub async fn private_post_capital_withdraw(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_capital_withdraw".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostCapitalTransfer` implicit endpoint.
-    pub async fn private_post_capital_transfer(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_post_capital_transfer".to_string()), optional_args).await
+    pub async fn private_post_capital_transfer(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_capital_transfer".into()), optional_args).await
     }
 
     /// Auto-generated wrapper for the `privatePostTradeAccountLeverage` implicit endpoint.
-    pub async fn private_post_trade_account_leverage(&mut self, optional_args: &[Value]) -> Value {
-        self.call_method(Value::Str("private_post_trade_account_leverage".to_string()), optional_args).await
+    pub async fn private_post_trade_account_leverage(&mut self, optional_args: &[&Value]) -> Value {
+        self.call_method(Value::Str("private_post_trade_account_leverage".into()), optional_args).await
     }
 
 }

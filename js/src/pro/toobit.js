@@ -21,11 +21,11 @@ export default class toobit extends toobitRest {
                 'watchOrderBook': true,
                 'watchOrderBookForSymbols': true,
                 'watchOrders': true,
+                'watchPositions': true,
                 'watchTicker': true,
                 'watchTickers': true,
                 'watchTrades': true,
                 'watchTradesForSymbols': true,
-                // 'watchPosition': false,
             },
             'urls': {
                 'api': {
@@ -73,6 +73,33 @@ export default class toobit extends toobitRest {
         return {
             'ping': this.milliseconds(),
         };
+    }
+    handleListMessage(client, message) {
+        for (let i = 0; i < message.length; i++) {
+            // a non-object element reads as {}, which carries no event name and is ignored
+            this.handleListItem(client, this.safeDict(message, i, {}));
+        }
+    }
+    handleListItem(client, item) {
+        // private streams
+        const methods = {
+            'trade': this.handleTrades,
+            'kline': this.handleOHLCV,
+            'realtimes': this.handleTickers,
+            'depth': this.handleOrderBookPartialSnapshot,
+            'diffDepth': this.handleOrderBook,
+            'outboundAccountInfo': this.handleBalance,
+            'outboundContractAccountInfo': this.handleBalance,
+            'executionReport': this.handleOrder,
+            'contractExecutionReport': this.handleOrder,
+            'ticketInfo': this.handleMyTrade,
+            'outboundContractPositionInfo': this.handlePositions,
+        };
+        const event = this.safeString(item, 'e');
+        const method = this.safeValue(methods, event);
+        if (method !== undefined) {
+            method.call(this, client, item);
+        }
     }
     handleMessage(client, message) {
         //
@@ -138,20 +165,9 @@ export default class toobit extends toobitRest {
             'ticketInfo': this.handleMyTrade,
             'outboundContractPositionInfo': this.handlePositions,
         };
-        const method = (topic === undefined) ? undefined : this.safeValue(methods, topic);
+        const method = this.safeValue(methods, topic);
         if (method !== undefined) {
             method.call(this, client, message);
-        }
-        else {
-            // check private streams
-            for (let i = 0; i < message.length; i++) {
-                const item = message[i];
-                const event = this.safeString(item, 'e');
-                const method2 = (event === undefined) ? undefined : this.safeValue(methods, event);
-                if (method2 !== undefined) {
-                    method2.call(this, client, item);
-                }
-            }
         }
     }
     handleIncomingPong(client, pongTimestamp) {
@@ -168,8 +184,8 @@ export default class toobit extends toobitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -187,30 +203,26 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
-        const subParams = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market(symbol);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             messageHashes.push('trade::' + symbol);
-            const rawHash = market['id'];
-            subParams.push(rawHash);
         }
-        const marketIds = this.marketIds(symbols);
-        const url = this.urls['api']['ws']['common'] + '/quote/ws/v1';
+        const marketIds = this.marketIds(symbolsNormalized);
         const request = {
             'symbol': marketIds.join(','),
             'topic': 'trade',
             'event': 'sub',
         };
-        const trades = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
+        const trades = await this.watchMultiple(this.safeString(this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend(request, params), messageHashes);
+        const first = this.safeDict(trades, 0);
+        const tradeSymbol = this.safeString(first, 'symbol');
+        let limitResolved = limit;
         if (this.newUpdates) {
-            const first = this.safeDict(trades, 0);
-            const tradeSymbol = this.safeString(first, 'symbol');
-            limit = trades.getLimit(tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     handleTrades(client, message) {
         //
@@ -238,24 +250,22 @@ export default class toobit extends toobitRest {
         //
         const marketId = this.safeString(message, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger(this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache(limit);
         }
         const stored = this.trades[symbol];
         const data = this.safeList(message, 'data', []);
-        const parsed = this.parseWsTrades(data, market);
-        for (let i = 0; i < parsed.length; i++) {
-            const trade = parsed[i];
-            trade['symbol'] = symbol;
-            stored.append(trade);
+        const parsedTrades = this.arrayConcat(this.parseWsTrades(data, market), []);
+        for (let i = 0; i < parsedTrades.length; i++) {
+            stored.append(parsedTrades[i]);
         }
         const messageHash = 'trade::' + symbol;
         client.resolve(stored, messageHash);
     }
     parseWsTrade(trade, market = undefined) {
-        return this.parseTrade(trade, market);
+        return this.parseTrade(this.extend({}, trade), market);
     }
     /**
      * @method
@@ -273,7 +283,8 @@ export default class toobit extends toobitRest {
     async watchOHLCV(symbol, timeframe = '1m', since = undefined, limit = undefined, params = {}) {
         params['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols([[symbol, timeframe]], since, limit, params);
-        return result[symbol][timeframe];
+        const bySymbol = result[symbol];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -291,23 +302,23 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const url = this.urls['api']['ws']['common'] + '/quote/ws/v1';
+        const url = this.safeString(this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
         const messageHashes = [];
         const timeframes = this.safeDict(this.options['ws'], 'timeframes', {});
         const marketIds = [];
-        let selectedTimeframe = undefined;
+        let selectedTimeframe = '';
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
-            const symbolStr = this.safeString(data, 0);
+            const data = this.safeList(symbolsAndTimeframes, i);
+            const symbolStr = this.safeString(data, 0, '');
             const market = this.market(symbolStr);
-            const marketId = market['id'];
+            const marketId = this.safeString(market, 'id', '');
             const unfiedTimeframe = this.safeString(data, 1, '1m');
             const rawTimeframe = this.safeString(timeframes, unfiedTimeframe, unfiedTimeframe);
-            if (selectedTimeframe !== undefined && selectedTimeframe !== rawTimeframe) {
+            if (selectedTimeframe !== '' && selectedTimeframe !== rawTimeframe) {
                 throw new NotSupported(this.id + ' watchOHLCVForSymbols() only supports a single timeframe for all symbols');
             }
             else {
-                selectedTimeframe = rawTimeframe;
+                selectedTimeframe = this.safeString(timeframes, unfiedTimeframe, unfiedTimeframe);
             }
             marketIds.push(marketId);
             messageHashes.push('ohlcv::' + symbolStr + '::' + unfiedTimeframe);
@@ -318,10 +329,11 @@ export default class toobit extends toobitRest {
             'event': 'sub',
         };
         const [symbol, timeframe, stored] = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = stored.getLimit(symbol, limit);
+            limitResolved = stored.getLimit(symbol, limit);
         }
-        const filtered = this.filterBySinceLimit(stored, since, limit, 0, true);
+        const filtered = this.filterBySinceLimit(stored, since, limitResolved, 0, true);
         return this.createOHLCVObject(symbol, timeframe, filtered);
     }
     handleOHLCV(client, message) {
@@ -352,7 +364,7 @@ export default class toobit extends toobitRest {
         //
         const marketId = this.safeString(message, 'symbol');
         const market = this.market(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const params = this.safeDict(message, 'params', {});
         const timeframeId = this.safeString(params, 'klineType');
         const timeframe = this.findTimeframe(timeframeId);
@@ -407,9 +419,9 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbol = this.symbol(symbol);
-        const tickers = await this.watchTickers([symbol], params);
-        return tickers[symbol];
+        const symbolValue = this.symbol(symbol);
+        const tickers = await this.watchTickers([symbolValue], params);
+        return tickers[symbolValue];
     }
     /**
      * @method
@@ -425,30 +437,28 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const messageHashes = [];
-        const subParams = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market(symbol);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             messageHashes.push('ticker::' + symbol);
-            const rawHash = market['id'];
-            subParams.push(rawHash);
         }
-        const marketIds = this.marketIds(symbols);
-        const url = this.urls['api']['ws']['common'] + '/quote/ws/v1';
+        const marketIds = this.marketIds(symbolsNormalized);
         const request = {
             'symbol': marketIds.join(','),
             'topic': 'realtimes',
             'event': 'sub',
         };
-        const ticker = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
+        const ticker = await this.watchMultiple(this.safeString(this.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, this.extend(request, params), messageHashes);
         if (this.newUpdates) {
             const result = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString(ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     handleTickers(client, message) {
         //
@@ -492,7 +502,7 @@ export default class toobit extends toobitRest {
         }
         const newTickers = {};
         for (let i = 0; i < data.length; i++) {
-            const ticker = data[i];
+            const ticker = this.safeDict(data, i, {});
             const parsed = this.parseWsTicker(ticker);
             const symbol = parsed['symbol'];
             if (symbol !== undefined) {
@@ -501,8 +511,7 @@ export default class toobit extends toobitRest {
             if (symbol !== undefined) {
                 newTickers[symbol] = parsed;
             }
-            const messageHash = 'ticker::' + symbol;
-            client.resolve(parsed, messageHash);
+            client.resolve(parsed, 'ticker::' + this.safeString(parsed, 'symbol', ''));
         }
         client.resolve(newTickers, 'tickers');
     }
@@ -522,8 +531,8 @@ export default class toobit extends toobitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -542,26 +551,21 @@ export default class toobit extends toobitRest {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
-        let channel = undefined;
-        [channel, params] = this.handleOptionAndParams(params, 'watchOrderBookForSymbols', 'channel', 'depth');
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
+        const [channel, paramsChannel] = this.handleOptionStringAndParams(params, 'watchOrderBookForSymbols', 'channel', 'depth');
         const messageHashes = [];
-        const subParams = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const market = this.market(symbol);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             messageHashes.push('orderBook::' + symbol + '::' + channel);
-            const rawHash = market['id'];
-            subParams.push(rawHash);
         }
-        const marketIds = this.marketIds(symbols);
-        const url = this.urls['api']['ws']['common'] + '/quote/ws/v1';
+        const marketIds = this.marketIds(symbolsNormalized);
+        const url = this.safeString(this.urls['api']['ws'], 'common', '') + '/quote/ws/v1';
         const request = {
             'symbol': marketIds.join(','),
             'topic': channel,
             'event': 'sub',
         };
-        const orderbook = await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
+        const orderbook = await this.watchMultiple(url, messageHashes, this.extend(request, paramsChannel), messageHashes);
         return orderbook.limit();
     }
     handleOrderBook(client, message) {
@@ -587,7 +591,7 @@ export default class toobit extends toobitRest {
         //     }
         //
         const isSnapshot = this.safeBool(message, 'f', false);
-        if (isSnapshot === true) {
+        if (isSnapshot) {
             this.setOrderBookSnapshot(client, message, 'diffDepth');
             return;
         }
@@ -596,7 +600,7 @@ export default class toobit extends toobitRest {
         const symbol = market['symbol'];
         const data = this.safeList(message, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict(data, i);
             const messageHash = 'orderBook::' + symbol + '::' + 'diffDepth';
             if (!(symbol in this.orderbooks)) {
                 const limit = this.safeInteger(this.options['ws'], 'orderBookLimit', 1000);
@@ -649,7 +653,7 @@ export default class toobit extends toobitRest {
             return;
         }
         for (let i = 0; i < length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict(data, i);
             const marketId = this.safeString(entry, 's');
             const symbol = this.safeSymbol(marketId);
             const messageHash = 'orderBook::' + symbol + '::' + channel;
@@ -678,30 +682,38 @@ export default class toobit extends toobitRest {
             await this.loadMarkets();
         }
         await this.authenticate();
-        let marketType = undefined;
-        [marketType, params] = this.handleMarketTypeAndParams('watchBalance', undefined, params);
+        const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('watchBalance', undefined, params);
         const isSpot = (marketType === 'spot');
-        const type = isSpot ? 'spot' : 'contract';
+        let type = 'contract';
+        if (isSpot) {
+            type = 'spot';
+        }
         const spotSubHash = 'spot:balance';
         const swapSubHash = 'contract:private';
         const spotMessageHash = 'spot:balance';
         const swapMessageHash = 'contract:balance';
-        const messageHash = isSpot ? spotMessageHash : swapMessageHash;
-        const subscriptionHash = isSpot ? spotSubHash : swapSubHash;
-        if (subscriptionHash === undefined) {
-            throw new ArgumentsRequired(this.id + ' watchBalance() requires a subscription hash');
+        let messageHash = swapMessageHash;
+        if (isSpot) {
+            messageHash = spotMessageHash;
+        }
+        let subscriptionHash = swapSubHash;
+        if (isSpot) {
+            subscriptionHash = spotSubHash;
         }
         const url = this.getUserStreamUrl();
         const client = this.client(url);
-        this.setBalanceCache(client, marketType, subscriptionHash, params);
+        this.setBalanceCache(client, marketType, subscriptionHash, paramsMarketType);
         client.future(type + ':fetchBalanceSnapshot');
-        return await this.watch(url, messageHash, params, subscriptionHash);
+        return await this.watch(url, messageHash, paramsMarketType, subscriptionHash);
     }
     setBalanceCache(client, marketType, subscriptionHash = undefined, params = {}) {
         if ((subscriptionHash === undefined) || (subscriptionHash in client.subscriptions)) {
             return;
         }
-        const type = (marketType === 'spot') ? 'spot' : 'contract';
+        let type = 'contract';
+        if (marketType === 'spot') {
+            type = 'spot';
+        }
         const messageHash = type + ':fetchBalanceSnapshot';
         if (!(messageHash in client.futures)) {
             client.future(messageHash);
@@ -745,13 +757,17 @@ export default class toobit extends toobitRest {
         const channel = this.safeString(message, 'e');
         const data = this.safeList(message, 'B', []);
         const timestamp = this.safeInteger(message, 'E');
-        const type = (channel === 'outboundContractAccountInfo') ? 'contract' : 'spot';
+        let type = 'spot';
+        if (channel === 'outboundContractAccountInfo') {
+            type = 'contract';
+        }
         if (!(type in this.balance)) {
             this.balance[type] = {};
         }
-        this.balance[type]['info'] = data;
-        this.balance[type]['timestamp'] = timestamp;
-        this.balance[type]['datetime'] = this.iso8601(timestamp);
+        const typeBalance = this.safeDict(this.balance, type, {});
+        typeBalance['info'] = this.safeList(message, 'B', []);
+        typeBalance['timestamp'] = timestamp;
+        typeBalance['datetime'] = this.iso8601(timestamp);
         for (let i = 0; i < data.length; i++) {
             const balance = data[i];
             const currencyId = this.safeString(balance, 'a');
@@ -760,16 +776,19 @@ export default class toobit extends toobitRest {
             account['info'] = balance;
             account['used'] = this.safeString(balance, 'l');
             account['free'] = this.safeString(balance, 'f');
-            if ((type !== undefined) && (code !== undefined)) {
-                this.balance[type][code] = account;
+            if (code !== undefined) {
+                typeBalance[code] = account;
             }
         }
-        this.balance[type] = this.safeBalance(this.balance[type]);
+        this.balance[type] = this.safeBalance(typeBalance);
         client.resolve(this.balance[type], type + ':balance');
     }
     async loadBalanceSnapshot(client, messageHash, marketType) {
         const response = await this.fetchBalance({ 'type': marketType });
-        const type = (marketType === 'spot') ? 'spot' : 'contract';
+        let type = 'contract';
+        if (marketType === 'spot') {
+            type = 'spot';
+        }
         this.balance[type] = this.extend(response, this.safeDict(this.balance, type, {}));
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
@@ -797,17 +816,18 @@ export default class toobit extends toobitRest {
         }
         await this.authenticate();
         const market = this.marketOrNull(symbol);
-        symbol = this.safeString(market, 'symbol', symbol);
+        const symbolValue = this.safeString(market, 'symbol', symbol);
         let messageHash = 'orders';
-        if (symbol !== undefined) {
-            messageHash = messageHash + ':' + symbol;
+        if (symbolValue !== undefined) {
+            messageHash = 'orders' + ':' + symbolValue;
         }
         const url = this.getUserStreamUrl();
         const orders = await this.watch(url, messageHash, params, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit(symbol, limit);
+            limitResolved = orders.getLimit(symbolValue, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(orders, symbolValue, since, limitResolved, true);
     }
     handleOrder(client, message) {
         //
@@ -850,7 +870,7 @@ export default class toobit extends toobitRest {
         orders.append(order);
         let messageHash = 'orders';
         client.resolve(orders, messageHash);
-        messageHash = 'orders:' + this.safeString(order, 'symbol');
+        messageHash = 'orders:' + this.safeString(order, 'symbol', '');
         client.resolve(orders, messageHash);
     }
     parseWsOrder(order, market = undefined) {
@@ -918,17 +938,18 @@ export default class toobit extends toobitRest {
         }
         await this.authenticate();
         const market = this.marketOrNull(symbol);
-        symbol = this.safeString(market, 'symbol', symbol);
+        const symbolValue = this.safeString(market, 'symbol', symbol);
         let messageHash = 'myTrades';
-        if (symbol !== undefined) {
-            messageHash = messageHash + ':' + symbol;
+        if (symbolValue !== undefined) {
+            messageHash = 'myTrades' + ':' + symbolValue;
         }
         const url = this.getUserStreamUrl();
         const trades = await this.watch(url, messageHash, params, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit(symbol, limit);
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     handleMyTrade(client, message) {
         //
@@ -954,7 +975,7 @@ export default class toobit extends toobitRest {
         }
         const trade = this.parseMyTrade(message);
         myTrades.append(trade);
-        let messageHash = 'myTrades:' + trade['symbol'];
+        let messageHash = 'myTrades:' + this.safeString(trade, 'symbol', '');
         client.resolve(myTrades, messageHash);
         messageHash = 'myTrades';
         client.resolve(myTrades, messageHash);
@@ -962,8 +983,11 @@ export default class toobit extends toobitRest {
     parseMyTrade(trade, market = undefined) {
         const marketId = this.safeString(trade, 's');
         const ts = this.safeString(trade, 't');
-        const isMaker = (this.safeBool(trade, 'm') === true);
-        const takerOrMaker = isMaker ? 'maker' : 'taker';
+        const isMaker = this.safeBool(trade, 'm', false);
+        let takerOrMaker = 'taker';
+        if (isMaker) {
+            takerOrMaker = 'maker';
+        }
         return this.safeTrade({
             'info': trade,
             'id': this.safeString(trade, 'T'),
@@ -998,33 +1022,32 @@ export default class toobit extends toobitRest {
         await this.authenticate();
         const type = 'swap'; // the only account type that carries positions here
         let messageHash = '';
+        let symbolsNormalized = symbols;
         if (!this.isEmpty(symbols)) {
-            symbols = this.marketSymbols(symbols);
-            if (symbols === undefined) {
+            const marketSymbols = this.marketSymbols(symbols);
+            if (marketSymbols === undefined) {
                 throw new ArgumentsRequired(this.id + ' watchPositions() symbols is required');
             }
-            messageHash = '::' + symbols.join(',');
+            symbolsNormalized = marketSymbols;
+            messageHash = '::' + marketSymbols.join(',');
         }
         messageHash = type + ':positions' + messageHash;
         const url = this.getUserStreamUrl();
         const client = this.client(url);
-        this.setPositionsCache(client, type, symbols);
-        const cache = this.safeValue(this.positions, type);
+        this.setPositionsCache(client, type, symbolsNormalized);
+        const cache = this.safeValue(this.positionsByType, type);
         if (cache === undefined) {
             const snapshot = await client.future(type + ':fetchPositionsSnapshot');
-            return this.filterBySymbolsSinceLimit(snapshot, symbols, since, limit, true);
+            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         const newPositions = await this.watch(url, messageHash, undefined, messageHash);
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit(cache, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit(cache, symbolsNormalized, since, limit, true);
     }
-    setPositionsCache(client, type, symbols = undefined, isPortfolioMargin = false) {
-        if (this.positions === undefined) {
-            this.positions = {};
-        }
-        if (type in this.positions) {
+    setPositionsCache(client, type, symbols = undefined) {
+        if (type in this.positionsByType) {
             return;
         }
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', false);
@@ -1032,11 +1055,11 @@ export default class toobit extends toobitRest {
             const messageHash = type + ':fetchPositionsSnapshot';
             if (!(messageHash in client.futures)) {
                 client.future(messageHash);
-                this.spawn(this.loadPositionsSnapshot, client, messageHash, type, isPortfolioMargin);
+                this.spawn(this.loadPositionsSnapshot, client, messageHash, type);
             }
         }
         else {
-            this.positions[type] = new ArrayCacheBySymbolBySide();
+            this.positionsByType[type] = new ArrayCacheBySymbolBySide();
         }
     }
     async loadPositionsSnapshot(client, messageHash, type) {
@@ -1044,8 +1067,8 @@ export default class toobit extends toobitRest {
             'type': type,
         };
         const positions = await this.fetchPositions(undefined, params);
-        this.positions[type] = new ArrayCacheBySymbolBySide();
-        const cache = this.positions[type];
+        this.positionsByType[type] = new ArrayCacheBySymbolBySide();
+        const cache = this.positionsByType[type];
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             cache.append(position);
@@ -1083,28 +1106,14 @@ export default class toobit extends toobitRest {
         // ]
         //
         const accountType = 'swap';
-        if (this.positions === undefined) {
-            this.positions = {};
+        if (!(accountType in this.positionsByType)) {
+            this.positionsByType[accountType] = new ArrayCacheBySymbolBySide();
         }
-        if (!(accountType in this.positions)) {
-            this.positions[accountType] = new ArrayCacheBySymbolBySide();
-        }
-        const cache = this.positions[accountType];
+        const cache = this.positionsByType[accountType];
         // handleMessage's fallback dispatches one item at a time
-        let rawPositions = message;
-        if (!Array.isArray(message)) {
-            rawPositions = [message];
-        }
-        const newPositions = [];
-        for (let i = 0; i < rawPositions.length; i++) {
-            const rawPosition = rawPositions[i];
-            const position = this.parseWsPosition(rawPosition);
-            const timestamp = this.safeInteger(rawPosition, 'E');
-            position['timestamp'] = timestamp;
-            position['datetime'] = this.iso8601(timestamp);
-            newPositions.push(position);
-            cache.append(position);
-        }
+        const position = this.parseWsPosition(message);
+        const newPositions = [position];
+        cache.append(position);
         // no local may be named `positions` in this method: build/transpile.ts
         // appends `$` to every local name wherever it appears, string literals
         // included, so a local `positions` rewrites the hash prefix below to
@@ -1124,6 +1133,7 @@ export default class toobit extends toobitRest {
     }
     parseWsPosition(position, market = undefined) {
         const marketId = this.safeString(position, 's');
+        const timestamp = this.safeInteger(position, 'E');
         return this.safePosition({
             'info': position,
             'id': undefined,
@@ -1140,8 +1150,8 @@ export default class toobit extends toobitRest {
             'markPrice': this.safeString(position, 'mp'),
             'side': this.safeStringLower(position, 'S'),
             'hedged': undefined,
-            'timestamp': undefined,
-            'datetime': undefined,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
             'maintenanceMargin': this.safeString(position, 'mm'),
             'maintenanceMarginPercentage': undefined,
             'collateral': undefined,
@@ -1155,7 +1165,7 @@ export default class toobit extends toobitRest {
         const time = this.milliseconds();
         const lastAuthenticatedTime = this.safeInteger(this.options['ws'], 'lastAuthenticatedTime', 0);
         const listenKeyRefreshRate = this.safeInteger(this.options['ws'], 'listenKeyRefreshRate', 1200000);
-        const delay = this.sum(listenKeyRefreshRate, 10000);
+        const delay = listenKeyRefreshRate + 10000;
         if (time - lastAuthenticatedTime > delay) {
             this.checkRequiredCredentials();
             // single-flight leader election on a never-dialed client, see
@@ -1183,8 +1193,7 @@ export default class toobit extends toobitRest {
                     // retry rather than dial .../ws/undefined for 20 minutes
                     throw new AuthenticationError(this.id + ' authenticate() received an empty listenKey');
                 }
-                this.options['ws']['listenKey'] = listenKey;
-                this.options['ws']['lastAuthenticatedTime'] = time;
+                this.setWsOptions({ 'listenKey': listenKey, 'lastAuthenticatedTime': time });
                 this.delay(listenKeyRefreshRate, this.keepAliveListenKey, params);
                 // settle the flight: client.resolve () removes the future from
                 // client.futures and wakes every waiter
@@ -1200,6 +1209,9 @@ export default class toobit extends toobitRest {
             await future;
         }
     }
+    setWsOptions(entry) {
+        this.options['ws'] = this.extend(this.safeDict(this.options, 'ws', {}), entry);
+    }
     async keepAliveListenKey(params = {}) {
         const options = this.safeDict(this.options, 'ws', {});
         const listenKey = this.safeString(options, 'listenKey');
@@ -1209,8 +1221,7 @@ export default class toobit extends toobitRest {
         }
         try {
             const response = await this.privatePostApiV1UserDataStream(params);
-            this.options['ws']['listenKey'] = this.safeString(response, 'listenKey');
-            this.options['ws']['lastAuthenticatedTime'] = this.milliseconds();
+            this.setWsOptions({ 'listenKey': this.safeString(response, 'listenKey'), 'lastAuthenticatedTime': this.milliseconds() });
         }
         catch (error) {
             const url = this.getUserStreamUrl();
@@ -1220,8 +1231,7 @@ export default class toobit extends toobitRest {
                 const messageHash = messageHashes[i];
                 client.reject(error, messageHash);
             }
-            this.options['ws']['listenKey'] = undefined;
-            this.options['ws']['lastAuthenticatedTime'] = 0;
+            this.setWsOptions({ 'listenKey': undefined, 'lastAuthenticatedTime': 0 });
             return;
         }
         // whether or not to schedule another listenKey keepAlive request
@@ -1229,7 +1239,9 @@ export default class toobit extends toobitRest {
         this.delay(listenKeyRefreshRate, this.keepAliveListenKey, params);
     }
     getUserStreamUrl() {
-        return this.urls['api']['ws']['common'] + '/api/v1/ws/' + this.options['ws']['listenKey'];
+        const wsBaseUrl = this.safeString(this.urls['api']['ws'], 'common', '');
+        const listenKey = this.safeString(this.options['ws'], 'listenKey', '');
+        return wsBaseUrl + '/api/v1/ws/' + listenKey;
     }
     handleErrorMessage(client, message) {
         //
@@ -1240,7 +1252,7 @@ export default class toobit extends toobitRest {
         //
         const code = this.safeString(message, 'code');
         if (code !== undefined) {
-            const desc = this.safeString(message, 'desc');
+            const desc = this.safeString(message, 'desc', '');
             const msg = this.id + ' code: ' + code + ' message: ' + desc;
             const exception = new ExchangeError(msg); // c# fix
             client.reject(exception);

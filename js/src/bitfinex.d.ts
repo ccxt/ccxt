@@ -1,13 +1,13 @@
 import Exchange from './abstract/bitfinex.js';
-import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, NullableDict, int, Status } from './base/types.js';
+import type { TransferEntry, Int, OrderSide, OrderType, Trade, OHLCV, Order, FundingRateHistory, OrderBook, Str, Transaction, Ticker, Balances, Tickers, Strings, Currency, Market, OpenInterest, Liquidation, OrderRequest, Num, MarginModification, Currencies, TradingFees, Dict, LedgerEntry, List, FundingRate, FundingRates, DepositAddress, OpenInterests, Position, NullableDict, int, Status, Bool, OrderBookL3 } from './base/types.js';
 /**
  * @class bitfinex
  * @augments Exchange
  */
 export default class bitfinex extends Exchange {
-    describe(): any;
+    describe(): Dict;
     isFiat(code: any): boolean;
-    getCurrencyName(code: any): any;
+    getCurrencyName(code: string): string;
     amountToPrecision(symbol: Str, amount: any): string;
     priceToPrecision(symbol: Str, price: any): string;
     /**
@@ -28,6 +28,7 @@ export default class bitfinex extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     fetchMarkets(params?: Dict): Promise<Market[]>;
+    parseMarket(pairObj: Dict): Market;
     /**
      * @method
      * @name bitfinex#fetchCurrencies
@@ -38,7 +39,7 @@ export default class bitfinex extends Exchange {
      */
     fetchCurrencies(params?: Dict): Promise<Currencies>;
     parseCurrenciesCustom(ids: any[], indexed: Dict, indexedNetworks: Dict): Dict;
-    parseCurrencyCustom(id: any, indexed: Dict, indexedNetworks: Dict): Currency;
+    parseCurrencyCustom(id: string, indexed: Dict, indexedNetworks: Dict): Currency;
     /**
      * @method
      * @name bitfinex#fetchBalance
@@ -63,7 +64,18 @@ export default class bitfinex extends Exchange {
     transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
     parseTransfer(transfer: Dict, currency?: Currency): TransferEntry;
     parseTransferStatus(status: Str): Str;
-    convertDerivativesId(currency: Dict, type: string): Str;
+    convertDerivativesId(currency: Currency, type: string): Str;
+    /**
+     * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    fetchL3OrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBookL3>;
     /**
      * @method
      * @name bitfinex#fetchOrderBook
@@ -75,7 +87,8 @@ export default class bitfinex extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     fetchOrderBook(symbol: string, limit?: Int, params?: Dict): Promise<OrderBook>;
-    parseTicker(ticker: Dict, market?: Market): Ticker;
+    fetchOrderBookHelper(precision: string, symbol: string, limit?: Int, params?: Dict): Promise<Dict>;
+    parseTickerList(ticker: List, market?: Market): Ticker;
     /**
      * @method
      * @name bitfinex#fetchTickers
@@ -127,8 +140,8 @@ export default class bitfinex extends Exchange {
      */
     fetchOHLCV(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
-    parseOrderStatus(status: Str): string | undefined;
-    parseOrderFlags(flags: Str): any[] | undefined;
+    parseOrderStatus(status: Str): Str;
+    parseOrderFlags(flags: Str): string[];
     parseTimeInForce(orderType: Str): string;
     parseOrder(order: Dict, market?: Market): Order;
     createOrderRequest(symbol: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
@@ -296,7 +309,7 @@ export default class bitfinex extends Exchange {
      */
     fetchDepositAddress(code: string, params?: Dict): Promise<DepositAddress>;
     parseTransactionStatus(status: Str): Str;
-    parseTransaction(transaction: Dict, currency?: Currency): Transaction;
+    parseTransactionRow(transaction: List, currency?: Currency): Transaction;
     /**
      * @method
      * @name bitfinex#fetchTradingFees
@@ -327,11 +340,11 @@ export default class bitfinex extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    withdraw(code: string, amount: number, address: string, tag?: Str, params?: Dict): Promise<Transaction>;
+    withdraw(code: string, amount: number, address: string, params?: Dict): Promise<Transaction>;
     /**
      * @method
      * @name bitfinex#fetchPositions
@@ -343,10 +356,10 @@ export default class bitfinex extends Exchange {
      */
     fetchPositions(symbols?: Strings, params?: Dict): Promise<Position[]>;
     parsePosition(position: Dict, market?: Market): Position;
-    nonce(): number;
-    sign(path: any, api?: string, method?: string, params?: Dict, headers?: NullableDict, body?: Str): Dict;
-    handleErrors(statusCode: int, statusText: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): any;
-    parseLedgerEntryType(type: Str): string | undefined;
+    nonce(): int;
+    sign(path: string, api?: string[], method?: string, params?: Dict): Dict;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    parseLedgerEntryType(type: Str): Str;
     parseLedgerEntry(item: Dict, currency?: Currency): LedgerEntry;
     /**
      * @method
@@ -386,26 +399,8 @@ export default class bitfinex extends Exchange {
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     fetchFundingRateHistory(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<FundingRateHistory[]>;
-    parseFundingRate(contract: any, market?: Market): FundingRate;
-    parseFundingRateHistory(contract: any, market?: Market): {
-        info: any;
-        symbol: string;
-        markPrice: Num;
-        indexPrice: Num;
-        interestRate: undefined;
-        estimatedSettlePrice: undefined;
-        timestamp: Int;
-        datetime: string | undefined;
-        fundingRate: Num;
-        fundingTimestamp: undefined;
-        fundingDatetime: undefined;
-        nextFundingRate: Num;
-        nextFundingTimestamp: Int;
-        nextFundingDatetime: string | undefined;
-        previousFundingRate: undefined;
-        previousFundingTimestamp: undefined;
-        previousFundingDatetime: undefined;
-    };
+    parseFundingRateRow(contract: List, market?: Market): FundingRate;
+    parseFundingRateHistoryRow(contract: any, market?: Market): FundingRateHistory;
     /**
      * @method
      * @name bitfinex#fetchOpenInterests
@@ -441,7 +436,7 @@ export default class bitfinex extends Exchange {
      * @returns An array of [open interest structures]{@link https://docs.ccxt.com/?id=open-interest-structure}
      */
     fetchOpenInterestHistory(symbol: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OpenInterest[]>;
-    parseOpenInterest(interest: any, market?: Market): OpenInterest;
+    parseOpenInterestRow(interest: List, market?: Market): OpenInterest;
     /**
      * @method
      * @name bitfinex#fetchLiquidations
@@ -456,7 +451,7 @@ export default class bitfinex extends Exchange {
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
     fetchLiquidations(symbol: string, since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
-    parseLiquidation(liquidation: any, market?: Market): Liquidation;
+    parseLiquidationRow(liquidation: List, market?: Market): Liquidation;
     /**
      * @method
      * @name bitfinex#setMargin
@@ -468,7 +463,7 @@ export default class bitfinex extends Exchange {
      * @returns {object} A [margin structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#add-margin-structure}
      */
     setMargin(symbol: string, amount: number, params?: Dict): Promise<MarginModification>;
-    parseMarginModification(data: Dict, market?: Market): MarginModification;
+    parseMarginModificationRow(data: List, market?: Market): MarginModification;
     /**
      * @method
      * @name bitfinex#fetchOrder

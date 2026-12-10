@@ -33,7 +33,7 @@
 // full validation and creates nothing. The opt-in path is capped at 25 USD
 // notional per order and cancels whatever it creates.
 use ccxt::types::{Market, Order};
-use ccxt::{Binance, Config, ExchangeError, Params};
+use ccxt::{Binance, Config, ExchangeBase, ExchangeError, Params, ExchangeRuntime};
 
 /// Hard cap on the notional of any order this example is willing to send.
 const MAX_NOTIONAL_USD: f64 = 25.0;
@@ -117,9 +117,10 @@ fn min_amount_at(m: &Market, price: f64) -> f64 {
 /// Where requests will actually go, read back off the constructed exchange
 /// rather than assumed. Worth doing for anything that places orders.
 fn api_host(ex: &Binance) -> String {
-    let api = ccxt::runtime::get_value(&ex.urls, &ccxt::Value::Str("api".to_string()));
-    match ccxt::runtime::get_value(&api, &ccxt::Value::Str("public".to_string())) {
-        ccxt::Value::Str(s) => s,
+    use ccxt::value::KeyRead;
+    let api = (&ex.urls).key_read("api");
+    match api.key_read("public") {
+        ccxt::Value::Str(s) => s.into_owned(),
         _ => "?".to_string(),
     }
 }
@@ -162,7 +163,7 @@ async fn run() {
     // Print the resolved host instead of asserting one — sandbox routing does
     // not currently work, so an assumption here would be a dangerous lie.
     println!("  endpoint:    {}", api_host(&ex));
-    if let Err(e) = ex.try_load_markets(false).await {
+    if let Err(e) = ex.load_markets(false, ()).await {
         println!(
             "\nload_markets failed [{}]: {}",
             e.kind,

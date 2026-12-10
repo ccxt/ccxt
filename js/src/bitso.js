@@ -408,7 +408,7 @@ export default class bitso extends Exchange {
         const amount = this.safeString(firstBalance, 'amount');
         const currencyId = this.safeString(firstBalance, 'currency');
         const code = this.safeCurrencyCode(currencyId, currency);
-        currency = this.safeCurrency(currencyId, currency);
+        const currencyResolved = this.safeCurrency(currencyId, currency);
         const details = this.safeDict(item, 'details', {});
         let referenceId = this.safeString2(details, 'fid', 'wid');
         if (referenceId === undefined) {
@@ -428,7 +428,7 @@ export default class bitso extends Exchange {
             const cost = Precise.stringAbs(amount);
             fee = {
                 'cost': cost,
-                'currency': currency,
+                'currency': code,
             };
         }
         const timestamp = this.parse8601(this.safeString(item, 'created_at'));
@@ -448,7 +448,7 @@ export default class bitso extends Exchange {
             'after': undefined,
             'status': 'ok',
             'fee': fee,
-        }, currency);
+        }, currencyResolved);
     }
     /**
      * @method
@@ -498,11 +498,16 @@ export default class bitso extends Exchange {
         for (let i = 0; i < markets.length; i++) {
             const market = markets[i];
             const id = this.safeString(market, 'book');
-            const [baseId, quoteId] = id.split('_');
-            let base = baseId.toUpperCase();
-            let quote = quoteId.toUpperCase();
-            base = this.safeCurrencyCode(base);
-            quote = this.safeCurrencyCode(quote);
+            const parts = id.split('_');
+            const baseId = this.safeString(parts, 0, '');
+            const quoteId = this.safeString(parts, 1, '');
+            const baseIdUpper = baseId.toUpperCase();
+            const quoteIdUpper = quoteId.toUpperCase();
+            const base = this.safeCurrencyCode(baseIdUpper);
+            const quote = this.safeCurrencyCode(quoteIdUpper);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const fees = this.safeDict(market, 'fees', {});
             const flatRate = this.safeDict(fees, 'flat_rate', {});
             const takerString = this.safeString(flatRate, 'taker');
@@ -519,7 +524,7 @@ export default class bitso extends Exchange {
             const takerFees = [];
             const makerFees = [];
             for (let j = 0; j < feeTiers.length; j++) {
-                const tier = feeTiers[j];
+                const tier = this.safeDict(feeTiers, j);
                 const volume = this.safeNumber(tier, 'volume');
                 const takerFee = this.safeNumber(tier, 'taker');
                 const makerFee = this.safeNumber(tier, 'maker');
@@ -660,7 +665,7 @@ export default class bitso extends Exchange {
         });
     }
     parseBalance(response) {
-        const payload = this.safeValue(response, 'payload', {});
+        const payload = this.safeDict(response, 'payload', {});
         const balances = this.safeList(payload, 'balances', []);
         const result = {
             'info': response,
@@ -668,7 +673,7 @@ export default class bitso extends Exchange {
             'datetime': undefined,
         };
         for (let i = 0; i < balances.length; i++) {
-            const balance = balances[i];
+            const balance = this.safeDict(balances, i);
             const currencyId = this.safeString(balance, 'currency');
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
@@ -806,7 +811,7 @@ export default class bitso extends Exchange {
             'book': market['id'],
         };
         const response = await this.publicGetTicker(this.extend(request, params));
-        const ticker = this.safeValue(response, 'payload');
+        const ticker = this.safeDict(response, 'payload');
         //
         //     {
         //         "success":true,
@@ -853,10 +858,12 @@ export default class bitso extends Exchange {
                 request['end'] = this.sum(since, duration * limit * 1000);
             }
         }
-        else if (limit !== undefined) {
-            const now = this.milliseconds();
-            request['end'] = now;
-            request['start'] = now - this.parseTimeframe(timeframe) * 1000 * limit;
+        else {
+            if (limit !== undefined) {
+                const now = this.milliseconds();
+                request['end'] = now;
+                request['start'] = now - this.parseTimeframe(timeframe) * 1000 * limit;
+            }
         }
         const response = await this.publicGetOhlc(this.extend(request, params));
         //
@@ -1136,11 +1143,9 @@ export default class bitso extends Exchange {
             throw new ExchangeError(this.id + ' fetchMyTrades() does not support fetching trades starting from a timestamp with the `since` argument, use the `marker` extra param to filter starting from an integer trade id');
         }
         // convert it to an integer unconditionally
+        let paramsMarker = params;
         if (markerInParams) {
-            const marker = parseInt(params['marker']);
-            params = this.extend(params, {
-                'marker': marker,
-            });
+            paramsMarker = this.extend(params, { 'marker': this.parseToInt(params['marker']) });
         }
         const request = {
             'book': market['id'],
@@ -1148,7 +1153,7 @@ export default class bitso extends Exchange {
             // 'sort': 'desc', // default = desc
             // 'marker': id, // integer id to start from
         };
-        const response = await this.privateGetUserTrades(this.extend(request, params));
+        const response = await this.privateGetUserTrades(this.extend(request, paramsMarker));
         const payload = this.safeList(response, 'payload', []);
         return this.parseTrades(payload, market, since, limit);
     }
@@ -1170,14 +1175,15 @@ export default class bitso extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const precisionSymbol = this.safeString(market, 'symbol', '');
         const request = {
             'book': market['id'],
             'side': side,
             'type': type,
-            'major': this.amountToPrecision(market['symbol'], amount),
+            'major': this.amountToPrecision(precisionSymbol, amount),
         };
         if (type === 'limit') {
-            request['price'] = this.priceToPrecision(market['symbol'], price);
+            request['price'] = this.priceToPrecision(precisionSymbol, price);
         }
         const response = await this.privatePostOrders(this.extend(request, params));
         const payload = this.safeDict(response, 'payload', {});
@@ -1250,8 +1256,8 @@ export default class bitso extends Exchange {
         const payload = this.safeList(response, 'payload', []);
         const orders = [];
         for (let i = 0; i < payload.length; i++) {
-            const id = payload[i];
-            orders.push(this.parseOrder(id, market));
+            const id = this.safeString(payload, i);
+            orders.push(this.safeOrder({ 'info': this.safeString(payload, i), 'id': id, 'symbol': this.safeSymbol(undefined, market, '_') }, market));
         }
         return orders;
     }
@@ -1278,8 +1284,8 @@ export default class bitso extends Exchange {
         const payload = this.safeList(response, 'payload', []);
         const canceledOrders = [];
         for (let i = 0; i < payload.length; i++) {
-            const order = this.parseOrder(payload[i]);
-            canceledOrders.push(order);
+            const id = this.safeString(payload, i);
+            canceledOrders.push(this.safeOrder({ 'info': this.safeString(payload, i), 'id': id, 'symbol': this.safeSymbol(undefined, undefined, '_') }));
         }
         return canceledOrders;
     }
@@ -1293,18 +1299,7 @@ export default class bitso extends Exchange {
         return this.safeString(statuses, status, status);
     }
     parseOrder(order, market = undefined) {
-        //
-        //
-        // canceledOrder
-        // yWTQGxDMZ0VimZgZ
-        //
-        let id = undefined;
-        if (typeof order === 'string') {
-            id = order;
-        }
-        else {
-            id = this.safeString(order, 'oid');
-        }
+        const id = this.safeString(order, 'oid');
         const side = this.safeString(order, 'side');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const marketId = this.safeString(order, 'book');
@@ -1365,11 +1360,9 @@ export default class bitso extends Exchange {
             throw new ExchangeError(this.id + ' fetchOpenOrders() does not support fetching orders starting from a timestamp with the `since` argument, use the `marker` extra param to filter starting from an integer trade id');
         }
         // convert it to an integer unconditionally
+        let paramsMarker = params;
         if (markerInParams) {
-            const marker = parseInt(params['marker']);
-            params = this.extend(params, {
-                'marker': marker,
-            });
+            paramsMarker = this.extend(params, { 'marker': this.parseToInt(params['marker']) });
         }
         const request = {
             'book': market['id'],
@@ -1377,10 +1370,9 @@ export default class bitso extends Exchange {
             // 'sort': 'desc', // default = desc
             // 'marker': id, // integer id to start from
         };
-        const response = await this.privateGetOpenOrders(this.extend(request, params));
+        const response = await this.privateGetOpenOrders(this.extend(request, paramsMarker));
         const payload = this.safeList(response, 'payload', []);
-        const orders = this.parseOrders(payload, market, since, limit);
-        return orders;
+        return this.parseOrders(payload, market, since, limit);
     }
     /**
      * @method
@@ -1399,12 +1391,10 @@ export default class bitso extends Exchange {
         const response = await this.privateGetOrdersOid({
             'oid': id,
         });
-        const payload = this.safeList(response, 'payload');
-        if (Array.isArray(payload)) {
-            const numOrders = payload.length;
-            if (numOrders === 1) {
-                return this.parseOrder(payload[0]);
-            }
+        const payload = this.safeList(response, 'payload', []);
+        const numOrders = payload.length;
+        if (numOrders === 1) {
+            return this.parseOrder(this.safeDict(payload, 0, {}));
         }
         throw new OrderNotFound(this.id + ': The order ' + id + ' not found.');
     }
@@ -1636,7 +1626,7 @@ export default class bitso extends Exchange {
                 };
             }
         }
-        const withdrawalFees = this.safeValue(payload, 'withdrawal_fees', []);
+        const withdrawalFees = this.safeDict(payload, 'withdrawal_fees', {});
         const currencyIds = Object.keys(withdrawalFees);
         for (let i = 0; i < currencyIds.length; i++) {
             const currencyId = currencyIds[i];
@@ -1646,7 +1636,7 @@ export default class bitso extends Exchange {
             }
             if (code !== undefined) {
                 result[code] = {
-                    'deposit': this.safeValue(this.safeDict(result, code), 'deposit'),
+                    'deposit': this.safeNumber(this.safeDict(result, code), 'deposit'),
                     'withdraw': this.safeNumber(withdrawalFees, currencyId),
                     'info': {
                         'deposit': this.safeValue(this.safeDict(this.safeDict(result, code), 'info'), 'deposit'),
@@ -1760,17 +1750,17 @@ export default class bitso extends Exchange {
         //
         const result = {};
         const depositResponse = this.safeList(response, 'deposit_fees', []);
-        const withdrawalResponse = this.safeValue(response, 'withdrawal_fees', []);
+        const withdrawalResponse = this.safeDict(response, 'withdrawal_fees', {});
         for (let i = 0; i < depositResponse.length; i++) {
             const entry = depositResponse[i];
             const currencyId = this.safeString(entry, 'currency');
             const code = this.safeCurrencyCode(currencyId);
-            if ((codes === undefined) || ((code !== undefined) && (code in codes))) {
+            if ((codes === undefined) || ((code !== undefined) && this.inArray(code, codes))) {
                 if (code !== undefined) {
                     result[code] = {
                         'deposit': {
                             'fee': this.safeNumber(entry, 'fee'),
-                            'percentage': (this.safeBool(entry, 'is_fixed') !== true),
+                            'percentage': (!this.safeBool(entry, 'is_fixed', false)),
                         },
                         'withdraw': {
                             'fee': undefined,
@@ -1786,14 +1776,21 @@ export default class bitso extends Exchange {
         for (let i = 0; i < withdrawalKeys.length; i++) {
             const currencyId = withdrawalKeys[i];
             const code = this.safeCurrencyCode(currencyId);
-            if ((code !== undefined) && ((codes === undefined) || (code in codes))) {
+            if ((code !== undefined) && ((codes === undefined) || this.inArray(code, codes))) {
                 const withdrawFee = this.parseNumber(withdrawalResponse[currencyId]);
                 const resultValue = this.safeDict(result, code);
                 if (resultValue === undefined) {
-                    result[code] = this.depositWithdrawFee({});
+                    const newInfo = {};
+                    newInfo[code] = this.parseNumber(withdrawalResponse[currencyId]);
+                    result[code] = this.extend(this.depositWithdrawFee(newInfo), { 'withdraw': { 'fee': withdrawFee, 'percentage': undefined } });
                 }
-                result[code]['withdraw']['fee'] = withdrawFee;
-                result[code]['info'][code] = withdrawFee;
+                else {
+                    const infoUpdate = {};
+                    infoUpdate[code] = this.parseNumber(withdrawalResponse[currencyId]);
+                    const withdraw = this.extend(this.safeDict(resultValue, 'withdraw', {}), { 'fee': withdrawFee });
+                    const info = this.extend(this.safeDict(resultValue, 'info', {}), infoUpdate);
+                    result[code] = this.extend(resultValue, { 'withdraw': withdraw, 'info': info });
+                }
             }
         }
         return result;
@@ -1805,13 +1802,13 @@ export default class bitso extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        this.checkAddress(address);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1823,17 +1820,32 @@ export default class bitso extends Exchange {
             'LTC': 'Litecoin',
         };
         const currency = this.currency(code);
-        const method = (code in methods) ? methods[code] : undefined;
+        const method = this.safeString(methods, code);
         if (method === undefined) {
             throw new ExchangeError(this.id + ' not valid withdraw coin: ' + code);
         }
         const request = {
             'amount': amount,
             'address': address,
-            'destination_tag': tag,
+            'destination_tag': tagWithdrawTag,
         };
-        const classMethod = 'privatePost' + method + 'Withdrawal';
-        const response = await this[classMethod](this.extend(request, params));
+        const withdrawRequest = this.extend(request, paramsWithdrawTag);
+        let response = undefined;
+        if (method === 'Bitcoin') {
+            response = await this.privatePostBitcoinWithdrawal(withdrawRequest);
+        }
+        else if (method === 'Ether') {
+            response = await this.privatePostEtherWithdrawal(withdrawRequest);
+        }
+        else if (method === 'Ripple') {
+            response = await this.privatePostRippleWithdrawal(withdrawRequest);
+        }
+        else if (method === 'Bcash') {
+            response = await this.privatePostBcashWithdrawal(withdrawRequest);
+        }
+        else {
+            response = await this.privatePostLitecoinWithdrawal(withdrawRequest);
+        }
         //
         //     {
         //         "success": true,
@@ -1854,7 +1866,7 @@ export default class bitso extends Exchange {
         //     }
         //
         const payload = this.safeList(response, 'payload', []);
-        const first = this.safeDict(payload, 0);
+        const first = this.safeDict(payload, 0, {});
         return this.parseTransaction(first, currency);
     }
     parseTransaction(transaction, currency = undefined) {
@@ -1895,7 +1907,7 @@ export default class bitso extends Exchange {
         //     }
         //
         const currencyId = this.safeString2(transaction, 'currency', 'asset');
-        currency = this.safeCurrency(currencyId, currency);
+        const currencyResolved = this.safeCurrency(currencyId, currency);
         const details = this.safeDict(transaction, 'details', {});
         const datetime = this.safeString(transaction, 'created_at');
         const withdrawalAddress = this.safeString(details, 'withdrawal_address');
@@ -1903,7 +1915,7 @@ export default class bitso extends Exchange {
         const networkId = this.safeString2(transaction, 'network', 'method');
         const status = this.safeString(transaction, 'status');
         const withdrawId = this.safeString(transaction, 'wid');
-        const networkCode = this.networkIdToCode(networkId, currency['code']);
+        const networkCode = this.networkIdToCode(networkId, this.safeString(currencyResolved, 'code'));
         const networkCodeUpper = (networkCode !== undefined) ? networkCode.toUpperCase() : undefined;
         return {
             'id': this.safeString2(transaction, 'wid', 'fid'),
@@ -1916,7 +1928,7 @@ export default class bitso extends Exchange {
             'addressTo': withdrawalAddress,
             'amount': this.safeNumber(transaction, 'amount'),
             'type': (withdrawId === undefined) ? 'deposit' : 'withdrawal',
-            'currency': this.safeCurrencyCode(currencyId, currency),
+            'currency': this.safeCurrencyCode(currencyId, currencyResolved),
             'status': this.parseTransactionStatus(status),
             'updated': undefined,
             'tagFrom': undefined,
@@ -1940,7 +1952,9 @@ export default class bitso extends Exchange {
     nonce() {
         return this.milliseconds();
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        let requestHeaders = undefined;
+        let requestBody = undefined;
         let endpoint = '/' + this.version + '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
         if (method === 'GET' || method === 'DELETE') {
@@ -1948,53 +1962,50 @@ export default class bitso extends Exchange {
                 endpoint += '?' + this.urlencode(query);
             }
         }
-        const url = this.urls['api']['rest'] + endpoint;
-        if (api === 'private') {
+        const apiUrl = this.safeString(this.urls['api'], 'rest');
+        if (apiUrl === undefined) {
+            throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        const url = apiUrl + endpoint;
+        if (api[0] === 'private') {
             this.checkRequiredCredentials();
-            const nonce = this.nonce().toString();
+            // bitso rejects a nonce that is not higher than the previous one (error 104)
+            const nonce = this.incrementingNonce().toString();
             endpoint = '/api' + endpoint;
-            const content = [nonce, method, endpoint];
-            let request = content.join('');
+            let request = nonce + method + endpoint;
             if (method !== 'GET' && method !== 'DELETE') {
                 if (Object.keys(query).length > 0) {
-                    body = this.json(query);
-                    request += body;
+                    const jsonBody = this.json(query);
+                    requestBody = jsonBody;
+                    request += jsonBody;
                 }
             }
             const signature = this.hmac(this.encode(request), this.encode(this.secret), sha256);
             const auth = this.apiKey + ':' + nonce + ':' + signature;
-            headers = {
+            requestHeaders = {
                 'Authorization': 'Bitso ' + auth,
                 // 'Content-Type': 'application/json',
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
-        if ('success' in response) {
+        if (this.safeBool(response, 'success') !== undefined) {
             //
             //     {"success":false,"error":{"code":104,"message":"Cannot perform request - nonce must be higher than 1520307203724237"}}
             //
-            let success = this.safeBool(response, 'success', false);
-            if (typeof success === 'string') {
-                if ((success === 'true') || (success === '1')) {
-                    success = true;
-                }
-                else {
-                    success = false;
-                }
-            }
-            if (success !== true) {
+            const success = this.safeBool(response, 'success', false);
+            if (!success) {
                 const feedback = this.id + ' ' + this.json(response);
                 const error = this.safeDict(response, 'error');
                 if (error === undefined) {
                     throw new ExchangeError(feedback);
                 }
-                const code = this.safeString(error, 'code');
-                this.throwExactlyMatchedException(this.exceptions, code, feedback);
+                const codeError = this.safeString(error, 'code');
+                this.throwExactlyMatchedException(this.exceptions, codeError, feedback);
                 throw new ExchangeError(feedback);
             }
         }

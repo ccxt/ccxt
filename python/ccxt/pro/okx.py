@@ -6,7 +6,7 @@
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade
+from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, FundingRates, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -17,7 +17,7 @@ from ccxt.base.errors import InvalidNonce
 
 class okx(ccxt.async_support.okx):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(okx, self).describe(), {
             'has': {
                 'ws': True,
@@ -44,6 +44,8 @@ class okx(ccxt.async_support.okx):
                 'watchFundingRates': True,
                 'unWatchTicker': True,
                 'unWatchTickers': True,
+                'unWatchMarkPrice': True,
+                'unWatchMarkPrices': True,
                 'unWatchOHLCV': True,
                 'unWatchOHLCVForSymbols': True,
                 'unWatchOrderBook': True,
@@ -61,10 +63,10 @@ class okx(ccxt.async_support.okx):
             },
             'urls': {
                 'api': {
-                    'ws': 'wss://ws.okx.com:8443/ws/v5',
+                    'ws': 'wss://ws.okx.com:443/ws/v5',
                 },
                 'test': {
-                    'ws': 'wss://wspap.okx.com:8443/ws/v5',
+                    'ws': 'wss://wspap.okx.com:443/ws/v5',
                 },
             },
             'options': {
@@ -109,15 +111,15 @@ class okx(ccxt.async_support.okx):
             },
         })
 
-    def get_url(self, channel: Str, access: str = 'public') -> str:
+    def get_url(self, channel: str, access: str = 'public') -> str:
         # for context: https://www.okx.com/help-center/changes-to-v5-api-websocket-subscription-parameter-and-url
-        if channel is None:
-            raise ArgumentsRequired(self.id + ' getUrl() requires a channel argument')
-        isSandbox = self.options['sandboxMode']
-        sandboxSuffix = '?brokerId=9999' if (isSandbox is True) else ''
+        isSandbox = self.safe_bool(self.options, 'sandboxMode', False)
+        sandboxSuffix = ''
+        if isSandbox is True:
+            sandboxSuffix = '?brokerId=9999'
         isBusiness = (access == 'business')
         isPublic = (access == 'public')
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws', '')
         if isBusiness or (channel.find('candle') > -1) or (channel == 'orders-algo'):
             return url + '/business' + sandboxSuffix
         elif isPublic:
@@ -127,26 +129,26 @@ class okx(ccxt.async_support.okx):
     async def subscribe_multiple(self, access: str, channel: str, symbols: Strings = None, params: dict = {}):
         if self.markets is None:
             await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
         if symbols is None:
-            symbols = self.symbols
-        symbols = self.market_symbols(symbols)
+            symbolsNormalized = self.market_symbols(self.symbols)
         url = self.get_url(channel, access)
         messageHashes = []
         args = []
-        if symbols is None:
+        if symbolsNormalized is None:
             raise ArgumentsRequired(self.id + ' subscribeMultiple() symbols is required')
-        for i in range(0, len(symbols)):
-            if symbols is None:
+        for i in range(0, len(symbolsNormalized)):
+            if symbolsNormalized is None:
                 raise ArgumentsRequired(self.id + ' subscribeMultiple() symbols is required')
-            marketId = self.market_id(symbols[i])
+            marketId = self.market_id(symbolsNormalized[i])
             arg = {
                 'channel': channel,
                 'instId': marketId,
             }
             args.append(self.extend(arg, params))
-            if symbols is None:
+            if symbolsNormalized is None:
                 raise ArgumentsRequired(self.id + ' subscribeMultiple() symbols is required')
-            messageHashes.append(channel + '::' + symbols[i])
+            messageHashes.append(channel + '::' + symbolsNormalized[i])
         request = {
             'op': 'subscribe',
             'args': args,
@@ -160,9 +162,10 @@ class okx(ccxt.async_support.okx):
         firstArgument = {
             'channel': channel,
         }
+        messageHashResolved = messageHash
         if symbol is not None:
             market = self.market(symbol)
-            messageHash += ':' + market['id']
+            messageHashResolved = messageHash + ':' + self.safe_string(market, 'id', '')
             firstArgument['instId'] = market['id']
         request = {
             'op': 'subscribe',
@@ -170,9 +173,9 @@ class okx(ccxt.async_support.okx):
                 self.deep_extend(firstArgument, params),
             ],
         }
-        return await self.watch(url, messageHash, request, messageHash)
+        return await self.watch(url, messageHashResolved, request, messageHashResolved)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-trades-channel
@@ -185,7 +188,7 @@ class okx(ccxt.async_support.okx):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -206,13 +209,12 @@ class okx(ccxt.async_support.okx):
             raise ArgumentsRequired(self.id + ' watchTradesForSymbols() requires a non-empty array of symbols')
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchTrades', 'channel', 'trades')
+        symbolsNormalized = self.market_symbols(symbols)
+        channel = self.handle_option_string_and_params(params, 'watchTrades', 'channel', 'trades')[0]
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append(channel + ':' + symbol)
             marketId = self.market_id(symbol)
             topic = {
@@ -230,13 +232,14 @@ class okx(ccxt.async_support.okx):
             await self.authenticate({'access': access})
         url = self.get_url(channel, access)
         trades = await self.watch_multiple(url, messageHashes, request, messageHashes)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_dict(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades_for_symbols(self, symbols: list[str], params={}) -> object:
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         unWatches from the stream channel
         :param str[] symbols:
@@ -246,13 +249,12 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchTrades', 'channel', 'trades')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel = self.handle_option_string_and_params(params, 'watchTrades', 'channel', 'trades')[0]
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('unsubscribe:' + channel + ':' + symbol)
             marketId = self.market_id(symbol)
             topic = {
@@ -271,14 +273,14 @@ class okx(ccxt.async_support.okx):
         url = self.get_url(channel, access)
         return await self.watch_multiple(url, messageHashes, request, messageHashes)
 
-    def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches from the stream channel
         :param str symbol: unified symbol of the market to fetch trades for
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.un_watch_trades_for_symbols([symbol], params)
+        return await self.un_watch_trades_for_symbols([symbol], params)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -320,14 +322,15 @@ class okx(ccxt.async_support.okx):
         data = self.safe_list(message, 'data', [])
         tradesLimit = self.safe_integer(self.options, 'tradesLimit', 1000)
         for i in range(0, len(data)):
-            trade = self.parse_trade(data[i])
-            messageHash = channel + ':' + symbol
+            trade = self.parse_trade(self.safe_dict(data, i, {}))
             stored = self.safe_value(self.trades, symbol)
             if stored is None:
                 stored = ArrayCache(tradesLimit)
                 self.trades[symbol] = stored
             stored.append(trade)
-            client.resolve(stored, messageHash)
+            if channel is not None:
+                messageHash = channel + ':' + symbol
+                client.resolve(stored, messageHash)
 
     async def watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -339,9 +342,11 @@ class okx(ccxt.async_support.okx):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
-        symbol = self.symbol(symbol)
-        fr = await self.watch_funding_rates([symbol], params)
-        return fr[symbol]
+        if self.markets is None:
+            await self.load_markets()
+        symbolValue = self.symbol(symbol)
+        fr = await self.watch_funding_rates([symbolValue], params)
+        return self.safe_value(fr, symbolValue)
 
     async def watch_funding_rates(self, symbols: Strings = None, params: dict = {}) -> FundingRates:
         """
@@ -357,12 +362,12 @@ class okx(ccxt.async_support.okx):
             raise ArgumentsRequired(self.id + ' watchFundingRates() requires an array of symbols')
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         channel = 'funding-rate'
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append(channel + ':' + symbol)
             marketId = self.market_id(symbol)
             topic = {
@@ -377,12 +382,12 @@ class okx(ccxt.async_support.okx):
         url = self.get_url(channel, 'public')
         fundingRate = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
-            symbol = self.safe_string(fundingRate, 'symbol')
+            fundingSymbol = self.safe_string(fundingRate, 'symbol')
             result = {}
-            if symbol is not None:
-                result[symbol] = fundingRate
+            if fundingSymbol is not None:
+                result[fundingSymbol] = fundingRate
             return result
-        return self.filter_by_array(self.fundingRates, 'symbol', symbols)
+        return self.filter_by_array(self.fundingRates, 'symbol', symbolsNormalized)
 
     def handle_funding_rate(self, client: Client, message: dict):
         #
@@ -406,12 +411,12 @@ class okx(ccxt.async_support.okx):
         #
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
-            rawfr = data[i]
+            rawfr = self.safe_dict(data, i)
             fundingRate = self.parse_funding_rate(rawfr)
-            symbol = fundingRate['symbol']
+            symbol = self.safe_string(fundingRate, 'symbol')
             if symbol is not None:
                 self.fundingRates[symbol] = fundingRate
-            client.resolve(fundingRate, 'funding-rate' + ':' + fundingRate['symbol'])
+            client.resolve(fundingRate, 'funding-rate' + ':' + self.safe_string(fundingRate, 'symbol', ''))
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -424,15 +429,15 @@ class okx(ccxt.async_support.okx):
         :param str [params.channel]: the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchTicker', 'channel', 'tickers')
-        params['channel'] = channel
+        if self.markets is None:
+            await self.load_markets()
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchTicker', 'channel', 'tickers')
         market = self.market(symbol)
-        symbol = market['symbol']
-        ticker = await self.watch_tickers([symbol], params)
-        return self.safe_value(ticker, symbol)
+        symbolValue = market['symbol']
+        ticker = await self.watch_tickers([symbolValue], self.extend(paramsChannel, {'channel': channel}))
+        return self.safe_value(ticker, symbolValue)
 
-    def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
@@ -443,7 +448,7 @@ class okx(ccxt.async_support.okx):
         :param str [params.channel]: the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_tickers([symbol], params)
+        return await self.un_watch_tickers([symbol], params)
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -458,13 +463,12 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchTickers', 'channel', 'tickers')
-        newTickers = await self.subscribe_multiple('public', channel, symbols, params)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchTickers', 'channel', 'tickers')
+        newTickers = await self.subscribe_multiple('public', channel, symbolsNormalized, paramsChannel)
         if self.newUpdates:
             return newTickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
     async def watch_mark_price(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -477,13 +481,13 @@ class okx(ccxt.async_support.okx):
         :param str [params.channel]: the channel to subscribe to, tickers by default. Can be tickers, sprd-tickers, index-tickers, block-tickers
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchMarkPrice', 'channel', 'mark-price')
-        params['channel'] = channel
+        if self.markets is None:
+            await self.load_markets()
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchMarkPrice', 'channel', 'mark-price')
         market = self.market(symbol)
-        symbol = market['symbol']
-        ticker = await self.watch_mark_prices([symbol], params)
-        return ticker[symbol]
+        symbolValue = market['symbol']
+        ticker = await self.watch_mark_prices([symbolValue], self.extend(paramsChannel, {'channel': channel}))
+        return self.safe_value(ticker, symbolValue)
 
     async def watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -498,15 +502,60 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchMarkPrices', 'channel', 'mark-price')
-        newTickers = await self.subscribe_multiple('public', channel, symbols, params)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchMarkPrices', 'channel', 'mark-price')
+        newTickers = await self.subscribe_multiple('public', channel, symbolsNormalized, paramsChannel)
         if self.newUpdates:
             return newTickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
-    async def un_watch_tickers(self, symbols: Strings = None, params={}) -> object:
+    async def un_watch_mark_price(self, symbol: str, params: dict = {}) -> object:
+        """
+
+        https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+
+        unWatches a mark price
+        :param str symbol: unified symbol of the market to stop watching the mark price for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.channel]: the channel to unsubscribe from, mark-price by default
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        return await self.un_watch_mark_prices([symbol], params)
+
+    async def un_watch_mark_prices(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+
+        https://www.okx.com/docs-v5/en/#public-data-websocket-mark-price-channel
+
+        unWatches mark prices
+        :param str[] [symbols]: unified symbols of the markets to stop watching the mark price for
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.channel]: the channel to unsubscribe from, mark-price by default
+        :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel = self.handle_option_string_and_params(params, 'watchMarkPrices', 'channel', 'mark-price')[0]
+        topics = []
+        messageHashes = []
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
+            messageHashes.append('unsubscribe:mark-price:' + symbol)
+            marketId = self.market_id(symbol)
+            topic = {
+                'channel': channel,
+                'instId': marketId,
+            }
+            topics.append(topic)
+        request = {
+            'op': 'unsubscribe',
+            'args': topics,
+        }
+        url = self.get_url(channel, 'public')
+        return await self.watch_multiple(url, messageHashes, request, messageHashes)
+
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-tickers-channel
@@ -519,13 +568,12 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchTickers', 'channel', 'tickers')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel = self.handle_option_string_and_params(params, 'watchTickers', 'channel', 'tickers')[0]
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('unsubscribe:ticker:' + symbol)
             marketId = self.market_id(symbol)
             topic = {
@@ -578,11 +626,12 @@ class okx(ccxt.async_support.okx):
         data = self.safe_list(message, 'data', [])
         newTickers = {}
         for i in range(0, len(data)):
-            ticker = self.parse_ticker(data[i])
+            ticker = self.parse_ticker(self.safe_dict(data, i, {}))
             self.tickers[symbol] = ticker
             newTickers[symbol] = ticker
-        messageHash = channel + '::' + symbol
-        client.resolve(newTickers, messageHash)
+        if channel is not None:
+            messageHash = channel + '::' + symbol
+            client.resolve(newTickers, messageHash)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -598,20 +647,19 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchBidsAsks', 'channel', 'bbo-tbt')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchBidsAsks', 'channel', 'bbo-tbt')
         url = self.get_url(channel, 'public')
         messageHashes = []
         args = []
-        for i in range(0, len(symbols)):
-            marketId = self.market_id(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            marketId = self.market_id(symbolsNormalized[i])
             arg = {
                 'channel': channel,
                 'instId': marketId,
             }
-            args.append(self.extend(arg, params))
-            messageHashes.append('bidask::' + symbols[i])
+            args.append(self.extend(arg, paramsChannel))
+            messageHashes.append('bidask::' + symbolsNormalized[i])
         request = {
             'op': 'subscribe',
             'args': args,
@@ -619,9 +667,11 @@ class okx(ccxt.async_support.okx):
         newTickers = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
             tickers = {}
-            tickers[newTickers['symbol']] = newTickers
+            newTickersSymbol = self.safe_string(newTickers, 'symbol')
+            if newTickersSymbol is not None:
+                tickers[newTickersSymbol] = newTickers
             return tickers
-        return self.filter_by_array(self.bidsasks, 'symbol', symbols)
+        return self.filter_by_array(self.bidsasks, 'symbol', symbolsNormalized)
 
     def handle_bid_ask(self, client: Client, message: dict):
         #
@@ -670,7 +720,7 @@ class okx(ccxt.async_support.okx):
         data = self.safe_list(message, 'data', [])
         ticker = self.safe_dict(data, 0, {})
         parsedTicker = self.parse_ws_bid_ask(ticker, market)
-        symbol = parsedTicker['symbol']
+        symbol = self.safe_string(parsedTicker, 'symbol')
         if symbol is not None:
             self.bidsasks[symbol] = parsedTicker
         messageHash = 'bidask::' + symbol
@@ -678,8 +728,8 @@ class okx(ccxt.async_support.okx):
 
     def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'instId')
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_string(market, 'symbol')
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'ts')
         ask = self.safe_string(ticker, 'askPx')
         askVolume = self.safe_string(ticker, 'askSz')
@@ -704,7 +754,7 @@ class okx(ccxt.async_support.okx):
             'bid': bid,
             'bidVolume': bidVolume,
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def watch_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
         """
@@ -720,22 +770,22 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
         messageHash = 'liquidations'
         messageHashes = []
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
                 messageHashes.append(messageHash + '::' + symbol)
         else:
             messageHashes.append(messageHash)
-        market = self.get_market_from_symbols(symbols)
-        type = None
-        type, params = self.handle_market_type_and_params('watchLiquidationsForSymbols', market, params)
+        market = self.get_market_from_symbols(symbolsNormalized)
+        marketType = self.handle_market_type_and_params('watchLiquidationsForSymbols', market, params)[0]
         channel = 'liquidation-orders'
-        if type == 'spot':
+        type = marketType
+        if marketType == 'spot':
             type = 'SWAP'
-        elif type == 'future':
+        elif marketType == 'future':
             type = 'futures'
         if type is None:
             raise ArgumentsRequired(self.id + ' watchLiquidationsForSymbols() type is required')
@@ -753,7 +803,7 @@ class okx(ccxt.async_support.okx):
         newLiquidations = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
             return newLiquidations
-        return self.filter_by_symbols_since_limit(self.liquidations, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(self.liquidations, symbolsNormalized, since, limit, True)
 
     def handle_liquidation(self, client: Client, message: dict):
         #
@@ -785,9 +835,8 @@ class okx(ccxt.async_support.okx):
         #
         rawLiquidations = self.safe_list(message, 'data', [])
         for i in range(0, len(rawLiquidations)):
-            rawLiquidation = rawLiquidations[i]
-            liquidation = self.parse_ws_liquidation(rawLiquidation)
-            symbol = self.safe_string(liquidation, 'symbol')
+            liquidation = self.parse_ws_liquidation(self.safe_dict(rawLiquidations, i, {}))
+            symbol = self.safe_string(liquidation, 'symbol', '')
             if self.liquidations is None:
                 limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
                 self.liquidations = ArrayCache(limit)
@@ -811,15 +860,17 @@ class okx(ccxt.async_support.okx):
         if self.markets is None:
             await self.load_markets()
         isTrigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
-        accessType = 'business' if (isTrigger is True) else 'private'
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
+        accessType = 'private'
+        if isTrigger:
+            accessType = 'business'
         await self.authenticate({'access': accessType})
-        symbols = self.market_symbols(symbols, None, True, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
         messageHash = 'myLiquidations'
         messageHashes = []
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                symbol = symbols[i]
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                symbol = symbolsNormalized[i]
                 messageHashes.append(messageHash + '::' + symbol)
         else:
             messageHashes.append(messageHash)
@@ -833,10 +884,10 @@ class okx(ccxt.async_support.okx):
             ],
         }
         url = self.get_url(channel, 'private')
-        newLiquidations = await self.watch_multiple(url, messageHashes, self.deep_extend(request, params), messageHashes)
+        newLiquidations = await self.watch_multiple(url, messageHashes, self.deep_extend(request, paramsOmitted), messageHashes)
         if self.newUpdates:
             return newLiquidations
-        return self.filter_by_symbols_since_limit(self.liquidations, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(self.liquidations, symbolsNormalized, since, limit, True)
 
     def handle_my_liquidation(self, client: Client, message: dict):
         #
@@ -880,7 +931,7 @@ class okx(ccxt.async_support.okx):
             if eventType != 'liquidation':
                 return
             liquidation = self.parse_ws_my_liquidation(rawLiquidation)
-            symbol = self.safe_string(liquidation, 'symbol')
+            symbol = self.safe_string(liquidation, 'symbol', '')
             if self.liquidations is None:
                 limit = self.safe_integer(self.options, 'liquidationsLimit', 1000)
                 self.liquidations = ArrayCache(limit)
@@ -921,13 +972,13 @@ class okx(ccxt.async_support.okx):
         posData = self.safe_list(liquidation, 'posData', [])
         firstPosData = self.safe_dict(posData, 0, {})
         marketId = self.safe_string(firstPosData, 'instId')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(firstPosData, 'uTIme')
         return self.safe_liquidation({
             'info': liquidation,
-            'symbol': self.safe_symbol(marketId, market),
+            'symbol': self.safe_symbol(marketId, marketResolved),
             'contracts': self.safe_number(firstPosData, 'pos'),
-            'contractSize': self.safe_number(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'price': self.safe_number(liquidation, 'avgPx'),
             'baseValue': None,
             'quoteValue': None,
@@ -959,13 +1010,13 @@ class okx(ccxt.async_support.okx):
         details = self.safe_list(liquidation, 'details', [])
         liquidationDetails = self.safe_dict(details, 0, {})
         marketId = self.safe_string(liquidation, 'instId')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(liquidationDetails, 'ts')
         return self.safe_liquidation({
             'info': liquidation,
-            'symbol': self.safe_symbol(marketId, market),
+            'symbol': self.safe_symbol(marketId, marketResolved),
             'contracts': self.safe_number(liquidationDetails, 'sz'),
-            'contractSize': self.safe_number(market, 'contractSize'),
+            'contractSize': self.safe_number(marketResolved, 'contractSize'),
             'price': self.safe_number(liquidationDetails, 'bkPx'),
             'side': self.safe_string(liquidationDetails, 'side'),
             'baseValue': None,
@@ -989,15 +1040,16 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbol = self.symbol(symbol)
+        symbolValue = self.symbol(symbol)
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         name = 'candle' + interval
-        ohlcv = await self.subscribe('public', name, name, symbol, params)
+        ohlcv = await self.subscribe('public', name, name, symbolValue, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         watches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -1008,7 +1060,7 @@ class okx(ccxt.async_support.okx):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns int[][]: A list of candles ordered as timestamp, open, high, low, close, volume
         """
-        return self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
+        return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
 
     async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -1030,9 +1082,8 @@ class okx(ccxt.async_support.okx):
         topics = []
         messageHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
-            symbolAndTimeframe = symbolsAndTimeframes[i]
-            sym = symbolAndTimeframe[0]
-            tf = symbolAndTimeframe[1]
+            sym = self.safe_string(symbolsAndTimeframes[i], 0, '')
+            tf = self.safe_string(symbolsAndTimeframes[i], 1, '')
             marketId = self.market_id(sym)
             interval = self.safe_string(self.timeframes, tf, tf)
             channel = 'candle' + interval
@@ -1048,12 +1099,13 @@ class okx(ccxt.async_support.okx):
         }
         url = self.get_url('candle', 'public')
         symbol, timeframe, candles = await self.watch_multiple(url, messageHashes, request, messageHashes)
+        limitResolved = limit
         if self.newUpdates:
-            limit = candles.getLimit(symbol, limit)
-        filtered = self.filter_by_since_limit(candles, since, limit, 0, True)
+            limitResolved = candles.getLimit(symbol, limit)
+        filtered = self.filter_by_since_limit(candles, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
 
-    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params={}) -> object:
+    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> object:
         """
         unWatches historical candlestick data containing the open, high, low, and close price, and the volume of a market
 
@@ -1071,9 +1123,8 @@ class okx(ccxt.async_support.okx):
         topics = []
         messageHashes = []
         for i in range(0, len(symbolsAndTimeframes)):
-            symbolAndTimeframe = symbolsAndTimeframes[i]
-            sym = symbolAndTimeframe[0]
-            tf = symbolAndTimeframe[1]
+            sym = self.safe_string(symbolsAndTimeframes[i], 0, '')
+            tf = self.safe_string(symbolsAndTimeframes[i], 1, '')
             marketId = self.market_id(sym)
             interval = self.safe_string(self.timeframes, tf, tf)
             channel = 'candle' + interval
@@ -1128,15 +1179,14 @@ class okx(ccxt.async_support.okx):
                 if symbol is not None and timeframe is not None:
                     self.ohlcvs[symbol][timeframe] = stored
             stored.append(parsed)
-            messageHash = channel + ':' + market['id']
-            client.resolve(stored, messageHash)
+            client.resolve(stored, channel + ':' + self.safe_string(market, 'id', ''))
             # for multiOHLCV we need special object, as opposed to other "multi"
             # methods, because OHLCV response item does not contain symbol
             # or timeframe, thus otherwise it would be unrecognizable
             messageHashForMulti = 'multi:' + channel + ':' + symbol
             client.resolve([symbol, timeframe, stored], messageHashForMulti)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
@@ -1152,7 +1202,7 @@ class okx(ccxt.async_support.okx):
         # channel tiers: bbo-tbt (L1 tick-by-tick), books, books5 (100ms) and books-rpi (400 levels, 100ms) are public;
         # books-l2-tbt needs VIP5 and books50-l2-tbt needs VIP4, both with identity verification
         #
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -1168,9 +1218,9 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
-        depth = None
-        depth, params = self.handle_option_and_params(params, 'watchOrderBook', 'depth', 'books')
+        symbolsNormalized = self.market_symbols(symbols)
+        depthOption = self.handle_option_string_and_params(params, 'watchOrderBook', 'depth', 'books')[0]
+        depth = depthOption
         if limit is not None:
             if limit == 1:
                 depth = 'bbo-tbt'
@@ -1186,13 +1236,12 @@ class okx(ccxt.async_support.okx):
             await self.authenticate({'access': 'public'})
         topics = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append(depth + ':' + symbol)
-            marketId = self.market_id(symbol)
             topic = {
                 'channel': depth,
-                'instId': marketId,
+                'instId': self.market_id(symbol),
             }
             topics.append(topic)
         request = {
@@ -1200,10 +1249,26 @@ class okx(ccxt.async_support.okx):
             'args': topics,
         }
         url = self.get_url(depth, 'public')
+        client = self.client(url)
+        resyncTopics = []
+        resyncHashes = []
+        resyncNeeded = False
+        for i in range(0, len(messageHashes)):
+            if self.safe_string(client.subscriptions, messageHashes[i]) == 'resync':
+                # okx sends a snapshot only in reply to a subscribe, so a channel left without a book is unsubscribed first
+                resyncTopics.append(topics[i])
+                resyncHashes.append('unsubscribe:orderbook:' + self.safe_string(symbolsNormalized, i, ''))
+                resyncNeeded = True
+        if resyncNeeded:
+            unsubscribeRequest = {
+                'op': 'unsubscribe',
+                'args': resyncTopics,
+            }
+            await self.watch_multiple(url, resyncHashes, unsubscribeRequest, resyncHashes)
         orderbook = await self.watch_multiple(url, messageHashes, request, messageHashes)
         return orderbook.limit()
 
-    async def un_watch_order_book_for_symbols(self, symbols: list[str], params={}) -> object:
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
@@ -1217,10 +1282,10 @@ class okx(ccxt.async_support.okx):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        depth = None
-        depth, params = self.handle_option_and_params(params, 'watchOrderBook', 'depth', 'books')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         limit = self.safe_integer(params, 'limit')
+        depthOption = self.handle_option_string_and_params(params, 'watchOrderBook', 'depth', 'books')[0]
+        depth = depthOption
         if limit is not None:
             if limit == 1:
                 depth = 'bbo-tbt'
@@ -1233,8 +1298,8 @@ class okx(ccxt.async_support.okx):
         topics = []
         subMessageHashes = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             subMessageHashes.append(depth + ':' + symbol)
             messageHashes.append('unsubscribe:orderbook:' + symbol)
             marketId = self.market_id(symbol)
@@ -1250,7 +1315,7 @@ class okx(ccxt.async_support.okx):
         url = self.get_url(depth, 'public')
         return await self.watch_multiple(url, messageHashes, request, messageHashes)
 
-    def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
 
         https://www.okx.com/docs-v5/en/#order-book-trading-market-data-ws-order-book-channel
@@ -1262,7 +1327,7 @@ class okx(ccxt.async_support.okx):
         :param str [params.depth]: okx order book depth, can be books, books5, books-rpi, books-l2-tbt, books50-l2-tbt, bbo-tbt
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.un_watch_order_book_for_symbols([symbol], params)
+        return await self.un_watch_order_book_for_symbols([symbol], params)
 
     def handle_delta(self, bookside: object, delta: object):
         #
@@ -1277,7 +1342,7 @@ class okx(ccxt.async_support.okx):
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -1303,19 +1368,15 @@ class okx(ccxt.async_support.okx):
         #
         asks = self.safe_list(message, 'asks', [])
         bids = self.safe_list(message, 'bids', [])
-        storedAsks = orderbook['asks']
-        storedBids = orderbook['bids']
-        self.handle_deltas(storedAsks, asks)
-        self.handle_deltas(storedBids, bids)
+        self.handle_deltas(orderbook['asks'], asks)
+        self.handle_deltas(orderbook['bids'], bids)
         marketId = self.safe_string(message, 'instId')
         symbol = self.safe_symbol(marketId, market)
         seqId = self.safe_integer(message, 'seqId')
         prevSeqId = self.safe_integer(message, 'prevSeqId')
-        nonce = orderbook['nonce']
-        error = None
+        nonce = self.safe_integer(orderbook, 'nonce')
         if prevSeqId is not None and prevSeqId != -1 and nonce != prevSeqId:
             error = InvalidNonce(self.id + ' watchOrderBook received invalid nonce')
-        if error is not None:
             del client.subscriptions[messageHash]
             if symbol is not None:
                 del self.orderbooks[symbol]
@@ -1419,7 +1480,7 @@ class okx(ccxt.async_support.okx):
         data = self.safe_list(message, 'data', [])
         marketId = self.safe_string(arg, 'instId')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         depths = {
             'bbo-tbt': 1,
             'books': 400,
@@ -1433,24 +1494,33 @@ class okx(ccxt.async_support.okx):
         if action == 'snapshot':
             for i in range(0, len(data)):
                 update = data[i]
-                orderbook = self.order_book({}, limit)
-                self.orderbooks[symbol] = orderbook
-                orderbook['symbol'] = symbol
-                self.handle_order_book_message(client, update, orderbook, messageHash, market)
+                # reset the existing orderbook instead of replacing it: a consumer
+                # holds a reference to the old object and would never see updates
+                # after a re-subscription snapshot
+                if not (symbol in self.orderbooks):
+                    self.orderbooks[symbol] = self.order_book({}, limit)
+                snapshotBook = self.orderbooks[symbol]
+                timestamp = self.safe_integer(update, 'ts')
+                # rows are [ price, amount, liquidatedOrders, numOrders ] - store
+                # price and amount only, matching handleDelta, so countOrIdKey
+                # points past the row on purpose
+                snapshot = self.parse_order_book(update, symbol, timestamp, 'bids', 'asks', 0, 1, 4)
+                snapshot['nonce'] = self.safe_integer(update, 'seqId')
+                snapshotBook.reset(snapshot)
                 if not (messageHash in client.subscriptions):
                     break
-                client.resolve(orderbook, messageHash)
+                client.resolve(snapshotBook, messageHash)
         elif action == 'update':
             if symbol in self.orderbooks:
-                orderbook = self.orderbooks[symbol]
+                updatedBook = self.orderbooks[symbol]
                 for i in range(0, len(data)):
-                    update = data[i]
-                    self.handle_order_book_message(client, update, orderbook, messageHash, market)
+                    update = self.safe_dict(data, i, {})
+                    self.handle_order_book_message(client, update, updatedBook, messageHash, market)
                     if not (messageHash in client.subscriptions):
-                        # a nonce gap rejected the future and always cleared the subscription entry, while the book
-                        # removal alone is skipped for a frame lacking an instrument id - stop replaying leftover rows
+                        # a nonce gap rejected the future; the channel stays subscribed without a book until the next watch resyncs it
+                        client.subscriptions[messageHash] = 'resync'
                         break
-                    client.resolve(orderbook, messageHash)
+                    client.resolve(updatedBook, messageHash)
         elif (channel == 'books5') or (channel == 'bbo-tbt'):
             # watchBidsAsks reuses bbo-tbt with bidask:: hashes; only reset the
             # shared order-book cache when watchOrderBook subscribed to this
@@ -1458,13 +1528,13 @@ class okx(ccxt.async_support.okx):
             if messageHash in client.subscriptions:
                 if not (symbol in self.orderbooks):
                     self.orderbooks[symbol] = self.order_book({}, limit)
-                orderbook = self.orderbooks[symbol]
+                bboBook = self.orderbooks[symbol]
                 for i in range(0, len(data)):
                     update = data[i]
                     timestamp = self.safe_integer(update, 'ts')
                     snapshot = self.parse_order_book(update, symbol, timestamp, 'bids', 'asks', 0, 1)
-                    orderbook.reset(snapshot)
-                    client.resolve(orderbook, messageHash)
+                    bboBook.reset(snapshot)
+                    client.resolve(bboBook, messageHash)
         if channel == 'bbo-tbt':
             self.handle_bid_ask(client, message)
         return message
@@ -1472,7 +1542,7 @@ class okx(ccxt.async_support.okx):
     async def authenticate(self, params: dict = {}):
         self.check_required_credentials()
         access = self.safe_string(params, 'access', 'private')
-        params = self.omit(params, ['access'])
+        paramsOmitted = self.omit(params, ['access'])
         url = self.get_url('users', access)
         messageHash = 'authenticated'
         client = self.client(url)
@@ -1497,8 +1567,8 @@ class okx(ccxt.async_support.okx):
                 ],
             }
             # Only add params['access'] to prevent sending custom parameters, such as extraParams.
-            if 'access' in params:
-                request['access'] = params['access']
+            if 'access' in paramsOmitted:
+                request['access'] = paramsOmitted['access']
             self.watch(url, messageHash, request, messageHash)
         return await future
 
@@ -1611,9 +1681,24 @@ class okx(ccxt.async_support.okx):
         #
         arg = self.safe_dict(message, 'arg', {})
         channel = self.safe_string(arg, 'channel')
+        # merge the parsed update into the existing balance object instead of
+        # replacing it: a consumer awakened by an earlier message holds a
+        # reference to this.balance, and Client.resolve is a no-op while
+        # nobody is awaiting, so a replaced object would make updates landing
+        # in that window invisible to the consumer forever (same class as
+        # issue #26773); the free/used/total aggregates are rebuilt from the
+        # merged currencies by safeBalance
         balance = self.parseTradingBalance(message)
-        newBalance = self.deep_extend(self.balance, balance)
-        self.balance = self.safe_balance(newBalance)
+        if self.balance is None:
+            self.balance = {}
+        reserved = ['free', 'used', 'total']
+        keys = list(balance.keys())
+        for i in range(0, len(keys)):
+            key = keys[i]
+            if self.in_array(key, reserved):
+                continue
+            self.balance[key] = self.safe_value(balance, key)
+        self.balance = self.safe_balance(self.balance)
         client.resolve(self.balance, channel)
 
     def order_to_trade(self, order: dict, market: Market = None) -> Trade:
@@ -1656,39 +1741,44 @@ class okx(ccxt.async_support.okx):
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
         # By default, receive order updates from any instrument type
-        type = None
-        type, params = self.handle_option_and_params(params, 'watchMyTrades', 'type', 'ANY')
-        isTrigger = self.safe_bool_2(params, 'trigger', 'stop', False)
-        params = self.omit(params, ['trigger', 'stop'])
+        typeOption, paramsType = self.handle_option_string_and_params(params, 'watchMyTrades', 'type', 'ANY')
+        isTrigger = self.safe_bool_2(paramsType, 'trigger', 'stop', False)
+        paramsOmitted = self.omit(paramsType, ['trigger', 'stop'])
         if self.markets is None:
             await self.load_markets()
-        access = 'business' if (isTrigger is True) else 'private'
+        access = 'private'
+        if isTrigger:
+            access = 'business'
         await self.authenticate({'access': access})
-        channel = 'orders-algo' if (isTrigger is True) else 'orders'
+        channel = 'orders'
+        if isTrigger:
+            channel = 'orders-algo'
         messageHash = channel + '::myTrades'
         market = None
+        symbolResolved = None
+        type = typeOption
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            type = market['type']
-            messageHash = messageHash + '::' + symbol
+            symbolResolved = self.safe_string(market, 'symbol')
+            type = self.safe_string(market, 'type')
+            messageHash = messageHash + '::' + self.safe_string(market, 'symbol', '')
         if type == 'future':
             type = 'futures'
         if type is None:
             raise ArgumentsRequired(self.id + ' watchMyTrades() type is required')
         uppercaseType = type.upper()
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('watchMyTrades', params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchMyTrades', paramsOmitted)
         if uppercaseType == 'SPOT':
             if marginMode is not None:
                 uppercaseType = 'MARGIN'
         request = {
             'instType': uppercaseType,
         }
-        orders = await self.subscribe('private', messageHash, channel, None, self.extend(request, params))
+        orders = await self.subscribe('private', messageHash, channel, None, self.extend(request, paramsMarginMode))
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -1705,13 +1795,13 @@ class okx(ccxt.async_support.okx):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate(params)
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {
             'instType': 'ANY',
         }
         channel = 'positions'
-        newPositions = None
-        if symbols is None:
+        newPositions = []
+        if symbolsNormalized is None:
             arg = {
                 'channel': 'positions',
                 'instType': 'ANY',
@@ -1724,10 +1814,10 @@ class okx(ccxt.async_support.okx):
             url = self.get_url(channel, 'private')
             newPositions = await self.watch(url, channel, nonSymbolRequest, channel)
         else:
-            newPositions = await self.subscribe_multiple('private', channel, symbols, self.extend(request, params))
+            newPositions = await self.subscribe_multiple('private', channel, symbolsNormalized, self.extend(request, params))
         if self.newUpdates:
-            return [] if (newPositions is None) else newPositions
-        return self.filter_by_symbols_since_limit(self.positions, symbols, since, limit, True)
+            return newPositions
+        return self.filter_by_symbols_since_limit(self.positions, symbolsNormalized, since, limit, True)
 
     def handle_positions(self, client: Client, message: dict):
         #
@@ -1799,7 +1889,7 @@ class okx(ccxt.async_support.okx):
         arg = self.safe_dict(message, 'arg', {})
         marketId = self.safe_string(arg, 'instId')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         channel = self.safe_string(arg, 'channel', '')
         data = self.safe_list(message, 'data', [])
         if self.positions is None:
@@ -1809,10 +1899,10 @@ class okx(ccxt.async_support.okx):
         for i in range(0, len(data)):
             rawPosition = data[i]
             position = self.parse_position(rawPosition)
-            if position['contracts'] == 0 and rawPosition['posSide'] == 'net':
+            contracts = self.safe_number(position, 'contracts')
+            if contracts == 0 and self.safe_string(rawPosition, 'posSide') == 'net':
                 position['side'] = 'long'
-                shortPosition = self.clone(position)
-                shortPosition['side'] = 'short'
+                shortPosition = self.extend(self.clone(position), {'side': 'short'})
                 cache.append(shortPosition)
                 newPositions.append(shortPosition)
             newPositions.append(position)
@@ -1837,38 +1927,42 @@ class okx(ccxt.async_support.okx):
         :param str [params.marginMode]: 'cross' or 'isolated', for automatically setting the type to spot margin
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        type = None
         # By default, receive order updates from any instrument type
-        type, params = self.handle_option_and_params(params, 'watchOrders', 'type', 'ANY')
-        isTrigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
+        typeOption, paramsType = self.handle_option_string_and_params(params, 'watchOrders', 'type', 'ANY')
+        isTrigger = self.safe_bool_2(paramsType, 'stop', 'trigger', False)
+        paramsOmitted = self.omit(paramsType, ['stop', 'trigger'])
         if self.markets is None:
             await self.load_markets()
-        accessType = 'business' if (isTrigger is True) else 'private'
+        accessType = 'private'
+        if isTrigger:
+            accessType = 'business'
         await self.authenticate({'access': accessType})
         market = None
+        type = typeOption
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            type = market['type']
+            type = self.safe_string(market, 'type')
+        symbolResolved = self.safe_string(market, 'symbol')
         if type == 'future':
             type = 'futures'
         if type is None:
             raise ArgumentsRequired(self.id + ' watchOrders() type is required')
         uppercaseType = type.upper()
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('watchOrders', params)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchOrders', paramsOmitted)
         if uppercaseType == 'SPOT':
             if marginMode is not None:
                 uppercaseType = 'MARGIN'
         request = {
             'instType': uppercaseType,
         }
-        channel = 'orders-algo' if (isTrigger is True) else 'orders'
-        orders = await self.subscribe('private', channel, channel, symbol, self.extend(request, params))
+        channel = 'orders'
+        if isTrigger:
+            channel = 'orders-algo'
+        orders = await self.subscribe('private', channel, channel, symbolResolved, self.extend(request, paramsMarginMode))
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
     def handle_orders(self, client: Client, message: dict):
         #
@@ -1941,13 +2035,15 @@ class okx(ccxt.async_support.okx):
             for i in range(0, len(parsed)):
                 order = parsed[i]
                 stored.append(order)
-                symbol = order['symbol']
+                symbol = self.safe_string(order, 'symbol', '')
                 market = self.market(symbol)
-                marketIds.append(market['id'])
+                marketId = self.safe_string(market, 'id', '')
+                marketIds.append(marketId)
             client.resolve(stored, channel)
             for i in range(0, len(marketIds)):
-                messageHash = channel + ':' + marketIds[i]
-                client.resolve(stored, messageHash)
+                if channel is not None:
+                    messageHash = channel + ':' + marketIds[i]
+                    client.resolve(stored, messageHash)
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -2027,21 +2123,22 @@ class okx(ccxt.async_support.okx):
             rawTrade = filteredOrders[i]
             trade = self.order_to_trade(rawTrade)
             myTrades.append(trade)
-            symbol = trade['symbol']
+            symbol = self.safe_string(trade, 'symbol')
             if symbol is not None:
                 symbols[symbol] = True
-        messageHash = channel + '::myTrades'
-        client.resolve(self.myTrades, messageHash)
-        tradeSymbols = list(symbols.keys())
-        for i in range(0, len(tradeSymbols)):
-            symbolMessageHash = messageHash + '::' + tradeSymbols[i]
-            client.resolve(self.myTrades, symbolMessageHash)
+        if channel is not None:
+            messageHash = channel + '::myTrades'
+            client.resolve(self.myTrades, messageHash)
+            tradeSymbols = list(symbols.keys())
+            for i in range(0, len(tradeSymbols)):
+                symbolMessageHash = messageHash + '::' + tradeSymbols[i]
+                client.resolve(self.myTrades, symbolMessageHash)
 
-    def request_id(self):
+    def request_id(self) -> int:
+        # millisecond timestamp plus 3 random digits stays a safe integer
         ts = str(self.milliseconds())
-        randomNumber = self.rand_number(4)
-        randomPart = str(randomNumber)
-        return ts + randomPart
+        randomPart = str(self.rand_number(3))
+        return self.parse_to_int(ts + randomPart)
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2062,10 +2159,9 @@ class okx(ccxt.async_support.okx):
             await self.load_markets()
         await self.authenticate()
         url = self.get_url('private', 'private')
-        messageHash = self.request_id()
-        op = None
-        op, params = self.handle_option_and_params(params, 'createOrderWs', 'op', 'batch-orders')
-        args = self.create_order_request(symbol, type, side, amount, price, params)
+        messageHash = str(self.request_id())
+        op, paramsOp = self.handle_option_string_and_params(params, 'createOrderWs', 'op', 'batch-orders')
+        args = self.create_order_request(symbol, type, side, amount, price, paramsOp)
         market = self.market(symbol)
         instIdCode = self.safe_integer(market, 'instIdCode')
         if instIdCode is not None:
@@ -2110,7 +2206,7 @@ class okx(ccxt.async_support.okx):
         if self.is_empty(args):
             method = self.safe_string(message, 'op')
             stringMsg = self.json(message)
-            self.handle_errors(1, '', client.url, method, {}, stringMsg, message, {}, {})
+            self.handle_errors(1, '', client.url, method, {}, stringMsg, message, {}, None)
         orders = self.parse_orders(args, None, None, None)
         first = self.safe_dict(orders, 0, {})
         client.resolve(first, messageHash)
@@ -2135,10 +2231,9 @@ class okx(ccxt.async_support.okx):
             await self.load_markets()
         await self.authenticate()
         url = self.get_url('private', 'private')
-        messageHash = self.request_id()
-        op = None
-        op, params = self.handle_option_and_params(params, 'editOrderWs', 'op', 'amend-order')
-        args = self.edit_order_request(id, symbol, type, side, amount, price, params)
+        messageHash = str(self.request_id())
+        op, paramsOp = self.handle_option_string_and_params(params, 'editOrderWs', 'op', 'amend-order')
+        args = self.edit_order_request(id, symbol, type, side, amount, price, paramsOp)
         market = self.market(symbol)
         instIdCode = self.safe_integer(market, 'instIdCode')
         if instIdCode is not None:
@@ -2149,7 +2244,7 @@ class okx(ccxt.async_support.okx):
             'op': op,
             'args': [args],
         }
-        return await self.watch(url, messageHash, self.extend(request, params), messageHash)
+        return await self.watch(url, messageHash, self.extend(request, paramsOp), messageHash)
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2169,9 +2264,9 @@ class okx(ccxt.async_support.okx):
             await self.load_markets()
         await self.authenticate()
         url = self.get_url('private', 'private')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         clientOrderId = self.safe_string_2(params, 'clOrdId', 'clientOrderId')
-        params = self.omit(params, ['clientOrderId', 'clOrdId'])
+        paramsOmitted = self.omit(params, ['clientOrderId', 'clOrdId'])
         market = self.market(symbol)
         instIdCode = self.safe_integer(market, 'instIdCode')
         arg = {
@@ -2184,7 +2279,7 @@ class okx(ccxt.async_support.okx):
         request = {
             'id': messageHash,
             'op': 'cancel-order',
-            'args': [self.extend(arg, params)],
+            'args': [self.extend(arg, paramsOmitted)],
         }
         return await self.watch(url, messageHash, request, messageHash)
 
@@ -2208,7 +2303,7 @@ class okx(ccxt.async_support.okx):
             await self.load_markets()
         await self.authenticate()
         url = self.get_url('private', 'private')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         args = []
         market = self.market(symbol)
         instIdCode = self.safe_integer(market, 'instIdCode')
@@ -2217,7 +2312,7 @@ class okx(ccxt.async_support.okx):
         }
         for i in range(0, idsLength):
             arg = self.extend(instParams, {
-                'ordId': ids[i],
+                'ordId': self.safe_string(ids, i),
             })
             args.append(arg)
         request = {
@@ -2246,7 +2341,7 @@ class okx(ccxt.async_support.okx):
         if market['type'] != 'option':
             raise BadRequest(self.id + ' cancelAllOrdersWs is only applicable to Option in Portfolio Margin mode, and MMP privilege is required.')
         url = self.get_url('private', 'private')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         request = {
             'id': messageHash,
             'op': 'mass-cancel',
@@ -2256,6 +2351,33 @@ class okx(ccxt.async_support.okx):
             }, params)],
         }
         return await self.watch(url, messageHash, request, messageHash)
+
+    def handle_cancel_orders(self, client: Client, message: dict):
+        #
+        #    {
+        #        "id": "1512",
+        #        "op": "batch-cancel-orders",
+        #        "data": [
+        #            {
+        #                "clOrdId": "",
+        #                "ordId": "2510789768709120",
+        #                "sCode": "0",
+        #                "sMsg": ""
+        #            }
+        #        ],
+        #        "code": "0",
+        #        "msg": ""
+        #    }
+        #
+        messageHash = self.safe_string(message, 'id')
+        args = self.safe_list(message, 'data', [])
+        args = self.filter_by(args, 'sCode', '0')
+        if self.is_empty(args):
+            method = self.safe_string(message, 'op')
+            stringMsg = self.json(message)
+            self.handle_errors(1, '', client.url, method, {}, stringMsg, message, {}, None)
+        orders = self.parse_orders(args, None, None, None)
+        client.resolve(orders, messageHash)
 
     def handle_cancel_all_orders(self, client: Client, message: dict):
         #
@@ -2297,9 +2419,8 @@ class okx(ccxt.async_support.okx):
 
     def handle_pong(self, client: Client, message: object):
         client.lastPong = self.milliseconds()
-        return message
 
-    def handle_error_message(self, client: Client, message: object) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     { event: 'error', msg: "Illegal request: {"op":"subscribe","args":["spot/ticker:BTC-USDT"]}", code: "60012" }
         #     { event: 'error", msg: "channel:ticker,instId:BTC-USDT doesn"t exist", code: "60018" }
@@ -2317,7 +2438,7 @@ class okx(ccxt.async_support.okx):
                 else:
                     data = self.safe_list(message, 'data', [])
                     for i in range(0, len(data)):
-                        d = data[i]
+                        d = self.safe_dict(data, i)
                         errorCode = self.safe_string(d, 'sCode')
                         if errorCode is not None:
                             self.throw_exactly_matched_exception(self.exceptions['exact'], errorCode, feedback)
@@ -2343,7 +2464,11 @@ class okx(ccxt.async_support.okx):
             return False
         return True
 
-    def handle_message(self, client: Client, message: object):
+    def handle_text_message(self, client: Client, message: str):
+        if message == 'pong':
+            self.handle_pong(client, message)
+
+    def handle_message(self, client: Client, message: dict):
         if self.handle_error_message(client, message) is not True:
             return
         #
@@ -2385,9 +2510,6 @@ class okx(ccxt.async_support.okx):
         #
         #
         #
-        if message == 'pong':
-            self.handle_pong(client, message)
-            return
         # const table = this.safeString (message, 'table');
         # if (table === undefined) {
         event = self.safe_string_2(message, 'event', 'op')
@@ -2403,6 +2525,7 @@ class okx(ccxt.async_support.okx):
                 'amend-order': self.handle_place_orders,
                 'batch-amend-orders': self.handle_place_orders,
                 'cancel-order': self.handle_place_orders,
+                'batch-cancel-orders': self.handle_cancel_orders,
                 'mass-cancel': self.handle_cancel_all_orders,
             }
             method = self.safe_value(methods, event)
@@ -2465,12 +2588,26 @@ class okx(ccxt.async_support.okx):
         subMessageHash = 'multi:' + channel + ':' + symbol
         messageHash = 'unsubscribe:' + subMessageHash
         self.clean_unsubscription(client, subMessageHash, messageHash)
-        if (symbol is not None) and (timeframe is not None) and (timeframe in self.ohlcvs[symbol]):
+        # watchOHLCV subscribes through subscribe () under channel:marketId
+        marketId = self.market_id(symbol)
+        if marketId is not None:
+            marketSubHash = channel + ':' + marketId
+            self.clean_unsubscription(client, marketSubHash, None)
+        else:
+            self.clean_unsubscription(client, None, None)
+        if timeframe in self.ohlcvs[symbol]:
             del self.ohlcvs[symbol][timeframe]
 
     def handle_unsubscription_ticker(self, client: Client, symbol: str, channel: str):
         subMessageHash = channel + '::' + symbol
         messageHash = 'unsubscribe:ticker:' + symbol
+        self.clean_unsubscription(client, subMessageHash, messageHash)
+        if symbol in self.tickers:
+            del self.tickers[symbol]
+
+    def handle_unsubscription_mark_price(self, client: Client, symbol: str, channel: str):
+        subMessageHash = channel + '::' + symbol
+        messageHash = 'unsubscribe:mark-price:' + symbol
         self.clean_unsubscription(client, subMessageHash, messageHash)
         if symbol in self.tickers:
             del self.tickers[symbol]
@@ -2487,13 +2624,19 @@ class okx(ccxt.async_support.okx):
         # }
         # arg might be an array or list
         arg = self.safe_dict(message, 'arg', {})
-        channel = self.safe_string(arg, 'channel', '')
+        channel = self.safe_string(arg, 'channel')
+        if channel is None:
+            return
         marketId = self.safe_string(arg, 'instId')
         symbol = self.safe_symbol(marketId)
+        if symbol is None:
+            return
         if channel == 'trades' or channel == 'trades-all':
             self.handle_un_subscription_trades(client, symbol, channel)
         elif channel.startswith('bbo') or channel.startswith('book'):
             self.handle_unsubscription_order_book(client, symbol, channel)
+        elif channel == 'mark-price':
+            self.handle_unsubscription_mark_price(client, symbol, channel)
         elif channel.find('tickers') > -1:
             self.handle_unsubscription_ticker(client, symbol, channel)
         elif channel.startswith('candle'):

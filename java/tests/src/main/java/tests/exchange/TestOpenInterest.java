@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestOpenInterest extends BaseTest {
-    public static void testOpenInterest(BaseExchange exchange, Object skippedProperties, Object method, Object entry)
+    public static void testOpenInterest(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "symbol", "BTC/USDT" );
@@ -26,7 +25,7 @@ public class TestOpenInterest extends BaseTest {
             put( "datetime", "2022-04-07T23:20:00.000Z" );
             put( "info", new HashMap<String, Object>() {{}} );
         }};
-        List<Object> emptyAllowedFor = new ArrayList<Object>(Arrays.asList("symbol", "timestamp", "openInterestAmount", "openInterestValue", "datetime"));
+        List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("symbol", "timestamp", "openInterestAmount", "openInterestValue", "datetime"));
         TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         TestSharedMethods.AssertSymbol(exchange, skippedProperties, method, entry, "symbol");
         TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry);

@@ -21,7 +21,7 @@ use const ccxt\TRUNCATE;
 use const ccxt\TICK_SIZE;
 
 class kucoin extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kucoin',
             'name' => 'KuCoin',
@@ -576,6 +576,7 @@ class kucoin extends Exchange {
                 'utaV2' => array(
                     'get' => array(
                         'market/funding-rate' => array( 'cost' => 6 ), // 3PW
+                        'market/orderbook' => array( 'cost' => 10 ), // 5PW for depth <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, see calculateRateLimiterCost
                     ),
                 ),
                 'utaPrivate' => array(
@@ -661,6 +662,7 @@ class kucoin extends Exchange {
                     '405' => '\\ccxt\\NotSupported',
                     '415' => '\\ccxt\\NotSupported',
                     '429' => '\\ccxt\\RateLimitExceeded',
+                    '429000' => '\\ccxt\\RateLimitExceeded', // {"code":"429000","msg":"Too many requests. System-level rate limit exceeded."}
                     '500' => '\\ccxt\\ExchangeNotAvailable', // Internal Server Error -- We had a problem with our server. Try again later.
                     '503' => '\\ccxt\\ExchangeNotAvailable',
                     '101030' => '\\ccxt\\PermissionDenied', // {"code":"101030","msg":"You haven't yet enabled the margin trading"}
@@ -759,6 +761,7 @@ class kucoin extends Exchange {
                     '411100' => '\\ccxt\\AccountSuspended',
                     '415000' => '\\ccxt\\BadRequest', // {"code":"415000","msg":"Unsupported Media Type"}
                     '400303' => '\\ccxt\\PermissionDenied', // {"msg":"To enjoy the full range of our products and services, we kindly request you complete the identity verification process.","code":"400303"}
+                    '400304' => '\\ccxt\\PermissionDenied', // {"msg":"To enjoy the full range of our products and services, log in to your master account and complete the identity verification process.","code":"400304"}
                     '500000' => '\\ccxt\\ExchangeNotAvailable', // {"code":"500000","msg":"Internal Server Error"}
                     '260220' => '\\ccxt\\InvalidAddress', // { "code": "260220", "msg": "deposit.address.not.exists" }
                     '600100' => '\\ccxt\\InsufficientFunds', // {"msg":"Funds below the minimum requirement.","code":"600100"}
@@ -772,6 +775,7 @@ class kucoin extends Exchange {
                     '300003' => '\\ccxt\\InsufficientFunds',
                     '300012' => '\\ccxt\\InvalidOrder',
                     '404000' => '\\ccxt\\NotSupported', // URL Not Found -- The requested resource could not be found
+                    '300011' => '\\ccxt\\InvalidOrder',
                     '300009' => '\\ccxt\\InvalidOrder', // {"msg":"No open positions to close.","code":"300009"}
                     '330008' => '\\ccxt\\InsufficientFunds', // {"msg":"Your current margin and leverage have reached the maximum open limit. Please increase your margin or raise your leverage to open larger positions.","code":"330008"}
                 ),
@@ -918,7 +922,7 @@ class kucoin extends Exchange {
                 'uta' => null,
                 'version' => 'v1',
                 'symbolSeparator' => '-',
-                'fetchMyTradesMethod' => 'private_get_fills',
+                'fetchMyTradesMethod' => 'privateGetFills',
                 'timeDifference' => 0, // the difference between system clock and exchange clock
                 'adjustForTimeDifference' => false, // controls the adjustment logic upon instantiation
                 'fetchCurrencies' => array(
@@ -980,7 +984,7 @@ class kucoin extends Exchange {
                     'private' => array(
                         'GET' => array(
                             // account
-                            'user-info' => 'v2',
+                            'user-info' => 'v3', // https://www.kucoin.com/docs-new/rest/account-info/account-funding/get-account-summary-info-v3
                             'hf/margin/account/ledgers' => 'v3',
                             'sub/user' => 'v2',
                             'sub-accounts' => 'v2',
@@ -1138,9 +1142,7 @@ class kucoin extends Exchange {
                     'BTC' => 'btc',
                     'BRC20' => 'btc',
                     'BTCNATIVESEGWIT' => 'bech32',
-                    'ETH' => 'eth',
                     'ERC20' => 'eth',
-                    'TRX' => 'trx',
                     'TRC20' => 'trx',
                     'HECO' => 'heco',
                     'HRC20' => 'heco',
@@ -1519,8 +1521,8 @@ class kucoin extends Exchange {
         ));
     }
 
-    public function nonce(): float {
-        return $this->milliseconds() - $this->options['timeDifference'];
+    public function nonce(): int {
+        return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
     public function fetch_time($params = array()): PromiseInterface {
@@ -1537,9 +1539,7 @@ class kucoin extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int} the current integer timestamp in milliseconds from the exchange server
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTime', null, $params);
-        $response = null;
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTime', null, $params);
         if (($type !== 'spot') && ($type !== 'margin')) {
             //
             //    {
@@ -1547,7 +1547,7 @@ class kucoin extends Exchange {
             //        "data": 1637385119302,
             //    }
             //
-            $response = Async\await($this->futuresPublicGetTimestamp($params));
+            $response = Async\await($this->futuresPublicGetTimestamp($paramsMarketType));
         } else {
             //
             //     {
@@ -1556,7 +1556,7 @@ class kucoin extends Exchange {
             //         "data":1546837113087
             //     }
             //
-            $response = Async\await($this->publicGetTimestamp($params));
+            $response = Async\await($this->publicGetTimestamp($paramsMarketType));
         }
         return $this->safe_integer($response, 'data');
     }
@@ -1580,18 +1580,19 @@ class kucoin extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
          */
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchStatus', 'uta', $uta);
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchStatus', null, $params);
-        $response = null;
-        if ($uta) {
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchStatus', 'uta', $uta);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchStatus', null, $paramsUta);
+        if ($utaOption) {
             $defaultType = $this->safe_string($this->options, 'defaultType', 'spot');
-            $defaultTradeType = ($defaultType === 'spot') ? 'SPOT' : 'FUTURES';
-            $tradeType = $this->safe_string_upper($params, 'tradeType', $defaultTradeType);
+            $defaultTradeType = 'FUTURES';
+            if ($defaultType === 'spot') {
+                $defaultTradeType = 'SPOT';
+            }
+            $tradeType = $this->safe_string_upper($paramsMarketType, 'tradeType', $defaultTradeType);
             $request = array(
                 'tradeType' => $tradeType,
             );
-            $response = Async\await($this->utaGetServerStatus($this->extend($request, $params)));
+            $response = Async\await($this->utaGetServerStatus($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -1603,7 +1604,7 @@ class kucoin extends Exchange {
             //     }
             //
         } elseif (($type !== 'spot') && ($type !== 'margin')) {
-            $response = Async\await($this->futuresPublicGetStatus($params));
+            $response = Async\await($this->futuresPublicGetStatus($paramsMarketType));
             //
             //    {
             //        "code": "200000",
@@ -1614,7 +1615,7 @@ class kucoin extends Exchange {
             //    }
             //
         } else {
-            $response = Async\await($this->publicGetStatus($params));
+            $response = Async\await($this->publicGetStatus($paramsMarketType));
             //
             //     {
             //         "code":"200000",
@@ -1652,19 +1653,20 @@ class kucoin extends Exchange {
          * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
          * @return {array[]} an array of objects representing $market data
          */
-        $fetchTickersFees = null;
-        list($fetchTickersFees, $params) = $this->handle_option_and_params($params, 'fetchMarkets', 'fetchTickersFees', true);
+        $fetchTickersFees = true;
+        $paramsRequest = null;
+        list($fetchTickersFees, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchMarkets', 'fetchTickersFees', true);
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchMarkets', 'uta', $uta);
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchMarkets', 'uta', $uta);
         if ($uta) {
-            return Async\await($this->fetch_uta_markets($params));
+            return Async\await($this->fetch_uta_markets($paramsRequest));
         }
         $defaultTypes = array( 'spot', 'swap', 'future', 'contract' );
         $fetchMarketsOptions = $this->safe_dict($this->options, 'fetchMarkets');
         $types = $this->safe_list($fetchMarketsOptions, 'types', $defaultTypes);
         $credentialsSet = $this->check_required_credentials(false);
-        $requestMarginables = $credentialsSet && $this->safe_bool($params, 'marginables', true);
-        $params = $this->omit($params, 'marginables');
+        $requestMarginables = $credentialsSet && $this->safe_bool($paramsRequest, 'marginables', true);
+        $paramsRequest = $this->omit($paramsRequest, 'marginables');
         $fetchContractMarkets = false;
         if ($this->in_array('swap', $types) || $this->in_array('future', $types) || $this->in_array('contract', $types)) {
             $fetchContractMarkets = true;
@@ -1673,7 +1675,7 @@ class kucoin extends Exchange {
         $fetchTickersFees = $fetchTickersFees && $fetchSpotMarkets; // tickers and fees are only fetched for spot markets
         $promises = array();
         if ($fetchSpotMarkets) {
-            $promises[] = $this->publicGetSymbols($params);
+            $promises[] = $this->publicGetSymbols($paramsRequest);
             //
             //     {
             //         "code": "200000",
@@ -1698,8 +1700,8 @@ class kucoin extends Exchange {
             //             },
             //
         }
-        if ($requestMarginables === true) {
-            $promises[] = $this->privateGetMarginSymbols($params); // cross margin symbols
+        if ($requestMarginables) {
+            $promises[] = $this->privateGetMarginSymbols($paramsRequest); // cross margin symbols
             //
             //    {
             //        "code": "200000",
@@ -1711,7 +1713,7 @@ class kucoin extends Exchange {
             //                    "minFunds": "0.1"
             //                },
             //
-            $promises[] = $this->privateGetIsolatedSymbols($params); // isolated margin symbols
+            $promises[] = $this->privateGetIsolatedSymbols($paramsRequest); // isolated margin symbols
             //
             //    {
             //        "code": "200000",
@@ -1760,17 +1762,20 @@ class kucoin extends Exchange {
             //                     "makerCoefficient": "1" // Maker Fee Coefficient
             //                 }
             //
-            $promises[] = $this->publicGetMarketAllTickers($params);
+            $promises[] = $this->publicGetMarketAllTickers($paramsRequest);
         }
         if ($fetchContractMarkets) {
-            $promises[] = $this->fetch_contract_markets($params);
+            $promises[] = $this->fetch_contract_markets($paramsRequest);
         }
         if ($credentialsSet) {
             // load migration status for account
             $promises[] = $this->load_migration_status();
         }
         $responses = Async\await(Promise\all($promises));
-        $symbolsData = $fetchSpotMarkets ? $this->safe_list($responses[0], 'data', array()) : array();
+        $symbolsData = array();
+        if ($fetchSpotMarkets) {
+            $symbolsData = $this->safe_list($this->safe_dict($responses, 0, array()), 'data', array());
+        }
         $crossIndex = 0;
         $isolatedIndex = 0;
         $tickersIndex = 0;
@@ -1779,22 +1784,23 @@ class kucoin extends Exchange {
         if ($fetchSpotMarkets) {
             $nextIndex = 1;
         }
-        if ($requestMarginables === true) {
+        if ($requestMarginables) {
             $crossIndex = $nextIndex;
-            $nextIndex = $this->sum($nextIndex, 2);
-            $isolatedIndex = $this->sum($crossIndex, 1);
+            $nextIndex = $nextIndex + 1;
+            $isolatedIndex = $nextIndex;
+            $nextIndex = $nextIndex + 1;
         }
         if ($fetchTickersFees) {
             $tickersIndex = $nextIndex;
-            $nextIndex = $this->sum($nextIndex, 1);
+            $nextIndex = $nextIndex + 1;
         }
         if ($fetchContractMarkets) {
             $contractIndex = $nextIndex;
         }
-        $crossData = ($requestMarginables === true) ? $this->safe_dict($responses[$crossIndex], 'data', array()) : array();
+        $crossData = ($requestMarginables) ? $this->safe_dict($this->safe_dict($responses, $crossIndex, array()), 'data', array()) : array();
         $crossItems = $this->safe_list($crossData, 'items', array());
         $crossById = $this->index_by($crossItems, 'symbol');
-        $isolatedData = ($requestMarginables === true) ? $responses[$isolatedIndex] : array();
+        $isolatedData = ($requestMarginables) ? $this->safe_dict($responses, $isolatedIndex, array()) : array();
         $isolatedItems = $this->safe_list($isolatedData, 'data', array());
         $isolatedById = $this->index_by($isolatedItems, 'symbol');
         $tickersResponse = $fetchTickersFees ? $this->safe_dict($responses, $tickersIndex, array()) : array();
@@ -1807,9 +1813,14 @@ class kucoin extends Exchange {
             if ($id === null) {
                 continue;
             }
-            list($baseId, $quoteId) = explode('-', $id);
+            $idParts = explode('-', $id);
+            $baseId = $idParts[0];
+            $quoteId = $idParts[1];
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             // const quoteIncrement = this.safeNumber (market, 'quoteIncrement');
             $ticker = $this->safe_dict($tickersById, $id, array());
             $makerFeeRate = $this->safe_string($ticker, 'makerFeeRate');
@@ -1876,10 +1887,9 @@ class kucoin extends Exchange {
             );
         }
         if ($fetchContractMarkets) {
-            $contractMarkets = $this->safe_list($responses, $contractIndex, array());
-            $result = $this->array_concat($result, $contractMarkets);
+            $result = $this->array_concat($result, $this->safe_list($responses, $contractIndex, array()));
         }
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
         }
         return $result;
@@ -1966,14 +1976,17 @@ class kucoin extends Exchange {
             $settleId = $this->safe_string($market, 'settleCurrency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $settle = $this->safe_currency_code($settleId);
             $symbol = $base . '/' . $quote . ':' . $settle;
             $type = 'swap';
             if ($future) {
-                $symbol = $symbol . '-' . $this->yymmdd($expiry, '');
+                $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->yymmdd($expiry, '');
                 $type = 'future';
             }
-            $inverse = $this->safe_value($market, 'isInverse');
+            $inverse = $this->safe_bool($market, 'isInverse');
             $status = $this->safe_string($market, 'status');
             $multiplier = $this->safe_string($market, 'multiplier');
             $tickSize = $this->safe_number($market, 'tickSize');
@@ -2139,9 +2152,15 @@ class kucoin extends Exchange {
             $settleId = $this->safe_string($market, 'settlementCurrency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $settle = $this->safe_currency_code($settleId);
             $hasMargin = $this->safe_string($market, 'marginMode');
-            $isMarginable = ($hasMargin === '1') ? true : false;
+            $isMarginable = false;
+            if ($hasMargin === '1') {
+                $isMarginable = true;
+            }
             $symbol = $base . '/' . $quote;
             if ($settle !== null) {
                 $symbol .= ':' . $settle;
@@ -2226,13 +2245,13 @@ class kucoin extends Exchange {
                 'info' => $market,
             );
         }
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             Async\await($this->load_time_difference());
         }
         return $result;
     }
 
-    public function load_migration_status(bool $force = false) {
+    public function load_migration_status(bool $force = false): PromiseInterface {
         return Async\async(self::do_load_migration_status(...))($force);
     }
 
@@ -2245,7 +2264,7 @@ class kucoin extends Exchange {
          *
          * @return {any} ignore
          */
-        if (!(is_array($this->options) && array_key_exists('hf' ?? '', $this->options)) || ($this->options['hf'] === null) || $force) {
+        if (!(is_array($this->options) && array_key_exists('hf' ?? '', $this->options)) || ($this->safe_bool($this->options, 'hf') === null) || $force) {
             $result = Async\await($this->privateGetHfAccountsOpened());
             $this->options['hf'] = $this->safe_bool($result, 'data');
         }
@@ -2254,17 +2273,15 @@ class kucoin extends Exchange {
 
     public function handle_hf_and_params($params = array()): array {
         $migrated = $this->safe_bool($this->options, 'hf', false);
-        $loadedHf = null;
-        if ($migrated !== null) {
-            if ($migrated) {
-                $loadedHf = true;
-            } else {
-                $loadedHf = false;
-            }
+        $hf = false;
+        if ($migrated) {
+            $hf = true;
         }
-        $hf = $this->safe_bool($params, 'hf', $loadedHf);
-        $params = $this->omit($params, 'hf');
-        return array( $hf, $params );
+        list($hfParam, $paramsOmitted) = $this->handle_param_bool($params, 'hf');
+        if ($hfParam !== null) {
+            $hf = ($hfParam === true);
+        }
+        return array( $hf, $paramsOmitted );
     }
 
     public function fetch_currencies($params = array()): PromiseInterface {
@@ -2286,10 +2303,10 @@ class kucoin extends Exchange {
         if ($this->check_required_credentials(false)) {
             $uta = Async\await($this->is_uta_enabled());
         }
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchCurrencies', 'uta', $uta);
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchCurrencies', 'uta', $uta);
         $response = null;
-        if ($uta) {
-            $response = Async\await($this->utaGetAssetCurrencies($params));
+        if ($utaOption) {
+            $response = Async\await($this->utaGetAssetCurrencies($paramsUta));
             //
             //     {
             //         "code": "200000",
@@ -2362,23 +2379,21 @@ class kucoin extends Exchange {
             //        ]
             //    }
             //
-            $response = Async\await($this->publicGetCurrencies($params));
+            $response = Async\await($this->publicGetCurrencies($paramsUta));
         }
-        $currenciesData = $this->safe_list($response, 'data', array());
         $brokenCurrencies = $this->handle_option('fetchCurrencies', 'brokenCurrencies', array());
-        $filteredCurrencies = $this->filter_out_by_array($currenciesData, 'currency', $brokenCurrencies); // remove broken entries
+        $filteredCurrencies = $this->filter_out_by_array($this->safe_list($response, 'data', array()), 'currency', $brokenCurrencies); // remove broken entries
         return $this->parse_currencies($filteredCurrencies);
     }
 
     public function parse_currency(array $currency): array {
-        $entry = $currency;
-        $id = $this->safe_string($entry, 'currency');
+        $id = $this->safe_string($currency, 'currency');
         $code = $this->safe_currency_code($id);
         $networks = array();
-        $chains = $this->safe_list_2($entry, 'chains', 'items', array());
+        $chains = $this->safe_list_2($currency, 'chains', 'items', array());
         $chainsLength = count($chains);
         for ($j = 0; $j < $chainsLength; $j++) {
-            $chain = $chains[$j];
+            $chain = $this->safe_dict($chains, $j, array());
             $chainId = $this->safe_string($chain, 'chainId');
             $networkCode = $this->network_id_to_code($chainId, $code);
             if ($networkCode !== null) {
@@ -2406,16 +2421,16 @@ class kucoin extends Exchange {
             }
         }
         // kucoin has determined 'fiat' currencies with below logic
-        $rawPrecision = $this->safe_string($entry, 'precision');
+        $rawPrecision = $this->safe_string($currency, 'precision');
         $precision = $this->parse_number($this->parse_precision($rawPrecision));
         $isFiat = $chainsLength === 0;
         return $this->safe_currency_structure(array(
             'id' => $id,
-            'name' => $this->safe_string($entry, 'fullName'),
+            'name' => $this->safe_string($currency, 'fullName'),
             'code' => $code,
             'type' => $isFiat ? 'fiat' : 'crypto',
             'precision' => $precision,
-            'info' => $entry,
+            'info' => $currency,
             'networks' => $networks,
             'deposit' => null,
             'withdraw' => null,
@@ -2440,11 +2455,10 @@ class kucoin extends Exchange {
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$account-structure $account structures~ indexed by the $account $type
          */
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchAccounts', 'uta', $uta);
-        $response = null;
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchAccounts', 'uta', $uta);
         $data = array();
-        if ($uta) {
-            $response = Async\await($this->utaPrivateGetAccountModeAccountOverview($this->extend($params, array( 'accountMode' => 'unified' ))));
+        if ($utaOption) {
+            $response = Async\await($this->utaPrivateGetAccountModeAccountOverview($this->extend($paramsUta, array( 'accountMode' => 'unified' ))));
             //
             //     {
             //         "code": "200000",
@@ -2460,8 +2474,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $dataDict = $this->safe_dict($response, 'data', array());
-            $data = array( $dataDict );
+            $data = array( $this->safe_dict($response, 'data', array()) );
         } else {
             //
             //     {
@@ -2486,7 +2499,7 @@ class kucoin extends Exchange {
             //         ]
             //     }
             //
-            $response = Async\await($this->privateGetAccounts($params));
+            $response = Async\await($this->privateGetAccounts($paramsUta));
             $data = $this->safe_list($response, 'data', array());
         }
         $result = array();
@@ -2528,15 +2541,14 @@ class kucoin extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         if ($networkCode !== null) {
-            $_netIdTmp = $this->network_code_to_id($networkCode, $currency['code']);
+            $_netIdTmp = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
             if ($_netIdTmp !== null) {
                 $request['chain'] = strtolower($_netIdTmp);
             }
         }
-        $response = Async\await($this->privateGetWithdrawalsQuotas($this->extend($request, $params)));
+        $response = Async\await($this->privateGetWithdrawalsQuotas($this->extend($request, $paramsNetworkCode)));
         $data = $this->safe_dict($response, 'data', array());
         $withdrawFees = array();
         $withdrawFees[$code] = $this->safe_number($data, 'withdrawMinFee');
@@ -2569,15 +2581,14 @@ class kucoin extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         if ($networkCode !== null) {
-            $_netIdTmp = $this->network_code_to_id($networkCode, $currency['code']);
+            $_netIdTmp = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
             if ($_netIdTmp !== null) {
                 $request['chain'] = strtolower($_netIdTmp);
             }
         }
-        $response = Async\await($this->privateGetWithdrawalsQuotas($this->extend($request, $params)));
+        $response = Async\await($this->privateGetWithdrawalsQuotas($this->extend($request, $paramsNetworkCode)));
         //
         //    {
         //        "code": "200000",
@@ -2631,12 +2642,13 @@ class kucoin extends Exchange {
                 'networks' => array(),
             );
             $chains = $this->safe_list($fee, 'chains', array());
+            $networksNew = array();
             for ($i = 0; $i < count($chains); $i++) {
-                $chain = $chains[$i];
+                $chain = $this->safe_dict($chains, $i);
                 $chainId = $this->safe_string($chain, 'chainId');
                 $networkCodeNew = $this->network_id_to_code($chainId, $this->safe_string($currency, 'code'));
                 if ($networkCodeNew !== null) {
-                    $resultNew['networks'][$networkCodeNew] = array(
+                    $networksNew[$networkCodeNew] = array(
                         'withdraw' => array(
                             'fee' => $this->safe_number_2($chain, 'withdrawalMinFee', 'withdrawMinFee'),
                             'percentage' => false,
@@ -2648,6 +2660,7 @@ class kucoin extends Exchange {
                     );
                 }
             }
+            $resultNew['networks'] = $networksNew;
             return $resultNew;
         }
         $minWithdrawFee = $this->safe_number($fee, 'withdrawMinFee');
@@ -2665,16 +2678,21 @@ class kucoin extends Exchange {
         );
         $networkId = $this->safe_string($fee, 'chain');
         $currencyId = $this->safe_string($fee, 'currency');
-        $currency = $this->safe_currency($currencyId, $currency);
-        $networkCode = $this->network_id_to_code($networkId, $currency['code']);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
+        $networkCode = $this->network_id_to_code($networkId, $this->safe_string($currencyResolved, 'code'));
         if ($networkCode !== null) {
-            $result['networks'][$networkCode] = array(
-                'withdraw' => $minWithdrawFee,
+            $networks = array();
+            $networks[$networkCode] = array(
+                'withdraw' => array(
+                    'fee' => $minWithdrawFee,
+                    'percentage' => false,
+                ),
                 'deposit' => array(
                     'fee' => null,
                     'percentage' => null,
                 ),
             );
+            $result['networks'] = $networks;
         }
         return $result;
     }
@@ -2692,9 +2710,8 @@ class kucoin extends Exchange {
         $type = $this->safe_string($accountsByType, $requestedType);
         if ($type === null) {
             $keys = is_array($accountsByType) ? array_keys($accountsByType) : array();
-            throw new ExchangeError($this->id . ' isFuturesMethod() $type must be one of ' . implode(', ', $keys));
+            throw new ExchangeError($this->id . ' isFuturesMethod() type must be one of ' . implode(', ', $keys));
         }
-        $params = $this->omit($params, 'type');
         return ($type === 'contract') || ($type === 'future') || ($type === 'futures'); // * (type === 'futures') deprecated, use (type === 'future')
     }
 
@@ -2797,8 +2814,8 @@ class kucoin extends Exchange {
         $last = $this->safe_string_n($ticker, array( 'last', 'lastTradedPrice', 'lastPrice' ));
         $last = $this->safe_string($ticker, 'price', $last);
         $marketId = $this->safe_string($ticker, 'symbol');
-        $market = $this->safe_market($marketId, $market, '-');
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, '-');
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $percentage = $this->safe_string($ticker, 'changeRate');
         if ($percentage !== null) {
             $percentage = Precise::string_mul($percentage, '100');
@@ -2807,7 +2824,7 @@ class kucoin extends Exchange {
             // uta spot sends a ratio under this name and uta swap sends a percentage.
             // An unresolved market has no `spot` key at all, so read it the way okx
             // does and leave the value alone rather than scaling on a guess.
-            if ($this->safe_bool($market, 'spot', false)) {
+            if ($this->safe_bool($marketResolved, 'spot', false)) {
                 $percentage = Precise::string_mul($percentage, '100');
             }
         }
@@ -2837,7 +2854,7 @@ class kucoin extends Exchange {
             'markPrice' => $this->safe_string_2($ticker, 'markPrice', 'value'),
             'indexPrice' => $this->safe_string($ticker, 'indexPrice'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -2934,7 +2951,7 @@ class kucoin extends Exchange {
         // }
         //
         $marketId = $this->safe_string($ticker, 'symbol');
-        $market = $this->safe_market($marketId, $market, '-');
+        $marketResolved = $this->safe_market($marketId, $market, '-');
         $last = $this->safe_string_2($ticker, 'price', 'lastTradePrice');
         $timestamp = $this->safe_integer_product($ticker, 'ts', 0.000001);
         $change = $this->safe_string($ticker, 'priceChg');
@@ -2944,7 +2961,7 @@ class kucoin extends Exchange {
         }
         // Otherwise safeTicker derives percentage from last and change, since priceChgPct can be inconsistent.
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'highPrice'),
@@ -2966,18 +2983,15 @@ class kucoin extends Exchange {
             'markPrice' => $this->safe_string_2($ticker, 'markPrice', 'value'),
             'indexPrice' => $this->safe_string($ticker, 'indexPrice'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function type_to_trade_type(?string $type): ?string {
+    public function type_to_trade_type(string $type): ?string {
         $tradeTypes = array(
             'spot' => 'SPOT',
             'margin' => 'MARGIN',
             'swap' => 'FUTURES',
         );
-        if ($type === null) {
-            return null;
-        }
         return $this->safe_string($tradeTypes, $type, $type);
     }
 
@@ -3004,25 +3018,23 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $request = array();
-        $symbols = $this->market_symbols($symbols, null, true, true);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchTickers', 'uta', $uta);
-        $tradeType = $this->safe_string($params, 'tradeType');
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchTickers', 'uta', $uta);
+        $tradeType = $this->safe_string($paramsUta, 'tradeType');
         $firstMarket = null;
-        if ($symbols !== null) {
-            $firstSymbol = $this->safe_string($symbols, 0);
+        if ($symbolsNormalized !== null) {
+            $firstSymbol = $this->safe_string($symbolsNormalized, 0);
             if ($firstSymbol !== null) {
                 $firstMarket = $this->market($firstSymbol);
             }
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTickers', $firstMarket, $params);
-        $response = null;
-        if (($tradeType !== null) || $uta) {
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', $firstMarket, $paramsUta);
+        if (($tradeType !== null) || $utaOption) {
             if ($tradeType === null) {
                 $request['tradeType'] = $this->type_to_trade_type($type);
             }
-            $response = Async\await($this->utaGetMarketTicker($this->extend($request, $params)));
+            $response = Async\await($this->utaGetMarketTicker($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -3050,9 +3062,9 @@ class kucoin extends Exchange {
             //     }
             //
         } elseif (($type !== 'spot') && ($type !== 'margin')) {
-            return Async\await($this->fetch_contract_tickers($symbols, $params));
+            return Async\await($this->fetch_contract_tickers($symbolsNormalized, $paramsMarketType));
         } else {
-            $response = Async\await($this->publicGetMarketAllTickers($params));
+            $response = Async\await($this->publicGetMarketAllTickers($paramsMarketType));
             //
             //     {
             //         "code": "200000",
@@ -3087,14 +3099,13 @@ class kucoin extends Exchange {
         $time = $this->safe_integer_2($data, 'time', 'ts');
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $tickers[$i]['time'] = $time;
-            $ticker = $this->parse_spot_or_uta_ticker($tickers[$i]);
+            $ticker = $this->parse_spot_or_uta_ticker($this->extend($tickers[$i], array( 'time' => $time )));
             $symbol = $this->safe_string($ticker, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $ticker;
             }
         }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_contract_tickers(?array $symbols = null, $params = array()): PromiseInterface {
@@ -3102,13 +3113,11 @@ class kucoin extends Exchange {
     }
 
     private function do_fetch_contract_tickers(?array $symbols = null, $params = array()) {
-        $method = null;
-        list($method, $params) = $this->handle_option_and_params($params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive');
-        $response = null;
+        list($method, $paramsMethod) = $this->handle_option_string_and_params($params, 'fetchTickers', 'method', 'futuresPublicGetContractsActive');
         if ($method === 'futuresPublicGetAllTickers') {
-            $response = Async\await($this->futuresPublicGetAllTickers($params));
+            $response = Async\await($this->futuresPublicGetAllTickers($paramsMethod));
         } else {
-            $response = Async\await($this->futuresPublicGetContractsActive($params));
+            $response = Async\await($this->futuresPublicGetContractsActive($paramsMethod));
         }
         //
         //    {
@@ -3194,7 +3203,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $this->market_symbols($symbols);
         $response = Async\await($this->publicGetMarkPriceAllSymbols($params));
         $data = $this->safe_list($response, 'data', array());
         return $this->parse_tickers($data);
@@ -3225,14 +3234,12 @@ class kucoin extends Exchange {
             'symbol' => $market['id'],
         );
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchTicker', 'uta', $uta);
-        $response = null;
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchTicker', 'uta', $uta);
         $result = null;
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTicker', $market, $params);
-        if ($uta) {
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTicker', $market, $paramsUta);
+        if ($utaOption) {
             $request['tradeType'] = $this->type_to_trade_type($type);
-            $response = Async\await($this->utaGetMarketTicker($this->extend($request, $params)));
+            $response = Async\await($this->utaGetMarketTicker($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -3265,8 +3272,8 @@ class kucoin extends Exchange {
             $data = $this->safe_dict($response, 'data', array());
             $resultList = $this->safe_list($data, 'list', array());
             $result = $this->safe_dict($resultList, 0, array());
-        } elseif ($market['contract'] === true) {
-            $response = Async\await($this->futuresPublicGetTicker($this->extend($request, $params)));
+        } elseif ($this->safe_bool($market, 'contract', false)) {
+            $response = Async\await($this->futuresPublicGetTicker($this->extend($request, $paramsMarketType)));
             //
             //    {
             //        "code": "200000",
@@ -3288,7 +3295,7 @@ class kucoin extends Exchange {
             $data = $this->safe_dict($response, 'data', array());
             return $this->parse_ticker($data, $market);
         } else {
-            $response = Async\await($this->publicGetMarketStats($this->extend($request, $params)));
+            $response = Async\await($this->publicGetMarketStats($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -3339,8 +3346,7 @@ class kucoin extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = null;
-        if ($market['contract'] === true) {
+        if ($this->safe_bool($market, 'contract', false)) {
             $response = Async\await($this->futuresPublicGetMarkPriceSymbolCurrent($this->extend($request, $params)));
             $data = $this->safe_dict($response, 'data', array());
             return $this->parse_ticker($data, $market);
@@ -3413,17 +3419,18 @@ class kucoin extends Exchange {
         }
         $market = $this->market($symbol);
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'uta', $uta);
-        $priceType = $this->safe_string($params, 'price');
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'uta', $uta);
+        $priceType = $this->safe_string($paramsRequest, 'price');
         if (($priceType !== null) && (!$uta)) {
             $uta = true; // mark, index, premiumIndex price types are only available for UTA
         }
         if ($uta) {
-            return Async\await($this->fetch_utaohlcv($symbol, $timeframe, $since, $limit, $params));
-        } elseif ($market['contract'] === true) {
-            return Async\await($this->fetch_contract_ohlcv($symbol, $timeframe, $since, $limit, $params));
+            return Async\await($this->fetch_utaohlcv($symbol, $timeframe, $since, $limit, $paramsRequest));
+        } elseif ($this->safe_bool($market, 'contract', false)) {
+            return Async\await($this->fetch_contract_ohlcv($symbol, $timeframe, $since, $limit, $paramsRequest));
         } else {
-            return Async\await($this->fetch_spot_ohlcv($symbol, $timeframe, $since, $limit, $params));
+            return Async\await($this->fetch_spot_ohlcv($symbol, $timeframe, $since, $limit, $paramsRequest));
         }
     }
 
@@ -3449,10 +3456,9 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $maxLimit = 1500;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchUTAOHLCV', $symbol, $since, $limit, $timeframe, $params, $maxLimit));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchUTAOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $market = $this->market($symbol);
         $request = array(
@@ -3460,43 +3466,44 @@ class kucoin extends Exchange {
             'interval' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $duration = $this->parse_timeframe($timeframe) * 1000;
-        $endAt = $this->milliseconds(); // required param
+        $now = $this->milliseconds(); // required param
         $denominator = 1000;
+        // For each query, the system would return at most 1500 pieces of data.
+        // To obtain more data, please page the data by time.
+        $windowLimit = ($limit === null) ? $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit) : $limit;
+        $limitResolved = ($since !== null) ? $windowLimit : $limit;
+        $sinceResolved = $since;
+        if (($since === null) && ($limit !== null)) {
+            $sinceResolved = $now - $limit * $duration;
+        }
+        $endAt = ($since !== null) ? $this->parse_to_int($this->sum($since, $windowLimit * $duration)) : $now;
         if ($since !== null) {
             $request['startAt'] = $this->parse_to_int((int) floor($since / $denominator));
-            if ($limit === null) {
-                // For each query, the system would return at most 1500 pieces of data.
-                // To obtain more data, please page the data by time.
-                $limit = $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit);
-            }
-            $endAt = $this->sum($since, $limit * $duration);
         } elseif ($limit !== null) {
-            $since = $endAt - $limit * $duration;
-            $request['startAt'] = $this->parse_to_int((int) floor($since / $denominator));
+            $request['startAt'] = $this->parse_to_int((int) floor(($now - $limit * $duration) / $denominator));
         }
         $request['endAt'] = $this->parse_to_int((int) floor($endAt / $denominator));
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchOHLCV', $market, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchOHLCV', $market, $paramsPaginate);
         if (($type === 'spot') || ($type === 'margin')) {
             $request['tradeType'] = 'SPOT';
         } else {
             $request['tradeType'] = 'FUTURES';
         }
         $priceType = null;
-        list($priceType, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'price', $priceType);
-        if ($priceType !== null) {
+        list($priceTypePrice, $paramsPrice) = $this->handle_option_string_and_params($paramsMarketType, 'fetchOHLCV', 'price', $priceType);
+        if ($priceTypePrice !== null) {
             $priceTypes = array(
                 'mark' => 'mark-price',
                 'index' => 'index-price',
                 'premiumIndex' => 'premium-index',
             );
-            $suffix = $this->safe_string($priceTypes, $priceType);
+            $suffix = $this->safe_string($priceTypes, $priceTypePrice);
             if ($suffix === null) {
                 throw new NotSupported($this->id . ' fetchOHLCV() price parameter must be one of "mark", "index", or "premiumIndex"');
             }
-            $request['symbol'] = $market['id'] . '-' . $suffix;
+            $request['symbol'] = $this->safe_string($market, 'id', '') . '-' . $suffix;
         }
-        $response = Async\await($this->utaGetMarketKline($this->extend($request, $params)));
+        $response = Async\await($this->utaGetMarketKline($this->extend($request, $paramsPrice)));
         //
         //     {
         //         "code": "200000",
@@ -3513,7 +3520,7 @@ class kucoin extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $result = $this->safe_list($data, 'list', array());
-        return $this->parse_ohlcvs($result, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($result, $market, $timeframe, $sinceResolved, $limitResolved);
     }
 
     public function fetch_spot_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3538,10 +3545,9 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $maxLimit = 1500;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchSpotOHLCV', $symbol, $since, $limit, $timeframe, $params, $maxLimit));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchSpotOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $market = $this->market($symbol);
         $request = array(
@@ -3549,22 +3555,24 @@ class kucoin extends Exchange {
             'type' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
         $duration = $this->parse_timeframe($timeframe) * 1000;
-        $endAt = $this->milliseconds(); // required param
+        $now = $this->milliseconds(); // required param
         $denominator = 1000;
+        // For each query, the system would return at most 1500 pieces of data.
+        // To obtain more data, please page the data by time.
+        $windowLimit = ($limit === null) ? $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit) : $limit;
+        $limitResolved = ($since !== null) ? $windowLimit : $limit;
+        $sinceResolved = $since;
+        if (($since === null) && ($limit !== null)) {
+            $sinceResolved = $now - $limit * $duration;
+        }
+        $endAt = ($since !== null) ? $this->parse_to_int($this->sum($since, $windowLimit * $duration)) : $now;
         if ($since !== null) {
             $request['startAt'] = $this->parse_to_int((int) floor($since / $denominator));
-            if ($limit === null) {
-                // For each query, the system would return at most 1500 pieces of data.
-                // To obtain more data, please page the data by time.
-                $limit = $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit);
-            }
-            $endAt = $this->sum($since, $limit * $duration);
         } elseif ($limit !== null) {
-            $since = $endAt - $limit * $duration;
-            $request['startAt'] = $this->parse_to_int((int) floor($since / $denominator));
+            $request['startAt'] = $this->parse_to_int((int) floor(($now - $limit * $duration) / $denominator));
         }
         $request['endAt'] = $this->parse_to_int((int) floor($endAt / $denominator));
-        $response = Async\await($this->publicGetMarketCandles($this->extend($request, $params)));
+        $response = Async\await($this->publicGetMarketCandles($this->extend($request, $paramsPaginate)));
         //
         //     {
         //         "code":"200000",
@@ -3576,7 +3584,7 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($data, $market, $timeframe, $sinceResolved, $limitResolved);
     }
 
     public function fetch_contract_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3601,10 +3609,9 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $maxLimit = 200;
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchContractOHLCV', $symbol, $since, $limit, $timeframe, $params, $maxLimit));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchContractOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $market = $this->market($symbol);
         $request = array(
@@ -3619,21 +3626,24 @@ class kucoin extends Exchange {
             $request['granularity'] = $timeframe;
         }
         $duration = $this->parse_timeframe($timeframe) * 1000;
-        $endAt = $this->milliseconds(); // required param
+        $now = $this->milliseconds(); // required param
+        // For each query, the system would return at most 200 pieces of data.
+        // To obtain more data, please page the data by time.
+        $windowLimit = ($limit === null) ? $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit) : $limit;
+        $limitResolved = ($since !== null) ? $windowLimit : $limit;
+        $sinceResolved = $since;
+        if (($since === null) && ($limit !== null)) {
+            $sinceResolved = $now - $limit * $duration;
+        }
+        $endAt = $now;
         if ($since !== null) {
             $request['from'] = $since;
-            if ($limit === null) {
-                // For each query, the system would return at most 200 pieces of data.
-                // To obtain more data, please page the data by time.
-                $limit = $this->safe_integer($this->options, 'fetchOHLCVLimit', $maxLimit);
-            }
-            $endAt = $this->sum($since, $limit * $duration);
+            $endAt = $this->sum($since, $windowLimit * $duration);
         } elseif ($limit !== null) {
-            $since = $endAt - $limit * $duration;
-            $request['from'] = $since;
+            $request['from'] = $sinceResolved;
         }
         $request['to'] = $endAt;
-        $response = Async\await($this->futuresPublicGetKlineQuery($this->extend($request, $params)));
+        $response = Async\await($this->futuresPublicGetKlineQuery($this->extend($request, $paramsPaginate)));
         //
         //    {
         //        "code": "200000",
@@ -3645,7 +3655,7 @@ class kucoin extends Exchange {
         //    }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($data, $market, $timeframe, $sinceResolved, $limitResolved);
     }
 
     public function create_deposit_address(string $code, $params = array()): PromiseInterface {
@@ -3670,12 +3680,11 @@ class kucoin extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($params);
         if ($networkCode !== null) {
-            $request['chain'] = $this->network_code_to_id($networkCode, $currency['code']); // docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
+            $request['chain'] = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code')); // docs mention "chain-name", but seems "chain-id" is used, like in "fetchDepositAddress"
         }
-        $response = Async\await($this->privatePostDepositAddressCreate($this->extend($request, $params)));
+        $response = Async\await($this->privatePostDepositAddressCreate($this->extend($request, $paramsNetworkCode)));
         // {"code":"260000","msg":"Deposit address already exists."}
         //
         //   {
@@ -3717,15 +3726,15 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $accountType = 'main';
-        list($accountType, $params) = $this->handle_option_and_params($params, 'fetchDepositAddress', 'accountType', $accountType);
+        list($accountType, $paramsRequest) = $this->handle_option_string_and_params($params, 'fetchDepositAddress', 'accountType', $accountType);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
-        $accountType = $this->safe_string($accountsByType, $accountType, $accountType);
+        $accountId = $this->safe_string($accountsByType, $accountType, $accountType);
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchDepositAddress', 'uta', $uta);
-        if ($accountType === 'contract') {
-            return Async\await($this->fetch_contract_deposit_address($code, $params));
-        } elseif ($uta || ($accountType === 'uta') || ($accountType === 'unified')) {
-            return Async\await(parent::fetch_deposit_address($code, $this->extend($params, array( 'uta' => true ))));
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchDepositAddress', 'uta', $uta);
+        if ($accountId === 'contract') {
+            return Async\await($this->fetch_contract_deposit_address($code, $paramsRequest));
+        } elseif ($uta || ($accountId === 'uta') || ($accountId === 'unified')) {
+            return Async\await(parent::fetch_deposit_address($code, $this->extend($paramsRequest, array( 'uta' => true ))));
         }
         $currency = $this->currency($code);
         $request = array(
@@ -3735,22 +3744,22 @@ class kucoin extends Exchange {
             // 'chain': 'ERC20', // optional
         );
         $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsRequest) = $this->handle_network_code_and_params($paramsRequest);
         if ($networkCode !== null) {
-            $_netIdTmp = $this->network_code_to_id($networkCode, $currency['code']);
+            $_netIdTmp = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
             if ($_netIdTmp !== null) {
                 $request['chain'] = strtolower($_netIdTmp);
             }
         }
-        $version = $this->options['versions']['private']['GET']['deposit-addresses'];
-        $this->options['versions']['private']['GET']['deposit-addresses'] = 'v1';
-        $response = Async\await($this->privateGetDepositAddresses($this->extend($request, $params)));
+        $version = $this->get_deposit_addresses_version();
+        $this->set_deposit_addresses_version('v1');
+        $response = Async\await($this->privateGetDepositAddresses($this->extend($request, $paramsRequest)));
         // BCH {"code":"200000","data":{"address":"bitcoincash:qza3m4nj9rx7l9r0cdadfqxts6f92shvhvr5ls4q7z","memo":""}}
         // BTC {"code":"200000","data":{"address":"36SjucKqQpQSvsak9A7h6qzFjrVXpRNZhE","memo":""}}
-        $this->options['versions']['private']['GET']['deposit-addresses'] = $version;
+        $this->set_deposit_addresses_version($version);
         $data = $this->safe_dict($response, 'data');
         if ($data === null) {
-            throw new ExchangeError($this->id . ' fetchDepositAddress() returned an empty $response, you might try to run createDepositAddress() first and try again');
+            throw new ExchangeError($this->id . ' fetchDepositAddress() returned an empty response, you might try to run createDepositAddress() first and try again');
         }
         return $this->parse_deposit_address($data, $currency);
     }
@@ -3796,13 +3805,13 @@ class kucoin extends Exchange {
         return array(
             'info' => $response,
             'currency' => $currencyId,
-            'network' => $this->safe_string($data, 'chain'),
+            'network' => $this->network_id_to_code($this->safe_string($data, 'chain'), $code),
             'address' => $address,
             'tag' => $this->safe_string($data, 'memo'),
         );
     }
 
-    public function parse_deposit_address(mixed $depositAddress, ?array $currency = null): array {
+    public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
         $address = $this->safe_string($depositAddress, 'address');
         // BCH/BSV is returned with a "bitcoincash:" prefix, which we cut off here and only keep the address
         if ($address !== null) {
@@ -3810,7 +3819,8 @@ class kucoin extends Exchange {
         }
         $code = null;
         if ($currency !== null) {
-            $code = $this->safe_currency_code($currency['id']);
+            $currencyId = $this->safe_string($currency, 'id');
+            $code = $this->safe_currency_code($currencyId);
             if ($code !== 'NIM') {
                 // contains spaces
                 $this->check_address($address);
@@ -3850,11 +3860,10 @@ class kucoin extends Exchange {
             'currency' => $currency['id'],
         );
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchDepositAddressesByNetwork', 'uta', $uta);
-        $response = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchDepositAddressesByNetwork', 'uta', $uta);
         if ($uta) {
             $networkCode = null;
-            list($networkCode, $params) = $this->handle_network_code_and_params($params);
+            list($networkCode, $paramsRequest) = $this->handle_network_code_and_params($paramsRequest);
             if ($networkCode !== null) {
                 $_netIdTmp = $this->network_code_to_id($networkCode, $code);
                 if ($_netIdTmp !== null) {
@@ -3879,11 +3888,11 @@ class kucoin extends Exchange {
             //         ]
             //     }
             //
-            $response = Async\await($this->utaPrivateGetAssetDepositAddress($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAssetDepositAddress($this->extend($request, $paramsRequest)));
         } else {
-            $version = $this->options['versions']['private']['GET']['deposit-addresses'];
-            $this->options['versions']['private']['GET']['deposit-addresses'] = 'v2';
-            $response = Async\await($this->privateGetDepositAddresses($this->extend($request, $params)));
+            $version = $this->get_deposit_addresses_version();
+            $this->set_deposit_addresses_version('v2');
+            $response = Async\await($this->privateGetDepositAddresses($this->extend($request, $paramsRequest)));
             //
             //     {
             //         "code": "200000",
@@ -3899,10 +3908,10 @@ class kucoin extends Exchange {
             //         ]
             //     }
             //
-            $this->options['versions']['private']['GET']['deposit-addresses'] = $version;
+            $this->set_deposit_addresses_version($version);
         }
         $chains = $this->safe_list($response, 'data', array());
-        $parsed = $this->parse_deposit_addresses($chains, array( $currency['code'] ), false, array(
+        $parsed = $this->parse_deposit_addresses($chains, array( $this->safe_string($currency, 'code', '') ), false, array(
             'currency' => $currency['code'],
         ));
         return $this->index_by($parsed, 'network');
@@ -3919,12 +3928,12 @@ class kucoin extends Exchange {
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-part-$orderbook
          * @see https://www.kucoin.com/docs-new/rest/spot-trading/market-data/get-full-$orderbook
          * @see https://www.kucoin.com/docs-new/rest/futures-trading/market-data/get-part-$orderbook
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-$orderbook
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-$orderbook
          *
          * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int} [$limit] the maximum amount of order book entries to return
+         * @param {int} [$limit] the maximum amount of order book entries to return, for $uta any depth is accepted and the full book is returned when omitted
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false
+         * @param {boolean} [$params->uta] set to true for the unified trading account ($uta), defaults to false, the $uta $orderbook endpoint is public
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
         if ($this->markets === null) {
@@ -3935,25 +3944,22 @@ class kucoin extends Exchange {
         $request = array( 'symbol' => $market['id'] );
         $isAuthenticated = $this->check_required_credentials(false);
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchOrderBook', 'uta', $uta);
-        $response = null;
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchOrderBook', $market, $params);
-        if ($uta) {
-            $limitString = '20';
-            if (($limit === null) || ($limit >= 100)) {
-                $limitString = 'FULL';
-            } elseif ($limit > 20) {
-                $limitString = '100';
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchOrderBook', 'uta', $uta);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrderBook', $market, $paramsUta);
+        if ($utaOption) {
+            // the endpoint returns a single level when limit is omitted and rejects values above 1000, so request the full book instead
+            if (($limit === null) || ($limit > 1000)) {
+                $request['limit'] = 'FULL';
+            } else {
+                $request['limit'] = $limit;
             }
-            $request['limit'] = $limitString;
             $request['symbol'] = $market['id'];
             if (($type === 'spot') || ($type === 'margin')) {
                 $request['tradeType'] = 'SPOT';
             } else {
                 $request['tradeType'] = 'FUTURES';
             }
-            $response = Async\await($this->utaPrivateGetMarketOrderbook($this->extend($request, $params)));
+            $response = Async\await($this->utaV2GetMarketOrderbook($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -3968,19 +3974,20 @@ class kucoin extends Exchange {
             //             "asks": [
             //                 ["104700.1","1.4082106"],
             //                 ["104700.5","0.02866269"],
-            //             ]
+            //             ],
+            //             "ts": 1793775536210000000 // futures only
             //         }
             //     }
             //
         } elseif (($type !== 'spot') && ($type !== 'margin')) {
             if ($level !== 2 && $level !== null) {
-                throw new BadRequest($this->id . ' fetchOrderBook() can only return $level 2');
+                throw new BadRequest($this->id . ' fetchOrderBook() can only return level 2');
             }
             if ($limit === null) {
                 // full L2 snapshot - required for correct ws diff-sync: the futures delta
                 // stream covers the whole book while depth20/depth100 truncate the snapshot,
                 // see https://github.com/ccxt/ccxt/issues/22063
-                $response = Async\await($this->futuresPublicGetLevel2Snapshot($this->extend($request, $params)));
+                $response = Async\await($this->futuresPublicGetLevel2Snapshot($this->extend($request, $paramsMarketType)));
             } elseif ($limit === 20) {
                 //
                 //     {
@@ -4000,11 +4007,11 @@ class kucoin extends Exchange {
                 //         }
                 //     }
                 //
-                $response = Async\await($this->futuresPublicGetLevel2Depth20($this->extend($request, $params)));
+                $response = Async\await($this->futuresPublicGetLevel2Depth20($this->extend($request, $paramsMarketType)));
             } elseif ($limit === 100) {
-                $response = Async\await($this->futuresPublicGetLevel2Depth100($this->extend($request, $params)));
+                $response = Async\await($this->futuresPublicGetLevel2Depth100($this->extend($request, $paramsMarketType)));
             } else {
-                throw new BadRequest($this->id . ' fetchOrderBook() $limit argument must be 20 or 100');
+                throw new BadRequest($this->id . ' fetchOrderBook() limit argument must be 20 or 100');
             }
         } elseif (!$isAuthenticated || $limit !== null) {
             if ($level === 2) {
@@ -4013,14 +4020,14 @@ class kucoin extends Exchange {
                     if (($limit === 20) || ($limit === 100)) {
                         $request['limit'] = $limit;
                     } else {
-                        throw new ExchangeError($this->id . ' fetchOrderBook() $limit argument must be 20 or 100');
+                        throw new ExchangeError($this->id . ' fetchOrderBook() limit argument must be 20 or 100');
                     }
                 }
                 $request['limit'] = ($limit !== null) ? $limit : 100;
             }
-            $response = Async\await($this->publicGetMarketOrderbookLevelLevelLimit($this->extend($request, $params)));
+            $response = Async\await($this->publicGetMarketOrderbookLevelLevelLimit($this->extend($request, $paramsMarketType)));
         } else {
-            $response = Async\await($this->privateGetMarketOrderbookLevel2($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarketOrderbookLevel2($this->extend($request, $paramsMarketType)));
         }
         //
         // public (v1) market/orderbook/level2_20 and market/orderbook/level2_100
@@ -4066,16 +4073,15 @@ class kucoin extends Exchange {
         return $orderbook;
     }
 
-    public function handle_trigger_prices(array $params): array {
+    public function check_trigger_prices(array $params) {
         $triggerPrice = $this->safe_number_2($params, 'triggerPrice', 'stopPrice');
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
         $isStopLoss = $stopLossPrice !== null;
         $isTakeProfit = $takeProfitPrice !== null;
         if (($isStopLoss && $isTakeProfit) || (($triggerPrice !== null) && ($stopLossPrice !== null)) || (($triggerPrice !== null) && $isTakeProfit)) {
-            throw new ExchangeError($this->id . ' createOrder() - you should use either $triggerPrice or $stopLossPrice or takeProfitPrice');
+            throw new ExchangeError($this->id . ' createOrder() - you should use either triggerPrice or stopLossPrice or takeProfitPrice');
         }
-        return array( $triggerPrice, $stopLossPrice, $takeProfitPrice );
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -4113,15 +4119,15 @@ class kucoin extends Exchange {
         }
         $market = $this->market($symbol);
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'createOrder', 'uta', $uta);
-        if ($uta) {
-            return Async\await($this->create_uta_order($symbol, $type, $side, $amount, $price, $params));
-        } elseif ($market['spot'] === true) {
-            return Async\await($this->create_spot_order($symbol, $type, $side, $amount, $price, $params));
-        } elseif ($market['contract'] === true) {
-            return Async\await($this->create_contract_order($symbol, $type, $side, $amount, $price, $params));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'createOrder', 'uta', $uta);
+        if ($utaOption) {
+            return Async\await($this->create_uta_order($symbol, $type, $side, $amount, $price, $paramsUta));
+        } elseif ($this->safe_bool($market, 'spot', false)) {
+            return Async\await($this->create_spot_order($symbol, $type, $side, $amount, $price, $paramsUta));
+        } elseif ($this->safe_bool($market, 'contract', false)) {
+            return Async\await($this->create_contract_order($symbol, $type, $side, $amount, $price, $paramsUta));
         } else {
-            throw new NotSupported($this->id . ' createOrder() does not support $market ' . $market['type']);
+            throw new NotSupported($this->id . ' createOrder() does not support market ' . $this->safe_string($market, 'type', ''));
         }
     }
 
@@ -4179,27 +4185,23 @@ class kucoin extends Exchange {
         }
         $market = $this->market($symbol);
         $testOrder = $this->safe_bool($params, 'test', false);
-        $params = $this->omit($params, 'test');
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
-        $useSync = false;
-        list($useSync, $params) = $this->handle_option_and_params($params, 'createOrder', 'sync', false);
-        list($triggerPrice, $stopLossPrice, $takeProfitPrice) = $this->handle_trigger_prices($params);
-        $tradeType = $this->safe_string($params, 'tradeType'); // keep it for backward compatibility
+        $paramsOmitted = $this->omit($params, 'test');
+        list($hf, $paramsHf) = $this->handle_hf_and_params($paramsOmitted);
+        list($useSync, $paramsSync) = $this->handle_option_bool_and_params($paramsHf, 'createOrder', 'sync', false);
+        $this->check_trigger_prices($paramsSync);
+        $triggerPrice = $this->safe_number_2($paramsSync, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_number($paramsSync, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_number($paramsSync, 'takeProfitPrice');
+        $tradeType = $this->safe_string($paramsSync, 'tradeType'); // keep it for backward compatibility
         $isTriggerOrder = ($triggerPrice !== null) || ($stopLossPrice !== null) || ($takeProfitPrice !== null);
-        $marginResult = $this->handle_margin_mode_and_params('createOrder', $params);
-        $marginMode = $this->safe_string($marginResult, 0);
+        $marginMode = $this->handle_margin_mode_and_params('createOrder', $paramsSync)[0];
         $isMarginOrder = $tradeType === 'MARGIN_TRADE' || $marginMode !== null;
         // don't omit anything before calling createOrderRequest
-        $orderRequest = $this->create_spot_order_request($symbol, $type, $side, $amount, $price, $params);
-        $response = null;
-        if ($testOrder === true) {
+        $orderRequest = $this->create_spot_order_request($symbol, $type, $side, $amount, $price, $paramsSync);
+        if ($testOrder) {
             if ($isMarginOrder) {
-                if ($hf === true) {
-                    $response = Async\await($this->privatePostHfMarginOrderTest($orderRequest));
-                } else {
-                    $response = Async\await($this->privatePostMarginOrderTest($orderRequest));
-                }
+                // the classic margin order endpoints are deprecated
+                $response = Async\await($this->privatePostHfMarginOrderTest($orderRequest));
             } elseif ($hf === true) {
                 $response = Async\await($this->privatePostHfOrdersTest($orderRequest));
             } else {
@@ -4212,11 +4214,7 @@ class kucoin extends Exchange {
                 $response = Async\await($this->privatePostStopOrder($orderRequest));
             }
         } elseif ($isMarginOrder) {
-            if ($hf === true) {
-                $response = Async\await($this->privatePostHfMarginOrder($orderRequest));
-            } else {
-                $response = Async\await($this->privatePostMarginOrder($orderRequest));
-            }
+            $response = Async\await($this->privatePostHfMarginOrder($orderRequest));
         } elseif ($useSync) {
             $response = Async\await($this->privatePostHfOrdersSync($orderRequest));
         } elseif ($hf === true) {
@@ -4233,34 +4231,34 @@ class kucoin extends Exchange {
         //    }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function create_spot_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         // required param, cannot be used twice
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId', $this->uuid());
-        $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
         $request = array(
             'clientOid' => $clientOrderId,
             'side' => $side,
             'symbol' => $market['id'],
             'type' => $type, // limit or market
         );
-        $quoteAmount = $this->safe_number_2($params, 'cost', 'funds');
+        $quoteAmount = $this->safe_number_2($paramsOmitted, 'cost', 'funds');
         $amountString = null;
         $costString = null;
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('createOrder', $params);
+        list($marginMode, $paramsOmitted) = $this->handle_margin_mode_and_params('createOrder', $paramsOmitted);
         if ($type === 'market') {
             if ($quoteAmount !== null) {
-                $params = $this->omit($params, array( 'cost', 'funds' ));
+                $paramsOmitted = $this->omit($paramsOmitted, array( 'cost', 'funds' ));
                 // kucoin uses base precision even for quote values
                 $costString = $this->market_order_amount_to_precision($symbol, $quoteAmount);
                 $request['funds'] = $costString;
@@ -4273,11 +4271,14 @@ class kucoin extends Exchange {
             $request['size'] = $amountString;
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        $tradeType = $this->safe_string($params, 'tradeType'); // keep it for backward compatibility
-        list($triggerPrice, $stopLossPrice, $takeProfitPrice) = $this->handle_trigger_prices($params);
+        $tradeType = $this->safe_string($paramsOmitted, 'tradeType'); // keep it for backward compatibility
+        $this->check_trigger_prices($paramsOmitted);
+        $triggerPrice = $this->safe_number_2($paramsOmitted, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_number($paramsOmitted, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_number($paramsOmitted, 'takeProfitPrice');
         $isTriggerOrder = ($triggerPrice !== null) || ($stopLossPrice !== null) || ($takeProfitPrice !== null);
         $isMarginOrder = $tradeType === 'MARGIN_TRADE' || $marginMode !== null;
-        $params = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice' ));
+        $paramsOmitted = $this->omit($paramsOmitted, array( 'stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice' ));
         if ($isTriggerOrder) {
             if ($triggerPrice !== null) {
                 $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -4293,26 +4294,30 @@ class kucoin extends Exchange {
             if ($marginMode === 'isolated') {
                 throw new BadRequest($this->id . ' createOrder does not support isolated margin for stop orders');
             } elseif ($marginMode === 'cross') {
-                $request['tradeType'] = $this->options['marginModes'][$marginMode];
+                $marginModes = $this->safe_dict($this->options, 'marginModes', array());
+                $request['tradeType'] = $this->safe_string($marginModes, $marginMode);
             }
         } elseif ($isMarginOrder) {
             if ($marginMode === 'isolated') {
-                $request['marginModel'] = 'isolated';
+                $request['isIsolated'] = true;
             }
         }
         $postOnly = null;
-        list($postOnly, $params) = $this->handle_post_only($type === 'market', false, $params);
-        if ($postOnly === true) {
+        list($postOnly, $paramsOmitted) = $this->handle_post_only($type === 'market', false, $paramsOmitted);
+        if ($postOnly) {
             $request['postOnly'] = true;
         }
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
-    public function market_order_amount_to_precision(?string $symbol, mixed $amount) {
+    public function market_order_amount_to_precision(?string $symbol, mixed $amount): string {
         $market = $this->market($symbol);
-        $result = $this->decimal_to_precision($amount, TRUNCATE, $market['info']['quoteIncrement'], $this->precisionMode, $this->paddingMode);
+        $marketInfo = $this->safe_dict($market, 'info', array());
+        $marketPrecision = $this->safe_dict($market, 'precision', array());
+        $result = $this->decimal_to_precision($amount, TRUNCATE, $marketInfo['quoteIncrement'], $this->precisionMode, $this->paddingMode);
         if ($result === '0') {
-            throw new InvalidOrder($this->id . ' $amount of ' . $market['symbol'] . ' must be greater than minimum $amount precision of ' . $this->number_to_string($market['precision']['amount']));
+            $minPrecision = $this->safe_string($marketPrecision, 'amount', '');
+            throw new InvalidOrder($this->id . ' amount of ' . $market['symbol'] . ' must be greater than minimum amount precision of ' . $minPrecision);
         }
         return $result;
     }
@@ -4364,11 +4369,10 @@ class kucoin extends Exchange {
         }
         $market = $this->market($symbol);
         $testOrder = $this->safe_bool($params, 'test', false);
-        $params = $this->omit($params, 'test');
-        $hasTpOrSlOrder = ($this->safe_value($params, 'stopLoss') !== null) || ($this->safe_value($params, 'takeProfit') !== null);
-        $orderRequest = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $params);
-        $response = null;
-        if ($testOrder === true) {
+        $paramsOmitted = $this->omit($params, 'test');
+        $hasTpOrSlOrder = ($this->safe_dict($paramsOmitted, 'stopLoss') !== null) || ($this->safe_dict($paramsOmitted, 'takeProfit') !== null);
+        $orderRequest = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $paramsOmitted);
+        if ($testOrder) {
             $response = Async\await($this->futuresPrivatePostOrdersTest($orderRequest));
         } else {
             if ($hasTpOrSlOrder) {
@@ -4386,20 +4390,20 @@ class kucoin extends Exchange {
         //    }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function create_contract_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         $market = $this->market($symbol);
         // required param, cannot be used twice
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId', $this->uuid());
-        $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
+        $paramsOmitted2 = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
         $request = array(
             'clientOid' => $clientOrderId,
             'side' => $side,
@@ -4407,30 +4411,34 @@ class kucoin extends Exchange {
             'type' => $type, // limit or market
             'leverage' => 1,
         );
-        $marginModeUpper = $this->safe_string_upper($params, 'marginMode');
+        $marginModeUpper = $this->safe_string_upper($paramsOmitted2, 'marginMode');
+        $paramsOmitted = ($marginModeUpper !== null) ? $this->omit($paramsOmitted2, 'marginMode') : $paramsOmitted2;
         if ($marginModeUpper !== null) {
-            $params = $this->omit($params, 'marginMode');
             $request['marginMode'] = $marginModeUpper;
         }
-        $cost = $this->safe_string($params, 'cost');
-        $params = $this->omit($params, 'cost');
+        $cost = $this->safe_string($paramsOmitted, 'cost');
+        $paramsOmitted = $this->omit($paramsOmitted, 'cost');
         if ($cost !== null) {
             $request['valueQty'] = $this->cost_to_precision($symbol, $cost);
         } else {
             if ($amount === null) {
-                throw new ArgumentsRequired($this->id . ' requires an $amount argument');
+                throw new ArgumentsRequired($this->id . ' requires an amount argument');
             }
-            if ($amount < 1) {
-                throw new InvalidOrder($this->id . ' createOrder() minimum contract order $amount is 1');
+            $amountInt = $this->parse_to_int($amount);
+            if ($amountInt < 1) {
+                throw new InvalidOrder($this->id . ' createOrder() minimum contract order amount is 1');
             }
             $sizeString = $this->amount_to_precision($symbol, $amount);
             if ($sizeString !== null) {
-                $request['size'] = intval($sizeString);
+                $request['size'] = $this->parse_to_int($sizeString);
             }
         }
-        list($triggerPrice, $stopLossPrice, $takeProfitPrice) = $this->handle_trigger_prices($params);
-        $stopLoss = $this->safe_dict($params, 'stopLoss');
-        $takeProfit = $this->safe_dict($params, 'takeProfit');
+        $this->check_trigger_prices($paramsOmitted);
+        $triggerPrice = $this->safe_number_2($paramsOmitted, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_number($paramsOmitted, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_number($paramsOmitted, 'takeProfitPrice');
+        $stopLoss = $this->safe_dict($paramsOmitted, 'stopLoss');
+        $takeProfit = $this->safe_dict($paramsOmitted, 'takeProfit');
         $hasStopLoss = $stopLoss !== null;
         $hasTakeProfit = $takeProfit !== null;
         // const isTpAndSl = stopLossPrice && takeProfitPrice;
@@ -4439,9 +4447,9 @@ class kucoin extends Exchange {
             'last' => 'TP',
             'index' => 'IP',
         );
-        $triggerPriceType = $this->safe_string($params, 'triggerPriceType', 'mark');
+        $triggerPriceType = $this->safe_string($paramsOmitted, 'triggerPriceType', 'mark');
         $triggerPriceTypeValue = $this->safe_string($triggerPriceTypes, $triggerPriceType, $triggerPriceType);
-        $params = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice', 'takeProfit', 'stopLoss' ));
+        $paramsOmitted = $this->omit($paramsOmitted, array( 'stopLossPrice', 'takeProfitPrice', 'triggerPrice', 'stopPrice', 'takeProfit', 'stopLoss' ));
         if ($triggerPrice !== null) {
             $request['stop'] = ($side === 'buy') ? 'up' : 'down';
             $request['stopPrice'] = $this->price_to_precision($symbol, $triggerPrice);
@@ -4473,10 +4481,10 @@ class kucoin extends Exchange {
             $request['stopPriceType'] = $triggerPriceTypeValue;
         }
         $uppercaseType = strtoupper($type);
-        $timeInForce = $this->safe_string_upper($params, 'timeInForce');
+        $timeInForce = $this->safe_string_upper($paramsOmitted, 'timeInForce');
         if ($uppercaseType === 'LIMIT') {
             if ($price === null) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a $price argument for limit orders');
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for limit orders');
             } else {
                 $request['price'] = $this->price_to_precision($symbol, $price);
             }
@@ -4485,38 +4493,44 @@ class kucoin extends Exchange {
             }
         }
         $postOnly = null;
-        list($postOnly, $params) = $this->handle_post_only($type === 'market', false, $params);
-        if ($postOnly === true) {
+        list($postOnly, $paramsOmitted) = $this->handle_post_only($type === 'market', false, $paramsOmitted);
+        if ($postOnly) {
             $request['postOnly'] = true;
         }
-        $hidden = $this->safe_value($params, 'hidden');
-        if (($postOnly === true) && ($hidden !== null)) {
-            throw new BadRequest($this->id . ' createOrder() does not support the $postOnly parameter together with a $hidden parameter');
+        $hidden = $this->safe_value($paramsOmitted, 'hidden');
+        if (($postOnly) && ($hidden !== null)) {
+            throw new BadRequest($this->id . ' createOrder() does not support the postOnly parameter together with a hidden parameter');
         }
-        $iceberg = $this->safe_value($params, 'iceberg');
-        if (($iceberg !== null) && ($iceberg !== false)) {
-            $visibleSize = $this->safe_value($params, 'visibleSize');
+        $iceberg = $this->safe_bool($paramsOmitted, 'iceberg', false);
+        if ($iceberg) {
+            $visibleSize = $this->safe_string($paramsOmitted, 'visibleSize');
             if ($visibleSize === null) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a $visibleSize parameter for $iceberg orders');
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a visibleSize parameter for iceberg orders');
             }
         }
-        $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
+        $reduceOnly = $this->safe_bool($paramsOmitted, 'reduceOnly', false);
         $hedged = null;
-        list($hedged, $params) = $this->handle_param_bool($params, 'hedged', false);
-        if ($reduceOnly === true) {
+        list($hedged, $paramsOmitted) = $this->handle_param_bool($paramsOmitted, 'hedged', false);
+        if ($reduceOnly) {
             $request['reduceOnly'] = $reduceOnly;
             if ($hedged === true) {
-                $reduceOnlyPosSide = ($side === 'sell') ? 'LONG' : 'SHORT';
+                $reduceOnlyPosSide = 'SHORT';
+                if ($side === 'sell') {
+                    $reduceOnlyPosSide = 'LONG';
+                }
                 $request['positionSide'] = $reduceOnlyPosSide;
             }
         } else {
             if ($hedged === true) {
-                $posSide = ($side === 'buy') ? 'LONG' : 'SHORT';
+                $posSide = 'SHORT';
+                if ($side === 'buy') {
+                    $posSide = 'LONG';
+                }
                 $request['positionSide'] = $posSide;
             }
         }
-        $params = $this->omit($params, array( 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged' )); // Time in force only valid for limit orders, exchange error when gtc for market orders
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($paramsOmitted, array( 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'reduceOnly', 'hedged' )); // Time in force only valid for limit orders, exchange error when gtc for market orders
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function create_uta_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -4578,27 +4592,28 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
-    public function create_uta_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
+    public function create_uta_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         $market = $this->market($symbol);
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a side argument');
         }
         $isSpot = $market['spot'];
         $isContract = $market['contract'];
         $accountMode = 'unified';
-        list($accountMode, $params) = $this->handle_option_and_params($params, 'createOrder', 'accountMode', $accountMode);
+        $paramsRequest = null;
+        list($accountMode, $paramsRequest) = $this->handle_option_string_and_params($params, 'createOrder', 'accountMode', $accountMode);
         $isUnified = ($accountMode === 'unified');
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('createOrder', $params);
-        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $params);
-        $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId', $this->uuid());
-        $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
+        list($marginMode, $paramsRequest) = $this->handle_margin_mode_and_params('createOrder', $paramsRequest);
+        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $paramsRequest);
+        $clientOrderId = $this->safe_string_2($paramsRequest, 'clientOid', 'clientOrderId', $this->uuid());
+        $paramsRequest = $this->omit($paramsRequest, array( 'clientOid', 'clientOrderId' ));
         $request = array(
             'accountMode' => $accountMode, // 'unified' or 'classic',
             'tradeType' => $tradeType, // 'SPOT', 'FUTURES', 'MARGIN', 'ISOLATED' or 'CROSS'
@@ -4633,19 +4648,19 @@ class kucoin extends Exchange {
         }
         $request['clientOid'] = $clientOrderId;
         $isMarketOrder = ($type === 'market');
-        $cost = $this->safe_string($params, 'cost');
+        $cost = $this->safe_string($paramsRequest, 'cost');
         if ($cost !== null) {
-            $params = $this->omit($params, 'cost');
+            $paramsRequest = $this->omit($paramsRequest, 'cost');
             if (($isSpot === true) && $isMarketOrder) {
                 $request['sizeUnit'] = 'QUOTECCY';
                 $request['size'] = $this->market_order_amount_to_precision($symbol, $cost);
             } else {
-                throw new NotSupported($this->id . ' createOrder() with $cost is supported for spot $market orders only');
+                throw new NotSupported($this->id . ' createOrder() with cost is supported for spot market orders only');
             }
         } else {
             $sizeUnit = 'BASECCY';
             if ($isContract === true) {
-                list($sizeUnit, $params) = $this->handle_option_and_params($params, 'createOrder', 'sizeUnit', 'UNIT');
+                list($sizeUnit, $paramsRequest) = $this->handle_option_string_and_params($paramsRequest, 'createOrder', 'sizeUnit', 'UNIT');
             }
             $request['sizeUnit'] = $sizeUnit;
             $request['size'] = $this->amount_to_precision($symbol, $amount);
@@ -4654,13 +4669,13 @@ class kucoin extends Exchange {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
         $postOnly = null;
-        list($postOnly, $params) = $this->handle_post_only($isMarketOrder, false, $params);
-        $timeInForce = $this->handle_time_in_force($params);
+        list($postOnly, $paramsRequest) = $this->handle_post_only($isMarketOrder, false, $paramsRequest);
+        $timeInForce = $this->handle_time_in_force($paramsRequest);
+        $paramsOmitted = ($timeInForce !== null) ? $this->omit($paramsRequest, 'timeInForce') : $paramsRequest;
         if (($timeInForce !== null)) {
-            $params = $this->omit($params, 'timeInForce');
             $request['timeInForce'] = $timeInForce;
         }
-        if ($postOnly === true) {
+        if ($postOnly) {
             $request['postOnly'] = true;
         }
         if ($isContract === true) {
@@ -4668,18 +4683,21 @@ class kucoin extends Exchange {
                 if ($marginMode !== null) {
                     $request['marginMode'] = strtoupper($marginMode);
                     if ($marginMode === 'isolated') {
-                        $leverage = $this->safe_integer($params, 'leverage');
+                        $leverage = $this->safe_integer($paramsOmitted, 'leverage');
                         if ($leverage === null) {
                             $request['leverage'] = 1;
                         }
                     }
                 }
-                $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
+                $reduceOnly = $this->safe_bool($paramsOmitted, 'reduceOnly', false);
                 $hedged = false;
-                list($hedged, $params) = $this->handle_param_bool($params, 'hedged', $hedged);
+                list($hedged, $paramsOmitted) = $this->handle_param_bool($paramsOmitted, 'hedged', false);
                 if ($hedged === true) {
-                    $positionSide = ($side === 'buy') ? 'LONG' : 'SHORT';
-                    if ($reduceOnly === true) {
+                    $positionSide = 'SHORT';
+                    if ($side === 'buy') {
+                        $positionSide = 'LONG';
+                    }
+                    if ($reduceOnly) {
                         $positionSide = ($positionSide === 'LONG') ? 'SHORT' : 'LONG';
                     }
                     $request['positionSide'] = $positionSide;
@@ -4687,9 +4705,12 @@ class kucoin extends Exchange {
             }
         }
         // handling with conditional orders
-        list($triggerPrice, $stopLossPrice, $takeProfitPrice) = $this->handle_trigger_prices($params);
-        $stopLoss = $this->safe_dict($params, 'stopLoss');
-        $takeProfit = $this->safe_dict($params, 'takeProfit');
+        $this->check_trigger_prices($paramsOmitted);
+        $triggerPrice = $this->safe_number_2($paramsOmitted, 'triggerPrice', 'stopPrice');
+        $stopLossPrice = $this->safe_number($paramsOmitted, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_number($paramsOmitted, 'takeProfitPrice');
+        $stopLoss = $this->safe_dict($paramsOmitted, 'stopLoss');
+        $takeProfit = $this->safe_dict($paramsOmitted, 'takeProfit');
         $hasStopLoss = $stopLoss !== null;
         $hasTakeProfit = $takeProfit !== null;
         $triggerPriceTypes = array(
@@ -4698,15 +4719,15 @@ class kucoin extends Exchange {
             'index' => 'IP',
         );
         if ($triggerPrice !== null) {
-            $triggerDirection = $this->safe_string($params, 'triggerDirection');
+            $triggerDirection = $this->safe_string($paramsOmitted, 'triggerDirection');
             if ($triggerDirection === null) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a $triggerDirection parameter for trigger orders. Provide $params->tringgerDirection or use $params->stopLossPrice or $params->takeProfitPrice instead of $params->triggerPrice');
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a triggerDirection parameter for trigger orders. Provide params.tringgerDirection or use params.stopLossPrice or params.takeProfitPrice instead of params.triggerPrice');
             }
             $request['triggerDirection'] = ($triggerDirection === 'ascending') ? 'UP' : 'DOWN';
             $request['triggerPrice'] = $this->price_to_precision($symbol, $triggerPrice);
         } elseif ($hasStopLoss || $hasTakeProfit) {
             if ($isContract !== true) {
-                throw new NotSupported($this->id . ' createOrder() $stopLoss and $takeProfit parameters are only supported for contract orders');
+                throw new NotSupported($this->id . ' createOrder() stopLoss and takeProfit parameters are only supported for contract orders');
             }
             if ($hasStopLoss) {
                 $slTriggerPrice = $this->safe_string_2($stopLoss, 'triggerPrice', 'stopPrice');
@@ -4725,20 +4746,20 @@ class kucoin extends Exchange {
                 $request['triggerDirection'] = ($side === 'buy') ? 'UP' : 'DOWN';
                 $request['triggerPrice'] = $this->price_to_precision($symbol, $stopLossPrice);
                 if ($isContract === true) {
-                    $stopLossPriceType = $this->safe_string_2($params, 'stopLossPriceType', 'triggerPriceType', 'mark');
+                    $stopLossPriceType = $this->safe_string_2($paramsOmitted, 'stopLossPriceType', 'triggerPriceType', 'mark');
                     $request['triggerPriceType'] = $this->safe_string($triggerPriceTypes, $stopLossPriceType, $stopLossPriceType);
                 }
             } else {
                 $request['triggerDirection'] = ($side === 'buy') ? 'DOWN' : 'UP';
                 $request['triggerPrice'] = $this->price_to_precision($symbol, $takeProfitPrice);
                 if ($isContract === true) {
-                    $takeProfitPriceType = $this->safe_string_2($params, 'takeProfitPriceType', 'triggerPriceType', 'mark');
+                    $takeProfitPriceType = $this->safe_string_2($paramsOmitted, 'takeProfitPriceType', 'triggerPriceType', 'mark');
                     $request['triggerPriceType'] = $this->safe_string($triggerPriceTypes, $takeProfitPriceType, $takeProfitPriceType);
                 }
             }
         }
-        $params = $this->omit($params, array( 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'triggerPriceType', 'triggerDirection', 'stopLoss', 'takeProfit', 'hedged' ));
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($paramsOmitted, array( 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopPriceType', 'stopLossPriceType', 'takeProfitPriceType', 'triggerPriceType', 'triggerDirection', 'stopLoss', 'takeProfit', 'hedged' ));
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): PromiseInterface {
@@ -4836,23 +4857,23 @@ class kucoin extends Exchange {
             $order = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($order, 'symbol');
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' createOrders() requires a $symbol for each order');
+                throw new ArgumentsRequired($this->id . ' createOrders() requires a symbol for each order');
             }
             $market = $this->market($symbol);
-            if ($market['spot'] === true) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 $isSpot = true;
-            } elseif ($market['contract'] === true) {
+            } elseif ($this->safe_bool($market, 'contract', false)) {
                 $isContract = true;
             }
         }
         if ($isSpot && $isContract) {
-            throw new BadRequest($this->id . ' createOrders() requires all $orders to be either spot or contract');
+            throw new BadRequest($this->id . ' createOrders() requires all orders to be either spot or contract');
         } elseif ($isSpot) {
             return Async\await($this->create_spot_orders($orders, $params));
         } elseif ($isContract) {
             return Async\await($this->create_contract_orders($orders, $params));
         } else {
-            throw new NotSupported($this->id . ' createOrders() does not support the markets of the $orders provided');
+            throw new NotSupported($this->id . ' createOrders() does not support the markets of the orders provided');
         }
     }
 
@@ -4880,16 +4901,16 @@ class kucoin extends Exchange {
         $ordersRequests = array();
         $symbol = null;
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             if ($marketId === null) {
-                throw new ArgumentsRequired($this->id . ' createOrders() requires a $symbol for each order');
+                throw new ArgumentsRequired($this->id . ' createOrders() requires a symbol for each order');
             }
             if ($symbol === null) {
                 $symbol = $marketId;
             } else {
                 if ($symbol !== $marketId) {
-                    throw new BadRequest($this->id . ' createOrders() requires all $orders to have the same symbol');
+                    throw new BadRequest($this->id . ' createOrders() requires all orders to have the same symbol');
                 }
             }
             $type = $this->safe_string($rawOrder, 'type');
@@ -4897,8 +4918,8 @@ class kucoin extends Exchange {
                 throw new BadRequest($this->id . ' createOrders() only supports limit orders');
             }
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_spot_order_request($marketId, $type, $side, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest;
@@ -4911,17 +4932,14 @@ class kucoin extends Exchange {
             'symbol' => $market['id'],
             'orderList' => $ordersRequests,
         );
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
-        $useSync = false;
-        list($useSync, $params) = $this->handle_option_and_params($params, 'createOrders', 'sync', false);
-        $response = null;
+        list($hf, $paramsHf) = $this->handle_hf_and_params($params);
+        list($useSync, $paramsSync) = $this->handle_option_bool_and_params($paramsHf, 'createOrders', 'sync', false);
         if ($useSync) {
-            $response = Async\await($this->privatePostHfOrdersMultiSync($this->extend($request, $params)));
+            $response = Async\await($this->privatePostHfOrdersMultiSync($this->extend($request, $paramsSync)));
         } elseif ($hf === true) {
-            $response = Async\await($this->privatePostHfOrdersMulti($this->extend($request, $params)));
+            $response = Async\await($this->privatePostHfOrdersMulti($this->extend($request, $paramsSync)));
         } else {
-            $response = Async\await($this->privatePostOrdersMulti($this->extend($request, $params)));
+            $response = Async\await($this->privatePostOrdersMulti($this->extend($request, $paramsSync)));
         }
         //
         // {
@@ -4953,8 +4971,7 @@ class kucoin extends Exchange {
         //           },
         // }
         //
-        $data = $this->safe_dict($response, 'data', array());
-        $data = $this->safe_list($data, 'data', array());
+        $data = $this->safe_list($this->safe_dict($response, 'data', array()), 'data', array());
         return $this->parse_orders($data);
     }
 
@@ -4977,15 +4994,15 @@ class kucoin extends Exchange {
         }
         $ordersRequests = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $symbol = $this->safe_string($rawOrder, 'symbol');
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' createOrders() requires a $symbol for each order');
+                throw new ArgumentsRequired($this->id . ' createOrders() requires a symbol for each order');
             }
             $type = $this->safe_string($rawOrder, 'type', '');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_contract_order_request($symbol, $type, $side, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest;
@@ -5040,6 +5057,9 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        if ($this->safe_bool($market, 'contract', false)) {
+            throw new NotSupported($this->id . ' editOrder() supports spot markets only');
+        }
         $request = array(
             'symbol' => $market['id'],
         );
@@ -5065,7 +5085,7 @@ class kucoin extends Exchange {
         // }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -5103,20 +5123,19 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'cancelOrder', 'uta', $uta);
-        if ($uta) {
-            return Async\await($this->cancel_uta_order($id, $symbol, $params));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'cancelOrder', 'uta', $uta);
+        if ($utaOption) {
+            return Async\await($this->cancel_uta_order($id, $symbol, $paramsUta));
         }
-        $marketType = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $paramsUta);
         if (($marketType === 'spot') || ($marketType === 'margin')) {
-            return Async\await($this->cancel_spot_order($id, $symbol, $params));
+            return Async\await($this->cancel_spot_order($id, $symbol, $paramsMarketType));
         } else {
-            return Async\await($this->cancel_contract_order($id, $symbol, $params));
+            return Async\await($this->cancel_contract_order($id, $symbol, $paramsMarketType));
         }
     }
 
@@ -5154,30 +5173,27 @@ class kucoin extends Exchange {
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
-        $useSync = false;
-        list($useSync, $params) = $this->handle_option_and_params($params, 'cancelOrder', 'sync', false);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('cancelOrder', $params);
-        $tradeType = $this->safe_string($params, 'tradeType'); // keep it for backward compatibility
+        list($hf, $paramsHf) = $this->handle_hf_and_params($params);
+        list($useSync, $paramsSync) = $this->handle_option_bool_and_params($paramsHf, 'cancelOrder', 'sync', false);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('cancelOrder', $paramsSync);
+        $tradeType = $this->safe_string($paramsMarginMode, 'tradeType'); // keep it for backward compatibility
         $isMarginOrder = $tradeType === 'MARGIN_TRADE' || $marginMode !== null;
         if (($hf === true) || $useSync || $isMarginOrder) {
-            if ($trigger !== true) {
+            if (!$trigger) {
                 if ($symbol === null) {
-                    throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol parameter for $hf orders');
+                    throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol parameter for hf orders');
                 }
                 $market = $this->market($symbol);
                 $request['symbol'] = $market['id'];
             }
         }
         $response = null;
-        $params = $this->omit($params, array( 'clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType' ));
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'clientOid', 'clientOrderId', 'stop', 'trigger', 'tradeType' ));
         if ($clientOrderId !== null) {
             $request['clientOid'] = $clientOrderId;
-            if ($trigger === true) {
+            if ($trigger) {
                 if ($isMarginOrder) {
-                    $response = Async\await($this->privateDeleteHfMarginStopOrderCancelByClientOid($this->extend($request, $params)));
+                    $response = Async\await($this->privateDeleteHfMarginStopOrderCancelByClientOid($this->extend($request, $paramsOmitted)));
                     $data = $this->safe_dict($response, 'data');
                     $orderIds = $this->safe_list($data, 'cancelledOrderIds', array());
                     $orderId = $this->safe_string($orderIds, 0);
@@ -5195,14 +5211,14 @@ class kucoin extends Exchange {
                     //        }
                     //    }
                     //
-                    $response = Async\await($this->privateDeleteStopOrderCancelOrderByClientOid($this->extend($request, $params)));
+                    $response = Async\await($this->privateDeleteStopOrderCancelOrderByClientOid($this->extend($request, $paramsOmitted)));
                 }
             } elseif ($isMarginOrder) {
-                $response = Async\await($this->privateDeleteHfMarginOrdersClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfMarginOrdersClientOrderClientOid($this->extend($request, $paramsOmitted)));
             } elseif ($useSync) {
-                $response = Async\await($this->privateDeleteHfOrdersSyncClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfOrdersSyncClientOrderClientOid($this->extend($request, $paramsOmitted)));
             } elseif ($hf === true) {
-                $response = Async\await($this->privateDeleteHfOrdersClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfOrdersClientOrderClientOid($this->extend($request, $paramsOmitted)));
                 //
                 //    {
                 //        "code": "200000",
@@ -5212,7 +5228,7 @@ class kucoin extends Exchange {
                 //    }
                 //
             } else {
-                $response = Async\await($this->privateDeleteOrderClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteOrderClientOrderClientOid($this->extend($request, $paramsOmitted)));
                 //
                 //    {
                 //        code: '200000',
@@ -5224,13 +5240,12 @@ class kucoin extends Exchange {
                 //    }
                 //
             }
-            $response = $this->safe_dict($response, 'data');
-            return $this->parse_order($response);
+            return $this->parse_order($this->safe_dict($response, 'data', array()));
         } else {
             $request['orderId'] = $id;
-            if ($trigger === true) {
+            if ($trigger) {
                 if ($isMarginOrder) {
-                    $response = Async\await($this->privateDeleteHfMarginStopOrderCancelById($this->extend($request, $params)));
+                    $response = Async\await($this->privateDeleteHfMarginStopOrderCancelById($this->extend($request, $paramsOmitted)));
                 } else {
                     //
                     //    {
@@ -5238,14 +5253,14 @@ class kucoin extends Exchange {
                     //        data: { cancelledOrderIds: [ 'vs8lgpiuaco91qk8003vebu9' ] }
                     //    }
                     //
-                    $response = Async\await($this->privateDeleteStopOrderOrderId($this->extend($request, $params)));
+                    $response = Async\await($this->privateDeleteStopOrderOrderId($this->extend($request, $paramsOmitted)));
                 }
             } elseif ($isMarginOrder) {
-                $response = Async\await($this->privateDeleteHfMarginOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfMarginOrdersOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($useSync) {
-                $response = Async\await($this->privateDeleteHfOrdersSyncOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfOrdersSyncOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($hf === true) {
-                $response = Async\await($this->privateDeleteHfOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteHfOrdersOrderId($this->extend($request, $paramsOmitted)));
                 //
                 //    {
                 //        "code": "200000",
@@ -5254,10 +5269,9 @@ class kucoin extends Exchange {
                 //        }
                 //    }
                 //
-                $response = $this->safe_dict($response, 'data', array());
-                return $this->parse_order($response);
+                return $this->parse_order($this->safe_dict($response, 'data', array()));
             } else {
-                $response = Async\await($this->privateDeleteOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteOrdersOrderId($this->extend($request, $paramsOmitted)));
                 //
                 //    {
                 //        code: '200000',
@@ -5297,20 +5311,19 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
-        $params = $this->omit($params, array( 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'clientOrderId' ));
         $request = array();
-        $response = null;
         if ($clientOrderId !== null) {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument when cancelling by clientOrderId');
+                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument when cancelling by clientOrderId');
             }
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
             $request['clientOid'] = $clientOrderId;
-            $response = Async\await($this->futuresPrivateDeleteOrdersClientOrderClientOid($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateDeleteOrdersClientOrderClientOid($this->extend($request, $paramsOmitted)));
         } else {
             $request['orderId'] = $id;
-            $response = Async\await($this->futuresPrivateDeleteOrdersOrderId($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateDeleteOrdersOrderId($this->extend($request, $paramsOmitted)));
         }
         //
         //   {
@@ -5344,19 +5357,19 @@ class kucoin extends Exchange {
          * @return Response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $symbol argument for uta endpoint');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a symbol argument for uta endpoint');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOid', 'clientOrderId' )) : $params;
         if ($clientOrderId !== null) {
             $request['clientOid'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
         } else {
             if ($id === null) {
-                throw new ArgumentsRequired($this->id . ' fetchOrder() requires an $id argument or $clientOrderId parameter');
+                throw new ArgumentsRequired($this->id . ' cancelOrder() requires an id argument or clientOrderId parameter');
             }
             $request['orderId'] = $id;
         }
@@ -5366,14 +5379,14 @@ class kucoin extends Exchange {
         $market = $this->market($symbol);
         $request['symbol'] = $market['id'];
         $accountMode = 'unified';
-        list($accountMode, $params) = $this->handle_option_and_params($params, 'cancelOrder', 'accountMode', $accountMode);
+        list($accountMode, $paramsOmitted) = $this->handle_option_string_and_params($paramsOmitted, 'cancelOrder', 'accountMode', $accountMode);
         $request['accountMode'] = $accountMode;
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('cancelOrder', $params);
+        list($marginMode, $paramsOmitted) = $this->handle_margin_mode_and_params('cancelOrder', $paramsOmitted);
         $isUnified = ($accountMode === 'unified');
-        $tradeType = $this->handle_trade_type($market['contract'], $marginMode, $isUnified, $params);
+        $tradeType = $this->handle_trade_type($this->safe_bool($market, 'contract', false), $marginMode, $isUnified, $paramsOmitted);
         $request['tradeType'] = $tradeType;
-        $response = Async\await($this->utaPrivatePostAccountModeOrderCancel($this->extend($request, $params)));
+        $response = Async\await($this->utaPrivatePostAccountModeOrderCancel($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "code": "200000",
@@ -5386,7 +5399,7 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -5418,20 +5431,19 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'cancelAllOrders', 'uta', $uta);
-        if ($uta) {
-            return Async\await($this->cancel_all_uta_orders($symbol, $params));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'cancelAllOrders', 'uta', $uta);
+        if ($utaOption) {
+            return Async\await($this->cancel_all_uta_orders($symbol, $paramsUta));
         }
-        $marketType = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', $market, $paramsUta);
         if (($marketType === 'spot') || ($marketType === 'margin')) {
-            return Async\await($this->cancel_all_spot_orders($symbol, $params));
+            return Async\await($this->cancel_all_spot_orders($symbol, $paramsMarketType));
         } else {
-            return Async\await($this->cancel_all_contract_orders($symbol, $params));
+            return Async\await($this->cancel_all_contract_orders($symbol, $paramsMarketType));
         }
     }
 
@@ -5462,24 +5474,24 @@ class kucoin extends Exchange {
         }
         $request = array();
         $trigger = $this->safe_bool_2($params, 'trigger', 'stop', false);
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('cancelAllOrders', $params);
+        list($hf, $paramsHf) = $this->handle_hf_and_params($params);
+        $paramsOmitted = $this->omit($paramsHf, array( 'stop', 'trigger' ));
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('cancelAllOrders', $paramsOmitted);
         $isMarginOrders = $marginMode !== null;
         if ($symbol !== null) {
             $request['symbol'] = $this->market_id($symbol);
-        } elseif (($trigger !== true) && $isMarginOrders) {
-            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a $symbol argument for margin non-$trigger orders');
+        } elseif ((!$trigger) && $isMarginOrders) {
+            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument for margin non-trigger orders');
         }
-        if ($isMarginOrders) {
-            $request['tradeType'] = $this->options['marginModes'][$marginMode];
-            if ($marginMode === 'isolated' && ($trigger === true)) {
+        if ($marginMode !== null) {
+            $marginModes = $this->safe_dict($this->options, 'marginModes', array());
+            $request['tradeType'] = $this->safe_string($marginModes, $marginMode);
+            if ($marginMode === 'isolated' && ($trigger)) {
                 throw new BadRequest($this->id . ' cancelAllOrders does not support isolated margin for stop orders');
             }
         }
         $response = null;
-        if ($trigger === true) {
+        if ($trigger) {
             if ($isMarginOrders) {
                 $response = Async\await($this->privateDeleteHfMarginStopOrderCancel($this->extend($request, $query)));
             } else {
@@ -5522,13 +5534,12 @@ class kucoin extends Exchange {
         if ($symbol !== null) {
             $request['symbol'] = $this->market_id($symbol);
         }
-        $trigger = $this->safe_value_2($params, 'stop', 'trigger');
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
-        $response = null;
-        if (($trigger !== null) && ($trigger !== false)) {
-            $response = Async\await($this->futuresPrivateDeleteStopOrders($this->extend($request, $params)));
+        $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
+        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        if ($trigger) {
+            $response = Async\await($this->futuresPrivateDeleteStopOrders($this->extend($request, $paramsOmitted)));
         } else {
-            $response = Async\await($this->futuresPrivateDeleteOrders($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateDeleteOrders($this->extend($request, $paramsOmitted)));
         }
         //
         //   {
@@ -5561,24 +5572,30 @@ class kucoin extends Exchange {
          * @return Response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a $symbol argument for uta endpoint');
+            throw new ArgumentsRequired($this->id . ' cancelAllOrders() requires a symbol argument for uta endpoint');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $isContract = $market['contract'];
-        $tradeType = ($isContract === true) ? 'FUTURES' : 'SPOT';
+        $tradeType = 'SPOT';
+        if ($isContract === true) {
+            $tradeType = 'FUTURES';
+        }
         $trigger = false;
-        list($trigger, $params) = $this->handle_param_bool($params, 'trigger', $trigger);
-        $orderFilter = ($trigger === true) ? 'ADVANCED' : 'NORMAL';
+        list($triggerOption, $paramsTrigger) = $this->handle_param_bool($params, 'trigger', $trigger);
+        $orderFilter = 'NORMAL';
+        if ($triggerOption === true) {
+            $orderFilter = 'ADVANCED';
+        }
         $request = array(
             'accountMode' => 'unified', // only unified account is supported for batch cancelling orders
             'symbol' => $market['id'],
             'tradeType' => $tradeType,
             'orderFilter' => $orderFilter,
         );
-        $response = Async\await($this->utaPrivatePostAccountModeOrderCancelAll($this->extend($request, $params)));
+        $response = Async\await($this->utaPrivatePostAccountModeOrderCancelAll($this->extend($request, $paramsTrigger)));
         //
         //     {
         //         "code": "200000",
@@ -5598,11 +5615,11 @@ class kucoin extends Exchange {
         return $this->parse_orders($orders, $market, null, null, array( 'status' => 'canceled' ));
     }
 
-    public function fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_orders_by_status(...))($status, $symbol, $since, $limit, $params);
     }
 
-    private function do_fetch_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches a list of orders placed on the exchange
          *
@@ -5630,14 +5647,15 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchOrdersByStatus', 'uta', $uta);
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchOrdersByStatus', 'uta', $uta);
         $marketType = null;
         if ($symbol === null) {
-            $type = $this->safe_string($params, 'type'); // exchange has specific param for order type
+            $type = $this->safe_string($paramsRequest, 'type'); // exchange has specific param for order type
             // todo check for better way to determine market type without symbol
             if ($type === 'spot' || $type === 'margin' || $type === 'swap' || $type === 'future' || $type === 'contract') {
                 $marketType = $type;
-                $params = $this->omit($params, 'type');
+                $paramsRequest = $this->omit($paramsRequest, 'type');
             } else {
                 $methodOptions = $this->safe_dict($this->options, 'fetchOrdersByStatus', array());
                 $methodDefaultType = $this->safe_string_2($methodOptions, 'defaultType', 'type');
@@ -5649,24 +5667,24 @@ class kucoin extends Exchange {
             }
         } else {
             $market = $this->market($symbol);
-            $marketType = $market['type'];
+            $marketType = $this->safe_string($market, 'type');
         }
         if ($uta) {
-            $params = $this->omit($params, 'uta');
-            $params = $this->extend($params, array( 'marketType' => $marketType ));
-            return Async\await($this->fetch_uta_orders_by_status($status, $symbol, $since, $limit, $params));
-        } elseif (($marketType === 'spot') || ($marketType === 'margin')) {
-            return Async\await($this->fetch_spot_orders_by_status($status, $symbol, $since, $limit, $params));
+            $paramsRequest = $this->omit($paramsRequest, 'uta');
+            $paramsRequest = $this->extend($paramsRequest, array( 'marketType' => $marketType ));
+            return Async\await($this->fetch_uta_orders_by_status($status, $symbol, $since, $limit, $paramsRequest));
+        } elseif ($this->in_array($marketType, array( 'spot', 'margin' ))) {
+            return Async\await($this->fetch_spot_orders_by_status($status, $symbol, $since, $limit, $paramsRequest));
         } else {
-            return Async\await($this->fetch_contract_orders_by_status($status, $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_contract_orders_by_status($status, $symbol, $since, $limit, $paramsRequest));
         }
     }
 
-    public function fetch_spot_orders_by_status(mixed $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_spot_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_spot_orders_by_status(...))($status, $symbol, $since, $limit, $params);
     }
 
-    private function do_fetch_spot_orders_by_status(mixed $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_spot_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch a list of spot $orders
          *
@@ -5699,13 +5717,12 @@ class kucoin extends Exchange {
         $lowercaseStatus = strtolower($status);
         $until = $this->safe_integer($params, 'until');
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
+        list($hf, $paramsHf) = $this->handle_hf_and_params($params);
         if (($hf === true) && ($symbol === null)) {
-            throw new ArgumentsRequired($this->id . ' fetchOrdersByStatus() requires a $symbol parameter for $hf orders');
+            throw new ArgumentsRequired($this->id . ' fetchOrdersByStatus() requires a symbol parameter for hf orders');
         }
-        $params = $this->omit($params, array( 'stop', 'trigger', 'till', 'until' ));
-        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrdersByStatus', $params);
+        $paramsOmitted = $this->omit($paramsHf, array( 'stop', 'trigger', 'till', 'until' ));
+        list($marginMode, $query) = $this->handle_margin_mode_and_params('fetchOrdersByStatus', $paramsOmitted);
         $isMarginOrder = $marginMode !== null;
         if ($lowercaseStatus === 'open') {
             $lowercaseStatus = 'active';
@@ -5720,7 +5737,7 @@ class kucoin extends Exchange {
         }
         $request['tradeType'] = $this->safe_string($this->options['marginModes'], $marginMode, 'TRADE');
         $response = null;
-        if ($isMarginOrder && $lowercaseStatus === 'active' && ($trigger !== true)) {
+        if ($isMarginOrder && $lowercaseStatus === 'active' && (!$trigger)) {
             // hf margin open non-trigger orders require only symbol and tradeType params
             $response = Async\await($this->privateGetHfMarginOrdersActive($this->extend($request, $query)));
         } else {
@@ -5731,12 +5748,16 @@ class kucoin extends Exchange {
                 $request['startAt'] = $since;
             }
             if ($limit !== null) {
-                $request['pageSize'] = $limit;
+                if ($limit < 10) {
+                    $request['pageSize'] = 10; // minimum page size, the result is trimmed to the limit
+                } else {
+                    $request['pageSize'] = $limit;
+                }
             }
             if (($until !== null) && ($until !== 0)) {
                 $request['endAt'] = $until;
             }
-            if ($trigger === true) {
+            if ($trigger) {
                 if ($isMarginOrder) {
                     $response = Async\await($this->privateGetHfMarginStopOrders($this->extend($request, $query)));
                 } else {
@@ -5806,11 +5827,11 @@ class kucoin extends Exchange {
         return $this->parse_orders($orders, $market, $since, $limit);
     }
 
-    public function fetch_contract_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_contract_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_contract_orders_by_status(...))($status, $symbol, $since, $limit, $params);
     }
 
-    private function do_fetch_contract_orders_by_status(?string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_contract_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetches a list of contract $orders placed on the exchange
          *
@@ -5832,23 +5853,30 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrdersByStatus', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrdersByStatus', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOrdersByStatus', $symbol, $since, $limit, $params));
+            // paginate a (symbol, since, limit, params) method pinned to the contract endpoint
+            $paramsContract = $this->extend($paramsPaginate, array( 'paginate' => false, 'uta' => false ));
+            if ($symbol === null) {
+                $paramsContract = $this->extend($paramsContract, array( 'type' => 'contract' ));
+            }
+            if (($status === 'active') || ($status === 'open')) {
+                return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsContract));
+            }
+            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsContract));
         }
-        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'stop', 'until', 'trigger' ));
-        if ($status === 'closed') {
-            $status = 'done';
-        } elseif ($status === 'open') {
-            $status = 'active';
-        }
+        $trigger = $this->safe_bool_2($paramsPaginate, 'stop', 'trigger');
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'stop', 'until', 'trigger' ));
+        $statuses = array(
+            'closed' => 'done',
+            'open' => 'active',
+        );
+        $statusRequest = $this->safe_string($statuses, $status, $status);
         $request = array();
         if ($trigger !== true) {
-            $request['status'] = $status;
-        } elseif ($status !== 'active') {
+            $request['status'] = $statusRequest;
+        } elseif ($statusRequest !== 'active') {
             throw new BadRequest($this->id . ' fetchOrdersByStatus() can only fetch untriggered stop orders');
         }
         $market = null;
@@ -5862,11 +5890,10 @@ class kucoin extends Exchange {
         if ($until !== null) {
             $request['endAt'] = $until;
         }
-        $response = null;
         if ($trigger === true) {
-            $response = Async\await($this->futuresPrivateGetStopOrders($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetStopOrders($this->extend($request, $paramsOmitted)));
         } else {
-            $response = Async\await($this->futuresPrivateGetOrders($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetOrders($this->extend($request, $paramsOmitted)));
         }
         //
         //     {
@@ -5924,11 +5951,11 @@ class kucoin extends Exchange {
         return $this->parse_orders($orders, $market, $since, $limit);
     }
 
-    public function fetch_uta_orders_by_status(mixed $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+    public function fetch_uta_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_uta_orders_by_status(...))($status, $symbol, $since, $limit, $params);
     }
 
-    private function do_fetch_uta_orders_by_status(mixed $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
+    private function do_fetch_uta_orders_by_status(string $status, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * helper method for fetching $orders by $status with uta endpoint
          *
@@ -5950,42 +5977,48 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
         $maxLimit = 200;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrdersByStatus', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrdersByStatus', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOrdersByStatus', $symbol, $since, $limit, $params, $maxLimit));
+            // paginate a (symbol, since, limit, params) method pinned to the uta endpoint
+            $paramsUtaPaginate = $this->extend($paramsPaginate, array( 'paginate' => false, 'uta' => true ));
+            if ($symbol === null) {
+                $paramsUtaPaginate = $this->extend($paramsUtaPaginate, array( 'type' => $this->safe_string($paramsPaginate, 'marketType') ));
+            }
+            if (($status === 'active') || ($status === 'open')) {
+                return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsUtaPaginate, $maxLimit));
+            }
+            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsUtaPaginate, $maxLimit));
         }
         $accountMode = 'unified';
-        list($accountMode, $params) = $this->handle_option_and_params($params, 'fetchUtaOrdersByStatus', 'accountMode', $accountMode);
+        list($accountModeOption, $paramsAccountMode) = $this->handle_option_string_and_params($paramsPaginate, 'fetchUtaOrdersByStatus', 'accountMode', $accountMode);
         $request = array(
-            'accountMode' => $accountMode,
+            'accountMode' => $accountModeOption,
         );
         $marketType = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $marketType = $market['type'];
+            $marketType = $this->safe_string($market, 'type');
             $request['symbol'] = $market['id'];
         } else {
-            $marketType = $this->safe_string($params, 'marketType');
+            $marketType = $this->safe_string($paramsAccountMode, 'marketType');
         }
-        $params = $this->omit($params, 'marketType');
+        $paramsOmitted = $this->omit($paramsAccountMode, 'marketType');
         $isContract = ($marketType !== 'spot') && ($marketType !== 'margin');
         if (!$isContract && ($symbol === null)) {
-            throw new ArgumentsRequired($this->id . ' fetchOrdersByStatus() requires a $symbol argument for spot and margin markets when using uta endpoint');
+            throw new ArgumentsRequired($this->id . ' fetchOrdersByStatus() requires a symbol argument for spot and margin markets when using uta endpoint');
         }
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOrdersByStatus', $params);
-        $isUnified = ($accountMode === 'unified');
-        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $params);
-        $params['tradeType'] = $tradeType;
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrdersByStatus', $paramsOmitted);
+        $isUnified = ($accountModeOption === 'unified');
+        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $paramsMarginMode);
+        $paramsTradeType = $this->extend($paramsMarginMode, array( 'tradeType' => $tradeType ));
         if ($since !== null) {
             $request['startAt'] = $since;
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endAt', $request, $paramsTradeType);
         if ($limit !== null) {
-            $request['pageSize'] = $limit;
+            $requestUntil['pageSize'] = $limit;
         }
         $lowercaseStatus = strtolower($status);
         if ($lowercaseStatus === 'open') {
@@ -5993,7 +6026,6 @@ class kucoin extends Exchange {
         } elseif ($lowercaseStatus === 'closed') {
             $lowercaseStatus = 'done';
         }
-        $response = null;
         if ($lowercaseStatus === 'active') {
             //
             //     {
@@ -6043,9 +6075,9 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->utaPrivateGetAccountModeOrderOpenList($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountModeOrderOpenList($this->extend($requestUntil, $paramsUntil)));
         } else {
-            $response = Async\await($this->utaPrivateGetAccountModeOrderHistory($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountModeOrderHistory($this->extend($requestUntil, $paramsUntil)));
         }
         $data = $this->safe_dict($response, 'data', array());
         $orders = $this->safe_list($data, 'items', array());
@@ -6084,12 +6116,11 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchClosedOrders', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchClosedOrders', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchClosedOrders', $symbol, $since, $limit, $paramsPaginate));
         }
-        return Async\await($this->fetch_orders_by_status('done', $symbol, $since, $limit, $params));
+        return Async\await($this->fetch_orders_by_status('done', $symbol, $since, $limit, $paramsPaginate));
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -6127,12 +6158,11 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOpenOrders', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOpenOrders', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchOpenOrders', $symbol, $since, $limit, $paramsPaginate));
         }
-        return Async\await($this->fetch_orders_by_status('active', $symbol, $since, $limit, $params));
+        return Async\await($this->fetch_orders_by_status('active', $symbol, $since, $limit, $paramsPaginate));
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -6166,26 +6196,31 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        if ($id === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an $id argument');
+        $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clientOid');
+        if (($id === null) && ($clientOrderId === null)) {
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires an id argument or a clientOrderId parameter');
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchOrder', 'uta', $uta);
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchOrder', 'uta', $uta);
+        $paramsOmitted = $paramsRequest;
         if ($uta) {
-            $params = $this->omit($params, 'uta');
-            return Async\await($this->fetch_uta_order($id, $symbol, $params));
+            $paramsOmitted = $this->omit($paramsRequest, 'uta');
+        }
+        if ($uta) {
+            return Async\await($this->fetch_uta_order($id, $symbol, $paramsOmitted));
         }
         $marketType = null;
         if ($symbol === null) {
-            list($marketType, $params) = $this->handle_market_type_and_params('fetchOrder', null, $params);
+            list($marketType, $paramsOmitted) = $this->handle_market_type_and_params('fetchOrder', null, $paramsOmitted);
         } else {
             $market = $this->market($symbol);
-            $marketType = $market['type'];
+            $marketType = $this->safe_string($market, 'type');
         }
         if (($marketType === 'spot') || ($marketType === 'margin')) {
-            return Async\await($this->fetch_spot_order($id, $symbol, $params));
+            return Async\await($this->fetch_spot_order($id, $symbol, $paramsOmitted));
         } else {
-            return Async\await($this->fetch_contract_order($id, $symbol, $params));
+            return Async\await($this->fetch_contract_order($id, $symbol, $paramsOmitted));
         }
     }
 
@@ -6221,42 +6256,39 @@ class kucoin extends Exchange {
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger', false);
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOrder', $params);
+        list($hf, $paramsHf) = $this->handle_hf_and_params($params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrder', $paramsHf);
         $isMarginOrder = $marginMode !== null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
         if (($hf === true) || $isMarginOrder) {
-            if ($trigger !== true) {
+            if (!$trigger) {
                 if ($symbol === null) {
-                    throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol parameter for $hf and margin orders');
+                    throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol parameter for hf and margin orders');
                 }
                 $request['symbol'] = $this->safe_string($market, 'id');
             }
         }
-        $params = $this->omit($params, array( 'stop', 'clientOid', 'clientOrderId', 'trigger' ));
-        $response = null;
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'stop', 'clientOid', 'clientOrderId', 'trigger' ));
         if ($clientOrderId !== null) {
             $request['clientOid'] = $clientOrderId;
-            if ($trigger === true) {
+            if ($trigger) {
                 if ($isMarginOrder) {
-                    $response = Async\await($this->privateGetHfMarginStopOrderClientOid($this->extend($request, $params)));
+                    $response = Async\await($this->privateGetHfMarginStopOrderClientOid($this->extend($request, $paramsOmitted)));
                 } else {
                     if ($symbol !== null) {
                         $request['symbol'] = $this->safe_string($market, 'id');
                     }
-                    $response = Async\await($this->privateGetStopOrderQueryOrderByClientOid($this->extend($request, $params)));
+                    $response = Async\await($this->privateGetStopOrderQueryOrderByClientOid($this->extend($request, $paramsOmitted)));
                 }
             } elseif ($isMarginOrder) {
-                $response = Async\await($this->privateGetHfMarginOrdersClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfMarginOrdersClientOrderClientOid($this->extend($request, $paramsOmitted)));
             } elseif ($hf === true) {
-                $response = Async\await($this->privateGetHfOrdersClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfOrdersClientOrderClientOid($this->extend($request, $paramsOmitted)));
             } else {
-                $response = Async\await($this->privateGetOrderClientOrderClientOid($this->extend($request, $params)));
+                $response = Async\await($this->privateGetOrderClientOrderClientOid($this->extend($request, $paramsOmitted)));
             }
         } else {
             // a special case for undefined ids
@@ -6266,25 +6298,25 @@ class kucoin extends Exchange {
                 throw new InvalidOrder($this->id . ' fetchOrder() requires an order id');
             }
             $request['orderId'] = $id;
-            if ($trigger === true) {
+            if ($trigger) {
                 if ($isMarginOrder) {
-                    $response = Async\await($this->privateGetHfMarginStopOrderOrderId($this->extend($request, $params)));
+                    $response = Async\await($this->privateGetHfMarginStopOrderOrderId($this->extend($request, $paramsOmitted)));
                 } else {
-                    $response = Async\await($this->privateGetStopOrderOrderId($this->extend($request, $params)));
+                    $response = Async\await($this->privateGetStopOrderOrderId($this->extend($request, $paramsOmitted)));
                 }
             } elseif ($isMarginOrder) {
-                $response = Async\await($this->privateGetHfMarginOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfMarginOrdersOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($hf === true) {
-                $response = Async\await($this->privateGetHfOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfOrdersOrderId($this->extend($request, $paramsOmitted)));
             } else {
-                $response = Async\await($this->privateGetOrdersOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetOrdersOrderId($this->extend($request, $paramsOmitted)));
             }
         }
-        $responseData = $this->safe_dict($response, 'data', array());
-        if ((gettype($responseData) === 'array' && array_keys($responseData) === array_keys(array_keys($responseData)))) {
-            $responseData = $this->safe_value($responseData, 0);
+        $responseData = $this->safe_dict($response, 'data');
+        if ($responseData === null) {
+            $responseData = $this->safe_dict($this->safe_list($response, 'data', array()), 0, array());
         }
-        return $this->parse_order($responseData, $market);
+        return $this->parse_order($this->extend(array(), $responseData), $market);
     }
 
     public function fetch_contract_order(?string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -6307,15 +6339,13 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $request = array();
-        $response = null;
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['clientOid'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
-            $response = Async\await($this->futuresPrivateGetOrdersByClientOid($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetOrdersByClientOid($this->extend($request, $this->omit($params, array( 'clientOid', 'clientOrderId' )))));
         } else {
             if ($id === null) {
-                throw new ArgumentsRequired($this->id . ' fetchOrder() requires an order $id argument or $clientOrderId in params');
+                throw new ArgumentsRequired($this->id . ' fetchOrder() requires an order id argument or clientOrderId in params');
             }
             $request['orderId'] = $id;
             $response = Async\await($this->futuresPrivateGetOrdersOrderId($this->extend($request, $params)));
@@ -6365,7 +6395,7 @@ class kucoin extends Exchange {
         //
         $market = ($symbol !== null) ? $this->market($symbol) : null;
         $responseData = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($responseData, $market);
+        return $this->parse_order($this->extend(array(), $responseData), $market);
     }
 
     public function fetch_uta_order(?string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -6387,16 +6417,16 @@ class kucoin extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument for uta orders');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument for uta orders');
         }
         $request = array();
         $clientOrderId = $this->safe_string_2($params, 'clientOid', 'clientOrderId');
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOid', 'clientOrderId' )) : $params;
         if ($clientOrderId !== null) {
             $request['clientOid'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOid', 'clientOrderId' ));
         } else {
             if ($id === null) {
-                throw new ArgumentsRequired($this->id . ' fetchOrder() requires an $id argument or $clientOrderId parameter');
+                throw new ArgumentsRequired($this->id . ' fetchOrder() requires an id argument or clientOrderId parameter');
             }
             $request['orderId'] = $id;
         }
@@ -6406,14 +6436,14 @@ class kucoin extends Exchange {
         $market = $this->market($symbol);
         $request['symbol'] = $market['id'];
         $accountMode = 'unified';
-        list($accountMode, $params) = $this->handle_option_and_params($params, 'fetchOrder', 'accountMode', $accountMode);
+        list($accountMode, $paramsOmitted) = $this->handle_option_string_and_params($paramsOmitted, 'fetchOrder', 'accountMode', $accountMode);
         $request['accountMode'] = $accountMode;
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOrder', $params);
+        list($marginMode, $paramsOmitted) = $this->handle_margin_mode_and_params('fetchOrder', $paramsOmitted);
         $isUnified = ($accountMode === 'unified');
-        $tradeType = $this->handle_trade_type($market['contract'], $marginMode, $isUnified, $params);
+        $tradeType = $this->handle_trade_type($this->safe_bool($market, 'contract', false), $marginMode, $isUnified, $paramsOmitted);
         $request['tradeType'] = $tradeType;
-        $response = Async\await($this->utaPrivateGetAccountModeOrderDetail($this->extend($request, $params)));
+        $response = Async\await($this->utaPrivateGetAccountModeOrderDetail($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "code": "200000",
@@ -6456,7 +6486,7 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function handle_trade_type(bool $isContractMarket = false, ?string $marginMode = null, bool $isUnified = false, $params = array()): ?string {
@@ -6484,18 +6514,18 @@ class kucoin extends Exchange {
         $tradeType = $this->safe_string($order, 'tradeType');
         $utaTradeTypes = array( 'SPOT', 'CROSS', 'ISOLATED', 'FUTURES' ); // tradeType specific for uta endpoint
         $isUtaOrder = $this->in_array($tradeType, $utaTradeTypes);
-        if (is_array($order) && array_key_exists('sizeUnit' ?? '', $order)) { // property specific for uta endpoint
+        if ($this->safe_string($order, 'sizeUnit') !== null) { // property specific for uta endpoint
             $isUtaOrder = true;
         }
         if ($isUtaOrder) {
             return $this->parse_uta_order($order, $market);
         }
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        if (($market !== null) && ($market['contract'] === true)) {
-            return $this->parse_contract_order($order, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
+        if (($marketResolved !== null) && ($this->safe_bool($marketResolved, 'contract', false))) {
+            return $this->parse_contract_order($order, $marketResolved);
         } else {
-            return $this->parse_spot_order($order, $market);
+            return $this->parse_spot_order($order, $marketResolved);
         }
     }
 
@@ -6559,8 +6589,8 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $orderId = $this->safe_string_2($order, 'id', 'orderId');
         $type = $this->safe_string($order, 'type');
         $timestamp = $this->safe_integer($order, 'createdAt');
@@ -6577,8 +6607,8 @@ class kucoin extends Exchange {
         $cost = $this->safe_string($order, 'filledValue');
         $average = $this->safe_string($order, 'avgDealPrice');
         if (($average === null) && Precise::string_gt($filled, '0')) {
-            $contractSize = $this->safe_string($market, 'contractSize');
-            if ($market['linear'] === true) {
+            $contractSize = $this->safe_string($marketResolved, 'contractSize');
+            if ($this->safe_bool($marketResolved, 'linear', false)) {
                 $average = Precise::string_div($cost, Precise::string_mul($contractSize, $filled));
             } else {
                 $average = Precise::string_div(Precise::string_mul($contractSize, $filled), $cost);
@@ -6591,9 +6621,9 @@ class kucoin extends Exchange {
         $cancelExist = $this->safe_bool($order, 'cancelExist', false);
         $status = null;
         if ($isActive !== null) {
-            $status = ($isActive === true) ? 'open' : 'closed';
+            $status = ($isActive) ? 'open' : 'closed';
         }
-        $status = ($cancelExist === true) ? 'canceled' : $status;
+        $status = ($cancelExist) ? 'canceled' : $status;
         $fee = null;
         if ($feeCost !== null) {
             $fee = array(
@@ -6630,7 +6660,7 @@ class kucoin extends Exchange {
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
             'average' => $average,
             'trades' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_spot_order(array $order, ?array $market = null): array {
@@ -6766,7 +6796,7 @@ class kucoin extends Exchange {
         $responseStatus = $this->safe_string($order, 'status');
         $status = null;
         if ($isActive !== null) {
-            if ($isActive === true) {
+            if ($isActive) {
                 $status = 'open';
             } else {
                 $status = 'closed';
@@ -6775,11 +6805,11 @@ class kucoin extends Exchange {
         if ($trigger) {
             if ($responseStatus === 'NEW') {
                 $status = 'open';
-            } elseif (($isActive !== true) && ($stopTriggered !== true)) {
+            } elseif (($isActive !== true) && (!$stopTriggered)) {
                 $status = 'cancelled';
             }
         }
-        if ($cancelExist === true) {
+        if ($cancelExist) {
             $status = 'canceled';
         }
         if ($responseStatus === 'fail') {
@@ -6862,8 +6892,8 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $timestamp = $this->safe_integer_product_2($order, 'orderTime', 'ts', 0.000001);
         $lastUpdateTimestamp = $this->safe_integer_product($order, 'updatedTime', 0.000001);
         $rawTimeInForce = $this->safe_string($order, 'timeInForce');
@@ -6911,7 +6941,7 @@ class kucoin extends Exchange {
             'stopLossPrice' => $this->safe_string($order, 'slTriggerPrice'),
             'takeProfitPrice' => $this->safe_string($order, 'tpTriggerPrice'),
             'info' => $order,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_order_time_in_force(?string $timeInForce): ?string {
@@ -7000,17 +7030,18 @@ class kucoin extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
+        $paramsRequest = null;
+        list($marketType, $paramsRequest) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'uta', $uta);
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchMyTrades', 'uta', $uta);
         if ($uta) {
-            $params = $this->extend($params, array( 'marketType' => $marketType ));
-            return Async\await($this->fetch_my_uta_trades($symbol, $since, $limit, $params));
+            $paramsRequest = $this->extend($paramsRequest, array( 'marketType' => $marketType ));
+            return Async\await($this->fetch_my_uta_trades($symbol, $since, $limit, $paramsRequest));
         }
         if (($marketType === 'spot') || ($marketType === 'margin')) {
-            return Async\await($this->fetch_my_spot_trades($symbol, $since, $limit, $params));
+            return Async\await($this->fetch_my_spot_trades($symbol, $since, $limit, $paramsRequest));
         } else {
-            return Async\await($this->fetch_my_contract_trades($symbol, $since, $limit, $params));
+            return Async\await($this->fetch_my_contract_trades($symbol, $since, $limit, $paramsRequest));
         }
     }
 
@@ -7039,32 +7070,33 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        $paramsRequest = null;
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsRequest));
         }
         $request = array();
         $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
+        list($hf, $paramsRequest) = $this->handle_hf_and_params($paramsRequest);
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchMyTrades', $params);
+        list($marginMode, $paramsRequest) = $this->handle_margin_mode_and_params('fetchMyTrades', $paramsRequest);
         $isMargin = $marginMode !== null;
         if ($isMargin) {
             $hf = true;
-            $request['tradeType'] = ($marginMode === null) ? null : $this->safe_string($this->options['marginModes'], $marginMode, $marginMode);
+            $request['tradeType'] = $this->safe_string($this->options['marginModes'], $marginMode, $marginMode);
         }
         if (($hf === true) && $symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol parameter for $hf or margin orders');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol parameter for hf or margin orders');
         }
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $method = $this->options['fetchMyTradesMethod'];
+        $method = $this->safe_string($this->options, 'fetchMyTradesMethod');
         $parseResponseData = false;
         $response = null;
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+        list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
         if ($hf === true) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             if ($limit !== null) {
@@ -7075,23 +7107,23 @@ class kucoin extends Exchange {
                 $request['startAt'] = $since;
             }
             if ($isMargin) {
-                $response = Async\await($this->privateGetHfMarginFills($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfMarginFills($this->extend($request, $paramsRequest)));
             } else {
-                $response = Async\await($this->privateGetHfFills($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfFills($this->extend($request, $paramsRequest)));
             }
-        } elseif ($method === 'private_get_fills') {
+        } elseif (($method === 'privateGetFills') || ($method === 'private_get_fills')) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             if ($since !== null) {
                 // only returns trades up to one week after the since param
                 $request['startAt'] = $since;
             }
-            $response = Async\await($this->privateGetFills($this->extend($request, $params)));
-        } elseif ($method === 'private_get_limit_fills') {
+            $response = Async\await($this->privateGetFills($this->extend($request, $paramsRequest)));
+        } elseif (($method === 'privateGetLimitFills') || ($method === 'private_get_limit_fills')) {
             // does not return trades earlier than 2019-02-18T00:00:00Z
             // takes no params
             // only returns first 1000 trades (not only "in the last 24 hours" as stated in the docs)
             $parseResponseData = true;
-            $response = Async\await($this->privateGetLimitFills($this->extend($request, $params)));
+            $response = Async\await($this->privateGetLimitFills($this->extend($request, $paramsRequest)));
         } else {
             throw new ExchangeError($this->id . ' fetchMyTradesMethod() invalid method');
         }
@@ -7139,14 +7171,13 @@ class kucoin extends Exchange {
         // v1 (historical) returns the trade list directly under 'data', v2 nests it under 'items'
         $trades = null;
         if ($parseResponseData) {
-            $trades = $data;
+            $trades = $this->safe_list($response, 'data', array());
         } else {
             $trades = $this->safe_list($data, 'items', array());
         }
-        // v1 may put a bare list or dict under data; normalize once for parseTrades
         $tradesList = array();
         if ($trades !== null) {
-            $tradesList = $this->to_array($trades);
+            $tradesList = $trades;
         }
         return $this->parse_trades($tradesList, $market, $since, $limit);
     }
@@ -7172,10 +7203,9 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate));
         }
         $request = array(
             // orderId (String) [optional] Fills for a specific order (other parameters can be ignored if specified)
@@ -7196,8 +7226,8 @@ class kucoin extends Exchange {
         if ($limit !== null) {
             $request['pageSize'] = min(1000, $limit);
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
-        $response = Async\await($this->futuresPrivateGetFills($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endAt', $request, $paramsPaginate);
+        $response = Async\await($this->futuresPrivateGetFills($this->extend($requestUntil, $paramsUntil)));
         //
         //    {
         //        "code": "200000",
@@ -7264,34 +7294,31 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsRequest));
         }
-        $marketType = $this->safe_string($params, 'marketType');
-        if ($marketType !== null) {
-            $params = $this->omit($params, 'marketType');
-        }
+        $marketType = $this->safe_string($paramsRequest, 'marketType');
+        $paramsOmitted = ($marketType !== null) ? $this->omit($paramsRequest, 'marketType') : $paramsRequest;
         $request = array();
         $isContract = false;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
-            $isContract = $market['contract'];
+            $isContract = $this->safe_bool($market, 'contract', false);
         } elseif (($marketType === 'spot') || ($marketType === 'margin')) {
-            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a $symbol parameter for uta spot or margin trades');
+            throw new ArgumentsRequired($this->id . ' fetchMyTrades() requires a symbol parameter for uta spot or margin trades');
         } else {
             $isContract = true;
         }
         $accountMode = 'unified';
-        list($accountMode, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'accountMode', $accountMode);
+        list($accountMode, $paramsOmitted) = $this->handle_option_string_and_params($paramsOmitted, 'fetchMyTrades', 'accountMode', $accountMode);
         $request['accountMode'] = $accountMode;
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchMyTrades', $params);
+        list($marginMode, $paramsOmitted) = $this->handle_margin_mode_and_params('fetchMyTrades', $paramsOmitted);
         $isUnified = ($accountMode === 'unified');
-        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $params);
+        $tradeType = $this->handle_trade_type($isContract, $marginMode, $isUnified, $paramsOmitted);
         $request['tradeType'] = $tradeType;
         if ($since !== null) {
             $request['startAt'] = $since;
@@ -7299,8 +7326,8 @@ class kucoin extends Exchange {
         if ($limit !== null) {
             $request['pageSize'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
-        $response = Async\await($this->utaPrivateGetAccountModeOrderExecution($this->extend($request, $params)));
+        list($request, $paramsOmitted) = $this->handle_until_option('endAt', $request, $paramsOmitted);
+        $response = Async\await($this->utaPrivateGetAccountModeOrderExecution($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "code": "200000",
@@ -7371,18 +7398,16 @@ class kucoin extends Exchange {
         //     request['pageSize'] = limit;
         // }
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchTrades', 'uta', $uta);
-        $response = null;
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchTrades', 'uta', $uta);
         $trades = null;
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTrades', $market, $params);
-        if ($uta) {
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTrades', $market, $paramsUta);
+        if ($utaOption) {
             if (($type === 'spot') || ($type === 'margin')) {
                 $request['tradeType'] = 'SPOT';
             } else {
                 $request['tradeType'] = 'FUTURES';
             }
-            $response = Async\await($this->utaGetMarketTrade($this->extend($request, $params)));
+            $response = Async\await($this->utaGetMarketTrade($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -7404,7 +7429,7 @@ class kucoin extends Exchange {
             $data = $this->safe_dict($response, 'data', array());
             $trades = $this->safe_list($data, 'list', array());
         } elseif (($type === 'spot') || ($type === 'margin')) {
-            $response = Async\await($this->publicGetMarketHistories($this->extend($request, $params)));
+            $response = Async\await($this->publicGetMarketHistories($this->extend($request, $paramsMarketType)));
             //
             //     {
             //         "code": "200000",
@@ -7421,7 +7446,7 @@ class kucoin extends Exchange {
             //
             $trades = $this->safe_list($response, 'data', array());
         } else {
-            $response = Async\await($this->futuresPublicGetTradeHistory($this->extend($request, $params)));
+            $response = Async\await($this->futuresPublicGetTradeHistory($this->extend($request, $paramsMarketType)));
             //
             //      {
             //          "code": "200000",
@@ -7449,15 +7474,15 @@ class kucoin extends Exchange {
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
-        if (is_array($trade) && array_key_exists('liquidityRole' ?? '', $trade)) { // property specific to myTrades from uta endpoint
+        if ($this->safe_string($trade, 'liquidityRole') !== null) { // property specific to myTrades from uta endpoint
             return $this->parse_my_uta_trade($trade, $market);
         }
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        if (($market === null) || ($market['spot'] === true)) {
-            return $this->parse_spot_or_uta_trade($trade, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
+        if (($marketResolved === null) || ($this->safe_bool($marketResolved, 'spot', false))) {
+            return $this->parse_spot_or_uta_trade($trade, $marketResolved);
         } else {
-            return $this->parse_contract_trade($trade, $market);
+            return $this->parse_contract_trade($trade, $marketResolved);
         }
     }
 
@@ -7550,19 +7575,19 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market, '-');
+        $marketResolved = $this->safe_market($marketId, $market, '-');
         $id = $this->safe_string_2($trade, 'tradeId', 'id');
         $orderId = $this->safe_string($trade, 'orderId');
         $takerOrMaker = $this->safe_string($trade, 'liquidity');
-        $timestamp = $this->safe_integer_2($trade, 'time', 'ts');
-        if ($timestamp !== null) {
-            $timestamp = $this->parse_to_int($timestamp / 1000000);
-        } else {
-            $timestamp = $this->safe_integer($trade, 'createdAt');
-            // if it's a historical v1 trade, the exchange returns timestamp in seconds
-            if ((is_array($trade) && array_key_exists('dealValue' ?? '', $trade)) && ($timestamp !== null)) {
-                $timestamp = $timestamp * 1000;
-            }
+        $nanoseconds = $this->safe_integer_2($trade, 'time', 'ts');
+        $createdAt = $this->safe_integer($trade, 'createdAt');
+        // if it's a historical v1 trade, the exchange returns timestamp in seconds
+        $timestamp = $createdAt;
+        if (($this->safe_string($trade, 'dealValue') !== null) && ($createdAt !== null)) {
+            $timestamp = $createdAt * 1000;
+        }
+        if ($nanoseconds !== null) {
+            $timestamp = $this->parse_to_int($nanoseconds / 1000000);
         }
         $priceString = $this->safe_string_2($trade, 'price', 'dealPrice');
         $amountString = $this->safe_string_2($trade, 'size', 'amount');
@@ -7573,7 +7598,7 @@ class kucoin extends Exchange {
             $feeCurrencyId = $this->safe_string($trade, 'feeCurrency');
             $feeCurrency = $this->safe_currency_code($feeCurrencyId);
             if ($feeCurrency === null) {
-                $feeCurrency = ($side === 'sell') ? $market['quote'] : $market['base'];
+                $feeCurrency = ($side === 'sell') ? $marketResolved['quote'] : $marketResolved['base'];
             }
             $fee = array(
                 'cost' => $feeCostString,
@@ -7592,7 +7617,7 @@ class kucoin extends Exchange {
             'order' => $orderId,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $type,
             'takerOrMaker' => $takerOrMaker,
             'side' => $side,
@@ -7600,7 +7625,7 @@ class kucoin extends Exchange {
             'amount' => $amountString,
             'cost' => $costString,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_contract_trade(array $trade, ?array $market = null): array {
@@ -7680,19 +7705,19 @@ class kucoin extends Exchange {
         //    }
         //
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market, '-');
+        $marketResolved = $this->safe_market($marketId, $market, '-');
         $id = $this->safe_string_2($trade, 'tradeId', 'id');
         $orderId = $this->safe_string($trade, 'orderId');
         $takerOrMaker = $this->safe_string($trade, 'liquidity');
-        $timestamp = $this->safe_integer($trade, 'ts');
-        if ($timestamp !== null) {
-            $timestamp = $this->parse_to_int($timestamp / 1000000);
-        } else {
-            $timestamp = $this->safe_integer($trade, 'createdAt');
-            // if it's a historical v1 trade, the exchange returns timestamp in seconds
-            if ((is_array($trade) && array_key_exists('dealValue' ?? '', $trade)) && ($timestamp !== null)) {
-                $timestamp = $timestamp * 1000;
-            }
+        $nanoseconds = $this->safe_integer($trade, 'ts');
+        $createdAt = $this->safe_integer($trade, 'createdAt');
+        // if it's a historical v1 trade, the exchange returns timestamp in seconds
+        $timestamp = $createdAt;
+        if (($this->safe_string($trade, 'dealValue') !== null) && ($createdAt !== null)) {
+            $timestamp = $createdAt * 1000;
+        }
+        if ($nanoseconds !== null) {
+            $timestamp = $this->parse_to_int($nanoseconds / 1000000);
         }
         $priceString = $this->safe_string_2($trade, 'price', 'dealPrice');
         $amountString = $this->safe_string_2($trade, 'size', 'amount');
@@ -7703,7 +7728,7 @@ class kucoin extends Exchange {
             $feeCurrencyId = $this->safe_string($trade, 'feeCurrency');
             $feeCurrency = $this->safe_currency_code($feeCurrencyId);
             if ($feeCurrency === null) {
-                $feeCurrency = ($side === 'sell') ? $market['quote'] : $market['base'];
+                $feeCurrency = ($side === 'sell') ? $marketResolved['quote'] : $marketResolved['base'];
             }
             $fee = array(
                 'cost' => $feeCostString,
@@ -7717,7 +7742,7 @@ class kucoin extends Exchange {
         }
         $costString = $this->safe_string_2($trade, 'funds', 'value');
         if ($costString === null) {
-            $contractSize = $this->safe_string($market, 'contractSize');
+            $contractSize = $this->safe_string($marketResolved, 'contractSize');
             $contractCost = Precise::string_mul($priceString, $amountString);
             $costString = Precise::string_mul($contractCost, $contractSize);
         }
@@ -7727,7 +7752,7 @@ class kucoin extends Exchange {
             'order' => $orderId,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $type,
             'takerOrMaker' => $takerOrMaker,
             'side' => $side,
@@ -7735,7 +7760,7 @@ class kucoin extends Exchange {
             'amount' => $amountString,
             'cost' => $costString,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_my_uta_trade(array $trade, ?array $market = null): array {
@@ -7758,7 +7783,7 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer_product($trade, 'executionTime', 0.000001);
         $fee = array(
             'cost' => $this->safe_string($trade, 'fee'),
@@ -7770,7 +7795,7 @@ class kucoin extends Exchange {
             'order' => $this->safe_string($trade, 'orderId'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $this->safe_string_lower($trade, 'orderType'),
             'takerOrMaker' => $this->safe_string_lower($trade, 'liquidityRole'),
             'side' => $this->safe_string_lower($trade, 'side'),
@@ -7778,7 +7803,7 @@ class kucoin extends Exchange {
             'amount' => $this->safe_string($trade, 'size'),
             'cost' => $this->safe_string($trade, 'value'),
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trading_fee(string $symbol, $params = array()): PromiseInterface {
@@ -7803,18 +7828,17 @@ class kucoin extends Exchange {
         }
         $market = $this->market($symbol);
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchTradingFee', 'uta', $uta);
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchTradingFee', 'uta', $uta);
         $request = array();
-        $response = null;
         $entry = null;
-        if ($uta) {
-            if ($market['spot'] === true) {
+        if ($utaOption) {
+            if ($this->safe_bool($market, 'spot', false)) {
                 $request['tradeType'] = 'SPOT';
             } else {
                 $request['tradeType'] = 'FUTURES';
             }
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->utaPrivateGetUserFeeRate($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetUserFeeRate($this->extend($request, $paramsUta)));
             //
             //     {
             //         "code": "200000",
@@ -7833,9 +7857,9 @@ class kucoin extends Exchange {
             $data = $this->safe_dict($response, 'data', array());
             $dataList = $this->safe_list($data, 'list', array());
             $entry = $this->safe_dict($dataList, 0);
-        } elseif ($market['spot'] === true) {
+        } elseif ($this->safe_bool($market, 'spot', false)) {
             $request['symbols'] = $market['id'];
-            $response = Async\await($this->privateGetTradeFees($this->extend($request, $params)));
+            $response = Async\await($this->privateGetTradeFees($this->extend($request, $paramsUta)));
             //
             //     {
             //         "code": "200000",
@@ -7852,7 +7876,7 @@ class kucoin extends Exchange {
             $entry = $this->safe_dict($data, 0);
         } else {
             $request['symbol'] = $market['id'];
-            $response = Async\await($this->futuresPrivateGetTradeFees($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetTradeFees($this->extend($request, $paramsUta)));
             //
             //     {
             //         "code": "200000",
@@ -7877,28 +7901,28 @@ class kucoin extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
-         * make a withdrawal
+         * make a $withdrawal
          *
          * @see https://www.kucoin.com/docs-new/rest/account-info/withdrawals/withdraw-v3
          *
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$transaction-structure $transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $this->check_address($address);
+        $this->check_address($address, $code, $tagWithdrawTag);
         $currency = $this->currency($code);
         $request = array(
             'currency' => $currency['id'],
@@ -7909,13 +7933,12 @@ class kucoin extends Exchange {
             // 'remark': 'optional',
             // 'chain': 'OMNI', // 'ERC20', 'TRC20', default is ERC20, This only apply for multi-chain currency, and there is no need for single chain currency.
         );
-        if ($tag !== null) {
-            $request['memo'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['memo'] = $tagWithdrawTag;
         }
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         if ($networkCode !== null) {
-            $_netIdTmp = $this->network_code_to_id($networkCode, $currency['code']);
+            $_netIdTmp = $this->network_code_to_id($networkCode, $this->safe_string($currency, 'code'));
             if ($_netIdTmp !== null) {
                 $request['chain'] = strtolower($_netIdTmp);
             }
@@ -7924,12 +7947,11 @@ class kucoin extends Exchange {
         if ($amountString !== null) {
             $request['amount'] = floatval($amountString);
         }
-        $includeFee = null;
-        list($includeFee, $params) = $this->handle_option_and_params($params, 'withdraw', 'includeFee', false);
+        list($includeFee, $paramsIncludeFee) = $this->handle_option_bool_and_params($paramsNetworkCode, 'withdraw', 'includeFee', false);
         if ($includeFee) {
             $request['feeDeductType'] = 'INTERNAL';
         }
-        $response = Async\await($this->privatePostWithdrawals($this->extend($request, $params)));
+        $response = Async\await($this->privatePostWithdrawals($this->extend($request, $paramsIncludeFee)));
         //
         // the id is inside "data"
         //
@@ -7941,10 +7963,18 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_transaction($data, $currency);
+        $transaction = $this->parse_transaction($data, $currency);
+        // the response only has the withdrawalId
+        $withdrawal = $this->extend($transaction, array(
+            'type' => 'withdrawal',
+            'amount' => $this->parse_number($amountString),
+            'address' => $address,
+            'addressTo' => $address,
+        ));
+        return $withdrawal;
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'SUCCESS' => 'ok',
             'PROCESSING' => 'pending',
@@ -8004,20 +8034,25 @@ class kucoin extends Exchange {
         $code = $this->safe_currency_code($currencyId, $currency);
         $address = $this->safe_string($transaction, 'address');
         $amount = $this->safe_string($transaction, 'amount');
-        $txid = $this->safe_string($transaction, 'walletTxId');
-        if ($txid !== null) {
-            $txidParts = explode('@', $txid);
+        $walletTxId = $this->safe_string($transaction, 'walletTxId');
+        $txid = null;
+        if ($walletTxId !== null) {
+            $txidParts = explode('@', $walletTxId);
             $numTxidParts = count($txidParts);
             if ($numTxidParts > 1) {
+                $txidAddress = $txidParts[1];
                 if ($address === null) {
-                    if (strlen($txidParts[1]) > 1) {
-                        $address = $txidParts[1];
+                    if (strlen($txidAddress) > 1) {
+                        $address = $txidAddress;
                     }
                 }
             }
-            $txid = $txidParts[0];
+            $txid = $this->safe_string($txidParts, 0);
         }
-        $type = ($txid === null) ? 'withdrawal' : 'deposit';
+        $type = 'deposit';
+        if ($txid === null) {
+            $type = 'withdrawal';
+        }
         $rawStatus = $this->safe_string($transaction, 'status');
         $fee = null;
         $feeCost = $this->safe_string($transaction, 'fee');
@@ -8032,19 +8067,21 @@ class kucoin extends Exchange {
                 'currency' => $code,
             );
         }
-        $timestamp = $this->safe_integer_2($transaction, 'createdAt', 'createAt');
-        $updated = $this->safe_integer($transaction, 'updatedAt');
-        $isV1 = !(is_array($transaction) && array_key_exists('createdAt' ?? '', $transaction));
+        $createdAt = $this->safe_integer_2($transaction, 'createdAt', 'createAt');
+        $updatedAt = $this->safe_integer($transaction, 'updatedAt');
+        $isV1 = ($this->safe_integer($transaction, 'createdAt') === null);
         // if it's a v1 structure
         if ($isV1) {
-            $type = (is_array($transaction) && array_key_exists('address' ?? '', $transaction)) ? 'withdrawal' : 'deposit';
-            if ($timestamp !== null) {
-                $timestamp = $timestamp * 1000;
-            }
-            if ($updated !== null) {
-                $updated = $updated * 1000;
+            if ($this->safe_string($transaction, 'address') !== null) {
+                $type = 'withdrawal';
+            } else {
+                $type = 'deposit';
             }
         }
+        $createdAtMs = ($createdAt === null) ? null : $createdAt * 1000;
+        $updatedAtMs = ($updatedAt === null) ? null : $updatedAt * 1000;
+        $timestamp = $isV1 ? $createdAtMs : $createdAt;
+        $updated = $isV1 ? $updatedAtMs : $updatedAt;
         $internal = $this->safe_bool($transaction, 'isInner');
         $tag = $this->safe_string($transaction, 'memo');
         $chainId = $this->safe_string($transaction, 'chain');
@@ -8096,16 +8133,17 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $accountType = 'main';
-        list($accountType, $params) = $this->handle_option_and_params($params, 'fetchDeposits', 'accountType', $accountType);
+        $paramsRequest = null;
+        list($accountType, $paramsRequest) = $this->handle_option_string_and_params($params, 'fetchDeposits', 'accountType', $accountType);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
-        $accountType = $this->safe_string($accountsByType, $accountType, $accountType);
-        if ($accountType === 'contract') {
-            return Async\await($this->fetch_contract_deposits($code, $since, $limit, $params));
+        $accountId = $this->safe_string($accountsByType, $accountType, $accountType);
+        if ($accountId === 'contract') {
+            return Async\await($this->fetch_contract_deposits($code, $since, $limit, $paramsRequest));
         }
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchDeposits', 'paginate');
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchDeposits', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchDeposits', $code, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchDeposits', $code, $since, $limit, $paramsRequest));
         }
         $request = array();
         $currency = null;
@@ -8114,19 +8152,23 @@ class kucoin extends Exchange {
             $request['currency'] = $currency['id'];
         }
         if ($limit !== null) {
-            $request['pageSize'] = $limit;
+            if ($limit < 10) {
+                $request['pageSize'] = 10; // minimum page size, the result is trimmed to the limit
+            } else {
+                $request['pageSize'] = $limit;
+            }
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+        list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
         $response = null;
         if ($since !== null && $since < 1550448000000) {
             // if since is earlier than 2019-02-18T00:00:00Z
             $request['startAt'] = $this->parse_to_int($since / 1000);
-            $response = Async\await($this->privateGetHistDeposits($this->extend($request, $params)));
+            $response = Async\await($this->privateGetHistDeposits($this->extend($request, $paramsRequest)));
         } else {
             if ($since !== null) {
                 $request['startAt'] = $since;
             }
-            $response = Async\await($this->privateGetDeposits($this->extend($request, $params)));
+            $response = Async\await($this->privateGetDeposits($this->extend($request, $paramsRequest)));
         }
         //
         //     {
@@ -8256,17 +8298,18 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $accountType = 'main';
-        list($accountType, $params) = $this->handle_option_and_params($params, 'fetchWithdrawals', 'accountType', $accountType);
+        $paramsRequest = null;
+        list($accountType, $paramsRequest) = $this->handle_option_string_and_params($params, 'fetchWithdrawals', 'accountType', $accountType);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
-        $accountType = $this->safe_string($accountsByType, $accountType, $accountType);
-        if ($accountType === 'contract') {
-            return Async\await($this->fetch_contract_withdrawals($code, $since, $limit, $params));
+        $accountId = $this->safe_string($accountsByType, $accountType, $accountType);
+        if ($accountId === 'contract') {
+            return Async\await($this->fetch_contract_withdrawals($code, $since, $limit, $paramsRequest));
         }
         $maxLimit = 500;
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchWithdrawals', 'paginate');
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchWithdrawals', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchWithdrawals', $code, $since, $limit, $params, $maxLimit));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchWithdrawals', $code, $since, $limit, $paramsRequest, $maxLimit));
         }
         $request = array();
         $currency = null;
@@ -8275,19 +8318,23 @@ class kucoin extends Exchange {
             $request['currency'] = $currency['id'];
         }
         if ($limit !== null) {
-            $request['pageSize'] = $limit;
+            if ($limit < 10) {
+                $request['pageSize'] = 10; // minimum page size, the result is trimmed to the limit
+            } else {
+                $request['pageSize'] = $limit;
+            }
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+        list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
         $response = null;
         if ($since !== null && $since < 1550448000000) {
             // if since is earlier than 2019-02-18T00:00:00Z
             $request['startAt'] = $this->parse_to_int($since / 1000);
-            $response = Async\await($this->privateGetHistWithdrawals($this->extend($request, $params)));
+            $response = Async\await($this->privateGetHistWithdrawals($this->extend($request, $paramsRequest)));
         } else {
             if ($since !== null) {
                 $request['startAt'] = $since;
             }
-            $response = Async\await($this->privateGetWithdrawals($this->extend($request, $params)));
+            $response = Async\await($this->privateGetWithdrawals($this->extend($request, $paramsRequest)));
         }
         //
         //     {
@@ -8431,47 +8478,44 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchBalance', 'uta', $uta);
-        if ($uta) {
-            return Async\await($this->fetch_uta_balance($params));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchBalance', 'uta', $uta);
+        if ($utaOption) {
+            return Async\await($this->fetch_uta_balance($paramsUta));
         }
         $response = null;
         $request = array();
-        $code = $this->safe_string($params, 'code');
+        $code = $this->safe_string($paramsUta, 'code');
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $requestedType = 'spot';
-        list($requestedType, $params) = $this->handle_market_type_and_params('fetchBalance', null, $params);
+        list($requestedType, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $paramsUta);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
         $type = $this->safe_string($accountsByType, $requestedType, $requestedType);
-        $params = $this->omit($params, 'type');
+        $paramsOmitted = $this->omit($paramsMarketType, 'type');
         if ($type === 'contract') {
-            return Async\await($this->fetch_contract_balance($params));
+            return Async\await($this->fetch_contract_balance($paramsOmitted));
         }
-        $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
+        list($hf, $paramsHf) = $this->handle_hf_and_params($paramsOmitted);
         if (($hf === true) && ($type !== 'main')) {
             $type = 'trade_hf';
         }
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchBalance', $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBalance', $paramsHf);
         $isolated = ($marginMode === 'isolated') || ($type === 'isolated');
         $cross = ($marginMode === 'cross') || ($type === 'margin');
         if ($isolated) {
             if ($currency !== null) {
                 $request['balanceCurrency'] = $currency['id'];
             }
-            $response = Async\await($this->privateGetIsolatedAccounts($this->extend($request, $params)));
+            $response = Async\await($this->privateGetIsolatedAccounts($this->extend($request, $paramsMarginMode)));
         } elseif ($cross) {
-            $response = Async\await($this->privateGetMarginAccount($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginAccount($this->extend($request, $paramsMarginMode)));
         } else {
             if ($currency !== null) {
                 $request['currency'] = $currency['id'];
             }
             $request['type'] = $type;
-            $response = Async\await($this->privateGetAccounts($this->extend($request, $params)));
+            $response = Async\await($this->privateGetAccounts($this->extend($request, $paramsMarginMode)));
         }
         //
         // Spot
@@ -8557,9 +8601,9 @@ class kucoin extends Exchange {
         );
         if ($isolated) {
             $data = $this->safe_dict($response, 'data', array());
-            $assets = $this->safe_value($data, 'assets', $data);
+            $assets = $this->safe_list($data, 'assets', array());
             for ($i = 0; $i < count($assets); $i++) {
-                $entry = $assets[$i];
+                $entry = $this->safe_dict($assets, $i);
                 $base = $this->safe_dict($entry, 'baseAsset', array());
                 $quote = $this->safe_dict($entry, 'quoteAsset', array());
                 $baseCode = $this->safe_currency_code($this->safe_string($base, 'currency'));
@@ -8585,7 +8629,7 @@ class kucoin extends Exchange {
         } else {
             $data = $this->safe_list($response, 'data', array());
             for ($i = 0; $i < count($data); $i++) {
-                $balance = $data[$i];
+                $balance = $this->safe_dict($data, $i);
                 $balanceType = $this->safe_string($balance, 'type');
                 if ($balanceType === $type) {
                     $currencyId = $this->safe_string($balance, 'currency');
@@ -8626,7 +8670,7 @@ class kucoin extends Exchange {
         $defaultCode = $this->safe_string($fetchBalanceOptions, 'code', $defaultCode);
         $code = $this->safe_string($params, 'code', $defaultCode);
         if ($code === null) {
-            throw new ArgumentsRequired($this->id . ' fetchContractBalance() requires a $code parameter');
+            throw new ArgumentsRequired($this->id . ' fetchContractBalance() requires a code parameter');
         }
         $currency = $this->currency($code);
         $request = array(
@@ -8685,11 +8729,11 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $requestedType = 'unified';
-        list($requestedType, $params) = $this->handle_market_type_and_params('fetchUtaBalance', null, $params, $requestedType);
+        list($requestedType, $paramsRequest) = $this->handle_market_type_and_params('fetchUtaBalance', null, $params, $requestedType);
         if ($requestedType === 'margin') {
             // assume cross margin if margin is specified but marginMode is not specified
             $marginMode = 'cross';
-            list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchUtaBalance', $params, $marginMode);
+            list($marginMode, $paramsRequest) = $this->handle_option_string_and_params($paramsRequest, 'fetchUtaBalance', 'marginMode', $marginMode);
             $requestedType = $marginMode;
         }
         $utaAccountsByType = $this->safe_dict($this->options, 'utaAccountsByType', array());
@@ -8697,7 +8741,6 @@ class kucoin extends Exchange {
         $type = $this->safe_string($utaAccountsByType, $requestedType, $requestedType);
         $isIsolated = ($type === 'ISOLATED');
         $request = array();
-        $response = null;
         if ($type === 'unified') {
             $request['accountMode'] = $type;
             // uta
@@ -8731,7 +8774,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->utaPrivateGetAccountModeAccountBalance($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountModeAccountBalance($this->extend($request, $paramsRequest)));
         } else {
             $request['accountType'] = $type;
             //
@@ -8766,7 +8809,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->utaPrivateGetAccountBalance($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountBalance($this->extend($request, $paramsRequest)));
         }
         $data = $this->safe_dict($response, 'data', array());
         $timestamp = $this->safe_integer($data, 'ts');
@@ -8778,7 +8821,7 @@ class kucoin extends Exchange {
         $accounts = $this->safe_list($data, 'accounts', array());
         if ($isIsolated) {
             for ($i = 0; $i < count($accounts); $i++) {
-                $entry = $accounts[$i];
+                $entry = $this->safe_dict($accounts, $i);
                 $currencies = $this->safe_list($entry, 'currencies', array());
                 for ($j = 0; $j < count($currencies); $j++) {
                     $currencyEntry = $this->safe_dict($currencies, $j, array());
@@ -8828,11 +8871,11 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'transfer', 'uta', $uta);
-        if ($uta) {
-            return Async\await($this->transfer_uta($code, $amount, $fromAccount, $toAccount, $params));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'transfer', 'uta', $uta);
+        if ($utaOption) {
+            return Async\await($this->transfer_uta($code, $amount, $fromAccount, $toAccount, $paramsUta));
         }
-        return Async\await($this->transfer_classic($code, $amount, $fromAccount, $toAccount, $params));
+        return Async\await($this->transfer_classic($code, $amount, $fromAccount, $toAccount, $paramsUta));
     }
 
     public function transfer_uta(string $code, float $amount, string $fromAccount, string $toAccount, $params = array()): PromiseInterface {
@@ -8865,27 +8908,27 @@ class kucoin extends Exchange {
             'amount' => $requestedAmount,
         );
         $transferType = 'INTERNAL';
-        list($transferType, $params) = $this->handle_param_string_2($params, 'transferType', 'type', $transferType);
+        list($transferTypeOption, $paramsTransferType) = $this->handle_param_string_2($params, 'transferType', 'type', $transferType);
         $fromUserId = null;
-        list($fromUserId, $params) = $this->handle_param_string_2($params, 'fromUserId', 'fromUid', $fromUserId);
+        list($fromUserIdOption, $paramsFromUserId) = $this->handle_param_string_2($paramsTransferType, 'fromUserId', 'fromUid', $fromUserId);
         $toUserId = null;
-        list($toUserId, $params) = $this->handle_param_string_2($params, 'toUserId', 'toUid', $toUserId);
-        if ($transferType === 'PARENT_TO_SUB' || $transferType === 'SUB_TO_SUB') {
-            if ($toUserId === null) {
-                throw new ExchangeError($this->id . ' $transfer() requires a $toUserId param for PARENT_TO_SUB or SUB_TO_SUB transfers');
+        list($toUserIdOption, $paramsToUserId) = $this->handle_param_string_2($paramsFromUserId, 'toUserId', 'toUid', $toUserId);
+        if ($transferTypeOption === 'PARENT_TO_SUB' || $transferTypeOption === 'SUB_TO_SUB') {
+            if ($toUserIdOption === null) {
+                throw new ExchangeError($this->id . ' transfer() requires a toUserId param for PARENT_TO_SUB or SUB_TO_SUB transfers');
             } else {
-                $request['toUid'] = $toUserId;
+                $request['toUid'] = $toUserIdOption;
             }
-        } elseif ($transferType === 'SUB_TO_PARENT' || $transferType === 'SUB_TO_SUB') {
-            if ($fromUserId === null) {
-                throw new ExchangeError($this->id . ' $transfer() requires a $fromUserId param for SUB_TO_PARENT or SUB_TO_SUB transfers');
+        } elseif ($transferTypeOption === 'SUB_TO_PARENT' || $transferTypeOption === 'SUB_TO_SUB') {
+            if ($fromUserIdOption === null) {
+                throw new ExchangeError($this->id . ' transfer() requires a fromUserId param for SUB_TO_PARENT or SUB_TO_SUB transfers');
             } else {
-                $request['fromUid'] = $fromUserId;
+                $request['fromUid'] = $fromUserIdOption;
             }
         }
         $clientOid = $this->uuid();
-        list($clientOid, $params) = $this->handle_param_string_2($params, 'clientOid', 'clientOrderId', $clientOid);
-        $request['clientOid'] = $clientOid;
+        list($clientOidOption, $paramsClientOid) = $this->handle_param_string_2($paramsToUserId, 'clientOid', 'clientOrderId', $clientOid);
+        $request['clientOid'] = $clientOidOption;
         $fromId = $this->convert_type_to_account($fromAccount);
         $toId = $this->convert_type_to_account($toAccount);
         $exchangeIds = ($this->ids === null) ? array() : $this->ids;
@@ -8910,15 +8953,15 @@ class kucoin extends Exchange {
             'SUB_TO_PARENT' => '2',
             'SUB_TO_SUB' => '3',
         );
-        $request['type'] = $this->safe_string($types, $transferType, $transferType);
-        $response = Async\await($this->utaPrivatePostAccountTransfer($this->extend($request, $params)));
+        $request['type'] = $this->safe_string($types, $transferTypeOption, $transferTypeOption);
+        $response = Async\await($this->utaPrivatePostAccountTransfer($this->extend($request, $paramsClientOid)));
         //
         //
         $data = $this->safe_dict($response, 'data', array());
         $transfer = $this->parse_transfer($data, $currency);
         $transferOptions = $this->safe_dict($this->options, 'transfer', array());
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
-        if ($fillResponseFromRequest === true) {
+        if ($fillResponseFromRequest) {
             $transfer['amount'] = $amount;
             $transfer['fromAccount'] = $fromAccount;
             $transfer['toAccount'] = $toAccount;
@@ -8957,17 +9000,17 @@ class kucoin extends Exchange {
             'amount' => $requestedAmount,
         );
         $transferType = 'INTERNAL';
-        list($transferType, $params) = $this->handle_param_string_2($params, 'transferType', 'type', $transferType);
-        if ($transferType === 'PARENT_TO_SUB') {
-            if (!(is_array($params) && array_key_exists('toUserId' ?? '', $params))) {
-                throw new ExchangeError($this->id . ' $transfer() requires a toUserId param for PARENT_TO_SUB transfers');
+        list($transferTypeOption, $paramsTransferType) = $this->handle_param_string_2($params, 'transferType', 'type', $transferType);
+        if ($transferTypeOption === 'PARENT_TO_SUB') {
+            if (!(is_array($paramsTransferType) && array_key_exists('toUserId' ?? '', $paramsTransferType))) {
+                throw new ExchangeError($this->id . ' transfer() requires a toUserId param for PARENT_TO_SUB transfers');
             }
-        } elseif ($transferType === 'SUB_TO_PARENT') {
-            if (!(is_array($params) && array_key_exists('fromUserId' ?? '', $params))) {
-                throw new ExchangeError($this->id . ' $transfer() requires a fromUserId param for SUB_TO_PARENT transfers');
+        } elseif ($transferTypeOption === 'SUB_TO_PARENT') {
+            if (!(is_array($paramsTransferType) && array_key_exists('fromUserId' ?? '', $paramsTransferType))) {
+                throw new ExchangeError($this->id . ' transfer() requires a fromUserId param for SUB_TO_PARENT transfers');
             }
         }
-        if (!(is_array($params) && array_key_exists('clientOid' ?? '', $params))) {
+        if (!(is_array($paramsTransferType) && array_key_exists('clientOid' ?? '', $paramsTransferType))) {
             $request['clientOid'] = $this->uuid();
         }
         $fromId = $this->convert_type_to_account($fromAccount);
@@ -8984,15 +9027,14 @@ class kucoin extends Exchange {
             $toId = 'isolated';
         }
         $hfOrMining = $this->is_hf_or_mining($fromId, $toId);
-        $response = null;
         if ($hfOrMining) {
             // new endpoint does not support hf and mining transfers
             // use old endpoint for hf and mining transfers
             $request['from'] = $fromId;
             $request['to'] = $toId;
-            $response = Async\await($this->privatePostAccountsInnerTransfer($this->extend($request, $params)));
+            $response = Async\await($this->privatePostAccountsInnerTransfer($this->extend($request, $paramsTransferType)));
         } else {
-            $request['type'] = $transferType;
+            $request['type'] = $transferTypeOption;
             $request['fromAccountType'] = strtoupper($fromId);
             $request['toAccountType'] = strtoupper($toId);
             //
@@ -9003,13 +9045,13 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->privatePostAccountsUniversalTransfer($this->extend($request, $params)));
+            $response = Async\await($this->privatePostAccountsUniversalTransfer($this->extend($request, $paramsTransferType)));
         }
         $data = $this->safe_dict($response, 'data', array());
         $transfer = $this->parse_transfer($data, $currency);
         $transferOptions = $this->safe_dict($this->options, 'transfer', array());
         $fillResponseFromRequest = $this->safe_bool($transferOptions, 'fillResponseFromRequest', true);
-        if ($fillResponseFromRequest === true) {
+        if ($fillResponseFromRequest) {
             $transfer['amount'] = $amount;
             $transfer['fromAccount'] = $fromAccount;
             $transfer['toAccount'] = $toAccount;
@@ -9019,7 +9061,7 @@ class kucoin extends Exchange {
     }
 
     public function is_hf_or_mining(?string $fromId, ?string $toId): bool {
-        return ($fromId === 'trade_hf' || $toId === 'trade_hf' || $fromId === 'pool' || $toId === 'pool');
+        return $this->in_array($fromId, array( 'trade_hf', 'pool' )) || $this->in_array($toId, array( 'trade_hf', 'pool' ));
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -9262,7 +9304,7 @@ class kucoin extends Exchange {
         $id = $this->safe_string($item, 'id');
         $currencyId = $this->safe_string($item, 'currency');
         $code = $this->safe_currency_code($currencyId, $currency);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $amount = $this->safe_string($item, 'amount');
         $balanceAfter = $this->safe_number_omit_zero($item, 'balance');
         $bizType = $this->safe_string_n($item, array( 'bizType', 'businessType', 'type' ));
@@ -9334,7 +9376,7 @@ class kucoin extends Exchange {
             'after' => $balanceAfter,
             'status' => $this->parse_ledger_status($status),
             'fee' => $fee,
-        ), $currency);
+        ), $currencyResolved);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -9365,20 +9407,22 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        Async\await($this->load_accounts());
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchLedger', 'uta', $uta);
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchLedger', 'uta', $uta);
         $hf = null;
-        list($hf, $params) = $this->handle_hf_and_params($params);
+        list($hf, $paramsRequest) = $this->handle_hf_and_params($paramsRequest);
         $requestedType = null;
         if ($uta) {
             $requestedType = 'UNIFIED';
         }
-        list($requestedType, $params) = $this->handle_market_type_and_params('fetchLedger', null, $params, $requestedType);
+        list($requestedType, $paramsRequest) = $this->handle_market_type_and_params('fetchLedger', null, $paramsRequest, $requestedType);
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchLedger', $params);
+        list($marginMode, $paramsRequest) = $this->handle_margin_mode_and_params('fetchLedger', $paramsRequest);
         if ($uta && ($requestedType === 'margin')) {
-            $marginMode = ($marginMode === null) ? 'cross' : $marginMode; // default to cross margin for UTA if margin is requested but marginMode is not specified
+            if ($marginMode === null) {
+                $marginMode = 'cross'; // default to cross margin for UTA if margin is requested but marginMode is not specified
+            }
             $requestedType = $marginMode;
         }
         $accountsByType = $this->safe_dict($this->options, 'accountsByType');
@@ -9400,9 +9444,9 @@ class kucoin extends Exchange {
             }
         }
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchLedger', 'paginate');
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'fetchLedger', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $params, $maxLimit));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchLedger', $code, $since, $limit, $paramsRequest, $maxLimit));
         }
         $request = array(
             // 'currency': currency['id'], // can choose up to 10, if not provided returns for all currencies by default
@@ -9420,25 +9464,28 @@ class kucoin extends Exchange {
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+        list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
         if ($limit !== null) {
             if ($type === 'contract') {
                 $request['maxCount'] = $limit;
             } elseif ($hf === true) {
                 $request['limit'] = $limit;
             } else {
-                $request['pageSize'] = $limit;
+                if ($limit < 10) {
+                    $request['pageSize'] = 10; // minimum page size, the result is trimmed to the limit
+                } else {
+                    $request['pageSize'] = $limit;
+                }
             }
         }
-        $response = null;
         if ($uta) {
             $request['accountType'] = $type;
-            $response = Async\await($this->utaPrivateGetAccountLedger($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountLedger($this->extend($request, $paramsRequest)));
         } elseif ($hf === true) {
             if ($marginMode !== null) {
-                $response = Async\await($this->privateGetHfMarginAccountLedgers($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfMarginAccountLedgers($this->extend($request, $paramsRequest)));
             } else {
-                $response = Async\await($this->privateGetHfAccountsLedgers($this->extend($request, $params)));
+                $response = Async\await($this->privateGetHfAccountsLedgers($this->extend($request, $paramsRequest)));
             }
         } elseif ($type === 'contract') {
             //
@@ -9462,9 +9509,9 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->futuresPrivateGetTransactionHistory($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetTransactionHistory($this->extend($request, $paramsRequest)));
         } else {
-            $response = Async\await($this->privateGetAccountsLedgers($this->extend($request, $params)));
+            $response = Async\await($this->privateGetAccountsLedgers($this->extend($request, $paramsRequest)));
         }
         //
         //     {
@@ -9512,12 +9559,27 @@ class kucoin extends Exchange {
         return $this->parse_ledger($items, $currency, $since, $limit);
     }
 
-    public function calculate_rate_limiter_cost(mixed $api, mixed $method, mixed $path, mixed $params, mixed $config = array()) {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
         $versions = $this->safe_dict($this->options, 'versions', array());
-        $apiVersions = $this->safe_dict($versions, $api, array());
+        $apiVersions = $this->safe_dict($versions, $this->safe_string($api, 0), array());
         $methodVersions = $this->safe_dict($apiVersions, $method, array());
         $defaultVersion = $this->safe_string($methodVersions, $path, $this->options['version']);
         $version = $this->safe_string($params, 'version', $defaultVersion);
+        if (($this->safe_string($api, 0) === 'utaV2') && ($path === 'market/orderbook')) {
+            // https://www.kucoin.com/docs-new/change-log 2026.11.02: weight depends on the requested depth
+            // 5PW <= 20, 20PW <= 100, 50PW <= 500, 250PW above or FULL, doubled like every other cost in this file
+            $depth = $this->safe_integer($params, 'limit'); // undefined for 'FULL'
+            if ($depth === null) {
+                return 500;
+            } elseif ($depth > 500) {
+                return 500;
+            } elseif ($depth > 100) {
+                return 100;
+            } elseif ($depth > 20) {
+                return 40;
+            }
+            return 10;
+        }
         if ($version === 'v3' && (is_array($config) && array_key_exists('v3' ?? '', $config))) {
             return $config['v3'];
         } elseif ($version === 'v2' && (is_array($config) && array_key_exists('v2' ?? '', $config))) {
@@ -9525,7 +9587,7 @@ class kucoin extends Exchange {
         } elseif ($version === 'v1' && (is_array($config) && array_key_exists('v1' ?? '', $config))) {
             return $config['v1'];
         }
-        return $this->safe_value($config, 'cost', 1);
+        return $this->safe_number($config, 'cost', 1);
     }
 
     public function parse_borrow_rate(mixed $info, ?array $currency = null) {
@@ -9562,9 +9624,14 @@ class kucoin extends Exchange {
             $timestamp = $this->parse_to_int(mb_substr($timestampId, 0, 13 - 0));
         }
         $currencyId = $this->safe_string($info, 'currency');
+        $rate = $this->safe_string_n($info, array( 'dailyIntRate', 'dayRatio', 'currentRateDaily' ));
+        $hourlyRate = $this->safe_string($info, 'hourlyBorrowRate');
+        if (($rate === null) && ($hourlyRate !== null)) {
+            $rate = Precise::string_mul($hourlyRate, '24');
+        }
         return array(
             'currency' => $this->safe_currency_code($currencyId, $currency),
-            'rate' => $this->safe_number_n($info, array( 'dailyIntRate', 'dayRatio', 'currentRateDaily' )),
+            'rate' => $this->parse_number($rate),
             'period' => 86400000,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
@@ -9594,8 +9661,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchBorrowInterest', $params, 'cross');
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchBorrowInterest', $params, 'cross');
         $request = array();
         $currency = null;
         if ($code !== null) {
@@ -9610,11 +9676,10 @@ class kucoin extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $response = null;
         if ($marginMode === 'isolated') {
-            $response = Async\await($this->privateGetIsolatedAccounts($this->extend($request, $params)));
+            $response = Async\await($this->privateGetIsolatedAccounts($this->extend($request, $paramsMarginMode)));
         } else {
-            $response = Async\await($this->privateGetMarginAccounts($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginAccounts($this->extend($request, $paramsMarginMode)));
         }
         //
         // Cross
@@ -9681,7 +9746,8 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        $assets = ($marginMode === 'isolated') ? $this->safe_list($data, 'assets', array()) : $this->safe_list($data, 'accounts', array());
+        $assetsKey = ($marginMode === 'isolated') ? 'assets' : 'accounts';
+        $assets = $this->safe_list($data, $assetsKey, array());
         $interest = $this->parse_borrow_interests($assets, $market);
         $filteredByCurrency = $this->filter_by_currency_since_limit($interest, $code, $since, $limit);
         return $this->filter_by_symbol_since_limit($filteredByCurrency, $symbol, $since, $limit);
@@ -9737,9 +9803,12 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($info, 'symbol');
-        $marginMode = ($marketId === null) ? 'cross' : 'isolated';
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $this->safe_string($market, 'symbol');
+        $marginMode = 'isolated';
+        if ($marketId === null) {
+            $marginMode = 'cross';
+        }
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $isolatedBase = $this->safe_dict($info, 'baseAsset', array());
         $amountBorrowed = null;
         $interest = null;
@@ -9787,8 +9856,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $marginResult = $this->handle_margin_mode_and_params('fetchBorrowRateHistories', $params);
-        $marginMode = $this->safe_string($marginResult, 0, 'cross');
+        $marginMode = $this->handle_margin_mode_and_params('fetchBorrowRateHistories', $params, 'cross')[0];
         $isIsolated = ($marginMode === 'isolated'); // true-isolated, false-cross
         $request = array(
             'isIsolated' => $isIsolated,
@@ -9796,11 +9864,11 @@ class kucoin extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
         if ($limit !== null) {
             $request['pageSize'] = $limit; // default:50, min:10, max:500
         }
-        $response = Async\await($this->privateGetMarginInterest($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
+        $response = Async\await($this->privateGetMarginInterest($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
         //         "code": "200000",
@@ -9847,8 +9915,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $marginResult = $this->handle_margin_mode_and_params('fetchBorrowRateHistories', $params);
-        $marginMode = $this->safe_string($marginResult, 0, 'cross');
+        $marginMode = $this->handle_margin_mode_and_params('fetchBorrowRateHistories', $params, 'cross')[0];
         $isIsolated = ($marginMode === 'isolated'); // true-isolated, false-cross
         $currency = $this->currency($code);
         $request = array(
@@ -9858,11 +9925,11 @@ class kucoin extends Exchange {
         if ($since !== null) {
             $request['startTime'] = $since;
         }
-        list($request, $params) = $this->handle_until_option('endTime', $request, $params);
         if ($limit !== null) {
             $request['pageSize'] = $limit; // default:50, min:10, max:500
         }
-        $response = Async\await($this->privateGetMarginInterest($this->extend($request, $params)));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endTime', $request, $params);
+        $response = Async\await($this->privateGetMarginInterest($this->extend($requestUntil, $paramsUntil)));
         //
         //     {
         //         "code": "200000",
@@ -9901,7 +9968,7 @@ class kucoin extends Exchange {
         //
         $borrowRateHistories = array();
         for ($i = 0; $i < count($response); $i++) {
-            $item = $response[$i];
+            $item = $this->safe_dict($response, $i);
             $code = $this->safe_currency_code($this->safe_string($item, 'currency'));
             if (($code !== null) && ($codes === null || $this->in_array($code, $codes))) {
                 if (!(is_array($borrowRateHistories) && array_key_exists($code ?? '', $borrowRateHistories))) {
@@ -9941,7 +10008,26 @@ class kucoin extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $response = Async\await($this->utaPrivateGetAccountInterestLimits($this->extend($request, $params)));
+        $uta = Async\await($this->is_uta_enabled());
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchCrossBorrowRate', 'uta', $uta);
+        if (!$uta) {
+            $responseClassic = Async\await($this->privateGetMarginBorrowRate($this->extend($request, $paramsRequest)));
+            //
+            //     {
+            //         "code": "200000",
+            //         "data": {
+            //             "vipLevel": 0,
+            //             "items": [ { "currency": "USDT", "hourlyBorrowRate": "0.00000597", "annualizedBorrowRate": "0.0523" } ]
+            //         }
+            //     }
+            //
+            $dataClassic = $this->safe_dict($responseClassic, 'data', array());
+            $items = $this->safe_list($dataClassic, 'items', array());
+            $item = $this->safe_dict($items, 0, array());
+            return $this->parse_borrow_rate($item, $currency);
+        }
+        $response = Async\await($this->utaPrivateGetAccountInterestLimits($this->extend($request, $paramsRequest)));
         //
         //     {
         //         "code": "200000",
@@ -10131,7 +10217,7 @@ class kucoin extends Exchange {
         return $this->parse_margin_loan($data, $currency);
     }
 
-    public function parse_margin_loan(mixed $info, ?array $currency = null): array {
+    public function parse_margin_loan(array $info, ?array $currency = null): array {
         //
         //     {
         //         "orderNo": "5da6dba0f943c0c81f5d5db5",
@@ -10204,22 +10290,21 @@ class kucoin extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-structure leverage structure~
          */
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params($symbol, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchLeverage', $params, 'cross');
         if ($marginMode !== 'cross') {
-            throw new NotSupported($this->id . ' fetchLeverage() currently supports only $params["marginMode"] = "cross"');
+            throw new NotSupported($this->id . ' fetchLeverage() currently supports only params["marginMode"] = "cross"');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new NotSupported($this->id . ' fetchLeverage() supports contract markets only');
         }
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = Async\await($this->futuresPrivateGetGetCrossUserLeverage($this->extend($request, $params)));
+        $response = Async\await($this->futuresPrivateGetGetCrossUserLeverage($this->extend($request, $paramsMarginMode)));
         //
         //    {
         //        "code": "200000",
@@ -10234,6 +10319,18 @@ class kucoin extends Exchange {
         return $this->extend($parsed, array(
             'marginMode' => $marginMode,
         ));
+    }
+
+    public function parse_leverage(array $leverage, ?array $market = null): array {
+        $marketId = $this->safe_string($leverage, 'symbol');
+        $leverageValue = $this->safe_integer($leverage, 'leverage');
+        return array(
+            'info' => $leverage,
+            'symbol' => $this->safe_symbol($marketId, $market, null, 'contract'),
+            'marginMode' => null,
+            'longLeverage' => $leverageValue,
+            'shortLeverage' => $leverageValue,
+        );
     }
 
     public function set_leverage(int $leverage, ?string $symbol = null, $params = array()) {
@@ -10262,23 +10359,23 @@ class kucoin extends Exchange {
         }
         $market = null;
         $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('setLeverage', null, $params);
+        list($marketType, $paramsRequest) = $this->handle_market_type_and_params('setLeverage', null, $params);
         if (($symbol !== null) || (($marketType !== 'spot') && ($marketType !== 'margin'))) {
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' setLeverage requires a $symbol argument for contract markets');
+                throw new ArgumentsRequired($this->id . ' setLeverage requires a symbol argument for contract markets');
             }
             $market = $this->market($symbol);
-            if ($market['contract'] === true) {
-                return Async\await($this->set_contract_leverage($leverage, $symbol, $params));
+            if ($this->safe_bool($market, 'contract', false)) {
+                return Async\await($this->set_contract_leverage($leverage, $symbol, $paramsRequest));
             }
         }
         $request = array(
             'leverage' => $this->number_to_string($leverage),
         );
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('setLeverage', $params);
+        list($marginMode, $paramsRequest) = $this->handle_margin_mode_and_params('setLeverage', $paramsRequest);
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'setLeverage', 'uta', $uta);
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($paramsRequest, 'setLeverage', 'uta', $uta);
         $response = array();
         if ($uta) {
             if ($marginMode === 'isolated') {
@@ -10286,24 +10383,24 @@ class kucoin extends Exchange {
             }
             $request['accountMode'] = 'unified';
             $code = null;
-            list($code, $params) = $this->handle_option_and_params_2($params, 'setLeverage', 'currency', 'code');
+            list($code, $paramsRequest) = $this->handle_option_string_and_params_2($paramsRequest, 'setLeverage', 'currency', 'code');
             if ($code === null) {
-                throw new ArgumentsRequired($this->id . ' setLeverage requires a currency $code in the $params["code"] for unified trading account');
+                throw new ArgumentsRequired($this->id . ' setLeverage requires a currency code in the params["code"] for unified trading account');
             }
             $request['currency'] = $this->currency_id($code);
-            $response = Async\await($this->utaPrivatePostAccountModeAccountModifyLeverageMarginCross($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivatePostAccountModeAccountModifyLeverageMarginCross($this->extend($request, $paramsRequest)));
         } else {
             if ($marginMode === null) {
-                throw new ArgumentsRequired($this->id . ' setLeverage requires a $marginMode parameter');
+                throw new ArgumentsRequired($this->id . ' setLeverage requires a marginMode parameter');
             }
             if ($marginMode === 'isolated' && $symbol === null) {
-                throw new ArgumentsRequired($this->id . ' setLeverage requires a $symbol parameter for isolated margin');
+                throw new ArgumentsRequired($this->id . ' setLeverage requires a symbol parameter for isolated margin');
             }
             if ($symbol !== null) {
                 $request['symbol'] = $this->safe_string($market, 'id');
             }
             $request['isIsolated'] = ($marginMode === 'isolated');
-            $response = Async\await($this->privatePostPositionUpdateUserLeverage($this->extend($request, $params)));
+            $response = Async\await($this->privatePostPositionUpdateUserLeverage($this->extend($request, $paramsRequest)));
         }
         return $response;
     }
@@ -10326,12 +10423,11 @@ class kucoin extends Exchange {
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params($symbol, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('setLeverage', $params);
         if (($marginMode !== null) && ($marginMode !== 'cross')) {
-            throw new NotSupported($this->id . ' setLeverage() currently supports only $params["marginMode"] = "cross" for contracts');
+            throw new NotSupported($this->id . ' setLeverage() currently supports only params["marginMode"] = "cross" for contracts');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -10339,14 +10435,13 @@ class kucoin extends Exchange {
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
-            'leverage' => (string) $leverage,
+            'leverage' => $this->number_to_string($leverage),
         );
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'setLeverage', 'uta', $uta);
-        $response = null;
-        if ($uta) {
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($paramsMarginMode, 'setLeverage', 'uta', $uta);
+        if ($utaOption) {
             $request['accountMode'] = 'unified';
-            $response = Async\await($this->utaPrivatePostAccountModeAccountModifyLeverage($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivatePostAccountModeAccountModifyLeverage($this->extend($request, $paramsUta)));
         } else {
             //
             //    {
@@ -10354,10 +10449,11 @@ class kucoin extends Exchange {
             //        "data": true
             //    }
             //
-            $response = Async\await($this->futuresPrivatePostChangeCrossUserLeverage($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivatePostChangeCrossUserLeverage($this->extend($request, $paramsUta)));
         }
         $data = $this->safe_dict($response, 'data', array());
-        $leverageNum = $this->safe_number($data, 'leverage');
+        // the classic endpoint returns data: true, fall back to the requested leverage
+        $leverageNum = $this->safe_number($data, 'leverage', $leverage);
         return array(
             'info' => $response,
             'symbol' => $market['symbol'],
@@ -10409,9 +10505,8 @@ class kucoin extends Exchange {
             'symbol' => $market['id'],
         );
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchFundingRate', 'uta', $uta);
-        $response = null;
-        if ($uta) {
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchFundingRate', 'uta', $uta);
+        if ($utaOption) {
             //
             //     {
             //         "code": "200000",
@@ -10427,7 +10522,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->utaGetMarketFundingRate($this->extend($request, $params)));
+            $response = Async\await($this->utaGetMarketFundingRate($this->extend($request, $paramsUta)));
         } else {
             //
             //     {
@@ -10445,7 +10540,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->futuresPublicGetFundingRateSymbolCurrent($this->extend($request, $params)));
+            $response = Async\await($this->futuresPublicGetFundingRateSymbolCurrent($this->extend($request, $paramsUta)));
         }
         $data = $this->safe_dict($response, 'data', array());
         return $this->parse_funding_rate($data, $market);
@@ -10470,7 +10565,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = Async\await($this->utaV2GetMarketFundingRate($params));
         //
         //     {
@@ -10500,10 +10595,10 @@ class kucoin extends Exchange {
                 $rates[] = $entry;
             }
         }
-        return $this->parse_funding_rates($rates, $symbols);
+        return $this->parse_funding_rates($rates, $symbolsNormalized);
     }
 
-    public function parse_funding_rate(mixed $data, ?array $market = null): array {
+    public function parse_funding_rate(?array $data, ?array $market = null): array {
         // uta
         //     {
         //         "symbol": ".ETHUSDTMFPI8H",
@@ -10587,7 +10682,7 @@ class kucoin extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -10598,8 +10693,8 @@ class kucoin extends Exchange {
         );
         $until = $this->safe_integer($params, 'until');
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchFundingRateHistory', 'uta', $uta);
-        $params = $this->omit($params, 'until');
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'uta', $uta);
+        $paramsOmitted = $this->omit($paramsUta, 'until');
         $start = $since;
         $end = $until;
         if ($since === null) {
@@ -10610,7 +10705,7 @@ class kucoin extends Exchange {
         }
         $response = null;
         $resultKey = 'data';
-        if ($uta) {
+        if ($utaOption) {
             $request['startAt'] = $start;
             $request['endAt'] = $end;
             //
@@ -10627,7 +10722,7 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $utaResponse = Async\await($this->utaGetMarketFundingRateHistory($this->extend($request, $params)));
+            $utaResponse = Async\await($this->utaGetMarketFundingRateHistory($this->extend($request, $paramsOmitted)));
             $response = $this->safe_dict($utaResponse, 'data', array());
             $resultKey = 'list';
         } else {
@@ -10645,13 +10740,13 @@ class kucoin extends Exchange {
             //         ]
             //     }
             //
-            $response = Async\await($this->futuresPublicGetContractFundingRates($this->extend($request, $params)));
+            $response = Async\await($this->futuresPublicGetContractFundingRates($this->extend($request, $paramsOmitted)));
         }
         $result = $this->safe_list($response, $resultKey, array());
         return $this->parse_funding_rate_histories($result, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
         //
         // uta
         //     {
@@ -10698,14 +10793,16 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchFundingHistory', 'uta', $uta);
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchFundingHistory', 'uta', $uta);
         $request = array();
         $market = null;
         if ($symbol !== null) {
-            $market = $this->market($symbol);
-            $request['symbol'] = $market['id'];
+            $symbolMarket = $this->market($symbol);
+            $market = $symbolMarket;
+            $request['symbol'] = $symbolMarket['id'];
         } elseif (!$uta) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
         }
         if ($since !== null) {
             $request['startAt'] = $since;
@@ -10715,8 +10812,8 @@ class kucoin extends Exchange {
             if ($limit !== null) {
                 $request['pageSize'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('endAt', $request, $params);
-            $response = Async\await($this->utaPrivateGetPositionFundingHistory($this->extend($request, $params)));
+            list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
+            $response = Async\await($this->utaPrivateGetPositionFundingHistory($this->extend($request, $paramsRequest)));
             //
             //     {
             //         "code": "200000",
@@ -10744,7 +10841,7 @@ class kucoin extends Exchange {
                 // * Since is ignored if limit is defined
                 $request['maxCount'] = $limit;
             }
-            $response = Async\await($this->futuresPrivateGetFundingHistory($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetFundingHistory($this->extend($request, $paramsRequest)));
             //
             //    {
             //        "code": "200000",
@@ -10818,12 +10915,10 @@ class kucoin extends Exchange {
             'symbol' => $market['id'],
         );
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchPosition', 'uta', $uta);
-        $response = null;
-        $position = null;
-        if ($uta) {
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchPosition', 'uta', $uta);
+        if ($utaOption) {
             $request['accountMode'] = 'unified';
-            $response = Async\await($this->utaPrivateGetAccountModePositionOpenList($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetAccountModePositionOpenList($this->extend($request, $paramsUta)));
             //
             //     {
             //         "code": "200000",
@@ -10849,9 +10944,9 @@ class kucoin extends Exchange {
             //     }
             //
             $data = $this->safe_list($response, 'data', array());
-            $position = $this->safe_dict($data, 0, array());
+            return $this->parse_position($this->safe_dict($data, 0, array()), $market);
         } else {
-            $response = Async\await($this->futuresPrivateGetPosition($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetPosition($this->extend($request, $paramsUta)));
             //
             //    {
             //        "code": "200000",
@@ -10897,8 +10992,8 @@ class kucoin extends Exchange {
             //    }
             //
             $position = $this->safe_dict($response, 'data', array());
+            return $this->parse_position($position, $market);
         }
-        return $this->parse_position($position, $market);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): PromiseInterface {
@@ -10923,12 +11018,11 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchPositions', 'uta', $uta);
-        $response = null;
-        if ($uta) {
-            $response = Async\await($this->utaPrivateGetAccountModePositionOpenList($this->extend(array( 'accountMode' => 'unified', 'limit' => 200 ), $params)));
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchPositions', 'uta', $uta);
+        if ($utaOption) {
+            $response = Async\await($this->utaPrivateGetAccountModePositionOpenList($this->extend(array( 'accountMode' => 'unified', 'limit' => 200 ), $paramsUta)));
         } else {
-            $response = Async\await($this->futuresPrivateGetPositions($params));
+            $response = Async\await($this->futuresPrivateGetPositions($paramsUta));
             //
             //    {
             //        "code": "200000",
@@ -11004,14 +11098,14 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchPositionsHistory', 'uta', $uta);
-        $response = null;
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchPositionsHistory', 'uta', $uta);
         $request = array();
-        $symbols = $this->market_symbols($symbols);
-        if ($symbols !== null) {
-            $length = count($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($symbolsNormalized !== null) {
+            $length = count($symbolsNormalized);
             if ($length === 1) {
-                $market = $this->market($symbols[0]);
+                $market = $this->market($symbolsNormalized[0]);
                 $request['symbol'] = $market['id'];
             }
         }
@@ -11022,7 +11116,7 @@ class kucoin extends Exchange {
             if ($limit !== null) {
                 $request['pageSize'] = $limit;
             }
-            list($request, $params) = $this->handle_until_option('endAt', $request, $params);
+            list($request, $paramsRequest) = $this->handle_until_option('endAt', $request, $paramsRequest);
             //
             //     {
             //         "code": "200000",
@@ -11050,18 +11144,15 @@ class kucoin extends Exchange {
             //         }
             //     }
             //
-            $response = Async\await($this->utaPrivateGetPositionHistory($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivateGetPositionHistory($this->extend($request, $paramsRequest)));
         } else {
-            if ($limit === null) {
-                $limit = 200;
-            }
-            $request['limit'] = $limit;
+            $request['limit'] = ($limit === null) ? 200 : $limit;
             if ($since !== null) {
                 $request['from'] = $since;
             }
-            $until = $this->safe_integer($params, 'until');
+            $until = $this->safe_integer($paramsRequest, 'until');
             if ($until !== null) {
-                $params = $this->omit($params, 'until');
+                $paramsRequest = $this->omit($paramsRequest, 'until');
                 $request['to'] = $until;
             }
             //
@@ -11102,11 +11193,11 @@ class kucoin extends Exchange {
             //     }
             // }
             //
-            $response = Async\await($this->futuresPrivateGetHistoryPositions($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateGetHistoryPositions($this->extend($request, $paramsRequest)));
         }
         $data = $this->safe_dict($response, 'data');
         $items = $this->safe_list($data, 'items', array());
-        return $this->parse_positions($items, $symbols);
+        return $this->parse_positions($items, $symbolsNormalized);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -11218,7 +11309,7 @@ class kucoin extends Exchange {
         //     }
         //
         $symbol = $this->safe_string($position, 'symbol');
-        $market = $this->safe_market($symbol, $market);
+        $marketResolved = $this->safe_market($symbol, $market);
         $timestamp = $this->safe_integer($position, 'currentTimestamp');
         if ($timestamp === null) {
             $timestamp = $this->safe_integer_product($position, 'creationTime', 0.000001);
@@ -11250,20 +11341,39 @@ class kucoin extends Exchange {
         // currently crossMode is always set to false and only isolated positions are supported
         $marginMode = $this->safe_string_lower($position, 'marginMode');
         if ($crossMode !== null) {
-            $marginMode = ($crossMode === true) ? 'cross' : 'isolated';
+            $marginMode = ($crossMode) ? 'cross' : 'isolated';
+        }
+        $collateralString = $this->safe_string($position, 'maintMargin');
+        $marginString = null;
+        if (($collateralString === null) && ($marginMode === 'isolated')) {
+            $posMargin = $this->safe_string($position, 'posMargin');
+            if ($posMargin === null) {
+                $posComm = $this->safe_string($position, 'posComm');
+                $posCross = $this->safe_string($position, 'posCross');
+                if (($initialMargin !== null) && ($posComm !== null)) {
+                    $posMargin = Precise::string_add($initialMargin, $posComm);
+                    if ($posCross !== null) {
+                        $posMargin = Precise::string_add($posMargin, $posCross);
+                    }
+                }
+            }
+            if ($posMargin !== null) {
+                $marginString = $posMargin;
+                $collateralString = ($unrealisedPnl !== null) ? Precise::string_add($posMargin, $unrealisedPnl) : $posMargin;
+            }
         }
         $lastUpdateTimestamp = $this->safe_integer($position, 'closeTime');
         if ($lastUpdateTimestamp === null) {
-            if (is_array($position) && array_key_exists('closingTime' ?? '', $position)) {
+            if ($this->safe_string($position, 'closingTime') !== null) {
                 $lastUpdateTimestamp = $this->safe_integer_product($position, 'closingTime', 0.000001);
-            } elseif (is_array($position) && array_key_exists('updateTime' ?? '', $position)) {
+            } elseif ($this->safe_string($position, 'updateTime') !== null) {
                 $lastUpdateTimestamp = $this->safe_integer_product($position, 'updateTime', 0.000001);
             }
         }
         return $this->safe_position(array(
             'info' => $position,
             'id' => $this->safe_string_n($position, array( 'id', 'positionId', 'closeId' )),
-            'symbol' => $this->safe_string($market, 'symbol'),
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
@@ -11276,13 +11386,14 @@ class kucoin extends Exchange {
             'leverage' => $this->safe_number_2($position, 'realLeverage', 'leverage'),
             'unrealizedPnl' => $this->parse_number($unrealisedPnl),
             'contracts' => $this->parse_number(Precise::string_abs($size)),
-            'contractSize' => $this->safe_value($market, 'contractSize'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'realizedPnl' => $this->safe_number_n($position, array( 'realisedPnl', 'pnl', 'realizedPnL' )),
             'marginRatio' => null,
             'liquidationPrice' => $this->safe_number($position, 'liquidationPrice'),
             'markPrice' => $this->safe_number($position, 'markPrice'),
             'lastPrice' => $this->safe_number($position, 'closePrice'),
-            'collateral' => $this->safe_number($position, 'maintMargin'),
+            'positionMargin' => $this->parse_number($marginString),
+            'collateral' => $this->parse_number($collateralString),
             'marginMode' => $marginMode,
             'side' => $side,
             'percentage' => null,
@@ -11315,26 +11426,29 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $uta = Async\await($this->is_uta_enabled());
-        list($uta, $params) = $this->handle_option_and_params($params, 'cancelOrders', 'uta', $uta);
+        $paramsRequest = null;
+        list($uta, $paramsRequest) = $this->handle_option_bool_and_params($params, 'cancelOrders', 'uta', $uta);
         $market = null;
         $isContractMarket = true; // default to contract market orders if symbol is not provided, uta endpoint requires a symbol to be provided
         if ($symbol !== null) {
             $market = $this->market($symbol);
             $isContractMarket = $market['contract'];
             if ($isContractMarket !== true) {
-                $uta = true; // spot market orders can only be cancelled via the uta endpoint
+                if (!$uta) {
+                    throw new NotSupported($this->id . ' cancelOrders() supports spot markets only for unified trading accounts');
+                }
             }
         } elseif ($uta) {
-            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a $symbol argument for $uta endpoint');
+            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument for uta endpoint');
         }
         $ordersRequests = array();
-        $clientOrderIds = $this->safe_list_2($params, 'clientOrderIds', 'clientOids', array());
-        $params = $this->omit($params, array( 'clientOrderIds', 'clientOids' ));
+        $clientOrderIds = $this->safe_list_2($paramsRequest, 'clientOrderIds', 'clientOids', array());
+        $paramsRequest = $this->omit($paramsRequest, array( 'clientOrderIds', 'clientOids' ));
         $useClientorderId = false;
         for ($i = 0; $i < count($clientOrderIds); $i++) {
             $useClientorderId = true;
             if ($symbol === null) {
-                throw new ArgumentsRequired($this->id . ' cancelOrders() requires a $symbol argument when cancelling by clientOrderIds');
+                throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument when cancelling by clientOrderIds');
             }
             $ordersRequests[] = array(
                 'symbol' => $this->safe_string($market, 'id'),
@@ -11342,36 +11456,38 @@ class kucoin extends Exchange {
             );
         }
         for ($i = 0; $i < count($ids); $i++) {
-            $orderId = $ids[$i];
+            $orderId = $this->safe_string($ids, $i);
             if ($uta) {
                 $ordersRequests[] = array(
                     'orderId' => $orderId,
                     'symbol' => $this->safe_string($market, 'id'),
                 );
             } else {
-                $ordersRequests[] = $ids[$i];
+                $ordersRequests[] = $orderId;
             }
         }
         $request = array();
-        $response = null;
         $orders = array();
         if ($uta) {
             $accountMode = 'unified';
-            list($accountMode, $params) = $this->handle_option_and_params($params, 'cancelOrders', 'accountMode', $accountMode);
+            list($accountMode, $paramsRequest) = $this->handle_option_string_and_params($paramsRequest, 'cancelOrders', 'accountMode', $accountMode);
             $request['accountMode'] = $accountMode;
             $marginMode = null;
-            list($marginMode, $params) = $this->handle_margin_mode_and_params('cancelOrders', $params);
+            list($marginMode, $paramsRequest) = $this->handle_margin_mode_and_params('cancelOrders', $paramsRequest);
             $isUnified = ($accountMode === 'unified');
-            $tradeType = $this->handle_trade_type($isContractMarket, $marginMode, $isUnified, $params);
+            $tradeType = $this->handle_trade_type($isContractMarket, $marginMode, $isUnified, $paramsRequest);
             $request['tradeType'] = $tradeType;
             $request['cancelOrderList'] = $ordersRequests;
-            $response = Async\await($this->utaPrivatePostAccountModeOrderCancelBatch($this->extend($request, $params)));
+            $response = Async\await($this->utaPrivatePostAccountModeOrderCancelBatch($this->extend($request, $paramsRequest)));
             $data = $this->safe_dict($response, 'data', array());
             $orders = $this->safe_list($data, 'items', array());
         } else {
-            $requestKey = $useClientorderId ? 'clientOidsList' : 'orderIdsList';
+            $requestKey = 'orderIdsList';
+            if ($useClientorderId) {
+                $requestKey = 'clientOidsList';
+            }
             $request[$requestKey] = $ordersRequests;
-            $response = Async\await($this->futuresPrivateDeleteOrdersMultiCancel($this->extend($request, $params)));
+            $response = Async\await($this->futuresPrivateDeleteOrdersMultiCancel($this->extend($request, $paramsRequest)));
             //
             //   {
             //       "code": "200000",
@@ -11420,7 +11536,7 @@ class kucoin extends Exchange {
         $uuid = $this->uuid();
         $request = array(
             'symbol' => $market['id'],
-            'margin' => $this->amount_to_precision($symbol, $amount),
+            'margin' => $this->number_to_string($amount),
             'bizNo' => $uuid,
         );
         $response = Async\await($this->futuresPrivatePostPositionMarginDepositMargin($this->extend($request, $params)));
@@ -11475,7 +11591,7 @@ class kucoin extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         return $this->extend($this->parse_margin_modification($data, $market), array(
-            'amount' => $this->amount_to_precision($symbol, $amount),
+            'amount' => $amount,
             'direction' => 'in',
         ));
     }
@@ -11500,7 +11616,7 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $amountString = $this->amount_to_precision($symbol, $amount);
+        $amountString = $this->number_to_string($amount);
         $request = array(
             'symbol' => $market['id'],
             'withdrawAmount' => $amountString,
@@ -11575,15 +11691,15 @@ class kucoin extends Exchange {
         //    }
         //
         $id = $this->safe_string($info, 'id');
-        $market = $this->safe_market($id, $market);
+        $marketResolved = $this->safe_market($id, $market);
         $currencyId = $this->safe_string($info, 'settleCurrency');
-        $crossMode = $this->safe_bool($info, 'crossMode');
-        $mode = ($crossMode === true) ? 'cross' : 'isolated';
-        $marketId = $this->safe_string($market, 'symbol');
+        $crossMode = $this->safe_bool($info, 'crossMode', false);
+        $mode = $crossMode ? 'cross' : 'isolated';
+        $marketId = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($info, 'currentTimestamp');
         return array(
             'info' => $info,
-            'symbol' => $this->safe_symbol($marketId, $market),
+            'symbol' => $this->safe_symbol($marketId, $marketResolved),
             'type' => null,
             'marginMode' => $mode,
             'amount' => null,
@@ -11656,14 +11772,14 @@ class kucoin extends Exchange {
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setMarginMode() requires a symbol argument');
         }
         $this->check_required_argument('setMarginMode', $marginMode, 'marginMode', array( 'cross', 'isolated' ));
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new NotSupported($this->id . ' setMarginMode() supports contract markets only');
         }
         $request = array(
@@ -11684,7 +11800,7 @@ class kucoin extends Exchange {
         return $this->parse_margin_mode($data, $market); // widened to Dict to match the base setMarginMode return ({}) — narrowing it to MarginMode breaks the Go IExchange interface
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_position_mode(...))($hedged, $symbol, $params);
     }
 
@@ -11702,7 +11818,10 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $posMode = $hedged ? '1' : '0';
+        $posMode = '0';
+        if ($hedged) {
+            $posMode = '1';
+        }
         $request = array(
             'positionMode' => $posMode,
         );
@@ -11764,7 +11883,8 @@ class kucoin extends Exchange {
         $market = $this->market($symbol);
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
         $testOrder = $this->safe_bool($params, 'test', false);
-        $params = $this->omit($params, array( 'test', 'clientOrderId' ));
+        $marginMode = $this->safe_string_upper($params, 'marginMode');
+        $paramsOmitted = $this->omit($params, array( 'test', 'clientOrderId', 'marginMode' ));
         if ($clientOrderId === null) {
             $clientOrderId = $this->number_to_string($this->nonce());
         }
@@ -11774,13 +11894,16 @@ class kucoin extends Exchange {
             'clientOid' => $clientOrderId,
             'type' => 'market',
         );
-        $response = null;
-        if ($testOrder === true) {
-            $response = Async\await($this->futuresPrivatePostOrdersTest($this->extend($request, $params)));
-        } else {
-            $response = Async\await($this->futuresPrivatePostOrders($this->extend($request, $params)));
+        if ($marginMode !== null) {
+            $request['marginMode'] = $marginMode;
         }
-        return $this->parse_order($response, $market);
+        $response = null;
+        if ($testOrder) {
+            $response = Async\await($this->futuresPrivatePostOrdersTest($this->extend($request, $paramsOmitted)));
+        } else {
+            $response = Async\await($this->futuresPrivatePostOrders($this->extend($request, $paramsOmitted)));
+        }
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function fetch_market_leverage_tiers(string $symbol, $params = array()): PromiseInterface {
@@ -11795,26 +11918,27 @@ class kucoin extends Exchange {
          *
          * @param {string} $symbol unified $market $symbol
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {boolean} [$params->uta] set to true to fetch leverage tiers for unified trading account instead of futures account (default is false)
-         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-tiers-structure leverage tiers structure~
+         * @param {boolean} [$params->uta] set to true to fetch leverage $tiers for unified trading account instead of futures account (default is false)
+         * @return {array} a ~@link https://docs.ccxt.com/?id=leverage-$tiers-structure leverage $tiers structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['contract'] !== true) {
+        if (!$this->safe_bool($market, 'contract', false)) {
             throw new BadRequest($this->id . ' fetchMarketLeverageTiers() supports contract markets only');
         }
         $uta = false;
-        list($uta, $params) = $this->handle_option_and_params($params, 'fetchMarketLeverageTiers', 'uta', $uta);
-        if ($uta) {
-            $result = Async\await($this->fetch_leverage_tiers(array( $symbol ), $params));
-            return $this->safe_list($result, $symbol, array());
+        list($utaOption, $paramsUta) = $this->handle_option_bool_and_params($params, 'fetchMarketLeverageTiers', 'uta', $uta);
+        if ($utaOption) {
+            $result = Async\await($this->fetch_leverage_tiers(array( $symbol ), $paramsUta));
+            $tiers = $this->safe_list($result, $symbol, array());
+            return $tiers;
         }
         $request = array(
             'symbol' => $market['id'],
         );
-        $response = Async\await($this->futuresPublicGetContractsRiskLimitSymbol($this->extend($request, $params)));
+        $response = Async\await($this->futuresPublicGetContractsRiskLimitSymbol($this->extend($request, $paramsUta)));
         //
         //    {
         //        "code": "200000",
@@ -11865,15 +11989,17 @@ class kucoin extends Exchange {
         //         "maintainMarginRate": "0.0050000000"
         //     }
         //
+        $marketCursor = $market;
         $tiers = array();
         for ($i = 0; $i < count($info); $i++) {
             $tier = $this->safe_dict($info, $i, array());
             $marketId = $this->safe_string($tier, 'symbol');
-            $market = $this->safe_market($marketId, $market);
+            $tierMarket = $this->safe_market($marketId, $marketCursor);
+            $marketCursor = $tierMarket;
             $tiers[] = array(
                 'tier' => $this->safe_number_2($tier, 'level', 'tier'),
-                'symbol' => $market['symbol'],
-                'currency' => $market['base'],
+                'symbol' => $tierMarket['symbol'],
+                'currency' => $tierMarket['base'],
                 'minNotional' => $this->safe_number_2($tier, 'minRiskLimit', 'minSize'),
                 'maxNotional' => $this->safe_number_2($tier, 'maxRiskLimit', 'maxSize'),
                 'maintenanceMarginRate' => $this->safe_number_2($tier, 'maintainMargin', 'maintainMarginRate'),
@@ -11902,24 +12028,22 @@ class kucoin extends Exchange {
             Async\await($this->load_markets());
         }
         if ($symbols === null) {
-            throw new ArgumentsRequired($this->id . ' fetchLeverageTiers() requires a $symbols argument');
+            throw new ArgumentsRequired($this->id . ' fetchLeverageTiers() requires a symbols argument');
         }
-        $symbols = $this->market_symbols($symbols, 'swap', false, true);
-        $marginMode = 'cross';
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchLeverageTiers', $params, $marginMode);
-        $marginMode = strtoupper($marginMode);
-        if ($marginMode !== 'CROSS') {
+        $symbolsNormalized = $this->market_symbols($symbols, 'swap', false, true);
+        list($marginMode, $paramsRequest) = $this->handle_option_string_and_params($params, 'fetchLeverageTiers', 'marginMode', 'cross');
+        if (strtoupper($marginMode) !== 'CROSS') {
             throw new BadRequest($this->id . ' fetchLeverageTiers() supports cross margin only');
         }
-        $marketIds = $this->market_ids($symbols);
+        $marketIds = $this->market_ids($symbolsNormalized);
         $request = array(
             'tradeType' => 'FUTURES',
-            'marginMode' => $marginMode,
+            'marginMode' => 'CROSS',
             'data' => 'RISK_LIMIT',
             'accountType' => 'UNIFIED',
             'symbol' => implode(',', $marketIds),
         );
-        $response = Async\await($this->utaGetMarketPositionTiers($this->extend($request, $params)));
+        $response = Async\await($this->utaGetMarketPositionTiers($this->extend($request, $paramsRequest)));
         //
         //     {
         //         "code": "200000",
@@ -11978,14 +12102,14 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array();
-        if ($symbols !== null) {
-            $length = count($symbols);
+        if ($symbolsNormalized !== null) {
+            $length = count($symbolsNormalized);
             if ($length < 11) {
                 // the endpoint does not accept more than 10 symbols at a time
                 // if user provided more than 10 symbols, we will fetch all symbols
-                $marketIds = $this->market_ids($symbols);
+                $marketIds = $this->market_ids($symbolsNormalized);
                 $request['symbol'] = implode(',', $marketIds);
             }
         }
@@ -12003,10 +12127,10 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_open_interests($data, $symbols);
+        return $this->parse_open_interests($data, $symbolsNormalized);
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "symbol": "ETHUSDTM",
@@ -12015,7 +12139,7 @@ class kucoin extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($interest, 'symbol');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_integer($interest, 'ts');
         return $this->safe_open_interest(array(
             'symbol' => $this->safe_symbol($marketId),
@@ -12024,7 +12148,7 @@ class kucoin extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'info' => $interest,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_open_interest_history(string $symbol, $timeframe = '5m', ?int $since = null, ?int $limit = null, $params = array()) {
@@ -12062,7 +12186,7 @@ class kucoin extends Exchange {
         );
         $interval = $this->safe_string($timeframes, $timeframe);
         if ($interval === null) {
-            throw new BadRequest($this->id . ' fetchOpenInterestHistory() invalid $timeframe, supported are 5m, 15m, 30m, 1h, 4h, 1d');
+            throw new BadRequest($this->id . ' fetchOpenInterestHistory() invalid timeframe, supported are 5m, 15m, 30m, 1h, 4h, 1d');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -12070,9 +12194,9 @@ class kucoin extends Exchange {
         $market = $this->market($symbol);
         $maxLimit = 200;
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOpenInterestHistory', 'paginate', $paginate);
-        if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchOpenInterestHistory', $symbol, $since, $limit, $timeframe, $params, $maxLimit));
+        list($paginateOption, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOpenInterestHistory', 'paginate', $paginate);
+        if ($paginateOption) {
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOpenInterestHistory', $symbol, $since, $limit, $timeframe, $paramsPaginate, $maxLimit));
         }
         $request = array(
             'symbol' => $market['id'],
@@ -12084,9 +12208,9 @@ class kucoin extends Exchange {
         if ($limit !== null) {
             $request['pageSize'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
-        $response = Async\await($this->utaGetMarketOpenInterest($this->extend($request, $params)));
-        $data = $this->safe_list($response, 'data');
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('endAt', $request, $paramsPaginate);
+        $response = Async\await($this->utaGetMarketOpenInterest($this->extend($requestUntil, $paramsUntil)));
+        $data = $this->safe_list($response, 'data', array());
         return $this->parse_open_interests_history($data, $market, $since, $limit);
     }
 
@@ -12097,117 +12221,137 @@ class kucoin extends Exchange {
     private function do_is_uta_enabled($params = array()) {
         /**
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
          *
          * returns true or false so the user can check if unified account is enabled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {boolean} true if unified account is enabled, false otherwise
          */
-        $uta = $this->safe_bool($this->options, 'uta');
-        if ($uta === null) {
+        if ($this->safe_bool($this->options, 'uta') === null) {
             $response = Async\await($this->utaPrivateGetAccountMode($params));
             $data = $this->safe_dict($response, 'data', array());
             $accountMode = $this->safe_string($data, 'selfAccountMode');
-            $uta = ($accountMode === 'UNIFIED');
-            $this->options['uta'] = $uta;
+            $this->options['uta'] = ($accountMode === 'UNIFIED');
         }
+        $uta = $this->safe_bool($this->options, 'uta') === true;
         return $uta;
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function get_deposit_addresses_version(): string {
+        $getVersions = $this->safe_dict($this->safe_dict($this->safe_dict($this->options, 'versions', array()), 'private', array()), 'GET', array());
+        return $this->safe_string($getVersions, 'deposit-addresses', 'v1');
+    }
+
+    public function set_deposit_addresses_version(string $version) {
+        $versions = $this->safe_dict($this->options, 'versions', array());
+        $privateVersions = $this->safe_dict($versions, 'private', array());
+        $getVersions = $this->safe_dict($privateVersions, 'GET', array());
+        $getVersions['deposit-addresses'] = $version;
+        $privateVersions['GET'] = $getVersions;
+        $versions['private'] = $privateVersions;
+        $this->options['versions'] = $versions;
+    }
+
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         //
         // the v2 URL is https://openapi-v2.kucoin.com/api/v1/endpoint
         //                                ↑                 ↑
         //                                ↑                 ↑
         //
         $versions = $this->safe_dict($this->options, 'versions', array());
-        $apiVersions = $this->safe_dict($versions, $api, array());
+        $apiVersions = $this->safe_dict($versions, $apiName, array());
         $methodVersions = $this->safe_dict($apiVersions, $method, array());
         $defaultVersion = $this->safe_string($methodVersions, $path, $this->options['version']);
         $version = $this->safe_string($params, 'version', $defaultVersion);
-        $params = $this->omit($params, 'version');
-        $endpoint = '/api/' . $version . '/' . $this->implode_params($path, $params);
-        if ($api === 'utaV2') {
-            $endpoint = '/api/ua/v2/' . $this->implode_params($path, $params);
+        $paramsOmitted = $this->omit($params, 'version');
+        $endpoint = '/api/' . $version . '/' . $this->implode_params($path, $paramsOmitted);
+        if ($apiName === 'utaV2') {
+            $endpoint = '/api/ua/v2/' . $this->implode_params($path, $paramsOmitted);
         }
-        if ($api === 'webExchange') {
-            $endpoint = '/' . $this->implode_params($path, $params);
+        if ($apiName === 'webExchange') {
+            $endpoint = '/' . $this->implode_params($path, $paramsOmitted);
         }
-        if ($api === 'earn') {
-            $endpoint = '/api/v1/' . $this->implode_params($path, $params);
+        if ($apiName === 'earn') {
+            $endpoint = '/api/v1/' . $this->implode_params($path, $paramsOmitted);
         }
         $isUtaPrivate = false;
-        if (($api === 'uta') || ($api === 'utaPrivate')) {
-            $endpoint = '/api/ua/v1/' . $this->implode_params($path, $params);
-            if ($api === 'utaPrivate') {
+        if (($apiName === 'uta') || ($apiName === 'utaPrivate')) {
+            $utaVersion = (($apiName === 'utaPrivate') && ($path === 'account/mode')) ? 'v2' : 'v1';
+            $endpoint = '/api/ua/' . $utaVersion . '/' . $this->implode_params($path, $paramsOmitted);
+            if ($apiName === 'utaPrivate') {
                 $isUtaPrivate = true;
             }
         }
-        $query = $this->omit($params, $this->extract_params($path));
+        $query = $this->omit($paramsOmitted, $this->extract_params($path));
         $endpart = '';
-        $headers = ($headers !== null) ? $headers : array();
-        $url = $this->urls['api'][$api];
-        $tradeType = $this->safe_string($query, 'tradeType');
+        $headersBase = array();
+        $bodyJson = null;
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $tradeType = $this->safe_string($query, 'tradeType', '');
         if (!$this->is_empty($query)) {
             if ((($method === 'GET') || ($method === 'DELETE')) && ($path !== 'orders/multi-cancel')) {
                 $endpoint .= '?' . $this->rawencode($query);
             } else {
                 if (($endpoint === '/api/ua/v1/classic/order/place') || ($endpoint === '/api/ua/v1/classic/order/place/batch') || ($endpoint === '/api/ua/v1/classic/order/cancel') || ($endpoint === '/api/ua/v1/classic/order/cancel/batch')) {
-                    $endpoint .= '?$tradeType=' . $tradeType;
+                    $endpoint .= '?tradeType=' . $tradeType;
                 }
-                $body = $this->json($query);
-                $endpart = $body;
-                $headers['Content-Type'] = 'application/json';
+                $endpart = $this->json($query);
+                $bodyJson = $endpart;
+                $headersBase['Content-Type'] = 'application/json';
             }
         }
-        $url = $url . $endpoint;
-        $isFuturePrivate = ($api === 'futuresPrivate');
-        $isPrivate = ($api === 'private');
-        $isBroker = ($api === 'broker');
-        $isEarn = ($api === 'earn');
+        $headersResult = $headersBase;
+        $isFuturePrivate = ($apiName === 'futuresPrivate');
+        $isPrivate = ($apiName === 'private');
+        $isBroker = ($apiName === 'broker');
+        $isEarn = ($apiName === 'earn');
         if ($isPrivate || $isFuturePrivate || $isBroker || $isEarn || $isUtaPrivate) {
             $this->check_required_credentials();
             $timestamp = (string) $this->nonce();
-            $headers = $this->extend(array(
+            $headersSigned = $this->extend(array(
                 'KC-API-KEY-VERSION' => '2',
                 'KC-API-KEY' => $this->apiKey,
                 'KC-API-TIMESTAMP' => $timestamp,
-            ), $headers);
-            $headers = ($headers === null) ? array() : $headers;
-            $apiKeyVersion = $this->safe_string($headers, 'KC-API-KEY-VERSION');
+            ), $headersBase);
+            $apiKeyVersion = $this->safe_string($headersSigned, 'KC-API-KEY-VERSION');
             if ($apiKeyVersion === '2') {
                 $passphrase = $this->hmac($this->encode($this->password), $this->encode($this->secret), 'sha256', 'base64');
-                $headers['KC-API-PASSPHRASE'] = $passphrase;
+                $headersSigned['KC-API-PASSPHRASE'] = $passphrase;
             } else {
-                $headers['KC-API-PASSPHRASE'] = $this->password;
+                $headersSigned['KC-API-PASSPHRASE'] = $this->password;
             }
             $payload = $timestamp . $method . $endpoint . $endpart;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
-            $headers['KC-API-SIGN'] = $signature;
+            $headersSigned['KC-API-SIGN'] = $signature;
             $partner = $this->safe_dict($this->options, 'partner', array());
             $isUtaFuturePrivate = $isUtaPrivate && ($tradeType === 'FUTURES');
             $isFuturePartner = $isFuturePrivate || $isUtaFuturePrivate;
-            $partner = $isFuturePartner ? $this->safe_value($partner, 'future', $partner) : $this->safe_value($partner, 'spot', $partner);
+            $partner = $isFuturePartner ? $this->safe_dict($partner, 'future', $partner) : $this->safe_dict($partner, 'spot', $partner);
             $partnerId = $this->safe_string($partner, 'id');
             $partnerSecret = $this->safe_string_2($partner, 'secret', 'key');
             if (($partnerId !== null) && ($partnerSecret !== null)) {
                 $partnerPayload = $timestamp . $partnerId . $this->apiKey;
                 $partnerSignature = $this->hmac($this->encode($partnerPayload), $this->encode($partnerSecret), 'sha256', 'base64');
-                $headers['KC-API-PARTNER-SIGN'] = $partnerSignature;
-                $headers['KC-API-PARTNER'] = $partnerId;
-                $headers['KC-API-PARTNER-VERIFY'] = 'true';
+                $headersSigned['KC-API-PARTNER-SIGN'] = $partnerSignature;
+                $headersSigned['KC-API-PARTNER'] = $partnerId;
+                $headersSigned['KC-API-PARTNER-VERIFY'] = 'true';
             }
             if ($isBroker) {
                 $brokerName = $this->safe_string($partner, 'name');
                 if ($brokerName !== null) {
-                    $headers['KC-BROKER-NAME'] = $brokerName;
+                    $headersSigned['KC-BROKER-NAME'] = $brokerName;
                 }
             }
+            $headersResult = $headersSigned;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $apiUrl . $endpoint, 'method' => $method, 'body' => $bodyJson, 'headers' => $headersResult );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $body);
             return null;
@@ -12219,9 +12363,8 @@ class kucoin extends Exchange {
         //     { code: '200000', data: { ... }}
         //
         $errorCode = $this->safe_string($response, 'code');
-        $message = $this->safe_string_2($response, 'msg', 'data', '');
         $feedback = $this->id . ' ' . $body;
-        $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $this->safe_string_2($response, 'msg', 'data', ''), $feedback);
         $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
         $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
         if ($errorCode !== '200000' && $errorCode !== '200') {
@@ -12251,17 +12394,16 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTransfers', 'paginate');
+        list($paginate, $paramsRequest) = $this->handle_option_bool_and_params($params, 'fetchTransfers', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchTransfers', $code, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchTransfers', $code, $since, $limit, $paramsRequest));
         }
         $request = array(
             'bizType' => 'TRANSFER',
         );
-        $until = $this->safe_integer($params, 'until');
+        $until = $this->safe_integer($paramsRequest, 'until');
+        $paramsOmitted = ($until !== null) ? $this->omit($paramsRequest, 'until') : $paramsRequest;
         if ($until !== null) {
-            $params = $this->omit($params, 'until');
             $request['endAt'] = $until;
         }
         $currency = null;
@@ -12277,8 +12419,8 @@ class kucoin extends Exchange {
         } else {
             $request['pageSize'] = 500;
         }
-        list($request, $params) = $this->handle_until_option('endAt', $request, $params);
-        $response = Async\await($this->privateGetAccountsLedgers($this->extend($request, $params)));
+        list($request, $paramsOmitted) = $this->handle_until_option('endAt', $request, $paramsOmitted);
+        $response = Async\await($this->privateGetAccountsLedgers($this->extend($request, $paramsOmitted)));
         //
         // {
         //     "code": "200000",
@@ -12326,7 +12468,7 @@ class kucoin extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true, true, true);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true, true);
         $response = Async\await($this->futuresPrivateGetPositions($params));
         //
         //     {
@@ -12375,7 +12517,7 @@ class kucoin extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_adl_ranks($data, $symbols);
+        return $this->parse_adl_ranks($data, $symbolsNormalized);
     }
 
     public function parse_adl_rank(array $info, ?array $market = null): array {

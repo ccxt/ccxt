@@ -3,56 +3,58 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // REST base validators (testOrderBook/…) are re-exported from mod.rs
 use super::*;
 
 pub async fn testWatchOHLCV(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("watchOHLCV".to_string());
-    let mut now: Value = exchange.milliseconds();
-    let mut ends: Value = add(&now, &Value::Int(15000));
-    let mut timeframeKeys: Value = object_keys(&get_value(&exchange, &Value::Str("timeframes".to_string())));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_greater_than(&get_array_length(&timeframeKeys), &Value::Int(0))))));
+    let method: Value = Value::Str("watchOHLCV".into());
+    let mut now: Value = Value::Int(exchange.milliseconds());
+    let ends: Value = (match (&(now), &(Value::Int(15000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
+    let timeframeKeys: Value = Value::Array(exchange.timeframes().as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
+    assert!(Value::Int(timeframeKeys.len() as i64).as_f64().unwrap_or(f64::NAN) > Value::Int(0).as_f64().unwrap_or(f64::NAN));
     // prefer 1m timeframe if available, otherwise return the first one
-    let mut chosenTimeframeKey: Value = Value::Str("1m".to_string());
-    if !is_true(&exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone())) {
-        chosenTimeframeKey = get_value(&timeframeKeys, &Value::Int(0));
+    let mut chosenTimeframeKey: Value = Value::Str("1m".into());
+    if !exchange.in_array(chosenTimeframeKey.clone(), timeframeKeys.clone()) {
+        chosenTimeframeKey = timeframeKeys.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
     }
-    let mut limit: Value = Value::Int(10);
-    let mut duration: Value = exchange.parse_timeframe(chosenTimeframeKey.clone());
-    let mut since: Value = subtract(&subtract(&exchange.milliseconds(), &multiply(&multiply(&duration, &limit), &Value::Int(1000))), &Value::Int(1000));
-    let mut maxIdleTime: Value = Value::Int(5000);
-    let mut idle: Value = Value::Bool(false);
-    while is_true(&(is_less_than(&now, &ends))) && !is_true(&idle) {
+    let limit: Value = Value::Int(10);
+    let duration: Value = Value::Int(exchange.parse_timeframe(&chosenTimeframeKey));
+    let since: Value = (match (&((match (&(Value::Int(exchange.milliseconds())), &((match (&((match (&(duration), &(limit)) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x),
+        Value::Float(y)) => Value::Float(x * y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y),
+        _ => Value::Null }))) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })), &(Value::Int(1000))) { (Value::Int(x),
+        Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null });
+    let maxIdleTime: Value = Value::Int(5000);
+    let mut idle: bool = false;
+    while (now.as_f64().unwrap_or(f64::NAN) < ends.as_f64().unwrap_or(f64::NAN)) && !idle {
         let mut response: Value = Value::Null;
-        let mut success: Value = Value::Bool(true);
-        let mut startTime: Value = exchange.milliseconds();
+        let mut success: bool = true;
+        let startTime: Value = Value::Int(exchange.milliseconds());
         let _try_result = futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(async {
             response = crate::live_dispatch::dispatch(&mut exchange, "watch_ohlcv", vec![symbol.clone(), chosenTimeframeKey.clone(), since.clone(), limit.clone()]).await;
-            if is_equal(&response, &Value::Null) {
-                panic!("{}", add(&get_value(&exchange, &Value::Str("id".to_string())), &Value::Str(" watch returned undefined response".to_string())));
+            if (response == Value::Null) {
+                panic!("{}", Value::Str(format!("{}{}", exchange.id(), " watch returned undefined response").into()));
             }
          #[allow(unreachable_code)] { Value::Null }})).await;
-if let Err(_try_err) = _try_result { let e: Value = panic_to_value(_try_err);
-            if !is_true(&crate::tests_support::shared::is_temporary_failure(e.clone())) {
+if let Err(_try_err) = _try_result { let e: ccxt::error::CaughtError = ccxt::error::CaughtError::from_panic(_try_err);
+            if !crate::tests_support::shared::is_temporary_failure(e.clone()) {
                 panic!("{}", e);
             }
-            success = Value::Bool(false);
+            success = false;
         }
-        now = exchange.milliseconds();
-        if is_true(&(is_equal(&success, &Value::Bool(true)))) && is_true(&(!is_equal(&response, &Value::Null))) {
+        now = Value::Int(exchange.milliseconds());
+        if success && (response != Value::Null) {
             crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), response.clone(), symbol.clone()]);
             {
                                 let mut i: Value = Value::Int(0);
-                let mut __for_first_1520: bool = true;
-                while { if !__for_first_1520 { i = add(&i, &Value::Int(1)); } __for_first_1520 = false; is_less_than(&i, &get_array_length(&response)) } {
-                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&response, &i), symbol.clone(), now.clone());
+                let mut __for_first_0: bool = true;
+                while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(response.len() as i64).as_f64().unwrap_or(f64::NAN) } {
+                testOHLCV(exchange.clone(), skippedProperties.clone(), method.clone(), exchange.safe_list(&response, i.clone(), &[Value::from(vec![])]), symbol.clone(), now.clone());
             }
             }
-            if is_greater_than(&(subtract(&now, &startTime)), &maxIdleTime) {
-                idle = Value::Bool(true);
+            if ((match (&(now), &(startTime)) { (Value::Int(x), Value::Int(y)) => Value::Int(x - y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 - *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x - *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x - y), _ => Value::Null })).as_f64().unwrap_or(f64::NAN) > maxIdleTime.as_f64().unwrap_or(f64::NAN) {
+                idle = true;
             }
         }
     }

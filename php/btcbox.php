@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\btcbox as Exchange;
 
 class btcbox extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'btcbox',
             'name' => 'BtcBox',
@@ -239,7 +239,8 @@ class btcbox extends Exchange {
         list($response1, $response2) = array( $promise1, $promise2 );
         //
         $result2Data = $this->safe_dict($response2, 'data', array());
-        $marketIds = is_array($response1) ? array_keys($response1) : array();
+        $tickersById = $this->extend(array(), $response1);
+        $marketIds = is_array($tickersById) ? array_keys($tickersById) : array();
         $markets = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -248,7 +249,7 @@ class btcbox extends Exchange {
             $quote = $this->safe_string($symbolParts, 1, '');
             $quoteId = strtolower($quote);
             $id = strtolower($baseCurr);
-            $res = $this->safe_dict($response1, $marketId, array());
+            $res = $this->safe_dict($tickersById, $marketId, array());
             $symbol = $baseCurr . '/' . $quote;
             $fee = ($id === 'BTC') ? $this->parse_number('0.0005') : $this->parse_number('0.0010');
             $details = $this->safe_dict($result2Data, $id, array());
@@ -314,6 +315,9 @@ class btcbox extends Exchange {
         $base = $this->safe_currency_code($baseId);
         $quoteId = $this->safe_string($market, 'quote');
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $symbol = $base . '/' . $quote;
         return $this->safe_market_structure(array(
             'id' => $this->safe_string($market, 'symbol'),
@@ -367,18 +371,19 @@ class btcbox extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array( 'info' => $response );
         $codes = is_array($this->currencies) ? array_keys($this->currencies) : array();
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $currency = $this->currency($code);
-            $currencyId = $currency['id'];
+            $currencyId = $this->safe_string($currency, 'id', '');
             $free = $currencyId . '_balance';
-            if (is_array($response) && array_key_exists($free ?? '', $response)) {
+            $freeValue = $this->safe_string($response, $free);
+            if ($freeValue !== null) {
                 $account = $this->account();
                 $used = $currencyId . '_lock';
-                $account['free'] = $this->safe_string($response, $free);
+                $account['free'] = $freeValue;
                 $account['used'] = $this->safe_string($response, $used);
                 $result[$code] = $account;
             }
@@ -503,11 +508,10 @@ class btcbox extends Exchange {
         //      }
         //
         $timestamp = $this->safe_timestamp($trade, 'date');
-        $market = $this->safe_market(null, $market);
+        $marketResolved = $this->safe_market(null, $market);
         $id = $this->safe_string($trade, 'tid');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $type = null;
         $side = $this->safe_string($trade, 'type');
         return $this->safe_trade(array(
             'info' => $trade,
@@ -515,15 +519,15 @@ class btcbox extends Exchange {
             'order' => null,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
-            'type' => $type,
+            'symbol' => $marketResolved['symbol'],
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
             'amount' => $amountString,
             'cost' => null,
             'fee' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -611,10 +615,8 @@ class btcbox extends Exchange {
             $this->load_markets();
         }
         // a special case for btcbox – default symbol is BTC/JPY
-        if ($symbol === null) {
-            $symbol = 'BTC/JPY';
-        }
-        $market = $this->market($symbol);
+        $symbolResolved = ($symbol === null) ? 'BTC/JPY' : $symbol;
+        $market = $this->market($symbolResolved);
         $request = array(
             'id' => $id,
             'coin' => $market['baseId'],
@@ -626,7 +628,7 @@ class btcbox extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             // TODO: complete list
             'part' => 'open', // partially or not at all executed
@@ -658,7 +660,7 @@ class btcbox extends Exchange {
         $datetimeString = $this->safe_string($order, 'datetime');
         $timestamp = null;
         if ($datetimeString !== null) {
-            $timestamp = $this->parse8601($order['datetime'] . '+09:00'); // Tokyo time
+            $timestamp = $this->parse8601($datetimeString . '+09:00'); // Tokyo time
         }
         $amount = $this->safe_string($order, 'amount_original');
         $remaining = $this->safe_string($order, 'amount_outstanding');
@@ -672,7 +674,7 @@ class btcbox extends Exchange {
             }
         }
         $trades = null; // todo: this.parseTrades (order['trades']);
-        $market = $this->safe_market(null, $market);
+        $marketResolved = $this->safe_market(null, $market);
         $side = $this->safe_string($order, 'type');
         return $this->safe_order(array(
             'id' => $id,
@@ -688,7 +690,7 @@ class btcbox extends Exchange {
             'timeInForce' => null,
             'postOnly' => null,
             'status' => $status,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'price' => $price,
             'triggerPrice' => null,
             'cost' => null,
@@ -696,7 +698,7 @@ class btcbox extends Exchange {
             'fee' => null,
             'info' => $order,
             'average' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -714,10 +716,8 @@ class btcbox extends Exchange {
             $this->load_markets();
         }
         // a special case for btcbox – default symbol is BTC/JPY
-        if ($symbol === null) {
-            $symbol = 'BTC/JPY';
-        }
-        $market = $this->market($symbol);
+        $symbolResolved = ($symbol === null) ? 'BTC/JPY' : $symbol;
+        $market = $this->market($symbolResolved);
         $request = $this->extend(array(
             'id' => $id,
             'coin' => $market['baseId'],
@@ -743,10 +743,8 @@ class btcbox extends Exchange {
             $this->load_markets();
         }
         // a special case for btcbox – default symbol is BTC/JPY
-        if ($symbol === null) {
-            $symbol = 'BTC/JPY';
-        }
-        $market = $this->market($symbol);
+        $symbolResolved = ($symbol === null) ? 'BTC/JPY' : $symbol;
+        $market = $this->market($symbolResolved);
         $request = array(
             'type' => $type, // 'open' or 'all'
             'coin' => $market['baseId'],
@@ -764,15 +762,13 @@ class btcbox extends Exchange {
         //      },
         // ]
         //
-        $orders = $this->parse_orders($response, $market, $since, $limit);
         // status (open/closed/canceled) is undefined
         // btcbox does not return status, but we know it's 'open' as we queried for open orders
+        $extra = array();
         if ($type === 'open') {
-            for ($i = 0; $i < count($orders); $i++) {
-                $orders[$i]['status'] = 'open';
-            }
+            $extra['status'] = 'open';
         }
-        return $orders;
+        return $this->parse_orders($response, $market, $since, $limit, $extra);
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -805,21 +801,26 @@ class btcbox extends Exchange {
         return $this->fetch_orders_by_type('open', $symbol, $since, $limit, $params);
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $url = $this->urls['api']['rest'] . '/' . $this->version . '/' . $path;
-        if ($api === 'public') {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . '/' . $this->version . '/' . $path;
+        if ($apiName === 'public') {
             if (count($params) > 0) {
-                $url .= '?' . $this->urlencode($params);
+                $url = $apiUrl . '/' . $this->version . '/' . $path . '?' . $this->urlencode($params);
             }
-        } elseif ($api === 'webApi') {
-            $url = $this->urls['www'] . '/' . $path;
+        } elseif ($apiName === 'webApi') {
+            $url = $this->safe_string($this->urls, 'www', '') . '/' . $path;
         } else {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = $this->number_to_string($this->nonce());
             $query = $this->extend(array(
                 'key' => $this->apiKey,
                 'nonce' => $nonce,
@@ -827,41 +828,42 @@ class btcbox extends Exchange {
             $request = $this->urlencode($query);
             $secret = $this->hash($this->encode($this->secret), 'md5');
             $query['signature'] = $this->hmac($this->encode($request), $this->encode($secret), 'sha256');
-            $body = $this->urlencode($query);
-            $headers = array(
+            $signedBody = $this->urlencode($query);
+            $signedHeaders = array(
                 'Content-Type' => 'application/x-www-form-urlencoded',
             );
+            return array( 'url' => $url, 'method' => $method, 'body' => $signedBody, 'headers' => $signedHeaders );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // resort to defaultErrorHandler
         }
         // typical error response: {"result":false,"code":"401"}
-        if ($httpCode >= 400) {
+        if ($code >= 400) {
             return null; // resort to defaultErrorHandler
         }
         $result = $this->safe_bool($response, 'result');
-        if ($result === null || $result === true) {
+        if ($result === null || $result) {
             return null; // either public API (no error codes expected) or success
         }
-        $code = $this->safe_string($response, 'code');
+        $codeError = $this->safe_string($response, 'code');
         $feedback = $this->id . ' ' . $body;
-        $this->throw_exactly_matched_exception($this->exceptions, $code, $feedback);
+        $this->throw_exactly_matched_exception($this->exceptions, $codeError, $feedback);
         throw new ExchangeError($feedback); // unknown message
     }
 
-    public function request(mixed $path, $api = 'public', $method = 'GET', $params = array(), mixed $headers = null, mixed $body = null, mixed $config = array()) {
-        $response = $this->fetch2($path, $api, $method, $params, $headers, $body, $config);
+    public function request(string $path, array $api = array('public'), $method = 'GET', $params = array(), array $config = array()) {
+        $response = $this->fetch2($path, $api, $method, $params, $config);
         if (gettype($response) === 'string') {
             // sometimes the exchange returns whitespace prepended to json
-            $response = $this->strip($response);
-            if (!$this->is_json_encoded_object($response)) {
-                throw new ExchangeError($this->id . ' ' . $response);
+            $strippedResponse = $this->strip($response);
+            if (!$this->is_json_encoded_object($strippedResponse)) {
+                throw new ExchangeError($this->id . ' ' . $strippedResponse);
             }
-            $response = json_decode($response, $as_associative_array = true);
+            $response = json_decode($strippedResponse, $as_associative_array = true);
         }
         return $response;
     }

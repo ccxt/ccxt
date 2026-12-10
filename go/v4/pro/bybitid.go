@@ -15,15 +15,14 @@ func newBybitid() *Bybitid {
 	base := newBybit()
 	p.base = base
 	p.Bybit = base
-	ccxt.SetDefaults(p)
 	return p
 }
 
-func (this *Bybitid) Describe() any {
+func (this *Bybitid) Describe() map[string]any {
 	// eslint-disable-next-line new-cap
 	restInstance := ccxt.NewBybitid(nil)
-	var restDescribe any = restInstance.Describe()
-	var parentWsDescribe any = this.base.DescribeData()
+	var restDescribe map[string]any = restInstance.Describe()
+	var parentWsDescribe map[string]any = this.base.DescribeData()
 	var extended map[string]any = this.DeepExtend(restDescribe, parentWsDescribe)
 	return this.DeepExtend(extended, map[string]any{
 		"id":        "bybitid",

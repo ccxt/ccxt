@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. The Outcome is the tradeable unit;
@@ -23,25 +24,34 @@ public final class PredictionOutcome extends TypedMap {
     public Boolean winner;        // resolved true (the settleFraction == 1 case)
     public Double settleFraction; // 0..1 fractional settlement
     public Precision precision;   // outcome-level price/amount precision
+    public String id;
+    public Boolean negRisk;
     public Map<String, Object> info;
 
     public PredictionOutcome(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.label = TypeHelper.safeString(data, "label");
-        this.market = TypeHelper.safeString(data, "market");
-        this.marketId = TypeHelper.safeString(data, "marketId");
-        this.eventId = TypeHelper.safeString(data, "event");
-        this.price = TypeHelper.safeFloat(data, "price");
-        this.bid = TypeHelper.safeFloat(data, "bid");
-        this.ask = TypeHelper.safeFloat(data, "ask");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.winner = TypeHelper.safeBool(data, "winner");
-        this.settleFraction = TypeHelper.safeFloat(data, "settleFraction");
-        Object precisionRaw = TypeHelper.safeValue(data, "precision");
-        this.precision = precisionRaw != null ? new Precision(precisionRaw) : null;
-        this.info = TypeHelper.getInfo(data);
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.label = this.raw.get("label") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        this.marketId = this.raw.get("marketId") instanceof String s && !s.isEmpty() ? s : null;
+        this.eventId = this.raw.get("event") instanceof String s && !s.isEmpty() ? s : null;
+        this.price = TypeHelper.safeFloat(this.raw, "price");
+        this.bid = TypeHelper.safeFloat(this.raw, "bid");
+        this.ask = TypeHelper.safeFloat(this.raw, "ask");
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.winner = this.raw.get("winner") instanceof Boolean b ? b : null;
+        this.settleFraction = TypeHelper.safeFloat(this.raw, "settleFraction");
+        if (this.raw.get("precision") instanceof Map<?, ?> precisionMap) {
+            this.precision = new Precision(precisionMap);
+        }
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.negRisk = this.raw.get("negRisk") instanceof Boolean b ? b : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

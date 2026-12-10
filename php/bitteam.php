@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\bitteam as Exchange;
 
 class bitteam extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'bitteam',
             'name' => 'BIT.TEAM',
@@ -227,10 +227,10 @@ class bitteam extends Exchange {
                     'ethereum' => 'ERC20',
                     'Tron' => 'TRC20',
                     'tron' => 'TRC20',
-                    'Binance' => 'BSC',
-                    'binance' => 'BSC',
-                    'Binance Smart Chain' => 'BSC',
-                    'bscscan' => 'BSC',
+                    'Binance' => 'BEP20',
+                    'binance' => 'BEP20',
+                    'Binance Smart Chain' => 'BEP20',
+                    'bscscan' => 'BEP20',
                     'Bitcoin' => 'BTC',
                     'bitcoin' => 'BTC',
                     'Litecoin' => 'LTC',
@@ -461,13 +461,16 @@ class bitteam extends Exchange {
         $quoteId = $this->safe_string($parts, 1);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $active = $this->safe_bool($market, 'active');
         $timeStart = $this->safe_string($market, 'timeStart');
         $created = $this->parse8601($timeStart);
         $minCost = null;
         $currenciesValuedInUsd = $this->handle_option('fetchMarkets', 'currenciesValuedInUsd', array());
         $quoteInUsd = $this->safe_bool($currenciesValuedInUsd, $quote, false);
-        if ($quoteInUsd === true) {
+        if ($quoteInUsd) {
             $settings = $this->safe_dict($market, 'settings', array());
             $minCost = $this->safe_number($settings, 'limit_usd');
         }
@@ -668,13 +671,13 @@ class bitteam extends Exchange {
         $fee = null;
         $withdrawCommissionFixed = $this->safe_dict($txLimits, 'withdrawCommissionFixed', array());
         $feesByNetworkId = array();
-        $blockChain = $this->safe_string($currency, 'blockChain');
+        $blockChain = $this->safe_string($currency, 'blockChain', '');
         // if only one blockChain
-        if (($blockChain !== null) && ($blockChain !== '')) {
+        if ($blockChain !== '') {
             $fee = $this->parse_number($withdrawCommissionFixed);
             $feesByNetworkId[$blockChain] = $fee;
         } else {
-            $feesByNetworkId = $withdrawCommissionFixed;
+            $feesByNetworkId = $this->extend($withdrawCommissionFixed, array());
         }
         $statuses = $this->safe_dict($statusesResponse, $numericId, array());
         $deposit = $this->safe_bool($statuses, 'depositStatus');
@@ -1044,7 +1047,7 @@ class bitteam extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1136,7 +1139,7 @@ class bitteam extends Exchange {
         );
         if ($type === 'limit') {
             if ($price === null) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a $price argument for a ' . $type . ' order');
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for a ' . $type . ' order');
             } else {
                 $request['price'] = $this->price_to_precision($symbol, $price);
             }
@@ -1166,7 +1169,7 @@ class bitteam extends Exchange {
         //     }
         //
         $order = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1196,7 +1199,7 @@ class bitteam extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -1322,7 +1325,7 @@ class bitteam extends Exchange {
         //
         $id = $this->safe_string($order, 'id');
         $marketId = $this->safe_string($order, 'pair');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $clientOrderId = $this->safe_string($order, 'orderCid');
         $timestamp = null;
         $createdAt = $this->safe_string($order, 'createdAt');
@@ -1358,7 +1361,7 @@ class bitteam extends Exchange {
             'lastTradeTimestamp' => null,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
             'status' => $status,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => $type,
             'timeInForce' => 'GTC',
             'side' => $side,
@@ -1373,10 +1376,10 @@ class bitteam extends Exchange {
             'trades' => null,
             'info' => $order,
             'postOnly' => false,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'accepted' => 'open',
             'executed' => 'closed',
@@ -1398,7 +1401,7 @@ class bitteam extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_value_to_pricision(array $valueObject, string $valueKey, mixed $preciseObject, string $precisionKey) {
+    public function parse_value_to_pricision(array $valueObject, string $valueKey, ?array $preciseObject, string $precisionKey): ?string {
         $valueRawString = $this->safe_string($valueObject, $valueKey);
         $precisionRawString = $this->safe_string($preciseObject, $precisionKey);
         if ($valueRawString === null || $precisionRawString === null) {
@@ -1459,8 +1462,7 @@ class bitteam extends Exchange {
             $rawTickers = $response;
         }
         for ($i = 0; $i < count($rawTickers); $i++) {
-            $rawTicker = $rawTickers[$i];
-            $ticker = $this->parse_ticker($rawTicker);
+            $ticker = $this->parse_ticker($this->safe_dict($rawTickers, $i, array()));
             $tickers[] = $ticker;
         }
         return $this->filter_by_array_tickers($tickers, 'symbol', $symbols);
@@ -1753,14 +1755,14 @@ class bitteam extends Exchange {
         //         "lowest_price_24h": 37574.894999
         //     }
         $marketId = $this->safe_string_lower($ticker, 'trading_pairs');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $bestBidPrice = null;
         $bestAskPrice = null;
         $bestBidVolume = null;
         $bestAskVolume = null;
         $bids = $this->safe_list($ticker, 'bids');
         $asks = $this->safe_list($ticker, 'asks');
-        if (($bids !== null) && ((gettype($bids) === 'array' && array_keys($bids) === array_keys(array_keys($bids)))) && ($asks !== null) && ((gettype($asks) === 'array' && array_keys($asks) === array_keys(array_keys($asks))))) {
+        if (($bids !== null) && ($asks !== null)) {
             $bestBid = $this->safe_dict($bids, 0, array());
             $bestBidPrice = $this->safe_string($bestBid, 'price');
             $bestBidVolume = $this->safe_string($bestBid, 'quantity');
@@ -1778,7 +1780,7 @@ class bitteam extends Exchange {
         $close = $this->safe_string_2($ticker, 'lastPrice', 'last_price');
         $changePcnt = $this->safe_string_2($ticker, 'change24', 'price_change_percent_24h');
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => null,
             'datetime' => null,
             'open' => null,
@@ -1797,7 +1799,7 @@ class bitteam extends Exchange {
             'baseVolume' => $baseVolume,
             'quoteVolume' => $quoteVolume,
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2063,8 +2065,8 @@ class bitteam extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($trade, 'pair');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string_2($trade, 'id', 'trade_id');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string_2($trade, 'quantity', 'base_volume');
@@ -2111,7 +2113,7 @@ class bitteam extends Exchange {
             'cost' => $cost,
             'fee' => $fee,
             'info' => $trade,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_balance($params = array()): array {
@@ -2130,7 +2132,7 @@ class bitteam extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //     {
         //         "ok": true,
@@ -2186,7 +2188,8 @@ class bitteam extends Exchange {
             $free = $this->safe_string($currencyBalance, 'free');
             $used = $this->safe_string($currencyBalance, 'used');
             $total = $this->safe_string($currencyBalance, 'total');
-            $currencyCode = $this->safe_currency_code(strtolower($rawCurrencyId));
+            $rawCurrencyIdLower = strtolower($rawCurrencyId);
+            $currencyCode = $this->safe_currency_code($rawCurrencyIdLower);
             if ($currencyCode !== null) {
                 $balance[$currencyCode] = array(
                     'free' => $free,
@@ -2415,7 +2418,7 @@ class bitteam extends Exchange {
         return $this->safe_string($types, $type, $type);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'approving' => 'pending',
             'success' => 'ok',
@@ -2423,46 +2426,53 @@ class bitteam extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         $request = $this->omit($params, $this->extract_params($path));
         $endpoint = '/' . $this->implode_params($path, $params);
-        $url = $this->urls['api'][$api] . $endpoint;
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $endpoint;
         $query = $this->urlencode($request);
-        if ($api === 'private') {
+        $requestBody = null;
+        $requestHeaders = null;
+        if ($apiName === 'private') {
             $this->check_required_credentials();
             if ($method === 'POST') {
-                $body = $this->json($request);
+                $requestBody = $this->json($request);
             } elseif (strlen($query) !== 0) {
                 $url .= '?' . $query;
             }
             $auth = $this->apiKey . ':' . $this->secret;
             $auth64 = base64_encode($auth);
             $signature = 'Basic ' . $auth64;
-            $headers = array(
+            $requestHeaders = array(
                 'Authorization' => $signature,
                 'Content-Type' => 'application/json',
             );
         } elseif (strlen($query) !== 0) {
             $url .= '?' . $query;
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $bodyResolved = $requestBody;
+        $headersResolved = $requestHeaders;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
         if ($code !== 200) {
             if ($code === 404) {
                 if ((mb_strpos($url, '/ccxt/order/') !== false) && ($method === 'GET')) {
-                    $parts = explode('/order/', $url);
-                    $orderId = $this->safe_string($parts, 1);
+                    $orderId = $this->safe_string(explode('/order/', $url), 1, '');
                     throw new OrderNotFound($this->id . ' order ' . $orderId . ' not found');
                 }
                 if (mb_strpos($url, '/cmc/orderbook/') !== false) {
-                    $parts = explode('/cmc/orderbook/', $url);
-                    $symbolId = $this->safe_string($parts, 1);
-                    throw new BadSymbol($this->id . ' $symbolId ' . $symbolId . ' not found');
+                    $symbolId = $this->safe_string(explode('/cmc/orderbook/', $url), 1, '');
+                    throw new BadSymbol($this->id . ' symbolId ' . $symbolId . ' not found');
                 }
             }
             $feedback = $this->id . ' ' . $body;

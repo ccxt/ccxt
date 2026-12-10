@@ -2,15 +2,16 @@
 //  ---------------------------------------------------------------------------
 
 import hashkeyRest from '../hashkey.js';
-import { AuthenticationError } from '../base/errors.js';
-import type { Balances, Bool, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade } from '../base/types.js';
+import { AuthenticationError, ExchangeError } from '../base/errors.js';
+import type { List, Balances, Dict, Int, Market, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface } from '../base/types.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class hashkey extends hashkeyRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -52,9 +53,9 @@ export default class hashkey extends hashkeyRest {
         });
     }
 
-    async wathPublic (market: Market, topic: string, messageHash: string, params: Dict = {}) {
+    async wathPublic (market: MarketInterface, topic: string, messageHash: string, params: Dict = {}) {
         const request: Dict = {
-            'symbol': (market as Dict)['id'],
+            'symbol': market['id'],
             'topic': topic,
             'event': 'sub',
         };
@@ -62,14 +63,18 @@ export default class hashkey extends hashkeyRest {
         return await this.watch (url, messageHash, this.deepExtend (request, params), messageHash);
     }
 
-    async watchPrivate (messageHash: any) {
+    async watchPrivate (messageHash: string) {
         const listenKey = await this.authenticate ();
         const url = this.getPrivateUrl (listenKey);
         return await this.watch (url, messageHash, undefined, messageHash);
     }
 
-    getPrivateUrl (listenKey: any) {
-        return this.urls['api']['ws']['private'] + '/' + listenKey;
+    getPrivateUrl (listenKey: Str): string {
+        const wsUrl = this.safeString (this.urls['api']['ws'], 'private');
+        if ((wsUrl === undefined) || (listenKey === undefined)) {
+            throw new ExchangeError (this.id + ' getPrivateUrl() requires a private websocket url and a listen key');
+        }
+        return wsUrl + '/' + listenKey;
     }
 
     /**
@@ -90,15 +95,16 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const interval = this.safeString (this.timeframes, timeframe, timeframe);
         const topic = 'kline_' + interval;
-        const messageHash = 'ohlcv:' + symbol + ':' + timeframe;
-        const ohlcv = await this.wathPublic (market, topic, messageHash, params);
+        const messageHash = 'ohlcv:' + symbolValue + ':' + timeframe;
+        const ohlcv: ArrayCacheByTimestamp = await this.wathPublic (market, topic, messageHash, params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit (symbol, limit);
+            limitResolved = ohlcv.getLimit (symbolValue, limit);
         }
-        return this.filterBySinceLimit (ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit (ohlcv, since, limitResolved, 0, true);
     }
 
     handleOHLCV (client: Client, message: Dict) {
@@ -130,19 +136,22 @@ export default class hashkey extends hashkeyRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = this.safeSymbol (marketId, market);
-        if (!(symbol in this.ohlcvs)) {
-            this.ohlcvs[symbol] = {};
-        }
+        const symbol: string = this.safeString (market, 'symbol', '');
         const params = this.safeDict (message, 'params');
         const klineType = this.safeString (params, 'klineType');
         const timeframe = this.findTimeframe (klineType);
-        if (!((timeframe as string) in this.ohlcvs[symbol])) {
+        if (timeframe === undefined) {
+            return;
+        }
+        if (!(symbol in this.ohlcvs)) {
+            this.ohlcvs[symbol] = {};
+        }
+        if (!(timeframe in this.ohlcvs[symbol])) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
-            this.ohlcvs[symbol][(timeframe as string)] = new ArrayCacheByTimestamp (limit);
+            this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
         const data = this.safeList (message, 'data', []);
-        const stored = this.ohlcvs[symbol][(timeframe as string)];
+        const stored = this.ohlcvs[symbol][timeframe];
         for (let i = 0; i < data.length; i++) {
             const candle = this.safeDict (data, i, {});
             const parsed = this.parseWsOHLCV (candle, market);
@@ -185,14 +194,14 @@ export default class hashkey extends hashkeyRest {
      * @param {bool} [params.binary] true or false - default false
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async watchTicker (symbol: string, params = {}): Promise<Ticker> {
+    override async watchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const topic = 'realtimes';
-        const messageHash = 'ticker:' + symbol;
+        const messageHash = 'ticker:' + symbolValue;
         return await this.wathPublic (market, topic, messageHash, params);
     }
 
@@ -227,7 +236,7 @@ export default class hashkey extends hashkeyRest {
         //
         const data = this.safeList (message, 'data', []);
         const ticker = this.parseTicker (this.safeDict (data, 0, {}));
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString (ticker, 'symbol', '');
         const messageHash = 'ticker:' + symbol;
         this.tickers[(symbol as string)] = ticker;
         client.resolve (this.tickers[(symbol as string)], messageHash);
@@ -245,19 +254,20 @@ export default class hashkey extends hashkeyRest {
      * @param {bool} [params.binary] true or false - default false
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params = {}): Promise<Trade[]> {
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const topic = 'trade';
-        const messageHash = 'trades:' + symbol;
-        const trades = await this.wathPublic (market, topic, messageHash, params);
+        const messageHash = 'trades:' + symbolValue;
+        const trades: ArrayCache = await this.wathPublic (market, topic, messageHash, params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (symbol, limit);
+            limitResolved = trades.getLimit (symbolValue, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -287,7 +297,7 @@ export default class hashkey extends hashkeyRest {
         //
         const marketId = this.safeString (message, 'symbol');
         const market = this.safeMarket (marketId);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         if (!(symbol in this.trades)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.trades[symbol] = new ArrayCache (limit);
@@ -321,10 +331,10 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
+        const symbolValue: string = this.safeString (market, 'symbol', '');
         const topic = 'depth';
-        const messageHash = 'orderbook:' + symbol;
-        const orderbook = await this.wathPublic (market, topic, messageHash, params);
+        const messageHash = 'orderbook:' + symbolValue;
+        const orderbook: WsOrderBook = await this.wathPublic (market, topic, messageHash, params);
         return orderbook.limit ();
     }
 
@@ -391,15 +401,16 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         let messageHash = 'orders';
+        const symbolResolved = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
-            symbol = this.symbol (symbol);
-            messageHash = messageHash + ':' + symbol;
+            messageHash = 'orders' + ':' + this.symbol (symbol);
         }
-        const orders = await this.watchPrivate (messageHash);
+        const orders: ArrayCache = await this.watchPrivate (messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit (symbol, limit);
+            limitResolved = orders.getLimit (symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit (orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
     handleOrder (client: Client, message: Dict) {
@@ -447,23 +458,22 @@ export default class hashkey extends hashkeyRest {
         orders.append (parsed);
         const messageHash = 'orders';
         client.resolve (orders, messageHash);
-        const symbol = parsed['symbol'];
+        const symbol = this.safeString (parsed, 'symbol', '');
         const symbolSpecificMessageHash = messageHash + ':' + symbol;
         client.resolve (orders, symbolSpecificMessageHash);
     }
 
     override parseWsOrder (order: Dict, market: Market = undefined): Order {
         const marketId = this.safeString (order, 's');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (order, 'O');
-        let side = this.safeStringLower (order, 'S');
-        let reduceOnly: Bool = undefined;
-        [ side, reduceOnly ] = this.parseOrderSideAndReduceOnly (side);
-        let type: Str = this.parseOrderType (this.safeString (order, 'o'));
-        let timeInForce = this.safeString (order, 'f');
-        let postOnly: Bool = undefined;
-        [ type, timeInForce, postOnly ] = this.parseOrderTypeTimeInForceAndPostOnly (type, timeInForce);
-        if (market['contract'] === true) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
+        const rawSide = this.safeStringLower (order, 'S');
+        const side = this.parseOrderSideValue (rawSide);
+        const rawType = this.safeString (order, 'o');
+        const rawTimeInForce = this.safeString (order, 'f');
+        const timeInForce = this.parseOrderTimeInForceValue (rawType, rawTimeInForce);
+        let type: Str = this.parseOrderType (rawType);
+        if (this.safeBool (marketResolved, 'contract', false)) { // swap orders are always have type 'LIMIT', thus we can not define the correct type
             type = undefined;
         }
         return this.safeOrder ({
@@ -474,7 +484,7 @@ export default class hashkey extends hashkeyRest {
             'lastTradeTimestamp': undefined,
             'lastUpdateTimestamp': undefined,
             'status': this.parseOrderStatus (this.safeString (order, 'X')),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': timeInForce,
             'side': side,
@@ -493,10 +503,10 @@ export default class hashkey extends hashkeyRest {
                 'currency': this.safeCurrencyCode (this.safeString (order, 'N')),
                 'amount': this.omitZero ((this.safeString (order, 'n') as string)),
             },
-            'reduceOnly': reduceOnly,
-            'postOnly': postOnly,
+            'reduceOnly': this.parseOrderReduceOnlyValue (rawSide),
+            'postOnly': this.parseOrderPostOnlyValue (rawType, rawTimeInForce),
             'info': order,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -515,15 +525,16 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         let messageHash = 'myTrades';
+        const symbolResolved = (symbol !== undefined) ? this.symbol (symbol) : symbol;
         if (symbol !== undefined) {
-            symbol = this.symbol (symbol);
-            messageHash += ':' + symbol;
+            messageHash = 'myTrades' + ':' + this.symbol (symbol);
         }
-        const trades = await this.watchPrivate (messageHash);
+        const trades: ArrayCache = await this.watchPrivate (messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (symbol, limit);
+            limitResolved = trades.getLimit (symbolResolved, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     handleMyTrade (client: Client, message: Dict, subscription: Dict = {}) {
@@ -553,7 +564,7 @@ export default class hashkey extends hashkeyRest {
         this.myTrades = tradesArray;
         const messageHash = 'myTrades';
         client.resolve (tradesArray, messageHash);
-        const symbol = parsed['symbol'];
+        const symbol = this.safeString (parsed, 'symbol', '');
         const symbolSpecificMessageHash = messageHash + ':' + symbol;
         client.resolve (tradesArray, symbolSpecificMessageHash);
     }
@@ -586,7 +597,7 @@ export default class hashkey extends hashkeyRest {
         //     }
         //
         const marketId = this.safeString (trade, 's');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (trade, 't');
         const isBuyerMaker = this.safeBool (trade, 'm');
         const isPublicTrade = this.safeString (trade, 'e') === undefined;
@@ -605,7 +616,7 @@ export default class hashkey extends hashkeyRest {
             'id': this.safeString2 (trade, 'v', 'T'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': (market as Dict)['symbol'],
+            'symbol': marketResolved['symbol'],
             'side': side,
             'price': this.safeString (trade, 'p'),
             'amount': this.safeString (trade, 'q'),
@@ -615,7 +626,7 @@ export default class hashkey extends hashkeyRest {
             'order': this.safeString (trade, 'o'),
             'fee': undefined,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -634,14 +645,14 @@ export default class hashkey extends hashkeyRest {
             await this.loadMarkets ();
         }
         const listenKey = await this.authenticate ();
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const messageHash = 'positions';
         const messageHashes: string[] = [];
-        if (symbols === undefined) {
+        if (symbolsNormalized === undefined) {
             messageHashes.push (messageHash);
         } else {
-            for (let i = 0; i < symbols.length; i++) {
-                const symbol = symbols[i];
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const symbol = symbolsNormalized[i];
                 messageHashes.push (messageHash + ':' + symbol);
             }
         }
@@ -650,7 +661,7 @@ export default class hashkey extends hashkeyRest {
         if (this.newUpdates) {
             return positions;
         }
-        return this.filterBySymbolsSinceLimit (this.positions, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit (this.positions, symbolsNormalized, since, limit, true);
     }
 
     handlePosition (client: Client, message: Dict) {
@@ -683,16 +694,16 @@ export default class hashkey extends hashkeyRest {
         positions.append (parsed);
         const messageHash = 'positions';
         client.resolve (parsed, messageHash);
-        const symbol = parsed['symbol'];
+        const symbol = this.safeString (parsed, 'symbol', '');
         client.resolve (parsed, messageHash + ':' + symbol);
     }
 
-    parseWsPosition (position: any, market: Market = undefined): Position {
+    parseWsPosition (position: Dict, market: Market = undefined): Position {
         const marketId = this.safeString (position, 's');
-        market = this.safeMarket (marketId);
+        const marketResolved: Market = this.safeMarket (marketId);
         const timestamp = this.safeInteger (position, 'E');
         return this.safePosition ({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'id': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
@@ -737,18 +748,16 @@ export default class hashkey extends hashkeyRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let type = 'spot';
-        [ type, params ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params, type);
-        const messageHash = 'balance:' + type;
+        const type = 'spot';
+        const typeMarketType = this.handleMarketTypeAndParams ('watchBalance', undefined, params, type)[0];
+        const messageHash = 'balance:' + typeMarketType;
         const url = this.getPrivateUrl (listenKey);
         const client = this.client (url);
-        this.setBalanceCache (client, type, messageHash);
-        let fetchBalanceSnapshot: Bool = undefined;
-        let awaitBalanceSnapshot: Bool = undefined;
-        [ fetchBalanceSnapshot, params ] = this.handleOptionAndParams (this.options, 'watchBalance', 'fetchBalanceSnapshot', true);
-        [ awaitBalanceSnapshot, params ] = this.handleOptionAndParams (this.options, 'watchBalance', 'awaitBalanceSnapshot', false);
+        this.setBalanceCache (client, typeMarketType, messageHash);
+        const [ fetchBalanceSnapshot ] = this.handleOptionBoolAndParams (this.options, 'watchBalance', 'fetchBalanceSnapshot', true);
+        const [ awaitBalanceSnapshot ] = this.handleOptionBoolAndParams (this.options, 'watchBalance', 'awaitBalanceSnapshot', false);
         if (fetchBalanceSnapshot && awaitBalanceSnapshot) {
-            await client.future (type + ':fetchBalanceSnapshot');
+            await client.future (typeMarketType + ':fetchBalanceSnapshot');
         }
         return await this.watch (url, messageHash, undefined, messageHash);
     }
@@ -759,8 +768,8 @@ export default class hashkey extends hashkeyRest {
         }
         const options = this.safeDict (this.options, 'watchBalance');
         const snapshot = this.safeBool (options, 'fetchBalanceSnapshot', true);
-        if (snapshot === true) {
-            const messageHash = type + ':' + 'fetchBalanceSnapshot';
+        if (snapshot) {
+            const messageHash = type + ':fetchBalanceSnapshot';
             if (!(messageHash in client.futures)) {
                 client.future (messageHash);
                 this.spawn (this.loadBalanceSnapshot, client, messageHash, type);
@@ -804,20 +813,21 @@ export default class hashkey extends hashkeyRest {
         const data = this.safeList (message, 'B', []);
         const balanceUpdate = this.safeDict (data, 0);
         const isSpot = event === 'outboundAccountInfo';
-        const type = isSpot ? 'spot' : 'swap';
-        if (!(type in this.balance)) {
-            this.balance[type] = {};
+        let type: Str = 'swap';
+        if (isSpot) {
+            type = 'spot';
         }
-        this.balance[type]['info'] = message;
+        const balance: Dict = this.safeDict (this.balance, type, {});
+        balance['info'] = message;
         const currencyId = this.safeString (balanceUpdate, 'a');
         const code = this.safeCurrencyCode (currencyId);
         const account = this.account ();
         account['free'] = this.safeString (balanceUpdate, 'f');
         account['used'] = this.safeString (balanceUpdate, 'l');
-        if ((type !== undefined) && (code !== undefined)) {
-            this.balance[type][code] = account;
+        if (code !== undefined) {
+            balance[code] = account;
         }
-        this.balance[type] = this.safeBalance (this.balance[type]);
+        this.balance[type] = this.safeBalance (balance);
         const messageHash = 'balance:' + type;
         client.resolve (this.balance[type], messageHash);
     }
@@ -893,14 +903,19 @@ export default class hashkey extends hashkeyRest {
             const client = this.client (url);
             this.options['listenKey'] = undefined;
             client.reject (error);
-            delete this.clients[url];
+            delete this.clients[client.url];
         }
     }
 
-    override handleMessage (client: Client, message: any) {
-        if (Array.isArray (message)) {
-            message = this.safeDict (message, 0, {});
-        }
+    override handleListMessage (client: Client, message: List) {
+        this.handleStreamMessage (client, this.safeDict (message, 0, {}));
+    }
+
+    override handleMessage (client: Client, message: Dict) {
+        this.handleStreamMessage (client, message);
+    }
+
+    handleStreamMessage (client: Client, message: Dict) {
         const topic = this.safeString2 (message, 'topic', 'e');
         if (topic === 'kline') {
             this.handleOHLCV (client, message);

@@ -8,331 +8,331 @@
 package ccxt
 
 // PublicGetOrderBook returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetOrderBook(args ...any) <-chan any {
-	return this.Fetch2Async("orderBook", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetOrderBook(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderBook", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetTicker returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetTicker(args ...any) <-chan any {
-	return this.Fetch2Async("ticker", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetTicker(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ticker", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetTickerAll returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetTickerAll(args ...any) <-chan any {
-	return this.Fetch2Async("tickerAll", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetTickerAll(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tickerAll", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetProducts returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetProducts(args ...any) <-chan any {
-	return this.Fetch2Async("products", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetProducts(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("products", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetTransactions returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetTransactions(args ...any) <-chan any {
-	return this.Fetch2Async("transactions", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetTransactions(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transactions", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetTradingPairs returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetTradingPairs(args ...any) <-chan any {
-	return this.Fetch2Async("tradingPairs", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetTradingPairs(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tradingPairs", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PublicGetSystemTime returns a channel that yields a JSON object.
-func (this *Coinmate) PublicGetSystemTime(args ...any) <-chan any {
-	return this.Fetch2Async("system/time", "public", "GET", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PublicGetSystemTime(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("system/time", []string{"public"}, "GET", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostCurrencies returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostCurrencies(args ...any) <-chan any {
-	return this.Fetch2Async("currencies", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostCurrencies(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("currencies", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBalances returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBalances(args ...any) <-chan any {
-	return this.Fetch2Async("balances", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBalances(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("balances", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBitcoinCashWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBitcoinCashWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("bitcoinCashWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBitcoinCashWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoinCashWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBitcoinCashDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBitcoinCashDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("bitcoinCashDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBitcoinCashDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoinCashDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBitcoinDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBitcoinDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("bitcoinDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBitcoinDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoinDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBitcoinWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBitcoinWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("bitcoinWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBitcoinWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoinWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBitcoinWithdrawalFees returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBitcoinWithdrawalFees(args ...any) <-chan any {
-	return this.Fetch2Async("bitcoinWithdrawalFees", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBitcoinWithdrawalFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bitcoinWithdrawalFees", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBuyInstant returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBuyInstant(args ...any) <-chan any {
-	return this.Fetch2Async("buyInstant", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBuyInstant(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("buyInstant", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBuyLimit returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBuyLimit(args ...any) <-chan any {
-	return this.Fetch2Async("buyLimit", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBuyLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("buyLimit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostCancelOrder returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostCancelOrder(args ...any) <-chan any {
-	return this.Fetch2Async("cancelOrder", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostCancelOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelOrder", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostCancelOrderWithInfo returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostCancelOrderWithInfo(args ...any) <-chan any {
-	return this.Fetch2Async("cancelOrderWithInfo", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostCancelOrderWithInfo(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelOrderWithInfo", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostCreateVoucher returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostCreateVoucher(args ...any) <-chan any {
-	return this.Fetch2Async("createVoucher", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostCreateVoucher(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("createVoucher", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostDashDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostDashDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("dashDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostDashDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dashDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostDashWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostDashWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("dashWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostDashWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("dashWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostEthereumWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostEthereumWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("ethereumWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostEthereumWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ethereumWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostEthereumDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostEthereumDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("ethereumDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostEthereumDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("ethereumDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostLitecoinWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostLitecoinWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("litecoinWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostLitecoinWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("litecoinWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostLitecoinDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostLitecoinDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("litecoinDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostLitecoinDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("litecoinDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostOpenOrders returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostOpenOrders(args ...any) <-chan any {
-	return this.Fetch2Async("openOrders", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("openOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostOrder returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostOrder(args ...any) <-chan any {
-	return this.Fetch2Async("order", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostOrder(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("order", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostOrderHistory returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostOrderHistory(args ...any) <-chan any {
-	return this.Fetch2Async("orderHistory", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostOrderHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostOrderById returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostOrderById(args ...any) <-chan any {
-	return this.Fetch2Async("orderById", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostOrderById(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("orderById", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostPusherAuth returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostPusherAuth(args ...any) <-chan any {
-	return this.Fetch2Async("pusherAuth", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostPusherAuth(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("pusherAuth", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostRedeemVoucher returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostRedeemVoucher(args ...any) <-chan any {
-	return this.Fetch2Async("redeemVoucher", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostRedeemVoucher(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("redeemVoucher", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostReplaceByBuyLimit returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostReplaceByBuyLimit(args ...any) <-chan any {
-	return this.Fetch2Async("replaceByBuyLimit", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostReplaceByBuyLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replaceByBuyLimit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostReplaceByBuyInstant returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostReplaceByBuyInstant(args ...any) <-chan any {
-	return this.Fetch2Async("replaceByBuyInstant", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostReplaceByBuyInstant(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replaceByBuyInstant", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostReplaceBySellLimit returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostReplaceBySellLimit(args ...any) <-chan any {
-	return this.Fetch2Async("replaceBySellLimit", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostReplaceBySellLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replaceBySellLimit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostReplaceBySellInstant returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostReplaceBySellInstant(args ...any) <-chan any {
-	return this.Fetch2Async("replaceBySellInstant", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostReplaceBySellInstant(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("replaceBySellInstant", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostRippleDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostRippleDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("rippleDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostRippleDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rippleDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostRippleWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostRippleWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("rippleWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostRippleWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("rippleWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostSellInstant returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostSellInstant(args ...any) <-chan any {
-	return this.Fetch2Async("sellInstant", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostSellInstant(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sellInstant", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostSellLimit returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostSellLimit(args ...any) <-chan any {
-	return this.Fetch2Async("sellLimit", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostSellLimit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("sellLimit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostTransactionHistory returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostTransactionHistory(args ...any) <-chan any {
-	return this.Fetch2Async("transactionHistory", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostTransactionHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transactionHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostTraderFees returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostTraderFees(args ...any) <-chan any {
-	return this.Fetch2Async("traderFees", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostTraderFees(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("traderFees", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostTradeHistory returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostTradeHistory(args ...any) <-chan any {
-	return this.Fetch2Async("tradeHistory", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostTradeHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("tradeHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostTransfer returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostTransfer(args ...any) <-chan any {
-	return this.Fetch2Async("transfer", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostTransfer(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transfer", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostTransferHistory returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostTransferHistory(args ...any) <-chan any {
-	return this.Fetch2Async("transferHistory", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostTransferHistory(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("transferHistory", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedBitcoinDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedBitcoinDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedBitcoinDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedBitcoinDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedBitcoinDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedBitcoinCashDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedBitcoinCashDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedBitcoinCashDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedBitcoinCashDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedBitcoinCashDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedDashDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedDashDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedDashDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedDashDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedDashDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedEthereumDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedEthereumDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedEthereumDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedEthereumDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedEthereumDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedLitecoinDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedLitecoinDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedLitecoinDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedLitecoinDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedLitecoinDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedRippleDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedRippleDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedRippleDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedRippleDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedRippleDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostCancelAllOpenOrders returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostCancelAllOpenOrders(args ...any) <-chan any {
-	return this.Fetch2Async("cancelAllOpenOrders", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostCancelAllOpenOrders(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("cancelAllOpenOrders", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostWithdrawVirtualCurrency returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostWithdrawVirtualCurrency(args ...any) <-chan any {
-	return this.Fetch2Async("withdrawVirtualCurrency", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostWithdrawVirtualCurrency(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("withdrawVirtualCurrency", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostVirtualCurrencyDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostVirtualCurrencyDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("virtualCurrencyDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostVirtualCurrencyDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("virtualCurrencyDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedVirtualCurrencyDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedVirtualCurrencyDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedVirtualCurrencyDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedVirtualCurrencyDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedVirtualCurrencyDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostAdaWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostAdaWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("adaWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostAdaWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("adaWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostAdaDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostAdaDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("adaDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostAdaDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("adaDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedAdaDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedAdaDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedAdaDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedAdaDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedAdaDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostDaiWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostDaiWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("daiWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostDaiWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("daiWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostDaiDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostDaiDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("daiDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostDaiDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("daiDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedDaiDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedDaiDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedDaiDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedDaiDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedDaiDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostSolWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostSolWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("solWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostSolWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("solWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostSolDepositAddresses returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostSolDepositAddresses(args ...any) <-chan any {
-	return this.Fetch2Async("solDepositAddresses", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostSolDepositAddresses(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("solDepositAddresses", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostUnconfirmedSolDeposits returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostUnconfirmedSolDeposits(args ...any) <-chan any {
-	return this.Fetch2Async("unconfirmedSolDeposits", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostUnconfirmedSolDeposits(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("unconfirmedSolDeposits", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostBankWireWithdrawal returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostBankWireWithdrawal(args ...any) <-chan any {
-	return this.Fetch2Async("bankWireWithdrawal", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostBankWireWithdrawal(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("bankWireWithdrawal", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostLightningDeposit returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostLightningDeposit(args ...any) <-chan any {
-	return this.Fetch2Async("lightningDeposit", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostLightningDeposit(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lightningDeposit", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }
 
 // PrivatePostLightningWithdraw returns a channel that yields a JSON object.
-func (this *Coinmate) PrivatePostLightningWithdraw(args ...any) <-chan any {
-	return this.Fetch2Async("lightningWithdraw", "private", "POST", GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(1)})
+func (this *Coinmate) PrivatePostLightningWithdraw(args ...any) <-chan EndpointResult[map[string]any] {
+	return EndpointTyped[map[string]any](this.RequestAsync("lightningWithdraw", []string{"private"}, "POST", GetArg(args, 0, nil), map[string]any{"cost": float64(1)}))
 }

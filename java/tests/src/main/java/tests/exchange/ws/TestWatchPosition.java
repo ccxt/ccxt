@@ -1,10 +1,11 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import tests.exchange.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -13,24 +14,25 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchPosition extends BaseTest {
-    public CompletableFuture<Object> testWatchPosition(Exchange exchange, Object skippedProperties, Object symbol)
+    public CompletableFuture<Object> testWatchPosition(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchPosition";
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 15000);
-        while (Helpers.isLessThan(now, ends))
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
+        while ((ends != null && (now == null || now < ends)))
         {
             Object response = null;
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchPosition", new Object[]{symbol})).join();
+                response = (exchange.watchPosition(symbol, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -38,7 +40,7 @@ public class TestWatchPosition extends BaseTest {
                 // continue;
                 success = false;
             }
-            if ((java.util.Objects.equals(success, true)) && (!java.util.Objects.equals(response, null)))
+            if (Boolean.TRUE.equals(success) && (!java.util.Objects.equals(response, null)))
             {
                 Assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + symbol) + " must return a dictionary. ") + exchange.json(response)));
                 now = exchange.milliseconds();

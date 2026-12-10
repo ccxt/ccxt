@@ -6,18 +6,18 @@ import bybitRest from '../bybit.js';
 import { ArgumentsRequired, AuthenticationError, ExchangeError, BadRequest, NotSupported } from '../base/errors.js';
 import { Precise } from '../base/Precise.js';
 import { ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp } from '../base/ws/Cache.js';
-import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Liquidation, Bool, Market, NullableList, NullableDict } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, Ticker, OrderBook, Order, Trade, Tickers, Position, Balances, OrderType, OrderSide, Num, Dict, Liquidation, Bool, Market, NullableList, NullableDict, List, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class bybit extends bybitRest {
-    override describe (): any {
-        const superDescribe = super.describe ();
-        return this.deepExtend (superDescribe, this.describeData ());
+    override describe (): Dict {
+        return this.deepExtend (super.describe (), this.describeData ());
     }
 
-    describeData (): any {
+    describeData (): Dict {
         return {
             'has': {
                 'ws': true,
@@ -49,6 +49,7 @@ export default class bybit extends bybitRest {
                 'watchTradesForSymbols': true,
                 'unWatchTicker': true,
                 'unWatchTickers': true,
+                'unWatchBidsAsks': true,
                 'unWatchOHLCV': true,
                 'unWatchOHLCVForSymbols': true,
                 'unWatchOrderBook': true,
@@ -174,7 +175,7 @@ export default class bybit extends bybitRest {
         };
     }
 
-    requestId () {
+    requestId (): int {
         this.lockId ();
         const requestId = this.sum (this.safeInteger (this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
@@ -183,23 +184,24 @@ export default class bybit extends bybitRest {
     }
 
     async getUrlByMarketType (symbol: Str = undefined, isPrivate: Bool = false, method: Str = undefined, params: Dict = {}): Promise<string> {
-        const accessibility = isPrivate ? 'private' : 'public';
-        if (method === undefined) {
-            method = '';
-        }
+        const accessibility: string = (isPrivate) ? 'private' : 'public';
+        const methodValue: Str = (method === undefined) ? '' : method;
         let isUsdcSettled: Bool = undefined;
         let isSpot: Bool = undefined;
         let type: Str = undefined;
         let market: Market = undefined;
+        const wsUrls: Dict = this.safeDict (this.urls['api'], 'ws', {});
+        const accessibilityUrls: Dict = this.safeDict (wsUrls, accessibility, {});
         let url = this.urls['api']['ws'];
         if (symbol !== undefined) {
             market = this.market (symbol);
             isUsdcSettled = market['settle'] === 'USDC';
-            type = market['type'];
+            type = this.safeString (market, 'type');
         } else {
-            [ type, params ] = this.handleMarketTypeAndParams (method, undefined, params);
+            const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams (methodValue, undefined, params);
+            type = marketType;
             let defaultSettle = this.safeString (this.options, 'defaultSettle');
-            defaultSettle = this.safeString2 (params, 'settle', 'defaultSettle', defaultSettle);
+            defaultSettle = this.safeString2 (paramsMarketType, 'settle', 'defaultSettle', defaultSettle);
             isUsdcSettled = (defaultSettle === 'USDC');
         }
         isSpot = (type === 'spot');
@@ -207,30 +209,29 @@ export default class bybit extends bybitRest {
             const unified = await this.isUnifiedEnabled ();
             const isUnifiedMargin = this.safeBool (unified, 0, false);
             const isUnifiedAccount = this.safeBool (unified, 1, false);
-            if (isUsdcSettled && (isUnifiedMargin !== true) && (isUnifiedAccount !== true)) {
-                url = url[accessibility]['usdc'];
+            if (isUsdcSettled && (!isUnifiedMargin) && (!isUnifiedAccount)) {
+                url = accessibilityUrls['usdc'];
             } else {
-                url = url[accessibility]['contract'];
+                url = accessibilityUrls['contract'];
             }
         } else {
             if (isSpot) {
-                url = url[accessibility]['spot'];
+                url = accessibilityUrls['spot'];
             } else if ((type === 'swap') || (type === 'future')) {
-                let subType: Str = undefined;
-                [ subType, params ] = this.handleSubTypeAndParams (method, market, params, 'linear');
-                url = url[accessibility][subType as string];
+                const subType: Str = this.handleSubTypeAndParams (methodValue, market, params, 'linear')[0];
+                url = this.safeString (accessibilityUrls, subType);
             } else {
                 // option
-                url = url[accessibility]['option'];
+                url = accessibilityUrls['option'];
             }
         }
-        url = this.implodeHostname (url);
-        return url;
+        const urlResolved: string = this.implodeHostname (url);
+        return urlResolved;
     }
 
     cleanParams (params: Dict): Dict {
-        params = this.omit (params, [ 'type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin' ]);
-        return params;
+        const paramsOmitted: Dict = this.omit (params, [ 'type', 'subType', 'settle', 'defaultSettle', 'unifiedMargin' ]);
+        return paramsOmitted;
     }
 
     /**
@@ -269,7 +270,7 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const orderRequest = this.createOrderRequest (symbol, type, side, amount, price, params, true);
-        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
+        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         const request: Dict = {
@@ -280,7 +281,7 @@ export default class bybit extends bybitRest {
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': this.milliseconds ().toString (),
-                'X-BAPI-RECV-WINDOW': this.options['recvWindow'].toString (),
+                'X-BAPI-RECV-WINDOW': this.numberToString (this.options['recvWindow']),
             },
         };
         return await this.watch (url, requestId, request, requestId, true) as Order;
@@ -316,7 +317,7 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const orderRequest = this.editOrderRequest (id, symbol, type, side, amount, price, params);
-        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
+        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         const request: Dict = {
@@ -327,7 +328,7 @@ export default class bybit extends bybitRest {
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': this.milliseconds ().toString (),
-                'X-BAPI-RECV-WINDOW': this.options['recvWindow'].toString (),
+                'X-BAPI-RECV-WINDOW': this.numberToString (this.options['recvWindow']),
             },
         };
         return await this.watch (url, requestId, request, requestId, true) as Order;
@@ -354,7 +355,7 @@ export default class bybit extends bybitRest {
             throw new ArgumentsRequired (this.id + ' cancelOrderWs() requires a symbol argument');
         }
         const orderRequest = this.cancelOrderRequest (id, symbol, params);
-        const url = this.implodeHostname (this.urls['api']['ws']['private']['trade']);
+        const url = this.implodeHostname (this.safeString (this.urls['api']['ws']['private'], 'trade', ''));
         await this.authenticate (url);
         const requestId = this.requestId ().toString ();
         if ('orderFilter' in orderRequest) {
@@ -368,7 +369,7 @@ export default class bybit extends bybitRest {
             ],
             'header': {
                 'X-BAPI-TIMESTAMP': this.milliseconds ().toString (),
-                'X-BAPI-RECV-WINDOW': this.options['recvWindow'].toString (),
+                'X-BAPI-RECV-WINDOW': this.numberToString (this.options['recvWindow']),
             },
         };
         return await this.watch (url, requestId, request, requestId, true) as Order;
@@ -389,18 +390,17 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        const messageHash = 'ticker:' + symbol;
-        const url = await this.getUrlByMarketType (symbol, false, 'watchTicker', params);
-        params = this.cleanParams (params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const messageHash = 'ticker:' + symbolValue;
+        const url = await this.getUrlByMarketType (symbolValue, false, 'watchTicker', params);
+        const paramsValue: Dict = this.cleanParams (params);
         const options = this.safeDict (this.options, 'watchTicker', {});
-        let topic = this.safeString (options, 'name', 'tickers');
-        if ((market['spot'] !== true) && topic !== 'tickers') {
+        const topic = this.safeString (options, 'name', 'tickers');
+        if ((!this.safeBool (market, 'spot', false)) && topic !== 'tickers') {
             throw new BadRequest (this.id + ' watchTicker() only supports name tickers for contract markets');
         }
-        topic += '.' + market['id'];
-        const topics = [ topic ];
-        return await this.watchTopics (url, [ messageHash ], topics, params);
+        const topics = [ topic + '.' + this.safeString (market, 'id', '') ];
+        return await this.watchTopics (url, [ messageHash ], topics, paramsValue);
     }
 
     /**
@@ -417,26 +417,29 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols, undefined, false) as string[];
+        const symbolsValue: Strings = this.marketSymbols (symbols, undefined, false);
         const messageHashes: string[] = [];
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchTickers', params);
-        params = this.cleanParams (params);
+        const url = await this.getUrlByMarketType (symbolsValue[0], false, 'watchTickers', params);
+        const paramsValue: Dict = this.cleanParams (params);
         const options = this.safeDict (this.options, 'watchTickers', {});
         const topic = this.safeString (options, 'name', 'tickers');
-        const marketIds = this.marketIds (symbols);
+        const marketIds = this.marketIds (symbolsValue);
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
+            const marketId = this.safeString (marketIds, i, '');
             topics.push (topic + '.' + marketId);
-            messageHashes.push ('ticker:' + symbols[i]);
+            messageHashes.push ('ticker:' + this.safeString (symbolsValue, i, ''));
         }
-        const ticker = await this.watchTopics (url, messageHashes, topics, params);
+        const ticker = await this.watchTopics (url, messageHashes, topics, paramsValue);
         if (this.newUpdates) {
             const result: Dict = {};
-            result[ticker['symbol']] = ticker;
+            const tickerSymbol = this.safeString (ticker, 'symbol');
+            if (tickerSymbol !== undefined) {
+                result[tickerSymbol] = ticker;
+            }
             return result;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbols);
+        return this.filterByArray (this.tickers, 'symbol', symbolsValue);
     }
 
     /**
@@ -449,26 +452,26 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override async unWatchTickers (symbols: Strings = undefined, params = {}): Promise<any> {
+    override async unWatchTickers (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols, undefined, false) as string[];
+        const symbolsValue: Strings = this.marketSymbols (symbols, undefined, false);
         const options = this.safeDict (this.options, 'watchTickers', {});
         const topic = this.safeString (options, 'name', 'tickers');
         const messageHashes: string[] = [];
         const subMessageHashes: string[] = [];
-        const marketIds = this.marketIds (symbols);
+        const marketIds = this.marketIds (symbolsValue);
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
-            const symbol = symbols[i];
+            const marketId = this.safeString (marketIds, i, '');
+            const symbol = symbolsValue[i];
             topics.push (topic + '.' + marketId);
             subMessageHashes.push ('ticker:' + symbol);
             messageHashes.push ('unsubscribe:ticker:' + symbol);
         }
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchTickers', params);
-        return await this.unWatchTopics (url, 'ticker', symbols, messageHashes, subMessageHashes, topics, params);
+        const url = await this.getUrlByMarketType (symbolsValue[0], false, 'watchTickers', params);
+        return await this.unWatchTopics (url, 'ticker', symbolsValue, messageHashes, subMessageHashes, topics, params);
     }
 
     /**
@@ -481,8 +484,8 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    override unWatchTicker (symbol: string, params = {}): Promise<any> {
-        return this.unWatchTickers ([ symbol ], params);
+    override async unWatchTicker (symbol: string, params: Dict = {}): Promise<any> {
+        return await this.unWatchTickers ([ symbol ], params);
     }
 
     handleTicker (client: Client, message: Dict) {
@@ -604,25 +607,31 @@ export default class bybit extends bybitRest {
         const updateType = this.safeString (message, 'type', '');
         const data = this.safeDict (message, 'data', {});
         const isSpot = this.safeString (data, 'usdIndexPrice') !== undefined;
-        const type = isSpot ? 'spot' : 'contract';
-        let symbol: Str = undefined;
-        let parsed: Ticker | undefined = undefined;
-        if ((updateType === 'snapshot')) {
-            parsed = this.parseTicker (data);
-            symbol = parsed['symbol'];
-        } else if (updateType === 'delta') {
+        let type: Str = 'contract';
+        if (isSpot) {
+            type = 'spot';
+        }
+        if ((updateType !== 'snapshot') && (updateType !== 'delta')) {
+            return;
+        }
+        let symbol = '';
+        let tickerInput: Dict = data;
+        if (updateType === 'delta') {
             const topicParts = topic.split ('.');
             const topicLength = topicParts.length;
             const marketId = this.safeString (topicParts, topicLength - 1);
             const market = this.safeMarket (marketId, undefined, undefined, type);
-            symbol = market['symbol'];
+            symbol = this.safeString (market, 'symbol', '');
             // update the info in place
             const ticker = this.safeDict (this.tickers, symbol, {});
             const rawTicker = this.safeDict (ticker, 'info', {});
-            const merged = this.extend (rawTicker, data);
-            parsed = this.parseTicker (merged);
+            tickerInput = this.extend (rawTicker, data);
         }
-        if ((parsed === undefined) || (symbol === undefined)) {
+        const parsed = this.parseTicker (this.extend ({}, tickerInput));
+        if (updateType === 'snapshot') {
+            symbol = this.safeString (parsed, 'symbol', '');
+        }
+        if (symbol === '') {
             return;
         }
         const timestamp = this.safeInteger (message, 'ts');
@@ -646,26 +655,55 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols, undefined, false) as string[];
+        const symbolsValue: Strings = this.marketSymbols (symbols, undefined, false);
         const messageHashes: string[] = [];
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchBidsAsks', params);
-        params = this.cleanParams (params);
-        const marketIds = this.marketIds (symbols);
+        const url = await this.getUrlByMarketType (symbolsValue[0], false, 'watchBidsAsks', params);
+        const paramsValue: Dict = this.cleanParams (params);
+        const marketIds = this.marketIds (symbolsValue);
         const topics: string[] = [];
         for (let i = 0; i < marketIds.length; i++) {
-            const marketId = marketIds[i];
+            const marketId = this.safeString (marketIds, i, '');
             const topic = 'orderbook.1.' + marketId;
             topics.push (topic);
-            messageHashes.push ('bidask:' + symbols[i]);
+            messageHashes.push ('bidask:' + this.safeString (symbolsValue, i, ''));
         }
-        const ticker = await this.watchTopics (url, messageHashes, topics, params);
+        const ticker = await this.watchTopics (url, messageHashes, topics, paramsValue);
         if (this.newUpdates) {
             return ticker;
         }
-        return this.filterByArray (this.bidsasks, 'symbol', symbols);
+        return this.filterByArray (this.bidsasks, 'symbol', symbolsValue);
     }
 
-    parseWsBidAsk (orderbook: any, market: Market = undefined) {
+    /**
+     * @method
+     * @name bybit#unWatchBidsAsks
+     * @description unWatches best bid & ask for symbols
+     * @see https://bybit-exchange.github.io/docs/v5/websocket/public/orderbook
+     * @param {string[]} symbols unified symbol of the market to fetch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
+     */
+    override async unWatchBidsAsks (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
+        if (this.markets === undefined) {
+            await this.loadMarkets ();
+        }
+        const symbolsValue: Strings = this.marketSymbols (symbols, undefined, false);
+        const messageHashes: string[] = [];
+        const subMessageHashes: string[] = [];
+        const marketIds = this.marketIds (symbolsValue);
+        const topics: string[] = [];
+        for (let i = 0; i < marketIds.length; i++) {
+            const marketId = this.safeString (marketIds, i, '');
+            const symbol = symbolsValue[i];
+            topics.push ('orderbook.1.' + marketId);
+            subMessageHashes.push ('bidask:' + symbol);
+            messageHashes.push ('unsubscribe:bidask:' + symbol);
+        }
+        const url = await this.getUrlByMarketType (symbolsValue[0], false, 'watchBidsAsks', params);
+        return await this.unWatchTopics (url, 'bidsasks', symbolsValue, messageHashes, subMessageHashes, topics, params);
+    }
+
+    parseWsBidAsk (orderbook: WsOrderBook, market: Market = undefined): Ticker {
         const timestamp = this.safeInteger (orderbook, 'timestamp');
         const bids = this.sortBy (this.aggregate (orderbook['bids']), 0);
         const asks = this.sortBy (this.aggregate (orderbook['asks']), 0);
@@ -699,7 +737,8 @@ export default class bybit extends bybitRest {
     override async watchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         params['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols ([ [ symbol, timeframe ] ], since, limit, params);
-        return result[symbol][timeframe];
+        const bySymbol: Dict = result[symbol];
+        return bySymbol[timeframe];
     }
 
     /**
@@ -718,26 +757,28 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbols = this.getListFromObjectValues (symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType (firstSymbol, false, 'watchOHLCVForSymbols', params);
         const rawHashes: string[] = [];
         const messageHashes: string[] = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
-            const market = this.market (data[0]);
-            const symbolString = market['symbol'];
-            const unfiedTimeframe = data[1];
+            const data = this.safeList (symbolsAndTimeframes, i);
+            const market = this.market (this.safeString (data, 0, ''));
+            const symbolString: string = this.safeString (market, 'symbol', '');
+            const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
-            rawHashes.push ('kline.' + timeframeId + '.' + market['id']);
+            const marketId = this.safeString (market, 'id', '');
+            rawHashes.push ('kline.' + timeframeId + '.' + marketId);
             messageHashes.push ('ohlcv::' + symbolString + '::' + unfiedTimeframe);
         }
         const [ symbol, timeframe, stored ] = await this.watchTopics (url, messageHashes, rawHashes, params);
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limit = stored.getLimit (symbol, limit);
+            limitResolved = stored.getLimit (symbol, limit);
         }
-        const filtered = this.filterBySinceLimit (stored, since, limit, 0, true);
+        const filtered = this.filterBySinceLimit (stored, since, limitResolved, 0, true);
         return this.createOHLCVObject (symbol, timeframe, filtered);
     }
 
@@ -751,11 +792,11 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params = {}): Promise<any> {
+    override async unWatchOHLCVForSymbols (symbolsAndTimeframes: string[][], params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbols = this.getListFromObjectValues (symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex (symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols (symbols, undefined, false, true, true);
         const firstSymbol = marketSymbols[0];
         const url = await this.getUrlByMarketType (firstSymbol, false, 'watchOHLCVForSymbols', params);
@@ -763,12 +804,13 @@ export default class bybit extends bybitRest {
         const subMessageHashes: string[] = [];
         const messageHashes: string[] = [];
         for (let i = 0; i < symbolsAndTimeframes.length; i++) {
-            const data = symbolsAndTimeframes[i];
-            const market = this.market (data[0]);
-            const symbolString = market['symbol'];
-            const unfiedTimeframe = data[1];
+            const data = this.safeList (symbolsAndTimeframes, i);
+            const market = this.market (this.safeString (data, 0, ''));
+            const symbolString: string = this.safeString (market, 'symbol', '');
+            const unfiedTimeframe = this.safeString (data, 1, '');
             const timeframeId = this.safeString (this.timeframes, unfiedTimeframe, unfiedTimeframe);
-            rawHashes.push ('kline.' + timeframeId + '.' + market['id']);
+            const marketId = this.safeString (market, 'id', '');
+            rawHashes.push ('kline.' + timeframeId + '.' + marketId);
             subMessageHashes.push ('ohlcv::' + symbolString + '::' + unfiedTimeframe);
             messageHashes.push ('unsubscribe::ohlcv::' + symbolString + '::' + unfiedTimeframe);
         }
@@ -817,7 +859,7 @@ export default class bybit extends bybitRest {
         //         "type": "snapshot"
         //     }
         //
-        const data = this.safeValue (message, 'data', {});
+        const data = this.safeList (message, 'data', []);
         const topic = this.safeString (message, 'topic', '');
         const topicParts = topic.split ('.');
         const topicLength = topicParts.length;
@@ -828,14 +870,16 @@ export default class bybit extends bybitRest {
         }
         const marketId = this.safeString (topicParts, topicLength - 1);
         const isSpot = client.url.indexOf ('spot') > -1;
-        const marketType = isSpot ? 'spot' : 'contract';
+        let marketType: Str = 'contract';
+        if (isSpot) {
+            marketType = 'spot';
+        }
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
-        const ohlcvsByTimeframe = this.safeDict (this.ohlcvs, symbol);
-        if (ohlcvsByTimeframe === undefined) {
+        const symbol: string = this.safeString (market, 'symbol', '');
+        if (!(symbol in this.ohlcvs)) {
             this.ohlcvs[symbol] = {};
         }
-        if (this.safeValue (ohlcvsByTimeframe, timeframe) === undefined) {
+        if (this.safeValue (this.safeDict (this.ohlcvs, symbol), timeframe) === undefined) {
             const limit = this.safeInteger (this.options, 'OHLCVLimit', 1000);
             this.ohlcvs[symbol][timeframe] = new ArrayCacheByTimestamp (limit);
         }
@@ -865,8 +909,11 @@ export default class bybit extends bybitRest {
         //         "timestamp": 1670363219614
         //     }
         //
-        const isInverse = (this.safeBool (market, 'inverse') === true);
-        const volumeIndex = isInverse ? 'turnover' : 'volume';
+        const isInverse = this.safeBool (market, 'inverse', false);
+        let volumeIndex: Str = 'volume';
+        if (isInverse) {
+            volumeIndex = 'turnover';
+        }
         return [
             this.safeInteger (ohlcv, 'start'),
             this.safeNumber (ohlcv, 'open'),
@@ -887,8 +934,8 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
-        return this.watchOrderBookForSymbols ([ symbol ], limit, params);
+    override async watchOrderBook (symbol: string, limit: Int = undefined, params: Dict = {}): Promise<OrderBook> {
+        return await this.watchOrderBookForSymbols ([ symbol ], limit, params);
     }
 
     /**
@@ -909,16 +956,11 @@ export default class bybit extends bybitRest {
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' watchOrderBookForSymbols() requires a non-empty array of symbols');
         }
-        symbols = this.marketSymbols (symbols);
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchOrderBook', params);
-        params = this.cleanParams (params);
-        const market = this.market (symbols[0]);
-        if (limit === undefined) {
-            limit = 50;
-            if (market['option'] === true) {
-                limit = 100;
-            }
-        } else {
+        const symbolsNormalized: string[] = this.marketSymbols (symbols);
+        const url = await this.getUrlByMarketType (symbolsNormalized[0], false, 'watchOrderBook', params);
+        const paramsValue: Dict = this.cleanParams (params);
+        const market = this.market (symbolsNormalized[0]);
+        if (limit !== undefined) {
             const limits = {
                 'spot': [ 1, 50, 200, 1000 ],
                 'option': [ 25, 100 ],
@@ -926,20 +968,24 @@ export default class bybit extends bybitRest {
             };
             const selectedLimits = this.safeList2 (limits, market['type'], 'default', []);
             if (!this.inArray (limit, selectedLimits)) {
-                throw new BadRequest (this.id + ' watchOrderBookForSymbols(): for ' + market['type'] + ' markets limit can be one of: ' + this.json (selectedLimits));
+                throw new BadRequest (this.id + ' watchOrderBookForSymbols(): for ' + this.safeString (market, 'type', '') + ' markets limit can be one of: ' + this.json (selectedLimits));
             }
         }
+        const limitParam = this.safeInteger ({ 'limit': limit }, 'limit');
+        const limitDefault: number = (this.safeBool (market, 'option', false)) ? 100 : 50;
+        const limitValue: number = (limitParam === undefined) ? limitDefault : limitParam;
+        const topicPrefix = 'orderbook.' + limitValue.toString () + '.';
         const topics: string[] = [];
         const messageHashes: string[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
-            const marketId = this.marketId (symbol);
-            const topic = 'orderbook.' + limit.toString () + '.' + marketId;
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
+            const marketId = this.safeString (this.market (symbol), 'id', '');
+            const topic = topicPrefix + marketId;
             topics.push (topic);
             const messageHash = 'orderbook:' + symbol;
             messageHashes.push (messageHash);
         }
-        const orderbook = await this.watchTopics (url, messageHashes, topics, params);
+        const orderbook: WsOrderBook = await this.watchTopics (url, messageHashes, topics, paramsValue);
         return orderbook.limit ();
     }
 
@@ -953,34 +999,35 @@ export default class bybit extends bybitRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override async unWatchOrderBookForSymbols (symbols: string[], params = {}): Promise<any> {
+    override async unWatchOrderBookForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols, undefined, false);
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false);
         let channel = 'orderbook.';
-        let limit = this.safeInteger (params, 'limit');
-        if (limit !== undefined) {
-            params = this.omit (params, 'limit');
-        } else {
-            const firstMarket = this.market (symbols[0]);
-            limit = (firstMarket['spot'] === true) ? 50 : 500;
+        const limitParam = this.safeInteger (params, 'limit');
+        const paramsOmitted: Dict = (limitParam !== undefined) ? this.omit (params, 'limit') : params;
+        let defaultLimit = 500;
+        if (limitParam === undefined) {
+            const firstMarket = this.market (symbolsNormalized[0]);
+            defaultLimit = (this.safeBool (firstMarket, 'spot', false)) ? 50 : 500;
         }
+        const limit = (limitParam === undefined) ? defaultLimit : limitParam;
         channel += limit.toString ();
         const subMessageHashes: string[] = [];
         const messageHashes: string[] = [];
         const topics: string[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const marketId = market['id'];
+            const marketId = this.safeString (market, 'id', '');
             const topic = channel + '.' + marketId;
             messageHashes.push ('unsubscribe:orderbook:' + symbol);
             subMessageHashes.push ('orderbook:' + symbol);
             topics.push (topic);
         }
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchOrderBook', params);
-        return await this.unWatchTopics (url, 'orderbook', symbols, messageHashes, subMessageHashes, topics, params);
+        const url = await this.getUrlByMarketType (symbolsNormalized[0], false, 'watchOrderBook', paramsOmitted);
+        return await this.unWatchTopics (url, 'orderbook', symbolsNormalized, messageHashes, subMessageHashes, topics, paramsOmitted);
     }
 
     /**
@@ -993,8 +1040,8 @@ export default class bybit extends bybitRest {
      * @param {int} [params.limit] orderbook limit, default is undefined
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    override unWatchOrderBook (symbol: string, params = {}): Promise<any> {
-        return this.unWatchOrderBookForSymbols ([ symbol ], params);
+    override async unWatchOrderBook (symbol: string, params: Dict = {}): Promise<any> {
+        return await this.unWatchOrderBookForSymbols ([ symbol ], params);
     }
 
     handleOrderBook (client: Client, message: Dict) {
@@ -1032,15 +1079,18 @@ export default class bybit extends bybitRest {
         //     }
         //
         const topic = this.safeString (message, 'topic', '');
-        const limit = topic.split ('.')[1];
+        const limit = this.safeString (topic.split ('.'), 1);
         const isSpot = client.url.indexOf ('spot') >= 0;
         const type = this.safeString (message, 'type');
         const isSnapshot = (type === 'snapshot');
         const data = this.safeDict (message, 'data', {});
         const marketId = this.safeString (data, 's');
-        const marketType = isSpot ? 'spot' : 'contract';
+        let marketType: Str = 'contract';
+        if (isSpot) {
+            marketType = 'spot';
+        }
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         const timestamp = this.safeInteger (message, 'ts');
         if (!(symbol in this.orderbooks)) {
             this.orderbooks[symbol] = this.orderBook ();
@@ -1075,7 +1125,7 @@ export default class bybit extends bybitRest {
         bookside.storeArray (bidAsk);
     }
 
-    override handleDeltas (bookside: any, deltas: any) {
+    override handleDeltas (bookside: any, deltas: any[]) {
         for (let i = 0; i < deltas.length; i++) {
             this.handleDelta (bookside, deltas[i]);
         }
@@ -1092,8 +1142,8 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    override watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        return this.watchTradesForSymbols ([ symbol ], since, limit, params);
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        return await this.watchTradesForSymbols ([ symbol ], since, limit, params);
     }
 
     /**
@@ -1111,30 +1161,32 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols);
-        const symbolsLength = symbols.length;
+        const symbolsNormalized: string[] = this.marketSymbols (symbols);
+        const symbolsLength = symbolsNormalized.length;
         if (symbolsLength === 0) {
             throw new ArgumentsRequired (this.id + ' watchTradesForSymbols() requires a non-empty array of symbols');
         }
-        params = this.cleanParams (params);
-        const url = await this.getUrlByMarketType (symbols[0], false, 'watchTrades', params);
+        const paramsValue: Dict = this.cleanParams (params);
+        const url = await this.getUrlByMarketType (symbolsNormalized[0], false, 'watchTrades', paramsValue);
         const topics: string[] = [];
         const messageHashes: string[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const topic = 'publicTrade.' + market['id'];
+            const marketId = this.safeString (market, 'id', '');
+            const topic = 'publicTrade.' + marketId;
             topics.push (topic);
             const messageHash = 'trade:' + symbol;
             messageHashes.push (messageHash);
         }
-        const trades = await this.watchTopics (url, messageHashes, topics, params);
+        const trades: ArrayCache = await this.watchTopics (url, messageHashes, topics, paramsValue);
+        const first = this.safeDict (trades, 0);
+        const tradeSymbol = this.safeString (first, 'symbol');
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            const first = this.safeDict (trades, 0);
-            const tradeSymbol = this.safeString (first, 'symbol');
-            limit = trades.getLimit (tradeSymbol, limit);
+            limitResolved = trades.getLimit (tradeSymbol, limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     /**
@@ -1146,25 +1198,26 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override async unWatchTradesForSymbols (symbols: string[], params = {}): Promise<any> {
+    override async unWatchTradesForSymbols (symbols: string[], params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols, undefined, false, true);
-        const url = await this.getUrlByMarketType (symbols[0], false, 'unWatchTradesForSymbols', params);
+        const symbolsNormalized: string[] = this.marketSymbols (symbols, undefined, false, true);
+        const url = await this.getUrlByMarketType (symbolsNormalized[0], false, 'unWatchTradesForSymbols', params);
         const messageHashes: string[] = [];
         const topics: string[] = [];
         const subMessageHashes: string[] = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const symbol = symbols[i];
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const symbol = symbolsNormalized[i];
             const market = this.market (symbol);
-            const topic = 'publicTrade.' + market['id'];
+            const marketId = this.safeString (market, 'id', '');
+            const topic = 'publicTrade.' + marketId;
             topics.push (topic);
             const messageHash = 'unsubscribe:trade:' + symbol;
             messageHashes.push (messageHash);
             subMessageHashes.push ('trade:' + symbol);
         }
-        return await this.unWatchTopics (url, 'trades', symbols, messageHashes, subMessageHashes, topics, params);
+        return await this.unWatchTopics (url, 'trades', symbolsNormalized, messageHashes, subMessageHashes, topics, params);
     }
 
     /**
@@ -1176,8 +1229,8 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    override unWatchTrades (symbol: string, params = {}): Promise<any> {
-        return this.unWatchTradesForSymbols ([ symbol ], params);
+    override async unWatchTrades (symbol: string, params: Dict = {}): Promise<any> {
+        return await this.unWatchTradesForSymbols ([ symbol ], params);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -1200,15 +1253,18 @@ export default class bybit extends bybitRest {
         //         ]
         //     }
         //
-        const data = this.safeValue (message, 'data', {});
+        const data = this.safeList (message, 'data', []);
         const topic = this.safeString (message, 'topic', '');
         const trades = data;
         const parts = topic.split ('.');
         const isSpot = client.url.indexOf ('spot') >= 0;
-        const marketType = (isSpot) ? 'spot' : 'contract';
+        let marketType: Str = 'contract';
+        if (isSpot) {
+            marketType = 'spot';
+        }
         const marketId = this.safeString (parts, 1);
         const market = this.safeMarket (marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol: string = this.safeString (market, 'symbol', '');
         let stored = this.safeValue (this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -1256,23 +1312,28 @@ export default class bybit extends bybitRest {
         //     }
         //
         const id = this.safeStringN (trade, [ 'i', 'T', 'v' ]);
-        const isContract = ('BT' in trade);
-        let marketType = isContract ? 'contract' : 'spot';
+        const isContract = (this.safeBool (trade, 'BT') !== undefined);
+        let marketType: string = 'spot';
+        if (isContract) {
+            marketType = 'contract';
+        }
         if (market !== undefined) {
-            marketType = market['type'];
+            marketType = this.safeString (market, 'type', marketType);
         }
         const marketId = this.safeString (trade, 's');
-        market = this.safeMarket (marketId, market, undefined, marketType);
-        const symbol = market['symbol'];
+        const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
+        const symbol: string = this.safeString (marketResolved, 'symbol', '');
         const timestamp = this.safeInteger2 (trade, 't', 'T');
         let side = this.safeStringLower (trade, 'S');
         let takerOrMaker: Str = undefined;
-        const m = this.safeValue (trade, 'm');
         if (side === undefined) {
-            side = (m === true) ? 'buy' : 'sell';
+            side = 'sell';
+            if (this.safeBool (trade, 'm', false)) {
+                side = 'buy';
+            }
         } else {
             // spot private
-            takerOrMaker = m;
+            takerOrMaker = this.safeValue (trade, 'm');
         }
         const price = this.safeString (trade, 'p');
         const amount = this.safeString2 (trade, 'q', 'v');
@@ -1291,7 +1352,7 @@ export default class bybit extends bybitRest {
             'amount': amount,
             'cost': undefined,
             'fee': undefined,
-        }, market);
+        }, marketResolved);
     }
 
     getPrivateType (url: string): string {
@@ -1324,28 +1385,30 @@ export default class bybit extends bybitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
+        let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
-            symbol = this.symbol (symbol);
-            messageHash += ':' + symbol;
+            symbolResolved = this.symbol (symbol);
+            messageHash += ':' + symbolResolved;
         }
-        const url = await this.getUrlByMarketType (symbol, true, method, params);
+        const url = await this.getUrlByMarketType (symbolResolved, true, method, params);
         await this.authenticate (url);
-        const topicByMarket: Dict = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        };
-        let topic: Str = this.safeString (topicByMarket, this.getPrivateType (url));
-        let executionFast = false;
-        [ executionFast, params ] = this.handleOptionAndParams (params, 'watchMyTrades', 'executionFast', false);
+        const privateType = this.getPrivateType (url);
+        let topic = 'execution';
+        if (privateType === 'spot') {
+            topic = 'ticketInfo';
+        } else if (privateType === 'usdc') {
+            topic = 'user.openapi.perp.trade';
+        }
+        const [ executionFast, paramsExecutionFast ] = this.handleOptionBoolAndParams (params, 'watchMyTrades', 'executionFast', false);
         if (executionFast) {
             topic = 'execution.fast';
         }
-        const trades = await this.watchTopics (url, [ messageHash ], [ topic ], params);
+        const trades: ArrayCacheBySymbolById = await this.watchTopics (url, [ messageHash ], [ topic ], paramsExecutionFast);
+        let limitResolved: Int = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (symbol, limit);
+            limitResolved = trades.getLimit (symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit (trades, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit (trades, symbolResolved, since, limitResolved, true);
     }
 
     /**
@@ -1360,7 +1423,7 @@ export default class bybit extends bybitRest {
      * @param {boolean} [params.executionFast] use fast execution
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchMyTrades (symbol: Str = undefined, params = {}): Promise<any> {
+    override async unWatchMyTrades (symbol: Str = undefined, params: Dict = {}): Promise<any> {
         const method = 'watchMyTrades';
         const messageHash = 'unsubscribe:myTrades';
         const subHash = 'myTrades';
@@ -1372,18 +1435,18 @@ export default class bybit extends bybitRest {
         }
         const url = await this.getUrlByMarketType (symbol, true, method, params);
         await this.authenticate (url);
-        const topicByMarket: Dict = {
-            'spot': 'ticketInfo',
-            'unified': 'execution',
-            'usdc': 'user.openapi.perp.trade',
-        };
-        let topic: Str = this.safeString (topicByMarket, this.getPrivateType (url));
-        let executionFast = false;
-        [ executionFast, params ] = this.handleOptionAndParams (params, 'watchMyTrades', 'executionFast', false);
+        const privateType = this.getPrivateType (url);
+        let topic = 'execution';
+        if (privateType === 'spot') {
+            topic = 'ticketInfo';
+        } else if (privateType === 'usdc') {
+            topic = 'user.openapi.perp.trade';
+        }
+        const [ executionFast, paramsExecutionFast ] = this.handleOptionBoolAndParams (params, 'watchMyTrades', 'executionFast', false);
         if (executionFast) {
             topic = 'execution.fast';
         }
-        return await this.unWatchTopics (url, 'myTrades', [ ], [ messageHash ], [ subHash ], [ topic ], params);
+        return await this.unWatchTopics (url, 'myTrades', [ ], [ messageHash ], [ subHash ], [ topic ], paramsExecutionFast);
     }
 
     handleMyTrades (client: Client, message: Dict) {
@@ -1474,10 +1537,7 @@ export default class bybit extends bybitRest {
         const topic = this.safeString (message, 'topic', '');
         const spot = topic === 'ticketInfo';
         const executionFast = topic === 'execution.fast';
-        let data = this.safeList (message, 'data', []);
-        if (!Array.isArray (data)) {
-            data = this.safeList (data, 'result', []);
-        }
+        const data = this.safeList (message, 'data', []);
         if (this.myTrades === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             this.myTrades = new ArrayCacheBySymbolById (limit);
@@ -1501,7 +1561,7 @@ export default class bybit extends bybitRest {
             execTypes = execTypeOption;
         }
         for (let i = 0; i < data.length; i++) {
-            const rawTrade = data[i];
+            const rawTrade = this.safeDict (data, i, {});
             let parsed: Trade | undefined = undefined;
             if (spot && !executionFast) {
                 parsed = this.parseWsTrade (rawTrade);
@@ -1516,7 +1576,7 @@ export default class bybit extends bybitRest {
                 }
                 parsed = this.parseTrade (rawTrade);
             }
-            const symbol = parsed['symbol'];
+            const symbol = this.safeString (parsed, 'symbol');
             if (symbol === undefined) {
                 continue;
             }
@@ -1550,29 +1610,30 @@ export default class bybit extends bybitRest {
         }
         const method = 'watchPositions';
         let messageHash = '';
+        let symbolsNormalized = symbols;
         if ((symbols !== undefined) && !this.isEmpty (symbols)) {
-            symbols = this.marketSymbols (symbols);
-            messageHash = '::' + symbols.join (',');
+            const marketSymbols = this.marketSymbols (symbols);
+            symbolsNormalized = marketSymbols;
+            messageHash = '::' + marketSymbols.join (',');
         }
-        const firstSymbol = this.safeString (symbols, 0);
+        const firstSymbol = this.safeString (symbolsNormalized, 0);
         const url = await this.getUrlByMarketType (firstSymbol, true, method, params);
         messageHash = 'positions' + messageHash;
         const client = this.client (url);
         await this.authenticate (url);
-        this.setPositionsCache (client, symbols);
+        this.setPositionsCache (client, symbolsNormalized);
         const cache = this.positions;
         const fetchPositionsSnapshot = this.handleOption ('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption ('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future ('fetchPositionsSnapshot');
-            return this.filterBySymbolsSinceLimit (snapshot, symbols, since, limit, true);
+            return this.filterBySymbolsSinceLimit (snapshot, symbolsNormalized, since, limit, true);
         }
-        const topics = [ 'position' ];
-        const newPositions = await this.watchTopics (url, [ messageHash ], topics, params);
+        const newPositions = await this.watchTopics (url, [ messageHash ], [ 'position' ], params);
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit (cache, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit (cache, symbolsNormalized, since, limit, true);
     }
 
     setPositionsCache (client: Client, symbols: Strings = undefined) {
@@ -1593,19 +1654,15 @@ export default class bybit extends bybitRest {
 
     async loadPositionsSnapshot (client: Client, messageHash: string) {
         // as only one ws channel gives positions for all types, for snapshot must load all positions
-        const fetchFunctions = [
-            this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'linear' }),
-            this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'inverse' }),
-        ];
-        const promises = await Promise.all (fetchFunctions);
+        const linearPositions = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'linear' });
+        const inversePositions = await this.fetchPositions (undefined, { 'type': 'swap', 'subType': 'inverse' });
         this.positions = new ArrayCacheBySymbolBySide ();
         const cache = this.positions;
-        for (let i = 0; i < promises.length; i++) {
-            const positions = promises[i];
-            for (let ii = 0; ii < positions.length; ii++) {
-                const position = positions[ii];
-                cache.append (position);
-            }
+        for (let i = 0; i < linearPositions.length; i++) {
+            cache.append (linearPositions[i]);
+        }
+        for (let i = 0; i < inversePositions.length; i++) {
+            cache.append (inversePositions[i]);
         }
         // don't remove the future from the .futures cache
         if (messageHash in client.futures) {
@@ -1660,7 +1717,7 @@ export default class bybit extends bybitRest {
         }
         const cache = this.positions;
         const newPositions: Position[] = [];
-        const rawPositions = this.safeList (message, 'data', []);
+        const rawPositions: Dict[] = this.safeList (message, 'data', []);
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
             const position = this.parsePosition (rawPosition);
@@ -1704,7 +1761,7 @@ export default class bybit extends bybitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} status of the unwatch request
      */
-    override async unWatchPositions (symbols: Strings = undefined, params = {}): Promise<any> {
+    override async unWatchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1716,7 +1773,7 @@ export default class bybit extends bybitRest {
         }
         const url = await this.getUrlByMarketType (undefined, true, method, params);
         await this.authenticate (url);
-        const topics = [ 'position' ];
+        const topics: string[] = [ 'position' ];
         return await this.unWatchTopics (url, 'positions', symbols, [ messageHash ], [ subHash ], topics, params);
     }
 
@@ -1737,18 +1794,17 @@ export default class bybit extends bybitRest {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        symbol = market['symbol'];
-        const url = await this.getUrlByMarketType (symbol, false, 'watchLiquidations', params);
-        params = this.cleanParams (params);
-        let method: Str = undefined;
-        [ method, params ] = this.handleOptionAndParams (params, 'watchLiquidations', 'method', 'allLiquidation');
-        const messageHash = 'liquidations::' + symbol;
-        const topic = method + '.' + market['id'];
-        const newLiquidation = await this.watchTopics (url, [ messageHash ], [ topic ], params);
+        const symbolValue: string = this.safeString (market, 'symbol', '');
+        const url = await this.getUrlByMarketType (symbolValue, false, 'watchLiquidations', params);
+        const [ method, paramsMethod ] = this.handleOptionStringAndParams (this.cleanParams (params), 'watchLiquidations', 'method', 'allLiquidation');
+        const messageHash = 'liquidations::' + symbolValue;
+        const marketId = this.safeString (market, 'id', '');
+        const topic = method + '.' + marketId;
+        const newLiquidation: Liquidation[] = await this.watchTopics (url, [ messageHash ], [ topic ], paramsMethod);
         if (this.newUpdates) {
             return newLiquidation;
         }
-        return this.filterBySymbolsSinceLimit (this.liquidations, [ symbol ], since, limit, true);
+        return this.filterBySymbolsSinceLimit (this.liquidations, [ symbolValue ], since, limit, true);
     }
 
     handleLiquidation (client: Client, message: Dict) {
@@ -1782,18 +1838,18 @@ export default class bybit extends bybitRest {
         //     }
         //
         if (Array.isArray (message['data'])) {
-            const rawLiquidations = this.safeList (message, 'data', []);
+            const rawLiquidations: Dict[] = this.safeList (message, 'data', []);
             for (let i = 0; i < rawLiquidations.length; i++) {
-                const rawLiquidation = rawLiquidations[i];
+                const rawLiquidation = this.safeDict (rawLiquidations, i);
                 const marketId = this.safeString (rawLiquidation, 's');
                 const market = this.safeMarket (marketId, undefined, '', 'contract');
-                const symbol = market['symbol'];
+                const symbol: string = this.safeString (market, 'symbol', '');
                 const liquidation = this.parseWsLiquidation (rawLiquidation, market);
                 if (this.liquidations === undefined) {
                     const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
                     this.liquidations = new ArrayCache (limit);
                 }
-                const cache = this.liquidations;
+                const cache: ArrayCache = this.liquidations;
                 cache.append (liquidation);
                 client.resolve ([ liquidation ], 'liquidations');
                 client.resolve ([ liquidation ], 'liquidations::' + symbol);
@@ -1802,20 +1858,20 @@ export default class bybit extends bybitRest {
             const rawLiquidation = this.safeDict (message, 'data', {});
             const marketId = this.safeString (rawLiquidation, 'symbol');
             const market = this.safeMarket (marketId, undefined, '', 'contract');
-            const symbol = market['symbol'];
+            const symbol: string = this.safeString (market, 'symbol', '');
             const liquidation = this.parseWsLiquidation (rawLiquidation, market);
             if (this.liquidations === undefined) {
                 const limit = this.safeInteger (this.options, 'liquidationsLimit', 1000);
                 this.liquidations = new ArrayCache (limit);
             }
-            const cache = this.liquidations;
+            const cache: ArrayCache = this.liquidations;
             cache.append (liquidation);
             client.resolve ([ liquidation ], 'liquidations');
             client.resolve ([ liquidation ], 'liquidations::' + symbol);
         }
     }
 
-    parseWsLiquidation (liquidation: any, market: Market = undefined) {
+    parseWsLiquidation (liquidation: NullableDict, market: Market = undefined): Liquidation {
         //
         //     {
         //         "price": "0.03803",
@@ -1834,15 +1890,24 @@ export default class bybit extends bybitRest {
         //     }
         //
         const marketId = this.safeString2 (liquidation, 'symbol', 's');
-        market = this.safeMarket (marketId, market, '', 'contract');
+        const marketResolved: Market = this.safeMarket (marketId, market, '', 'contract');
         const timestamp = this.safeInteger2 (liquidation, 'updatedTime', 'T');
+        // bybit sends the side of the liquidated position (Buy - a long was liquidated),
+        // the unified side is the side of the liquidation order, as on binance and okx
+        const positionSide = this.safeStringLower2 (liquidation, 'side', 'S');
+        let side: Str = undefined;
+        if (positionSide === 'buy') {
+            side = 'sell';
+        } else if (positionSide === 'sell') {
+            side = 'buy';
+        }
         return this.safeLiquidation ({
             'info': liquidation,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'contracts': this.safeNumber2 (liquidation, 'size', 'v'),
-            'contractSize': this.safeNumber (market, 'contractSize'),
+            'contractSize': this.safeNumber (marketResolved, 'contractSize'),
             'price': this.safeNumber2 (liquidation, 'price', 'p'),
-            'side': this.safeStringLower2 (liquidation, 'side', 'S'),
+            'side': side,
             'baseValue': undefined,
             'quoteValue': undefined,
             'timestamp': timestamp,
@@ -1867,23 +1932,29 @@ export default class bybit extends bybitRest {
         }
         const method = 'watchOrders';
         let messageHash = 'orders';
+        let symbolResolved: Str = undefined;
         if (symbol !== undefined) {
-            symbol = this.symbol (symbol);
-            messageHash += ':' + symbol;
+            symbolResolved = this.symbol (symbol);
+            messageHash += ':' + symbolResolved;
         }
-        const url = await this.getUrlByMarketType (symbol, true, method, params);
+        const url = await this.getUrlByMarketType (symbolResolved, true, method, params);
         await this.authenticate (url);
-        const topicsByMarket: Dict = {
-            'spot': [ 'order', 'stopOrder' ],
-            'unified': [ 'order' ],
-            'usdc': [ 'user.openapi.perp.order' ],
-        };
-        const topics = this.safeList (topicsByMarket, this.getPrivateType (url));
-        const orders = await this.watchTopics (url, [ messageHash ], topics, params);
-        if (this.newUpdates) {
-            limit = orders.getLimit (symbol, limit);
+        const privateType = this.getPrivateType (url);
+        const topics: string[] = [];
+        if (privateType === 'usdc') {
+            topics.push ('user.openapi.perp.order');
+        } else {
+            topics.push ('order');
+            if (privateType === 'spot') {
+                topics.push ('stopOrder');
+            }
         }
-        return this.filterBySymbolSinceLimit (orders, symbol, since, limit, true);
+        const orders: ArrayCacheBySymbolById = await this.watchTopics (url, [ messageHash ], topics, params);
+        let limitResolved: Int = limit;
+        if (this.newUpdates) {
+            limitResolved = orders.getLimit (symbolResolved, limit);
+        }
+        return this.filterBySymbolSinceLimit (orders, symbolResolved, since, limitResolved, true);
     }
 
     /**
@@ -1896,7 +1967,7 @@ export default class bybit extends bybitRest {
      * @param {boolean} [params.unifiedMargin] use unified margin account
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    override async unWatchOrders (symbol: Str = undefined, params = {}): Promise<any> {
+    override async unWatchOrders (symbol: Str = undefined, params: Dict = {}): Promise<any> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1908,12 +1979,16 @@ export default class bybit extends bybitRest {
         }
         const url = await this.getUrlByMarketType (symbol, true, method, params);
         await this.authenticate (url);
-        const topicsByMarket: Dict = {
-            'spot': [ 'order', 'stopOrder' ],
-            'unified': [ 'order' ],
-            'usdc': [ 'user.openapi.perp.order' ],
-        };
-        const topics = this.safeList (topicsByMarket, this.getPrivateType (url));
+        const privateType = this.getPrivateType (url);
+        const topics: string[] = [];
+        if (privateType === 'usdc') {
+            topics.push ('user.openapi.perp.order');
+        } else {
+            topics.push ('order');
+            if (privateType === 'spot') {
+                topics.push ('stopOrder');
+            }
+        }
         return await this.unWatchTopics (url, 'orders', [ ], [ messageHash ], [ subHash ], topics, params);
     }
 
@@ -2033,22 +2108,11 @@ export default class bybit extends bybitRest {
             this.orders = new ArrayCacheBySymbolById (limit);
         }
         const orders = this.orders;
-        let rawOrders = this.safeList (message, 'data', []);
-        const first = this.safeDict (rawOrders, 0, {});
-        const category = this.safeString (first, 'category');
-        const isSpot = category === 'spot';
-        if (!isSpot) {
-            rawOrders = this.safeValue (rawOrders, 'result', rawOrders);
-        }
+        const rawOrders = this.safeList (message, 'data', []);
         const symbols: Dict = {};
         for (let i = 0; i < rawOrders.length; i++) {
-            const parsed = this.parseOrder (rawOrders[i]);
-            // if (isSpot) {
-            //     parsed = this.parseWsSpotOrder (rawOrders[i]);
-            // } else {
-            //     parsed = this.parseOrder (rawOrders[i]);
-            // }
-            const symbol = parsed['symbol'];
+            const parsed = this.parseOrder (this.safeDict (rawOrders, i, {}));
+            const symbol = this.safeString (parsed, 'symbol');
             if (symbol === undefined) {
                 continue;
             }
@@ -2078,20 +2142,14 @@ export default class bybit extends bybitRest {
         }
         const method = 'watchBalance';
         let messageHash = 'balances';
-        let type: Str = undefined;
-        [ type, params ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params);
-        let subType: Str = undefined;
-        [ subType, params ] = this.handleSubTypeAndParams ('watchBalance', undefined, params);
+        const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('watchBalance', undefined, params);
+        const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('watchBalance', undefined, paramsMarketType);
         const unified = await this.isUnifiedEnabled ();
         const isUnifiedMargin = this.safeBool (unified, 0, false);
         const isUnifiedAccount = this.safeBool (unified, 1, false);
-        const url = await this.getUrlByMarketType (undefined, true, method, params);
+        const url = await this.getUrlByMarketType (undefined, true, method, paramsSubType);
         await this.authenticate (url);
-        const topicByMarket: Dict = {
-            'spot': 'outboundAccountInfo',
-            'unified': 'wallet',
-        };
-        if (isUnifiedAccount === true) {
+        if (isUnifiedAccount) {
             // unified account
             if (subType === 'inverse') {
                 messageHash += ':contract';
@@ -2099,7 +2157,7 @@ export default class bybit extends bybitRest {
                 messageHash += ':unified';
             }
         }
-        if ((isUnifiedMargin !== true) && (isUnifiedAccount !== true)) {
+        if ((!isUnifiedMargin) && (!isUnifiedAccount)) {
             // normal account using v5
             if (type === 'spot') {
                 messageHash += ':spot';
@@ -2107,7 +2165,7 @@ export default class bybit extends bybitRest {
                 messageHash += ':contract';
             }
         }
-        if (isUnifiedMargin === true) {
+        if (isUnifiedMargin) {
             // unified margin account using v5
             if (type === 'spot') {
                 messageHash += ':spot';
@@ -2119,8 +2177,16 @@ export default class bybit extends bybitRest {
                 }
             }
         }
-        const topics = [ this.safeString (topicByMarket, this.getPrivateType (url)) ];
-        return await this.watchTopics (url, [ messageHash ], topics, params);
+        const privateType = this.getPrivateType (url);
+        if (privateType === 'usdc') {
+            throw new NotSupported (this.id + ' watchBalance() is not supported on the usdc private stream');
+        }
+        let topic = 'wallet';
+        if (privateType === 'spot') {
+            topic = 'outboundAccountInfo';
+        }
+        const topics: string[] = [ topic ];
+        return await this.watchTopics (url, [ messageHash ], topics, paramsSubType);
     }
 
     handleBalance (client: Client, message: Dict) {
@@ -2276,7 +2342,7 @@ export default class bybit extends bybitRest {
         let account: Str = undefined;
         if (topic === 'outboundAccountInfo') {
             account = 'spot';
-            const data = this.safeList (message, 'data', []);
+            const data: Dict[] = this.safeList (message, 'data', []);
             for (let i = 0; i < data.length; i++) {
                 const B = this.safeList (data[i], 'B', []);
                 rawBalances = this.arrayConcat (rawBalances, B);
@@ -2284,26 +2350,27 @@ export default class bybit extends bybitRest {
             info = rawBalances;
         }
         if (topic === 'wallet') {
-            const data = this.safeValue (message, 'data', {});
+            const data: List = this.safeList (message, 'data', []);
             for (let i = 0; i < data.length; i++) {
                 const result = this.safeDict (data, 0, {});
                 account = this.safeStringLower (result, 'accountType');
                 rawBalances = this.arrayConcat (rawBalances, this.safeList (result, 'coin', []));
             }
-            info = data;
+            info = this.safeList (message, 'data', []);
         }
         for (let i = 0; i < rawBalances.length; i++) {
-            this.parseWsBalance (rawBalances[i], account);
+            this.parseWsBalance (this.safeDict (rawBalances, i, {}), account);
         }
         if (account !== undefined) {
             if (this.safeDict (this.balance, account) === undefined) {
                 this.balance[account] = {};
             }
-            this.balance[account]['info'] = info;
+            const balance = this.safeDict (this.balance, account, {});
+            balance['info'] = info;
             const timestamp = this.safeInteger (message, 'ts');
-            this.balance[account]['timestamp'] = timestamp;
-            this.balance[account]['datetime'] = this.iso8601 (timestamp);
-            this.balance[account] = this.safeBalance (this.balance[account]);
+            balance['timestamp'] = timestamp;
+            balance['datetime'] = this.iso8601 (timestamp);
+            this.balance[account] = this.safeBalance (balance);
             messageHash = 'balances:' + account;
             client.resolve (this.balance[account], messageHash);
         } else {
@@ -2363,12 +2430,11 @@ export default class bybit extends bybitRest {
         // is the consistent total, the spot rows fall back to the wallet balance
         account['total'] = this.safeString2 (balance, 'equity', 'walletBalance');
         if (accountType !== undefined) {
-            if (this.safeDict (this.balance, accountType) === undefined) {
-                this.balance[accountType] = {};
+            const accountBalance = this.safeDict (this.balance, accountType, {});
+            if (code !== undefined) {
+                accountBalance[code] = account;
             }
-            if ((accountType !== undefined) && (code !== undefined)) {
-                this.balance[accountType][code] = account;
-            }
+            this.balance[accountType] = accountBalance;
         } else {
             if (code !== undefined) {
                 this.balance[code] = account;
@@ -2376,16 +2442,16 @@ export default class bybit extends bybitRest {
         }
     }
 
-    async watchTopics (url: string, messageHashes: string[], topics: any, params: Dict = {}) {
+    async watchTopics (url: string, messageHashes: string[], topics: string[], params: Dict = {}) {
         const client = this.client (url);
         const newTopics: string[] = [];
         const topicsLength = topics.length;
         const messageHashesLength = messageHashes.length;
         if (topicsLength === messageHashesLength) {
-            for (let i = 0; i < topicsLength; i++) {
+            for (let i = 0; i < messageHashesLength; i++) {
                 const messageHash = messageHashes[i];
                 if (!(messageHash in client.subscriptions)) {
-                    newTopics.push (topics[i]);
+                    newTopics.push (this.safeString (topics, i, ''));
                 }
             }
         } else {
@@ -2399,7 +2465,8 @@ export default class bybit extends bybitRest {
                 const recordedTopics = this.safeList (existing, 'topics', []);
                 const recordedLength = recordedTopics.length;
                 for (let j = 0; j < recordedLength; j++) {
-                    subscribedTopics[recordedTopics[j]] = true;
+                    const recordedTopic: string = this.safeString (recordedTopics, j, '');
+                    subscribedTopics[recordedTopic] = true;
                 }
             }
             for (let i = 0; i < topicsLength; i++) {
@@ -2428,7 +2495,7 @@ export default class bybit extends bybitRest {
         return await this.watchMultiple (url, messageHashes, message, messageHashes, subscription);
     }
 
-    async unWatchTopics (url: string, topic: string, symbols: Strings, messageHashes: string[], subMessageHashes: string[], topics: any, params: Dict = {}, subExtension: Dict = {}) {
+    async unWatchTopics (url: string, topic: string, symbols: Strings, messageHashes: string[], subMessageHashes: string[], topics: string[], params: Dict = {}, subExtension: Dict = {}) {
         const reqId = this.requestId ();
         const request: Dict = {
             'op': 'unsubscribe',
@@ -2470,7 +2537,7 @@ export default class bybit extends bybitRest {
         return await future;
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //   {
         //       "success": false,
@@ -2524,8 +2591,8 @@ export default class bybit extends bybitRest {
                 throw new ExchangeError (feedback);
             }
             const success = this.safeBool (message, 'success');
-            if ((success !== undefined) && (success !== true)) {
-                const ret_msg = this.safeString (message, 'ret_msg');
+            if ((success !== undefined) && (!success)) {
+                const ret_msg = this.safeString (message, 'ret_msg', '');
                 const request = this.safeDict (message, 'request', {});
                 const op = this.safeString (request, 'op');
                 if (op === 'auth') {
@@ -2712,10 +2779,10 @@ export default class bybit extends bybitRest {
         //        "conn_id": "d266o6hqo29sqmnq4vk0-1yus1"
         //    }
         //
-        const success = this.safeBool (message, 'success');
+        const success = this.safeBool (message, 'success', false);
         const code = this.safeInteger (message, 'retCode');
         const messageHash = 'authenticated';
-        if ((success === true) || (code === 0)) {
+        if (success || (code === 0)) {
             const future = this.safeValue (client.futures, messageHash);
             future.resolve (true);
         } else {
@@ -2773,13 +2840,15 @@ export default class bybit extends bybitRest {
                 if (reqId !== subId) {
                     continue;
                 }
-                const messageHashes = this.safeList (subscription, 'messageHashes', []);
+                const messageHashes: Strings = this.safeStringList (subscription, [ 'messageHashes' ]);
                 const subMessageHashes = this.safeList (subscription, 'subMessageHashes', []);
-                for (let j = 0; j < messageHashes.length; j++) {
-                    const unsubHash = messageHashes[j];
-                    const subHash = subMessageHashes[j];
-                    const usePrefix = (subHash === 'orders') || (subHash === 'myTrades') || (subHash === 'positions');
-                    this.cleanUnsubscription (client, subHash, unsubHash, usePrefix);
+                if (messageHashes !== undefined) {
+                    for (let j = 0; j < messageHashes.length; j++) {
+                        const unsubHash = messageHashes[j];
+                        const subHash = this.safeString (subMessageHashes, j);
+                        const usePrefix = (subHash === 'orders') || (subHash === 'myTrades') || (subHash === 'positions');
+                        this.cleanUnsubscription (client, subHash, unsubHash, usePrefix);
+                    }
                 }
                 this.cleanCache (subscription);
             }

@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,22 +10,22 @@ use ccxt::exchange_generated::ExchangeBase;
 pub fn testIsJsonEncodedObject() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("{\"key\":\"value\"}".to_string())]))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("{}".to_string())]))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("[]".to_string())]))));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{\"key\":\"value\"}".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{}".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[]".into())]));
     // todo: the belows  are not ideal, but currently valid
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("{x".to_string())]))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("[x".to_string())]))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("{".to_string())]))));
-    assert!(ccxt::runtime::is_true(&(exchange.is_json_encoded_object(&[Value::Str("[".to_string())]))));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{x".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[x".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("{".into())]));
+    assert!(exchange.is_json_encoded_object(&[Value::Str("[".into())]));
     // invalid
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("x".to_string())]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("".to_string())]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("}".to_string())]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("]".to_string())]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("null".to_string())]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.is_json_encoded_object(&[Value::Str("undefined".to_string())]))))));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("x".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("}".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("]".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("null".into())]));
+    assert!(!exchange.is_json_encoded_object(&[Value::Str("undefined".into())]));
 }

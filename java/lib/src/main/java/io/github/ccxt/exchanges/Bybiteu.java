@@ -5,11 +5,11 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BybiteuApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 
 public class Bybiteu extends BybiteuApi
 {
@@ -21,7 +21,7 @@ public class Bybiteu extends BybiteuApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "bybiteu" );
@@ -70,6 +70,10 @@ public class Bybiteu extends BybiteuApi
             }} );
             put( "options", new HashMap<String, Object>() {{
                 put( "mica", true );
+                put( "defaultType", "spot" );
+                put( "fetchMarkets", new HashMap<String, Object>() {{
+                    put( "types", new ArrayList<Object>(Arrays.asList("spot")) );
+                }} );
             }} );
         }});
     }

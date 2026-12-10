@@ -45,38 +45,43 @@ public partial class luno : ccxt.luno
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string subscriptionHash = ("/stream/" + ((market.ContainsKey("id") ? market["id"] : null)));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? marketId = this.safeString(market, "id", "");
+        string subscriptionHash = ("/stream/" + marketId);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "symbol", symbolVar },
+            { "symbol", symbolValue },
         };
-        object url = add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), subscriptionHash);
-        string messageHash = ("trades:" + (symbolVar));
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchTrades() has no websocket url")) ;
+        }
+        string url = (wsUrl + subscriptionHash);
+        string messageHash = ("trades:" + symbolValue);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "api_key_id", this.apiKey },
             { "api_key_secret", this.secret },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object trades = await this.watch(url, messageHash, request, subscriptionHash, subscription);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, request, subscriptionHash, subscription));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message, object subscription)
+    public virtual void handleTrades(WebSocketClient client, object message, IDictionary<string, object> subscription)
     {
         //
         //     {
@@ -99,27 +104,28 @@ public partial class luno : ccxt.luno
         {
             return;
         }
-        object symbol = getValue(subscription, "symbol");
+        string? symbol = this.safeString(subscription, "symbol", "");
         Dictionary<string, object> market = this.market(symbol);
-        string messageHash = ("trades:" + (symbol));
-        object stored = this.safeValue(this.trades, symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = ("trades:" + symbolValue);
+        ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbolValue));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             stored = new ArrayCache(limit);
-            ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
+            this.trades[(string)symbolValue] = stored;
         }
         for (int i = 0; i < rawTrades.Count; i++)
         {
-            object rawTrade = rawTrades[i];
-            Dictionary<string, object> trade = this.parseTrade(rawTrade, market);
-            callDynamically(stored, "append", new object[] {trade});
+            IDictionary<string, object> rawTrade = ((IDictionary<string, object>)rawTrades[i]);
+            ccxt.Trade trade = this.parseTrade(rawTrade, market);
+            stored.append(ccxt.BaseExchange.FromTrade(trade));
         }
-        ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
-        (client as WebSocketClient).resolve(getValue(this.trades, symbol), messageHash);
+        this.trades[(string)symbolValue] = stored;
+        client.resolve(stored, messageHash);
     }
 
-    public override Dictionary<string, object> parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // watchTrades (public)
@@ -132,7 +138,7 @@ public partial class luno : ccxt.luno
         //       "order_id": "BXEEU4S2BWF5WRB"
         //     }
         //
-        object symbol = ((market == null)) ? null : getValue(market, "symbol");
+        string? symbol = this.safeString(market, "symbol");
         return this.safeTrade(new Dictionary<string, object>() {
             { "info", trade },
             { "id", null },
@@ -161,33 +167,38 @@ public partial class luno : ccxt.luno
      * @param {string} [params.type] accepts l2 or l3 for level 2 or level 3 order book
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string subscriptionHash = ("/stream/" + ((market.ContainsKey("id") ? market["id"] : null)));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? marketId = this.safeString(market, "id", "");
+        string subscriptionHash = ("/stream/" + marketId);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
-            { "symbol", symbolVar },
+            { "symbol", symbolValue },
         };
-        object url = add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), subscriptionHash);
-        string messageHash = ("orderbook:" + (symbolVar));
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchOrderBook() has no websocket url")) ;
+        }
+        string url = (wsUrl + subscriptionHash);
+        string messageHash = ("orderbook:" + symbolValue);
         Dictionary<string, object> subscribe = new Dictionary<string, object>() {
             { "api_key_id", this.apiKey },
             { "api_key_secret", this.secret },
         };
         Dictionary<string, object> request = this.deepExtend(subscribe, parameters);
-        object orderbook = await this.watch(url, messageHash, request, subscriptionHash, subscription);
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, request, subscriptionHash, subscription));
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message, object subscription)
+    public virtual void handleOrderBook(WebSocketClient client, object message, IDictionary<string, object> subscription)
     {
         //
         //     {
@@ -221,32 +232,39 @@ public partial class luno : ccxt.luno
         //         "timestamp": 1660598775360
         //     }
         //
-        object symbol = getValue(subscription, "symbol");
-        string messageHash = ("orderbook:" + (symbol));
+        string? symbol = this.safeString(subscription, "symbol", "");
+        string messageHash = ("orderbook:" + symbol);
         Int64? timestamp = this.safeInteger(message, "timestamp");
-        if (!(inOp(this.orderbooks, symbol)))
+        if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.indexedOrderBook(new Dictionary<string, object>() {});
         }
-        object asks = this.safeValue(message, "asks");
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+        List<object> asks = this.safeList(message, "asks");
+        if ((asks == null))
+        {
+            bool inSequence = this.isOrderBookDeltaInSequence(client, message, symbol);
+            if (!inSequence)
+            {
+                return;
+            }
+        }
         if ((asks != null))
         {
             Dictionary<string, object> snapshot = this.customParseOrderBook(message, symbol, timestamp, "bids", "asks", "price", "volume", "id");
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.indexedOrderBook(snapshot);
+            (orderbook as IOrderBook).reset(snapshot);
         } else
         {
-            ccxt.pro.IOrderBook ob = this.getOrderBook(this.orderbooks, symbol);
-            this.handleDelta(ob, message);
-            ((IDictionary<string,object>)ob)["timestamp"] = timestamp;
-            ((IDictionary<string,object>)ob)["datetime"] = this.iso8601(timestamp);
+            this.handleBookDelta(orderbook, message);
+            orderbook["timestamp"] = timestamp;
+            orderbook["datetime"] = this.iso8601(timestamp);
         }
-        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
         Int64? nonce = this.safeInteger(message, "sequence");
-        ((IDictionary<string,object>)orderbook)["nonce"] = nonce;
-        (client as WebSocketClient).resolve(orderbook, messageHash);
+        orderbook["nonce"] = nonce;
+        client.resolve(orderbook, messageHash);
     }
 
-    public virtual Dictionary<string, object> customParseOrderBook(object orderbook, object symbol, object timestamp = null, object bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
+    public virtual Dictionary<string, object> customParseOrderBook(object orderbook, string? symbol, Int64? timestamp = null, string? bidsKey = null, object asksKey = null, object priceKey = null, object amountKey = null, object countOrIdKey = null)
     {
         bidsKey ??= "bids";
         asksKey ??= "asks";
@@ -265,18 +283,18 @@ public partial class luno : ccxt.luno
         };
     }
 
-    public override List<object> parseOrderBookBidsAsks(object bidasks, object priceKey = null, object amountKey = null, object thirdKey = null)
+    public override List<object> parseOrderBookBidsAsks(IList<object> bidasks, object priceKey = null, object amountKey = null, object thirdKey = null)
     {
         priceKey ??= "price";
         amountKey ??= "volume";
         thirdKey ??= 2;
-        bidasks = this.toArray(bidasks);
+        IList<object> bidasksValue = bidasks;
         List<object> result = new List<object>() {};
-        for (int i = 0; i < getArrayLength(bidasks); i++)
+        for (int i = 0; i < (bidasksValue?.Count ?? 0); i++)
         {
-            ((IList<object>)result).Add(this.customParseBidAsk(getValue(bidasks, i), priceKey, amountKey, thirdKey));
+            result.Add(this.customParseBidAsk(bidasksValue[i], priceKey, amountKey, thirdKey));
         }
-        return ((List<object>)((object)(result)));
+        return result;
     }
 
     public virtual List<object> customParseBidAsk(object bidask, object priceKey = null, object amountKey = null, object thirdKey = null)
@@ -287,15 +305,14 @@ public partial class luno : ccxt.luno
         double? price = this.safeNumber(bidask, priceKey);
         double? amount = this.safeNumber(bidask, amountKey);
         List<object> result = new List<object>() {price, amount};
-        if (!isEqual(thirdKey, null))
+        if (!(thirdKey == null))
         {
-            object thirdValue = ((object)this.safeString(bidask, thirdKey));
-            ((IList<object>)result).Add(thirdValue);
+            result.Add(((object)this.safeString(bidask, thirdKey)));
         }
-        return ((List<object>)((object)(result)));
+        return result;
     }
 
-    public override void handleDelta(object orderbook, object message)
+    public override void handleBookDelta(ccxt.pro.IOrderBook orderbook, object message)
     {
         //
         //  create
@@ -340,22 +357,42 @@ public partial class luno : ccxt.luno
         //         "timestamp": 1660598775360
         //     }
         //
-        object createUpdate = this.safeValue(message, "create_update");
-        object asksOrderSide = getValue(orderbook, "asks");
-        object bidsOrderSide = getValue(orderbook, "bids");
+        ccxt.pro.IAsks asksOrderSide = orderbook?.asks;
+        ccxt.pro.IBids bidsOrderSide = orderbook?.bids;
+        // trade updates are applied first, matching the ordering of the
+        // reference luno streaming client
+        List<object> tradeUpdates = this.safeList(message, "trade_updates", new List<object>() {});
+        for (int i = 0; i < tradeUpdates.Count; i++)
+        {
+            IDictionary<string, object> tradeUpdate = ((IDictionary<string, object>)tradeUpdates[i]);
+            string? makerOrderId = this.safeString(tradeUpdate, "maker_order_id");
+            string? tradedAmount = this.safeString(tradeUpdate, "base");
+            if (((makerOrderId != null)) && ((tradedAmount != null)))
+            {
+                // the message does not carry the side of the maker order and
+                // order ids are unique across the book, so try the bids first
+                // and fall back to the asks only on a miss
+                bool reduced = this.reduceOrderVolume(bidsOrderSide, makerOrderId, tradedAmount);
+                if (!reduced)
+                {
+                    this.reduceOrderVolume(asksOrderSide, makerOrderId, tradedAmount);
+                }
+            }
+        }
+        IDictionary<string, object> createUpdate = this.safeDict(message, "create_update");
         if ((createUpdate != null))
         {
             List<object> bidAskArray = this.customParseBidAsk(createUpdate, "price", "volume", "order_id");
             string? type = this.safeString(createUpdate, "type");
-            if ((type == "ASK"))
+            if (type == "ASK")
             {
                 (asksOrderSide as IOrderBookSide).storeArray(bidAskArray);
-            } else if ((type == "BID"))
+            } else if (type == "BID")
             {
                 (bidsOrderSide as IOrderBookSide).storeArray(bidAskArray);
             }
         }
-        object deleteUpdate = this.safeValue(message, "delete_update");
+        IDictionary<string, object> deleteUpdate = this.safeDict(message, "delete_update");
         if ((deleteUpdate != null))
         {
             string? orderId = this.safeString(deleteUpdate, "order_id");
@@ -364,18 +401,116 @@ public partial class luno : ccxt.luno
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    /**
+     * @ignore
+     * @method
+     * @name luno#reduceOrderVolume
+     * @description reduces the outstanding volume of the order with the given id inside one side of a level-3 orderbook after a trade, deleting the order when it is fully filled
+     * @param {object} orderSide the bids or asks side of an indexed orderbook
+     * @param {string} orderId the exchange-specific id of the maker order that traded
+     * @param {string} tradedAmount the traded amount in base currency, as a string
+     * @returns {boolean} true if the order was found in this side, false otherwise
+     */
+    public virtual bool reduceOrderVolume(IList<object> orderSide, string orderId, string tradedAmount)
     {
-        if (isEqual(message, ""))
+        int sideLength = orderSide?.Count ?? 0;
+        for (int i = 0; i < sideLength; i++)
         {
+            List<object> order = this.safeList(orderSide, i);
+            string? entryId = this.safeString(order, 2);
+            if ((entryId == orderId))
+            {
+                double? price = this.safeNumber(order, 0);
+                string? currentAmount = this.safeString(order, 1);
+                string? remainingAmount = Precise.stringSub(currentAmount, tradedAmount);
+                if (Precise.stringLe(remainingAmount, "0"))
+                {
+                    // fully filled, storing a zero amount deletes the order
+                    (orderSide as IOrderBookSide).storeArray(new List<object>() {price, 0, orderId});
+                } else
+                {
+                    (orderSide as IOrderBookSide).storeArray(new List<object>() {price, this.parseNumber(remainingAmount), orderId});
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name luno#isOrderBookDeltaInSequence
+     * @description checks the sequence number of an orderbook delta frame against the stored book, and on a gap tears the connection down so that the next watch call resubscribes and receives a fresh snapshot
+     * @param {object} client the websocket client the frame arrived on
+     * @param {object} message the delta frame
+     * @param {string} symbol unified market symbol of the book
+     * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
+     */
+    public virtual bool isOrderBookDeltaInSequence(WebSocketClient client, object message, string symbol)
+    {
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
+        Int64? storedNonce = this.safeInteger(orderbook, "nonce");
+        if ((storedNonce == null))
+        {
+            // no snapshot was received yet, deltas cannot be applied to an
+            // empty book: luno sends the snapshot as the first frame after
+            // the handshake, so discard the delta
+            return false;
+        }
+        Int64? messageSequence = this.safeInteger(message, "sequence");
+        if ((messageSequence == null))
+        {
+            return true;
+        }
+        if (messageSequence.Value <= storedNonce.Value)
+        {
+            // an old or replayed frame, discard it
+            return false;
+        }
+        Int64? expectedSequence = (this.parseToInt(storedNonce) + 1);
+        if ((messageSequence != expectedSequence))
+        {
+            // a gap in the sequence means a lost message and the book is
+            // unrecoverable on a live connection, because luno only sends
+            // a snapshot as the first frame after a fresh handshake:
+            // reset the client, which stops its keepalive and rejects
+            // every pending future on the connection, clear the
+            // subscription so that frames still arriving on the orphaned
+            // connection are ignored by handleMessage, and drop the
+            // client, so that the next watch call dials a new connection;
+            // the cached book is kept so references returned by earlier
+            // watchOrderBook calls stay live: clearing its nonce discards
+            // deltas until the fresh snapshot resets the book in place
+            orderbook["nonce"] = null;
+            Dictionary<string, object> market = this.market(symbol);
+            string? symbolValue = this.safeString(market, "symbol", "");
+            string? marketId = this.safeString(market, "id", "");
+            string subscriptionHash = ("/stream/" + marketId);
+            if ((client.subscriptions != null && client.subscriptions.ContainsKey(subscriptionHash)))
+            {
+                ((IDictionary<string,object>)client.subscriptions).Remove(subscriptionHash);
+            }
+            var error = new InvalidNonce(((((((this.id + " watchOrderBook() received an out-of-sequence update for ") + symbolValue) + ", expected ") + ((object)expectedSequence).ToString()) + " but got ") + ((object)messageSequence).ToString()));
+            client.reset(error);
+            ((IDictionary<string, ccxt.Exchange.WebSocketClient>)this.clients).Remove((string)client.url);
+            return false;
+        }
+        return true;
+    }
+
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
+    {
+        List<object> subscriptions = new List<object>(((IDictionary<string,object>)client.subscriptions).Values);
+        int subscriptionsLength = subscriptions.Count;
+        if ((subscriptionsLength == 0))
+        {
+            // the subscription was dropped after a sequence gap, ignore the
+            // frames still arriving until the client resubscribes
             return;
         }
-        List<object> subscriptions = new List<object>(((IDictionary<string,object>)((WebSocketClient)client).subscriptions).Values);
-        List<object> handlers = new List<object>() {this.handleOrderBook, this.handleTrades};
-        for (int j = 0; j < (handlers?.Count ?? 0); j++)
-        {
-            object handler = handlers[j];
-            DynamicInvoker.InvokeMethod(handler, new object[] { client, message, (subscriptions != null && 0 < subscriptions.Count ? subscriptions[0] : null)});
-        }
+        IDictionary<string, object> subscription = this.safeDict(subscriptions, 0, new Dictionary<string, object>() {});
+        this.handleOrderBook(client, message, subscription);
+        this.handleTrades(client, message, subscription);
     }
 }

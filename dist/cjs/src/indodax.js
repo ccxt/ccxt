@@ -221,7 +221,7 @@ class indodax extends indodax$1["default"] {
                 'adjustForTimeDifference': false, // controls the adjustment logic upon instantiation
                 'networks': {
                     'XLM': 'Stellar Token',
-                    'BSC': 'bep20',
+                    'BEP20': 'bep20',
                     'TRC20': 'trc20',
                     'MATIC': 'polygon',
                     // 'BEP2': 'bep2',
@@ -312,7 +312,7 @@ class indodax extends indodax$1["default"] {
         });
     }
     nonce() {
-        return this.milliseconds() - this.options['timeDifference'];
+        return this.milliseconds() - this.safeInteger(this.options, 'timeDifference', 0);
     }
     /**
      * @method
@@ -377,6 +377,9 @@ class indodax extends indodax$1["default"] {
             const quoteId = this.safeString(market, 'base_currency');
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const isMaintenance = this.safeInteger(market, 'is_maintenance');
             const inMaintenance = (isMaintenance !== undefined) && (isMaintenance !== 0);
             result.push({
@@ -538,8 +541,10 @@ class indodax extends indodax$1["default"] {
         //
         const symbol = this.safeSymbol(undefined, market);
         const timestamp = this.safeTimestamp(ticker, 'server_time');
-        const baseVolume = 'vol_' + this.safeStringLower(market, 'baseId');
-        const quoteVolume = 'vol_' + this.safeStringLower(market, 'quoteId');
+        const baseId = this.safeStringLower(market, 'baseId', '');
+        const quoteId = this.safeStringLower(market, 'quoteId', '');
+        const baseVolume = 'vol_' + baseId;
+        const quoteVolume = 'vol_' + quoteId;
         const last = this.safeString(ticker, 'last');
         return this.safeTicker({
             'symbol': symbol,
@@ -634,13 +639,12 @@ class indodax extends indodax$1["default"] {
         const parsedTickers = {};
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const rawTicker = tickers[key];
             const marketId = key.replace('_', '');
             const market = this.safeMarket(marketId);
-            const parsed = this.parseTicker(rawTicker, market);
+            const parsed = this.parseTicker(this.safeDict(tickers, key, {}), market);
             parsedTickers[marketId] = parsed;
         }
-        return this.filterByArray(parsedTickers, 'symbol', symbols);
+        return this.filterByArrayTickers(parsedTickers, 'symbol', symbols);
     }
     parseTrade(trade, market = undefined) {
         const timestamp = this.safeTimestamp(trade, 'date');
@@ -722,23 +726,26 @@ class indodax extends indodax$1["default"] {
         const selectedTimeframe = this.safeString(this.timeframes, timeframe, timeframe);
         const now = this.seconds();
         const until = this.safeInteger(params, 'until', now);
-        params = this.omit(params, ['until']);
+        const paramsOmitted = this.omit(params, ['until']);
         const request = {
             'to': until,
             'tf': selectedTimeframe,
             'symbol': market['id'],
         };
-        if (limit === undefined) {
-            limit = 1000;
-        }
+        const limitResolved = (limit === undefined) ? 1000 : limit;
         if (since !== undefined) {
             request['from'] = Math.floor(since / 1000);
         }
         else {
             const duration = this.parseTimeframe(timeframe);
-            request['from'] = now - limit * duration - 1;
+            if (limit === undefined) {
+                request['from'] = now - 1000 * duration - 1;
+            }
+            else {
+                request['from'] = now - limit * duration - 1;
+            }
         }
-        const response = await this.publicGetTradingviewHistoryV2(this.extend(request, params));
+        const response = await this.publicGetTradingviewHistoryV2(this.extend(request, paramsOmitted));
         //
         //     [
         //         {
@@ -751,7 +758,7 @@ class indodax extends indodax$1["default"] {
         //         }
         //     ]
         //
-        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limit);
+        return this.parseOHLCVs(this.toArray(response), market, timeframe, since, limitResolved);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -803,10 +810,7 @@ class indodax extends indodax$1["default"] {
         //        }
         //    }
         //
-        let side = undefined;
-        if ('type' in order) {
-            side = order['type'];
-        }
+        const side = this.safeString(order, 'type');
         const status = this.parseOrderStatus(this.safeString(order, 'status', 'open'));
         let symbol = undefined;
         let cost = undefined;
@@ -815,15 +819,15 @@ class indodax extends indodax$1["default"] {
         let remaining = undefined;
         let filled = undefined;
         const marketId = this.safeString(order, 'pair');
-        market = this.safeMarket(marketId, market);
-        if (market !== undefined) {
-            symbol = market['symbol'];
-            let quoteId = market['quoteId'];
-            let baseId = market['baseId'];
-            if ((market['quoteId'] === 'idr') && ('order_rp' in order)) {
+        const marketResolved = this.safeMarket(marketId, market);
+        if (marketResolved !== undefined) {
+            symbol = marketResolved['symbol'];
+            let quoteId = this.safeString(marketResolved, 'quoteId', '');
+            let baseId = this.safeString(marketResolved, 'baseId', '');
+            if ((marketResolved['quoteId'] === 'idr') && (this.safeString(order, 'order_rp') !== undefined)) {
                 quoteId = 'rp';
             }
-            if ((market['baseId'] === 'idr') && ('remain_rp' in order)) {
+            if ((marketResolved['baseId'] === 'idr') && (this.safeString(order, 'remain_rp') !== undefined)) {
                 baseId = 'rp';
             }
             cost = this.safeString(order, 'order_' + quoteId);
@@ -834,7 +838,6 @@ class indodax extends indodax$1["default"] {
             filled = this.safeString(order, 'receive_' + baseId);
         }
         const timestamp = this.safeInteger(order, 'submit_time');
-        const fee = undefined;
         const id = this.safeString(order, 'order_id');
         return this.safeOrder({
             'info': order,
@@ -856,7 +859,7 @@ class indodax extends indodax$1["default"] {
             'filled': filled,
             'remaining': remaining,
             'status': status,
-            'fee': fee,
+            'fee': undefined,
             'trades': undefined,
         });
     }
@@ -911,21 +914,19 @@ class indodax extends indodax$1["default"] {
         }
         const response = await this.privatePostOpenOrders(this.extend(request, params));
         const openOrdersResult = this.safeDict(response, 'return', {});
-        const rawOrders = openOrdersResult['orders'];
         // { success: 1, return: { orders: null }} if no orders
-        if ((rawOrders === undefined) || (rawOrders === null)) {
-            return [];
-        }
         // { success: 1, return: { orders: [ ... objects ] }} for orders fetched by symbol
         if (symbol !== undefined) {
+            const rawOrders = this.safeList(openOrdersResult, 'orders', []);
             return this.parseOrders(rawOrders, market, since, limit);
         }
         // { success: 1, return: { orders: { marketid: [ ... objects ] }}} if all orders are fetched
-        const marketIds = Object.keys(rawOrders);
+        const ordersDict = this.safeDict(openOrdersResult, 'orders', {});
+        const marketIds = Object.keys(ordersDict);
         let exchangeOrders = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
-            const marketOrders = rawOrders[marketId];
+            const marketOrders = ordersDict[marketId];
             market = this.safeMarket(marketId);
             const parsedOrders = this.parseOrders(marketOrders, market, since, limit);
             exchangeOrders = this.arrayConcat(exchangeOrders, parsedOrders);
@@ -956,9 +957,9 @@ class indodax extends indodax$1["default"] {
         };
         const response = await this.privatePostOrderHistory(this.extend(request, params));
         const historyResult = this.safeDict(response, 'return', {});
-        let orders = this.parseOrders(historyResult['orders'], market);
-        orders = this.filterBy(orders, 'status', 'closed');
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit);
+        const orders = this.parseOrders(historyResult['orders'], market);
+        const closedOrders = this.filterBy(orders, 'status', 'closed');
+        return this.filterBySymbolSinceLimit(closedOrders, symbol, since, limit);
     }
     /**
      * @method
@@ -985,11 +986,17 @@ class indodax extends indodax$1["default"] {
         };
         let priceIsRequired = false;
         let quantityIsRequired = false;
+        const isMarketBuy = (type === 'market') && (side === 'buy');
+        let paramsOmitted = params;
+        if (isMarketBuy) {
+            paramsOmitted = this.omit(params, 'cost');
+        }
+        const quoteId = this.safeString(market, 'quoteId', '');
+        const baseId = this.safeString(market, 'baseId', '');
         if (type === 'market') {
             if (side === 'buy') {
                 let quoteAmount = undefined;
                 const cost = this.safeNumber(params, 'cost');
-                params = this.omit(params, 'cost');
                 if (cost !== undefined) {
                     quoteAmount = this.costToPrecision(symbol, cost);
                 }
@@ -1002,7 +1009,7 @@ class indodax extends indodax$1["default"] {
                     const costRequest = Precise["default"].stringMul(amountString, priceString);
                     quoteAmount = this.costToPrecision(symbol, costRequest);
                 }
-                request[market['quoteId']] = quoteAmount;
+                request[quoteId] = quoteAmount;
             }
             else {
                 quantityIsRequired = true;
@@ -1012,7 +1019,7 @@ class indodax extends indodax$1["default"] {
             priceIsRequired = true;
             quantityIsRequired = true;
             if (side === 'buy') {
-                request[market['quoteId']] = this.parseToNumeric(this.costToPrecision(symbol, Precise["default"].stringMul(this.numberToString(amount), this.numberToString(price))));
+                request[quoteId] = this.parseToNumeric(this.costToPrecision(symbol, Precise["default"].stringMul(this.numberToString(amount), this.numberToString(price))));
             }
         }
         if (priceIsRequired) {
@@ -1022,9 +1029,9 @@ class indodax extends indodax$1["default"] {
             request['price'] = price;
         }
         if (quantityIsRequired) {
-            request[market['baseId']] = this.amountToPrecision(symbol, amount);
+            request[baseId] = this.amountToPrecision(symbol, amount);
         }
-        const result = await this.privatePostTrade(this.extend(request, params));
+        const result = await this.privatePostTrade(this.extend(request, paramsOmitted));
         const data = this.safeDict(result, 'return', {});
         const id = this.safeString(data, 'order_id');
         return this.safeOrder({
@@ -1046,7 +1053,7 @@ class indodax extends indodax$1["default"] {
         if (symbol === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrder() requires a symbol argument');
         }
-        const side = this.safeValue(params, 'side');
+        const side = this.safeString(params, 'side');
         if (side === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' cancelOrder() requires an extra "side" param');
         }
@@ -1080,7 +1087,7 @@ class indodax extends indodax$1["default"] {
         //    }
         //
         const data = this.safeDict(response, 'return');
-        return this.parseOrder(data);
+        return this.parseOrder(this.extend({}, data));
     }
     /**
      * @method
@@ -1146,10 +1153,14 @@ class indodax extends indodax$1["default"] {
         //
         const data = this.safeDict(response, 'return', {});
         const result = this.depositWithdrawFee(response);
-        result['withdraw']['fee'] = this.safeNumber(data, 'withdraw_fee');
-        result['withdraw']['percentage'] = false;
-        result['deposit']['fee'] = 0;
-        result['deposit']['percentage'] = false;
+        result['withdraw'] = {
+            'fee': this.safeNumber(data, 'withdraw_fee'),
+            'percentage': false,
+        };
+        result['deposit'] = {
+            'fee': 0,
+            'percentage': false,
+        };
         return this.assignDefaultDepositWithdrawFees(result, currency);
     }
     /**
@@ -1171,7 +1182,8 @@ class indodax extends indodax$1["default"] {
         if (since !== undefined) {
             const startTime = this.yyyymmdd(since);
             request['start'] = startTime;
-            request['end'] = this.yyyymmdd(this.milliseconds());
+            const endMs = this.milliseconds();
+            request['end'] = this.yyyymmdd(endMs);
         }
         const response = await this.privatePostTransHistory(this.extend(request, params));
         //
@@ -1237,14 +1249,14 @@ class indodax extends indodax$1["default"] {
         let transactions = [];
         let currency = undefined;
         if (code === undefined) {
-            let keys = Object.keys(withdraw);
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
+            const withdrawKeys = Object.keys(withdraw);
+            for (let i = 0; i < withdrawKeys.length; i++) {
+                const key = withdrawKeys[i];
                 transactions = this.arrayConcat(transactions, withdraw[key]);
             }
-            keys = Object.keys(deposit);
-            for (let i = 0; i < keys.length; i++) {
-                const key = keys[i];
+            const depositKeys = Object.keys(deposit);
+            for (let i = 0; i < depositKeys.length; i++) {
+                const key = depositKeys[i];
                 transactions = this.arrayConcat(transactions, deposit[key]);
             }
         }
@@ -1264,13 +1276,13 @@ class indodax extends indodax$1["default"] {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        this.checkAddress(address);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1288,10 +1300,10 @@ class indodax extends indodax$1["default"] {
             'withdraw_address': address,
             'request_id': requestId.toString(),
         };
-        if ((tag !== undefined) && (tag !== '')) {
-            request['withdraw_memo'] = tag;
+        if ((tagWithdrawTag !== undefined) && (tagWithdrawTag !== '')) {
+            request['withdraw_memo'] = tagWithdrawTag;
         }
-        const response = await this.privatePostWithdrawCoin(this.extend(request, params));
+        const response = await this.privatePostWithdrawCoin(this.extend(request, paramsWithdrawTag));
         //
         //     {
         //         "success": 1,
@@ -1445,9 +1457,7 @@ class indodax extends indodax$1["default"] {
         const addresses = this.safeDict(data, 'address', {});
         const networks = this.safeDict(data, 'network', {});
         const addressKeys = Object.keys(addresses);
-        const result = {
-            'info': data,
-        };
+        const result = [];
         for (let i = 0; i < addressKeys.length; i++) {
             const marketId = addressKeys[i];
             const code = this.safeCurrencyCode(marketId);
@@ -1461,7 +1471,7 @@ class indodax extends indodax$1["default"] {
                         throw new errors.ExchangeError(this.id + ' fetchDepositAddresses() missing networkId');
                     }
                     if (networkId.indexOf(',') >= 0) {
-                        network = [];
+                        const networkCodes = [];
                         if (networkId === undefined) {
                             throw new errors.ExchangeError(this.id + ' fetchDepositAddresses() missing networkId');
                         }
@@ -1469,9 +1479,10 @@ class indodax extends indodax$1["default"] {
                         for (let j = 0; j < networkIds.length; j++) {
                             const _netIdTmp = this.networkIdToCode(networkIds[j], code);
                             if (_netIdTmp !== undefined) {
-                                network.push(_netIdTmp.toUpperCase());
+                                networkCodes.push(_netIdTmp.toUpperCase());
                             }
                         }
+                        network = networkCodes;
                     }
                     else {
                         const _netIdTmp = this.networkIdToCode(networkId, code);
@@ -1482,42 +1493,58 @@ class indodax extends indodax$1["default"] {
                 }
                 const finalNetwork = network; // java req
                 if (code !== undefined) {
-                    result[code] = {
+                    result.push({
                         'info': {},
                         'currency': code,
                         'network': finalNetwork,
                         'address': address,
                         'tag': undefined,
-                    };
+                    });
                 }
             }
         }
-        return result;
+        return this.toArray(result);
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
-        let url = this.urls['api'][api];
-        if (api === 'public') {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
+        const apiUrl = this.safeString(this.urls['api'], apiName);
+        if (apiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl;
+        let privateBody = undefined;
+        let privateHeaders = undefined;
+        const isPublic = (apiName === 'public');
+        if (isPublic) {
             const query = this.omit(params, this.extractParams(path));
             const requestPath = '/' + this.implodeParams(path, params);
-            url = url + requestPath;
+            url = apiUrl + requestPath;
             if (Object.keys(query).length > 0) {
-                url += '?' + this.urlencodeWithArrayRepeat(query);
+                url = apiUrl + requestPath + '?' + this.urlencodeWithArrayRepeat(query);
             }
         }
         else {
             this.checkRequiredCredentials();
-            body = this.urlencode(this.extend({
+            privateBody = this.urlencode(this.extend({
                 'method': path,
                 'timestamp': this.nonce(),
                 'recvWindow': this.options['recvWindow'],
             }, params));
-            headers = {
+            privateHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'Key': this.apiKey,
-                'Sign': this.hmac(this.encode(body), this.encode(this.secret), sha2_js.sha512),
+                'Sign': this.hmac(this.encode(privateBody), this.encode(this.secret), sha2_js.sha512),
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        let requestBody = privateBody;
+        if (isPublic) {
+            requestBody = undefined;
+        }
+        let requestHeaders = privateHeaders;
+        if (isPublic) {
+            requestHeaders = undefined;
+        }
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
@@ -1531,10 +1558,10 @@ class indodax extends indodax$1["default"] {
             return undefined; // public endpoints may return []-arrays
         }
         const error = this.safeString(response, 'error', '');
-        if (!('success' in response) && error === '') {
+        const status = this.safeString(response, 'success');
+        if ((status === undefined) && (error === '')) {
             return undefined; // no 'success' property on public responses
         }
-        const status = this.safeString(response, 'success');
         if (status === 'approved') {
             return undefined;
         }

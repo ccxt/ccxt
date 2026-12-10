@@ -6,7 +6,7 @@
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Currencies, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
+from ccxt.base.types import Balances, Currencies, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -15,7 +15,7 @@ from ccxt.base.errors import ArgumentsRequired
 
 class bitvavo(ccxt.async_support.bitvavo):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitvavo, self).describe(), {
             'has': {
                 'ws': True,
@@ -80,8 +80,8 @@ class bitvavo(ccxt.async_support.bitvavo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        messageHash = name + '@' + market['id']
-        url = self.urls['api']['ws']
+        messageHash = name + '@' + self.safe_string(market, 'id', '')
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -96,16 +96,16 @@ class bitvavo(ccxt.async_support.bitvavo):
         message = self.extend(request, params)
         return await self.watch(url, messageHash, message, messageHash)
 
-    async def watch_public_multiple(self, methodName: str, channelName: str, symbols: list[str], params: dict = {}):
+    async def watch_public_multiple(self, methodName: str, channelName: str, symbols: list[str], params: dict = {}) -> list[Ticker]:
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         messageHashes = [methodName]
         args = []
-        for i in range(0, len(symbols)):
-            market = self.market(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             args.append(market['id'])
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -142,10 +142,10 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         channel = 'ticker24h'
-        tickers = await self.watch_public_multiple(channel, channel, symbols, params)
-        return self.filter_by_array(tickers, 'symbol', symbols)
+        tickers = await self.watch_public_multiple(channel, channel, symbolsNormalized, params)
+        return self.filter_by_array(tickers, 'symbol', symbolsNormalized)
 
     def handle_ticker(self, client: Client, message: dict):
         #
@@ -174,15 +174,15 @@ class bitvavo(ccxt.async_support.bitvavo):
         tickers = self.safe_list(message, 'data', [])
         result = []
         for i in range(0, len(tickers)):
-            data = tickers[i]
-            marketId = self.safe_string(data, 'market')
+            marketId = self.safe_string(tickers[i], 'market')
             market = self.safe_market(marketId, None, '-')
-            messageHash = event + '@' + marketId
-            ticker = self.parse_ticker(data, market)
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
+            symbol = self.safe_string(ticker, 'symbol')
             self.tickers[symbol] = ticker
             result.append(ticker)
-            client.resolve(ticker, messageHash)
+            if event is not None:
+                messageHash = event + '@' + self.safe_string(tickers[i], 'market', '')
+                client.resolve(ticker, messageHash)
         client.resolve(result, event)
 
     async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -197,19 +197,18 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         channel = 'ticker24h'
-        tickers = await self.watch_public_multiple('bidask', channel, symbols, params)
-        return self.filter_by_array(tickers, 'symbol', symbols)
+        tickers = await self.watch_public_multiple('bidask', channel, symbolsNormalized, params)
+        return self.filter_by_array(tickers, 'symbol', symbolsNormalized)
 
     def handle_bid_ask(self, client: Client, message: dict):
         event = 'bidask'
         tickers = self.safe_list(message, 'data', [])
         result = []
         for i in range(0, len(tickers)):
-            data = tickers[i]
-            ticker = self.parse_ws_bid_ask(data)
-            symbol = ticker['symbol']
+            ticker = self.parse_ws_bid_ask(self.safe_dict(tickers, i, {}))
+            symbol = self.safe_string(ticker, 'symbol', '')
             self.bidsasks[symbol] = ticker
             result.append(ticker)
             messageHash = event + ':' + symbol
@@ -218,8 +217,8 @@ class bitvavo(ccxt.async_support.bitvavo):
 
     def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'market')
-        market = self.safe_market(marketId, None, '-')
-        symbol = self.safe_string(market, 'symbol')
+        marketResolved = self.safe_market(marketId, None, '-')
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'timestamp')
         return self.safe_ticker({
             'symbol': symbol,
@@ -230,7 +229,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             'bid': self.safe_number(ticker, 'bid'),
             'bidVolume': self.safe_number(ticker, 'bidSize'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -243,11 +242,12 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbol = self.symbol(symbol)
-        trades = await self.watch_public('trades', symbol, params)
+        symbolValue = self.symbol(symbol)
+        trades = await self.watch_public('trades', symbolValue, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     def handle_trade(self, client: Client, message: dict):
         #
@@ -263,9 +263,9 @@ class bitvavo(ccxt.async_support.bitvavo):
         #
         marketId = self.safe_string(message, 'market')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         name = 'trades'
-        messageHash = name + '@' + marketId
+        messageHash = name + '@' + self.safe_string(message, 'market', '')
         trade = self.parse_trade(message, market)
         tradesArray = self.safe_value(self.trades, symbol)
         if tradesArray is None:
@@ -289,15 +289,15 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         name = 'trades'
         marketIds = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            market = self.market(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             marketIds.append(market['id'])
-            messageHashes.append(name + '@' + market['id'])
-        url = self.urls['api']['ws']
+            messageHashes.append(name + '@' + self.safe_string(market, 'id', ''))
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -309,13 +309,14 @@ class bitvavo(ccxt.async_support.bitvavo):
         }
         message = self.extend(request, params)
         trades = await self.watch_multiple(url, messageHashes, message, messageHashes)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_dict(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         stop watching the list of most recent trades for a particular symbol
 
@@ -327,7 +328,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         return await self.un_watch_trades_for_symbols([symbol], params)
 
-    async def un_watch_trades_for_symbols(self, symbols: list[str], params={}) -> object:
+    async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         stop watching the list of most recent trades for a list of symbols
 
@@ -339,14 +340,14 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         name = 'trades'
         marketIds = []
         subMessageHashes = []
-        for i in range(0, len(symbols)):
-            market = self.market(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             marketIds.append(market['id'])
-            subMessageHashes.append(name + '@' + market['id'])
+            subMessageHashes.append(name + '@' + self.safe_string(market, 'id', ''))
         channels = [
             {
                 'name': name,
@@ -354,7 +355,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             },
         ]
         subscriptionArgs = {
-            'symbols': symbols,
+            'symbols': symbolsNormalized,
         }
         return await self.un_watch_channels('trades', channels, subMessageHashes, subscriptionArgs, params)
 
@@ -371,12 +372,12 @@ class bitvavo(ccxt.async_support.bitvavo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         name = 'candles'
-        marketId = market['id']
+        marketId = self.safe_string(market, 'id')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
-        messageHash = name + '@' + marketId + '_' + interval
-        url = self.urls['api']['ws']
+        messageHash = name + '@' + self.safe_string(market, 'id', '') + '_' + interval
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -389,9 +390,10 @@ class bitvavo(ccxt.async_support.bitvavo):
         }
         message = self.extend(request, params)
         ohlcv = await self.watch(url, messageHash, message, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     def handle_fetch_ohlcv(self, client: Client, message: dict):
         #
@@ -429,21 +431,20 @@ class bitvavo(ccxt.async_support.bitvavo):
         name = 'candles'
         marketId = self.safe_string(message, 'market')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
-        interval = self.safe_string(message, 'interval')
+        symbol = self.safe_string(market, 'symbol', '')
+        interval = self.safe_string(message, 'interval', '')
         # use a reverse lookup in a static map instead
         timeframe = self.find_timeframe(interval)
-        messageHash = name + '@' + marketId + '_' + interval
+        messageHash = name + '@' + self.safe_string(message, 'market', '') + '_' + interval
         candles = self.safe_list(message, 'candle', [])
-        self.ohlcvs[symbol] = self.safe_value(self.ohlcvs, symbol, {})
+        self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
         stored = self.safe_value(self.ohlcvs[symbol], timeframe)
         if stored is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
             self.ohlcvs[symbol][timeframe] = stored
         for i in range(0, len(candles)):
-            candle = candles[i]
-            parsed = self.parse_ohlcv(candle, market)
+            parsed = self.parse_ohlcv(candles[i], market)
             stored.append(parsed)
         client.resolve(stored, messageHash)
         # watchOHLCVForSymbols needs the symbol and timeframe to assemble its result
@@ -468,14 +469,16 @@ class bitvavo(ccxt.async_support.bitvavo):
         marketIdsByInterval = {}
         for i in range(0, len(symbolsAndTimeframes)):
             symbolAndTimeframe = symbolsAndTimeframes[i]
-            market = self.market(symbolAndTimeframe[0])
-            timeframeString = symbolAndTimeframe[1]
+            market = self.market(self.safe_string(symbolAndTimeframe, 0, ''))
+            timeframeString = self.safe_string(symbolAndTimeframe, 1, '')
             interval = self.safe_string(self.timeframes, timeframeString, timeframeString)
+            if interval is None:
+                continue
             if not (interval in marketIdsByInterval):
                 marketIdsByInterval[interval] = []
             intervalIds = marketIdsByInterval[interval]
             intervalIds.append(market['id'])
-            messageHashes.append('multi:' + name + '@' + market['id'] + '_' + interval)
+            messageHashes.append('multi:' + name + '@' + self.safe_string(market, 'id', '') + '_' + interval)
         channels = []
         intervals = list(marketIdsByInterval.keys())
         for i in range(0, len(intervals)):
@@ -485,19 +488,20 @@ class bitvavo(ccxt.async_support.bitvavo):
                 'interval': [interval],
                 'markets': marketIdsByInterval[interval],
             })
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': channels,
         }
         message = self.extend(request, params)
         symbol, timeframe, candles = await self.watch_multiple(url, messageHashes, message, messageHashes)
+        limitResolved = limit
         if self.newUpdates:
-            limit = candles.getLimit(symbol, limit)
-        filtered = self.filter_by_since_limit(candles, since, limit, 0, True)
+            limitResolved = candles.getLimit(symbol, limit)
+        filtered = self.filter_by_since_limit(candles, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         stop watching historical candlestick data for a market
 
@@ -510,7 +514,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         return await self.un_watch_ohlcv_for_symbols([[symbol, timeframe]], params)
 
-    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params={}) -> object:
+    async def un_watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], params: dict = {}) -> object:
         """
         stop watching historical candlestick data for multiple markets
 
@@ -527,16 +531,18 @@ class bitvavo(ccxt.async_support.bitvavo):
         marketIdsByInterval = {}
         for i in range(0, len(symbolsAndTimeframes)):
             symbolAndTimeframe = symbolsAndTimeframes[i]
-            market = self.market(symbolAndTimeframe[0])
-            timeframeString = symbolAndTimeframe[1]
+            market = self.market(self.safe_string(symbolAndTimeframe, 0, ''))
+            timeframeString = self.safe_string(symbolAndTimeframe, 1, '')
             interval = self.safe_string(self.timeframes, timeframeString, timeframeString)
+            if interval is None:
+                continue
             if not (interval in marketIdsByInterval):
                 marketIdsByInterval[interval] = []
             intervalIds = marketIdsByInterval[interval]
             intervalIds.append(market['id'])
             # both the single-symbol and the multi-symbol watch hashes must be released
-            subMessageHashes.append(name + '@' + market['id'] + '_' + interval)
-            subMessageHashes.append('multi:' + name + '@' + market['id'] + '_' + interval)
+            subMessageHashes.append(name + '@' + self.safe_string(market, 'id', '') + '_' + interval)
+            subMessageHashes.append('multi:' + name + '@' + self.safe_string(market, 'id', '') + '_' + interval)
         channels = []
         intervals = list(marketIdsByInterval.keys())
         for i in range(0, len(intervals)):
@@ -562,10 +568,10 @@ class bitvavo(ccxt.async_support.bitvavo):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         name = 'book'
-        messageHash = name + '@' + market['id']
-        url = self.urls['api']['ws']
+        messageHash = name + '@' + self.safe_string(market, 'id', '')
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -580,7 +586,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         subscription = {
             'messageHash': messageHash,
             'name': name,
-            'symbol': symbol,
+            'symbol': symbolValue,
             'marketId': market['id'],
             'method': self.handle_order_book_subscription,
             'limit': limit,
@@ -603,15 +609,15 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         name = 'book'
         marketIds = []
         messageHashes = []
-        for i in range(0, len(symbols)):
-            market = self.market(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             marketIds.append(market['id'])
-            messageHashes.append(name + '@' + market['id'])
-        url = self.urls['api']['ws']
+            messageHashes.append(name + '@' + self.safe_string(market, 'id', ''))
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'subscribe',
             'channels': [
@@ -625,7 +631,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         # delta messages, so the shared subscription only carries the common fields
         subscription = {
             'name': name,
-            'symbols': symbols,
+            'symbols': symbolsNormalized,
             'limit': limit,
             'params': params,
         }
@@ -633,7 +639,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         orderbook = await self.watch_multiple(url, messageHashes, message, messageHashes, subscription)
         return orderbook.limit()
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
         stop watching the order book for a particular symbol
 
@@ -645,7 +651,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         return await self.un_watch_order_book_for_symbols([symbol], params)
 
-    async def un_watch_order_book_for_symbols(self, symbols: list[str], params={}) -> object:
+    async def un_watch_order_book_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
         stop watching the order book for multiple markets
 
@@ -657,14 +663,14 @@ class bitvavo(ccxt.async_support.bitvavo):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         name = 'book'
         marketIds = []
         subMessageHashes = []
-        for i in range(0, len(symbols)):
-            market = self.market(symbols[i])
+        for i in range(0, len(symbolsNormalized)):
+            market = self.market(symbolsNormalized[i])
             marketIds.append(market['id'])
-            subMessageHashes.append(name + '@' + market['id'])
+            subMessageHashes.append(name + '@' + self.safe_string(market, 'id', ''))
         channels = [
             {
                 'name': name,
@@ -672,7 +678,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             },
         ]
         subscriptionArgs = {
-            'symbols': symbols,
+            'symbols': symbolsNormalized,
         }
         return await self.un_watch_channels('orderbook', channels, subMessageHashes, subscriptionArgs, params)
 
@@ -681,7 +687,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -700,7 +706,8 @@ class bitvavo(ccxt.async_support.bitvavo):
         #     }
         #
         nonce = self.safe_integer(message, 'nonce')
-        if nonce > orderbook['nonce']:
+        currentNonce = self.safe_integer(orderbook, 'nonce')
+        if (nonce is not None) and (currentNonce is not None) and (nonce > currentNonce):
             self.handle_deltas(orderbook['asks'], self.safe_list(message, 'asks', []))
             self.handle_deltas(orderbook['bids'], self.safe_list(message, 'bids', []))
             orderbook['nonce'] = nonce
@@ -720,22 +727,24 @@ class bitvavo(ccxt.async_support.bitvavo):
         #         "asks": []
         #     }
         #
-        event = self.safe_string(message, 'event')
+        event = self.safe_string(message, 'event', '')
         marketId = self.safe_string(message, 'market')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
-        messageHash = event + '@' + market['id']
+        symbol = self.safe_string(market, 'symbol')
+        messageHash = event + '@' + self.safe_string(message, 'market', '')
         orderbook = self.safe_value(self.orderbooks, symbol)
         if orderbook is None:
             return
-        if orderbook['nonce'] is None:
-            subscription = self.safe_value(client.subscriptions, messageHash, {})
+        if self.safe_integer(orderbook, 'nonce') is None:
+            subscription = self.safe_dict(client.subscriptions, messageHash, {})
             # multi-symbol watches share one subscription object, so the
             # snapshot-in-flight flag must be tracked per market
-            flagKey = 'watchingOrderBookSnapshot@' + marketId
+            flagKey = 'watchingOrderBookSnapshot@' + self.safe_string(message, 'market', '')
             watchingOrderBookSnapshot = self.safe_bool(subscription, flagKey)
             if watchingOrderBookSnapshot is None:
-                subscription[flagKey] = True
+                flagged = {}
+                flagged[flagKey] = True
+                subscription = self.extend(subscription, flagged)
                 client.subscriptions[messageHash] = subscription
                 options = self.safe_dict(self.options, 'watchOrderBookSnapshot', {})
                 delay = self.safe_integer(options, 'delay', self.rateLimit)
@@ -758,7 +767,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             return None
         name = 'getBook'
         messageHash = name + '@' + marketId
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': name,
             'market': marketId,
@@ -792,7 +801,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         marketId = self.safe_string(response, 'market')
         symbol = self.safe_symbol(marketId, None, '-')
         name = 'book'
-        messageHash = name + '@' + marketId
+        messageHash = name + '@' + self.safe_string(response, 'market', '')
         orderbook = self.safe_value(self.orderbooks, symbol)
         if orderbook is None:
             # the market was unsubscribed while this snapshot request was in flight
@@ -803,50 +812,56 @@ class bitvavo(ccxt.async_support.bitvavo):
         # unroll the accumulated deltas
         messages = orderbook.cache
         for i in range(0, len(messages)):
-            messageItem = messages[i]
+            messageItem = self.safe_dict(messages, i, {})
             self.handle_order_book_message(client, messageItem, orderbook)
         self.orderbooks[symbol] = orderbook
         client.resolve(orderbook, messageHash)
         # getBook is a one-shot request but this.watch tracks it as a persistent
         # subscription - drop it so a later unsubscribe/subscribe re-fetches the snapshot
         # instead of suppressing the request as an already-active subscription
-        snapshotHash = 'getBook@' + marketId
+        snapshotHash = 'getBook@' + self.safe_string(response, 'market', '')
         if snapshotHash in client.subscriptions:
             del client.subscriptions[snapshotHash]
 
     def handle_order_book_subscription(self, client: Client, message: dict, subscription: dict):
         symbol = self.safe_string(subscription, 'symbol')
         limit = self.safe_integer(subscription, 'limit')
-        if symbol in self.orderbooks:
-            del self.orderbooks[symbol]
-        self.orderbooks[symbol] = self.order_book({}, limit)
+        limits = self.safe_dict(self.options, 'orderBookLimits', {})
+        storedLimit = self.safe_integer(limits, symbol)
+        if not (symbol in self.orderbooks) or (storedLimit != limit):
+            self.orderbooks[symbol] = self.order_book({}, limit)
+            limits[symbol] = limit
+            self.options['orderBookLimits'] = limits
+        orderbook = self.orderbooks[symbol]
+        orderbook['nonce'] = None
+        orderbook.cache = []
 
     def handle_order_book_subscriptions(self, client: Client, message: dict, marketIds: list[object]):
         name = 'book'
         for i in range(0, len(marketIds)):
             marketId = self.safe_string(marketIds, i)
             symbol = self.safe_symbol(marketId, None, '-')
-            messageHash = name + '@' + marketId
+            messageHash = name + '@' + self.safe_string(marketIds, i, '')
             if not (symbol in self.orderbooks):
-                subscription = self.safe_value(client.subscriptions, messageHash)
+                subscription = self.safe_dict(client.subscriptions, messageHash, {})
                 method = self.safe_value(subscription, 'method')
                 if method is not None:
                     method(client, message, subscription)
-                elif subscription is not None:
+                elif self.safe_value(client.subscriptions, messageHash) is not None:
                     # multi-symbol watches share one subscription object without a
                     # per-market method - initialize the order book directly
                     limit = self.safe_integer(subscription, 'limit')
                     self.orderbooks[symbol] = self.order_book({}, limit)
 
-    async def un_watch_channels(self, topic: str, channels: list[object], subMessageHashes: list[str], subscriptionArgs: dict, params={}) -> object:
-        url = self.urls['api']['ws']
+    async def un_watch_channels(self, topic: str, channels: list[object], subMessageHashes: list[str], subscriptionArgs: dict, params: dict = {}) -> object:
+        url = self.safe_string(self.urls['api'], 'ws')
         request = {
             'action': 'unsubscribe',
             'channels': channels,
         }
         unsubHashes = []
         for i in range(0, len(subMessageHashes)):
-            unsubHashes.append('unsubscribe:' + subMessageHashes[i])
+            unsubHashes.append('unsubscribe:' + self.safe_string(subMessageHashes, i, ''))
         subscription = self.extend({
             'topic': topic,
             'subMessageHashes': subMessageHashes,
@@ -871,7 +886,7 @@ class bitvavo(ccxt.async_support.bitvavo):
                 continue
             if not key.startswith('unsubscribe:'):
                 continue
-            subscription = client.subscriptions[key]
+            subscription = self.safe_value(client.subscriptions, key)
             subHash = key.replace('unsubscribe:', '')
             self.clean_cache(subscription)
             self.clean_unsubscription(client, subHash, key)
@@ -898,11 +913,11 @@ class bitvavo(ccxt.async_support.bitvavo):
             await self.load_markets()
         await self.authenticate()
         market = self.market(symbol)
-        symbol = market['symbol']
-        marketId = market['id']
-        url = self.urls['api']['ws']
+        symbolValue = self.safe_string(market, 'symbol', '')
+        marketId = self.safe_string(market, 'id')
+        url = self.safe_string(self.urls['api'], 'ws')
         name = 'account'
-        messageHash = 'order:' + symbol
+        messageHash = 'order:' + symbolValue
         request = {
             'action': 'subscribe',
             'channels': [
@@ -913,9 +928,10 @@ class bitvavo(ccxt.async_support.bitvavo):
             ],
         }
         orders = await self.watch(url, messageHash, request, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolValue, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolValue, since, limitResolved, True)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -932,11 +948,11 @@ class bitvavo(ccxt.async_support.bitvavo):
             await self.load_markets()
         await self.authenticate()
         market = self.market(symbol)
-        symbol = market['symbol']
-        marketId = market['id']
-        url = self.urls['api']['ws']
+        symbolValue = self.safe_string(market, 'symbol', '')
+        marketId = self.safe_string(market, 'id')
+        url = self.safe_string(self.urls['api'], 'ws')
         name = 'account'
-        messageHash = 'myTrades:' + symbol
+        messageHash = 'myTrades:' + symbolValue
         request = {
             'action': 'subscribe',
             'channels': [
@@ -947,9 +963,10 @@ class bitvavo(ccxt.async_support.bitvavo):
             ],
         }
         trades = await self.watch(url, messageHash, request, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolValue, since, limitResolved, True)
 
     async def create_order_ws(self, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1034,8 +1051,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             await self.load_markets()
         await self.authenticate()
         request = {}
-        operatorId = None
-        operatorId, params = self.handle_option_and_params(params, 'cancelAllOrdersWs', 'operatorId')
+        operatorId, paramsOperatorId = self.handle_option_and_params(params, 'cancelAllOrdersWs', 'operatorId')
         if operatorId is not None:
             request['operatorId'] = self.parse_to_int(operatorId)
         else:
@@ -1044,7 +1060,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         if symbol is not None:
             market = self.market(symbol)
             request['market'] = market['id']
-        return await self.watch_request('privateCancelOrders', self.extend(request, params))
+        return await self.watch_request('privateCancelOrders', self.extend(request, paramsOperatorId))
 
     def handle_multiple_orders(self, client: Client, message: dict):
         #
@@ -1110,18 +1126,18 @@ class bitvavo(ccxt.async_support.bitvavo):
         orders = await self.watch_request('privateGetOrders', request)
         return self.filter_by_symbol_since_limit(orders, symbol, since, limit)
 
-    def request_id(self):
+    def request_id(self) -> int:
         ts = str(self.milliseconds())
         randomNumber = self.rand_number(4)
         randomPart = str(randomNumber)
-        return int(ts + randomPart)
+        return self.parse_to_int(ts + randomPart)
 
     async def watch_request(self, action: str, request: dict):
         messageHash = self.request_id()
         messageHashStr = str(messageHash)
         request['action'] = action
         request['requestId'] = messageHash
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         return await self.watch(url, messageHashStr, request, messageHashStr)
 
     async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1197,22 +1213,22 @@ class bitvavo(ccxt.async_support.bitvavo):
         messageHash = self.safe_string(message, 'requestId')
         client.resolve(trades, messageHash)
 
-    async def withdraw_ws(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw_ws(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        request = self.withdrawRequest(code, amount, address, tag, params)
+        request = self.withdrawRequest(code, amount, address, tagWithdrawTag, paramsWithdrawTag)
         return await self.watch_request('privateWithdrawAssets', request)
 
     def handle_withdraw(self, client: Client, message: dict):
@@ -1349,7 +1365,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         await self.authenticate()
         return await self.watch_request('privateGetAccount', params)
 
-    def fetch_markets_ws(self, params={}) -> object:
+    async def fetch_markets_ws(self, params: dict = {}) -> object:
         """
 
         https://docs.bitvavo.com/#tag/General/paths/~1markets/get
@@ -1358,7 +1374,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        return self.watch_request('getMarkets', params)
+        return await self.watch_request('getMarkets', params)
 
     async def fetch_currencies_ws(self, params: dict = {}) -> Currencies:
         """
@@ -1395,7 +1411,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         #    }
         #
         messageHash = self.safe_string(message, 'requestId')
-        response = self.safe_list(message, 'response')
+        response = self.safe_list(message, 'response', [])
         currencies = self.parse_currencies(response)
         client.resolve(currencies, messageHash)
 
@@ -1446,7 +1462,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         #
         messageHash = self.safe_string(message, 'requestId')
         response = self.safe_list(message, 'response', [])
-        balance = self.parse_balance(response)
+        balance = self.parseBalanceList(response)
         client.resolve(balance, messageHash)
 
     def handle_single_order(self, client: Client, message: dict):
@@ -1509,17 +1525,11 @@ class bitvavo(ccxt.async_support.bitvavo):
         client.resolve(markets, messageHash)
 
     def build_message_hash(self, action: Str, params: dict = {}) -> Str:
-        methods = {
-            'privateCreateOrder': self.action_and_market_message_hash,
-            'privateUpdateOrder': self.action_and_order_id_message_hash,
-            'privateCancelOrder': self.action_and_order_id_message_hash,
-            'privateGetOrder': self.action_and_order_id_message_hash,
-            'privateGetTrades': self.action_and_market_message_hash,
-        }
-        method = self.safe_value(methods, action)
         messageHash = action
-        if method is not None:
-            messageHash = method(action, params)
+        if (action == 'privateCreateOrder') or (action == 'privateGetTrades'):
+            messageHash = self.action_and_market_message_hash(action, params)
+        elif (action == 'privateUpdateOrder') or (action == 'privateCancelOrder') or (action == 'privateGetOrder'):
+            messageHash = self.action_and_order_id_message_hash(action, params)
         return messageHash
 
     def action_and_market_message_hash(self, action: str, params: dict = {}) -> str:
@@ -1556,9 +1566,9 @@ class bitvavo(ccxt.async_support.bitvavo):
         #
         marketId = self.safe_string(message, 'market')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'order:' + symbol
-        order = self.parse_order(message, market)
+        order = self.parse_order(self.extend({}, message), market)
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
@@ -1584,7 +1594,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         #
         marketId = self.safe_string(message, 'market')
         market = self.safe_market(marketId, None, '-')
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'myTrades:' + symbol
         trade = self.parse_trade(message, market)
         if self.myTrades is None:
@@ -1617,7 +1627,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         return message
 
     async def authenticate(self, params: dict = {}):
-        url = self.urls['api']['ws']
+        url = self.safe_string(self.urls['api'], 'ws')
         client = self.client(url)
         messageHash = 'authenticated'
         future = self.safe_value(client.subscriptions, messageHash)
@@ -1647,7 +1657,7 @@ class bitvavo(ccxt.async_support.bitvavo):
         #
         messageHash = 'authenticated'
         authenticated = self.safe_bool(message, 'authenticated', False)
-        if authenticated is True:
+        if authenticated:
             # we resolve the future here permanently so authentication only happens once
             client.resolve(message, messageHash)
         else:
@@ -1657,7 +1667,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             if messageHash in client.subscriptions:
                 del client.subscriptions[messageHash]
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        action: 'privateCreateOrder',
@@ -1674,20 +1684,23 @@ class bitvavo(ccxt.async_support.bitvavo):
         #    }
         #
         error = self.safe_string(message, 'error')
+        if error is None:
+            return False
         code = self.safe_integer(error, 'errorCode')
         action = self.safe_string(message, 'action')
         buildMessage = self.build_message_hash(action, message)
         messageHash = self.safe_string(message, 'requestId', buildMessage)
         rejected = False
         try:
-            self.handle_errors(code, error, client.url, '', {}, error, message, {}, {})
+            self.handle_errors(code, error, client.url, '', {}, error, message, {}, None)
         except Exception as e:
             rejected = True
             client.reject(e, messageHash)
         if not rejected:
-            client.reject(message, messageHash)
+            feedback = ExchangeError(self.id + ' ' + self.json(message))
+            client.reject(feedback, messageHash)
             return True
-        return None
+        return False
 
     def handle_message(self, client: Client, message: dict):
         #
@@ -1736,17 +1749,24 @@ class bitvavo(ccxt.async_support.bitvavo):
         error = self.safe_string(message, 'error')
         if error is not None:
             self.handle_error_message(client, message)
-        methods = {
+        eventMethods = {
             'subscribed': self.handle_subscription_status,
             'unsubscribed': self.handle_unsubscription_status,
             'book': self.handle_order_book,
-            'getBook': self.handle_order_book_snapshot,
             'trade': self.handle_trade,
             'candle': self.handle_ohlcv,
             'ticker24h': self.handle_ticker,
             'authenticate': self.handle_authentication_message,
             'order': self.handle_order,
             'fill': self.handle_my_trade,
+        }
+        event = self.safe_string(message, 'event')
+        method = self.safe_value(eventMethods, event)
+        if method is not None:
+            method(client, message)
+            return
+        actionMethods = {
+            'getBook': self.handle_order_book_snapshot,
             'privateCreateOrder': self.handle_single_order,
             'privateUpdateOrder': self.handle_single_order,
             'privateGetBalance': self.handle_fetch_balance,
@@ -1764,12 +1784,7 @@ class bitvavo(ccxt.async_support.bitvavo):
             'getCandles': self.handle_fetch_ohlcv,
             'getMarkets': self.handle_markets,
         }
-        event = self.safe_string(message, 'event')
-        method = self.safe_value(methods, event)
-        if method is None:
-            action = self.safe_string(message, 'action')
-            method = self.safe_value(methods, action)
-            if method is not None:
-                method(client, message)
-        else:
+        action = self.safe_string(message, 'action')
+        method = self.safe_value(actionMethods, action)
+        if method is not None:
             method(client, message)

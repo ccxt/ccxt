@@ -45,6 +45,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "bit2c":
 		bit2cItf := NewBit2c(exchangeArgs)
 		return bit2cItf, true
+	case "bit2me":
+		bit2meItf := NewBit2me(exchangeArgs)
+		return bit2meItf, true
 	case "bitbank":
 		bitbankItf := NewBitbank(exchangeArgs)
 		return bitbankItf, true
@@ -63,9 +66,6 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "bithumb":
 		bithumbItf := NewBithumb(exchangeArgs)
 		return bithumbItf, true
-	case "bitmex":
-		bitmexItf := NewBitmex(exchangeArgs)
-		return bitmexItf, true
 	case "bitopro":
 		bitoproItf := NewBitopro(exchangeArgs)
 		return bitoproItf, true
@@ -117,9 +117,6 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "bybitid":
 		bybitidItf := NewBybitid(exchangeArgs)
 		return bybitidItf, true
-	case "bydfi":
-		bydfiItf := NewBydfi(exchangeArgs)
-		return bydfiItf, true
 	case "cex":
 		cexItf := NewCex(exchangeArgs)
 		return cexItf, true
@@ -135,9 +132,6 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "coincheck":
 		coincheckItf := NewCoincheck(exchangeArgs)
 		return coincheckItf, true
-	case "coinex":
-		coinexItf := NewCoinex(exchangeArgs)
-		return coinexItf, true
 	case "coinmate":
 		coinmateItf := NewCoinmate(exchangeArgs)
 		return coinmateItf, true
@@ -219,6 +213,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "indodax":
 		indodaxItf := NewIndodax(exchangeArgs)
 		return indodaxItf, true
+	case "interactivebrokers":
+		interactivebrokersItf := NewInteractivebrokers(exchangeArgs)
+		return interactivebrokersItf, true
 	case "kraken":
 		krakenItf := NewKraken(exchangeArgs)
 		return krakenItf, true
@@ -291,6 +288,9 @@ func DynamicallyCreateInstance(exchangeId string, exchangeArgs map[string]any) (
 	case "poloniex":
 		poloniexItf := NewPoloniex(exchangeArgs)
 		return poloniexItf, true
+	case "polymarket":
+		polymarketItf := NewPolymarket(exchangeArgs)
+		return polymarketItf, true
 	case "revolutx":
 		revolutxItf := NewRevolutx(exchangeArgs)
 		return revolutxItf, true

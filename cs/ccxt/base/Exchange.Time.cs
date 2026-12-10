@@ -31,11 +31,11 @@ public partial class BaseExchange
         this.lastRestRequestTimestamp = this.milliseconds();
     }
 
-    public virtual void setLastRequest(object request)
+    public virtual void setLastRequest(Dictionary<string, object> request)
     {
-        this.last_request_headers = getValue(request, "headers");
-        this.last_request_body = getValue(request, "body");
-        this.last_request_url = getValue(request, "url");
+        this.last_request_headers = this.safeDict(request, "headers");
+        this.last_request_body = (request != null && request.ContainsKey("body") ? request["body"] : null);
+        this.last_request_url = (request != null && request.ContainsKey("url") ? request["url"] : null);
     }
 
     public long microseconds()
@@ -50,7 +50,10 @@ public partial class BaseExchange
 #endif
     }
 
-    public object parseDate(object datetime2)
+    // null (a non-string box, or an input DateTime.Parse rejects) or the Int64 ms value of
+    // the parsed date — every non-null path returns the `Int64 timestamp` local, so the
+    // nullable spelling names the box the call already produced (same as parse8601)
+    public Int64? parseDate(object datetime2)
     {
         if (datetime2 == null || datetime2.GetType() != typeof(string))
         {
@@ -162,10 +165,9 @@ public partial class BaseExchange
         {
             return null;
         }
-        object startdatetime = null;
+        Int64 startdatetime = Convert.ToInt64(ts);
         var date = "";
-        startdatetime = Convert.ToInt64(ts);
-        var tmp = (new DateTime(1970, 1, 1)).AddMilliseconds((Int64)startdatetime);
+        var tmp = (new DateTime(1970, 1, 1)).AddMilliseconds(startdatetime);
         date = tmp.ToString("yy" + infix.ToString () + "MM" + infix.ToString () + "dd");
         return date;
     }

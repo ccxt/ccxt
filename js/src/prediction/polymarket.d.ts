@@ -1,11 +1,12 @@
 import Exchange from '../abstract/prediction/polymarket.js';
-import type { Int, Str, Num, Dict, Market, PredictionTickers, PredictionOrderBook, OHLCV, PredictionOrderRequest, Balances, Strings, PredictionOpenInterest, PredictionTradingFee, PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition, fetchEventsParams } from '../base/types.js';
+import type { OrderSide, OrderType, Int, int, Str, Num, Dict, Market, PredictionTickers, PredictionOrderBook, OHLCV, PredictionOrderRequest, Balances, Strings, PredictionOpenInterest, PredictionTradingFee, PredictionEvent, PredictionTicker, PredictionOrder, PredictionTrade, PredictionPosition, fetchEventsParams, Bool, NullableDict, List, Transaction, TransferEntry } from '../base/types.js';
+import type Client from '../base/ws/Client.js';
 /**
  * @class polymarket
  * @augments Exchange
  */
 export default class polymarket extends Exchange {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name polymarket#fetchMarkets
@@ -20,7 +21,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.limit] max number of events to fetch when no query is given (defaults to options.fetchMarketsLimit, 200); the listing is ordered by 24h volume so the most active markets come first — outcomes on lower-volume markets are resolvable on demand by their token id (fetchOutcome)
      * @returns {object[]} an array of objects representing market data
      */
-    fetchMarkets(params?: {}): Promise<Market[]>;
+    fetchMarkets(params?: Dict): Promise<Market[]>;
     /**
      * @ignore
      * @method
@@ -32,7 +33,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.limit] page size per search query, defaults to 50
      * @returns {object[]} an array of raw gamma event objects
      */
-    fetchRawEventsBySearch(queries: string[], params?: {}): Promise<any[]>;
+    fetchRawEventsBySearch(queries: string[], params?: Dict): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -53,7 +54,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.limit] max number of events to fetch (default options.fetchMarketsLimit); the listing is ordered by 24h volume so the most active markets come first
      * @returns {object[]} an array of raw gamma event objects
      */
-    fetchRawEventsList(params?: {}): Promise<any[]>;
+    fetchRawEventsList(params?: Dict): Promise<Dict[]>;
     parseEventToMarkets(event: Dict): Market[];
     /**
      * @ignore
@@ -88,7 +89,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    fetchTicker(outcome: string, params?: {}): Promise<PredictionTicker>;
+    fetchTicker(outcome: string, params?: Dict): Promise<PredictionTicker>;
     /**
      * @method
      * @name polymarket#fetchTickers
@@ -100,7 +101,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    fetchTickers(outcomes?: Strings, params?: {}): Promise<PredictionTickers>;
+    fetchTickers(outcomes?: Strings, params?: Dict): Promise<PredictionTickers>;
     /**
      * @ignore
      * @method
@@ -121,7 +122,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    fetchOrderBook(outcome: Str, limit?: Int, params?: {}): Promise<PredictionOrderBook>;
+    fetchOrderBook(outcome: string, limit?: Int, params?: Dict): Promise<PredictionOrderBook>;
     /**
      * @method
      * @name polymarket#fetchOHLCV
@@ -134,7 +135,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    fetchOHLCV(outcome: string, timeframe?: string, since?: Int, limit?: Int, params?: {}): Promise<OHLCV[]>;
+    fetchOHLCV(outcome: string, timeframe?: string, since?: Int, limit?: Int, params?: Dict): Promise<OHLCV[]>;
     parseOHLCV(ohlcv: any, market?: Market): OHLCV;
     /**
      * @method
@@ -144,7 +145,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current server time in milliseconds
      */
-    fetchTime(params?: {}): Promise<Int>;
+    fetchTime(params?: Dict): Promise<Int>;
     /**
      * @method
      * @name polymarket#fetchStatus
@@ -153,7 +154,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure](https://docs.ccxt.com/#/?id=exchange-status-structure)
      */
-    fetchStatus(params?: {}): Promise<any>;
+    fetchStatus(params?: Dict): Promise<any>;
     /**
      * @method
      * @name polymarket#fetchOpenInterest
@@ -163,7 +164,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [open interest structure](https://docs.ccxt.com/#/?id=open-interest-structure)
      */
-    fetchOpenInterest(outcome: string, params?: {}): Promise<PredictionOpenInterest>;
+    fetchOpenInterest(outcome: string, params?: Dict): Promise<PredictionOpenInterest>;
     parsePredictionOpenInterest(interest: Dict, market?: Market): PredictionOpenInterest;
     /**
      * @method
@@ -174,7 +175,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
      */
-    fetchTradingFee(outcome: string, params?: {}): Promise<PredictionTradingFee>;
+    fetchTradingFee(outcome: string, params?: Dict): Promise<PredictionTradingFee>;
     /**
      * @method
      * @name polymarket#fetchTrades
@@ -186,7 +187,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    fetchTrades(outcome: string, since?: Int, limit?: Int, params?: {}): Promise<PredictionTrade[]>;
+    fetchTrades(outcome: string, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
     /**
      * @method
      * @name polymarket#fetchMyTrades
@@ -198,7 +199,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    fetchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionTrade[]>;
+    fetchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
     /**
      * @method
      * @name polymarket#fetchOrderTrades
@@ -211,7 +212,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    fetchOrderTrades(id: string, outcome?: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionTrade[]>;
+    fetchOrderTrades(id: string, outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
     /**
      * @ignore
      * @method
@@ -231,7 +232,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.signatureType] 0=EOA, 1=POLY_PROXY, 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    fetchBalance(params?: {}): Promise<Balances>;
+    fetchBalance(params?: Dict): Promise<Balances>;
     /**
      * @ignore
      * @method
@@ -240,7 +241,7 @@ export default class polymarket extends Exchange {
      * @param {object} response the raw balance-allowance response
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    parseBalance(response: any): Balances;
+    parseBalance(response: Dict): Balances;
     /**
      * @method
      * @name polymarket#fetchPositions
@@ -250,7 +251,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    fetchPositions(outcomes?: Strings, params?: {}): Promise<PredictionPosition[]>;
+    fetchPositions(outcomes?: Strings, params?: Dict): Promise<PredictionPosition[]>;
     /**
      * @method
      * @name polymarket#fetchPosition
@@ -260,7 +261,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    fetchPosition(outcome: string, params?: {}): Promise<PredictionPosition>;
+    fetchPosition(outcome: string, params?: Dict): Promise<PredictionPosition>;
     /**
      * @ignore
      * @method
@@ -273,6 +274,137 @@ export default class polymarket extends Exchange {
     parsePredictionPosition(position: Dict, market?: Market): PredictionPosition;
     /**
      * @method
+     * @name polymarket#redeemPosition
+     * @description claims a resolved position back to collateral (pUSD) through the gasless relayer
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} [outcome] the outcome token id (or an already-loaded unified outcome) of the resolved position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
+     * @param {boolean} [params.negRisk] whether params.conditionId is a negative-risk market, default false
+     * @param {string} [params.version] the protocol of params.conditionId, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    redeemPosition(outcome?: Str, params?: Dict): Promise<Dict>;
+    /**
+     * @method
+     * @name polymarket#redeemPositions
+     * @description claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]} [params.conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
+     * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
+     * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    redeemPositions(outcomes?: Strings, params?: Dict): Promise<Dict>;
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#submitRelayerCalls
+     * @description signs a batch of contract calls for the wallet and submits it to the gasless relayer
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {object[]} calls a list of { target, value, data } calls
+     * @param {string} walletAddr the wallet (deposit wallet or safe) that executes the calls
+     * @param {int} sigType 3 for a deposit wallet, 2 for a safe
+     * @param {string} defaultMetadata the note stored with the relayer transaction unless params.metadata is set
+     * @param {object} [params] extra parameters: nonce, deadline, metadata
+     * @returns {object} the raw relayer response
+     */
+    submitRelayerCalls(calls: List, walletAddr: string, sigType: Int, defaultMetadata: string, params?: Dict): Promise<Dict>;
+    /**
+     * @method
+     * @name polymarket#deposit
+     * @description deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to deposit
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.approve] also approve the deposit contract for exactly this amount of collateral in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+     */
+    deposit(code: string, amount: number, params?: Dict): Promise<Transaction>;
+    /**
+     * @method
+     * @name polymarket#transfer
+     * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to transfer
+     * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+     * @param {string} toAccount the main address of the receiving perps account
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.label] a reconciliation label, up to 64 bytes
+     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+     */
+    transfer(code: string, amount: number, fromAccount: string, toAccount: string, params?: Dict): Promise<TransferEntry>;
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#fetchRedeemableConditions
+     * @description lists the resolved markets where the wallet holds a position that pays out
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @param {string} holder the wallet that holds the positions
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the list to
+     * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
+     */
+    fetchRedeemableConditions(holder: string, outcomes?: Strings): Promise<Dict>;
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildApprovalCall
+     * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+     * @param {string} tokenContract the ERC-1155 contract that holds the tokens
+     * @param {string} operatorAddr the contract to approve
+     * @returns {object} a { target, value, data } call
+     */
+    buildApprovalCall(tokenContract: string, operatorAddr: string): Dict;
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCall
+     * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id (bytes32 hex)
+     * @param {string} adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+     * @returns {object} a { target, value, data } call
+     */
+    buildRedeemCall(conditionId: string, adapterAddr: string): Dict;
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCallsV2
+     * @description builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
+     * @param {string} holder the wallet that holds the positions
+     * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
+     */
+    buildRedeemCallsV2(conditionId: string, holder: string): Promise<List>;
+    hexToAbiWord(hexValue: string): string;
+    intToAbiWord(value: Int): string;
+    keccakHex(hexData: string): string;
+    signDigest(digestHex: string, vOffset: Int): string;
+    signDepositWalletBatch(walletAddr: string, calls: List, nonceValue: Int, deadlineValue: Int): string;
+    signSafeTransaction(safeAddr: string, toAddr: string, callData: string, operationValue: Int, nonceValue: Int): string;
+    encodeSafeMultiSend(calls: List): string;
+    /**
+     * @method
      * @name polymarket#fetchOpenOrders
      * @description fetches open resting orders for the authenticated user, optionally filtered by outcome token
      * @see https://docs.polymarket.com/api-reference/trade/get-user-orders
@@ -282,7 +414,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    fetchOpenOrders(outcome?: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionOrder[]>;
+    fetchOpenOrders(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name polymarket#fetchOrder
@@ -293,7 +425,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    fetchOrder(id: Str, outcome?: Str, params?: {}): Promise<PredictionOrder>;
+    fetchOrder(id: string, outcome?: Str, params?: Dict): Promise<PredictionOrder>;
     /**
      * @ignore
      * @method
@@ -329,13 +461,13 @@ export default class polymarket extends Exchange {
      * @param {string} [params.funder] the wallet that holds the USDC collateral; defaults to options.funder or the signing address
      * @param {string} [params.tickSize] the market tick size ('0.1'/'0.01'/'0.001'/'0.0001'); read from the outcome when omitted
      * @param {bool} [params.negRisk] whether the market is a neg-risk market; read from the outcome when omitted
-     * @param {string} [params.salt] order salt; defaults to the current time in ms (pin it for idempotent retries)
+     * @param {string} [params.salt] order salt; defaults to a strictly-increasing millisecond value (pin it for idempotent retries)
      * @param {string} [params.timestamp] order timestamp; defaults to the current time in ms
      * @param {string} [params.expiration] unix-seconds expiration for GTD orders; defaults to '0' (no expiry)
      * @param {string} [params.builderCode] builder wallet address or full bytes32 builder code attached to the order for attribution (zero fee — tracking only); defaults to options.builder
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    createOrder(outcome: string, type: Str, side: Str, amount: Num, price?: Num, params?: {}): Promise<PredictionOrder>;
+    createOrder(outcome: string, type: OrderType, side: OrderSide, amount: number, price?: Num, params?: Dict): Promise<PredictionOrder>;
     /**
      * @method
      * @name polymarket#createOrders
@@ -345,7 +477,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    createOrders(orders: PredictionOrderRequest[], params?: {}): Promise<PredictionOrder[]>;
+    createOrders(orders: PredictionOrderRequest[], params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @ignore
      * @method
@@ -353,7 +485,7 @@ export default class polymarket extends Exchange {
      * @description builds and signs a single CLOB order request body (shared by createOrder and createOrders)
      * @returns {object} an object with 'body' (the signed order request) and 'outcome' (the resolved outcome)
      */
-    buildClobOrderBody(outcome: Str, type: Str, side: Str, amount: Num, price?: Num, params?: {}): Dict;
+    buildClobOrderBody(outcome: Str, type: Str, side: Str, amount: Num, price?: Num, params?: Dict): Dict;
     /**
      * @method
      * @name polymarket#createMarketBuyOrderWithCost
@@ -364,7 +496,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint (see createOrder)
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    createMarketBuyOrderWithCost(outcome: string, cost: number, params?: {}): Promise<PredictionOrder>;
+    createMarketBuyOrderWithCost(outcome: string, cost: number, params?: Dict): Promise<PredictionOrder>;
     polymarketOrderRawAmounts(side: Str, size: Num, price: Num, tickSize: Str, cost?: Num): Dict;
     signClobOrder(message: Dict, exchangeAddress: string, domainVersion: string, sigType: number): string;
     /**
@@ -377,7 +509,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    cancelOrder(id: Str, outcome?: Str, params?: {}): Promise<PredictionOrder>;
+    cancelOrder(id: string, outcome?: Str, params?: Dict): Promise<PredictionOrder>;
     /**
      * @method
      * @name polymarket#cancelOrders
@@ -388,7 +520,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    cancelOrders(ids: string[], outcome?: Str, params?: {}): Promise<PredictionOrder[]>;
+    cancelOrders(ids: string[], outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name polymarket#cancelAllOrders
@@ -399,7 +531,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    cancelAllOrders(outcome?: Str, params?: {}): Promise<PredictionOrder[]>;
+    cancelAllOrders(outcome?: Str, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name polymarket#fetchEvents
@@ -431,8 +563,8 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    fetchEvent(id: string, params?: {}): Promise<PredictionEvent>;
-    parseEvent(rawEvent: Dict): Dict;
+    fetchEvent(id: string, params?: Dict): Promise<PredictionEvent>;
+    parseEvent(rawEvent: Dict): PredictionEvent;
     /**
      * @ignore
      * @method
@@ -441,25 +573,24 @@ export default class polymarket extends Exchange {
      * @param {object[]} rawEvents the raw gamma event objects
      * @returns {object[]} a list of event structures
      */
-    parseEvents(rawEvents: any[]): any[];
-    handleErrors(code: Int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any): undefined;
+    parseEvents(rawEvents: any[]): Dict[];
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
+    nonce(): int;
     /**
      * @ignore
      * @method
      * @name polymarket#sign
      * @description builds the request url and attaches HMAC-SHA256 authentication headers for private endpoints
      * @param {string} path the endpoint path
-     * @param {string|string[]} api the api group and access level
+     * @param {string[]} api the api group and access level
      * @param {string} method the http method
      * @param {object} params the request parameters
-     * @param {object} [headers] request headers
-     * @param {string} [body] the request body
      * @returns {object} a dict with url, method, body and headers
      */
-    sign(path: any, api?: any, method?: string, params?: {}, headers?: any, body?: any): {
+    sign(path: string, api?: string[], method?: string, params?: Dict): {
         url: string;
         method: string;
-        body: any;
+        body: Str;
         headers: any;
     };
     hashMessage(message: any): string;
@@ -476,7 +607,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.nonce] the nonce used to derive the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    deriveApiKey(params?: {}): Promise<Dict>;
+    deriveApiKey(params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name polymarket#createApiKey
@@ -486,7 +617,7 @@ export default class polymarket extends Exchange {
      * @param {int} [params.nonce] the nonce used to create the credentials, defaults to 0
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    createApiKey(params?: {}): Promise<Dict>;
+    createApiKey(params?: Dict): Promise<Dict>;
     /**
      * @method
      * @name polymarket#createOrDeriveApiKey
@@ -495,7 +626,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api credentials { apiKey, secret, passphrase }
      */
-    createOrDeriveApiKey(params?: {}): Promise<Dict>;
+    createOrDeriveApiKey(params?: Dict): Promise<Dict>;
     setApiCredentials(response: Dict): Dict;
     /**
      * @ignore
@@ -505,10 +636,13 @@ export default class polymarket extends Exchange {
      */
     loadApiCredentials(): Promise<void>;
     ping(client: any): string;
-    handleMessage(client: any, message: any): void;
-    handleOrderBookSnapshot(client: any, event: any): void;
-    handleOrderBookDelta(client: any, event: any): void;
-    handleTrade(client: any, event: any): void;
+    handleTextMessage(client: Client, message: string): void;
+    handleMessage(client: Client, message: Dict): void;
+    handleListMessage(client: Client, message: List): void;
+    handleMessageEvent(client: Client, event: Dict): void;
+    handleOrderBookSnapshot(client: Client, event: Dict): void;
+    handleOrderBookDelta(client: Client, event: Dict): void;
+    handleTrade(client: Client, event: Dict): void;
     /**
      * @method
      * @name polymarket#watchOrderBook
@@ -518,7 +652,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra params (currently unused)
      * @returns {object} a [prediction order book structure]{@link https://docs.ccxt.com/#/?id=prediction-order-book-structure}
      */
-    watchOrderBook(outcome: Str, limit?: Int, params?: {}): Promise<PredictionOrderBook>;
+    watchOrderBook(outcome: string, limit?: Int, params?: Dict): Promise<PredictionOrderBook>;
     /**
      * @method
      * @name polymarket#watchTrades
@@ -529,7 +663,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra params (unused)
      * @returns {object[]} a list of [prediction trade structures]{@link https://docs.ccxt.com/#/?id=prediction-trade-structure}
      */
-    watchTrades(outcome: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionTrade[]>;
+    watchTrades(outcome: string, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
     /**
      * @method
      * @name polymarket#watchTicker
@@ -538,7 +672,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra params (unused)
      * @returns {object} a [prediction ticker structure]{@link https://docs.ccxt.com/#/?id=prediction-ticker-structure}
      */
-    watchTicker(outcome: Str, params?: {}): Promise<PredictionTicker>;
+    watchTicker(outcome: string, params?: Dict): Promise<PredictionTicker>;
     /**
      * @method
      * @name polymarket#watchOrders
@@ -550,7 +684,7 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    watchOrders(outcome?: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionOrder[]>;
+    watchOrders(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionOrder[]>;
     /**
      * @method
      * @name polymarket#watchMyTrades
@@ -562,10 +696,10 @@ export default class polymarket extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: {}): Promise<PredictionTrade[]>;
-    subscribeUserChannel(messageHash: string, params?: {}): Promise<any>;
-    handleOrder(client: any, event: any): void;
-    handleMyTrade(client: any, event: any): void;
+    watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
+    subscribeUserChannel(messageHash: string, params?: Dict): Promise<any>;
+    handleOrder(client: Client, event: Dict): void;
+    handleMyTrade(client: Client, event: Dict): void;
     tokenIdToSymbol(tokenId: Str): Str;
     parsePolyTimestamp(raw: Str): Int;
 }

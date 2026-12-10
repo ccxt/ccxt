@@ -6,8 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.phemex import ImplicitAPI
 import hashlib
-import numbers
-from ccxt.base.types import ADL, Balances, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import ADL, Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, FundingHistory, Int, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -27,7 +26,7 @@ from ccxt.base.precise import Precise
 
 class phemex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(phemex, self).describe(), {
             'id': 'phemex',
             'name': 'Phemex',
@@ -628,8 +627,8 @@ class phemex(Exchange, ImplicitAPI):
                     'BEP20': 'BNB',
                 },
                 'defaultNetworks': {
-                    'USDT': 'ETH',
-                    'MKR': 'ETH',
+                    'USDT': 'ERC20',
+                    'MKR': 'ERC20',
                 },
                 'defaultSubType': 'linear',
                 'accountsByType': {
@@ -659,12 +658,12 @@ class phemex(Exchange, ImplicitAPI):
             },
         })
 
-    def parse_safe_number(self, value: Str = None):
+    def parse_safe_number(self, value: Str = None) -> Num:
         if value is None:
             return value
         parts = value.split(',')
-        value = ''.join(parts)
-        parts = value.split(' ')
+        valueOption = ''.join(parts)
+        parts = valueOption.split(' ')
         return self.safe_number(parts, 0)
 
     def parse_swap_market(self, market: dict):
@@ -723,14 +722,17 @@ class phemex(Exchange, ImplicitAPI):
         quoteId = self.safe_string(market, 'quoteCurrency')
         settleId = self.safe_string(market, 'settleCurrency')
         base = self.safe_currency_code(baseId)
-        base = base.replace(' ', '')  # replace space for junction codes, eg. `1000 SHIB`
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
+        base = base.replace(' ', '')  # replace space for junction codes, eg. `1000 SHIB`
         settle = self.safe_currency_code(settleId)
         inverse = False
         if settleId != quoteId:
             inverse = True
             # some unhandled cases
-            if not ('baseCurrency' in market) and base == quote:
+            marketBaseCurrency = self.safe_string(market, 'baseCurrency')
+            if (marketBaseCurrency is None) and base == quote:
                 base = settle
         priceScale = self.safe_integer(market, 'priceScale')
         ratioScale = self.safe_integer(market, 'ratioScale')
@@ -851,6 +853,8 @@ class phemex(Exchange, ImplicitAPI):
         baseId = self.safe_string(market, 'baseCurrency')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         status = self.safe_string(market, 'status')
         precisionAmount = self.parse_safe_number(self.safe_string(market, 'baseTickSize'))
         precisionPrice = self.parse_safe_number(self.safe_string(market, 'quoteTickSize'))
@@ -1107,12 +1111,12 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         v2ProductsData = self.safe_dict(v2Products, 'data', {})
-        products = self.safe_list(v2ProductsData, 'products', [])
+        spotProducts = self.safe_list(v2ProductsData, 'products', [])
         perpetualProductsV2 = self.safe_list(v2ProductsData, 'perpProductsV2', [])
-        products = self.array_concat(products, perpetualProductsV2)
-        riskLimits = self.safe_list(v2ProductsData, 'riskLimits', [])
+        products = self.array_concat(spotProducts, perpetualProductsV2)
+        riskLimitsV1 = self.safe_list(v2ProductsData, 'riskLimits', [])
         riskLimitsV2 = self.safe_list(v2ProductsData, 'riskLimitsV2', [])
-        riskLimits = self.array_concat(riskLimits, riskLimitsV2)
+        riskLimits = self.array_concat(riskLimitsV1, riskLimitsV2)
         currencies = self.safe_list(v2ProductsData, 'currencies', [])
         riskLimitsById = self.index_by(riskLimits, 'symbol')
         v1ProductsById = self.index_by(v1ProductsData, 'symbol')
@@ -1127,14 +1131,16 @@ class phemex(Exchange, ImplicitAPI):
                 market = self.extend(market, riskLimitValues)
                 v1ProductsValues = self.safe_dict(v1ProductsById, id, {})
                 market = self.extend(market, v1ProductsValues)
-                market = self.parse_swap_market(market)
+                swapMarket = self.parse_swap_market(market)
+                if swapMarket is not None:
+                    result.append(swapMarket)
             else:
                 baseCurrency = self.safe_string(market, 'baseCurrency')
                 currencyValues = self.safe_dict(currenciesByCode, baseCurrency, {})
                 valueScale = self.safe_string(currencyValues, 'valueScale', '8')
-                market = self.extend(market, {'valueScale': valueScale})
-                market = self.parse_spot_market(market)
-            result.append(market)
+                spotMarket = self.parse_spot_market(self.extend(market, {'valueScale': valueScale}))
+                if spotMarket is not None:
+                    result.append(spotMarket)
         return result
 
     def fetch_currencies(self, params: dict = {}) -> Currencies:
@@ -1166,13 +1172,13 @@ class phemex(Exchange, ImplicitAPI):
         id = self.safe_string(rawCurrency, 'currency')
         code = self.safe_currency_code(id)
         valueScaleString = self.safe_string(rawCurrency, 'valueScale')
-        valueScale = int(valueScaleString)
+        valueScale = self.safe_integer(rawCurrency, 'valueScale')
         minValueEv = self.safe_string(rawCurrency, 'minValueEv')
         maxValueEv = self.safe_string(rawCurrency, 'maxValueEv')
         minAmount = None
         maxAmount = None
         precision = None
-        if valueScale is not None:
+        if valueScaleString is not None:
             precisionString = self.parse_precision(valueScaleString)
             precision = self.parse_number(precisionString)
             minAmount = self.parse_number(Precise.string_mul(minValueEv, precisionString))
@@ -1206,8 +1212,8 @@ class phemex(Exchange, ImplicitAPI):
         if market is None:
             raise ArgumentsRequired(self.id + ' customParseBidAsk() requires a market argument')
         amount = self.safe_string(bidask, amountKey)
-        if market['spot'] is True:
-            amount = self.from_ev(amount, market)
+        if self.safe_bool(market, 'spot', False):
+            amount = self.from_ev(self.safe_string(bidask, amountKey), market)
         return [
             self.parse_number(self.from_ep(self.safe_string(bidask, priceKey), market)),
             self.parse_number(amount),
@@ -1224,12 +1230,11 @@ class phemex(Exchange, ImplicitAPI):
         for i in range(0, len(sides)):
             side = sides[i]
             orders = []
-            bidasks = self.safe_value(orderbook, side)
+            bidasks = self.safe_list(orderbook, side, [])
             for k in range(0, len(bidasks)):
                 orders.append(self.custom_parse_bid_ask(bidasks[k], priceKey, amountKey, market))
-            result[side] = orders
-        result[bidsKey] = self.sort_by(result[bidsKey], 0, True)
-        result[asksKey] = self.sort_by(result[asksKey], 0)
+            descending = (i == 0)
+            result[side] = self.sort_by(orders, 0, descending)
         return result
 
     def fetch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
@@ -1251,8 +1256,9 @@ class phemex(Exchange, ImplicitAPI):
             # 'id': 123456789, // optional request id
         }
         response: dict
-        isStableSettled = (market['settle'] == 'USDT') or (market['settle'] == 'USDC')
-        if (market['linear'] is True) and isStableSettled:
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
+        if (self.safe_bool(market, 'linear', False)) and isStableSettled:
             response = self.v2GetMdV2Orderbook(self.extend(request, params))
         else:
             if (limit is not None) and (limit <= 30):
@@ -1288,51 +1294,51 @@ class phemex(Exchange, ImplicitAPI):
         book = self.safe_dict_2(result, 'book', 'orderbook_p', {})
         timestamp = self.safe_integer_product(result, 'timestamp', 0.000001)
         orderbook = self.custom_parse_order_book(book, symbol, timestamp, 'bids', 'asks', 0, 1, market)
-        orderbook['nonce'] = self.safe_integer(result, 'sequence')
-        return orderbook
+        nonce = self.safe_integer(result, 'sequence')
+        return self.extend(orderbook, {'nonce': nonce})
 
-    def to_en(self, n: object, scale: object):
-        if (n is None) or (scale is None):
-            return None
+    def to_en(self, n: object, scale: Int) -> Num:
         stringN = self.number_to_string(n)
+        if (stringN is None) or (scale is None):
+            return None
         precise = Precise(stringN)
-        precise.decimals = precise.decimals - scale
+        precise.decimals = self.sum(precise.decimals, self.parse_to_int(scale * -1))
         precise.reduce()
         preciseString = str(precise)
         return self.parse_to_numeric(preciseString)
 
     def to_ev(self, amount: object, market: dict | None = None):
-        if (amount is None) or (market is None):
+        if market is None:
             return amount
-        return self.to_en(amount, self.safe_integer(market, 'valueScale'))
+        return self.to_en(amount, self.safe_integer(self.safe_dict(market, 'info'), 'valueScale'))
 
     def to_ep(self, price: object, market: Market = None):
-        if (price is None) or (market is None):
+        if market is None:
             return price
-        return self.to_en(price, self.safe_integer(market, 'priceScale'))
+        return self.to_en(price, self.safe_integer(self.safe_dict(market, 'info'), 'priceScale'))
 
-    def from_en(self, en: object, scale: object):
+    def from_en(self, en: Str, scale: Int) -> Str:
         if en is None or scale is None:
             return None
         precise = Precise(en)
-        precise.decimals = self.sum(precise.decimals, scale)
+        precise.decimals = self.sum(precise.decimals, self.parse_to_int(scale))
         precise.reduce()
         return str(precise)
 
-    def from_ep(self, ep: object, market: Market = None):
+    def from_ep(self, ep: Str, market: Market = None) -> Str:
         if (ep is None) or (market is None):
             return ep
-        return self.from_en(ep, self.safe_integer(market, 'priceScale'))
+        return self.from_en(ep, self.safe_integer(self.safe_dict(market, 'info'), 'priceScale'))
 
-    def from_ev(self, ev: object, market: Market = None):
+    def from_ev(self, ev: Str, market: Market = None) -> Str:
         if (ev is None) or (market is None):
             return ev
-        return self.from_en(ev, self.safe_integer(market, 'valueScale'))
+        return self.from_en(ev, self.safe_integer(self.safe_dict(market, 'info'), 'valueScale'))
 
-    def from_er(self, er: object, market: Market = None):
+    def from_er(self, er: Str, market: Market = None) -> Str:
         if (er is None) or (market is None):
             return er
-        return self.from_en(er, self.safe_integer(market, 'ratioScale'))
+        return self.from_en(er, self.safe_integer(self.safe_dict(market, 'info'), 'ratioScale'))
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
@@ -1348,8 +1354,8 @@ class phemex(Exchange, ImplicitAPI):
         #         48759063370, // quote volume
         #     ]
         #
-        baseVolume: Num
-        if (market is not None) and (market['spot'] is True):
+        baseVolume = None
+        if (market is not None) and (self.safe_bool(market, 'spot', False)):
             baseVolume = self.parse_number(self.from_ev(self.safe_string(ohlcv, 7), market))
         else:
             baseVolume = self.safe_number(ohlcv, 7)
@@ -1386,46 +1392,42 @@ class phemex(Exchange, ImplicitAPI):
             'resolution': self.safe_string(self.timeframes, timeframe, timeframe),
         }
         until = self.safe_integer_2(params, 'until', 'to')
-        params = self.omit(params, ['until'])
-        isStableSettled = (market['settle'] == 'USDT') or (market['settle'] == 'USDC')
-        usesSpecialFromToEndpoint = (((market['linear'] is True) or isStableSettled)) and ((since is not None) or (until is not None))
+        paramsOmitted = self.omit(params, ['until'])
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
+        usesSpecialFromToEndpoint = (((self.safe_bool(market, 'linear', False)) or isStableSettled)) and ((since is not None) or (until is not None))
         maxLimit = 1000
         if usesSpecialFromToEndpoint:
             maxLimit = 2000
-        if limit is None:
-            limit = maxLimit
-        request['limit'] = min(limit, maxLimit)
+        limitResolved = maxLimit if (limit is None) else min(limit, maxLimit)
+        request['limit'] = limitResolved
+        sinceSeconds = None
         response: dict
-        if (market['linear'] is True) or isStableSettled:
+        if (self.safe_bool(market, 'linear', False)) or isStableSettled:
             if (until is not None) or (since is not None):
                 candleDuration = self.parse_timeframe(timeframe)
                 if since is not None:
-                    since = int(round(since / 1000))
-                    request['from'] = since
-                else:
+                    fromSeconds = self.parse_to_int(int(round(since / 1000)))
+                    sinceSeconds = fromSeconds
+                    request['from'] = fromSeconds
+                    if until is not None:
+                        request['to'] = int(round(until / 1000))
+                    else:
+                        # when since is defined 'to' is mandatory
+                        now = self.seconds()
+                        to = self.parse_to_int(self.parse_to_int(fromSeconds) + (maxLimit * candleDuration))
+                        request['to'] = now if (to > now) else to
+                elif until is not None:
                     # when 'to' is defined since is mandatory
-                    since = int(round(until / 1000)) - (maxLimit * candleDuration)
-                    request['from'] = since
-                if until is not None:
-                    request['to'] = int(round(until / 1000))
-                else:
-                    # when since is defined 'to' is mandatory
-                    to = since + (maxLimit * candleDuration)
-                    now = self.seconds()
-                    if to > now:
-                        to = now
-                    request['to'] = to
-                response = self.publicGetMdV2KlineList(self.extend(request, params))
+                    untilSeconds = self.parse_to_int(int(round(until / 1000)))
+                    sinceSeconds = untilSeconds - (maxLimit * candleDuration)
+                    request['from'] = sinceSeconds
+                    request['to'] = untilSeconds
+                response = self.publicGetMdV2KlineList(self.extend(request, paramsOmitted))
             else:
-                response = self.publicGetMdV2KlineLast(self.extend(request, params))
+                response = self.publicGetMdV2KlineLast(self.extend(request, paramsOmitted))
         else:
-            if since is not None:
-                # phemex also provides kline query with from/to, however, this interface is NOT recommended and does not work properly.
-                # we do not send since param to the exchange, instead we calculate appropriate limit param
-                duration = self.parse_timeframe(timeframe) * 1000
-                timeDelta = self.milliseconds() - since
-                limit = self.parse_to_int(timeDelta / duration)  # setting limit to the number of candles after since
-            response = self.publicGetMdV2Kline(self.extend(request, params))
+            response = self.publicGetMdV2Kline(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code":0,
@@ -1442,7 +1444,11 @@ class phemex(Exchange, ImplicitAPI):
         #
         data = self.safe_dict(response, 'data', {})
         rows = self.safe_list(data, 'rows', [])
-        return self.parse_ohlcvs(rows, market, timeframe, since, userLimit)
+        # the from/to endpoint works in seconds and the parser receives that value
+        sinceResolved = since
+        if usesSpecialFromToEndpoint:
+            sinceResolved = sinceSeconds
+        return self.parse_ohlcvs(rows, market, timeframe, sinceResolved, userLimit)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1499,24 +1505,25 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(ticker, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer_product(ticker, 'timestamp', 0.000001)
-        last = self.from_ep(self.safe_string_2(ticker, 'lastEp', 'closeRp'), market)
-        quoteVolume = self.from_er(self.safe_string_2(ticker, 'turnoverEv', 'turnoverRv'), market)
-        baseVolume = self.safe_string(ticker, 'volume')
-        if baseVolume is None:
-            baseVolume = self.from_ev(self.safe_string_2(ticker, 'volumeEv', 'volumeRq'), market)
-        open = self.from_ep(self.safe_string(ticker, 'openEp'), market)
+        last = self.from_ep(self.safe_string_2(ticker, 'lastEp', 'closeRp'), marketResolved)
+        quoteVolume = self.from_er(self.safe_string_2(ticker, 'turnoverEv', 'turnoverRv'), marketResolved)
+        volume = self.safe_string(ticker, 'volume')
+        baseVolume = volume
+        if volume is None:
+            baseVolume = self.from_ev(self.safe_string_2(ticker, 'volumeEv', 'volumeRq'), marketResolved)
+        open = self.from_ep(self.safe_string(ticker, 'openEp'), marketResolved)
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'high': self.from_ep(self.safe_string_2(ticker, 'highEp', 'highRp'), market),
-            'low': self.from_ep(self.safe_string_2(ticker, 'lowEp', 'lowRp'), market),
-            'bid': self.from_ep(self.safe_string(ticker, 'bidEp'), market),
+            'high': self.from_ep(self.safe_string_2(ticker, 'highEp', 'highRp'), marketResolved),
+            'low': self.from_ep(self.safe_string_2(ticker, 'lowEp', 'lowRp'), marketResolved),
+            'bid': self.from_ep(self.safe_string(ticker, 'bidEp'), marketResolved),
             'bidVolume': None,
-            'ask': self.from_ep(self.safe_string(ticker, 'askEp'), market),
+            'ask': self.from_ep(self.safe_string(ticker, 'askEp'), marketResolved),
             'askVolume': None,
             'vwap': None,
             'open': open,
@@ -1529,7 +1536,7 @@ class phemex(Exchange, ImplicitAPI):
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     def fetch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -1549,8 +1556,8 @@ class phemex(Exchange, ImplicitAPI):
             # 'id': 123456789, // optional request id
         }
         response: dict
-        if market['swap'] is True:
-            if (market['inverse'] is True) or market['settle'] == 'USD':
+        if self.safe_bool(market, 'swap', False):
+            if (self.safe_bool(market, 'inverse', False)) or market['settle'] == 'USD':
                 response = self.v1GetMdTicker24hr(self.extend(request, params))
             else:
                 response = self.v2GetMdV2Ticker24hr(self.extend(request, params))
@@ -1621,11 +1628,9 @@ class phemex(Exchange, ImplicitAPI):
         if symbols is not None:
             first = self.safe_string(symbols, 0)
             market = self.market(first)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchTickers', market, params)
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchTickers', market, params)
-        query = self.omit(params, 'type')
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
+        query = self.omit(paramsSubType, 'type')
         response: dict
         if type == 'spot':
             response = self.v1GetMdSpotTicker24hrAll(query)
@@ -1656,8 +1661,9 @@ class phemex(Exchange, ImplicitAPI):
             # 'id': 123456789, // optional request id
         }
         response: dict
-        isStableSettled = (market['settle'] == 'USDT') or (market['settle'] == 'USDC')
-        if (market['linear'] is True) and isStableSettled:
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
+        if (self.safe_bool(market, 'linear', False)) and isStableSettled:
             response = self.v2GetMdV2Trade(self.extend(request, params))
         else:
             response = self.v1GetMdTrade(self.extend(request, params))
@@ -1681,7 +1687,7 @@ class phemex(Exchange, ImplicitAPI):
         trades = self.safe_list_2(result, 'trades', 'trades_p', [])
         return self.parse_trades(trades, market, since, limit)
 
-    def parse_trade(self, trade: dict, market: Market = None) -> Trade:
+    def parse_trade(self, trade: dict | list, market: Market = None) -> Trade:
         #
         # fetchTrades (public) spot & contract
         #
@@ -1875,8 +1881,8 @@ class phemex(Exchange, ImplicitAPI):
         feeRateString = None
         feeCurrencyCode = None
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         orderId = None
         takerOrMaker = None
         if isinstance(trade, list):
@@ -1885,18 +1891,23 @@ class phemex(Exchange, ImplicitAPI):
             if tradeLength > 4:
                 id = self.safe_string(trade, tradeLength - 4)
             side = self.safe_string_lower(trade, tradeLength - 3)
-            priceString = self.safe_string(trade, tradeLength - 2)
-            amountString = self.safe_string(trade, tradeLength - 1)
-            if isinstance(trade[tradeLength - 2], numbers.Real):
-                priceString = self.from_ep(priceString, market)
-                amountString = self.from_ev(amountString, market)
+            priceIndex = tradeLength - 2
+            amountIndex = tradeLength - 1
+            priceString = self.safe_string(trade, priceIndex)
+            amountString = self.safe_string(trade, amountIndex)
+            # v1 rows (spot, inverse, USD-settled) carry scaled integers, v2 USDT/USDC rows carry plain strings
+            tradeSettle = self.safe_string(marketResolved, 'settle')
+            isStableSettled = (tradeSettle == 'USDT') or (tradeSettle == 'USDC')
+            if not isStableSettled:
+                priceString = self.from_ep(self.safe_string(trade, priceIndex), marketResolved)
+                amountString = self.from_ev(self.safe_string(trade, amountIndex), marketResolved)
         else:
             timestamp = self.safe_integer_product(trade, 'transactTimeNs', 0.000001)
             if timestamp is None:
                 timestamp = self.safe_integer(trade, 'createdAt')
             id = self.safe_string_2(trade, 'execId', 'execID')
             orderId = self.safe_string(trade, 'orderID')
-            if market['settle'] == 'USDT' or market['settle'] == 'USDC':
+            if marketResolved['settle'] == 'USDT' or marketResolved['settle'] == 'USDC':
                 sideId = self.safe_string_lower(trade, 'side')
                 if (sideId == 'buy') or (sideId == 'sell'):
                     side = sideId
@@ -1910,11 +1921,12 @@ class phemex(Exchange, ImplicitAPI):
                 priceString = self.safe_string(trade, 'execPriceRp')
                 amountString = self.safe_string(trade, 'execQtyRq')
                 costString = self.safe_string(trade, 'execValueRv')
-                feeCostString = self.omit_zero(self.safe_string(trade, 'execFeeRv'))
+                execFeeRv = self.omit_zero(self.safe_string(trade, 'execFeeRv'))
                 feeRateString = self.safe_string(trade, 'feeRateRr')
-                if feeCostString is not None:
+                if execFeeRv is not None:
                     currencyId = self.safe_string(trade, 'currency')
                     feeCurrencyCode = self.safe_currency_code(currencyId)
+                    feeCostString = execFeeRv
                 else:
                     ptFeeRv = self.omit_zero(self.safe_string(trade, 'ptFeeRv'))
                     if ptFeeRv is not None:
@@ -1926,24 +1938,25 @@ class phemex(Exchange, ImplicitAPI):
                 execStatus = self.safe_string(trade, 'execStatus')
                 if execStatus == 'MakerFill':
                     takerOrMaker = 'maker'
-                priceString = self.from_ep(self.safe_string(trade, 'execPriceEp'), market)
-                amountString = self.from_ev(self.safe_string(trade, 'execBaseQtyEv'), market)
+                priceString = self.from_ep(self.safe_string(trade, 'execPriceEp'), marketResolved)
+                amountString = self.from_ev(self.safe_string(trade, 'execBaseQtyEv'), marketResolved)
                 amountString = self.safe_string(trade, 'execQty', amountString)
-                costString = self.from_er(self.safe_string_2(trade, 'execQuoteQtyEv', 'execValueEv'), market)
-                feeCostString = self.from_er(self.omit_zero(self.safe_string(trade, 'execFeeEv')), market)
+                costString = self.from_er(self.safe_string_2(trade, 'execQuoteQtyEv', 'execValueEv'), marketResolved)
+                feeCostString = self.omit_zero(self.from_er(self.safe_string(trade, 'execFeeEv'), marketResolved))
                 if feeCostString is not None:
-                    feeRateString = self.from_er(self.safe_string(trade, 'feeRateEr'), market)
-                    if market['spot'] is True:
+                    feeRateString = self.from_er(self.safe_string(trade, 'feeRateEr'), marketResolved)
+                    if self.safe_bool(marketResolved, 'spot', False):
                         feeCurrencyCode = self.safe_currency_code(self.safe_string(trade, 'feeCurrency'))
                     else:
-                        info = self.safe_dict(market, 'info')
+                        info = self.safe_dict(marketResolved, 'info')
                         if info is not None:
                             settlementCurrencyId = self.safe_string(info, 'settlementCurrency')
                             feeCurrencyCode = self.safe_currency_code(settlementCurrencyId)
                 else:
-                    feeCostString = self.safe_string(trade, 'ptFeeRv')
-                    if feeCostString is not None:
+                    ptFeeRvString = self.safe_string(trade, 'ptFeeRv')
+                    if ptFeeRvString is not None:
                         feeCurrencyCode = 'PT'
+                        feeCostString = ptFeeRvString
             fee = {
                 'cost': feeCostString,
                 'rate': feeRateString,
@@ -1963,7 +1976,7 @@ class phemex(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def parse_spot_balance(self, response: dict) -> Balances:
         #
@@ -1994,7 +2007,7 @@ class phemex(Exchange, ImplicitAPI):
         result = {'info': response}
         data = self.safe_list(response, 'data', [])
         for i in range(0, len(data)):
-            balance = data[i]
+            balance = self.safe_dict(data, i)
             currencyId = self.safe_string(balance, 'currency')
             code = self.safe_currency_code(currencyId)
             currency = self.safe_dict(self.currencies, code, {})
@@ -2008,7 +2021,10 @@ class phemex(Exchange, ImplicitAPI):
             lockedWithdraw = self.from_en(lockedWithdrawEv, scale)
             used = Precise.string_add(lockedTradingBalance, lockedWithdraw)
             lastUpdateTimeNs = self.safe_integer_product(balance, 'lastUpdateTimeNs', 0.000001)
-            timestamp = lastUpdateTimeNs if (timestamp is None) else max(timestamp, lastUpdateTimeNs)
+            if (timestamp is None) or (lastUpdateTimeNs is None):
+                timestamp = lastUpdateTimeNs
+            else:
+                timestamp = max(timestamp, lastUpdateTimeNs)
             account['total'] = total
             account['used'] = used
             result[code] = account
@@ -2078,17 +2094,15 @@ class phemex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        type = None
-        type, params = self.handle_market_type_and_params('fetchBalance', None, params)
-        code = self.safe_string(params, 'code')
-        params = self.omit(params, ['code'])
+        type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
+        code = self.safe_string(paramsMarketType, 'code')
+        paramsOmitted = self.omit(paramsMarketType, ['code'])
         response: dict
         request = {}
         if (type != 'spot') and (type != 'swap'):
             raise BadRequest(self.id + ' does not support ' + type + ' markets, only spot and swap')
         if type == 'swap':
-            settle = None
-            settle, params = self.handle_option_and_params(params, 'fetchBalance', 'settle', 'USDT')
+            settle, paramsSettle = self.handle_option_string_and_params(paramsOmitted, 'fetchBalance', 'settle', 'USDT')
             if code is not None or settle is not None:
                 coin = None
                 if code is not None:
@@ -2098,16 +2112,16 @@ class phemex(Exchange, ImplicitAPI):
                 currency = self.currency(coin)
                 request['currency'] = currency['id']
                 if currency['id'] == 'USDT':
-                    response = self.privateGetGAccountsAccountPositions(self.extend(request, params))
+                    response = self.privateGetGAccountsAccountPositions(self.extend(request, paramsSettle))
                 else:
-                    response = self.privateGetAccountsAccountPositions(self.extend(request, params))
+                    response = self.privateGetAccountsAccountPositions(self.extend(request, paramsSettle))
             else:
-                currency = self.safe_string(params, 'currency')
+                currency = self.safe_string(paramsSettle, 'currency')
                 if currency is None:
                     raise ArgumentsRequired(self.id + ' fetchBalance() requires a code parameter or a currency or settle parameter for ' + type + ' type')
-                response = self.privateGetSpotWallets(self.extend(request, params))
+                response = self.privateGetSpotWallets(self.extend(request, paramsSettle))
         else:
-            response = self.privateGetSpotWallets(self.extend(request, params))
+            response = self.privateGetSpotWallets(self.extend(request, paramsOmitted))
         #
         # usdt
         #   {
@@ -2229,7 +2243,7 @@ class phemex(Exchange, ImplicitAPI):
             return self.parse_swap_balance(response)
         return self.parse_spot_balance(response)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'Created': 'open',
             'Untriggered': 'open',
@@ -2252,7 +2266,7 @@ class phemex(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             '1': 'market',
             '2': 'limit',
@@ -2269,7 +2283,7 @@ class phemex(Exchange, ImplicitAPI):
         }
         return self.safe_string(types, type, type)
 
-    def parse_time_in_force(self, timeInForce: Str):
+    def parse_time_in_force(self, timeInForce: Str) -> Str:
         timeInForces = {
             'GoodTillCancel': 'GTC',
             'PostOnly': 'PO',
@@ -2278,7 +2292,7 @@ class phemex(Exchange, ImplicitAPI):
         }
         return self.safe_string(timeInForces, timeInForce, timeInForce)
 
-    def parse_spot_order(self, order: dict, market: Market = None):
+    def parse_spot_order(self, order: dict, market: Market = None) -> Order:
         #
         # spot
         #
@@ -2340,27 +2354,27 @@ class phemex(Exchange, ImplicitAPI):
         if (clientOrderId is not None) and (len(clientOrderId) < 1):
             clientOrderId = None
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
-        price = self.from_ep(self.safe_string(order, 'priceEp'), market)
-        amount = self.from_ev(self.safe_string(order, 'baseQtyEv'), market)
-        remaining = self.omit_zero(self.from_ev(self.safe_string(order, 'leavesBaseQtyEv'), market))
-        filled = self.from_ev(self.safe_string_2(order, 'cumBaseQtyEv', 'cumBaseValueEv'), market)
-        cost = self.from_er(self.safe_string_2(order, 'cumQuoteValueEv', 'quoteQtyEv'), market)
-        average = self.from_ep(self.safe_string(order, 'avgPriceEp'), market)
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
+        price = self.from_ep(self.safe_string(order, 'priceEp'), marketResolved)
+        amount = self.from_ev(self.safe_string(order, 'baseQtyEv'), marketResolved)
+        remaining = self.omit_zero(self.from_ev(self.safe_string(order, 'leavesBaseQtyEv'), marketResolved))
+        filled = self.from_ev(self.safe_string_2(order, 'cumBaseQtyEv', 'cumBaseValueEv'), marketResolved)
+        cost = self.from_er(self.safe_string_2(order, 'cumQuoteValueEv', 'quoteQtyEv'), marketResolved)
+        average = self.from_ep(self.safe_string(order, 'avgPriceEp'), marketResolved)
         status = self.parse_order_status(self.safe_string(order, 'ordStatus'))
         side = self.safe_string_lower(order, 'side')
         type = self.parse_order_type(self.safe_string(order, 'ordType'))
         timestamp = self.safe_integer_product_2(order, 'actionTimeNs', 'createTimeNs', 0.000001)
         fee = None
-        feeCost = self.from_ev(self.safe_string(order, 'cumFeeEv'), market)
+        feeCost = self.from_ev(self.safe_string(order, 'cumFeeEv'), marketResolved)
         if feeCost is not None:
             fee = {
                 'cost': feeCost,
                 'currency': self.safe_currency_code(self.safe_string(order, 'feeCurrency')),
             }
         timeInForce = self.parse_time_in_force(self.safe_string(order, 'timeInForce'))
-        triggerPrice = self.parse_number(self.omit_zero(self.from_ep(self.safe_string(order, 'stopPxEp'), market)))
+        triggerPrice = self.parse_number(self.omit_zero(self.from_ep(self.safe_string(order, 'stopPxEp'), marketResolved)))
         postOnly = (timeInForce == 'PO')
         return self.safe_order({
             'info': order,
@@ -2384,7 +2398,7 @@ class phemex(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
     def parse_order_side(self, side: Str) -> Str:
         sides = {
@@ -2501,16 +2515,20 @@ class phemex(Exchange, ImplicitAPI):
             clientOrderId = None
         marketId = self.safe_string(order, 'symbol')
         symbol = self.safe_symbol(marketId, market)
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         status = self.parse_order_status(self.safe_string(order, 'ordStatus'))
         side = self.parse_order_side(self.safe_string_lower(order, 'side'))
         type = self.parse_order_type(self.safe_string(order, 'orderType'))
-        price = self.safe_string(order, 'priceRp')
-        if price is None:
-            price = self.from_ep(self.safe_string(order, 'priceEp'), market)
+        priceRp = self.safe_string(order, 'priceRp')
+        price = priceRp
+        if priceRp is None:
+            price = self.from_ep(self.safe_string(order, 'priceEp'), marketResolved)
         amount = self.safe_number_2(order, 'orderQty', 'orderQtyRq')
         filled = self.safe_number_2(order, 'cumQty', 'cumQtyRq')
         remaining = self.safe_number_2(order, 'leavesQty', 'leavesQtyRq')
+        if self.safe_string(order, 'ordStatus') == 'Untriggered':
+            # an untriggered order cannot fill, so leaves reads zero while the whole amount is outstanding
+            remaining = None
         timestamp = self.safe_integer_product(order, 'actionTimeNs', 0.000001)
         if timestamp is None:
             timestamp = self.safe_integer(order, 'createdAt')
@@ -2521,7 +2539,7 @@ class phemex(Exchange, ImplicitAPI):
         timeInForce = self.parse_time_in_force(self.safe_string(order, 'timeInForce'))
         triggerPrice = self.omit_zero(self.safe_string_2(order, 'stopPx', 'stopPxRp'))
         postOnly = (timeInForce == 'PO')
-        reduceOnly = self.safe_value(order, 'reduceOnly')
+        reduceOnly = self.safe_bool(order, 'reduceOnly')
         execInst = self.safe_string(order, 'execInst')
         if execInst == 'ReduceOnly':
             reduceOnly = True
@@ -2533,7 +2551,7 @@ class phemex(Exchange, ImplicitAPI):
         if feeValue is not None:
             fee = {
                 'cost': feeValue,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             }
         elif ptFeeRv is not None:
             fee = {
@@ -2570,7 +2588,7 @@ class phemex(Exchange, ImplicitAPI):
     def parse_order(self, order: dict, market: Market = None) -> Order:
         isSwap = self.safe_bool(market, 'swap', False)
         hasPnl = ('closedPnl' in order) or ('closedPnlRv' in order) or ('totalPnlRv' in order)
-        if (isSwap is True) or hasPnl:
+        if (isSwap) or hasPnl:
             return self.parse_swap_order(order, market)
         return self.parse_spot_order(order, market)
 
@@ -2600,12 +2618,12 @@ class phemex(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         requestSide = self.capitalize(side)
-        type = self.capitalize(type)
+        typeValue = self.capitalize(type)
         request = {
             # common
             'symbol': market['id'],
             'side': requestSide,  # Sell, Buy
-            'ordType': type,  # Market, Limit, Stop, StopLimit, MarketIfTouched, LimitIfTouched (additionally for contract-markets: MarketAsLimit, StopAsLimit, MarketIfTouchedAsLimit)
+            'ordType': typeValue,  # Market, Limit, Stop, StopLimit, MarketIfTouched, LimitIfTouched (additionally for contract-markets: MarketAsLimit, StopAsLimit, MarketIfTouchedAsLimit)
             # 'stopPxEp': this.toEp (stopPx, market), // for conditional orders
             # 'priceEp': this.toEp (price, market), // required for limit orders
             # 'timeInForce': 'GoodTillCancel', // GoodTillCancel, PostOnly, ImmediateOrCancel, FillOrKill
@@ -2634,88 +2652,95 @@ class phemex(Exchange, ImplicitAPI):
         takeProfit = self.safe_dict(params, 'takeProfit')
         hasStopLoss = (stopLoss is not None)
         hasTakeProfit = (takeProfit is not None)
-        isStableSettled = (market['settle'] == 'USDT') or (market['settle'] == 'USDC')
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
         if clientOrderId is None:
             brokerId = self.safe_string(self.options, 'brokerId', 'CCXT123456')
             if brokerId is not None:
                 request['clOrdID'] = brokerId + self.uuid16()
         else:
             request['clOrdID'] = clientOrderId
-            params = self.omit(params, ['clOrdID', 'clientOrderId'])
-        triggerPrice = self.safe_string_n(params, ['stopPx', 'stopPrice', 'triggerPrice'])
+        paramsOmitted = self.omit(params, ['clOrdID', 'clientOrderId'])
+        triggerPrice = self.safe_string_n(paramsOmitted, ['stopPx', 'stopPrice', 'triggerPrice'])
         if triggerPrice is not None:
             if isStableSettled:
                 request['stopPxRp'] = self.price_to_precision(symbol, triggerPrice)
             else:
                 request['stopPxEp'] = self.to_ep(triggerPrice, market)
-        params = self.omit(params, ['stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice'])
-        if market['spot'] is True:
-            qtyType = self.safe_string(params, 'qtyType', 'ByBase')
-            if (type == 'Market') or (type == 'Stop') or (type == 'MarketIfTouched'):
+        orderParams = self.omit(paramsOmitted, ['stopPx', 'stopPrice', 'stopLoss', 'takeProfit', 'triggerPrice'])
+        if self.safe_bool(market, 'spot', False):
+            qtyType = self.safe_string(orderParams, 'qtyType', 'ByBase')
+            if (typeValue == 'Market') or (typeValue == 'Stop') or (typeValue == 'MarketIfTouched'):
                 if price is not None:
                     qtyType = 'ByQuote'
             if triggerPrice is not None:
-                if type == 'Limit':
+                if typeValue == 'Limit':
                     request['ordType'] = 'StopLimit'
-                elif type == 'Market':
+                elif typeValue == 'Market':
                     request['ordType'] = 'Stop'
                 request['trigger'] = 'ByLastPrice'
             request['qtyType'] = qtyType
             if qtyType == 'ByQuote':
-                cost = self.safe_number(params, 'cost')
-                params = self.omit(params, 'cost')
-                if self.options['createOrderByQuoteRequiresPrice'] is True:
+                costParam = self.safe_number(orderParams, 'cost')
+                cost = amount
+                if costParam is not None:
+                    cost = self.safe_number(orderParams, 'cost')
+                orderParams = self.omit(orderParams, 'cost')
+                if self.safe_bool(self.options, 'createOrderByQuoteRequiresPrice', False):
                     if price is not None:
                         amountString = self.number_to_string(amount)
                         priceString = self.number_to_string(price)
                         quoteAmount = Precise.string_mul(amountString, priceString)
                         cost = self.parse_number(quoteAmount)
-                    elif cost is None:
+                    elif costParam is None:
                         raise ArgumentsRequired(self.id + ' createOrder() ' + qtyType + ' requires a price argument or a cost parameter')
-                cost = amount if (cost is None) else cost
                 costString = self.cost_to_precision(symbol, cost)
                 request['quoteQtyEv'] = self.to_ev(costString, market)
             else:
                 amountString = self.amount_to_precision(symbol, amount)
                 request['baseQtyEv'] = self.to_ev(amountString, market)
-        elif market['swap'] is True:
-            hedged = self.safe_bool(params, 'hedged', False)
-            params = self.omit(params, 'hedged')
-            posSide = self.safe_string_lower(params, 'posSide')
+        elif self.safe_bool(market, 'swap', False):
+            hedged = self.safe_bool(orderParams, 'hedged', False)
+            orderParams = self.omit(orderParams, 'hedged')
+            posSide = self.safe_string_lower(orderParams, 'posSide')
+            # a hedged reduceOnly order without posSide closes the opposite side
+            flipSide = (posSide is None) and (hedged) and (self.safe_bool(orderParams, 'reduceOnly', False))
+            oppositeSide = 'sell' if (side == 'buy') else 'buy'
+            sideResolved = side
+            if flipSide:
+                sideResolved = oppositeSide
             if posSide is None:
-                if hedged is True:
-                    reduceOnly = self.safe_bool(params, 'reduceOnly')
-                    if reduceOnly is True:
-                        side = 'sell' if (side == 'buy') else 'buy'
-                        params = self.omit(params, 'reduceOnly')
-                    posSide = 'Long' if (side == 'buy') else 'Short'
+                if hedged:
+                    if flipSide:
+                        orderParams = self.omit(orderParams, 'reduceOnly')
+                    posSide = 'Long' if (sideResolved == 'buy') else 'Short'
                 else:
                     posSide = 'Merged'
-            posSide = self.capitalize(posSide)
-            request['posSide'] = posSide
+            posSideCapitalized = self.capitalize(posSide)
+            request['posSide'] = posSideCapitalized
             if isStableSettled:
                 request['orderQtyRq'] = self.amount_to_precision(symbol, amount)
             else:
                 request['orderQty'] = self.parse_to_int(self.amount_to_precision(symbol, amount))
             if triggerPrice is not None:
-                triggerType = self.safe_string(params, 'triggerType', 'ByMarkPrice')
+                triggerType = self.safe_string(orderParams, 'triggerType', 'ByMarkPrice')
                 request['triggerType'] = triggerType
                 # set direction & exchange specific order type
-                triggerDirection = None
-                triggerDirection, params = self.handle_param_string(params, 'triggerDirection')
+                triggerDirection, paramsTriggerDirection = self.handle_param_string(orderParams, 'triggerDirection')
+                orderParams = paramsTriggerDirection
                 if triggerDirection is None:
                     raise ArgumentsRequired(self.id + " createOrder() also requires a 'triggerDirection' parameter with either 'ascending' or 'descending' value")
                 # the flow defined per https://phemex-docs.github.io/#more-order-type-examples
                 if triggerDirection == 'ascending' or triggerDirection == 'up':
-                    if side == 'sell':
-                        request['ordType'] = 'MarketIfTouched' if (type == 'Market') else 'LimitIfTouched'
-                    elif side == 'buy':
-                        request['ordType'] = 'Stop' if (type == 'Market') else 'StopLimit'
+                    if sideResolved == 'sell':
+                        request['ordType'] = 'MarketIfTouched' if (typeValue == 'Market') else 'LimitIfTouched'
+                    elif sideResolved == 'buy':
+                        request['ordType'] = 'Stop' if (typeValue == 'Market') else 'StopLimit'
                 elif triggerDirection == 'descending' or triggerDirection == 'down':
-                    if side == 'sell':
-                        request['ordType'] = 'Stop' if (type == 'Market') else 'StopLimit'
-                    elif side == 'buy':
-                        request['ordType'] = 'MarketIfTouched' if (type == 'Market') else 'LimitIfTouched'
+                    if sideResolved == 'sell':
+                        request['ordType'] = 'Stop' if (typeValue == 'Market') else 'StopLimit'
+                    elif sideResolved == 'buy':
+                        request['ordType'] = 'MarketIfTouched' if (typeValue == 'Market') else 'LimitIfTouched'
             if hasStopLoss or hasTakeProfit:
                 if hasStopLoss:
                     stopLossTriggerPrice = self.safe_number_2(stopLoss, 'triggerPrice', 'stopPrice')
@@ -2745,33 +2770,33 @@ class phemex(Exchange, ImplicitAPI):
                     tpLimitPrice = self.safe_string(takeProfit, 'price')
                     if tpLimitPrice is not None:
                         request['tpPxRp'] = self.price_to_precision(symbol, tpLimitPrice)
-        if (type == 'Limit') or (type == 'StopLimit') or (type == 'LimitIfTouched'):
+        if (typeValue == 'Limit') or (typeValue == 'StopLimit') or (typeValue == 'LimitIfTouched'):
             if isStableSettled:
                 request['priceRp'] = self.price_to_precision(symbol, price)
             else:
                 priceString = self.number_to_string(price)
                 request['priceEp'] = self.to_ep(priceString, market)
-        takeProfitPrice = self.safe_string(params, 'takeProfitPrice')
+        takeProfitPrice = self.safe_string(orderParams, 'takeProfitPrice')
         if takeProfitPrice is not None:
             if isStableSettled:
                 request['takeProfitRp'] = self.price_to_precision(symbol, takeProfitPrice)
             else:
                 request['takeProfitEp'] = self.to_ep(takeProfitPrice, market)
-            params = self.omit(params, 'takeProfitPrice')
-        stopLossPrice = self.safe_string(params, 'stopLossPrice')
+            orderParams = self.omit(orderParams, 'takeProfitPrice')
+        stopLossPrice = self.safe_string(orderParams, 'stopLossPrice')
         if stopLossPrice is not None:
             if isStableSettled:
                 request['stopLossRp'] = self.price_to_precision(symbol, stopLossPrice)
             else:
                 request['stopLossEp'] = self.to_ep(stopLossPrice, market)
-            params = self.omit(params, 'stopLossPrice')
+            orderParams = self.omit(orderParams, 'stopLossPrice')
         response: dict
         if isStableSettled:
-            response = self.privatePostGOrders(self.extend(request, params))
-        elif market['contract'] is True:
-            response = self.privatePostOrders(self.extend(request, params))
+            response = self.privatePostGOrders(self.extend(request, orderParams))
+        elif self.safe_bool(market, 'contract', False):
+            response = self.privatePostOrders(self.extend(request, orderParams))
         else:
-            response = self.privatePostSpotOrders(self.extend(request, params))
+            response = self.privatePostSpotOrders(self.extend(request, orderParams))
         #
         # spot
         #
@@ -2849,7 +2874,7 @@ class phemex(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -2870,50 +2895,52 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = self.safe_string(market, 'symbol', '')
         request = {
             'symbol': market['id'],
         }
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clOrdID')
-        params = self.omit(params, ['clientOrderId', 'clOrdID'])
-        isStableSettled = (market['settle'] == 'USDT') or (market['settle'] == 'USDC')
+        paramsOmitted = self.omit(params, ['clientOrderId', 'clOrdID'])
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = (marketSettle == 'USDT') or (marketSettle == 'USDC')
         if clientOrderId is not None:
             request['clOrdID'] = clientOrderId
         else:
             request['orderID'] = id
         if price is not None:
             if isStableSettled:
-                request['priceRp'] = self.price_to_precision(market['symbol'], price)
+                request['priceRp'] = self.price_to_precision(precisionSymbol, price)
             else:
                 request['priceEp'] = self.to_ep(price, market)
         # Note the uppercase 'V' in 'baseQtyEV' request. that is exchange's requirement at this moment. However, to avoid mistakes from user side, let's support lowercased 'baseQtyEv' too
-        finalQty = self.safe_string(params, 'baseQtyEv')
-        params = self.omit(params, ['baseQtyEv'])
+        finalQty = self.safe_string(paramsOmitted, 'baseQtyEv')
+        paramsOmitted2 = self.omit(paramsOmitted, ['baseQtyEv'])
         if finalQty is not None:
             request['baseQtyEV'] = finalQty
         elif amount is not None:
             if isStableSettled:
-                request['orderQtyRq'] = self.amount_to_precision(market['symbol'], amount)
+                request['orderQtyRq'] = self.amount_to_precision(precisionSymbol, amount)
             else:
                 request['baseQtyEV'] = self.to_ev(amount, market)
-        triggerPrice = self.safe_string_n(params, ['triggerPrice', 'stopPx', 'stopPrice'])
+        triggerPrice = self.safe_string_n(paramsOmitted2, ['triggerPrice', 'stopPx', 'stopPrice'])
         if triggerPrice is not None:
             if isStableSettled:
                 request['stopPxRp'] = self.price_to_precision(symbol, triggerPrice)
             else:
                 request['stopPxEp'] = self.to_ep(triggerPrice, market)
-        params = self.omit(params, ['triggerPrice', 'stopPx', 'stopPrice'])
+        paramsOmitted3 = self.omit(paramsOmitted2, ['triggerPrice', 'stopPx', 'stopPrice'])
         response: dict
         if isStableSettled:
-            posSide = self.safe_string(params, 'posSide')
+            posSide = self.safe_string(paramsOmitted3, 'posSide')
             if posSide is None:
                 request['posSide'] = 'Merged'
-            response = self.privatePutGOrdersReplace(self.extend(request, params))
-        elif market['swap'] is True:
-            response = self.privatePutOrdersReplace(self.extend(request, params))
+            response = self.privatePutGOrdersReplace(self.extend(request, paramsOmitted3))
+        elif self.safe_bool(market, 'swap', False):
+            response = self.privatePutOrdersReplace(self.extend(request, paramsOmitted3))
         else:
-            response = self.privatePutSpotOrders(self.extend(request, params))
+            response = self.privatePutSpotOrders(self.extend(request, paramsOmitted3))
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2936,23 +2963,24 @@ class phemex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clOrdID')
-        params = self.omit(params, ['clientOrderId', 'clOrdID'])
+        paramsOmitted = self.omit(params, ['clientOrderId', 'clOrdID'])
         if clientOrderId is not None:
             request['clOrdID'] = clientOrderId
         else:
             request['orderID'] = id
         response: dict
-        if market['settle'] == 'USDT' or market['settle'] == 'USDC':
-            posSide = self.safe_string(params, 'posSide')
+        marketSettle = self.safe_string(market, 'settle')
+        if marketSettle == 'USDT' or marketSettle == 'USDC':
+            posSide = self.safe_string(paramsOmitted, 'posSide')
             if posSide is None:
                 request['posSide'] = 'Merged'
-            response = self.privateDeleteGOrdersCancel(self.extend(request, params))
-        elif market['swap'] is True:
-            response = self.privateDeleteOrdersCancel(self.extend(request, params))
+            response = self.privateDeleteGOrdersCancel(self.extend(request, paramsOmitted))
+        elif self.safe_bool(market, 'swap', False):
+            response = self.privateDeleteOrdersCancel(self.extend(request, paramsOmitted))
         else:
-            response = self.privateDeleteSpotOrders(self.extend(request, params))
+            response = self.privateDeleteSpotOrders(self.extend(request, paramsOmitted))
         data = self.safe_dict(response, 'data', {})
-        return self.parse_order(data, market)
+        return self.parse_order(self.extend({}, data), market)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2970,17 +2998,18 @@ class phemex(Exchange, ImplicitAPI):
             self.load_markets()
         market = self.market(symbol)
         trigger = self.safe_bool_2(params, 'stop', 'trigger', False)
-        params = self.omit(params, ['stop', 'trigger'])
+        paramsOmitted = self.omit(params, ['stop', 'trigger'])
         request = {
             'symbol': market['id'],
             # 'untriggerred': false, // false to cancel non-conditional orders, true to cancel conditional orders
             # 'text': 'up to 40 characters max',
         }
-        if trigger is True:
+        if trigger:
             request['untriggerred'] = trigger
         response: dict
-        if market['settle'] == 'USDT' or market['settle'] == 'USDC':
-            response = self.privateDeleteGOrdersAll(self.extend(request, params))
+        marketSettle = self.safe_string(market, 'settle')
+        if marketSettle == 'USDT' or marketSettle == 'USDC':
+            response = self.privateDeleteGOrdersAll(self.extend(request, paramsOmitted))
             #
             #    {
             #        code: '0',
@@ -2988,8 +3017,8 @@ class phemex(Exchange, ImplicitAPI):
             #        data: '1'
             #    }
             #
-        elif market['swap'] is True:
-            response = self.privateDeleteOrdersAll(self.extend(request, params))
+        elif self.safe_bool(market, 'swap', False):
+            response = self.privateDeleteOrdersAll(self.extend(request, paramsOmitted))
             #
             #    {
             #        code: '0',
@@ -2998,7 +3027,7 @@ class phemex(Exchange, ImplicitAPI):
             #    }
             #
         else:
-            response = self.privateDeleteSpotOrdersAll(self.extend(request, params))
+            response = self.privateDeleteSpotOrdersAll(self.extend(request, paramsOmitted))
             #
             #    {
             #        code: '0',
@@ -3034,18 +3063,19 @@ class phemex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'clOrdID')
-        params = self.omit(params, ['clientOrderId', 'clOrdID'])
+        paramsOmitted = self.omit(params, ['clientOrderId', 'clOrdID'])
         if clientOrderId is not None:
             request['clOrdID'] = clientOrderId
         else:
             request['orderID'] = id
         response: dict
-        if market['settle'] == 'USDT' or market['settle'] == 'USDC':
-            response = self.privateGetApiDataGFuturesOrdersByOrderId(self.extend(request, params))
-        elif market['spot'] is True:
-            response = self.privateGetApiDataSpotsOrdersByOrderId(self.extend(request, params))
+        marketSettle = self.safe_string(market, 'settle')
+        if marketSettle == 'USDT' or marketSettle == 'USDC':
+            response = self.privateGetApiDataGFuturesOrdersByOrderId(self.extend(request, paramsOmitted))
+        elif self.safe_bool(market, 'spot', False):
+            response = self.privateGetApiDataSpotsOrdersByOrderId(self.extend(request, paramsOmitted))
         else:
-            response = self.privateGetExchangeOrder(self.extend(request, params))
+            response = self.privateGetExchangeOrder(self.extend(request, paramsOmitted))
         data = self.safe_value(response, 'data', {})
         order = data
         if isinstance(data, list):
@@ -3056,7 +3086,7 @@ class phemex(Exchange, ImplicitAPI):
                 else:
                     raise OrderNotFound(self.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found')
             order = self.safe_dict(data, 0, {})
-        elif market['spot'] is True:
+        elif self.safe_bool(market, 'spot', False):
             rows = self.safe_list(data, 'rows', [])
             numRows = len(rows)
             if numRows < 1:
@@ -3065,7 +3095,7 @@ class phemex(Exchange, ImplicitAPI):
                 else:
                     raise OrderNotFound(self.id + ' fetchOrder() ' + symbol + ' order with id ' + id + ' not found')
             order = self.safe_dict(rows, 0, {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
     def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3092,10 +3122,11 @@ class phemex(Exchange, ImplicitAPI):
         if limit is not None:
             request['limit'] = limit
         response: dict
-        if market['settle'] == 'USDT' or market['settle'] == 'USDC':
-            request['currency'] = market['settle']
+        marketSettle = self.safe_string(market, 'settle')
+        if marketSettle == 'USDT' or marketSettle == 'USDC':
+            request['currency'] = marketSettle
             response = self.privateGetExchangeOrderV2OrderList(self.extend(request, params))
-        elif market['swap'] is True:
+        elif self.safe_bool(market, 'swap', False):
             response = self.privateGetExchangeOrderList(self.extend(request, params))
         else:
             response = self.privateGetApiDataSpotsOrders(self.extend(request, params))
@@ -3128,10 +3159,11 @@ class phemex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response: dict
+        marketSettle = self.safe_string(market, 'settle')
         try:
-            if market['settle'] == 'USDT' or market['settle'] == 'USDC':
+            if marketSettle == 'USDT' or marketSettle == 'USDC':
                 response = self.privateGetGOrdersActiveList(self.extend(request, params))
-            elif market['swap'] is True:
+            elif self.safe_bool(market, 'swap', False):
                 response = self.privateGetOrdersActiveList(self.extend(request, params))
             else:
                 response = self.privateGetSpotOrders(self.extend(request, params))
@@ -3139,12 +3171,12 @@ class phemex(Exchange, ImplicitAPI):
             if isinstance(e, OrderNotFound):
                 return []
             raise e
-        data = self.safe_value(response, 'data', {})
-        if isinstance(data, list):
-            return self.parse_orders(data, market, since, limit)
-        else:
-            rows = self.safe_list(data, 'rows', [])
-            return self.parse_orders(rows, market, since, limit)
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            return self.parse_orders(dataList, market, since, limit)
+        dataDict = self.safe_dict(response, 'data')
+        rows = self.safe_list(dataDict, 'rows', [])
+        return self.parse_orders(rows, market, since, limit)
 
     def fetch_closed_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -3179,7 +3211,7 @@ class phemex(Exchange, ImplicitAPI):
         if (symbol is None) or (self.safe_string(market, 'settle') == 'USDT'):
             request['currency'] = self.safe_string(params, 'settle', 'USDT')
             response = self.privateGetExchangeOrderV2OrderList(self.extend(request, params))
-        elif market is not None and (market['swap'] is True):
+        elif market is not None and (self.safe_bool(market, 'swap', False)):
             response = self.privateGetExchangeOrderList(self.extend(request, params))
         else:
             response = self.privateGetExchangeSpotOrder(self.extend(request, params))
@@ -3219,12 +3251,12 @@ class phemex(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_value(response, 'data', {})
-        if isinstance(data, list):
-            return self.parse_orders(data, market, since, limit)
-        else:
-            rows = self.safe_list(data, 'rows', [])
-            return self.parse_orders(rows, market, since, limit)
+        dataList = self.safe_list(response, 'data')
+        if dataList is not None:
+            return self.parse_orders(dataList, market, since, limit)
+        dataDict = self.safe_dict(response, 'data')
+        rows = self.safe_list(dataDict, 'rows', [])
+        return self.parse_orders(rows, market, since, limit)
 
     def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -3245,17 +3277,16 @@ class phemex(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
         request = {}
         if limit is not None:
-            limit = min(200, limit)
-            request['limit'] = limit
+            request['limit'] = min(200, limit)
+        limitResolved = self.safe_integer(request, 'limit')
         isUSDTSettled = (type != 'spot') and ((symbol is None) or (self.safe_string(market, 'settle') == 'USDT'))
         if isUSDTSettled:
             request['currency'] = 'USDT'
             request['offset'] = 0
-            if limit is None:
+            if limitResolved is None:
                 request['limit'] = 200
         elif symbol is not None and market is not None:
             request['symbol'] = market['id']
@@ -3263,12 +3294,12 @@ class phemex(Exchange, ImplicitAPI):
             request['start'] = since
         response: dict
         if isUSDTSettled:
-            response = self.privateGetExchangeOrderV2TradingList(self.extend(request, params))
+            response = self.privateGetExchangeOrderV2TradingList(self.extend(request, paramsMarketType))
         elif type == 'swap':
             request['tradeType'] = 'Trade'
-            response = self.privateGetExchangeOrderTrade(self.extend(request, params))
+            response = self.privateGetExchangeOrderTrade(self.extend(request, paramsMarketType))
         else:
-            response = self.privateGetExchangeSpotOrderTrades(self.extend(request, params))
+            response = self.privateGetExchangeSpotOrderTrades(self.extend(request, paramsMarketType))
         #
         # spot
         #
@@ -3375,11 +3406,10 @@ class phemex(Exchange, ImplicitAPI):
         #
         data: List
         if isUSDTSettled:
-            data = self.safe_value(response, 'data', [])
+            data = self.safe_list(response, 'data', [])
         else:
-            data = self.safe_value(response, 'data', {})
-            data = self.safe_value(data, 'rows', [])
-        return self.parse_trades(data, market, since, limit)
+            data = self.safe_list(self.safe_dict(response, 'data', {}), 'rows', [])
+        return self.parse_trades(data, market, since, limitResolved)
 
     def fetch_deposit_address(self, code: str, params: dict = {}) -> DepositAddress:
         """
@@ -3399,13 +3429,14 @@ class phemex(Exchange, ImplicitAPI):
         defaultNetwork = self.safe_string_upper(defaultNetworks, code)
         networks = self.safe_dict(self.options, 'networks', {})
         network = self.safe_string_upper_2(params, 'network', 'chainName', defaultNetwork)
-        network = self.safe_string(networks, network, network)
+        paramsOmitted = self.omit(params, 'network')
+        if network is not None:
+            network = self.safe_string(networks, self.safe_string(self.networkAliases, network, network), network)
         if network is None:
             raise ArgumentsRequired(self.id + ' fetchDepositAddress() requires a network parameter')
         else:
             request['chainName'] = network
-            params = self.omit(params, 'network')
-        response = self.privateGetExchangeWalletsV2DepositAddress(self.extend(request, params))
+        response = self.privateGetExchangeWalletsV2DepositAddress(self.extend(request, paramsOmitted))
         #
         #     {
         #         "code": 0,
@@ -3509,7 +3540,7 @@ class phemex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_transactions(data, currency, since, limit)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'Success': 'ok',
             'Succeed': 'ok',
@@ -3599,15 +3630,14 @@ class phemex(Exchange, ImplicitAPI):
         #
         id = self.safe_string(transaction, 'id')
         address = self.safe_string(transaction, 'address')
-        tag = None
         txid = self.safe_string(transaction, 'txHash')
         currencyId = self.safe_string(transaction, 'currency')
-        currency = self.safe_currency(currencyId, currency)
-        code = currency['code']
+        currencyResolved = self.safe_currency(currencyId, currency)
+        code = self.safe_string(currencyResolved, 'code')
         networkId = self.safe_string(transaction, 'chainName')
         timestamp = self.safe_integer_n(transaction, ['createdAt', 'submitedAt', 'submittedAt'])
         type = self.safe_string_lower(transaction, 'type')
-        feeCost = self.parse_number(self.from_en(self.safe_string(transaction, 'feeEv'), self.safe_integer(currency, 'valueScale')))
+        feeCost = self.parse_number(self.from_en(self.safe_string(transaction, 'feeEv'), self.safe_integer(currencyResolved, 'valueScale')))
         if feeCost is None:
             feeCost = self.safe_number(transaction, 'feeRv')
         fee = None
@@ -3618,7 +3648,7 @@ class phemex(Exchange, ImplicitAPI):
                 'currency': code,
             }
         status = self.parse_transaction_status(self.safe_string(transaction, 'status'))
-        amount = self.parse_number(self.from_en(self.safe_string(transaction, 'amountEv'), self.safe_integer(currency, 'valueScale')))
+        amount = self.parse_number(self.from_en(self.safe_string(transaction, 'amountEv'), self.safe_integer(currencyResolved, 'valueScale')))
         if amount is None:
             amount = self.safe_number(transaction, 'amountRv')
         return {
@@ -3631,8 +3661,8 @@ class phemex(Exchange, ImplicitAPI):
             'address': address,
             'addressTo': address,
             'addressFrom': None,
-            'tag': tag,
-            'tagTo': tag,
+            'tag': None,
+            'tagTo': None,
             'tagFrom': None,
             'type': type,
             'amount': amount,
@@ -3660,20 +3690,20 @@ class phemex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
-        subType = None
+        symbolsNormalized = self.market_symbols(symbols)
         code = self.safe_string_2(params, 'currency', 'code', 'USDT')
-        params = self.omit(params, ['currency', 'code'])
+        paramsOmitted = self.omit(params, ['currency', 'code'])
+        paramsSettle = paramsOmitted
         settle = None
         market = None
-        firstSymbol = self.safe_string(symbols, 0)
+        firstSymbol = self.safe_string(symbolsNormalized, 0)
         if firstSymbol is not None:
             market = self.market(firstSymbol)
-            settle = market['settle']
-            code = market['settle']
+            settle = self.safe_string(market, 'settle')
+            code = self.safe_string(market, 'settle')
         else:
-            settle, params = self.handle_option_and_params(params, 'fetchPositions', 'settle', code)
-        subType, params = self.handle_sub_type_and_params('fetchPositions', market, params)
+            settle, paramsSettle = self.handle_option_string_and_params(paramsOmitted, 'fetchPositions', 'settle', code)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositions', market, paramsSettle)
         isUSDTSettled = settle == 'USDT'
         if isUSDTSettled:
             code = 'USDT'
@@ -3687,14 +3717,13 @@ class phemex(Exchange, ImplicitAPI):
         }
         response: dict
         if isUSDTSettled:
-            method = None
-            method, params = self.handle_option_and_params(params, 'fetchPositions', 'method', 'privateGetGAccountsAccountPositions')
+            method, paramsMethod = self.handle_option_string_and_params(paramsSubType, 'fetchPositions', 'method', 'privateGetGAccountsAccountPositions')
             if method == 'privateGetGAccountsAccountPositions':
-                response = self.privateGetGAccountsAccountPositions(self.extend(request, params))
+                response = self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
             else:
-                response = self.privateGetGAccountsPositions(self.extend(request, params))
+                response = self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
         else:
-            response = self.privateGetAccountsAccountPositions(self.extend(request, params))
+            response = self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
         #
         #     {
         #         "code":0,"msg":"",
@@ -3777,7 +3806,7 @@ class phemex(Exchange, ImplicitAPI):
         for i in range(0, len(positions)):
             position = positions[i]
             result.append(self.parse_position(position))
-        return self.filter_by_array_positions(result, 'symbol', symbols, False)
+        return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     def fetch_position_history(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -3795,7 +3824,7 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = market['symbol']
         request = {
             'symbol': market['id'],
         }
@@ -3830,8 +3859,8 @@ class phemex(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_list(response, 'data', [])
-        positions = self.parse_positions(data, [symbol])
-        return self.filter_by_symbol_since_limit(positions, symbol, since, limit)
+        positions = self.parse_positions(data, [symbolValue])
+        return self.filter_by_symbol_since_limit(positions, symbolValue, since, limit)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -3929,8 +3958,8 @@ class phemex(Exchange, ImplicitAPI):
         #            },
         #
         marketId = self.safe_string(position, 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         collateral = self.safe_string_2(position, 'positionMargin', 'positionMarginRv')
         notionalString = self.safe_string_2(position, 'value', 'valueRv')
         maintenanceMarginPercentageString = self.safe_string_2(position, 'maintMarginReq', 'maintMarginReqRr')
@@ -3940,7 +3969,7 @@ class phemex(Exchange, ImplicitAPI):
         liquidationPrice = self.safe_number_2(position, 'liquidationPrice', 'liquidationPriceRp')
         markPriceString = self.safe_string_2(position, 'markPrice', 'markPriceRp')
         contracts = self.safe_string_n(position, ['size', 'sizeRq', 'closedSizeRq'])
-        contractSize = self.safe_number(market, 'contractSize')
+        contractSize = self.safe_number(marketResolved, 'contractSize')
         contractSizeString = self.number_to_string(contractSize)
         leverage = self.parse_number(Precise.string_abs((self.safe_string_2(position, 'leverage', 'leverageRr'))))
         entryPriceString = self.safe_string_n(position, ['avgEntryPrice', 'avgEntryPriceRp', 'openPrice'])
@@ -3954,7 +3983,7 @@ class phemex(Exchange, ImplicitAPI):
         # Linear long contract:  unRealizedPnl = (posSize * contractSize) * markPrice - (posSize * contractSize) * avgEntryPrice
         # Linear short contract:  unRealizedPnl = (posSize * contractSize) * avgEntryPrice - (posSize * contractSize) * markPrice
         priceDiff = None
-        if market['linear'] is True:
+        if self.safe_bool(marketResolved, 'linear', False):
             if side == 'long':
                 priceDiff = Precise.string_sub(markPriceString, entryPriceString)
             else:
@@ -3969,7 +3998,7 @@ class phemex(Exchange, ImplicitAPI):
         # the unrealizedPnl is only available in a specific endpoint which much higher RL limits
         apiUnrealizedPnl = self.safe_string(position, 'unRealisedPnlRv', unrealizedPnl)
         marginRatio = Precise.string_div(maintenanceMarginString, collateral)
-        isCross = self.safe_bool(position, 'crossMargin')
+        isCross = self.safe_bool(position, 'crossMargin', False)
         timestamp = self.safe_integer(position, 'openedTimeNs')
         lastUpdateTimestamp = self.safe_integer(position, 'updatedTimeNs', self.safe_integer_product(position, 'transactTimeNs', 0.000001))
         return self.safe_position({
@@ -3996,7 +4025,7 @@ class phemex(Exchange, ImplicitAPI):
             'marginRatio': self.parse_number(marginRatio),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'marginMode': 'cross' if (isCross is True) else 'isolated',
+            'marginMode': 'cross' if isCross else 'isolated',
             'side': side,
             'hedged': self.safe_string(position, 'posMode') == 'Hedged',
             'percentage': None,
@@ -4031,7 +4060,8 @@ class phemex(Exchange, ImplicitAPI):
                 raise BadRequest(self.id + ' fetchFundingHistory() limit argument cannot exceed 200')
             request['limit'] = limit
         response: dict
-        isStableSettled = market['settle'] == 'USDT' or market['settle'] == 'USDC'
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = marketSettle == 'USDT' or marketSettle == 'USDC'
         if isStableSettled:
             response = self.privateGetApiDataGFuturesFundingFees(self.extend(request, params))
         else:
@@ -4077,19 +4107,20 @@ class phemex(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_funding_fee_to_precision(self, value: object, market: Market = None, currencyCode: Str = None):
+    def parse_funding_fee_to_precision(self, value: Str, market: Market = None, currencyCode: Str = None) -> object:
         if value is None or currencyCode is None or market is None:
             return value
         # it was confirmed by phemex support, that USDT contracts use direct amounts in funding fees, while USD & INVERSE needs 'valueScale'
-        isStableSettled = market['settle'] == 'USDT' or market['settle'] == 'USDC'
-        if not isStableSettled:
-            currency = self.safe_currency(currencyCode)
-            scale = self.safe_string(currency['info'], 'valueScale')
-            tickPrecision = self.parse_precision(scale)
-            value = Precise.string_mul(value, tickPrecision)
-        return value
+        marketSettle = self.safe_string(market, 'settle')
+        isStableSettled = marketSettle == 'USDT' or marketSettle == 'USDC'
+        if isStableSettled:
+            return value
+        currency = self.safe_currency(currencyCode)
+        scale = self.safe_string(currency['info'], 'valueScale')
+        tickPrecision = self.parse_precision(scale)
+        return Precise.string_mul(value, tickPrecision)
 
-    def fetch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
         :param str symbol: unified market symbol
@@ -4099,13 +4130,13 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
         response = {}
-        if market['linear'] is not True:
+        if not self.safe_bool(market, 'linear', False):
             response = self.v1GetMdTicker24hr(self.extend(request, params))
         else:
             response = self.v2GetMdV2Ticker24hr(self.extend(request, params))
@@ -4135,7 +4166,7 @@ class phemex(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_funding_rate(result, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "askEp": 2332500,
@@ -4183,16 +4214,16 @@ class phemex(Exchange, ImplicitAPI):
         return {
             'info': contract,
             'symbol': symbol,
-            'markPrice': self.safe_number(contract, 'markPriceRp', markEp),
-            'indexPrice': self.safe_number(contract, 'indexPriceRp', indexEp),
+            'markPrice': self.safe_number(contract, 'markPriceRp', self.parse_number(markEp)),
+            'indexPrice': self.safe_number(contract, 'indexPriceRp', self.parse_number(indexEp)),
             'interestRate': None,
             'estimatedSettlePrice': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'fundingRate': self.safe_number(contract, 'fundingRateRr', fundingRateEr),
+            'fundingRate': self.safe_number(contract, 'fundingRateRr', self.parse_number(fundingRateEr)),
             'fundingTimestamp': None,
             'fundingDatetime': None,
-            'nextFundingRate': self.safe_number(contract, 'predFundingRateRr', nextFundingRateEr),
+            'nextFundingRate': self.safe_number(contract, 'predFundingRateRr', self.parse_number(nextFundingRateEr)),
             'nextFundingTimestamp': None,
             'nextFundingDatetime': None,
             'previousFundingRate': None,
@@ -4245,17 +4276,17 @@ class phemex(Exchange, ImplicitAPI):
         #         "data": "OK"
         #     }
         #
-        market = self.safe_market(None, market)
-        inverse = self.safe_bool(market, 'inverse')
-        codeCurrency = 'base' if (inverse is True) else 'quote'
+        marketResolved = self.safe_market(None, market)
+        inverse = self.safe_bool(marketResolved, 'inverse', False)
+        codeCurrency = 'base' if inverse else 'quote'
         return {
             'info': data,
-            'symbol': self.safe_symbol(None, market),
+            'symbol': self.safe_symbol(None, marketResolved),
             'type': 'set',
             'marginMode': 'isolated',
             'amount': None,
             'total': None,
-            'code': market[codeCurrency],
+            'code': marketResolved[codeCurrency],
             'status': self.parse_margin_status(self.safe_string(data, 'code')),
             'timestamp': None,
             'datetime': None,
@@ -4277,15 +4308,15 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise BadSymbol(self.id + ' setMarginMode() supports swap contracts only')
-        marginMode = marginMode.lower()
-        if marginMode != 'isolated' and marginMode != 'cross':
+        marginModeValue = marginMode.lower()
+        if marginModeValue != 'isolated' and marginModeValue != 'cross':
             raise BadRequest(self.id + ' setMarginMode() marginMode argument should be isolated or cross')
         request = {
             'symbol': market['id'],
         }
-        isCross = marginMode == 'cross'
+        isCross = marginModeValue == 'cross'
         if self.in_array(market['settle'], ['USDT', 'USDC']):
             currentLeverage = self.safe_string(params, 'leverage')
             if currentLeverage is None:
@@ -4293,14 +4324,14 @@ class phemex(Exchange, ImplicitAPI):
             request['leverageRr'] = Precise.string_neg(Precise.string_abs(currentLeverage)) if isCross else Precise.string_abs(currentLeverage)
             return self.privatePutGPositionsLeverage(self.extend(request, params))
         leverage = self.safe_integer(params, 'leverage')
-        if marginMode == 'cross':
+        if marginModeValue == 'cross':
             leverage = 0
         if leverage is None:
             raise ArgumentsRequired(self.id + ' setMarginMode() requires a leverage parameter')
         request['leverage'] = leverage
         return self.privatePutPositionsLeverage(self.extend(request, params))
 
-    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}):
+    def set_position_mode(self, hedged: bool, symbol: Str = None, params: dict = {}) -> dict:
         """
         set hedged to True or False for a market
 
@@ -4440,18 +4471,18 @@ class phemex(Exchange, ImplicitAPI):
         #     },
         #
         marketId = self.safe_string(info, 'symbol')
-        market = self.safe_market(marketId, market)
-        riskLimits = (market['info']['riskLimits'])
+        marketResolved = self.safe_market(marketId, market)
+        riskLimits = self.safe_list(marketResolved['info'], 'riskLimits', [])
         tiers = []
         minNotional = 0
         for i in range(0, len(riskLimits)):
-            tier = riskLimits[i]
+            tier = self.safe_dict(riskLimits, i, {})
             maxNotional = self.safe_integer(tier, 'limit')
             minNotionalResponse = minNotional  # java req
             tiers.append({
                 'tier': self.sum(i, 1),
-                'symbol': self.safe_symbol(marketId, market),
-                'currency': market['settle'],
+                'symbol': self.safe_symbol(marketId, marketResolved),
+                'currency': marketResolved['settle'],
                 'minNotional': minNotionalResponse,
                 'maxNotional': maxNotional,
                 'maintenanceMarginRate': self.safe_number(tier, 'maintenanceMargin'),
@@ -4461,7 +4492,8 @@ class phemex(Exchange, ImplicitAPI):
             minNotional = maxNotional
         return tiers
 
-    def sign(self, path: object, api: object = 'public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
         query = self.omit(params, self.extract_params(path))
         requestPath = '/' + self.implode_params(path, params)
         url = requestPath
@@ -4470,30 +4502,38 @@ class phemex(Exchange, ImplicitAPI):
             if len(query) > 0:
                 queryString = self.urlencode_with_array_repeat(query)
                 url += '?' + queryString
-        if api == 'private':
+        requestBody = None
+        privateHeaders = {}
+        if apiName == 'private':
             self.check_required_credentials()
             timestamp = self.seconds()
             xPhemexRequestExpiry = self.safe_integer(self.options, 'x-phemex-request-expiry', 60)
             expiry = self.sum(timestamp, xPhemexRequestExpiry)
             expiryString = str(expiry)
-            headers = {
-                'x-phemex-access-token': self.apiKey,
-                'x-phemex-request-expiry': expiryString,
-            }
+            privateHeaders['x-phemex-access-token'] = self.apiKey
+            privateHeaders['x-phemex-request-expiry'] = expiryString
             payload = ''
             if method == 'POST':
+                payload = self.json(params)
                 isOrderPlacement = (path == 'g-orders') or (path == 'spot/orders') or (path == 'orders')
                 if isOrderPlacement:
                     if self.safe_string(params, 'clOrdID') is None:
                         id = self.safe_string(self.options, 'brokerId', 'CCXT123456')
-                        params['clOrdID'] = id + self.uuid16()
-                payload = self.json(params)
-                body = payload
-                headers['Content-Type'] = 'application/json'
+                        payload = self.json(self.extend(params, {'clOrdID': id + self.uuid16()}))
+                requestBody = payload
+                privateHeaders['Content-Type'] = 'application/json'
             auth = requestPath + queryString + expiryString + payload
-            headers['x-phemex-request-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-        url = self.implode_hostname(self.urls['api'][api]) + url
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            privateHeaders['x-phemex-request-signature'] = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
+        baseApiUrl = self.safe_string(self.urls['api'], apiName)
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_hostname(baseApiUrl) + url
+        isPrivatePost = (apiName == 'private') and (method == 'POST')
+        bodyResolved = None
+        if isPrivatePost:
+            bodyResolved = requestBody
+        requestHeaders = privateHeaders if (apiName == 'private') else None
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': requestHeaders}
 
     def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
         """
@@ -4525,8 +4565,9 @@ class phemex(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response: dict
-        if market['settle'] == 'USDT' or market['settle'] == 'USDC':
-            if (isHedged is not True) and longLeverageRr is None and shortLeverageRr is None:
+        marketSettle = self.safe_string(market, 'settle')
+        if marketSettle == 'USDT' or marketSettle == 'USDC':
+            if (not isHedged) and longLeverageRr is None and shortLeverageRr is None:
                 request['leverageRr'] = leverage
             else:
                 longVar = longLeverageRr if (longLeverageRr is not None) else leverage
@@ -4560,7 +4601,7 @@ class phemex(Exchange, ImplicitAPI):
         accountsByType = self.safe_dict(self.options, 'accountsByType', {})
         fromId = self.safe_string(accountsByType, fromAccount, fromAccount)
         toId = self.safe_string(accountsByType, toAccount, toAccount)
-        scaledAmmount = self.to_ev(amount, currency)
+        scaledAmmount = self.to_en(amount, self.safe_integer(currency, 'valueScale'))
         direction = None
         transfer = None
         if fromId == 'spot' and toId == 'future':
@@ -4609,14 +4650,14 @@ class phemex(Exchange, ImplicitAPI):
             transfer = self.parse_transfer(response)
         transferOptions = self.safe_dict(self.options, 'transfer', {})
         fillResponseFromRequest = self.safe_bool(transferOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
-            if transfer['fromAccount'] is None:
+        if fillResponseFromRequest:
+            if self.safe_string(transfer, 'fromAccount') is None:
                 transfer['fromAccount'] = fromAccount
-            if transfer['toAccount'] is None:
+            if self.safe_string(transfer, 'toAccount') is None:
                 transfer['toAccount'] = toAccount
-            if transfer['amount'] is None:
+            if self.safe_string(transfer, 'amount') is None:
                 transfer['amount'] = amount
-            if transfer['currency'] is None:
+            if self.safe_string(transfer, 'currency') is None:
                 transfer['currency'] = code
         return transfer
 
@@ -4717,7 +4758,7 @@ class phemex(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'currency': code,
-            'amount': amountTransfered,
+            'amount': self.parse_number(amountTransfered),
             'fromAccount': fromId,
             'toAccount': toId,
             'status': self.parse_transfer_status(status),
@@ -4751,18 +4792,18 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        isUsdtSettled = market['settle'] == 'USDT' or market['settle'] == 'USDC'
-        if market['swap'] is not True:
+        marketSettle = self.safe_string(market, 'settle')
+        isUsdtSettled = marketSettle == 'USDT' or marketSettle == 'USDC'
+        if not self.safe_bool(market, 'swap', False):
             raise BadRequest(self.id + ' fetchFundingRateHistory() supports swap contracts only')
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return self.fetch_paginated_call_deterministic('fetchFundingRateHistory', symbol, since, limit, '8h', params, 100)
+            return self.fetch_paginated_call_dynamic('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 100)
         customSymbol = None
         if isUsdtSettled:
-            customSymbol = '.' + market['id'] + 'FR8H'  # phemex requires a custom symbol for funding rate history
+            customSymbol = '.' + self.safe_string(market, 'id', '') + 'FR8H'  # phemex requires a custom symbol for funding rate history
         else:
-            customSymbol = '.' + market['baseId'] + 'FR8H'
+            customSymbol = '.' + self.safe_string(market, 'baseId', '') + 'FR8H'
         request = {
             'symbol': customSymbol,
         }
@@ -4770,12 +4811,12 @@ class phemex(Exchange, ImplicitAPI):
             request['start'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('end', request, params)
+        requestUntil, paramsUntil = self.handle_until_option('end', request, paramsPaginate)
         response: dict
         if isUsdtSettled:
-            response = self.v2GetApiDataPublicDataFundingRateHistory(self.extend(request, params))
+            response = self.v2GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
         else:
-            response = self.v1GetApiDataPublicDataFundingRateHistory(self.extend(request, params))
+            response = self.v1GetApiDataPublicDataFundingRateHistory(self.extend(requestUntil, paramsUntil))
         #
         #    {
         #        "code":"0",
@@ -4793,7 +4834,7 @@ class phemex(Exchange, ImplicitAPI):
         #    }
         #
         data = self.safe_dict(response, 'data', {})
-        rates = self.safe_value(data, 'rows')
+        rates = self.safe_list(data, 'rows', [])
         result = []
         for i in range(0, len(rates)):
             item = rates[i]
@@ -4808,7 +4849,7 @@ class phemex(Exchange, ImplicitAPI):
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -4817,25 +4858,24 @@ class phemex(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.network]: unified network code
         :returns dict: a `transaction structure <https://github.com/ccxt/ccxt/wiki/Manual#transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         if self.markets is None:
             self.load_markets()
-        self.check_address(address)
+        self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         networkId = None
         if networkCode is not None:
             networkId = self.network_code_to_id(networkCode, code)
-        stableCoins = self.safe_value(self.options, 'stableCoins')
+        stableCoins = self.safe_list(self.options, 'stableCoins', [])
         if networkId is None:
             if not (self.in_array(code, stableCoins)):
-                networkId = currency['id']
+                networkId = self.safe_string(currency, 'id', currency['id'])
             else:
                 raise ArgumentsRequired(self.id + ' withdraw () requires an extra argument params["network"]')
         request = {
@@ -4844,9 +4884,9 @@ class phemex(Exchange, ImplicitAPI):
             'amount': amount,
             'chainName': networkId.upper(),
         }
-        if tag is not None:
-            request['addressTag'] = tag
-        response = self.privatePostPhemexWithdrawWalletsApiCreateWithdraw(self.extend(request, params))
+        if tagWithdrawTag is not None:
+            request['addressTag'] = tagWithdrawTag
+        response = self.privatePostPhemexWithdrawWalletsApiCreateWithdraw(self.extend(request, paramsNetworkCode))
         #
         #     {
         #         "code": 0,
@@ -4890,7 +4930,7 @@ class phemex(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise BadRequest(self.id + ' fetchOpenInterest is only supported for contract markets.')
         request = {
             'symbol': market['id'],
@@ -4920,7 +4960,7 @@ class phemex(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result')
         return self.parse_open_interest(result, market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #    {
         #        closeRp: '67550.1',
@@ -4938,7 +4978,10 @@ class phemex(Exchange, ImplicitAPI):
         #        volumeRq: '3388.5600312'
         #    }
         #
-        timestamp = (self.safe_integer(interest, 'timestamp')) / 1000000
+        timestampNs = self.safe_integer(interest, 'timestamp')
+        timestamp = None
+        if timestampNs is not None:
+            timestamp = self.parse_to_int(timestampNs / 1000000)
         id = self.safe_string(interest, 'symbol')
         return self.safe_open_interest({
             'info': interest,
@@ -5067,8 +5110,8 @@ class phemex(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('endTime', request, params)
-        response = self.privateGetAssetsConvert(self.extend(request, params))
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        response = self.privateGetAssetsConvert(self.extend(requestUntil, paramsUntil))
         #
         #     {
         #         "code": 0,
@@ -5182,20 +5225,20 @@ class phemex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols, None, True, True, True)
-        subType = None
+        symbolsNormalized = self.market_symbols(symbols, None, True, True, True)
         code = self.safe_string_2(params, 'currency', 'code', 'USDT')
-        params = self.omit(params, ['currency', 'code'])
+        paramsOmitted = self.omit(params, ['currency', 'code'])
+        paramsSettle = paramsOmitted
         settle = None
         market = None
-        firstSymbol = self.safe_string(symbols, 0)
+        firstSymbol = self.safe_string(symbolsNormalized, 0)
         if firstSymbol is not None:
             market = self.market(firstSymbol)
-            settle = market['settle']
-            code = market['settle']
+            settle = self.safe_string(market, 'settle')
+            code = self.safe_string(market, 'settle')
         else:
-            settle, params = self.handle_option_and_params(params, 'fetchPositionsADLRank', 'settle', code)
-        subType, params = self.handle_sub_type_and_params('fetchPositionsADLRank', market, params)
+            settle, paramsSettle = self.handle_option_string_and_params(paramsOmitted, 'fetchPositionsADLRank', 'settle', code)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionsADLRank', market, paramsSettle)
         isUSDTSettled = settle == 'USDT'
         if isUSDTSettled:
             code = 'USDT'
@@ -5209,12 +5252,11 @@ class phemex(Exchange, ImplicitAPI):
         }
         response: dict
         if isUSDTSettled:
-            method = None
-            method, params = self.handle_option_and_params(params, 'fetchPositionsADLRank', 'method', 'privateGetGAccountsAccountPositions')
+            method, paramsMethod = self.handle_option_string_and_params(paramsSubType, 'fetchPositionsADLRank', 'method', 'privateGetGAccountsAccountPositions')
             if method == 'privateGetGAccountsAccountPositions':
-                response = self.privateGetGAccountsAccountPositions(self.extend(request, params))
+                response = self.privateGetGAccountsAccountPositions(self.extend(request, paramsMethod))
             else:
-                response = self.privateGetGAccountsPositions(self.extend(request, params))
+                response = self.privateGetGAccountsPositions(self.extend(request, paramsMethod))
             #
             #     {
             #         "code": 0,
@@ -5282,7 +5324,7 @@ class phemex(Exchange, ImplicitAPI):
             #     }
             #
         else:
-            response = self.privateGetAccountsAccountPositions(self.extend(request, params))
+            response = self.privateGetAccountsAccountPositions(self.extend(request, paramsSubType))
             #
             #     {
             #         "code": 0,
@@ -5368,9 +5410,8 @@ class phemex(Exchange, ImplicitAPI):
         ranks = self.safe_list(data, 'positions', [])
         result = []
         for i in range(0, len(ranks)):
-            rank = ranks[i]
-            result.append(self.parse_adl_rank(rank))
-        return self.filter_by_array_adl_ranks(result, 'symbol', symbols, False)
+            result.append(self.parse_adl_rank(self.extend({}, ranks[i])))
+        return self.filter_by_array_adl_ranks(result, 'symbol', symbolsNormalized)
 
     def parse_adl_rank(self, info: dict, market: Market = None) -> ADL:
         #
@@ -5500,7 +5541,7 @@ class phemex(Exchange, ImplicitAPI):
             'datetime': None,
         }
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

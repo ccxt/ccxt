@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\nado as Exchange;
 
 class nado extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'nado',
             'name' => 'Nado',
@@ -83,11 +83,29 @@ class nado extends Exchange {
                     'public' => array(
                         'get' => array(
                             'symbols' => array( 'cost' => 2 ),
-                            'query' => array( 'cost' => 1 ),
+                            'query' => array(
+                                'cost' => 2,
+                                'byType' => array(
+                                    'status' => 1,
+                                    'contracts' => 1,
+                                    'order' => 1,
+                                    'subaccount_orders' => 2,
+                                    'subaccount_info' => 2,
+                                ),
+                            ),
                             'edge/query' => array( 'cost' => 1 ),
                         ),
                         'post' => array(
-                            'query' => array( 'cost' => 1 ),
+                            'query' => array(
+                                'cost' => 2,
+                                'byType' => array(
+                                    'status' => 1,
+                                    'contracts' => 1,
+                                    'order' => 1,
+                                    'subaccount_orders' => 2,
+                                    'subaccount_info' => 2,
+                                ),
+                            ),
                             'edge/query' => array( 'cost' => 1 ),
                         ),
                     ),
@@ -101,23 +119,33 @@ class nado extends Exchange {
                     'public' => array(
                         'get' => array(
                             'assets' => array( 'cost' => 2 ),
-                            'pairs' => array( 'cost' => 1 ),
+                            'pairs' => array( 'cost' => 2 ),
                             'orderbook' => array( 'cost' => 1 ),
                         ),
                     ),
                 ),
                 'archive' => array(
                     'post' => array(
-                        '' => array( 'cost' => 1 ),
+                        '' => array(
+                            'cost' => 2,
+                            // [ base weight, rows per extra weight unit ]
+                            'byQuery' => array(
+                                'candlesticks' => array( 2, 100 ),
+                                'events' => array( 2, 10 ),
+                                'matches' => array( 2, 10 ),
+                                'orders' => array( 2, 20 ),
+                                'interest_and_funding' => array( 5 ),
+                            ),
+                        ),
                     ),
                 ),
                 'archiveV2' => array(
                     'public' => array(
                         'get' => array(
-                            'tickers' => array( 'cost' => 1 ),
-                            'contracts' => array( 'cost' => 1 ),
-                            'trades' => array( 'cost' => 1 ),
-                            'symbols' => array( 'cost' => 1 ),
+                            'tickers' => array( 'cost' => 2 ),
+                            'contracts' => array( 'cost' => 2 ),
+                            'trades' => array( 'cost' => 4, 'byRows' => array( 2, 50 ) ),
+                            'symbols' => array( 'cost' => 2 ),
                         ),
                     ),
                 ),
@@ -167,7 +195,93 @@ class nado extends Exchange {
                 '1w' => 604800,
                 '4w' => 2419200,
             ),
-            'features' => array(),
+            'features' => array(
+                'default' => array(
+                    'sandbox' => true,
+                    'createOrder' => array(
+                        'marginMode' => false,
+                        'triggerPrice' => true,
+                        'triggerPriceType' => null,
+                        'triggerDirection' => true,
+                        'stopLossPrice' => true,
+                        'takeProfitPrice' => true,
+                        'attachedStopLossTakeProfit' => null,
+                        'timeInForce' => array(
+                            'IOC' => true,
+                            'FOK' => true,
+                            'PO' => true,
+                            'GTD' => false,
+                        ),
+                        'hedged' => false,
+                        'trailing' => false,
+                        'leverage' => false,
+                        'marketBuyByCost' => false,
+                        'marketBuyRequiresPrice' => false,
+                        'selfTradePrevention' => false,
+                        'iceberg' => false,
+                    ),
+                    'createOrders' => null,
+                    'fetchMyTrades' => array(
+                        'marginMode' => false,
+                        'limit' => 500,
+                        'daysBack' => null,
+                        'untilDays' => null,
+                        'symbolRequired' => false,
+                    ),
+                    'fetchOrder' => array(
+                        'marginMode' => false,
+                        'trigger' => false,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOpenOrders' => array(
+                        'marginMode' => false,
+                        'limit' => null,
+                        'trigger' => true,
+                        'trailing' => false,
+                        'symbolRequired' => true,
+                    ),
+                    'fetchOrders' => array(
+                        'marginMode' => false,
+                        'limit' => 500,
+                        'daysBack' => null,
+                        'untilDays' => null,
+                        'trigger' => true,
+                        'trailing' => false,
+                        'symbolRequired' => false,
+                    ),
+                    'fetchClosedOrders' => array(
+                        'marginMode' => false,
+                        'limit' => 500,
+                        'daysBack' => null,
+                        'daysBackCanceled' => null,
+                        'untilDays' => null,
+                        'trigger' => true,
+                        'trailing' => false,
+                        'symbolRequired' => false,
+                    ),
+                    'fetchOHLCV' => array(
+                        'limit' => 500,
+                    ),
+                ),
+                'spot' => array(
+                    'extends' => 'default',
+                    'createOrder' => array(
+                        // the trigger service documents spot product ids, but a spot
+                        // trigger order has not been confirmed against the venue yet
+                        'triggerPrice' => false,
+                        'triggerDirection' => false,
+                        'stopLossPrice' => false,
+                        'takeProfitPrice' => false,
+                    ),
+                ),
+                'swap' => array(
+                    'linear' => array(
+                        'extends' => 'default',
+                    ),
+                    'inverse' => null,
+                ),
+            ),
             'exceptions' => array(
                 'exact' => array(
                     '1000' => '\\ccxt\\RateLimitExceeded',
@@ -389,7 +503,7 @@ class nado extends Exchange {
             throw new InvalidOrder($this->id . ' createOrder() supports limit orders only');
         }
         if ($price === null) {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires a $price argument');
+            throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument');
         }
         $productId = $this->parse_to_int($market['id']);
         $priceString = $this->price_to_precision($symbol, $price);
@@ -399,15 +513,12 @@ class nado extends Exchange {
         if ($side === 'sell') {
             $amountX18 = Precise::string_mul($amountX18, '-1');
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'createOrder', 'subaccount', 'default');
-        $expiration = null;
-        list($expiration, $params) = $this->handle_option_and_params($params, 'createOrder', 'expiration', '4294967295');
-        $recvWindow = null;
-        list($recvWindow, $params) = $this->handle_option_and_params($params, 'createOrder', 'recvWindow', 5000);
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'createOrder', 'subaccount', 'default');
+        list($expiration, $paramsExpiration) = $this->handle_option_string_and_params($paramsSubaccount, 'createOrder', 'expiration', '4294967295');
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsExpiration, 'createOrder', 'recvWindow', 5000);
         $nonce = $this->create_order_nonce($recvWindow);
-        $requestId = $this->safe_integer($params, 'id');
-        $spotLeverage = $this->safe_bool_2($params, 'spotLeverage', 'spot_leverage');
+        $requestId = $this->safe_integer($paramsRecvWindow, 'id');
+        $spotLeverage = $this->safe_bool_2($paramsRecvWindow, 'spotLeverage', 'spot_leverage');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
         $order = array(
             'sender' => $sender,
@@ -426,20 +537,24 @@ class nado extends Exchange {
             $placeOrder['spot_leverage'] = $spotLeverage;
         }
         $isBuy = ($side === 'buy');
-        $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stopPrice');
-        $stopLossTriggerPrice = $this->safe_string($params, 'stopLossPrice');
-        $takeProfitTriggerPrice = $this->safe_string($params, 'takeProfitPrice');
+        $triggerPrice = $this->safe_string_2($paramsRecvWindow, 'triggerPrice', 'stopPrice');
+        $stopLossTriggerPrice = $this->safe_string($paramsRecvWindow, 'stopLossPrice');
+        $takeProfitTriggerPrice = $this->safe_string($paramsRecvWindow, 'takeProfitPrice');
         $isStopLossOrder = $stopLossTriggerPrice !== null;
         $isTakeProfitOrder = $takeProfitTriggerPrice !== null;
         $isStopOrder = $triggerPrice !== null;
         $isTriggerOrder = $isStopOrder || $isStopLossOrder || $isTakeProfitOrder;
         if ($isStopOrder) {
-            $triggerDirection = null;
-            list($triggerDirection, $params) = $this->handle_trigger_direction_and_params($params);
-            $directionSuffix = ($triggerDirection === 'ascending') ? 'above' : 'below';
+            // the final omit drops triggerDirection from the request
+            list($triggerDirection) = $this->handle_trigger_direction_and_params($paramsRecvWindow);
+            $directionSuffix = 'below';
+            if ($triggerDirection === 'ascending') {
+                $directionSuffix = 'above';
+            }
             $triggerPriceX18 = $this->convert_to_x18($triggerPrice);
             $priceRequirement = array();
-            $priceRequirement['oracle_price_' . $directionSuffix] = $triggerPriceX18;
+            $oracleKey = 'oracle_price_' . $directionSuffix;
+            $priceRequirement[$oracleKey] = $triggerPriceX18;
             $trigger = array(
                 'price_trigger' => array(
                     'price_requirement' => $priceRequirement,
@@ -447,16 +562,21 @@ class nado extends Exchange {
             );
             $placeOrder['trigger'] = $trigger;
         } elseif ($isStopLossOrder || $isTakeProfitOrder) {
-            $triggerDirection = '';
+            $oracleSide = '';
             if ($isBuy) {
-                $triggerDirection = $isStopLossOrder ? 'above' : 'below';
+                $oracleSide = $isStopLossOrder ? 'above' : 'below';
             } else {
-                $triggerDirection = $isStopLossOrder ? 'below' : 'above';
+                $oracleSide = $isStopLossOrder ? 'below' : 'above';
             }
-            $triggerPrice = $isStopLossOrder ? $stopLossTriggerPrice : $takeProfitTriggerPrice;
+            if ($isStopLossOrder) {
+                $triggerPrice = $stopLossTriggerPrice;
+            } else {
+                $triggerPrice = $takeProfitTriggerPrice;
+            }
             $triggerPriceX18 = $this->convert_to_x18($triggerPrice);
             $priceRequirement = array();
-            $priceRequirement['oracle_price_' . $triggerDirection] = $triggerPriceX18;
+            $oracleKey = 'oracle_price_' . $oracleSide;
+            $priceRequirement[$oracleKey] = $triggerPriceX18;
             $trigger = array(
                 'price_trigger' => array(
                     'price_requirement' => $priceRequirement,
@@ -464,9 +584,10 @@ class nado extends Exchange {
             );
             $placeOrder['trigger'] = $trigger;
         }
-        $appendix = $this->safe_string($params, 'appendix');
-        if ($appendix === null) {
-            $appendix = $this->create_order_appendix($isTriggerOrder, $params);
+        $rawAppendix = $this->safe_string($paramsRecvWindow, 'appendix');
+        $appendix = $rawAppendix;
+        if ($rawAppendix === null) {
+            $appendix = $this->create_order_appendix($isTriggerOrder, $paramsRecvWindow);
         }
         $order['appendix'] = $appendix;
         $contracts = $this->query_contracts();
@@ -474,11 +595,11 @@ class nado extends Exchange {
         $signature = $this->sign_order($order, $productId, $chainId);
         $placeOrder['order'] = $order;
         $placeOrder['signature'] = $signature;
-        $params = $this->omit($params, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice' ));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'triggerPrice', 'stopPrice', 'triggerDirection', 'stopLossPrice', 'takeProfitPrice' ));
         $request = array(
             'place_order' => $placeOrder,
         );
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -545,13 +666,13 @@ class nado extends Exchange {
         }
         $triggerPrice = $this->safe_string_n($params, array( 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice' ));
         if ($triggerPrice !== null) {
-            throw new NotSupported($this->id . ' editOrder() and editOrderWs() do not support trigger orders, cancel the trigger $order and create a new one instead');
+            throw new NotSupported($this->id . ' editOrder() and editOrderWs() do not support trigger orders, cancel the trigger order and create a new one instead');
         }
         if ($amount === null) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires an $amount argument');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires an amount argument');
         }
         if ($price === null) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires a $price argument');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires a price argument');
         }
         $productId = $this->parse_to_int($market['id']);
         $priceString = $this->price_to_precision($symbol, $price);
@@ -562,22 +683,20 @@ class nado extends Exchange {
             $amountX18 = Precise::string_mul($amountX18, '-1');
         }
         $editOrderOptions = $this->safe_dict($this->options, 'editOrder', array());
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'editOrder', 'subaccount', 'default');
-        $expiration = null;
-        list($expiration, $params) = $this->handle_option_and_params($params, 'editOrder', 'expiration', '4294967295');
-        $recvWindow = null;
-        list($recvWindow, $params) = $this->handle_option_and_params($params, 'editOrder', 'recvWindow', 5000);
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'editOrder', 'subaccount', 'default');
+        list($expiration, $paramsExpiration) = $this->handle_option_string_and_params($paramsSubaccount, 'editOrder', 'expiration', '4294967295');
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsExpiration, 'editOrder', 'recvWindow', 5000);
         $cancelNonce = $this->create_order_nonce($recvWindow);
         $orderNonce = Precise::string_add($cancelNonce, '1');
-        $appendix = $this->safe_string($params, 'appendix');
-        if ($appendix === null) {
-            $appendix = $this->create_order_appendix(false, $params);
+        $rawAppendix = $this->safe_string($paramsRecvWindow, 'appendix');
+        $appendix = $rawAppendix;
+        if ($rawAppendix === null) {
+            $appendix = $this->create_order_appendix(false, $paramsRecvWindow);
         }
-        $requestId = $this->safe_integer($params, 'id');
-        $spotLeverage = $this->safe_bool_2($params, 'spotLeverage', 'spot_leverage');
-        $placeRequiresUnfilled = $this->safe_bool_2($params, 'placeRequiresUnfilled', 'place_requires_unfilled', $this->safe_bool($editOrderOptions, 'placeRequiresUnfilled', true));
-        $params = $this->omit($params, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled' ));
+        $requestId = $this->safe_integer($paramsRecvWindow, 'id');
+        $spotLeverage = $this->safe_bool_2($paramsRecvWindow, 'spotLeverage', 'spot_leverage');
+        $placeRequiresUnfilled = $this->safe_bool_2($paramsRecvWindow, 'placeRequiresUnfilled', 'place_requires_unfilled', $this->safe_bool($editOrderOptions, 'placeRequiresUnfilled', true));
+        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'expiration', 'nonce', 'appendix', 'reduceOnly', 'postOnly', 'timeInForce', 'id', 'spotLeverage', 'spot_leverage', 'placeRequiresUnfilled', 'place_requires_unfilled' ));
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
         $cancelTx = array(
             'sender' => $sender,
@@ -597,7 +716,7 @@ class nado extends Exchange {
         $chainId = $this->safe_string($contracts, 'chain_id');
         $endpointAddress = $this->safe_string($contracts, 'endpoint_addr');
         if ($endpointAddress === null) {
-            throw new ExchangeError($this->id . ' editOrder() requires endpoint_addr from $contracts query');
+            throw new ExchangeError($this->id . ' editOrder() requires endpoint_addr from contracts query');
         }
         $cancelSignature = $this->sign_cancellation($cancelTx, $chainId, $endpointAddress);
         $orderSignature = $this->sign_order($order, $productId, $chainId);
@@ -621,7 +740,7 @@ class nado extends Exchange {
         $request = array(
             'cancel_and_place' => $cancelAndPlace,
         );
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -639,7 +758,8 @@ class nado extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         $orders = $this->cancel_orders(array( $id ), $symbol, $params);
-        return $this->safe_dict($orders, 0);
+        $canceled = $this->safe_dict($orders, 0);
+        return $canceled;
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -662,8 +782,8 @@ class nado extends Exchange {
             $market = $this->market($symbol);
         }
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
-        $request = $this->cancel_all_orders_request($symbol, $params);
+        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $request = $this->cancel_all_orders_request($symbol, $paramsOmitted);
         $response = null;
         if ($trigger === true) {
             $response = $this->triggerPrivatePostExecute($request);
@@ -724,11 +844,9 @@ class nado extends Exchange {
             $market = $this->market($symbol);
             $productIds[] = $this->parse_to_int($market['id']);
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'cancelAllOrders', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'cancelAllOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
-        $recvWindow = null;
-        list($recvWindow, $params) = $this->handle_option_and_params($params, 'cancelAllOrders', 'recvWindow', 5000);
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsSubaccount, 'cancelAllOrders', 'recvWindow', 5000);
         $nonce = $this->create_order_nonce($recvWindow);
         $tx = array(
             'sender' => $sender,
@@ -739,11 +857,11 @@ class nado extends Exchange {
         $chainId = $this->safe_string($contracts, 'chain_id');
         $endpointAddress = $this->safe_string($contracts, 'endpoint_addr');
         if ($endpointAddress === null) {
-            throw new ExchangeError($this->id . ' cancelAllOrders() requires endpoint_addr from $contracts query');
+            throw new ExchangeError($this->id . ' cancelAllOrders() requires endpoint_addr from contracts query');
         }
         $signature = $this->sign_cancellation_products($tx, $chainId, $endpointAddress);
-        $requestId = $this->safe_integer($params, 'id');
-        $params = $this->omit($params, array( 'id' ));
+        $requestId = $this->safe_integer($paramsRecvWindow, 'id');
+        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'id' ));
         $cancelProductOrders = array(
             'tx' => $tx,
             'signature' => $signature,
@@ -754,7 +872,7 @@ class nado extends Exchange {
         $request = array(
             'cancel_product_orders' => $cancelProductOrders,
         );
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
@@ -774,13 +892,13 @@ class nado extends Exchange {
          */
         $this->check_required_credentials();
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
         }
         $this->load_markets();
         $market = $this->market($symbol);
         $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
-        $request = $this->cancel_orders_request($ids, $symbol, $params);
+        $paramsOmitted = $this->omit($params, array( 'stop', 'trigger' ));
+        $request = $this->cancel_orders_request($ids, $symbol, $paramsOmitted);
         $response = null;
         if ($trigger === true) {
             $response = $this->triggerPrivatePostExecute($request);
@@ -839,15 +957,13 @@ class nado extends Exchange {
          */
         $market = $this->market($symbol);
         $productId = $this->parse_to_int($market['id']);
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'cancelOrders', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'cancelOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
         $productIds = array();
         for ($i = 0; $i < count($ids); $i++) {
             $productIds[] = $productId;
         }
-        $recvWindow = null;
-        list($recvWindow, $params) = $this->handle_option_and_params($params, 'cancelOrders', 'recvWindow', 5000);
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsSubaccount, 'cancelOrders', 'recvWindow', 5000);
         $nonce = $this->create_order_nonce($recvWindow);
         $tx = array(
             'sender' => $sender,
@@ -859,13 +975,13 @@ class nado extends Exchange {
         $chainId = $this->safe_string($contracts, 'chain_id');
         $endpointAddress = $this->safe_string($contracts, 'endpoint_addr');
         if ($endpointAddress === null) {
-            throw new ExchangeError($this->id . ' $cancelOrders() requires endpoint_addr from $contracts query');
+            throw new ExchangeError($this->id . ' cancelOrders() requires endpoint_addr from contracts query');
         }
         $signature = $this->sign_cancellation($tx, $chainId, $endpointAddress);
-        $requestId = $this->safe_integer($params, 'id');
-        $requiredUnfilledAmountRaw = $this->safe_string($params, 'required_unfilled_amount');
-        $requiredUnfilledAmount = $this->safe_string($params, 'requiredUnfilledAmount');
-        $params = $this->omit($params, array( 'id', 'requiredUnfilledAmount', 'required_unfilled_amount' ));
+        $requestId = $this->safe_integer($paramsRecvWindow, 'id');
+        $requiredUnfilledAmountRaw = $this->safe_string($paramsRecvWindow, 'required_unfilled_amount');
+        $requiredUnfilledAmount = $this->safe_string($paramsRecvWindow, 'requiredUnfilledAmount');
+        $paramsOmitted = $this->omit($paramsRecvWindow, array( 'id', 'requiredUnfilledAmount', 'required_unfilled_amount' ));
         $cancelOrders = array(
             'tx' => $tx,
             'signature' => $signature,
@@ -881,7 +997,7 @@ class nado extends Exchange {
         $request = array(
             'cancel_orders' => $cancelOrders,
         );
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -896,7 +1012,7 @@ class nado extends Exchange {
          * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOrder() requires a symbol argument');
         }
         $this->load_markets();
         $market = $this->market($symbol);
@@ -948,21 +1064,19 @@ class nado extends Exchange {
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $productIds[] = $this->parse_to_int($market['id']);
+            $productIds[] = $this->parse_to_int($this->safe_string($market, 'id'));
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
-        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
-        $params = $this->omit($params, array( 'stop', 'trigger' ));
+        $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
+        $paramsOmitted = $this->omit($paramsSubaccount, array( 'stop', 'trigger' ));
         if ($trigger !== true) {
             throw new NotSupported($this->id . ' fetchOrders only support trigger');
         }
-        $recvWindow = null;
-        list($recvWindow, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'recvWindow', 5000);
+        list($recvWindow, $paramsRecvWindow) = $this->handle_option_integer_and_params($paramsOmitted, 'fetchOrders', 'recvWindow', 5000);
         $tx = array(
             'sender' => $sender,
-            'recvTime' => $this->number_to_string($this->milliseconds() . $recvWindow),
+            'recvTime' => $this->number_to_string($this->sum($this->milliseconds(), $recvWindow)),
         );
         $request = array(
             'tx' => $tx,
@@ -977,7 +1091,7 @@ class nado extends Exchange {
         $endpointAddress = $this->safe_string($contracts, 'endpoint_addr');
         $signature = $this->sign_fetch_trigger_orders($tx, $chainId, $endpointAddress);
         $request['signature'] = $signature;
-        $response = $this->triggerPrivatePostQuery($this->extend($request, $params));
+        $response = $this->triggerPrivatePostQuery($this->extend($request, $paramsRecvWindow));
         //
         // {
         //     "status": "success",
@@ -1031,19 +1145,18 @@ class nado extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires walletAddress');
         }
         $this->load_markets();
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchOpenOrders', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchOpenOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
-        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
+        $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
         if ($trigger === true) {
-            return $this->fetch_orders($symbol, $since, $limit, $this->extend($params, array(
+            return $this->fetch_orders($symbol, $since, $limit, $this->extend($paramsSubaccount, array(
                 'status_types' => array(
                     'waiting_price', 'waiting_dependency',
                 ),
             )));
         }
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchOpenOrders() requires a symbol argument');
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1051,7 +1164,7 @@ class nado extends Exchange {
             'type' => 'subaccount_orders',
             'product_id' => $this->parse_to_int($market['id']),
         );
-        $response = $this->gatewayPublicGetQuery($this->extend($request, $params));
+        $response = $this->gatewayPublicGetQuery($this->extend($request, $paramsSubaccount));
         //
         // single product
         //
@@ -1108,12 +1221,11 @@ class nado extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchClosedOrders', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchClosedOrders', 'subaccount', 'default');
         $sender = $this->create_subaccount($this->walletAddress, $subaccount);
-        $trigger = $this->safe_bool_2($params, 'stop', 'trigger');
+        $trigger = $this->safe_bool_2($paramsSubaccount, 'stop', 'trigger');
         if ($trigger === true) {
-            return $this->fetch_orders($symbol, $since, $limit, $this->extend($params, array(
+            return $this->fetch_orders($symbol, $since, $limit, $this->extend($paramsSubaccount, array(
                 'status_types' => array(
                     'triggered', 'triggering', 'twap_executing', 'twap_completed',
                 ),
@@ -1125,16 +1237,16 @@ class nado extends Exchange {
             ),
         );
         if ($market !== null) {
-            $ordersRequest['product_ids'] = array( $this->parse_to_int($market['id']) );
+            $ordersRequest['product_ids'] = array( $this->parse_to_int($this->safe_string($market, 'id')) );
         }
-        list($ordersRequest, $params) = $this->handle_until_option('max_time', $ordersRequest, $params, 0.001);
         if ($limit !== null) {
             $ordersRequest['limit'] = min($limit, 500);
         }
+        list($ordersRequestUntil, $paramsUntil) = $this->handle_until_option('max_time', $ordersRequest, $paramsSubaccount, 0.001);
         $request = array(
-            'orders' => $ordersRequest,
+            'orders' => $ordersRequestUntil,
         );
-        $response = $this->archivePost($this->deep_extend($request, $params));
+        $response = $this->archivePost($this->deep_extend($request, $paramsUntil));
         //
         //     {
         //         "orders": [
@@ -1227,24 +1339,23 @@ class nado extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchMyTrades', 'subaccount', 'default');
         $matchesRequest = array(
             'subaccounts' => array(
                 $this->create_subaccount($this->walletAddress, $subaccount),
             ),
         );
         if ($market !== null) {
-            $matchesRequest['product_ids'] = array( $this->parse_to_int($market['id']) );
+            $matchesRequest['product_ids'] = array( $this->parse_to_int($this->safe_string($market, 'id')) );
         }
-        list($matchesRequest, $params) = $this->handle_until_option('max_time', $matchesRequest, $params, 0.001);
         if ($limit !== null) {
             $matchesRequest['limit'] = min($limit, 500);
         }
+        list($matchesRequestUntil, $paramsUntil) = $this->handle_until_option('max_time', $matchesRequest, $paramsSubaccount, 0.001);
         $request = array(
-            'matches' => $matchesRequest,
+            'matches' => $matchesRequestUntil,
         );
-        $response = $this->archivePost($this->deep_extend($request, $params));
+        $response = $this->archivePost($this->deep_extend($request, $paramsUntil));
         //
         //     {
         //         "matches": [
@@ -1300,13 +1411,12 @@ class nado extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchBalance() requires walletAddress');
         }
         $this->load_markets();
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchBalance', 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchBalance', 'subaccount', 'default');
         $request = array(
             'type' => 'subaccount_info',
             'subaccount' => $this->create_subaccount($this->walletAddress, $subaccount),
         );
-        $response = $this->gatewayPublicGetQuery($this->extend($request, $params));
+        $response = $this->gatewayPublicGetQuery($this->extend($request, $paramsSubaccount));
         //
         //     {
         //         "status": "success",
@@ -1373,8 +1483,13 @@ class nado extends Exchange {
         if ($code !== null) {
             $currency = $this->currency($code);
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, $methodName, 'subaccount', 'default');
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, $methodName, 'subaccount', 'default');
+        $limitRequest = array(
+            'raw' => 100,
+        );
+        if ($limit !== null) {
+            $limitRequest['raw'] = min($limit, 500);
+        }
         $eventsRequest = array(
             'subaccounts' => array(
                 $this->create_subaccount($this->walletAddress, $subaccount),
@@ -1382,20 +1497,18 @@ class nado extends Exchange {
             'event_types' => array(
                 $eventType,
             ),
-            'limit' => array(
-                'raw' => ($limit === null) ? 100 : min($limit, 500),
-            ),
+            'limit' => $limitRequest,
         );
         if ($currency !== null) {
             $eventsRequest['product_ids'] = array(
                 $this->parse_to_int($currency['id']),
             );
         }
-        list($eventsRequest, $params) = $this->handle_until_option('max_time', $eventsRequest, $params, 0.001);
+        list($eventsRequestUntil, $paramsUntil) = $this->handle_until_option('max_time', $eventsRequest, $paramsSubaccount, 0.001);
         $request = array(
-            'events' => $eventsRequest,
+            'events' => $eventsRequestUntil,
         );
-        $response = $this->archivePost($this->deep_extend($request, $params));
+        $response = $this->archivePost($this->deep_extend($request, $paramsUntil));
         //
         //     {
         //         "events": [
@@ -1436,10 +1549,9 @@ class nado extends Exchange {
             $submissionIdx = $this->safe_string($event, 'submission_idx');
             $tx = array();
             for ($j = 0; $j < count($txs); $j++) {
-                $rawTx = $txs[$j];
-                $txSubmissionIdx = $this->safe_string($rawTx, 'submission_idx');
+                $txSubmissionIdx = $this->safe_string($txs[$j], 'submission_idx');
                 if ($txSubmissionIdx === $submissionIdx) {
-                    $tx = $rawTx;
+                    $tx = $txs[$j];
                     break;
                 }
             }
@@ -1466,14 +1578,13 @@ class nado extends Exchange {
             throw new ArgumentsRequired($this->id . ' fetchPositions() requires walletAddress');
         }
         $this->load_markets();
-        $symbols = $this->market_symbols($symbols);
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchPositions', 'subaccount', 'default');
+        $symbolsNormalized = $this->market_symbols($symbols);
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchPositions', 'subaccount', 'default');
         $request = array(
             'type' => 'subaccount_info',
             'subaccount' => $this->create_subaccount($this->walletAddress, $subaccount),
         );
-        $response = $this->gatewayPublicGetQuery($this->extend($request, $params));
+        $response = $this->gatewayPublicGetQuery($this->extend($request, $paramsSubaccount));
         //
         //     {
         //         "status": "success",
@@ -1515,16 +1626,15 @@ class nado extends Exchange {
             $productId = $this->safe_string($position, 'product_id');
             $product = array();
             for ($j = 0; $j < count($products); $j++) {
-                $rawProduct = $products[$j];
-                $rawProductId = $this->safe_string($rawProduct, 'product_id');
+                $rawProductId = $this->safe_string($products[$j], 'product_id');
                 if ($rawProductId === $productId) {
-                    $product = $rawProduct;
+                    $product = $products[$j];
                     break;
                 }
             }
             $result[] = $this->parse_position($this->extend(array( 'product' => $product ), $position));
         }
-        return $this->filter_by_array_positions($result, 'symbol', $symbols, false);
+        return $this->filter_by_array_positions($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_time($params = array()): ?int {
@@ -1633,7 +1743,7 @@ class nado extends Exchange {
                 $previousWithdraw = $this->safe_bool($previous, 'can_withdraw', false);
                 $currentDeposit = $this->safe_bool($rawAsset, 'can_deposit', false);
                 $currentWithdraw = $this->safe_bool($rawAsset, 'can_withdraw', false);
-                if (($previousDeposit !== true) && ($previousWithdraw !== true) && (($currentDeposit === true) || ($currentWithdraw === true))) {
+                if ((!$previousDeposit) && (!$previousWithdraw) && (($currentDeposit) || ($currentWithdraw))) {
                     $assetsByCode[$assetCode] = $rawAsset;
                 }
             }
@@ -1645,7 +1755,10 @@ class nado extends Exchange {
             $pair = $this->safe_dict($pairsById, $id, array());
             $asset = $this->safe_dict($assetsById, $id, array());
             $rawType = $this->safe_string($market, 'type');
-            $type = ($rawType === 'perp') ? 'swap' : $rawType;
+            $type = $rawType;
+            if ($rawType === 'perp') {
+                $type = 'swap';
+            }
             $contract = ($type === 'swap');
             $tickerId = $this->safe_string_2($pair, 'ticker_id', 'tickerId');
             if ($tickerId === null) {
@@ -1655,6 +1768,9 @@ class nado extends Exchange {
             $rawQuoteId = $this->safe_string($pair, 'quote', 'USDT0');
             $base = $this->safe_currency_code($this->remove_market_suffix($rawBaseId));
             $quote = $this->safe_currency_code($rawQuoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $baseAsset = $this->safe_dict($assetsByCode, $base, $asset);
             $quoteAsset = $this->safe_dict($assetsByCode, $quote);
             $baseId = $this->safe_string($baseAsset, 'product_id', $rawBaseId);
@@ -1663,14 +1779,14 @@ class nado extends Exchange {
             $settle = $contract ? $quote : null;
             $symbol = $base . '/' . $quote;
             if ($contract) {
-                $symbol .= ':' . $settle;
+                $symbol = $base . '/' . $quote . ':' . $quote;
             }
             $tradingStatus = $this->safe_string($market, 'trading_status');
             $active = ($tradingStatus !== 'not_tradable');
             $priceIncrement = $this->parse_x18($this->safe_string($market, 'price_increment_x18'));
             $amountIncrement = $this->parse_x18($this->safe_string($market, 'size_increment'));
             $minCost = $this->parse_x18($this->safe_string($market, 'min_size'));
-            $markets[] = $this->safe_market_structure(array(
+            $marketEntry = array(
                 'id' => $id,
                 'lowercaseId' => null,
                 'symbol' => $symbol,
@@ -1688,11 +1804,11 @@ class nado extends Exchange {
                 'option' => false,
                 'active' => $active,
                 'contract' => $contract,
-                'linear' => $contract ? true : null,
-                'inverse' => $contract ? false : null,
+                'linear' => null,
+                'inverse' => null,
                 'taker' => $this->parse_x18($this->safe_string($market, 'taker_fee_rate_x18')),
                 'maker' => $this->parse_x18($this->safe_string($market, 'maker_fee_rate_x18')),
-                'contractSize' => $contract ? 1 : null,
+                'contractSize' => null,
                 'expiry' => null,
                 'expiryDatetime' => null,
                 'strike' => null,
@@ -1726,7 +1842,13 @@ class nado extends Exchange {
                     'v2Pair' => $pair,
                     'v2Asset' => $asset,
                 )),
-            ));
+            );
+            if ($contract) {
+                $marketEntry['linear'] = true;
+                $marketEntry['inverse'] = false;
+                $marketEntry['contractSize'] = 1;
+            }
+            $markets[] = $this->safe_market_structure($marketEntry);
         }
         return $markets;
     }
@@ -1744,7 +1866,7 @@ class nado extends Exchange {
         $result = array();
         $assets = $this->to_array($response);
         for ($i = 0; $i < count($assets); $i++) {
-            $currency = $assets[$i];
+            $currency = $this->safe_value($assets, $i);
             $parsed = $this->parse_currency($currency);
             $code = $this->safe_string($parsed, 'code');
             if ($code === null) {
@@ -1758,7 +1880,7 @@ class nado extends Exchange {
             } else {
                 $previousDeposit = $this->safe_bool($previous, 'deposit', false);
                 $previousWithdraw = $this->safe_bool($previous, 'withdraw', false);
-                if (($previousDeposit !== true) && ($previousWithdraw !== true) && (($canDeposit === true) || ($canWithdraw === true))) {
+                if ((!$previousDeposit) && (!$previousWithdraw) && (($canDeposit) || ($canWithdraw))) {
                     $result[$code] = $parsed;
                 }
             }
@@ -1777,7 +1899,7 @@ class nado extends Exchange {
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
          */
         $this->load_markets();
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $response = $this->archiveV2PublicGetTickers($params);
         //
         //     {
@@ -1794,7 +1916,7 @@ class nado extends Exchange {
         //     }
         //
         $tickers = $this->to_array($response);
-        return $this->parse_tickers($tickers, $symbols);
+        return $this->parse_tickers($tickers, $symbolsNormalized);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
@@ -1809,11 +1931,11 @@ class nado extends Exchange {
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $tickers = $this->fetch_tickers(array( $symbol ), $params);
-        $ticker = $this->safe_dict($tickers, $symbol);
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $tickers = $this->fetch_tickers(array( $symbolValue ), $params);
+        $ticker = $this->safe_dict($tickers, $symbolValue);
         if ($ticker === null) {
-            throw new BadSymbol($this->id . ' fetchTicker() $ticker not found for ' . $symbol);
+            throw new BadSymbol($this->id . ' fetchTicker() ticker not found for ' . $symbolValue);
         }
         return $ticker;
     }
@@ -1831,7 +1953,7 @@ class nado extends Exchange {
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $tickerId = $this->safe_string($market['info'], 'ticker_id');
@@ -1877,28 +1999,31 @@ class nado extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-history-structure funding history structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires a symbol argument');
         }
         if ($this->walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' fetchFundingHistory() requires walletAddress');
         }
         $this->load_markets();
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingHistory() supports swap contracts only');
         }
-        $subaccount = null;
-        list($subaccount, $params) = $this->handle_option_and_params($params, 'fetchFundingHistory', 'subaccount', 'default');
-        $request = array(
-            'interest_and_funding' => array(
-                'subaccount' => $this->create_subaccount($this->walletAddress, $subaccount),
-                'product_ids' => array(
-                    $this->parse_to_int($market['id']),
-                ),
-                'limit' => ($limit === null) ? 100 : min($limit, 100),
+        list($subaccount, $paramsSubaccount) = $this->handle_option_string_and_params($params, 'fetchFundingHistory', 'subaccount', 'default');
+        $fundingRequest = array(
+            'subaccount' => $this->create_subaccount($this->walletAddress, $subaccount),
+            'product_ids' => array(
+                $this->parse_to_int($market['id']),
             ),
+            'limit' => 100,
         );
-        $response = $this->archivePost($this->deep_extend($request, $params));
+        if ($limit !== null) {
+            $fundingRequest['limit'] = min($limit, 100);
+        }
+        $request = array(
+            'interest_and_funding' => $fundingRequest,
+        );
+        $response = $this->archivePost($this->deep_extend($request, $paramsSubaccount));
         //
         //     {
         //         "interest_payments": [],
@@ -1937,7 +2062,7 @@ class nado extends Exchange {
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=funding-$rates-structure funding rate structures~, indexed by market $symbols
          */
         $this->load_markets();
-        $symbols = $this->market_symbols($symbols, 'swap', true);
+        $symbolsNormalized = $this->market_symbols($symbols, 'swap', true);
         $response = $this->archiveV2PublicGetContracts($params);
         //
         //     {
@@ -1968,7 +2093,7 @@ class nado extends Exchange {
             $ticker = $tickers[$i];
             $rates[] = $this->safe_dict($response, $ticker, array());
         }
-        return $this->parse_funding_rates($rates, $symbols);
+        return $this->parse_funding_rates($rates, $symbolsNormalized);
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): array {
@@ -1984,7 +2109,7 @@ class nado extends Exchange {
          */
         $this->load_markets();
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() supports swap contracts only');
         }
         $tickerId = $this->safe_string($market['info'], 'ticker_id');
@@ -2028,7 +2153,7 @@ class nado extends Exchange {
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=open-interest-structure open interest structures~
          */
         $this->load_markets();
-        $symbols = $this->market_symbols($symbols, 'swap', true);
+        $symbolsNormalized = $this->market_symbols($symbols, 'swap', true);
         $response = $this->archiveV2PublicGetContracts($params);
         //
         //     {
@@ -2059,7 +2184,7 @@ class nado extends Exchange {
             $ticker = $tickers[$i];
             $interests[] = $this->safe_dict($response, $ticker, array());
         }
-        return $this->parse_open_interests($interests, $symbols);
+        return $this->parse_open_interests($interests, $symbolsNormalized);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): array {
@@ -2157,20 +2282,21 @@ class nado extends Exchange {
         $this->load_markets();
         $market = $this->market($symbol);
         $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, 'until');
-        $request = array(
-            'candlesticks' => array(
-                'product_id' => $this->parse_to_int($market['id']),
-                'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
-            ),
+        $paramsOmitted = $this->omit($params, 'until');
+        $candlesticks = array(
+            'product_id' => $this->parse_to_int($market['id']),
+            'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
         );
         if ($limit !== null) {
-            $request['candlesticks']['limit'] = min($limit, 500);
+            $candlesticks['limit'] = min($limit, 500);
         }
         if ($until !== null) {
-            $request['candlesticks']['max_time'] = $this->parse_to_int($until / 1000);
+            $candlesticks['max_time'] = $this->parse_to_int($until / 1000);
         }
-        $response = $this->archivePost($this->deep_extend($request, $params));
+        $request = array(
+            'candlesticks' => $candlesticks,
+        );
+        $response = $this->archivePost($this->deep_extend($request, $paramsOmitted));
         //
         //     {
         //         "candlesticks": [
@@ -2247,7 +2373,7 @@ class nado extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($trade, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($trade, 'timestamp');
         $rawOrder = $this->safe_dict($trade, 'order');
         $isArchiveMatch = $rawOrder !== null;
@@ -2263,10 +2389,13 @@ class nado extends Exchange {
                 $side = 'buy';
             }
         }
-        $price = $this->safe_string($trade, 'price');
-        if ($price === null) {
-            $parsedPrice = $this->parse_x18($this->safe_string($order, 'priceX18'));
-            $price = ($parsedPrice === null) ? null : $this->number_to_string($parsedPrice);
+        $tradePrice = $this->safe_string($trade, 'price');
+        $price = $tradePrice;
+        if ($tradePrice === null) {
+            $orderPriceX18 = $this->safe_string($order, 'priceX18');
+            if ($orderPriceX18 !== null) {
+                $price = $this->number_to_string($this->parse_x18($orderPriceX18));
+            }
         }
         $takerOrMaker = null;
         $isTaker = $this->safe_bool($trade, 'is_taker');
@@ -2288,7 +2417,7 @@ class nado extends Exchange {
         if ($feeCost !== null) {
             $fee = array(
                 'cost' => $feeCost,
-                'currency' => $market['quote'],
+                'currency' => $marketResolved['quote'],
             );
         }
         $parsedAmount = null;
@@ -2313,7 +2442,7 @@ class nado extends Exchange {
             'info' => $trade,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'id' => $this->safe_string_2($trade, 'trade_id', 'submission_idx'),
             'order' => $this->safe_string($trade, 'digest'),
             'type' => null,
@@ -2323,10 +2452,10 @@ class nado extends Exchange {
             'amount' => $parsedAmount,
             'cost' => $parsedCost,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "product_id": 1,
@@ -2349,11 +2478,11 @@ class nado extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($contract, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $fundingTimestamp = $this->safe_timestamp($contract, 'next_funding_rate_timestamp');
         return array(
             'info' => $contract,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'markPrice' => $this->safe_number($contract, 'mark_price'),
             'indexPrice' => $this->safe_number($contract, 'index_price'),
             'interestRate' => null,
@@ -2373,7 +2502,7 @@ class nado extends Exchange {
         );
     }
 
-    public function parse_funding_history(array $funding, ?array $market = null) {
+    public function parse_funding_history(array $funding, ?array $market = null): array {
         //
         //     {
         //         "product_id": 2,
@@ -2386,12 +2515,12 @@ class nado extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($funding, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($funding, 'timestamp');
         return array(
             'info' => $funding,
-            'symbol' => $market['symbol'],
-            'code' => $this->safe_string($market, 'settle'),
+            'symbol' => $marketResolved['symbol'],
+            'code' => $this->safe_string($marketResolved, 'settle'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'id' => $this->safe_string($funding, 'idx'),
@@ -2399,7 +2528,7 @@ class nado extends Exchange {
         );
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "product_id": 1,
@@ -2422,24 +2551,24 @@ class nado extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($interest, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         return $this->safe_open_interest(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'openInterestAmount' => $this->safe_number($interest, 'open_interest'),
             'openInterestValue' => $this->safe_number($interest, 'open_interest_usd'),
             'timestamp' => null,
             'datetime' => null,
             'info' => $interest,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
         $marketId = $this->safe_string($ticker, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = null;
         $last = $this->safe_string($ticker, 'last_price');
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => null,
@@ -2459,7 +2588,7 @@ class nado extends Exchange {
             'baseVolume' => $this->safe_string($ticker, 'base_volume'),
             'quoteVolume' => $this->safe_string($ticker, 'quote_volume'),
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_currency(array $rawCurrency): array {
@@ -2493,7 +2622,7 @@ class nado extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         //     {
         //         "subaccount": "0x8d7d64d6cf1d4f018dd101482ac71ad49e30c56064656661756c740000000000",
@@ -2514,14 +2643,14 @@ class nado extends Exchange {
         );
         $balances = $this->safe_list($response, 'spot_balances', array());
         for ($i = 0; $i < count($balances); $i++) {
-            $rawBalance = $balances[$i];
+            $rawBalance = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($rawBalance, 'product_id');
             $code = $this->safe_currency_code($currencyId);
             if ($code === '0') {
                 $code = 'USDT0';
             } elseif ($code === $currencyId) {
                 $market = $this->safe_market($currencyId, null, null, 'spot');
-                if ($this->safe_bool($market, 'spot') === true) {
+                if ($this->safe_bool($market, 'spot', false)) {
                     $code = $this->safe_string($market, 'base', $code);
                 }
             }
@@ -2618,7 +2747,7 @@ class nado extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($position, 'product_id');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $balance = $this->safe_dict($position, 'balance', array());
         $amountString = $this->safe_string($balance, 'amount');
         $product = $this->safe_dict($position, 'product', array());
@@ -2650,14 +2779,14 @@ class nado extends Exchange {
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => null,
             'datetime' => null,
             'isolated' => null,
             'hedged' => false,
             'side' => $side,
             'contracts' => $contracts,
-            'contractSize' => $this->safe_number($market, 'contractSize'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'entryPrice' => $entryPrice,
             'markPrice' => $markPrice,
             'notional' => $notional,
@@ -2766,12 +2895,13 @@ class nado extends Exchange {
         $lastTradeTimestamp = null;
         $lastUpdateTimestamp = null;
         $status = null;
+        $marketResolved = null;
         $cancelOrderDigest = $this->safe_string($order, 'digest');
         $archiveFilled = $this->safe_string($order, 'base_filled');
         if ($archiveFilled !== null) {
             $id = $cancelOrderDigest;
             $marketId = $this->safe_string($order, 'product_id');
-            $market = $this->safe_market($marketId, $market);
+            $marketResolved = $this->safe_market($marketId, $market);
             $amountString = $this->safe_string($order, 'amount');
             if ($amountString !== null) {
                 $side = Precise::string_lt($amountString, '0') ? 'sell' : 'buy';
@@ -2779,7 +2909,9 @@ class nado extends Exchange {
             }
             $filled = $this->parse_x18(Precise::string_abs($archiveFilled));
             $costString = $this->safe_string($order, 'quote_filled');
-            $cost = ($costString === null) ? null : $this->parse_x18(Precise::string_abs($costString));
+            if ($costString !== null) {
+                $cost = $this->parse_x18(Precise::string_abs($costString));
+            }
             if (($filled !== null) && ($cost !== null)) {
                 $average = Precise::string_div($this->number_to_string($cost), $this->number_to_string($filled));
             }
@@ -2799,13 +2931,13 @@ class nado extends Exchange {
             if ($feeCost !== null) {
                 $fee = array(
                     'cost' => $feeCost,
-                    'currency' => $market['quote'],
+                    'currency' => $this->safe_string($marketResolved, 'quote'),
                 );
             }
         } elseif ($cancelOrderDigest !== null) {
             $id = $cancelOrderDigest;
             $marketId = $this->safe_string($order, 'product_id');
-            $market = $this->safe_market($marketId, $market);
+            $marketResolved = $this->safe_market($marketId, $market);
             $amountString = $this->safe_string($order, 'amount');
             if ($amountString !== null) {
                 $side = Precise::string_lt($amountString, '0') ? 'sell' : 'buy';
@@ -2825,7 +2957,7 @@ class nado extends Exchange {
             $placeOrder = $this->safe_dict_2($order, 'place_order', 'order', array());
             $rawOrder = $this->safe_dict($placeOrder, 'order', array());
             $marketId = $this->safe_string($placeOrder, 'product_id');
-            $market = $this->safe_market($marketId, $market);
+            $marketResolved = $this->safe_market($marketId, $market);
             $data = $this->safe_dict($order, 'data', array());
             $id = $this->safe_string($data, 'digest');
             if ($id === null) {
@@ -2847,8 +2979,9 @@ class nado extends Exchange {
                     $status = 'canceled';
                 }
             } else {
-                $status = $this->safe_string($order, 'status', 'rejected');
-                if (($status === 'success') || (mb_strpos($status, 'waiting') !== false)) {
+                $rawStatus = $this->safe_string($order, 'status', 'rejected');
+                $status = $rawStatus;
+                if (($rawStatus === 'success') || (mb_strpos($rawStatus, 'waiting') !== false)) {
                     $status = 'open';
                 }
             }
@@ -2862,7 +2995,7 @@ class nado extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => $lastTradeTimestamp,
             'lastUpdateTimestamp' => $lastUpdateTimestamp,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'type' => 'limit',
             'timeInForce' => $timeInForce,
             'postOnly' => $postOnly,
@@ -2878,10 +3011,10 @@ class nado extends Exchange {
             'status' => $status,
             'fee' => $fee,
             'trades' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_order_time_in_force(?string $timeInForce) {
+    public function parse_order_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'default' => 'GTC',
             'ioc' => 'IOC',
@@ -2891,14 +3024,14 @@ class nado extends Exchange {
         return $this->safe_string($timeInForces, $timeInForce, $timeInForce);
     }
 
-    public function convert_to_x18(?string $value) {
+    public function convert_to_x18(?string $value): ?string {
         if ($value === null) {
             throw new ArgumentsRequired($this->id . ' convertToX18() requires a value');
         }
         return Precise::string_div(Precise::string_mul($value, '1000000000000000000'), '1', 0);
     }
 
-    public function parse_x18(?string $value) {
+    public function parse_x18(?string $value): ?float {
         if ($value === null) {
             return null;
         }
@@ -2920,7 +3053,7 @@ class nado extends Exchange {
         // | 64 bits | 16 bits | 10 bits          | 24 bits  | 2 bits  | 1 bit       | 2 bits     | 1 bit    | 8 bits  |
         // | 127..64 | 63..48  | 47..38           | 37..14   | 13..12  | 11          | 10..9      | 8        | 7..0    |
         $reduceOnly = $this->safe_bool($params, 'reduceOnly', false);
-        $postOnly = $this->is_post_only(false, null, $params);
+        $postOnly = $this->is_post_only(false, false, $params);
         $timeInForce = $this->safe_string_upper($params, 'timeInForce');
         $orderType = 0;
         if ($timeInForce === 'IOC') {
@@ -2930,75 +3063,70 @@ class nado extends Exchange {
         } elseif ($postOnly || ($timeInForce === 'PO')) {
             $orderType = 3;
         } elseif (($timeInForce !== null) && ($timeInForce !== 'GTC')) {
-            throw new BadRequest($this->id . ' createOrder() only supports $timeInForce values GTC, IOC, FOK, or PO');
+            throw new BadRequest($this->id . ' createOrder() only supports timeInForce values GTC, IOC, FOK, or PO');
         }
         $appendix = '1'; // version
         if ($orderType !== 0) {
             $appendix = Precise::string_add($appendix, Precise::string_mul($this->number_to_string($orderType), '512'));
         }
-        if ($reduceOnly === true) {
+        if ($reduceOnly) {
             $appendix = Precise::string_add($appendix, '2048');
         }
         $buildFee = $this->safe_bool($this->options, 'builderFee', true);
-        if ($buildFee === true) {
+        if ($buildFee) {
             $builder = $this->safe_string($this->options, 'builder', '4500');
             $builderFeeRate = $this->safe_string($this->options, 'feeRate', '10'); // 10 units = 0.01%
             $appendix = Precise::string_add($appendix, Precise::string_mul($builder, '281474976710656')); // 1<<48
             $appendix = Precise::string_add($appendix, Precise::string_mul($builderFeeRate, '274877906944')); // 1<<32
         }
-        if ($isTriggerOrder === true) {
+        if ($isTriggerOrder) {
             $appendix = Precise::string_add($appendix, '4096');
         }
         return $appendix;
     }
 
-    public function create_subaccount(?string $walletAddress, ?string $subaccount = 'default') {
+    public function create_subaccount(?string $walletAddress, ?string $subaccount = 'default'): string {
         if ($walletAddress === null) {
             throw new ArgumentsRequired($this->id . ' createSubaccount() requires walletAddress');
         }
-        if ($subaccount === null) {
-            $subaccount = 'default';
-        }
+        $subaccountName = ($subaccount === null) ? 'default' : $subaccount;
         $address = strtolower($this->remove0x_prefix($walletAddress));
         if (strlen($address) !== 40) {
             throw new BadRequest($this->id . ' createOrder() requires a 20-byte walletAddress');
         }
-        $encoded = $this->remove0x_prefix($this->string_to_base16($subaccount));
+        $encoded = $this->remove0x_prefix($this->string_to_base16($subaccountName));
         if (strlen($encoded) > 24) {
-            throw new BadRequest($this->id . ' createOrder() $subaccount must fit in 12 bytes');
+            throw new BadRequest($this->id . ' createOrder() subaccount must fit in 12 bytes');
         }
         return '0x' . $address . $this->pad_hex($encoded, 24, false);
     }
 
     public function query_contracts($params = array()): array {
-        $cachedContracts = $this->safe_dict($this->options, 'gatewayContracts');
-        if ($cachedContracts !== null) {
-            return $cachedContracts;
+        $gatewayContracts = $this->safe_dict($this->options, 'gatewayContracts');
+        if ($gatewayContracts === null) {
+            $request = array(
+                'type' => 'contracts',
+            );
+            $response = $this->gatewayPublicGetQuery($this->extend($request, $params));
+            $this->options['gatewayContracts'] = $this->safe_dict($response, 'data', array());
         }
-        $request = array(
-            'type' => 'contracts',
-        );
-        $response = $this->gatewayPublicGetQuery($this->extend($request, $params));
-        $data = $this->safe_dict($response, 'data', array());
-        $this->options['gatewayContracts'] = $data;
-        return $data;
+        return $this->safe_dict($this->options, 'gatewayContracts', array());
     }
 
-    public function order_verifying_contract(?int $productId) {
+    public function order_verifying_contract(?int $productId): string {
         return '0x' . $this->pad_hex($this->int_to_base16($productId), 40);
     }
 
-    public function pad_hex(string $value, ?int $length, bool $left = true): string {
-        if ($length === null) {
-            throw new ArgumentsRequired($this->id . ' padHex() requires length');
-        }
+    public function pad_hex(string $value, int $length, bool $left = true): string {
         $zeros = '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000';
-        $padded = $left ? ($zeros . $value) : ($value . $zeros);
         if ($left) {
-            $start = strlen($padded) - $length;
-            return mb_substr($padded, $start, strlen($padded) - $start);
+            $paddedLeft = $zeros . $value;
+            $start = strlen($paddedLeft) - $length;
+            return mb_substr($paddedLeft, $start);
         }
-        return mb_substr($padded, 0, $length - 0);
+        $paddedRight = $value . $zeros;
+        $end = $this->parse_to_int($length);
+        return mb_substr($paddedRight, 0, $end - 0);
     }
 
     public function sign_order(array $order, ?int $productId, ?string $chainId): string {
@@ -3019,8 +3147,7 @@ class nado extends Exchange {
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $order);
-        $hash = '0x' . $this->hash($encoded, 'keccak', 'hex');
-        return $this->sign_hash($hash, $this->privateKey);
+        return $this->sign_hash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
     }
 
     public function sign_cancellation(array $cancellation, ?string $chainId, ?string $endpointAddress): string {
@@ -3039,8 +3166,7 @@ class nado extends Exchange {
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $cancellation);
-        $hash = '0x' . $this->hash($encoded, 'keccak', 'hex');
-        return $this->sign_hash($hash, $this->privateKey);
+        return $this->sign_hash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
     }
 
     public function sign_cancellation_products(array $cancellation, ?string $chainId, ?string $endpointAddress): string {
@@ -3058,8 +3184,7 @@ class nado extends Exchange {
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $cancellation);
-        $hash = '0x' . $this->hash($encoded, 'keccak', 'hex');
-        return $this->sign_hash($hash, $this->privateKey);
+        return $this->sign_hash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
     }
 
     public function sign_fetch_trigger_orders(array $tx, ?string $chainId, ?string $endpointAddress): string {
@@ -3076,22 +3201,21 @@ class nado extends Exchange {
             ),
         );
         $encoded = $this->eth_encode_structured_data($domain, $messageTypes, $tx);
-        $hash = '0x' . $this->hash($encoded, 'keccak', 'hex');
-        return $this->sign_hash($hash, $this->privateKey);
+        return $this->sign_hash($this->hash($encoded, 'keccak', 'hex'), $this->privateKey);
     }
 
-    public function sign_hash(string $hash, ?string $privateKey) {
+    public function sign_hash(string $hash, ?string $privateKey): string {
         if ($privateKey === null) {
             throw new ArgumentsRequired($this->id . ' signHash() requires privateKey');
         }
-        $signature = $this->ecdsa(mb_substr($hash, -64), mb_substr($privateKey, -64), 'secp256k1', null);
-        $r = $signature['r'];
-        $s = $signature['s'];
+        $signature = $this->ecdsa($hash, mb_substr($privateKey, -64), 'secp256k1', null);
+        $r = $this->safe_string($signature, 'r', '');
+        $s = $this->safe_string($signature, 's', '');
         $v = strtolower($this->int_to_base16($this->sum(27, $signature['v'])));
         return '0x' . $this->pad_hex($r, 64) . $this->pad_hex($s, 64) . $v;
     }
 
-    public function remove_market_suffix(?string $marketId) {
+    public function remove_market_suffix(?string $marketId): ?string {
         if ($marketId === null) {
             return null;
         }
@@ -3101,32 +3225,85 @@ class nado extends Exchange {
         return $marketId;
     }
 
-    public function sign(mixed $path, mixed $api = array(), $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function calculate_rate_limiter_cost(array $api, string $method, string $path, $params, array $config = array()) {
+        // the gateway weighs a query by its 'type' param, the archive by the query key of the
+        // body, and every archive weight grows with the number of rows requested
+        if (is_array($config) && array_key_exists('byType' ?? '', $config)) {
+            $byType = $config['byType'];
+            $queryType = $this->safe_string($params, 'type');
+            if ($queryType !== null) {
+                $typeCost = $this->safe_integer($byType, $queryType);
+                if ($typeCost !== null) {
+                    return $typeCost;
+                }
+            }
+        }
+        $byQuery = $this->safe_dict($config, 'byQuery');
+        if ($byQuery !== null) {
+            $queryNames = is_array($byQuery) ? array_keys($byQuery) : array();
+            for ($i = 0; $i < count($queryNames); $i++) {
+                $queryName = $queryNames[$i];
+                if (is_array($params) && array_key_exists($queryName ?? '', $params)) {
+                    $weights = $this->safe_list($byQuery, $queryName, array());
+                    $baseWeight = $this->safe_integer($weights, 0, 2);
+                    $rowsPerWeight = $this->safe_integer($weights, 1);
+                    if (($rowsPerWeight === null) || ($rowsPerWeight <= 0)) {
+                        return $baseWeight;
+                    }
+                    $query = $this->safe_dict($params, $queryName, array());
+                    $rows = $this->safe_integer($query, 'limit', 100); // the archive default page
+                    $nestedLimit = $this->safe_dict($query, 'limit'); // the events query sends { 'raw': 100 }
+                    if ($nestedLimit !== null) {
+                        $rows = $this->safe_integer($nestedLimit, 'raw', 100);
+                    }
+                    return $this->sum($baseWeight, $this->parse_to_int($rows / $rowsPerWeight));
+                }
+            }
+        }
+        $byRows = $this->safe_list($config, 'byRows');
+        if ($byRows !== null) {
+            // distinct local names: the C# emitter rejects a name already used in a sibling block
+            $rowsBaseWeight = $this->safe_integer($byRows, 0, 2);
+            $rowsDivisor = $this->safe_integer($byRows, 1, 50);
+            if ($rowsDivisor <= 0) {
+                return $rowsBaseWeight;
+            }
+            $rowCount = $this->safe_integer($params, 'limit', 100); // the v2 default page
+            return $this->sum($rowsBaseWeight, $this->parse_to_int($rowCount / $rowsDivisor));
+        }
+        return $this->safe_value($config, 'cost', 1);
+    }
+
+    public function sign(string $path, array $api = array(), string $method = 'GET', $params = array()): array {
+        $requestBody = null;
         $endpoint = $api[0];
-        if (gettype($api) === 'string') {
-            $endpoint = $api;
+        $baseApiUrl = $this->safe_string($this->urls['api'], $endpoint);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
         }
-        $url = $this->urls['api'][$endpoint];
+        $pathSuffix = '';
         if ($path !== '') {
-            $url .= '/' . $this->implode_params($path, $params);
+            $pathSuffix = '/' . $this->implode_params($path, $params);
         }
+        $url = $baseApiUrl . $pathSuffix;
         $query = $this->omit($params, $this->extract_params($path));
-        $headers = array();
+        $headersValue = array();
         if (($endpoint === 'gateway') || ($endpoint === 'archive')) {
-            $headers['Accept-Encoding'] = 'gzip, br, deflate';
+            $headersValue['Accept-Encoding'] = 'gzip, br, deflate';
         }
         if ($method === 'GET') {
             if (count($query) > 0) {
-                $url .= '?' . $this->urlencode($query);
+                $url = $baseApiUrl . $pathSuffix . '?' . $this->urlencode($query);
             }
         } else {
-            $headers['Content-Type'] = 'application/json';
-            $body = $this->json($query);
+            $headersValue['Content-Type'] = 'application/json';
+            $requestBody = $this->json($query);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $bodyResult = $requestBody;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResult, 'headers' => $headersValue );
     }
 
-    public function handle_errors(?int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }

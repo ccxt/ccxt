@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -11,20 +10,20 @@ use ccxt::exchange_generated::ExchangeBase;
 pub fn testRawencode() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
     // todo: add sort
     // todo: add nulls
-    let mut dict2: Value = Value::Map({
+    let dict2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("a".to_string(), Value::Int(1));
-            m.insert("b".to_string(), Value::Str("+&".to_string()));
+            m.insert("b".to_string(), Value::Str("+&".into()));
         m
     });
     // as key-order not preserved, expect mixed orde
-    let mut expected2a: Value = Value::Str("a=1&b=+&".to_string());
-    let mut expected2b: Value = Value::Str("b=+&&a=1".to_string());
-    let mut result2: Value = exchange.rawencode(dict2.clone(), &[]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result2, &expected2a) || is_equal(&result2, &expected2b)))));
+    let expected2a: String = "a=1&b=+&".to_string();
+    let expected2b: String = "b=+&&a=1".to_string();
+    let result2: String = exchange.rawencode(dict2, &[]);
+    assert!((result2 == expected2a) || (result2 == expected2b));
 }

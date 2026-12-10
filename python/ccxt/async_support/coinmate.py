@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.coinmate import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -20,7 +20,7 @@ from ccxt.base.precise import Precise
 
 class coinmate(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(coinmate, self).describe(), {
             'id': 'coinmate',
             'name': 'CoinMate',
@@ -397,6 +397,8 @@ class coinmate(Exchange, ImplicitAPI):
             quoteId = self.safe_string(market, 'secondCurrency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             symbol = base + '/' + quote
             result.append({
                 'id': id,
@@ -449,14 +451,14 @@ class coinmate(Exchange, ImplicitAPI):
             })
         return result
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         balances = self.safe_dict(response, 'data', {})
         result = {'info': response}
         currencyIds = list(balances.keys())
         for i in range(0, len(currencyIds)):
             currencyId = currencyIds[i]
             code = self.safe_currency_code(currencyId)
-            balance = self.safe_dict(balances, currencyId)
+            balance = self.safe_dict(balances, currencyId, {})
             account = self.account()
             account['free'] = self.safe_string(balance, 'available')
             account['used'] = self.safe_string(balance, 'reserved')
@@ -535,10 +537,10 @@ class coinmate(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_ticker(data, market)
 
-    async def fetch_tickers(self, symbols: Strings = None, params={}) -> Tickers:
+    async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
         fetches price tickers for multiple markets, statistical information calculated over the past 24 hours for each market
 
@@ -550,7 +552,7 @@ class coinmate(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = await self.publicGetTickerAll(params)
         #
         #     {
@@ -576,9 +578,11 @@ class coinmate(Exchange, ImplicitAPI):
         result = {}
         for i in range(0, len(keys)):
             market = self.market(keys[i])
-            ticker = self.parse_ticker(self.safe_value(data, keys[i]), market)
-            result[market['symbol']] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+            ticker = self.parse_ticker(self.safe_dict(data, keys[i], {}), market)
+            symbol = self.safe_string(market, 'symbol')
+            if symbol is not None:
+                result[symbol] = ticker
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -607,12 +611,12 @@ class coinmate(Exchange, ImplicitAPI):
             'ask': self.safe_number(ticker, 'ask'),
             'vwap': None,
             'askVolume': None,
-            'open': None,
+            'open': self.safe_number(ticker, 'open'),
             'close': last,
             'last': last,
             'previousClose': None,
             'change': None,
-            'percentage': None,
+            'percentage': self.safe_number(ticker, 'change'),
             'average': None,
             'baseVolume': self.safe_number(ticker, 'amount'),
             'quoteVolume': None,
@@ -647,7 +651,7 @@ class coinmate(Exchange, ImplicitAPI):
         items = self.safe_list(response, 'data', [])
         return self.parse_transactions(items, None, since, limit)
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'COMPLETED': 'ok',
             'WAITING': 'pending',
@@ -709,7 +713,7 @@ class coinmate(Exchange, ImplicitAPI):
             'txid': self.safe_string(transaction, 'txid'),
             'type': self.safe_string_lower(transaction, 'transferType'),
             'currency': code,
-            'network': self.safe_string(transaction, 'walletType'),
+            'network': self.network_id_to_code(self.safe_string(transaction, 'walletType'), code),
             'amount': self.safe_number(transaction, 'amount'),
             'status': self.parse_transaction_status(self.safe_string(transaction, 'transferStatus')),
             'timestamp': timestamp,
@@ -730,7 +734,7 @@ class coinmate(Exchange, ImplicitAPI):
             },
         }
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params={}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -744,12 +748,12 @@ class coinmate(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
@@ -763,9 +767,9 @@ class coinmate(Exchange, ImplicitAPI):
             'amount': self.currency_to_precision(code, amount),
             'address': address,
         }
-        if tag is not None:
-            request['destinationTag'] = tag
-        requestParams = self.extend(request, params)
+        if tagWithdrawTag is not None:
+            request['destinationTag'] = tagWithdrawTag
+        requestParams = self.extend(request, paramsWithdrawTag)
         response = None
         if method == 'privatePostBitcoinWithdrawal':
             response = await self.privatePostBitcoinWithdrawal(requestParams)
@@ -799,11 +803,11 @@ class coinmate(Exchange, ImplicitAPI):
         data = self.safe_dict(response, 'data', {})
         transaction = self.parse_transaction(data, currency)
         fillResponseFromRequest = self.safe_bool(withdrawOptions, 'fillResponseFromRequest', True)
-        if fillResponseFromRequest is True:
+        if fillResponseFromRequest:
             transaction['amount'] = amount
             transaction['currency'] = code
             transaction['address'] = address
-            transaction['tag'] = tag
+            transaction['tag'] = tagWithdrawTag
             transaction['type'] = 'withdrawal'
             transaction['status'] = 'pending'
         return transaction
@@ -822,10 +826,9 @@ class coinmate(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        if limit is None:
-            limit = 1000
+        limitResolved = 1000 if (limit is None) else limit
         request = {
-            'limit': limit,
+            'limit': limitResolved,
         }
         if symbol is not None:
             market = self.market(symbol)
@@ -834,7 +837,7 @@ class coinmate(Exchange, ImplicitAPI):
             request['timestampFrom'] = since
         response = await self.privatePostTradeHistory(self.extend(request, params))
         data = self.safe_list(response, 'data', [])
-        return self.parse_trades(data, None, since, limit)
+        return self.parse_trades(data, None, since, limitResolved)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -865,7 +868,7 @@ class coinmate(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(trade, 'currencyPair')
-        market = self.safe_market(marketId, market, '_')
+        marketResolved = self.safe_market(marketId, market, '_')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'amount')
         side = self.safe_string_lower_2(trade, 'type', 'tradeType')
@@ -878,7 +881,7 @@ class coinmate(Exchange, ImplicitAPI):
         if feeCostString is not None:
             fee = {
                 'cost': feeCostString,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             }
         takerOrMaker = self.safe_string(trade, 'feeType')
         takerOrMaker = 'maker' if (takerOrMaker == 'MAKER') else 'taker'
@@ -887,7 +890,7 @@ class coinmate(Exchange, ImplicitAPI):
             'info': trade,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'side': side,
             'order': orderId,
@@ -896,7 +899,7 @@ class coinmate(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -1019,7 +1022,7 @@ class coinmate(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'FILLED': 'closed',
             'CANCELLED': 'canceled',
@@ -1028,7 +1031,7 @@ class coinmate(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_order_type(self, type: Str):
+    def parse_order_type(self, type: Str) -> Str:
         types = {
             'LIMIT': 'limit',
             'MARKET': 'market',
@@ -1194,7 +1197,7 @@ class coinmate(Exchange, ImplicitAPI):
         if (symbol is not None) and (symbol != ''):
             market = self.market(symbol)
         response = await self.privatePostOrderById(self.extend(request, params))
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_order(data, market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -1221,34 +1224,44 @@ class coinmate(Exchange, ImplicitAPI):
         #        }
         #    }
         #
-        data = self.safe_dict(response, 'data')
+        data = self.safe_dict(response, 'data', {})
         return self.parse_order(data)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = (self.urls['api'])['rest'] + '/' + path
-        if api == 'public':
-            if len(params) > 0:
-                url += '?' + self.urlencode(params)
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        bodySigned = None
+        headersSigned = None
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + path
+        if apiName == 'public':
+            publicQuery = self.extend({}, params)
+            if len(publicQuery) > 0:
+                url += '?' + self.urlencode(publicQuery)
         else:
             self.check_required_credentials()
-            nonce = str(self.nonce())
+            # coinmate requires each nonce to be greater than the previous one for the key
+            nonce = str(self.incrementing_nonce())
             auth = nonce + self.uid + self.apiKey
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-            body = self.urlencode(self.extend({
+            bodySigned = self.urlencode(self.extend({
                 'clientId': self.uid,
                 'nonce': nonce,
                 'publicKey': self.apiKey,
                 'signature': signature.upper(),
             }, params))
-            headers = {
+            headersSigned = {
                 'Content-Type': 'application/x-www-form-urlencoded',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        headersResolved = headersSigned
+        bodyResolved = bodySigned
+        return {'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
         #

@@ -8,7 +8,7 @@ from ccxt.abstract.xt import ImplicitAPI
 import asyncio
 import hashlib
 import math
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -29,7 +29,7 @@ from ccxt.base.precise import Precise
 
 class xt(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(xt, self).describe(), {
             'id': 'xt',
             'name': 'XT',
@@ -632,10 +632,8 @@ class xt(Exchange, ImplicitAPI):
                 'networks': {
                     'ERC20': 'Ethereum',
                     'TRC20': 'Tron',
-                    'TRX': 'Tron',
                     'BEP20': 'BNB Smart Chain',
                     'BEP2': 'BNB-BEP2',
-                    'ETH': 'Ethereum',
                     'AVAX': 'AVAX C-Chain',
                     'GAL': 'GAL(FT)',
                     'ALEO': 'ALEO(IOU)',
@@ -891,8 +889,8 @@ class xt(Exchange, ImplicitAPI):
             },
         })
 
-    def nonce(self) -> float:
-        return self.milliseconds() - self.options['timeDifference']
+    def nonce(self) -> int:
+        return self.milliseconds() - self.safe_integer(self.options, 'timeDifference', 0)
 
     async def fetch_time(self, params: dict = {}) -> Int:
         """
@@ -1067,7 +1065,7 @@ class xt(Exchange, ImplicitAPI):
         :param dict params: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        if self.options['adjustForTimeDifference'] is True:
+        if self.safe_bool(self.options, 'adjustForTimeDifference', False):
             await self.load_time_difference()
         promisesUnresolved = [
             self.fetch_spot_markets(params),
@@ -1078,7 +1076,7 @@ class xt(Exchange, ImplicitAPI):
         swapAndFutureMarkets = promises[1]
         return self.array_concat(spotMarkets, swapAndFutureMarkets)
 
-    async def fetch_spot_markets(self, params: object = {}) -> list[Market]:
+    async def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         response = await self.publicSpotGetSymbol(params)
         #
         #     {
@@ -1203,10 +1201,12 @@ class xt(Exchange, ImplicitAPI):
         swapAndFutureMarkets = self.array_concat(self.safe_list(markets[0], 'result', []), self.safe_list(markets[1], 'result', []))
         return self.parse_markets(swapAndFutureMarkets)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list):
         result = []
         for i in range(0, len(markets)):
-            result.append(self.parse_market(markets[i]))
+            parsed = self.parse_market(self.safe_value(markets, i))
+            if parsed is not None:
+                result.append(parsed)
         return result
 
     def parse_market(self, market: dict) -> Market:
@@ -1331,6 +1331,8 @@ class xt(Exchange, ImplicitAPI):
         quoteId = self.safe_string_2(market, 'quoteCurrency', 'quoteCoin')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         state = self.safe_string(market, 'state')
         symbol = base + '/' + quote
         filters = self.safe_list(market, 'filters', [])
@@ -1342,7 +1344,7 @@ class xt(Exchange, ImplicitAPI):
         maxPrice = None
         amountPrecision = None
         for i in range(0, len(filters)):
-            entry = filters[i]
+            entry = self.safe_dict(filters, i)
             filter = self.safe_string(entry, 'filter')
             if filter == 'QUANTITY':
                 minAmount = self.safe_number(entry, 'min')
@@ -1399,7 +1401,7 @@ class xt(Exchange, ImplicitAPI):
         if contract:
             isActive = self.safe_bool(market, 'isOpenApi', False)
         else:
-            if (state == 'ONLINE') and (self.safe_bool(market, 'tradingEnabled') is True) and (self.safe_bool(market, 'openapiEnabled') is True):
+            if (state == 'ONLINE') and (self.safe_bool(market, 'tradingEnabled', False)) and (self.safe_bool(market, 'openapiEnabled', False)):
                 isActive = True
         return self.safe_market_structure({
             'id': id,
@@ -1472,10 +1474,9 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate', False)
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, 1000)
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 1000)
         market = self.market(symbol)
         request = {
             'symbol': market['id'],
@@ -1486,26 +1487,25 @@ class xt(Exchange, ImplicitAPI):
             # window start return one pre-since candle, shifting paginated windows and
             # dropping one candle per page - align up so the rounding is a no-op, see https://github.com/ccxt/ccxt/issues/25285
             duration = self.parse_timeframe(timeframe) * 1000
-            request['startTime'] = int(math.ceil(since / duration)) * duration
+            request['startTime'] = self.parse_to_int(int(math.ceil(since / duration))) * duration
+        limitResolved = limit
         if limit is not None:
-            if market['spot'] is True:
-                limit = min(limit, 1000)  # spot max limit
-            else:
-                limit = min(limit, 1500)  # derivatives max limit
-            request['limit'] = limit
+            maxLimit = 1000 if (self.safe_bool(market, 'spot', False)) else 1500  # spot : derivatives max limit
+            limitResolved = min(limit, maxLimit)
+            request['limit'] = limitResolved
         else:
             request['limit'] = 1000
-        until = self.safe_integer(params, 'until')
-        params = self.omit(params, ['until'])
+        until = self.safe_integer(paramsPaginate, 'until')
+        paramsOmitted = self.omit(paramsPaginate, ['until'])
         if until is not None:
             request['endTime'] = until
         response = None
-        if market['linear'] is True:
-            response = await self.publicLinearGetFutureMarketV1PublicQKline(self.extend(request, params))
-        elif market['inverse'] is True:
-            response = await self.publicInverseGetFutureMarketV1PublicQKline(self.extend(request, params))
+        if self.safe_bool(market, 'linear', False):
+            response = await self.publicLinearGetFutureMarketV1PublicQKline(self.extend(request, paramsOmitted))
+        elif self.safe_bool(market, 'inverse', False):
+            response = await self.publicInverseGetFutureMarketV1PublicQKline(self.extend(request, paramsOmitted))
         else:
-            response = await self.publicSpotGetKline(self.extend(request, params))
+            response = await self.publicSpotGetKline(self.extend(request, paramsOmitted))
         #
         # spot
         #
@@ -1548,7 +1548,7 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         ohlcvs = self.safe_list(response, 'result', [])
-        return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limit)
+        return self.parse_ohlcvs(ohlcvs, market, timeframe, since, limitResolved)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
@@ -1578,8 +1578,10 @@ class xt(Exchange, ImplicitAPI):
         #         "v": "702461.58895"
         #     }
         #
-        isInverse = self.safe_bool(market, 'inverse')
-        volumeIndex = 'v' if (isInverse is True) else 'a'
+        isInverse = self.safe_bool(market, 'inverse', False)
+        volumeIndex = 'a'
+        if isInverse:
+            volumeIndex = 'v'
         return [
             self.safe_integer(ohlcv, 't'),
             self.safe_number(ohlcv, 'o'),
@@ -1608,7 +1610,7 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             if limit is not None:
                 request['limit'] = min(limit, 500)
             response = await self.publicSpotGetDepth(self.extend(request, params))
@@ -1617,9 +1619,9 @@ class xt(Exchange, ImplicitAPI):
                 request['level'] = min(limit, 50)
             else:
                 request['level'] = 50
-            if market['linear'] is True:
+            if self.safe_bool(market, 'linear', False):
                 response = await self.publicLinearGetFutureMarketV1PublicQDepth(self.extend(request, params))
-            elif market['inverse'] is True:
+            elif self.safe_bool(market, 'inverse', False):
                 response = await self.publicInverseGetFutureMarketV1PublicQDepth(self.extend(request, params))
         #
         # spot
@@ -1669,7 +1671,7 @@ class xt(Exchange, ImplicitAPI):
         #
         orderBook = self.safe_dict(response, 'result', {})
         timestamp = self.safe_integer_2(orderBook, 'timestamp', 't')
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             ob = self.parse_order_book(orderBook, symbol, timestamp)
             ob['nonce'] = self.safe_integer(orderBook, 'lastUpdateId')
             return ob
@@ -1695,9 +1697,9 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        if market['linear'] is True:
+        if self.safe_bool(market, 'linear', False):
             response = await self.publicLinearGetFutureMarketV1PublicQAggTicker(self.extend(request, params))
-        elif market['inverse'] is True:
+        elif self.safe_bool(market, 'inverse', False):
             response = await self.publicInverseGetFutureMarketV1PublicQAggTicker(self.extend(request, params))
         else:
             response = await self.publicSpotGetTicker24h(self.extend(request, params))
@@ -1747,9 +1749,10 @@ class xt(Exchange, ImplicitAPI):
         #         }
         #     }
         #
-        ticker = self.safe_value(response, 'result')
-        if market['spot'] is True:
-            return self.parse_ticker(ticker[0], market)
+        if self.safe_bool(market, 'spot', False):
+            tickers = self.safe_list(response, 'result', [])
+            return self.parse_ticker(self.safe_dict(tickers, 0, {}), market)
+        ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
 
     async def fetch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
@@ -1766,21 +1769,21 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = None
-        if symbols is not None:
-            symbols = self.market_symbols(symbols)
-            market = self.market(symbols[0])
+        symbolsNormalized = self.market_symbols(symbols)
+        if symbolsNormalized is not None:
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         request = {}
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchTickers', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchTickers', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchTickers', market, paramsMarketType)
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicQAggTickers(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicQAggTickers(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.publicLinearGetFutureMarketV1PublicQAggTickers(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicQAggTickers(self.extend(request, paramsSubType))
         else:
-            response = await self.publicSpotGetTicker24h(self.extend(request, params))
+            response = await self.publicSpotGetTicker24h(self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -1832,11 +1835,11 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            ticker = self.parse_ticker(tickers[i], market)
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
-        return self.filter_by_array(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     async def fetch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -1851,25 +1854,25 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
         market = None
-        if symbols is not None:
-            market = self.market(symbols[0])
-        type = None
-        subType = None
-        type, params = self.handle_market_type_and_params('fetchBidsAsks', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchBidsAsks', market, params)
+        if symbolsNormalized is not None:
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
+        type, paramsMarketType = self.handle_market_type_and_params('fetchBidsAsks', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchBidsAsks', market, paramsMarketType)
         isInverse = (subType == 'inverse')
         isLinear = (subType == 'linear') or (type == 'swap') or (type == 'future')
         isContract = isInverse or isLinear
         response = None
         if isInverse:
-            response = await self.publicInverseGetFutureMarketV1PublicQTickerBooks(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicQTickerBooks(self.extend(request, paramsSubType))
         elif isLinear:
-            response = await self.publicLinearGetFutureMarketV1PublicQTickerBooks(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicQTickerBooks(self.extend(request, paramsSubType))
         else:
-            response = await self.publicSpotGetTickerBook(self.extend(request, params))
+            response = await self.publicSpotGetTickerBook(self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -1910,17 +1913,18 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            rawTicker = tickers[i]
             # the spot and contract payloads share the same field names, so
             # the market type cannot be inferred from the entry itself
-            marketId = self.safe_string(rawTicker, 's')
-            marketType = 'contract' if isContract else 'spot'
+            marketId = self.safe_string(tickers[i], 's')
+            marketType = 'spot'
+            if isContract:
+                marketType = 'contract'
             marketInner = self.safe_market(marketId, market, '_', marketType)
-            ticker = self.parse_ticker(rawTicker, marketInner)
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), marketInner)
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
-        return self.filter_by_array(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         #
@@ -1969,16 +1973,31 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(ticker, 's')
-        marketType = market['type'] if (market is not None) else None
-        hasSpotKeys = ('cv' in ticker) or ('aq' in ticker)
+        marketType = self.safe_string(market, 'type')
+        hasSpotKeys = (self.safe_string(ticker, 'cv') is not None) or (self.safe_string(ticker, 'aq') is not None)
         if marketType is None:
             marketType = 'spot' if hasSpotKeys else 'contract'
-        market = self.safe_market(marketId, market, '_', marketType)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '_', marketType)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 't')
-        percentage = self.safe_string_2(ticker, 'cr', 'r')
+        open = self.safe_string(ticker, 'o')
+        # spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
+        percentage = self.safe_string(ticker, 'r')
+        if open is None:
+            percentage = self.safe_string_2(ticker, 'cr', 'r')
         if percentage is not None:
             percentage = Precise.string_mul(percentage, '100')
+        baseVolume = self.safe_string_2(ticker, 'a', 'q')
+        quoteVolume = self.safe_string(ticker, 'v')
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        if (self.safe_bool(marketResolved, 'contract', False)) and (contractSize is not None):
+            # 'a' counts contracts, 'v' is in the settle currency
+            contractVolume = Precise.string_mul(baseVolume, contractSize)
+            if self.safe_bool(marketResolved, 'inverse', False):
+                baseVolume = quoteVolume
+                quoteVolume = contractVolume
+            else:
+                baseVolume = contractVolume
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -1990,17 +2009,17 @@ class xt(Exchange, ImplicitAPI):
             'ask': self.safe_number(ticker, 'ap'),
             'askVolume': self.safe_number(ticker, 'aq'),
             'vwap': None,
-            'open': self.safe_string(ticker, 'o'),
+            'open': open,
             'close': self.safe_string(ticker, 'c'),
             'last': self.safe_string(ticker, 'c'),
             'previousClose': None,
-            'change': self.safe_number(ticker, 'cv'),
+            'change': None,
             'percentage': self.parse_number(percentage),
             'average': None,
-            'baseVolume': self.safe_number_2(ticker, 'a', 'q'),
-            'quoteVolume': self.safe_number(ticker, 'v'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -2022,16 +2041,16 @@ class xt(Exchange, ImplicitAPI):
             'symbol': market['id'],
         }
         response = None
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             if limit is not None:
                 request['limit'] = min(limit, 1000)
             response = await self.publicSpotGetTradeRecent(self.extend(request, params))
         else:
             if limit is not None:
                 request['num'] = min(limit, 1000)
-            if market['linear'] is True:
+            if self.safe_bool(market, 'linear', False):
                 response = await self.publicLinearGetFutureMarketV1PublicQDeal(self.extend(request, params))
-            elif market['inverse'] is True:
+            elif self.safe_bool(market, 'inverse', False):
                 response = await self.publicInverseGetFutureMarketV1PublicQDeal(self.extend(request, params))
         #
         # spot
@@ -2094,26 +2113,25 @@ class xt(Exchange, ImplicitAPI):
             request['symbol'] = market['id']
         if since is not None:
             request['startTime'] = since
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchMyTrades', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchMyTrades', market, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchMyTrades', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchMyTrades', market, paramsMarketType)
         if (subType is not None) or (type == 'swap') or (type == 'future'):
             if limit is not None:
                 request['size'] = limit
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1OrderTradeList(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
             else:
-                response = await self.privateLinearGetFutureTradeV1OrderTradeList(self.extend(request, params))
+                response = await self.privateLinearGetFutureTradeV1OrderTradeList(self.extend(request, paramsSubType))
         else:
-            marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('fetchMyTrades', params)
-            marginOrSpotRequest = 'LEVER' if (marginMode is not None) else 'SPOT'
+            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchMyTrades', paramsSubType)
+            marginOrSpotRequest = 'SPOT'
+            if marginMode is not None:
+                marginOrSpotRequest = 'LEVER'
             request['bizType'] = marginOrSpotRequest
             if limit is not None:
                 request['limit'] = limit
-            response = await self.privateSpotGetTrade(self.extend(request, params))
+            response = await self.privateSpotGetTrade(self.extend(request, paramsMarginMode))
         #
         # spot and margin
         #
@@ -2285,11 +2303,11 @@ class xt(Exchange, ImplicitAPI):
         #    }
         #
         marketId = self.safe_string_2(trade, 's', 'symbol')
-        marketType = market['type'] if (market is not None) else None
-        hasSpotKeys = ('b' in trade) or ('bizType' in trade) or ('oi' in trade)
+        marketType = self.safe_string(market, 'type')
+        hasSpotKeys = (self.safe_bool(trade, 'b') is not None) or (self.safe_string(trade, 'bizType') is not None) or (self.safe_string(trade, 'oi') is not None)
         if marketType is None:
             marketType = 'spot' if hasSpotKeys else 'contract'
-        market = self.safe_market(marketId, market, '_', marketType)
+        marketResolved = self.safe_market(marketId, market, '_', marketType)
         side = None
         takerOrMaker = None
         isBuyerMaker = self.safe_bool(trade, 'b')
@@ -2318,15 +2336,15 @@ class xt(Exchange, ImplicitAPI):
             amount = quantity
         else:
             if quantity is None:
-                amount = Precise.string_mul(self.safe_string(trade, 'a'), self.number_to_string(market['contractSize']))
+                amount = Precise.string_mul(self.safe_string(trade, 'a'), self.number_to_string(marketResolved['contractSize']))
             else:
-                amount = Precise.string_mul(quantity, self.number_to_string(market['contractSize']))
+                amount = Precise.string_mul(quantity, self.number_to_string(marketResolved['contractSize']))
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string_n(trade, ['i', 'tradeId', 'execId']),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': self.safe_string_2(trade, 'orderId', 'oi'),
             'type': self.safe_string_lower(trade, 'orderType'),
             'side': side,
@@ -2338,7 +2356,7 @@ class xt(Exchange, ImplicitAPI):
                 'currency': self.safe_currency_code(self.safe_string_2(trade, 'feeCurrency', 'feeCoin')),
                 'cost': self.safe_string(trade, 'fee'),
             },
-        }, market)
+        }, marketResolved)
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -2352,18 +2370,16 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchBalance', None, params)
-        subType, params = self.handle_sub_type_and_params('fetchBalance', None, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchBalance', None, paramsMarketType)
         isContractWallet = ((type == 'swap') or (type == 'future'))
         if subType == 'inverse':
-            response = await self.privateInverseGetFutureUserV1BalanceList(params)
+            response = await self.privateInverseGetFutureUserV1BalanceList(paramsSubType)
         elif (subType == 'linear') or isContractWallet:
-            response = await self.privateLinearGetFutureUserV1BalanceList(params)
+            response = await self.privateLinearGetFutureUserV1BalanceList(paramsSubType)
         else:
-            response = await self.privateSpotGetBalances(params)
+            response = await self.privateSpotGetBalances(paramsSubType)
         #
         # spot
         #
@@ -2408,15 +2424,15 @@ class xt(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        balances = None
+        balances = []
         if (subType is not None) or isContractWallet:
             balances = self.safe_list(response, 'result', [])
         else:
             data = self.safe_dict(response, 'result', {})
             balances = self.safe_list(data, 'assets', [])
-        return self.parse_balance(balances)
+        return self.parse_balance_list(balances)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list) -> Balances:
         #
         # spot
         #
@@ -2445,7 +2461,7 @@ class xt(Exchange, ImplicitAPI):
         #
         result = {'info': response}
         for i in range(0, len(response)):
-            balance = response[i]
+            balance = self.safe_dict(response, i)
             currencyId = self.safe_string_2(balance, 'currency', 'coin')
             code = self.safe_currency_code(currencyId)
             account = self.account()
@@ -2476,7 +2492,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         return await self.create_order(symbol, 'market', 'buy', cost, 1, params)
 
@@ -2513,17 +2529,19 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        if market['spot'] is True:
+        symbolValue = market['symbol']
+        if self.safe_bool(market, 'spot', False):
             isTrailing = ('trailingPercent' in params) or ('trailingAmount' in params) or ('trailingTriggerPrice' in params)
             if isTrailing:
                 # do not silently place a regular spot order when a trailing order was requested
                 raise NotSupported(self.id + ' createOrder() trailing orders are only supported on swap markets')
-            return await self.create_spot_order(symbol, type, side, amount, price, params)
+            return await self.create_spot_order(symbolValue, type, side, amount, price, params)
         else:
-            return await self.create_contract_order(symbol, type, side, amount, price, params)
+            return await self.create_contract_order(symbolValue, type, side, amount, price, params)
 
-    async def create_spot_order(self, symbol: str, type: OrderType, side: object, amount: object, price: Num = None, params: dict = {}) -> Order:
+    async def create_spot_order(self, symbol: str, type: OrderType, side: OrderSide, amount: object, price: Num = None, params: dict = {}) -> Order:
+        if side is None:
+            raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -2533,17 +2551,17 @@ class xt(Exchange, ImplicitAPI):
             'type': type.upper(),
         }
         timeInForce = None
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('createOrder', params)
-        marginOrSpotRequest = 'LEVER' if (marginMode is not None) else 'SPOT'
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', params)
+        marginOrSpotRequest = 'SPOT'
+        if marginMode is not None:
+            marginOrSpotRequest = 'LEVER'
         request['bizType'] = marginOrSpotRequest
         if type == 'market':
-            timeInForce = self.safe_string_upper(params, 'timeInForce', 'FOK')
+            timeInForce = self.safe_string_upper(paramsMarginMode, 'timeInForce', 'FOK')
             if side == 'buy':
-                cost = self.safe_string(params, 'cost')
-                params = self.omit(params, 'cost')
+                cost = self.safe_string(paramsMarginMode, 'cost')
                 createMarketBuyOrderRequiresPrice = self.safe_bool(self.options, 'createMarketBuyOrderRequiresPrice', True)
-                if createMarketBuyOrderRequiresPrice is True:
+                if createMarketBuyOrderRequiresPrice:
                     if price is None and (cost is None):
                         raise InvalidOrder(self.id + ' createOrder() requires a price argument or cost in params for market buy orders on spot markets to calculate the total amount to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option to False and pass in the cost to spend into the amount parameter')
                     else:
@@ -2559,17 +2577,20 @@ class xt(Exchange, ImplicitAPI):
                     amountCost = cost if (cost is not None) else amount
                     request['quoteQty'] = self.cost_to_precision(symbol, amountCost)
         else:
-            timeInForce = self.safe_string_upper(params, 'timeInForce', 'GTC')
+            timeInForce = self.safe_string_upper(paramsMarginMode, 'timeInForce', 'GTC')
             request['price'] = self.price_to_precision(symbol, price)
-        postOnly = None
-        postOnly, params = self.handle_post_only(type == 'market', timeInForce == 'GTX', params)
-        if postOnly is True:
+        isMarketBuy = (type == 'market') and (side == 'buy')
+        paramsWithoutCost = paramsMarginMode
+        if isMarketBuy:
+            paramsWithoutCost = self.omit(paramsMarginMode, 'cost')
+        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', timeInForce == 'GTX', paramsWithoutCost)
+        if postOnly:
             timeInForce = 'GTX'
-        params = self.omit(params, ['timeInForce', 'postOnly'])
+        paramsOmitted = self.omit(paramsPostOnly, ['timeInForce', 'postOnly'])
         if (side == 'sell') or (type == 'limit'):
             request['quantity'] = self.amount_to_precision(symbol, amount)
         request['timeInForce'] = timeInForce
-        response = await self.privateSpotPostOrder(self.extend(request, params))
+        response = await self.privateSpotPostOrder(self.extend(request, paramsOmitted))
         #
         #     {
         #         "rc": 0,
@@ -2583,7 +2604,7 @@ class xt(Exchange, ImplicitAPI):
         order = self.safe_dict(response, 'result', {})
         return self.parse_order(order, market)
 
-    async def create_contract_order(self, symbol: str, type: object, side: object, amount: object, price: Num = None, params: dict = {}) -> Order:
+    async def create_contract_order(self, symbol: str, type: OrderType, side: OrderSide, amount: object, price: Num = None, params: dict = {}) -> Order:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -2592,32 +2613,35 @@ class xt(Exchange, ImplicitAPI):
             'origQty': self.amount_to_precision(symbol, amount),
         }
         timeInForce = self.safe_string_upper(params, 'timeInForce')
-        postOnly = None
-        postOnly, params = self.handle_post_only(type == 'market', timeInForce == 'GTX', params)
-        if postOnly is True:
+        postOnly, paramsPostOnly = self.handle_post_only(type == 'market', timeInForce == 'GTX', params)
+        if postOnly:
             timeInForce = 'GTX'
-        params = self.omit(params, ['timeInForce', 'postOnly'])
+        paramsOmitted4 = self.omit(paramsPostOnly, ['timeInForce', 'postOnly'])
         if timeInForce is not None:
             request['timeInForce'] = timeInForce
-        reduceOnly = self.safe_bool(params, 'reduceOnly', False)
+        reduceOnly = self.safe_bool(paramsOmitted4, 'reduceOnly', False)
         if side == 'buy':
-            requestType = 'SHORT' if (reduceOnly is True) else 'LONG'
+            requestType = 'LONG'
+            if reduceOnly:
+                requestType = 'SHORT'
             request['positionSide'] = requestType
         else:
-            requestType = 'LONG' if (reduceOnly is True) else 'SHORT'
+            requestType = 'SHORT'
+            if reduceOnly:
+                requestType = 'LONG'
             request['positionSide'] = requestType
-        response = {}
-        triggerPrice = self.safe_number_2(params, 'triggerPrice', 'stopPrice')
-        stopLoss = self.safe_number_2(params, 'stopLoss', 'triggerStopPrice')
-        takeProfit = self.safe_number_2(params, 'takeProfit', 'triggerProfitPrice')
-        trailingPercent = self.safe_string(params, 'trailingPercent')
-        trailingAmount = self.safe_string(params, 'trailingAmount')
-        trailingTriggerPrice = self.safe_number(params, 'trailingTriggerPrice')
+        response = None
+        triggerPrice = self.safe_number_2(paramsOmitted4, 'triggerPrice', 'stopPrice')
+        stopLoss = self.safe_number_2(paramsOmitted4, 'stopLoss', 'triggerStopPrice')
+        takeProfit = self.safe_number_2(paramsOmitted4, 'takeProfit', 'triggerProfitPrice')
+        trailingPercent = self.safe_string(paramsOmitted4, 'trailingPercent')
+        trailingAmount = self.safe_string(paramsOmitted4, 'trailingAmount')
+        trailingTriggerPrice = self.safe_number(paramsOmitted4, 'trailingTriggerPrice')
         isTrigger = (triggerPrice is not None)
         isStopLoss = (stopLoss is not None)
         isTakeProfit = (takeProfit is not None)
         isTrailing = (trailingPercent is not None) or (trailingAmount is not None)
-        if isTrailing and (market['swap'] is not True):
+        if isTrailing and (not self.safe_bool(market, 'swap', False)):
             raise NotSupported(self.id + ' createOrder() trailing orders are only supported on swap markets')
         if (trailingTriggerPrice is not None) and not isTrailing:
             # do not silently place a regular order when a trailing activation price was requested
@@ -2627,9 +2651,8 @@ class xt(Exchange, ImplicitAPI):
                 request['price'] = self.price_to_precision(symbol, price)
         if isTrailing:
             request['orderSide'] = side.upper()
-            request['triggerPriceType'] = self.safe_string(params, 'triggerPriceType', 'LATEST_PRICE')
-            marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('createOrder', params, 'cross')
+            request['triggerPriceType'] = self.safe_string(paramsOmitted4, 'triggerPriceType', 'LATEST_PRICE')
+            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('createOrder', paramsOmitted4, 'cross')
             request['positionType'] = 'ISOLATED' if (marginMode == 'isolated') else 'CROSSED'
             if trailingPercent is not None:
                 request['callback'] = 'PROPORTION'
@@ -2639,40 +2662,42 @@ class xt(Exchange, ImplicitAPI):
                 request['callbackVal'] = self.parse_to_numeric(trailingAmount)
             if trailingTriggerPrice is not None:
                 request['activationPrice'] = self.price_to_precision(symbol, trailingTriggerPrice)
-            params = self.omit(params, ['trailingPercent', 'trailingAmount', 'trailingTriggerPrice'])
-            if market['linear'] is True:
-                response = await self.privateLinearPostFutureTradeV1EntrustCreateTrack(self.extend(request, params))
-            elif market['inverse'] is True:
-                response = await self.privateInversePostFutureTradeV1EntrustCreateTrack(self.extend(request, params))
+            paramsOmitted3 = self.omit(paramsMarginMode, ['trailingPercent', 'trailingAmount', 'trailingTriggerPrice'])
+            if self.safe_bool(market, 'linear', False):
+                response = await self.privateLinearPostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
+            elif self.safe_bool(market, 'inverse', False):
+                response = await self.privateInversePostFutureTradeV1EntrustCreateTrack(self.extend(request, paramsOmitted3))
         elif isTrigger:
             request['timeInForce'] = 'GTC' if (timeInForce is None) else timeInForce
-            request['triggerPriceType'] = self.safe_string(params, 'triggerPriceType', 'LATEST_PRICE')
+            request['triggerPriceType'] = self.safe_string(paramsOmitted4, 'triggerPriceType', 'LATEST_PRICE')
             request['orderSide'] = side.upper()
             request['stopPrice'] = self.price_to_precision(symbol, triggerPrice)
-            entrustType = 'STOP_MARKET' if (type == 'market') else 'STOP'
+            entrustType = 'STOP'
+            if type == 'market':
+                entrustType = 'STOP_MARKET'
             request['entrustType'] = entrustType
-            params = self.omit(params, 'triggerPrice')
-            if market['linear'] is True:
-                response = await self.privateLinearPostFutureTradeV1EntrustCreatePlan(self.extend(request, params))
-            elif market['inverse'] is True:
-                response = await self.privateInversePostFutureTradeV1EntrustCreatePlan(self.extend(request, params))
+            paramsOmitted2 = self.omit(paramsOmitted4, 'triggerPrice')
+            if self.safe_bool(market, 'linear', False):
+                response = await self.privateLinearPostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
+            elif self.safe_bool(market, 'inverse', False):
+                response = await self.privateInversePostFutureTradeV1EntrustCreatePlan(self.extend(request, paramsOmitted2))
         elif isStopLoss or isTakeProfit:
             if isStopLoss:
                 request['triggerStopPrice'] = self.price_to_precision(symbol, stopLoss)
             else:
                 request['triggerProfitPrice'] = self.price_to_precision(symbol, takeProfit)
-            params = self.omit(params, ['stopLoss', 'takeProfit'])
-            if market['linear'] is True:
-                response = await self.privateLinearPostFutureTradeV1EntrustCreateProfit(self.extend(request, params))
-            elif market['inverse'] is True:
-                response = await self.privateInversePostFutureTradeV1EntrustCreateProfit(self.extend(request, params))
+            paramsOmitted = self.omit(paramsOmitted4, ['stopLoss', 'takeProfit'])
+            if self.safe_bool(market, 'linear', False):
+                response = await self.privateLinearPostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
+            elif self.safe_bool(market, 'inverse', False):
+                response = await self.privateInversePostFutureTradeV1EntrustCreateProfit(self.extend(request, paramsOmitted))
         else:
             request['orderSide'] = side.upper()
             request['orderType'] = type.upper()
-            if market['linear'] is True:
-                response = await self.privateLinearPostFutureTradeV1OrderCreate(self.extend(request, params))
-            elif market['inverse'] is True:
-                response = await self.privateInversePostFutureTradeV1OrderCreate(self.extend(request, params))
+            if self.safe_bool(market, 'linear', False):
+                response = await self.privateLinearPostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
+            elif self.safe_bool(market, 'inverse', False):
+                response = await self.privateInversePostFutureTradeV1OrderCreate(self.extend(request, paramsOmitted4))
         #
         #     {
         #         "returnCode": 0,
@@ -2681,7 +2706,7 @@ class xt(Exchange, ImplicitAPI):
         #         "result": "206410760006650176"
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -2707,50 +2732,48 @@ class xt(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         request = {}
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchOrder', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchOrder', market, params)
-        trigger = self.safe_bool_2(params, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit')
-        trailing = self.safe_bool(params, 'trailing')
-        if trailing is True:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrder', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrder', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
             if not isContract:
                 raise NotSupported(self.id + ' fetchOrder() trailing orders are only supported on swap and future markets')
         if trigger is True:
             request['entrustId'] = id
-        elif stopLossTakeProfit is True:
+        elif stopLossTakeProfit:
             request['profitId'] = id
-        elif trailing is True:
+        elif trailing:
             request['trackId'] = id
         else:
             request['orderId'] = id
         if trigger is True:
-            params = self.omit(params, ['trigger', 'stop'])
+            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustPlanDetail(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustPlanDetail(self.extend(request, params))
-        elif stopLossTakeProfit is True:
-            params = self.omit(params, 'stopLossTakeProfit')
+                response = await self.privateLinearGetFutureTradeV1EntrustPlanDetail(self.extend(request, paramsOmitted3))
+        elif stopLossTakeProfit:
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustProfitDetail(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustProfitDetail(self.extend(request, params))
-        elif trailing is True:
-            params = self.omit(params, 'trailing')
+                response = await self.privateLinearGetFutureTradeV1EntrustProfitDetail(self.extend(request, paramsOmitted2))
+        elif trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustTrackDetail(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustTrackDetail(self.extend(request, params))
+                response = await self.privateLinearGetFutureTradeV1EntrustTrackDetail(self.extend(request, paramsOmitted))
         elif subType == 'inverse':
-            response = await self.privateInverseGetFutureTradeV1OrderDetail(self.extend(request, params))
+            response = await self.privateInverseGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.privateLinearGetFutureTradeV1OrderDetail(self.extend(request, params))
+            response = await self.privateLinearGetFutureTradeV1OrderDetail(self.extend(request, paramsSubType))
         else:
-            response = await self.privateSpotGetOrderOrderId(self.extend(request, params))
+            response = await self.privateSpotGetOrderOrderId(self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -2899,39 +2922,38 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchOrders', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchOrders', market, params)
-        trigger = self.safe_bool_2(params, 'trigger', 'stop')
-        trailing = self.safe_bool(params, 'trailing')
-        if trailing is True:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrders', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
             if not isContract:
                 raise NotSupported(self.id + ' fetchOrders() trailing orders are only supported on swap and future markets')
         if trigger is True:
-            params = self.omit(params, ['trigger', 'stop'])
+            paramsOmitted2 = self.omit(paramsSubType, ['trigger', 'stop'])
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustPlanListHistory(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustPlanListHistory(self.extend(request, params))
-        elif trailing is True:
-            params = self.omit(params, 'trailing')
+                response = await self.privateLinearGetFutureTradeV1EntrustPlanListHistory(self.extend(request, paramsOmitted2))
+        elif trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, params))
+                response = await self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
         elif subType == 'inverse':
-            response = await self.privateInverseGetFutureTradeV1OrderListHistory(self.extend(request, params))
+            response = await self.privateInverseGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.privateLinearGetFutureTradeV1OrderListHistory(self.extend(request, params))
+            response = await self.privateLinearGetFutureTradeV1OrderListHistory(self.extend(request, paramsSubType))
         else:
-            marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('fetchOrders', params)
-            marginOrSpotRequest = 'LEVER' if (marginMode is not None) else 'SPOT'
+            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrders', paramsSubType)
+            marginOrSpotRequest = 'SPOT'
+            if marginMode is not None:
+                marginOrSpotRequest = 'LEVER'
             request['bizType'] = marginOrSpotRequest
-            response = await self.privateSpotGetHistoryOrder(self.extend(request, params))
+            response = await self.privateSpotGetHistoryOrder(self.extend(request, paramsMarginMode))
         #
         #  spot and margin
         #
@@ -3046,7 +3068,7 @@ class xt(Exchange, ImplicitAPI):
         orders = self.safe_list(data, 'items', [])
         return self.parse_orders(orders, market, since, limit)
 
-    async def fetch_orders_by_status(self, status: object, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
+    async def fetch_orders_by_status(self, status: str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if self.markets is None:
             await self.load_markets()
         request = {}
@@ -3058,15 +3080,13 @@ class xt(Exchange, ImplicitAPI):
             request['size'] = limit
         if since is not None:
             request['startTime'] = since
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)
-        subType, params = self.handle_sub_type_and_params('fetchOrdersByStatus', market, params)
-        trigger = self.safe_bool_2(params, 'stop', 'trigger')
-        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit')
-        trailing = self.safe_bool(params, 'trailing')
-        if trailing is True:
+        type, paramsMarketType = self.handle_market_type_and_params('fetchOrdersByStatus', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOrdersByStatus', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'stop', 'trigger')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
             if not isContract:
                 raise NotSupported(self.id + ' fetchOrdersByStatus() trailing orders are only supported on swap and future markets')
@@ -3075,60 +3095,61 @@ class xt(Exchange, ImplicitAPI):
             # filter runs, so the limit is only applied locally after filtering
             request = self.omit(request, ['state', 'size'])
         elif status == 'open':
-            if (trigger is True) or (stopLossTakeProfit is True):
+            if (trigger is True) or stopLossTakeProfit:
                 request['state'] = 'NOT_TRIGGERED'
             elif type == 'swap':
                 request['state'] = 'UNFINISHED'  # NEW & PARTIALLY_FILLED
         elif status == 'closed':
-            if (trigger is True) or (stopLossTakeProfit is True):
+            if (trigger is True) or stopLossTakeProfit:
                 request['state'] = 'TRIGGERED'
             else:
                 request['state'] = 'FILLED'
         elif status == 'canceled':
-            if (trigger is True) or (stopLossTakeProfit is True):
+            if (trigger is True) or stopLossTakeProfit:
                 request['state'] = 'USER_REVOCATION'
             else:
                 request['state'] = 'CANCELED'
         else:
             request['state'] = status
-        if (trigger is True) or (stopLossTakeProfit is True) or (subType is not None) or (type == 'swap') or (type == 'future'):
+        if (trigger is True) or stopLossTakeProfit or (subType is not None) or (type == 'swap') or (type == 'future'):
             if since is not None:
                 request['startTime'] = since
-            if (limit is not None) and (trailing is not True):
+            if (limit is not None) and not trailing:
                 request['size'] = limit
         if trigger is True:
-            params = self.omit(params, ['stop', 'trigger'])
+            paramsOmitted3 = self.omit(paramsSubType, ['stop', 'trigger'])
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustPlanList(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustPlanList(self.extend(request, params))
-        elif stopLossTakeProfit is True:
-            params = self.omit(params, 'stopLossTakeProfit')
+                response = await self.privateLinearGetFutureTradeV1EntrustPlanList(self.extend(request, paramsOmitted3))
+        elif stopLossTakeProfit:
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1EntrustProfitList(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
             else:
-                response = await self.privateLinearGetFutureTradeV1EntrustProfitList(self.extend(request, params))
-        elif trailing is True:
-            params = self.omit(params, 'trailing')
+                response = await self.privateLinearGetFutureTradeV1EntrustProfitList(self.extend(request, paramsOmitted2))
+        elif trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
             if status == 'open':
                 if subType == 'inverse':
-                    response = await self.privateInverseGetFutureTradeV1EntrustTrackList(self.extend(request, params))
+                    response = await self.privateInverseGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
                 else:
-                    response = await self.privateLinearGetFutureTradeV1EntrustTrackList(self.extend(request, params))
+                    response = await self.privateLinearGetFutureTradeV1EntrustTrackList(self.extend(request, paramsOmitted))
             else:
                 if subType == 'inverse':
-                    response = await self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, params))
+                    response = await self.privateInverseGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
                 else:
-                    response = await self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, params))
+                    response = await self.privateLinearGetFutureTradeV1EntrustTrackListHistory(self.extend(request, paramsOmitted))
         elif (subType is not None) or (type == 'swap') or (type == 'future'):
             if subType == 'inverse':
-                response = await self.privateInverseGetFutureTradeV1OrderList(self.extend(request, params))
+                response = await self.privateInverseGetFutureTradeV1OrderList(self.extend(request, paramsSubType))
             else:
-                response = await self.privateLinearGetFutureTradeV1OrderList(self.extend(request, params))
+                response = await self.privateLinearGetFutureTradeV1OrderList(self.extend(request, paramsSubType))
         else:
-            marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('fetchOrdersByStatus', params)
-            marginOrSpotRequest = 'LEVER' if (marginMode is not None) else 'SPOT'
+            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchOrdersByStatus', paramsSubType)
+            marginOrSpotRequest = 'SPOT'
+            if marginMode is not None:
+                marginOrSpotRequest = 'LEVER'
             request['bizType'] = marginOrSpotRequest
             if status != 'open':
                 if since is not None:
@@ -3136,9 +3157,9 @@ class xt(Exchange, ImplicitAPI):
                 if limit is not None:
                     request = self.omit(request, 'size')
                     request['limit'] = limit
-                response = await self.privateSpotGetHistoryOrder(self.extend(request, params))
+                response = await self.privateSpotGetHistoryOrder(self.extend(request, paramsMarginMode))
             else:
-                response = await self.privateSpotGetOpenOrder(self.extend(request, params))
+                response = await self.privateSpotGetOpenOrder(self.extend(request, paramsMarginMode))
         #
         # spot and margin
         #
@@ -3323,7 +3344,7 @@ class xt(Exchange, ImplicitAPI):
             orders = self.safe_list(resultDict, 'items', [])
         else:
             orders = self.safe_list(response, 'result', [])
-        if trailing is True:
+        if trailing:
             # the track endpoints do not support a server-side state filter
             # and return entries in every state, so filter by status first,
             # otherwise since/limit could cut off matching rows
@@ -3419,50 +3440,48 @@ class xt(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
         request = {}
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('cancelOrder', market, params)
-        subType, params = self.handle_sub_type_and_params('cancelOrder', market, params)
-        trigger = self.safe_bool_2(params, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit')
-        trailing = self.safe_bool(params, 'trailing')
-        if trailing is True:
+        type, paramsMarketType = self.handle_market_type_and_params('cancelOrder', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('cancelOrder', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
             if not isContract:
                 raise NotSupported(self.id + ' cancelOrder() trailing orders are only supported on swap and future markets')
         if trigger is True:
             request['entrustId'] = id
-        elif stopLossTakeProfit is True:
+        elif stopLossTakeProfit:
             request['profitId'] = id
-        elif trailing is True:
+        elif trailing:
             request['trackId'] = id
         else:
             request['orderId'] = id
         if trigger is True:
-            params = self.omit(params, ['trigger', 'stop'])
+            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelPlan(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelPlan(self.extend(request, params))
-        elif stopLossTakeProfit is True:
-            params = self.omit(params, 'stopLossTakeProfit')
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelPlan(self.extend(request, paramsOmitted3))
+        elif stopLossTakeProfit:
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelProfitStop(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelProfitStop(self.extend(request, params))
-        elif trailing is True:
-            params = self.omit(params, 'trailing')
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelProfitStop(self.extend(request, paramsOmitted2))
+        elif trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelTrack(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelTrack(self.extend(request, params))
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelTrack(self.extend(request, paramsOmitted))
         elif subType == 'inverse':
-            response = await self.privateInversePostFutureTradeV1OrderCancel(self.extend(request, params))
+            response = await self.privateInversePostFutureTradeV1OrderCancel(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.privateLinearPostFutureTradeV1OrderCancel(self.extend(request, params))
+            response = await self.privateLinearPostFutureTradeV1OrderCancel(self.extend(request, paramsSubType))
         else:
-            response = await self.privateSpotDeleteOrderOrderId(self.extend(request, params))
+            response = await self.privateSpotDeleteOrderOrderId(self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -3485,8 +3504,9 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         isContractResponse = ((subType is not None) or (type == 'swap') or (type == 'future'))
-        order = response if isContractResponse else self.safe_dict(response, 'result', {})
-        return self.parse_order(order, market)
+        if isContractResponse:
+            return self.parse_order(response, market)
+        return self.parse_order(self.safe_dict(response, 'result', {}), market)
 
     async def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3512,46 +3532,45 @@ class xt(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('cancelAllOrders', market, params)
-        subType, params = self.handle_sub_type_and_params('cancelAllOrders', market, params)
-        trigger = self.safe_bool_2(params, 'trigger', 'stop')
-        stopLossTakeProfit = self.safe_bool(params, 'stopLossTakeProfit')
-        trailing = self.safe_bool(params, 'trailing')
-        if trailing is True:
+        type, paramsMarketType = self.handle_market_type_and_params('cancelAllOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('cancelAllOrders', market, paramsMarketType)
+        trigger = self.safe_bool_2(paramsSubType, 'trigger', 'stop')
+        stopLossTakeProfit = self.safe_bool(paramsSubType, 'stopLossTakeProfit', False)
+        trailing = self.safe_bool(paramsSubType, 'trailing', False)
+        if trailing:
             isContract = (subType is not None) or (type == 'swap') or (type == 'future')
             if not isContract:
                 raise NotSupported(self.id + ' cancelAllOrders() trailing orders are only supported on swap and future markets')
         if trigger is True:
-            params = self.omit(params, ['trigger', 'stop'])
+            paramsOmitted3 = self.omit(paramsSubType, ['trigger', 'stop'])
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelAllPlan(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllPlan(self.extend(request, params))
-        elif stopLossTakeProfit is True:
-            params = self.omit(params, 'stopLossTakeProfit')
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllPlan(self.extend(request, paramsOmitted3))
+        elif stopLossTakeProfit:
+            paramsOmitted2 = self.omit(paramsSubType, 'stopLossTakeProfit')
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, params))
-        elif trailing is True:
-            params = self.omit(params, 'trailing')
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllProfitStop(self.extend(request, paramsOmitted2))
+        elif trailing:
+            paramsOmitted = self.omit(paramsSubType, 'trailing')
             if subType == 'inverse':
-                response = await self.privateInversePostFutureTradeV1EntrustCancelAllTrack(self.extend(request, params))
+                response = await self.privateInversePostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
             else:
-                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllTrack(self.extend(request, params))
+                response = await self.privateLinearPostFutureTradeV1EntrustCancelAllTrack(self.extend(request, paramsOmitted))
         elif subType == 'inverse':
-            response = await self.privateInversePostFutureTradeV1OrderCancelAll(self.extend(request, params))
+            response = await self.privateInversePostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.privateLinearPostFutureTradeV1OrderCancelAll(self.extend(request, params))
+            response = await self.privateLinearPostFutureTradeV1OrderCancelAll(self.extend(request, paramsSubType))
         else:
-            marginMode = None
-            marginMode, params = self.handle_margin_mode_and_params('cancelAllOrders', params)
-            marginOrSpotRequest = 'LEVER' if (marginMode is not None) else 'SPOT'
+            marginMode, paramsMarginMode = self.handle_margin_mode_and_params('cancelAllOrders', paramsSubType)
+            marginOrSpotRequest = 'SPOT'
+            if marginMode is not None:
+                marginOrSpotRequest = 'LEVER'
             request['bizType'] = marginOrSpotRequest
-            response = await self.privateSpotDeleteOpenOrder(self.extend(request, params))
+            response = await self.privateSpotDeleteOpenOrder(self.extend(request, paramsMarginMode))
         #
         # spot and margin
         #
@@ -3594,11 +3613,10 @@ class xt(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        subType = None
-        subType, params = self.handle_sub_type_and_params('cancelOrders', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('cancelOrders', market, params)
         if subType is not None:
             raise NotSupported(self.id + ' cancelOrders() does not support swap and future orders, only spot orders are accepted')
-        response = await self.privateSpotDeleteBatchOrder(self.extend(request, params))
+        response = await self.privateSpotDeleteBatchOrder(self.extend(request, paramsSubType))
         #
         # spot
         #
@@ -3741,14 +3759,25 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        marketType = ('result' in order) or 'contract' if ('positionSide' in order) else 'spot'
-        market = self.safe_market(marketId, market, None, marketType)
-        symbol = self.safe_symbol(marketId, market, None, marketType)
+        resultId = self.safe_string(order, 'result')
+        orderPositionSide = self.safe_string(order, 'positionSide')
+        marketType = 'contract' if ((resultId is not None) or (orderPositionSide is not None)) else 'spot'
+        marketResolved = self.safe_market(marketId, market, None, marketType)
+        symbol = self.safe_symbol(marketId, marketResolved, None, marketType)
         timestamp = self.safe_integer_2(order, 'time', 'createdTime')
-        quantity = self.safe_number(order, 'origQty')
-        amount = quantity if (marketType == 'spot') else Precise.string_mul(self.number_to_string(quantity), self.number_to_string(market['contractSize']))
-        filledQuantity = self.safe_number(order, 'executedQty')
-        filled = filledQuantity if (marketType == 'spot') else Precise.string_mul(self.number_to_string(filledQuantity), self.number_to_string(market['contractSize']))
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        quantity = self.safe_string(order, 'origQty')
+        # on spot market buy orders executedQty is denominated in the quote
+        # currency, so the filled base amount is only correct in tradeBase
+        filledQuantity = self.safe_string_2(order, 'tradeBase', 'executedQty')
+        amount = quantity if (marketType == 'spot') else Precise.string_mul(quantity, contractSize)
+        filled = filledQuantity if (marketType == 'spot') else Precise.string_mul(filledQuantity, contractSize)
+        # leavingQty follows executedQty and is quote-denominated on the same
+        # spot market buy shape, so it is only read when the order carries a
+        # base-denominated origQty - otherwise safeOrder derives it from filled
+        remaining = None
+        if quantity is not None:
+            remaining = self.safe_string(order, 'leavingQty')
         lastUpdatedTimestamp = self.safe_integer(order, 'updatedTime')
         timeInForce = self.safe_string(order, 'timeInForce')
         postOnly = None
@@ -3778,18 +3807,18 @@ class xt(Exchange, ImplicitAPI):
             'lastTradeTimestamp': lastUpdatedTimestamp,
             'lastUpdateTimestamp': lastUpdatedTimestamp,
             'symbol': symbol,
-            'type': self.safe_string_lower_2(order, 'type', 'orderType'),
+            'type': self.parse_order_type(self.safe_string_lower_n(order, ['type', 'orderType', 'entrustType'])),
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'side': side,
             'price': self.safe_number(order, 'price'),
             'triggerPrice': self.safe_number(order, 'stopPrice'),
-            'stopLoss': self.safe_number(order, 'triggerStopPrice'),
-            'takeProfit': self.safe_number(order, 'triggerProfitPrice'),
+            'stopLossPrice': self.safe_number(order, 'triggerStopPrice'),
+            'takeProfitPrice': self.safe_number(order, 'triggerProfitPrice'),
             'amount': amount,
             'filled': filled,
-            'remaining': self.safe_number(order, 'leavingQty'),
-            'cost': None,
+            'remaining': remaining,
+            'cost': self.safe_string(order, 'tradeQuote'),
             'average': self.safe_number(order, 'avgPrice'),
             'status': self.parse_order_status(self.safe_string(order, 'state')),
             'fee': {
@@ -3797,9 +3826,19 @@ class xt(Exchange, ImplicitAPI):
                 'cost': self.safe_number(order, 'fee'),
             },
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_type(self, type: Str) -> Str:
+        types = {
+            'stop': 'limit',
+            'stop_market': 'market',
+            'take_profit': 'limit',
+            'take_profit_market': 'market',
+            'trailing_stop_market': 'market',
+        }
+        return self.safe_string(types, type, type)
+
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'NEW': 'open',
             'PARTIALLY_FILLED': 'open',
@@ -3841,15 +3880,13 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        type = None
-        subType = None
         response = None
-        type, params = self.handle_market_type_and_params('fetchLedger', None, params)
-        subType, params = self.handle_sub_type_and_params('fetchLedger', None, params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchLedger', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchLedger', None, paramsMarketType)
         if subType == 'inverse':
-            response = await self.privateInverseGetFutureUserV1BalanceBills(self.extend(request, params))
+            response = await self.privateInverseGetFutureUserV1BalanceBills(self.extend(request, paramsSubType))
         elif (subType == 'linear') or (type == 'swap') or (type == 'future'):
-            response = await self.privateLinearGetFutureUserV1BalanceBills(self.extend(request, params))
+            response = await self.privateLinearGetFutureUserV1BalanceBills(self.extend(request, paramsSubType))
         else:
             raise NotSupported(self.id + ' fetchLedger() does not support spot transactions, only swap and future wallet transactions are supported')
         #
@@ -3893,9 +3930,11 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         side = self.safe_string(item, 'side')
-        direction = 'in' if (side == 'ADD') else 'out'
+        direction = 'out'
+        if side == 'ADD':
+            direction = 'in'
         currencyId = self.safe_string(item, 'coin')
-        currency = self.safe_currency(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
         timestamp = self.safe_integer(item, 'createdTime')
         return self.safe_ledger_entry({
             'info': item,
@@ -3905,7 +3944,7 @@ class xt(Exchange, ImplicitAPI):
             'referenceId': None,
             'referenceAccount': None,
             'type': self.parse_ledger_entry_type(self.safe_string(item, 'type')),
-            'currency': self.safe_currency_code(currencyId, currency),
+            'currency': self.safe_currency_code(currencyId, currencyResolved),
             'amount': self.safe_number(item, 'amount'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -3916,9 +3955,9 @@ class xt(Exchange, ImplicitAPI):
                 'currency': None,
                 'cost': None,
             },
-        }, currency)
+        }, currencyResolved)
 
-    def parse_ledger_entry_type(self, type: object):
+    def parse_ledger_entry_type(self, type: Str) -> Str:
         ledgerType = {
             'EXCHANGE': 'transfer',
             'CLOSE_POSITION': 'trade',
@@ -3944,8 +3983,7 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(params)
         currency = self.currency(code)
         networkId = self.network_code_to_id(networkCode, code)
         self.check_required_argument('fetchDepositAddress', networkId, 'network')
@@ -3953,7 +3991,7 @@ class xt(Exchange, ImplicitAPI):
             'currency': currency['id'],
             'chain': networkId,
         }
-        response = await self.privateSpotGetDepositAddress(self.extend(request, params))
+        response = await self.privateSpotGetDepositAddress(self.extend(request, paramsNetworkCode))
         #
         #     {
         #         "rc": 0,
@@ -3968,7 +4006,7 @@ class xt(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_deposit_address(result, currency)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "address": "0x7f7173cf29d3846d20ca5a3aec1120b93dbd157a",
@@ -4093,7 +4131,7 @@ class xt(Exchange, ImplicitAPI):
         withdrawals = self.safe_list(data, 'items', [])
         return self.parse_transactions(withdrawals, currency, since, limit, params)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -4102,17 +4140,16 @@ class xt(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str [tag]:
         :param dict params: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/en/latest/manual.html#transaction-structure>`
         """
-        self.check_address(address)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         networkIdsByCodes = self.safe_dict(self.options, 'networks', {})
         networkId = self.safe_string_2(networkIdsByCodes, networkCode, code, code)
         request = {
@@ -4121,9 +4158,9 @@ class xt(Exchange, ImplicitAPI):
             'amount': self.currency_to_precision(code, amount),
             'address': address,
         }
-        if tag is not None:
-            request['memo'] = tag
-        response = await self.privateSpotPostWithdraw(self.extend(request, params))
+        if tagWithdrawTag is not None:
+            request['memo'] = tagWithdrawTag
+        response = await self.privateSpotPostWithdraw(self.extend(request, paramsNetworkCode))
         #
         #     {
         #         "rc": 0,
@@ -4177,7 +4214,7 @@ class xt(Exchange, ImplicitAPI):
         #         "id": 950898
         #     }
         #
-        type = 'deposit' if ('fromAddr' in transaction) else 'withdraw'
+        type = 'deposit' if (self.safe_string(transaction, 'fromAddr') is not None) else 'withdraw'
         timestamp = self.safe_integer(transaction, 'createdTime')
         address = self.safe_string(transaction, 'address')
         memo = self.safe_string(transaction, 'memo')
@@ -4212,7 +4249,7 @@ class xt(Exchange, ImplicitAPI):
             'internal': None,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             'SUBMIT': 'pending',
             'REVIEW': 'pending',
@@ -4245,20 +4282,19 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise NotSupported(self.id + ' setLeverage() supports contract markets only')
         request = {
             'symbol': market['id'],
             'positionSide': positionSide,
             'leverage': leverage,
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('setLeverage', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('setLeverage', market, params)
         response: dict
         if subType == 'inverse':
-            response = await self.privateInversePostFutureUserV1PositionAdjustLeverage(self.extend(request, params))
+            response = await self.privateInversePostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType))
         else:
-            response = await self.privateLinearPostFutureUserV1PositionAdjustLeverage(self.extend(request, params))
+            response = await self.privateLinearPostFutureUserV1PositionAdjustLeverage(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4297,9 +4333,11 @@ class xt(Exchange, ImplicitAPI):
         """
         return await self.modify_margin_helper(symbol, amount, 'SUB', params)
 
-    async def modify_margin_helper(self, symbol: str, amount: object, addOrReduce: object, params: dict = {}) -> MarginModification:
+    async def modify_margin_helper(self, symbol: str, amount: float, addOrReduce: str, params: dict = {}) -> MarginModification:
         positionSide = self.safe_string(params, 'positionSide')
-        methodName = 'addMargin' if (addOrReduce == 'ADD') else 'reduceMargin'
+        methodName = 'reduceMargin'
+        if addOrReduce == 'ADD':
+            methodName = 'addMargin'
         self.check_required_argument(methodName, positionSide, 'positionSide', ['LONG', 'SHORT'])
         if self.markets is None:
             await self.load_markets()
@@ -4310,13 +4348,12 @@ class xt(Exchange, ImplicitAPI):
             'type': addOrReduce,
             'positionSide': positionSide,
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('modifyMarginHelper', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('modifyMarginHelper', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.privateInversePostFutureUserV1PositionMargin(self.extend(request, params))
+            response = await self.privateInversePostFutureUserV1PositionMargin(self.extend(request, paramsSubType))
         else:
-            response = await self.privateLinearPostFutureUserV1PositionMargin(self.extend(request, params))
+            response = await self.privateLinearPostFutureUserV1PositionMargin(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4353,13 +4390,12 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchLeverageTiers', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchLeverageTiers', None, params)
         response = None
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicLeverageBracketList(params)
+            response = await self.publicInverseGetFutureMarketV1PublicLeverageBracketList(paramsSubType)
         else:
-            response = await self.publicLinearGetFutureMarketV1PublicLeverageBracketList(params)
+            response = await self.publicLinearGetFutureMarketV1PublicLeverageBracketList(paramsSubType)
         #
         #     {
         #         "returnCode": 0,
@@ -4385,8 +4421,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         data = self.safe_list(response, 'result', [])
-        symbols = self.market_symbols(symbols)
-        return self.parse_leverage_tiers(data, symbols, 'symbol')
+        symbolsNormalized = self.market_symbols(symbols)
+        return self.parse_leverage_tiers(data, symbolsNormalized, 'symbol')
 
     def parse_leverage_tiers(self, response: object, symbols: Strings = None, marketIdKey: Str = None) -> LeverageTiers:
         #
@@ -4408,7 +4444,7 @@ class xt(Exchange, ImplicitAPI):
         #
         result = {}
         for i in range(0, len(response)):
-            entry = response[i]
+            entry = self.safe_dict(response, i)
             marketId = self.safe_string(entry, 'symbol')
             market = self.safe_market(marketId, None, '_', 'contract')
             symbol = self.safe_symbol(marketId, market)
@@ -4416,7 +4452,7 @@ class xt(Exchange, ImplicitAPI):
                 if self.in_array(symbol, symbols):
                     result[symbol] = self.parse_market_leverage_tiers(entry, market)
             else:
-                result[symbol] = self.parse_market_leverage_tiers(response[i], market)
+                result[symbol] = self.parse_market_leverage_tiers(entry, market)
         return result
 
     async def fetch_market_leverage_tiers(self, symbol: str, params: dict = {}) -> list[LeverageTier]:
@@ -4435,13 +4471,12 @@ class xt(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchMarketLeverageTiers', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchMarketLeverageTiers', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType))
         else:
-            response = await self.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicLeverageBracketDetail(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4488,14 +4523,14 @@ class xt(Exchange, ImplicitAPI):
         tiers = []
         brackets = self.safe_list(info, 'leverageBrackets', [])
         for i in range(0, len(brackets)):
-            tier = brackets[i]
+            tier = self.safe_dict(brackets, i)
             marketId = self.safe_string(info, 'symbol')
-            market = self.safe_market(marketId, market, '_', 'contract')
-            minNotional = self.safe_number(brackets[i - 1], 'maxNominalValue', 0)
+            marketResolved = self.safe_market(marketId, market, '_', 'contract')
+            minNotional = self.safe_number(self.safe_dict(brackets, i - 1), 'maxNominalValue', 0)
             tiers.append({
                 'tier': self.safe_integer(tier, 'bracket'),
-                'symbol': self.safe_symbol(marketId, market, '_', 'contract'),
-                'currency': market['settle'],
+                'symbol': self.safe_symbol(marketId, marketResolved, '_', 'contract'),
+                'currency': marketResolved['settle'],
                 'minNotional': minNotional,
                 'maxNotional': self.safe_number(tier, 'maxNominalValue'),
                 'maintenanceMarginRate': self.safe_number(tier, 'maintMarginRate'),
@@ -4521,12 +4556,11 @@ class xt(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchFundingRateHistory() requires a symbol argument')
         if self.markets is None:
             await self.load_markets()
-        paginate = False
-        paginate, params = self.handle_option_and_params(params, 'fetchFundingRateHistory', 'paginate')
+        paginate, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchFundingRateHistory', 'paginate', False)
         if paginate:
-            return await self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, limit, params, 'id', 'id', 1, 200)
+            return await self.fetch_paginated_call_cursor('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, 'id', 'id', 1, 200)
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchFundingRateHistory() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -4535,13 +4569,12 @@ class xt(Exchange, ImplicitAPI):
             request['limit'] = limit
         else:
             request['limit'] = 200  # max
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchFundingRateHistory', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingRateHistory', market, paramsPaginate)
         response = None
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType))
         else:
-            response = await self.publicLinearGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicQFundingRateRecord(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4578,7 +4611,7 @@ class xt(Exchange, ImplicitAPI):
                 'datetime': self.iso8601(timestamp),
             })
         sorted = self.sort_by(rates, 'timestamp')
-        return self.filter_by_symbol_since_limit(sorted, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(sorted, self.safe_string(market, 'symbol'), since, limit)
 
     async def fetch_funding_interval(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -4592,7 +4625,7 @@ class xt(Exchange, ImplicitAPI):
         """
         return await self.fetch_funding_rate(symbol, params)
 
-    async def fetch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         fetch the current funding rate
 
@@ -4605,18 +4638,17 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchFundingRate() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchFundingRate', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingRate', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicQFundingRate(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType))
         else:
-            response = await self.publicLinearGetFutureMarketV1PublicQFundingRate(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicQFundingRate(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4633,7 +4665,7 @@ class xt(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_funding_rate(result, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "btc_usdt",
@@ -4645,9 +4677,8 @@ class xt(Exchange, ImplicitAPI):
         marketId = self.safe_string(contract, 'symbol')
         symbol = self.safe_symbol(marketId, market, '_', 'swap')
         timestamp = self.safe_integer(contract, 'nextCollectionTime')
-        interval = self.safe_string(contract, 'collectionInternal')
-        if interval is not None:
-            interval = interval + 'h'
+        collectionInterval = self.safe_string(contract, 'collectionInternal')
+        interval = (collectionInterval + 'h') if (collectionInterval is not None) else None
         return {
             'info': contract,
             'symbol': symbol,
@@ -4681,18 +4712,17 @@ class xt(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchOpenInterest() supports swap contracts only')
         request = {
             'symbol': market['id'],
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchOpenInterest', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchOpenInterest', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.publicInverseGetFutureMarketV1PublicContractOpenInterest(self.extend(request, params))
+            response = await self.publicInverseGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType))
         else:
-            response = await self.publicLinearGetFutureMarketV1PublicContractOpenInterest(self.extend(request, params))
+            response = await self.publicLinearGetFutureMarketV1PublicContractOpenInterest(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4709,7 +4739,7 @@ class xt(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_open_interest(result, market)
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #     {
         #         "symbol": "btc_usdt",
@@ -4719,16 +4749,16 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(interest, 'symbol')
-        market = self.safe_market(marketId, market, None, 'contract')
+        marketResolved = self.safe_market(marketId, market, None, 'contract')
         timestamp = self.safe_integer(interest, 'time')
         return self.safe_open_interest({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'openInterestAmount': self.safe_number(interest, 'openInterest'),
             'openInterestValue': self.safe_number(interest, 'openInterestUsd'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'info': interest,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trading_fee(self, symbol: str, params: dict = {}) -> TradingFeeInterface:
         """
@@ -4742,15 +4772,14 @@ class xt(Exchange, ImplicitAPI):
         """
         await self.load_markets()
         market = self.market(symbol)
-        if market['contract'] is not True:
+        if not self.safe_bool(market, 'contract', False):
             raise NotSupported(self.id + ' fetchTradingFee() supports contract markets only')
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchTradingFee', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchTradingFee', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.privateInverseGetFutureUserV1UserStepRate(params)
+            response = await self.privateInverseGetFutureUserV1UserStepRate(paramsSubType)
         else:
-            response = await self.privateLinearGetFutureUserV1UserStepRate(params)
+            response = await self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
         #
         #     {
         #         "returnCode": 0,
@@ -4787,14 +4816,13 @@ class xt(Exchange, ImplicitAPI):
         :returns dict: a dictionary of `fee structures <https://docs.ccxt.com/?id=fee-structure>` indexed by market symbol
         """
         await self.load_markets()
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchTradingFees', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchTradingFees', None, params)
         isInverse = (subType == 'inverse')
         response = None
         if isInverse:
-            response = await self.privateInverseGetFutureUserV1UserStepRate(params)
+            response = await self.privateInverseGetFutureUserV1UserStepRate(paramsSubType)
         else:
-            response = await self.privateLinearGetFutureUserV1UserStepRate(params)
+            response = await self.privateLinearGetFutureUserV1UserStepRate(paramsSubType)
         #
         # same response as fetchTradingFee
         #
@@ -4805,12 +4833,12 @@ class xt(Exchange, ImplicitAPI):
             symbol = symbols[i]
             market = self.market(symbol)
             matchesSubType = market['inverse'] if (isInverse) else market['linear']
-            if (market['contract'] is True) and (matchesSubType is True):
+            if (self.safe_bool(market, 'contract', False)) and (matchesSubType is True):
                 result[symbol] = self.parse_trading_fee(fee, market)
         return result
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
-        symbol = market['symbol'] if (market is not None) else None
+        symbol = self.safe_string(market, 'symbol')
         return {
             'info': fee,
             'symbol': symbol,
@@ -4835,7 +4863,7 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' fetchFundingHistory() supports swap contracts only')
         request = {
             'symbol': market['id'],
@@ -4844,13 +4872,12 @@ class xt(Exchange, ImplicitAPI):
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchFundingHistory', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchFundingHistory', market, params)
         response = None
         if subType == 'inverse':
-            response = await self.privateInverseGetFutureUserV1BalanceFundingRateList(self.extend(request, params))
+            response = await self.privateInverseGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType))
         else:
-            response = await self.privateLinearGetFutureUserV1BalanceFundingRateList(self.extend(request, params))
+            response = await self.privateLinearGetFutureUserV1BalanceFundingRateList(self.extend(request, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -4876,12 +4903,12 @@ class xt(Exchange, ImplicitAPI):
         items = self.safe_list(data, 'items', [])
         result = []
         for i in range(0, len(items)):
-            entry = items[i]
+            entry = self.safe_dict(items, i)
             result.append(self.parse_funding_history(entry, market))
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_since_limit(sorted, since, limit)
 
-    def parse_funding_history(self, contract: object, market: Market = None):
+    def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
         #
         #     {
         #         "id": "210804044057280512",
@@ -4919,8 +4946,8 @@ class xt(Exchange, ImplicitAPI):
             # endpoint, including here and on position/list; there is no one-way/net
             # mode that would report 'BOTH', see setLeverage()/setMarginMode() which
             # both validate positionSide against exactly ['LONG', 'SHORT'])
-            key = self.safe_string(breakEntry, 'symbol') + '_' + self.safe_string(breakEntry, 'positionSide')
-            breakBySymbolSide[key] = breakEntry
+            breakKey = self.safe_string(breakEntry, 'symbol', '') + '_' + self.safe_string(breakEntry, 'positionSide', '')
+            breakBySymbolSide[breakKey] = breakEntry
         return breakBySymbolSide
 
     def merge_position_break_info(self, entry: dict, breakBySymbolSide: dict) -> dict:
@@ -4929,15 +4956,13 @@ class xt(Exchange, ImplicitAPI):
         :param dict entry: a single entry from a position/list response
         :param dict breakBySymbolSide: the result of indexPositionBreakList()
         """
-        marketId = self.safe_string(entry, 'symbol')
-        key = marketId + '_' + self.safe_string(entry, 'positionSide')
-        breakEntry = self.safe_dict(breakBySymbolSide, key)
-        if breakEntry is None:
-            return entry
-        return self.extend(entry, {
-            'breakPrice': self.safe_string(breakEntry, 'breakPrice'),
-            'calMarkPrice': self.safe_string(breakEntry, 'calMarkPrice'),
-        })
+        breakKey = self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', '')
+        breakEntry = self.safe_dict(breakBySymbolSide, breakKey)
+        extra = {}
+        if breakEntry is not None:
+            extra['breakPrice'] = self.safe_string(breakEntry, 'breakPrice')
+            extra['calMarkPrice'] = self.safe_string(breakEntry, 'calMarkPrice')
+        return self.extend(entry, extra)
 
     async def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -4956,16 +4981,17 @@ class xt(Exchange, ImplicitAPI):
         request = {
             'symbol': market['id'],
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchPosition', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPosition', market, params)
         promisesUnresolved = []
         if subType == 'inverse':
-            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionList(self.extend(request, params)))
-            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionBreakList(self.extend(request, params)))
+            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionList(self.extend(request, paramsSubType)))
+            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionBreakList(self.extend(request, paramsSubType)))
         else:
-            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(self.extend(request, params)))
-            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(self.extend(request, params)))
-        response, breakResponse = await asyncio.gather(*promisesUnresolved)
+            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(self.extend(request, paramsSubType)))
+            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(self.extend(request, paramsSubType)))
+        responses = await asyncio.gather(*promisesUnresolved)
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5009,7 +5035,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         for i in range(0, len(positions)):
             entry = positions[i]
             marketId = self.safe_string(entry, 'symbol')
@@ -5033,16 +5060,17 @@ class xt(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchPositions', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositions', None, params)
         promisesUnresolved = []
         if subType == 'inverse':
-            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionList(params))
-            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionBreakList(params))
+            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionList(paramsSubType))
+            promisesUnresolved.append(self.privateInverseGetFutureUserV1PositionBreakList(paramsSubType))
         else:
-            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(params))
-            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(params))
-        response, breakResponse = await asyncio.gather(*promisesUnresolved)
+            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(paramsSubType))
+            promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(paramsSubType))
+        responses = await asyncio.gather(*promisesUnresolved)
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5086,7 +5114,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         result = []
         for i in range(0, len(positions)):
             entry = positions[i]
@@ -5094,7 +5123,7 @@ class xt(Exchange, ImplicitAPI):
             marketInner = self.safe_market(marketId, None, None, 'contract')
             merged = self.merge_position_break_info(entry, breakBySymbolSide)
             result.append(self.parse_position(merged, marketInner))
-        return self.filter_by_array_positions(result, 'symbol', symbols, False)
+        return self.filter_by_array_positions(result, 'symbol', symbols)
 
     async def fetch_positions_history(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -5110,26 +5139,25 @@ class xt(Exchange, ImplicitAPI):
         :returns dict[]: a list of `position structures <https://docs.ccxt.com/?id=position-structure>`
         """
         await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {}
         market = None
-        if symbols is not None:
-            symbolsLength = len(symbols)
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
             if symbolsLength == 1:
-                market = self.market(symbols[0])
+                market = self.market(symbolsNormalized[0])
                 request['symbol'] = market['id']
         if since is not None:
             request['startTime'] = since
         if limit is not None:
             request['limit'] = limit
-        request, params = self.handle_until_option('endTime', request, params)
-        subType = None
-        subType, params = self.handle_sub_type_and_params('fetchPositionsHistory', market, params)
+        requestUntil, paramsUntil = self.handle_until_option('endTime', request, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('fetchPositionsHistory', market, paramsUntil)
         response = None
         if subType == 'inverse':
-            response = await self.privateInverseGetFutureTradeV1PositionListHistory(self.extend(request, params))
+            response = await self.privateInverseGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType))
         else:
-            response = await self.privateLinearGetFutureTradeV1PositionListHistory(self.extend(request, params))
+            response = await self.privateLinearGetFutureTradeV1PositionListHistory(self.extend(requestUntil, paramsSubType))
         #
         #     {
         #         "returnCode": 0,
@@ -5166,7 +5194,7 @@ class xt(Exchange, ImplicitAPI):
         #
         result = self.safe_dict(response, 'result', {})
         items = self.safe_list(result, 'items', [])
-        positions = self.parse_positions(items, symbols)
+        positions = self.parse_positions(items, symbolsNormalized)
         return self.filter_by_since_limit(positions, since, limit)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
@@ -5225,12 +5253,14 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(position, 'symbol')
-        market = self.safe_market(marketId, market, None, 'contract')
-        symbol = self.safe_symbol(marketId, market, None, 'contract')
+        marketResolved = self.safe_market(marketId, market, None, 'contract')
+        symbol = self.safe_symbol(marketId, marketResolved, None, 'contract')
         # "ISOLATED"/"CROSSED" on position/list, 1 = cross / 2 = isolated on position/list-history
         positionType = self.safe_string(position, 'positionType')
         isCross = (positionType == 'CROSSED') or (positionType == '1')
-        marginMode = 'cross' if (isCross) else 'isolated'
+        marginMode = 'isolated'
+        if isCross:
+            marginMode = 'cross'
         collateral = self.safe_number(position, 'isolatedMargin')
         # history entries carry the liquidation price in forceMarkPrice when force is true
         liquidationPriceString = self.omit_zero(self.safe_string_2(position, 'breakPrice', 'forceMarkPrice'))
@@ -5244,7 +5274,7 @@ class xt(Exchange, ImplicitAPI):
             'hedged': None,
             'side': self.safe_string_lower(position, 'positionSide'),
             'contracts': self.safe_number_2(position, 'positionSize', 'closePositionSize'),
-            'contractSize': market['contractSize'],
+            'contractSize': marketResolved['contractSize'],
             'entryPrice': self.safe_number_2(position, 'entryPrice', 'closeOpenPrice'),
             'markPrice': self.safe_number_2(position, 'markPrice', 'calMarkPrice'),
             'lastPrice': self.safe_number(position, 'closePrice'),
@@ -5336,30 +5366,26 @@ class xt(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is True:
+        if self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' setMarginMode() supports contract markets only')
-        marginMode = marginMode.lower()
-        if marginMode != 'isolated' and marginMode != 'cross':
+        marginModeLower = marginMode.lower()
+        if marginModeLower != 'isolated' and marginModeLower != 'cross':
             raise BadRequest(self.id + ' setMarginMode() marginMode argument should be isolated or cross')
-        if marginMode == 'cross':
-            marginMode = 'CROSSED'
-        else:
-            marginMode = 'ISOLATED'
+        positionType = 'CROSSED' if (marginModeLower == 'cross') else 'ISOLATED'
         posSide = self.safe_string_upper(params, 'positionSide')
         self.check_required_argument('setMarginMode', posSide, 'positionSide', ['LONG', 'SHORT'])
-        params = self.omit(params, 'positionSide')
+        paramsOmitted = self.omit(params, 'positionSide')
         request = {
-            'positionType': marginMode,
+            'positionType': positionType,
             'positionSide': posSide,
             'symbol': market['id'],
         }
-        subType = None
-        subType, params = self.handle_sub_type_and_params('setMarginMode', market, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('setMarginMode', market, paramsOmitted)
         response: dict
         if subType == 'inverse':
-            response = await self.privateInversePostFutureUserV1PositionChangeType(self.extend(request, params))
+            response = await self.privateInversePostFutureUserV1PositionChangeType(self.extend(request, paramsSubType))
         else:
-            response = await self.privateLinearPostFutureUserV1PositionChangeType(self.extend(request, params))
+            response = await self.privateLinearPostFutureUserV1PositionChangeType(self.extend(request, paramsSubType))
         #
         # {
         #     "error": {
@@ -5400,7 +5426,7 @@ class xt(Exchange, ImplicitAPI):
         request = {}
         stopLoss = self.safe_number_2(params, 'stopLoss', 'triggerStopPrice')
         takeProfit = self.safe_number_2(params, 'takeProfit', 'triggerProfitPrice')
-        params = self.omit(params, ['stopLoss', 'takeProfit'])
+        paramsOmitted = self.omit(params, ['stopLoss', 'takeProfit'])
         isStopLoss = (stopLoss is not None)
         isTakeProfit = (takeProfit is not None)
         if isStopLoss or isTakeProfit:
@@ -5409,20 +5435,19 @@ class xt(Exchange, ImplicitAPI):
             request['orderId'] = id
             request['price'] = self.price_to_precision(symbol, price)
         response = None
-        if market['swap'] is True:
+        if self.safe_bool(market, 'swap', False):
             if isStopLoss:
                 request['triggerStopPrice'] = self.price_to_precision(symbol, stopLoss)
             elif takeProfit is not None:
                 request['triggerProfitPrice'] = self.price_to_precision(symbol, takeProfit)
             else:
                 request['origQty'] = self.amount_to_precision(symbol, amount)
-            subType = None
-            subType, params = self.handle_sub_type_and_params('editOrder', market, params)
+            subType, paramsSubType = self.handle_sub_type_and_params('editOrder', market, paramsOmitted)
             if subType == 'inverse':
                 if isStopLoss or isTakeProfit:
-                    response = await self.privateInversePostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, params))
+                    response = await self.privateInversePostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType))
                 else:
-                    response = await self.privateInversePostFutureTradeV1OrderUpdate(self.extend(request, params))
+                    response = await self.privateInversePostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType))
                     #
                     #     {
                     #         "returnCode": 0,
@@ -5433,9 +5458,9 @@ class xt(Exchange, ImplicitAPI):
                     #
             else:
                 if isStopLoss or isTakeProfit:
-                    response = await self.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, params))
+                    response = await self.privateLinearPostFutureTradeV1EntrustUpdateProfitStop(self.extend(request, paramsSubType))
                 else:
-                    response = await self.privateLinearPostFutureTradeV1OrderUpdate(self.extend(request, params))
+                    response = await self.privateLinearPostFutureTradeV1OrderUpdate(self.extend(request, paramsSubType))
                     #
                     #     {
                     #         "returnCode": 0,
@@ -5446,7 +5471,7 @@ class xt(Exchange, ImplicitAPI):
                     #
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
-            response = await self.privateSpotPutOrderOrderId(self.extend(request, params))
+            response = await self.privateSpotPutOrderOrderId(self.extend(request, paramsOmitted))
             #
             #     {
             #         "rc": 0,
@@ -5459,10 +5484,11 @@ class xt(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        result = response if (market['swap'] is True) else self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        if self.safe_bool(market, 'swap', False):
+            return self.parse_order(response, market)
+        return self.parse_order(self.safe_dict(response, 'result', {}), market)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         # spot: error
         #
@@ -5528,7 +5554,7 @@ class xt(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)
         return None
 
-    def sign(self, path: object, api: object = [], method='GET', params={}, headers: dict = None, body: object = None):
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}):
         signed = api[0] == 'private'
         endpoint = api[1]
         request = '/' + self.implode_params(path, params)
@@ -5540,60 +5566,59 @@ class xt(Exchange, ImplicitAPI):
                 payload = '/' + self.version + '/public' + request
         else:
             payload = request
-        url = self.urls['api'][endpoint] + payload
-        query = self.omit(params, self.extract_params(path))
+        apiUrl = self.safe_string(self.urls['api'], endpoint)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + payload
+        query = self.extend(self.omit(params, self.extract_params(path)))
         urlencoded = self.urlencode(self.keysort(query))
-        headers = {
+        headersValue = {
             'Content-Type': 'application/json',
         }
+        signedBody = None
         if signed:
             self.check_required_credentials()
-            defaultRecvWindow = self.safe_string(self.options, 'recvWindow')
-            recvWindow = self.safe_string(query, 'recvWindow', defaultRecvWindow)
+            recvWindow = self.safe_string(query, 'recvWindow', self.safe_string(self.options, 'recvWindow', '5000'))
             timestamp = self.number_to_string(self.nonce())
-            body = query
             if (payload == '/v4/order') or (payload == '/future/trade/v1/order/create') or (payload == '/future/trade/v1/entrust/create-plan') or (payload == '/future/trade/v1/entrust/create-profit') or (payload == '/future/trade/v1/order/create-batch'):
                 id = 'CCXT'
-                if body is None:
-                    raise NullResponse(self.id + ' sign() returned empty body')
                 if payload.find('future') > -1:
-                    body['clientMedia'] = id
-                    if body is None:
-                        raise NullResponse(self.id + ' sign() returned empty body')
+                    query['clientMedia'] = id
                 else:
-                    body['media'] = id
+                    query['media'] = id
             isUndefinedBody = ((method == 'GET') or (path == 'order/{orderId}') or (path == 'ws-token'))
             if (method == 'PUT') and (endpoint == 'spot'):
                 isUndefinedBody = False
-            body = None if isUndefinedBody else self.json(body)
-            payloadString = None
+            jsonBody = self.json(query)
+            signedBody = None if isUndefinedBody else jsonBody
+            payloadString = ''
+            timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
             if (endpoint == 'spot') or (endpoint == 'user'):
-                payloadString = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp
+                spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart
                 if isUndefinedBody:
                     if urlencoded != '':
-                        url += '?' + urlencoded
-                        payloadString += '#' + method + '#' + payload + '#' + self.rawencode(self.keysort(query))
+                        url = apiUrl + payload + '?' + urlencoded
+                        payloadString = spotPrefix + '#' + method + '#' + payload + '#' + self.rawencode(self.keysort(query))
                     else:
-                        payloadString += '#' + method + '#' + payload
+                        payloadString = spotPrefix + '#' + method + '#' + payload
                 else:
-                    payloadString += '#' + method + '#' + payload + '#' + body
-                headers['xt-validate-algorithms'] = 'HmacSHA256'
-                headers['xt-validate-recvwindow'] = recvWindow
+                    payloadString = spotPrefix + '#' + method + '#' + payload + '#' + jsonBody
+                headersValue['xt-validate-algorithms'] = 'HmacSHA256'
+                headersValue['xt-validate-recvwindow'] = recvWindow
             else:
-                payloadString = 'xt-validate-appkey=' + self.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
+                futurePrefix = 'xt-validate-appkey=' + self.apiKey + timestampPart
                 if method == 'GET':
                     if urlencoded != '':
-                        url += '?' + urlencoded
-                        payloadString += '#' + payload + '#' + urlencoded
+                        url = apiUrl + payload + '?' + urlencoded
+                        payloadString = futurePrefix + '#' + payload + '#' + urlencoded
                     else:
-                        payloadString += '#' + payload
+                        payloadString = futurePrefix + '#' + payload
                 else:
-                    payloadString += '#' + payload + '#' + body
-            signature = self.hmac(self.encode(payloadString), self.encode(self.secret), hashlib.sha256)
-            headers['xt-validate-appkey'] = self.apiKey
-            headers['xt-validate-timestamp'] = timestamp
-            headers['xt-validate-signature'] = signature
+                    payloadString = futurePrefix + '#' + payload + '#' + jsonBody
+            headersValue['xt-validate-appkey'] = self.apiKey
+            headersValue['xt-validate-timestamp'] = timestamp
+            headersValue['xt-validate-signature'] = self.hmac(self.encode(payloadString), self.encode(self.secret), hashlib.sha256)
         else:
             if urlencoded != '':
-                url += '?' + urlencoded
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+                url = apiUrl + payload + '?' + urlencoded
+        return {'url': url, 'method': method, 'body': signedBody, 'headers': headersValue}

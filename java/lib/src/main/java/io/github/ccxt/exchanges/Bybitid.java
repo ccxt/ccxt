@@ -5,11 +5,11 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BybitidApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.Map;
 
 public class Bybitid extends BybitidApi
 {
@@ -21,7 +21,7 @@ public class Bybitid extends BybitidApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         // Bybit Indonesia serves the same v5 API as the global exchange, with the
         // same product categories (spot, linear, inverse, option) but its own
@@ -38,6 +38,9 @@ public class Bybitid extends BybitidApi
                 put( "doc", new ArrayList<Object>(Arrays.asList("https://bybit-exchange.github.io/docs/v5/intro", "https://github.com/bybit-exchange")) );
                 put( "fees", "https://help.bybit.com/hc/en-us/articles/360039261154" );
                 put( "referral", null );
+            }} );
+            put( "httpExceptions", new HashMap<String, Object>() {{
+                put( "403", PermissionDenied.class );
             }} );
         }});
     }

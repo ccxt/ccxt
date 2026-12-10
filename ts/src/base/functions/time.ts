@@ -1,5 +1,6 @@
 
 // @ts-nocheck
+import type { Int } from '../types.js';
 const now = Date.now; // TODO: figure out how to utilize performance.now () properly – it's not as easy as it does not return a unix timestamp...
 const microseconds = () => now () * 1000; // TODO: utilize performance.now for that purpose
 const milliseconds = now;
@@ -71,7 +72,7 @@ for (let i = 0; i < 1000; i++) {
     iso8601ThreeDigits.push ((i < 10) ? ('00' + i) : ((i < 100) ? ('0' + i) : ('' + i)));
 }
 
-const iso8601 = (timestamp) => {
+const iso8601 = (timestamp): string | undefined => {
     let _timestampNumber = undefined;
     if (typeof timestamp === 'number') {
         _timestampNumber = Math.floor (timestamp);
@@ -116,7 +117,7 @@ const iso8601 = (timestamp) => {
     const secondsOfMinute = minutesSeconds - (minutes * 60);
     return yearString + '-' + iso8601TwoDigits[month] + '-' + iso8601TwoDigits[dayOfMonth] + 'T' + iso8601TwoDigits[hours] + ':' + iso8601TwoDigits[minutes] + ':' + iso8601TwoDigits[secondsOfMinute] + '.' + iso8601ThreeDigits[milliseconds] + 'Z';
 };
-const parse8601 = (x) => {
+const parse8601 = (x): Int => {
     if (typeof x !== 'string' || !x) {
         return undefined;
     }
@@ -165,7 +166,7 @@ const mdy = (timestamp, infix = '-') => {
     d = d < 10 ? ('0' + d) : d.toString ();
     return m + infix + d + infix + Y;
 };
-const ymd = (timestamp, infix, fullYear = true) => {
+const ymd = (timestamp, infix, fullYear = true): string => {
     infix = infix || '';
     const date = new Date (timestamp);
     const intYear = date.getUTCFullYear ();
@@ -177,9 +178,9 @@ const ymd = (timestamp, infix, fullYear = true) => {
     d = d < 10 ? ('0' + d) : d.toString ();
     return Y + infix + m + infix + d;
 };
-const yymmdd = (timestamp, infix = '') => ymd (timestamp, infix, false);
-const yyyymmdd = (timestamp, infix = '-') => ymd (timestamp, infix, true);
-const ymdhms = (timestamp, infix = ' ') => {
+const yymmdd = (timestamp, infix = ''): string => ymd (timestamp, infix, false);
+const yyyymmdd = (timestamp, infix = '-'): string => ymd (timestamp, infix, true);
+const ymdhms = (timestamp, infix = ' '): string => {
     const date = new Date (timestamp);
     const Y = date.getUTCFullYear ();
     let m = date.getUTCMonth () + 1;

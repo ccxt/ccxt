@@ -14,7 +14,7 @@ from ccxt.base.errors import RateLimitExceeded
 
 class mudrex(ccxt.async_support.mudrex):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(mudrex, self).describe(), {
             'has': {
                 'ws': True,
@@ -42,7 +42,7 @@ class mudrex(ccxt.async_support.mudrex):
             'method': 'PING',
         }
 
-    def request_id(self):
+    def request_id(self) -> int:
         reqid = self.sum(self.safe_integer(self.options, 'correlationId', 0), 1)
         self.options['correlationId'] = reqid
         return reqid
@@ -67,13 +67,14 @@ class mudrex(ccxt.async_support.mudrex):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'ticker:' + symbol
+        symbolValue = market['symbol']
+        messageHash = 'ticker:' + symbolValue
         url = self.urls['api']['ws']
         self.set_broker_headers()
-        baseIdString = market['baseId'] if (market['baseId'] is not None) else ''
-        quoteIdString = market['quoteId'] if (market['quoteId'] is not None) else ''
-        assetId = baseIdString.lower() + quoteIdString.lower()
+        baseIdString = self.safe_string(market, 'baseId', '')
+        quoteIdString = self.safe_string(market, 'quoteId', '')
+        assetId = baseIdString.lower()
+        assetId = assetId + quoteIdString.lower()
         subscribe = {
             'id': self.request_id(),
             'method': 'SUBSCRIBE',
@@ -86,16 +87,18 @@ class mudrex(ccxt.async_support.mudrex):
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         messageHashes = []
         assets = []
-        if symbols is not None:
-            for i in range(0, len(symbols)):
-                market = self.market(symbols[i])
+        if symbolsNormalized is not None:
+            for i in range(0, len(symbolsNormalized)):
+                market = self.market(symbolsNormalized[i])
                 messageHashes.append('ticker:' + market['symbol'])
-                baseIdString = market['baseId'] if (market['baseId'] is not None) else ''
-                quoteIdString = market['quoteId'] if (market['quoteId'] is not None) else ''
-                assets.append(baseIdString.lower() + quoteIdString.lower())
+                baseIdString = self.safe_string(market, 'baseId', '')
+                quoteIdString = self.safe_string(market, 'quoteId', '')
+                assetId = baseIdString.lower()
+                assetId = assetId + quoteIdString.lower()
+                assets.append(assetId)
         url = self.urls['api']['ws']
         self.set_broker_headers()
         subscribe = {
@@ -108,25 +111,27 @@ class mudrex(ccxt.async_support.mudrex):
         ticker = await self.watch_multiple(url, messageHashes, request, messageHashes)
         if self.newUpdates:
             result = {}
-            result[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                result[tickerSymbol] = ticker
             return result
-        return self.filter_by_array_tickers(self.tickers, 'symbol', symbols)
+        return self.filter_by_array_tickers(self.tickers, 'symbol', symbolsNormalized)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = market['symbol']
         priceType = self.safe_string(params, 'price')
-        params = self.omit(params, 'price')
+        paramsOmitted = self.omit(params, 'price')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
         if interval != '1s' and interval != '1m':
             raise NotSupported(self.id + ' watchOHLCV() supports 1s and 1m timeframes only')
         prefix = 'kline'
         if priceType == 'mark':
             prefix = 'markKline'
-        streamBaseId = market['baseId'] if (market['baseId'] is not None) else ''
-        streamQuoteId = market['quoteId'] if (market['quoteId'] is not None) else ''
+        streamBaseId = self.safe_string(market, 'baseId', '')
+        streamQuoteId = self.safe_string(market, 'quoteId', '')
         stream = prefix + '@' + interval + '@' + streamBaseId.lower() + streamQuoteId.lower()
         messageHash = stream
         url = self.urls['api']['ws']
@@ -136,13 +141,14 @@ class mudrex(ccxt.async_support.mudrex):
             'method': 'SUBSCRIBE',
             'params': [stream],
         }
-        request = self.extend(subscribe, params)
+        request = self.extend(subscribe, paramsOmitted)
         ohlcv = await self.watch(url, messageHash, request, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    def handle_message(self, client: Client, message: object):
+    def handle_message(self, client: Client, message: dict):
         if self.safe_string(message, 'method') == 'PONG':
             return
         error = self.safe_dict(message, 'error')
@@ -159,7 +165,7 @@ class mudrex(ccxt.async_support.mudrex):
     def handle_error_message(self, client: Client, message: dict):
         error = self.safe_dict(message, 'error', {})
         code = self.safe_string(error, 'code')
-        msg = self.safe_string(error, 'msg')
+        msg = self.safe_string(error, 'msg', '')
         feedback = self.id + ' ' + msg
         if code == '429':
             raise RateLimitExceeded(feedback)

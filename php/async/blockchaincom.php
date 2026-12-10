@@ -17,7 +17,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class blockchaincom extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'blockchaincom',
             'secret' => null,
@@ -344,6 +344,9 @@ class blockchaincom extends Exchange {
             $quoteId = $this->safe_string($market, 'counter_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $numericId = $this->safe_number($market, 'id');
             $active = null;
             $marketState = $this->safe_string($market, 'status');
@@ -446,7 +449,7 @@ class blockchaincom extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
-        return Async\await($this->fetch_l3_order_book($symbol, $limit, $params));
+        return Async\await($this->fetch_l2_order_book($symbol, $limit, $params));
     }
 
     public function fetch_l3_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -475,10 +478,10 @@ class blockchaincom extends Exchange {
             $request['depth'] = $limit;
         }
         $response = Async\await($this->publicGetL3Symbol($this->extend($request, $params)));
-        return $this->parse_order_book($response, $market['symbol'], null, 'bids', 'asks', 'px', 'qty');
+        return $this->parse_order_book_l3($response, $market['symbol'], null, 'bids', 'asks', 'px', 'qty', 'num');
     }
 
-    public function fetch_l2_order_book(string $symbol, ?int $limit = null, $params = array()) {
+    public function fetch_l2_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_l2_order_book(...))($symbol, $limit, $params);
     }
 
@@ -675,10 +678,8 @@ class blockchaincom extends Exchange {
         $orderType = $this->safe_string($params, 'ordType', $type);
         $uppercaseOrderType = strtoupper($orderType);
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'clOrdId', $this->uuid16());
-        $params = $this->omit($params, array( 'ordType', 'clientOrderId', 'clOrdId' ));
-        if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires a $side argument');
-        }
+        $paramsOmitted = $this->omit($params, array( 'ordType', 'clientOrderId', 'clOrdId' ));
+        $this->check_required_argument('createOrder', $side, 'side');
         $request = array(
             // 'stopPx' : limit price
             // 'timeInForce' : "GTC" for Good Till Cancel, "IOC" for Immediate or Cancel, "FOK" for Fill or Kill, "GTD" Good Till Date
@@ -690,11 +691,11 @@ class blockchaincom extends Exchange {
             'orderQty' => $this->amount_to_precision($symbol, $amount),
             'clOrdId' => $clientOrderId,
         );
-        $triggerPrice = $this->safe_value_n($params, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
-        $params = $this->omit($params, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
+        $triggerPrice = $this->safe_string_n($paramsOmitted, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
+        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'triggerPrice', 'stopPx', 'stopPrice' ));
         if ($uppercaseOrderType === 'STOP' || $uppercaseOrderType === 'STOPLIMIT') {
             if ($triggerPrice === null) {
-                throw new ArgumentsRequired($this->id . ' createOrder() requires a stopPx or $triggerPrice param for a ' . $uppercaseOrderType . ' order');
+                throw new ArgumentsRequired($this->id . ' createOrder() requires a stopPx or triggerPrice param for a ' . $uppercaseOrderType . ' order');
             }
         }
         if ($triggerPrice !== null) {
@@ -704,12 +705,13 @@ class blockchaincom extends Exchange {
                 $request['ordType'] = 'STOPLIMIT';
             }
         }
+        $ordType = $this->safe_string($request, 'ordType');
         $priceRequired = false;
         $stopPriceRequired = false;
-        if ($request['ordType'] === 'LIMIT' || $request['ordType'] === 'STOPLIMIT') {
+        if ($ordType === 'LIMIT' || $ordType === 'STOPLIMIT') {
             $priceRequired = true;
         }
-        if ($request['ordType'] === 'STOP' || $request['ordType'] === 'STOPLIMIT') {
+        if ($ordType === 'STOP' || $ordType === 'STOPLIMIT') {
             $stopPriceRequired = true;
         }
         if ($priceRequired) {
@@ -718,7 +720,7 @@ class blockchaincom extends Exchange {
         if ($stopPriceRequired) {
             $request['stopPx'] = $this->price_to_precision($symbol, $triggerPrice);
         }
-        $response = Async\await($this->privatePostOrders($this->extend($request, $params)));
+        $response = Async\await($this->privatePostOrders($this->extend($request, $paramsOmitted2)));
         return $this->parse_order($response, $market);
     }
 
@@ -929,12 +931,12 @@ class blockchaincom extends Exchange {
         $amountString = $this->safe_string($trade, 'qty');
         $timestamp = $this->safe_integer($trade, 'timestamp');
         $datetime = $this->iso8601($timestamp);
-        $market = $this->safe_market($marketId, $market, '-');
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, '-');
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $fee = null;
         $feeCostString = $this->safe_string($trade, 'fee');
         if ($feeCostString !== null) {
-            $feeCurrency = $market['quote'];
+            $feeCurrency = $this->safe_string($marketResolved, 'quote', '');
             $fee = array( 'cost' => $feeCostString, 'currency' => $feeCurrency );
         }
         return $this->safe_trade(array(
@@ -951,7 +953,7 @@ class blockchaincom extends Exchange {
             'cost' => null,
             'fee' => $fee,
             'info' => $trade,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1070,12 +1072,14 @@ class blockchaincom extends Exchange {
         $currencyId = $this->safe_string($transaction, 'currency');
         $code = $this->safe_currency_code($currencyId, $currency);
         $state = $this->safe_string($transaction, 'state');
-        if (is_array($transaction) && array_key_exists('depositId' ?? '', $transaction)) {
+        $depositId = $this->safe_string($transaction, 'depositId');
+        $withdrawalId = $this->safe_string($transaction, 'withdrawalId');
+        if ($depositId !== null) {
             $type = 'deposit';
-            $id = $this->safe_string($transaction, 'depositId');
-        } elseif (is_array($transaction) && array_key_exists('withdrawalId' ?? '', $transaction)) {
+            $id = $depositId;
+        } elseif ($withdrawalId !== null) {
             $type = 'withdrawal';
-            $id = $this->safe_string($transaction, 'withdrawalId');
+            $id = $withdrawalId;
         }
         $feeCost = ($type === 'withdrawal') ? $this->safe_number($transaction, 'fee') : null;
         $fee = null;
@@ -1108,11 +1112,11 @@ class blockchaincom extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
          *
@@ -1121,8 +1125,8 @@ class blockchaincom extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
         if ($this->markets === null) {
@@ -1286,11 +1290,11 @@ class blockchaincom extends Exchange {
             Async\await($this->load_markets());
         }
         $accountName = $this->safe_string($params, 'account', 'primary');
-        $params = $this->omit($params, 'account');
+        $paramsOmitted = $this->omit($params, 'account');
         $request = array(
             'account' => $accountName,
         );
-        $response = Async\await($this->privateGetAccounts($this->extend($request, $params)));
+        $response = Async\await($this->privateGetAccounts($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "primary": [
@@ -1312,7 +1316,7 @@ class blockchaincom extends Exchange {
         }
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($balances); $i++) {
-            $entry = $balances[$i];
+            $entry = $this->safe_dict($balances, $i);
             $currencyId = $this->safe_string($entry, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1368,32 +1372,47 @@ class blockchaincom extends Exchange {
         return $this->parse_order($response);
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $requestPath = '/' . $this->implode_params($path, $params);
-        $url = $this->urls['api'][$api] . $requestPath;
+        $apiName = $api[0];
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $requestPath;
         $query = $this->omit($params, $this->extract_params($path));
-        if ($api === 'public') {
+        $isPrivate = ($apiName === 'private');
+        $isPrivatePost = $isPrivate && ($method !== 'GET');
+        $privateHeaders = array(
+            'X-API-Token' => $this->secret,
+        );
+        if ($isPrivatePost) {
+            $privateHeaders['Content-Type'] = 'application/json';
+        }
+        $requestHeaders = null;
+        if ($isPrivate) {
+            $requestHeaders = $privateHeaders;
+        }
+        $requestBody = null;
+        if ($isPrivatePost) {
+            $requestBody = $this->json($query);
+        }
+        if ($apiName === 'public') {
             if (count($query) > 0) {
                 $url .= '?' . $this->urlencode($query);
             }
-        } elseif ($api === 'private') {
+        } elseif ($isPrivate) {
             $this->check_required_credentials();
-            $headers = array(
-                'X-API-Token' => $this->secret,
-            );
             if (($method === 'GET')) {
                 if (count($query) > 0) {
                     $url .= '?' . $this->urlencode($query);
                 }
-            } else {
-                $body = $this->json($query);
-                $headers['Content-Type'] = 'application/json';
             }
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         // {"timestamp":"2021-10-21T15:13:58.837+00:00","status":404,"error":"Not Found","message":"","path":"/orders/505050"
         if ($response === null) {
             return null;
@@ -1406,11 +1425,10 @@ class blockchaincom extends Exchange {
         }
         $errorCode = $this->safe_string($response, 'status');
         $errorMessage = $this->safe_string($response, 'error');
-        if ($code !== null) {
-            $feedback = $this->id . ' ' . $this->json($response);
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-            $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessage, $feedback);
-        }
+        // code is an int: it is never undefined, the guard was dead
+        $feedback = $this->id . ' ' . $this->json($response);
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
+        $this->throw_broadly_matched_exception($this->exceptions['broad'], $errorMessage, $feedback);
         return null;
     }
 }

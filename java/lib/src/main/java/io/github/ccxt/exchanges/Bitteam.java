@@ -5,9 +5,9 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.BitteamApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
+import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
@@ -33,7 +33,7 @@ public class Bitteam extends BitteamApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "bitteam" );
@@ -301,10 +301,10 @@ public class Bitteam extends BitteamApi
                     put( "ethereum", "ERC20" );
                     put( "Tron", "TRC20" );
                     put( "tron", "TRC20" );
-                    put( "Binance", "BSC" );
-                    put( "binance", "BSC" );
-                    put( "Binance Smart Chain", "BSC" );
-                    put( "bscscan", "BSC" );
+                    put( "Binance", "BEP20" );
+                    put( "binance", "BEP20" );
+                    put( "Binance Smart Chain", "BEP20" );
+                    put( "bscscan", "BEP20" );
                     put( "Bitcoin", "BTC" );
                     put( "bitcoin", "BTC" );
                     put( "Litecoin", "LTC" );
@@ -434,178 +434,181 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<Object> fetchMarkets(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    }
+
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.publicGetTradeApiCcxtPairs(parameters)).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 28,
-            //             "pairs": [
-            //                 {
-            //                     "id": 2,
-            //                     "name": "eth_usdt",
-            //                     "baseAssetId": 2,
-            //                     "quoteAssetId": 3,
-            //                     "fullName": "ETH USDT",
-            //                     "description": "ETH   USDT",
-            //                     "lastBuy": 1964.665001,
-            //                     "lastSell": 1959.835005,
-            //                     "lastPrice": 1964.665001,
-            //                     "change24": 1.41,
-            //                     "volume24": 28.22627543,
-            //                     "volume24USD": 55662.35636401598,
-            //                     "active": true,
-            //                     "baseStep": 8,
-            //                     "quoteStep": 6,
-            //                     "status": 1,
-            //                     "settings": {
-            //                         "limit_usd": "0.1",
-            //                         "price_max": "10000000000000",
-            //                         "price_min": "1",
-            //                         "price_tick": "1",
-            //                         "pricescale": 10000,
-            //                         "lot_size_max": "1000000000000000",
-            //                         "lot_size_min": "1",
-            //                         "lot_size_tick": "1",
-            //                         "price_view_min": 6,
-            //                         "default_slippage": 10,
-            //                         "lot_size_view_min": 6
-            //                     },
-            //                     "updateId": "50620",
-            //                     "timeStart": "2021-01-28T09:19:30.706Z",
-            //                     "makerFee": 200,
-            //                     "takerFee": 200,
-            //                     "quoteVolume24": 54921.93404134529,
-            //                     "lowPrice24": 1919.355,
-            //                     "highPrice24": 1971.204995
-            //                 },
-            //                 {
-            //                     "id": 27,
-            //                     "name": "ltc_usdt",
-            //                     "baseAssetId": 13,
-            //                     "quoteAssetId": 3,
-            //                     "fullName": "LTC USDT",
-            //                     "description": "This is LTC USDT",
-            //                     "lastBuy": 53.14,
-            //                     "lastSell": 53.58,
-            //                     "lastPrice": 53.58,
-            //                     "change24": -6.72,
-            //                     "volume24": 0,
-            //                     "volume24USD": null,
-            //                     "active": true,
-            //                     "baseStep": 8,
-            //                     "quoteStep": 6,
-            //                     "status": 0,
-            //                     "settings": {
-            //                         "limit_usd": "0.1",
-            //                         "price_max": "1000000000000",
-            //                         "price_min": "1",
-            //                         "price_tick": "1",
-            //                         "pricescale": 10000,
-            //                         "lot_size_max": "1000000000000",
-            //                         "lot_size_min": "1",
-            //                         "lot_size_tick": "1",
-            //                         "price_view_min": 6,
-            //                         "default_slippage": 10,
-            //                         "lot_size_view_min": 6
-            //                     },
-            //                     "updateId": "30",
-            //                     "timeStart": "2021-10-13T12:11:05.359Z",
-            //                     "makerFee": 200,
-            //                     "takerFee": 200,
-            //                     "quoteVolume24": 0,
-            //                     "lowPrice24": null,
-            //                     "highPrice24": null
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> markets = (List<Object>) this.safeList(result, "pairs", new ArrayList<Object>(Arrays.asList()));
-            return this.parseMarkets(markets);
-        });
+        Map<String, Object> response = (this.publicGetTradeApiCcxtPairs(parameters)).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 28,
+        //             "pairs": [
+        //                 {
+        //                     "id": 2,
+        //                     "name": "eth_usdt",
+        //                     "baseAssetId": 2,
+        //                     "quoteAssetId": 3,
+        //                     "fullName": "ETH USDT",
+        //                     "description": "ETH   USDT",
+        //                     "lastBuy": 1964.665001,
+        //                     "lastSell": 1959.835005,
+        //                     "lastPrice": 1964.665001,
+        //                     "change24": 1.41,
+        //                     "volume24": 28.22627543,
+        //                     "volume24USD": 55662.35636401598,
+        //                     "active": true,
+        //                     "baseStep": 8,
+        //                     "quoteStep": 6,
+        //                     "status": 1,
+        //                     "settings": {
+        //                         "limit_usd": "0.1",
+        //                         "price_max": "10000000000000",
+        //                         "price_min": "1",
+        //                         "price_tick": "1",
+        //                         "pricescale": 10000,
+        //                         "lot_size_max": "1000000000000000",
+        //                         "lot_size_min": "1",
+        //                         "lot_size_tick": "1",
+        //                         "price_view_min": 6,
+        //                         "default_slippage": 10,
+        //                         "lot_size_view_min": 6
+        //                     },
+        //                     "updateId": "50620",
+        //                     "timeStart": "2021-01-28T09:19:30.706Z",
+        //                     "makerFee": 200,
+        //                     "takerFee": 200,
+        //                     "quoteVolume24": 54921.93404134529,
+        //                     "lowPrice24": 1919.355,
+        //                     "highPrice24": 1971.204995
+        //                 },
+        //                 {
+        //                     "id": 27,
+        //                     "name": "ltc_usdt",
+        //                     "baseAssetId": 13,
+        //                     "quoteAssetId": 3,
+        //                     "fullName": "LTC USDT",
+        //                     "description": "This is LTC USDT",
+        //                     "lastBuy": 53.14,
+        //                     "lastSell": 53.58,
+        //                     "lastPrice": 53.58,
+        //                     "change24": -6.72,
+        //                     "volume24": 0,
+        //                     "volume24USD": null,
+        //                     "active": true,
+        //                     "baseStep": 8,
+        //                     "quoteStep": 6,
+        //                     "status": 0,
+        //                     "settings": {
+        //                         "limit_usd": "0.1",
+        //                         "price_max": "1000000000000",
+        //                         "price_min": "1",
+        //                         "price_tick": "1",
+        //                         "pricescale": 10000,
+        //                         "lot_size_max": "1000000000000",
+        //                         "lot_size_min": "1",
+        //                         "lot_size_tick": "1",
+        //                         "price_view_min": 6,
+        //                         "default_slippage": 10,
+        //                         "lot_size_view_min": 6
+        //                     },
+        //                     "updateId": "30",
+        //                     "timeStart": "2021-10-13T12:11:05.359Z",
+        //                     "makerFee": 200,
+        //                     "takerFee": 200,
+        //                     "quoteVolume24": 0,
+        //                     "lowPrice24": null,
+        //                     "highPrice24": null
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> markets = this.safeList(result, "pairs", new ArrayList<Object>(Arrays.asList()));
+        return this.parseMarkets(markets);
 
     }
 
-    public Object parseMarket(Object market)
+    public MarketInterface parseMarket(Object market)
     {
         String id = this.safeString(market, "name");
         Long numericId = this.safeInteger(market, "id");
-        Object parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("_"))));
+        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote("_"))));
         String baseId = this.safeString(parts, 0);
         String quoteId = this.safeString(parts, 1);
-        String base = this.safeCurrencyCode(baseId);
-        String quote = this.safeCurrencyCode(quoteId);
-        Boolean active = (Boolean) this.safeBool(market, "active");
+        String base = this.safeCurrencyCode(baseId, null);
+        String quote = this.safeCurrencyCode(quoteId, null);
+        if ((java.util.Objects.equals(base, null)) || (java.util.Objects.equals(quote, null)))
+        {
+            return null;
+        }
+        Boolean active = this.safeBool(market, "active", null);
         String timeStart = this.safeString(market, "timeStart");
         Long created = this.parse8601(timeStart);
-        Object minCost = null;
-        Object currenciesValuedInUsd = this.handleOption("fetchMarkets", "currenciesValuedInUsd", new HashMap<String, Object>() {{}});
-        Boolean quoteInUsd = (Boolean) this.safeBool(currenciesValuedInUsd, quote, false);
-        if (java.util.Objects.equals(quoteInUsd, true))
+        Double minCost = null;
+        Map<String, Object> currenciesValuedInUsd = this.handleOptionDict("fetchMarkets", "currenciesValuedInUsd", new HashMap<String, Object>() {{}});
+        Boolean quoteInUsd = this.safeBool(currenciesValuedInUsd, quote, false);
+        if (Boolean.TRUE.equals(quoteInUsd))
         {
-            Map<String, Object> settings = (Map<String, Object>) this.safeDict(market, "settings", new HashMap<String, Object>() {{}});
-            minCost = this.safeNumber(settings, "limit_usd");
+            Map<String, Object> settings = this.safeDict(market, "settings", new HashMap<String, Object>() {{}});
+            minCost = this.safeNumber(settings, "limit_usd", null);
         }
-        final Object finalBase = base;
-        final Object finalMinCost = minCost;
-        return this.safeMarketStructure(new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "numericId", numericId );
-            put( "symbol", ((finalBase + "/") + quote) );
-            put( "base", finalBase );
-            put( "quote", quote );
-            put( "settle", null );
-            put( "baseId", baseId );
-            put( "quoteId", quoteId );
-            put( "settleId", null );
-            put( "type", "spot" );
-            put( "spot", true );
-            put( "margin", false );
-            put( "swap", false );
-            put( "future", false );
-            put( "option", false );
-            put( "active", active );
-            put( "contract", false );
-            put( "linear", null );
-            put( "inverse", null );
-            put( "contractSize", null );
-            put( "expiry", null );
-            put( "expiryDatetime", null );
-            put( "strike", null );
-            put( "optionType", null );
-            put( "precision", new HashMap<String, Object>() {{
+        HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+        mapLiteral1.put("id", id);
+        mapLiteral1.put("numericId", numericId);
+        mapLiteral1.put("symbol", ((base + "/") + quote));
+        mapLiteral1.put("base", base);
+        mapLiteral1.put("quote", quote);
+        mapLiteral1.put("settle", null);
+        mapLiteral1.put("baseId", baseId);
+        mapLiteral1.put("quoteId", quoteId);
+        mapLiteral1.put("settleId", null);
+        mapLiteral1.put("type", "spot");
+        mapLiteral1.put("spot", true);
+        mapLiteral1.put("margin", false);
+        mapLiteral1.put("swap", false);
+        mapLiteral1.put("future", false);
+        mapLiteral1.put("option", false);
+        mapLiteral1.put("active", active);
+        mapLiteral1.put("contract", false);
+        mapLiteral1.put("linear", null);
+        mapLiteral1.put("inverse", null);
+        mapLiteral1.put("contractSize", null);
+        mapLiteral1.put("expiry", null);
+        mapLiteral1.put("expiryDatetime", null);
+        mapLiteral1.put("strike", null);
+        mapLiteral1.put("optionType", null);
+        mapLiteral1.put("precision", new HashMap<String, Object>() {{
                 put( "amount", Bitteam.this.parseNumber(Bitteam.this.parsePrecision(Bitteam.this.safeString(market, "baseStep"))) );
                 put( "price", Bitteam.this.parseNumber(Bitteam.this.parsePrecision(Bitteam.this.safeString(market, "quoteStep"))) );
-            }} );
-            put( "limits", new HashMap<String, Object>() {{
-                put( "leverage", new HashMap<String, Object>() {{
+            }});
+        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+        mapLiteral2.put("leverage", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
-                }} );
-                put( "amount", new HashMap<String, Object>() {{
+                }});
+        mapLiteral2.put("amount", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
-                }} );
-                put( "price", new HashMap<String, Object>() {{
+                }});
+        mapLiteral2.put("price", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
-                }} );
-                put( "cost", new HashMap<String, Object>() {{
-                    put( "min", finalMinCost );
-                    put( "max", null );
-                }} );
-            }} );
-            put( "created", created );
-            put( "info", market );
-        }});
+                }});
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("min", minCost);
+        mapLiteral3.put("max", null);
+        mapLiteral2.put("cost", mapLiteral3);
+        mapLiteral1.put("limits", mapLiteral2);
+        mapLiteral1.put("created", created);
+        mapLiteral1.put("info", market);
+        return this.safeMarketStructure(mapLiteral1);
     }
 
     /**
@@ -616,185 +619,185 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Object> fetchCurrencies(Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    }
+
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.publicGetTradeApiCurrencies(parameters)).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 24,
-            //             "currencies": [
-            //                 {
-            //                     "txLimits": {
-            //                         "minDeposit": "0.0001",
-            //                         "minWithdraw": "0.02",
-            //                         "maxWithdraw": "10000",
-            //                         "withdrawCommissionPercentage": "NaN",
-            //                         "withdrawCommissionFixed": "0.005"
-            //                     },
-            //                     "id": 2,
-            //                     "status": 1,
-            //                     "symbol": "eth",
-            //                     "title": "Ethereum",
-            //                     "logoURL": "https://ethereum.org/static/6b935ac0e6194247347855dc3d328e83/34ca5/eth-diamond-black.png",
-            //                     "isDiscount": false,
-            //                     "address": "https://ethereum.org/",
-            //                     "description": "Ethereum ETH",
-            //                     "decimals": 18,
-            //                     "blockChain": "Ethereum",
-            //                     "precision": 8,
-            //                     "currentRate": null,
-            //                     "active": true,
-            //                     "timeStart": "2021-01-28T08:57:41.719Z",
-            //                     "type": "crypto",
-            //                     "typeNetwork": "internalGW",
-            //                     "idSorting": 2,
-            //                     "links": [
-            //                         {
-            //                             "tx": "https://etherscan.io/tx/",
-            //                             "address": "https://etherscan.io/address/",
-            //                             "blockChain": "Ethereum"
-            //                         }
-            //                     ]
-            //                 },
-            //                 {
-            //                     "txLimits": {
-            //                         "minDeposit": "0.001",
-            //                         "minWithdraw": "1",
-            //                         "maxWithdraw": "100000",
-            //                         "withdrawCommissionPercentage": "NaN",
-            //                         "withdrawCommissionFixed": {
-            //                             "Tron": "2",
-            //                             "Binance": "2",
-            //                             "Ethereum": "20"
-            //                         }
-            //                     },
-            //                     "id": 3,
-            //                     "status": 1,
-            //                     "symbol": "usdt",
-            //                     "title": "Tether USD",
-            //                     "logoURL": "https://cryptologos.cc/logos/tether-usdt-logo.png?v=010",
-            //                     "isDiscount": false,
-            //                     "address": "https://tether.to/",
-            //                     "description": "Tether USD",
-            //                     "decimals": 6,
-            //                     "blockChain": "",
-            //                     "precision": 6,
-            //                     "currentRate": null,
-            //                     "active": true,
-            //                     "timeStart": "2021-01-28T09:04:17.170Z",
-            //                     "type": "crypto",
-            //                     "typeNetwork": "internalGW",
-            //                     "idSorting": 0,
-            //                     "links": [
-            //                         {
-            //                             "tx": "https://etherscan.io/tx/",
-            //                             "address": "https://etherscan.io/address/",
-            //                             "blockChain": "Ethereum"
-            //                         },
-            //                         {
-            //                             "tx": "https://tronscan.org/#/transaction/",
-            //                             "address": "https://tronscan.org/#/address/",
-            //                             "blockChain": "Tron"
-            //                         },
-            //                         {
-            //                             "tx": "https://bscscan.com/tx/",
-            //                             "address": "https://bscscan.com/address/",
-            //                             "blockChain": "Binance"
-            //                         }
-            //                     ]
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> responseResult = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> currencies = (List<Object>) this.safeList(responseResult, "currencies", new ArrayList<Object>(Arrays.asList()));
-            // using another endpoint to fetch statuses of deposits and withdrawals
-            Object statusesResponse = (this.publicGetTradeApiCmcAssets()).join();
-            //
-            //     {
-            //         "ZNX": {
-            //             "name": "ZeNeX Coin",
-            //             "unified_cryptoasset_id": 30,
-            //             "withdrawStatus": true,
-            //             "depositStatus": true,
-            //             "min_withdraw": 0.00001,
-            //             "max_withdraw": 10000
-            //         },
-            //         "USDT": {
-            //             "name": "Tether USD",
-            //             "unified_cryptoasset_id": 3,
-            //             "withdrawStatus": true,
-            //             "depositStatus": true,
-            //             "min_withdraw": 1,
-            //             "max_withdraw": 100000
-            //         },
-            //     }
-            //
-            statusesResponse = this.indexBy(statusesResponse, "unified_cryptoasset_id");
-            Helpers.addElementToObject(this.options, "_temp_currencies_statuses", statusesResponse);
-            Object result = this.parseCurrencies(currencies);
-            ((Map<String,Object>)this.options).remove("_temp_currencies_statuses");
-            return result;
-        });
+        Map<String, Object> response = (this.publicGetTradeApiCurrencies(parameters)).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 24,
+        //             "currencies": [
+        //                 {
+        //                     "txLimits": {
+        //                         "minDeposit": "0.0001",
+        //                         "minWithdraw": "0.02",
+        //                         "maxWithdraw": "10000",
+        //                         "withdrawCommissionPercentage": "NaN",
+        //                         "withdrawCommissionFixed": "0.005"
+        //                     },
+        //                     "id": 2,
+        //                     "status": 1,
+        //                     "symbol": "eth",
+        //                     "title": "Ethereum",
+        //                     "logoURL": "https://ethereum.org/static/6b935ac0e6194247347855dc3d328e83/34ca5/eth-diamond-black.png",
+        //                     "isDiscount": false,
+        //                     "address": "https://ethereum.org/",
+        //                     "description": "Ethereum ETH",
+        //                     "decimals": 18,
+        //                     "blockChain": "Ethereum",
+        //                     "precision": 8,
+        //                     "currentRate": null,
+        //                     "active": true,
+        //                     "timeStart": "2021-01-28T08:57:41.719Z",
+        //                     "type": "crypto",
+        //                     "typeNetwork": "internalGW",
+        //                     "idSorting": 2,
+        //                     "links": [
+        //                         {
+        //                             "tx": "https://etherscan.io/tx/",
+        //                             "address": "https://etherscan.io/address/",
+        //                             "blockChain": "Ethereum"
+        //                         }
+        //                     ]
+        //                 },
+        //                 {
+        //                     "txLimits": {
+        //                         "minDeposit": "0.001",
+        //                         "minWithdraw": "1",
+        //                         "maxWithdraw": "100000",
+        //                         "withdrawCommissionPercentage": "NaN",
+        //                         "withdrawCommissionFixed": {
+        //                             "Tron": "2",
+        //                             "Binance": "2",
+        //                             "Ethereum": "20"
+        //                         }
+        //                     },
+        //                     "id": 3,
+        //                     "status": 1,
+        //                     "symbol": "usdt",
+        //                     "title": "Tether USD",
+        //                     "logoURL": "https://cryptologos.cc/logos/tether-usdt-logo.png?v=010",
+        //                     "isDiscount": false,
+        //                     "address": "https://tether.to/",
+        //                     "description": "Tether USD",
+        //                     "decimals": 6,
+        //                     "blockChain": "",
+        //                     "precision": 6,
+        //                     "currentRate": null,
+        //                     "active": true,
+        //                     "timeStart": "2021-01-28T09:04:17.170Z",
+        //                     "type": "crypto",
+        //                     "typeNetwork": "internalGW",
+        //                     "idSorting": 0,
+        //                     "links": [
+        //                         {
+        //                             "tx": "https://etherscan.io/tx/",
+        //                             "address": "https://etherscan.io/address/",
+        //                             "blockChain": "Ethereum"
+        //                         },
+        //                         {
+        //                             "tx": "https://tronscan.org/#/transaction/",
+        //                             "address": "https://tronscan.org/#/address/",
+        //                             "blockChain": "Tron"
+        //                         },
+        //                         {
+        //                             "tx": "https://bscscan.com/tx/",
+        //                             "address": "https://bscscan.com/address/",
+        //                             "blockChain": "Binance"
+        //                         }
+        //                     ]
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> responseResult = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> currencies = this.safeList(responseResult, "currencies", new ArrayList<Object>(Arrays.asList()));
+        // using another endpoint to fetch statuses of deposits and withdrawals
+        Map<String, Object> statusesResponse = (this.publicGetTradeApiCmcAssets(new HashMap<String, Object>() {{}})).join();
+        //
+        //     {
+        //         "ZNX": {
+        //             "name": "ZeNeX Coin",
+        //             "unified_cryptoasset_id": 30,
+        //             "withdrawStatus": true,
+        //             "depositStatus": true,
+        //             "min_withdraw": 0.00001,
+        //             "max_withdraw": 10000
+        //         },
+        //         "USDT": {
+        //             "name": "Tether USD",
+        //             "unified_cryptoasset_id": 3,
+        //             "withdrawStatus": true,
+        //             "depositStatus": true,
+        //             "min_withdraw": 1,
+        //             "max_withdraw": 100000
+        //         },
+        //     }
+        //
+        statusesResponse = this.indexBy(statusesResponse, "unified_cryptoasset_id");
+        this.options.put("_temp_currencies_statuses", statusesResponse);
+        Map<String,Object> result = this.parseCurrencies(currencies);
+        ((Map<String,Object>)this.options).remove("_temp_currencies_statuses");
+        return result;
 
     }
 
-    public Object parseCurrency(Object currency)
+    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object currency)
     {
-        Map<String, Object> statusesResponse = (Map<String, Object>) this.safeDict(this.options, "_temp_currencies_statuses", new HashMap<String, Object>() {{}});
+        Map<String, Object> statusesResponse = this.safeDict(this.options, "_temp_currencies_statuses", new HashMap<String, Object>() {{}});
         String id = this.safeString(currency, "symbol");
         Long numericId = this.safeInteger(currency, "id");
-        String code = this.safeCurrencyCode(id);
-        Boolean active = (Boolean) this.safeBool(currency, "active", false);
-        Object precision = this.parseNumber(this.parsePrecision(this.safeString(currency, "precision")));
-        Map<String, Object> txLimits = (Map<String, Object>) this.safeDict(currency, "txLimits", new HashMap<String, Object>() {{}});
+        String code = this.safeCurrencyCode(id, null);
+        Boolean active = this.safeBool(currency, "active", false);
+        Double precision = this.parseNumber(this.parsePrecision(this.safeString(currency, "precision")));
+        Map<String, Object> txLimits = this.safeDict(currency, "txLimits", new HashMap<String, Object>() {{}});
         String minWithdraw = this.safeString(txLimits, "minWithdraw");
         String maxWithdraw = this.safeString(txLimits, "maxWithdraw");
         String minDeposit = this.safeString(txLimits, "minDeposit");
-        Object fee = null;
-        Map<String, Object> withdrawCommissionFixed = (Map<String, Object>) this.safeDict(txLimits, "withdrawCommissionFixed", new HashMap<String, Object>() {{}});
-        Object feesByNetworkId = new HashMap<String, Object>() {{}};
-        String blockChain = this.safeString(currency, "blockChain");
+        Double fee = null;
+        Map<String, Object> withdrawCommissionFixed = this.safeDict(txLimits, "withdrawCommissionFixed", new HashMap<String, Object>() {{}});
+        Map<String, Object> feesByNetworkId = new HashMap<String, Object>() {{}};
+        String blockChain = this.safeString(currency, "blockChain", "");
         // if only one blockChain
-        if ((!java.util.Objects.equals(blockChain, null)) && (!java.util.Objects.equals(blockChain, "")))
+        if (!java.util.Objects.equals(blockChain, ""))
         {
             fee = this.parseNumber(withdrawCommissionFixed);
-            ((Map<String, Object>)feesByNetworkId).put((String)blockChain, fee);
+            feesByNetworkId.put(blockChain, fee);
         } else
         {
-            feesByNetworkId = withdrawCommissionFixed;
+            feesByNetworkId = this.extend(withdrawCommissionFixed, new HashMap<String, Object>() {{}});
         }
-        Map<String, Object> statuses = (Map<String, Object>) this.safeDict(statusesResponse, numericId, new HashMap<String, Object>() {{}});
-        Boolean deposit = (Boolean) this.safeBool(statuses, "depositStatus");
-        Boolean withdraw = (Boolean) this.safeBool(statuses, "withdrawStatus");
-        List<Object> networkIds = new ArrayList<Object>(((Map<String, Object>)feesByNetworkId).keySet());
+        Map<String, Object> statuses = this.safeDict(statusesResponse, numericId, new HashMap<String, Object>() {{}});
+        Boolean deposit = this.safeBool(statuses, "depositStatus", null);
+        Boolean withdraw = this.safeBool(statuses, "withdrawStatus", null);
+        List<String> networkIds = new ArrayList<String>(feesByNetworkId.keySet());
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        Object networkPrecision = this.parseNumber(this.parsePrecision(this.safeString(currency, "decimals")));
+        Double networkPrecision = this.parseNumber(this.parsePrecision(this.safeString(currency, "decimals")));
         String typeRaw = this.safeString(currency, "type");
-        for (var j = 0; j < ((List<?>)networkIds).size(); j++)
+        for (var j = 0; j < networkIds.size(); j++)
         {
-            Object networkId = (networkIds == null || j < 0 || j >= networkIds.size() ? null : networkIds.get(j));
-            Object networkCode = this.networkIdToCode(networkId, code);
-            Double networkFee = this.safeNumber(feesByNetworkId, networkId);
+            String networkId = (networkIds == null || j < 0 || j >= networkIds.size() ? null : networkIds.get(j));
+            String networkCode = this.networkIdToCode(networkId, code);
+            Double networkFee = this.safeNumber(feesByNetworkId, networkId, null);
             if (!java.util.Objects.equals(networkCode, null))
             {
-                final Object finalNetworkCode = networkCode;
-                ((Map<String, Object>)networks).put((String)networkCode, new HashMap<String, Object>() {{
-    put( "id", networkId );
-    put( "network", finalNetworkCode );
-    put( "deposit", deposit );
-    put( "withdraw", withdraw );
-    put( "active", active );
-    put( "fee", networkFee );
-    put( "precision", networkPrecision );
-    put( "limits", new HashMap<String, Object>() {{
+                HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+                mapLiteral4.put("id", networkId);
+                mapLiteral4.put("network", networkCode);
+                mapLiteral4.put("deposit", deposit);
+                mapLiteral4.put("withdraw", withdraw);
+                mapLiteral4.put("active", active);
+                mapLiteral4.put("fee", networkFee);
+                mapLiteral4.put("precision", networkPrecision);
+                mapLiteral4.put("limits", new HashMap<String, Object>() {{
         put( "amount", new HashMap<String, Object>() {{
             put( "min", null );
             put( "max", null );
@@ -807,24 +810,23 @@ public class Bitteam extends BitteamApi
             put( "min", Bitteam.this.parseNumber(minDeposit) );
             put( "max", null );
         }} );
-    }} );
-    put( "info", currency );
-}});
+    }});
+                mapLiteral4.put("info", currency);
+                networks.put(networkCode, mapLiteral4);
             }
         }
-        final Object finalFee = fee;
-        return this.safeCurrencyStructure((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "numericId", numericId );
-            put( "code", code );
-            put( "name", code );
-            put( "info", currency );
-            put( "active", active );
-            put( "deposit", deposit );
-            put( "withdraw", withdraw );
-            put( "fee", finalFee );
-            put( "precision", precision );
-            put( "limits", new HashMap<String, Object>() {{
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("id", id);
+        mapLiteral5.put("numericId", numericId);
+        mapLiteral5.put("code", code);
+        mapLiteral5.put("name", code);
+        mapLiteral5.put("info", currency);
+        mapLiteral5.put("active", active);
+        mapLiteral5.put("deposit", deposit);
+        mapLiteral5.put("withdraw", withdraw);
+        mapLiteral5.put("fee", fee);
+        mapLiteral5.put("precision", precision);
+        mapLiteral5.put("limits", new HashMap<String, Object>() {{
                 put( "amount", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
@@ -837,10 +839,10 @@ public class Bitteam extends BitteamApi
                     put( "min", Bitteam.this.parseNumber(minDeposit) );
                     put( "max", null );
                 }} );
-            }} );
-            put( "type", typeRaw );
-            put( "networks", networks );
-        }}));
+            }});
+        mapLiteral5.put("type", typeRaw);
+        mapLiteral5.put("networks", networks);
+        return this.safeCurrencyStructure(mapLiteral5);
     }
 
     /**
@@ -854,61 +856,59 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(Object symbol, Object... optionalArgs)
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object timeframe = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "1m";
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            String resolution = this.safeString(this.timeframes, timeframe, timeframe);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "pairName", ((Map<String, Object>)market).get("id") );
-                put( "resolution", resolution );
-            }};
-            Map<String, Object> response = (this.historyGetApiTwHistoryPairNameResolution(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 364,
-            //             "data": [
-            //                 {
-            //                     "t": 1669593600,
-            //                     "o": 16211.259266,
-            //                     "h": 16476.985001,
-            //                     "l": 16023.714999,
-            //                     "c": 16430.636894,
-            //                     "v": 2.60150368999999
-            //                 },
-            //                 {
-            //                     "t": 1669680000,
-            //                     "o": 16430.636894,
-            //                     "h": 17065.229582,
-            //                     "l": 16346.114155,
-            //                     "c": 16882.297736,
-            //                     "v": 3.0872548400000115
-            //                 },
-            //                 ...
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> data = (List<Object>) this.safeList(result, "data", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOHLCVs(data, market, timeframe, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        String resolution = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m"));
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "pairName", market.get("id") );
+            put( "resolution", resolution );
+        }};
+        Map<String, Object> response = (this.historyGetApiTwHistoryPairNameResolution(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 364,
+        //             "data": [
+        //                 {
+        //                     "t": 1669593600,
+        //                     "o": 16211.259266,
+        //                     "h": 16476.985001,
+        //                     "l": 16023.714999,
+        //                     "c": 16430.636894,
+        //                     "v": 2.60150368999999
+        //                 },
+        //                 {
+        //                     "t": 1669680000,
+        //                     "o": 16430.636894,
+        //                     "h": 17065.229582,
+        //                     "l": 16346.114155,
+        //                     "c": 16882.297736,
+        //                     "v": 3.0872548400000115
+        //                 },
+        //                 ...
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> data = this.safeList(result, "data", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOHLCVs(data, market, java.util.Objects.requireNonNullElse(timeframe, "1m"), since, limit, false);
 
     }
 
-    public Object parseOHLCV(Object ohlcv, Object... optionalArgs)
+    public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market)
     {
         //
         //     {
@@ -920,8 +920,7 @@ public class Bitteam extends BitteamApi
         //         "v": 3.0872548400000115
         //     },
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        return new ArrayList<Object>(Arrays.asList(this.safeTimestamp(ohlcv, "t"), this.safeNumber(ohlcv, "o"), this.safeNumber(ohlcv, "h"), this.safeNumber(ohlcv, "l"), this.safeNumber(ohlcv, "c"), this.safeNumber(ohlcv, "v")));
+        return new ArrayList<Object>(Arrays.asList(this.safeTimestamp(ohlcv, "t"), this.safeNumber(ohlcv, "o", null), this.safeNumber(ohlcv, "h", null), this.safeNumber(ohlcv, "l", null), this.safeNumber(ohlcv, "c", null), this.safeNumber(ohlcv, "v", null)));
     }
 
     /**
@@ -934,53 +933,53 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(Object symbol, Object... optionalArgs)
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
+
+    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "pair", ((Map<String, Object>)market).get("id") );
-            }};
-            Map<String, Object> response = (this.publicGetTradeApiCmcOrderbookPair(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "timestamp": 1701166703284,
-            //         "bids": [
-            //             [
-            //                 2019.334988,
-            //                 0.09048525
-            //             ],
-            //             [
-            //                 1999.860002,
-            //                 0.0225
-            //             ],
-            //             ...
-            //         ],
-            //         "asks": [
-            //             [
-            //                 2019.334995,
-            //                 0.00899078
-            //             ],
-            //             [
-            //                 2019.335013,
-            //                 0.09833052
-            //             ],
-            //             ...
-            //         ]
-            //     }
-            //
-            Long timestamp = this.safeInteger(response, "timestamp");
-            Map<String, Object> orderbook = (Map<String, Object>) this.parseOrderBook(response, symbol, timestamp);
-            return orderbook;
-        }).thenApply(OrderBook::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "pair", market.get("id") );
+        }};
+        Map<String, Object> response = (this.publicGetTradeApiCmcOrderbookPair(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "timestamp": 1701166703284,
+        //         "bids": [
+        //             [
+        //                 2019.334988,
+        //                 0.09048525
+        //             ],
+        //             [
+        //                 1999.860002,
+        //                 0.0225
+        //             ],
+        //             ...
+        //         ],
+        //         "asks": [
+        //             [
+        //                 2019.334995,
+        //                 0.00899078
+        //             ],
+        //             [
+        //                 2019.335013,
+        //                 0.09833052
+        //             ],
+        //             ...
+        //         ]
+        //     }
+        //
+        Long timestamp = this.safeInteger(response, "timestamp");
+        Map<String, Object> orderbook = this.parseOrderBook(response, symbol, timestamp, "bids", "asks", 0, 1, 2);
+        return orderbook;
 
     }
 
@@ -996,120 +995,118 @@ public class Bitteam extends BitteamApi
      * @param {string} [params.type] the status of the order - 'active', 'closed', 'cancelled', 'all', 'history' (default 'all')
      * @returns {Order[]} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            String type = this.safeString(parameters, "type", "all");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "type", type );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("pair", ((Map<String, Object>)market).get("id"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Map<String, Object> response = (this.privateGetTradeApiCcxtOrdersOfUser(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 3,
-            //             "orders": [
-            //                 {
-            //                     "id": 106733026,
-            //                     "orderId": null,
-            //                     "userId": 21639,
-            //                     "pair": "btc_usdt",
-            //                     "pairId": 22,
-            //                     "quantity": "0.00001",
-            //                     "price": "40",
-            //                     "executedPrice": "0",
-            //                     "fee": null,
-            //                     "orderCid": null,
-            //                     "executed": "0",
-            //                     "expires": null,
-            //                     "baseDecimals": 8,
-            //                     "quoteDecimals": 6,
-            //                     "timestamp": 1700594804,
-            //                     "status": "inactive",
-            //                     "side": "buy",
-            //                     "type": "limit",
-            //                     "createdAt": "2023-11-21T19:26:43.868Z",
-            //                     "updatedAt": "2023-11-21T19:26:43.868Z"
-            //                 },
-            //                 {
-            //                     "id": 106733308,
-            //                     "orderId": "13074362",
-            //                     "userId": 21639,
-            //                     "pair": "btc_usdt",
-            //                     "pairId": 22,
-            //                     "quantity": "0.00001",
-            //                     "price": "50000",
-            //                     "executedPrice": "37017.495008",
-            //                     "fee": {
-            //                         "amount": "0.00000002",
-            //                         "symbol": "btc",
-            //                         "userId": 21639,
-            //                         "decimals": 8,
-            //                         "symbolId": 11
-            //                     },
-            //                     "orderCid": null,
-            //                     "executed": "0.00001",
-            //                     "expires": null,
-            //                     "baseDecimals": 8,
-            //                     "quoteDecimals": 6,
-            //                     "timestamp": 1700594959,
-            //                     "status": "executed",
-            //                     "side": "buy",
-            //                     "type": "limit",
-            //                     "createdAt": "2023-11-21T19:29:19.946Z",
-            //                     "updatedAt": "2023-11-21T19:29:19.946Z"
-            //                 },
-            //                 {
-            //                     "id": 106734455,
-            //                     "orderId": "13248984",
-            //                     "userId": 21639,
-            //                     "pair": "eth_usdt",
-            //                     "pairId": 2,
-            //                     "quantity": "0.001",
-            //                     "price": "1750",
-            //                     "executedPrice": "0",
-            //                     "fee": null,
-            //                     "orderCid": null,
-            //                     "executed": "0",
-            //                     "expires": null,
-            //                     "baseDecimals": 18,
-            //                     "quoteDecimals": 6,
-            //                     "timestamp": 1700595523,
-            //                     "status": "accepted",
-            //                     "side": "buy",
-            //                     "type": "limit",
-            //                     "createdAt": "2023-11-21T19:38:43.530Z",
-            //                     "updatedAt": "2023-11-21T19:38:43.530Z"
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> orders = (List<Object>) this.safeList(result, "orders", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOrders(orders, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        String type = this.safeString(parameters, "type", "all");
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "type", type );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("pair", market.get("id"));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> response = (this.privateGetTradeApiCcxtOrdersOfUser(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 3,
+        //             "orders": [
+        //                 {
+        //                     "id": 106733026,
+        //                     "orderId": null,
+        //                     "userId": 21639,
+        //                     "pair": "btc_usdt",
+        //                     "pairId": 22,
+        //                     "quantity": "0.00001",
+        //                     "price": "40",
+        //                     "executedPrice": "0",
+        //                     "fee": null,
+        //                     "orderCid": null,
+        //                     "executed": "0",
+        //                     "expires": null,
+        //                     "baseDecimals": 8,
+        //                     "quoteDecimals": 6,
+        //                     "timestamp": 1700594804,
+        //                     "status": "inactive",
+        //                     "side": "buy",
+        //                     "type": "limit",
+        //                     "createdAt": "2023-11-21T19:26:43.868Z",
+        //                     "updatedAt": "2023-11-21T19:26:43.868Z"
+        //                 },
+        //                 {
+        //                     "id": 106733308,
+        //                     "orderId": "13074362",
+        //                     "userId": 21639,
+        //                     "pair": "btc_usdt",
+        //                     "pairId": 22,
+        //                     "quantity": "0.00001",
+        //                     "price": "50000",
+        //                     "executedPrice": "37017.495008",
+        //                     "fee": {
+        //                         "amount": "0.00000002",
+        //                         "symbol": "btc",
+        //                         "userId": 21639,
+        //                         "decimals": 8,
+        //                         "symbolId": 11
+        //                     },
+        //                     "orderCid": null,
+        //                     "executed": "0.00001",
+        //                     "expires": null,
+        //                     "baseDecimals": 8,
+        //                     "quoteDecimals": 6,
+        //                     "timestamp": 1700594959,
+        //                     "status": "executed",
+        //                     "side": "buy",
+        //                     "type": "limit",
+        //                     "createdAt": "2023-11-21T19:29:19.946Z",
+        //                     "updatedAt": "2023-11-21T19:29:19.946Z"
+        //                 },
+        //                 {
+        //                     "id": 106734455,
+        //                     "orderId": "13248984",
+        //                     "userId": 21639,
+        //                     "pair": "eth_usdt",
+        //                     "pairId": 2,
+        //                     "quantity": "0.001",
+        //                     "price": "1750",
+        //                     "executedPrice": "0",
+        //                     "fee": null,
+        //                     "orderCid": null,
+        //                     "executed": "0",
+        //                     "expires": null,
+        //                     "baseDecimals": 18,
+        //                     "quoteDecimals": 6,
+        //                     "timestamp": 1700595523,
+        //                     "status": "accepted",
+        //                     "side": "buy",
+        //                     "type": "limit",
+        //                     "createdAt": "2023-11-21T19:38:43.530Z",
+        //                     "updatedAt": "2023-11-21T19:38:43.530Z"
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> orders = this.safeList(result, "orders", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOrders(orders, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -1123,66 +1120,66 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", id );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-            }
-            Map<String, Object> response = (this.privateGetTradeApiCcxtOrderId(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "id": 106494347,
-            //             "orderId": "13214332",
-            //             "userId": 15912,
-            //             "pair": "eth_usdt",
-            //             "pairId": 2,
-            //             "quantity": "0.00448598",
-            //             "price": "2015.644995",
-            //             "executedPrice": "2015.644995",
-            //             "fee": {
-            //                 "amount": "0",
-            //                 "symbol": "eth",
-            //                 "userId": 15912,
-            //                 "decimals": 18,
-            //                 "symbolId": 2,
-            //                 "discountAmount": "0",
-            //                 "discountSymbol": "btt",
-            //                 "discountDecimals": 18,
-            //                 "discountSymbolId": 5
-            //             },
-            //             "orderCid": null,
-            //             "executed": "0.00448598",
-            //             "expires": null,
-            //             "baseDecimals": 18,
-            //             "quoteDecimals": 6,
-            //             "timestamp": 1700470476,
-            //             "status": "executed",
-            //             "side": "buy",
-            //             "type": "limit",
-            //             "stopPrice": null,
-            //             "slippage": null
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(result, market);
-        }).thenApply(Order::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", id );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+        }
+        Map<String, Object> response = (this.privateGetTradeApiCcxtOrderId(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "id": 106494347,
+        //             "orderId": "13214332",
+        //             "userId": 15912,
+        //             "pair": "eth_usdt",
+        //             "pairId": 2,
+        //             "quantity": "0.00448598",
+        //             "price": "2015.644995",
+        //             "executedPrice": "2015.644995",
+        //             "fee": {
+        //                 "amount": "0",
+        //                 "symbol": "eth",
+        //                 "userId": 15912,
+        //                 "decimals": 18,
+        //                 "symbolId": 2,
+        //                 "discountAmount": "0",
+        //                 "discountSymbol": "btt",
+        //                 "discountDecimals": 18,
+        //                 "discountSymbolId": 5
+        //             },
+        //             "orderCid": null,
+        //             "executed": "0.00448598",
+        //             "expires": null,
+        //             "baseDecimals": 18,
+        //             "quoteDecimals": 6,
+        //             "timestamp": 1700470476,
+        //             "status": "executed",
+        //             "side": "buy",
+        //             "type": "limit",
+        //             "stopPrice": null,
+        //             "slippage": null
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, result), market);
 
     }
 
@@ -1197,24 +1194,22 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "type", "active" );
-            }};
-            return (this.fetchOrders((Object)(symbol), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "type", "active" );
+        }};
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -1229,24 +1224,22 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "type", "closed" );
-            }};
-            return (this.fetchOrders((Object)(symbol), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "type", "closed" );
+        }};
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -1261,24 +1254,22 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> fetchCanceledOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchCanceledOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchCanceledOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "type", "cancelled" );
-            }};
-            return (this.fetchOrders((Object)(symbol), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "type", "cancelled" );
+        }};
+        return (this.fetchOrders(symbol, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -1295,62 +1286,60 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<Order> createOrder(Object symbol, Object type2, Object side, Object amount, Object... optionalArgs)
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
-        final Object type3 = type2;
-        return BaseExchange.supplyAsync(() -> {
-            Object type = type3;
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    }
+
+    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
+    {
+
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("pairId", this.safeString(market, "numericId"));
+        request.put("type", type);
+        request.put("side", side);
+        request.put("amount", this.amountToPrecision(symbol, amount));
+        if (java.util.Objects.equals(type, "limit"))
+        {
+            if (java.util.Objects.equals(price, null))
             {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            final Object finalType = type;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "pairId", Bitteam.this.safeString(market, "numericId") );
-                put( "type", finalType );
-                put( "side", side );
-                put( "amount", Bitteam.this.amountToPrecision(symbol, amount) );
-            }};
-            if (java.util.Objects.equals(type, "limit"))
+                throw new ArgumentsRequired((((this.id + " createOrder() requires a price argument for a ") + type) + " order")) ;
+            } else
             {
-                if (java.util.Objects.equals(price, null))
-                {
-                    throw new ArgumentsRequired((((this.id + " createOrder() requires a price argument for a ") + type) + " order")) ;
-                } else
-                {
-                    ((Map<String, Object>)request).put("price", this.priceToPrecision(symbol, price));
-                }
+                request.put("price", this.priceToPrecision(symbol, price));
             }
-            Map<String, Object> response = (this.privatePostTradeApiCcxtOrdercreate(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "id": 106733308,
-            //             "userId": 21639,
-            //             "quantity": "0.00001",
-            //             "pair": "btc_usdt",
-            //             "side": "buy",
-            //             "price": "50000",
-            //             "executed": "0",
-            //             "executedPrice": "0",
-            //             "status": "created",
-            //             "baseDecimals": 8,
-            //             "quoteDecimals": 6,
-            //             "pairId": 22,
-            //             "type": "limit",
-            //             "stopPrice": null,
-            //             "slippage": null,
-            //             "timestamp": "1700594959"
-            //         }
-            //     }
-            //
-            Map<String, Object> order = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(order, market);
-        }).thenApply(Order::new);
+        }
+        Map<String, Object> response = (this.privatePostTradeApiCcxtOrdercreate(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "id": 106733308,
+        //             "userId": 21639,
+        //             "quantity": "0.00001",
+        //             "pair": "btc_usdt",
+        //             "side": "buy",
+        //             "price": "50000",
+        //             "executed": "0",
+        //             "executedPrice": "0",
+        //             "status": "created",
+        //             "baseDecimals": 8,
+        //             "quoteDecimals": 6,
+        //             "pairId": 22,
+        //             "type": "limit",
+        //             "stopPrice": null,
+        //             "slippage": null,
+        //             "timestamp": "1700594959"
+        //         }
+        //     }
+        //
+        Map<String, Object> order = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, order), market);
 
     }
 
@@ -1364,32 +1353,32 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", id );
-            }};
-            Map<String, Object> response = (this.privatePostTradeApiCcxtCancelorder(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "message": "The request to cancel your order was received"
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(result);
-        }).thenApply(Order::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", id );
+        }};
+        Map<String, Object> response = (this.privatePostTradeApiCcxtCancelorder(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "message": "The request to cancel your order was received"
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, result), null);
 
     }
 
@@ -1402,44 +1391,44 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object market = null;
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("pairId", this.safeString(market, "numericId"));
-            } else
-            {
-                ((Map<String, Object>)request).put("pairId", "0"); // '0' for all markets
-            }
-            Map<String, Object> response = (this.privatePostTradeApiCcxtCancelAllOrder(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "message":"The request to cancel all your orders was received"
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> orders = new ArrayList<Object>(Arrays.asList(result));
-            return this.parseOrders(orders, market);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = null;
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("pairId", this.safeString(market, "numericId"));
+        } else
+        {
+            request.put("pairId", "0"); // '0' for all markets
+        }
+        Map<String, Object> response = (this.privatePostTradeApiCcxtCancelAllOrder(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "message":"The request to cancel all your orders was received"
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> orders = new ArrayList<Object>(Arrays.asList(result));
+        return this.parseOrders(orders, market, null, null, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseOrder(Object order, Object... optionalArgs)
+    public Order parseOrder(Map<String, Object> order, Map<String, Object> market)
     {
         //
         // fetchOrders
@@ -1526,12 +1515,11 @@ public class Bitteam extends BitteamApi
         //         "timestamp": "1700594959"
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String id = this.safeString(order, "id");
         String marketId = this.safeString(order, "pair");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String clientOrderId = this.safeString(order, "orderCid");
-        Object timestamp = null;
+        Long timestamp = null;
         String createdAt = this.safeString(order, "createdAt");
         if (!java.util.Objects.equals(createdAt, null))
         {
@@ -1545,48 +1533,45 @@ public class Bitteam extends BitteamApi
         String status = this.parseOrderStatus(this.safeString(order, "status"));
         String type = this.parseOrderType(this.safeString(order, "type"));
         String side = this.safeString(order, "side");
-        Map<String, Object> feeRaw = (Map<String, Object>) this.safeDict(order, "fee");
+        Map<String, Object> feeRaw = this.safeDict(order, "fee", null);
         String price = this.safeString(order, "price");
         String amount = this.safeString(order, "quantity");
         String filled = this.safeString(order, "executed");
-        Object fee = null;
+        Map<String, Object> fee = null;
         if (!java.util.Objects.equals(feeRaw, null))
         {
             String feeCost = this.safeString(feeRaw, "amount");
             String feeCurrencyId = this.safeString(feeRaw, "symbol");
             fee = new HashMap<String, Object>() {{
-                put( "currency", Bitteam.this.safeCurrencyCode(feeCurrencyId) );
+                put( "currency", Bitteam.this.safeCurrencyCode(feeCurrencyId, null) );
                 put( "cost", feeCost );
                 put( "rate", null );
             }};
         }
-        final Object finalTimestamp = timestamp;
-        final Object finalMarket = market;
-        final Object finalFee = fee;
-        return this.safeOrder((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "clientOrderId", clientOrderId );
-            put( "timestamp", finalTimestamp );
-            put( "datetime", Bitteam.this.iso8601(finalTimestamp) );
-            put( "lastTradeTimestamp", null );
-            put( "lastUpdateTimestamp", lastUpdateTimestamp );
-            put( "status", status );
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
-            put( "type", type );
-            put( "timeInForce", "GTC" );
-            put( "side", side );
-            put( "price", price );
-            put( "triggerPrice", Bitteam.this.safeString(order, "stopPrice") );
-            put( "average", null );
-            put( "amount", amount );
-            put( "cost", null );
-            put( "filled", filled );
-            put( "remaining", null );
-            put( "fee", finalFee );
-            put( "trades", null );
-            put( "info", order );
-            put( "postOnly", false );
-        }}), market);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("id", id);
+        mapLiteral6.put("clientOrderId", clientOrderId);
+        mapLiteral6.put("timestamp", timestamp);
+        mapLiteral6.put("datetime", this.iso8601(timestamp));
+        mapLiteral6.put("lastTradeTimestamp", null);
+        mapLiteral6.put("lastUpdateTimestamp", lastUpdateTimestamp);
+        mapLiteral6.put("status", status);
+        mapLiteral6.put("symbol", marketResolved.get("symbol"));
+        mapLiteral6.put("type", type);
+        mapLiteral6.put("timeInForce", "GTC");
+        mapLiteral6.put("side", side);
+        mapLiteral6.put("price", price);
+        mapLiteral6.put("triggerPrice", this.safeString(order, "stopPrice"));
+        mapLiteral6.put("average", null);
+        mapLiteral6.put("amount", amount);
+        mapLiteral6.put("cost", null);
+        mapLiteral6.put("filled", filled);
+        mapLiteral6.put("remaining", null);
+        mapLiteral6.put("fee", fee);
+        mapLiteral6.put("trades", null);
+        mapLiteral6.put("info", order);
+        mapLiteral6.put("postOnly", false);
+        return this.safeOrder(mapLiteral6, marketResolved);
     }
 
     public String parseOrderStatus(String status)
@@ -1613,7 +1598,7 @@ public class Bitteam extends BitteamApi
         return this.safeString(statuses, status, status);
     }
 
-    public String parseValueToPricision(Map<String, Object> valueObject, Object valueKey, Object preciseObject, Object precisionKey)
+    public String parseValueToPricision(Map<String, Object> valueObject, String valueKey, Map<String, Object> preciseObject, String precisionKey)
     {
         String valueRawString = this.safeString(valueObject, valueKey);
         String precisionRawString = this.safeString(preciseObject, precisionKey);
@@ -1621,7 +1606,7 @@ public class Bitteam extends BitteamApi
         {
             return null;
         }
-        Object precisionString = this.parsePrecision(precisionRawString);
+        String precisionString = this.parsePrecision(precisionRawString);
         return Precise.stringMul(valueRawString, precisionString);
     }
 
@@ -1634,63 +1619,62 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(Object... optionalArgs)
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    }
+
+    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            List<Object> response = (this.publicGetTradeApiCmcSummary()).join();
-            //
-            //     [
-            //         {
-            //             "trading_pairs": "BTC_USDT",
-            //             "base_currency": "BTC",
-            //             "quote_currency": "USDT",
-            //             "last_price": 37669.955001,
-            //             "lowest_ask": 37670.055,
-            //             "highest_bid": 37669.955,
-            //             "base_volume": 6.81156888,
-            //             "quote_volume": 257400.516878529,
-            //             "price_change_percent_24h": -0.29,
-            //             "highest_price_24h": 38389.994463,
-            //             "lowest_price_24h": 37574.894999
-            //         },
-            //         {
-            //             "trading_pairs": "BNB_USDT",
-            //             "base_currency": "BNB",
-            //             "quote_currency": "USDT",
-            //             "last_price": 233.525142,
-            //             "lowest_ask": 233.675,
-            //             "highest_bid": 233.425,
-            //             "base_volume": 245.0199339,
-            //             "quote_volume": 57356.91823827642,
-            //             "price_change_percent_24h": -0.32,
-            //             "highest_price_24h": 236.171123,
-            //             "lowest_price_24h": 231.634637
-            //         },
-            //         ...
-            //     ]
-            //
-            List<Object> tickers = new ArrayList<Object>(Arrays.asList());
-            List<Object> rawTickers = new ArrayList<Object>(Arrays.asList());
-            if ((response instanceof List))
-            {
-                rawTickers = response;
-            }
-            for (var i = 0; i < ((List<?>)rawTickers).size(); i++)
-            {
-                Object rawTicker = (rawTickers == null || i < 0 || i >= rawTickers.size() ? null : rawTickers.get(i));
-                Map<String, Object> ticker = (Map<String, Object>) this.parseTicker(rawTicker);
-                ((List<Object>)tickers).add(ticker);
-            }
-            return this.filterByArrayTickers(tickers, "symbol", symbols);
-        }).thenApply(Tickers::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<Object> response = (this.publicGetTradeApiCmcSummary(new HashMap<String, Object>() {{}})).join();
+        //
+        //     [
+        //         {
+        //             "trading_pairs": "BTC_USDT",
+        //             "base_currency": "BTC",
+        //             "quote_currency": "USDT",
+        //             "last_price": 37669.955001,
+        //             "lowest_ask": 37670.055,
+        //             "highest_bid": 37669.955,
+        //             "base_volume": 6.81156888,
+        //             "quote_volume": 257400.516878529,
+        //             "price_change_percent_24h": -0.29,
+        //             "highest_price_24h": 38389.994463,
+        //             "lowest_price_24h": 37574.894999
+        //         },
+        //         {
+        //             "trading_pairs": "BNB_USDT",
+        //             "base_currency": "BNB",
+        //             "quote_currency": "USDT",
+        //             "last_price": 233.525142,
+        //             "lowest_ask": 233.675,
+        //             "highest_bid": 233.425,
+        //             "base_volume": 245.0199339,
+        //             "quote_volume": 57356.91823827642,
+        //             "price_change_percent_24h": -0.32,
+        //             "highest_price_24h": 236.171123,
+        //             "lowest_price_24h": 231.634637
+        //         },
+        //         ...
+        //     ]
+        //
+        List<Object> tickers = new ArrayList<Object>(Arrays.asList());
+        List<Object> rawTickers = new ArrayList<Object>(Arrays.asList());
+        if ((response instanceof List))
+        {
+            rawTickers = response;
+        }
+        for (var i = 0; i < rawTickers.size(); i++)
+        {
+            Map<String, Object> ticker = (Map<String, Object>) this.parseTicker(this.safeDict(rawTickers, i, new HashMap<String, Object>() {{}}), null);
+            tickers.add(ticker);
+        }
+        return this.filterByArrayTickers(tickers, "symbol", symbols);
 
     }
 
@@ -1703,212 +1687,213 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Object... optionalArgs)
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    }
+
+    private Object fetchTickerCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "name", ((Map<String, Object>)market).get("id") );
-            }};
-            Map<String, Object> response = (this.publicGetTradeApiPairName(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "pair": {
-            //                 "id": 2,
-            //                 "name": "eth_usdt",
-            //                 "baseAssetId": 2,
-            //                 "quoteAssetId": 3,
-            //                 "fullName": "ETH USDT",
-            //                 "description": "ETH   USDT",
-            //                 "lastBuy": "1976.715012",
-            //                 "lastSell": "1971.995006",
-            //                 "lastPrice": "1976.715012",
-            //                 "change24": "1.02",
-            //                 "volume24": 24.0796457,
-            //                 "volume24USD": 44282.347995912205,
-            //                 "active": true,
-            //                 "baseStep": 8,
-            //                 "quoteStep": 6,
-            //                 "status": 1,
-            //                 "settings": {
-            //                     "limit_usd": "0.1",
-            //                     "price_max": "10000000000000",
-            //                     "price_min": "1",
-            //                     "price_tick": "1",
-            //                     "pricescale": 10000,
-            //                     "lot_size_max": "1000000000000000",
-            //                     "lot_size_min": "1",
-            //                     "lot_size_tick": "1",
-            //                     "price_view_min": 6,
-            //                     "default_slippage": 10,
-            //                     "lot_size_view_min": 6
-            //                 },
-            //                 "asks": [
-            //                     {
-            //                     "price": "1976.405003",
-            //                     "quantity": "0.0051171",
-            //                     "amount": "10.1134620408513"
-            //                     },
-            //                     {
-            //                     "price": "1976.405013",
-            //                     "quantity": "0.09001559",
-            //                     "amount": "177.90726332415267"
-            //                     },
-            //                     {
-            //                     "price": "2010.704988",
-            //                     "quantity": "0.00127892",
-            //                     "amount": "2.57153082325296"
-            //                     }
-            //                 ],
-            //                 "bids": [
-            //                     {
-            //                     "price": "1976.404988",
-            //                     "quantity": "0.09875861",
-            //                     "amount": "195.18700941194668"
-            //                     },
-            //                     {
-            //                     "price": "1905.472973",
-            //                     "quantity": "0.00263591",
-            //                     "amount": "5.02265526426043"
-            //                     },
-            //                     {
-            //                     "price": "1904.274973",
-            //                     "quantity": "0.09425304",
-            //                     "amount": "179.48370520116792"
-            //                     }
-            //                 ],
-            //                 "updateId": "78",
-            //                 "timeStart": "2021-01-28T09:19:30.706Z",
-            //                 "makerFee": 200,
-            //                 "takerFee": 200,
-            //                 "quoteVolume24": 49125.1374009045,
-            //                 "lowPrice24": 1966.704999,
-            //                 "highPrice24": 2080.354997,
-            //                 "baseCurrency": {
-            //                     "id": 2,
-            //                     "status": 1,
-            //                     "symbol": "eth",
-            //                     "title": "Ethereum",
-            //                     "logoURL": "https://ethereum.org/static/6b935ac0e6194247347855dc3d328e83/34ca5/eth-diamond-black.png",
-            //                     "isDiscount": false,
-            //                     "address": "https://ethereum.org/",
-            //                     "description": "Ethereum ETH",
-            //                     "decimals": 18,
-            //                     "blockChain": "Ethereum",
-            //                     "precision": 8,
-            //                     "currentRate": null,
-            //                     "active": true,
-            //                     "timeStart": "2021-01-28T08:57:41.719Z",
-            //                     "txLimits": {
-            //                         "minDeposit": "100000000000000",
-            //                         "maxWithdraw": "10000000000000000000000",
-            //                         "minWithdraw": "20000000000000000",
-            //                         "withdrawCommissionFixed": "5000000000000000",
-            //                         "withdrawCommissionPercentage": "NaN"
-            //                     },
-            //                     "type": "crypto",
-            //                     "typeNetwork": "internalGW",
-            //                     "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTAgMTVDMCA2LjcxNTczIDYuNzE1NzMgMCAxNSAwVjBDMjMuMjg0MyAwIDMwIDYuNzE1NzMgMzAgMTVWMTVDMzAgMjMuMjg0MyAyMy4yODQzIDMwIDE1IDMwVjMwQzYuNzE1NzMgMzAgMCAyMy4yODQzIDAgMTVWMTVaIiBmaWxsPSJibGFjayIvPgo8cGF0aCBkPSJNMTQuOTU1NyAxOS45NzM5TDkgMTYuMzUwOUwxNC45NTIxIDI1TDIwLjkxMDkgMTYuMzUwOUwxNC45NTIxIDE5Ljk3MzlIMTQuOTU1N1pNMTUuMDQ0MyA1TDkuMDkwOTUgMTUuMTg1M0wxNS4wNDQzIDE4LjgxNDZMMjEgMTUuMTg5MUwxNS4wNDQzIDVaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K",
-            //                     "idSorting": 2,
-            //                     "links": [
-            //                         {
-            //                             "tx": "https://etherscan.io/tx/",
-            //                             "address": "https://etherscan.io/address/",
-            //                             "blockChain": "Ethereum"
-            //                         }
-            //                     ],
-            //                     "clientTxLimits": {
-            //                         "minDeposit": "0.0001",
-            //                         "minWithdraw": "0.02",
-            //                         "maxWithdraw": "10000",
-            //                         "withdrawCommissionPercentage": "NaN",
-            //                         "withdrawCommissionFixed": "0.005"
-            //                     }
-            //                 },
-            //                 "quoteCurrency": {
-            //                     "id": 3,
-            //                     "status": 1,
-            //                     "symbol": "usdt",
-            //                     "title": "Tether USD",
-            //                     "logoURL": "https://cryptologos.cc/logos/tether-usdt-logo.png?v=010",
-            //                     "isDiscount": false,
-            //                     "address": "https://tether.to/",
-            //                     "description": "Tether USD",
-            //                     "decimals": 6,
-            //                     "blockChain": "",
-            //                     "precision": 6,
-            //                     "currentRate": null,
-            //                     "active": true,
-            //                     "timeStart": "2021-01-28T09:04:17.170Z",
-            //                     "txLimits": {
-            //                         "minDeposit": "1000",
-            //                         "maxWithdraw": "100000000000",
-            //                         "minWithdraw": "1000000",
-            //                         "withdrawCommissionFixed": {
-            //                             "Tron": "2000000",
-            //                             "Binance": "2000000000000000000",
-            //                             "Ethereum": "20000000"
-            //                         },
-            //                         "withdrawCommissionPercentage": "NaN"
-            //                     },
-            //                     "type": "crypto",
-            //                     "typeNetwork": "internalGW",
-            //                     "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTAgMTVDMCA2LjcxNTczIDYuNzE1NzMgMCAxNSAwVjBDMjMuMjg0MyAwIDMwIDYuNzE1NzMgMzAgMTVWMTVDMzAgMjMuMjg0MyAyMy4yODQzIDMwIDE1IDMwVjMwQzYuNzE1NzMgMzAgMCAyMy4yODQzIDAgMTVWMTVaIiBmaWxsPSIjNkZBNjg4Ii8+CjxwYXRoIGZpbGwtcnVsZT0iZXZlbm9kZCIgY2xpcC1ydWxlPSJldmVub2RkIiBkPSJNMjMgN0g3VjExSDEzVjEyLjA2MkM4Ljk5MjAyIDEyLjMxNDYgNiAxMy4zMTAyIDYgMTQuNUM2IDE1LjY4OTggOC45OTIwMiAxNi42ODU0IDEzIDE2LjkzOFYyM0gxN1YxNi45MzhDMjEuMDA4IDE2LjY4NTQgMjQgMTUuNjg5OCAyNCAxNC41QzI0IDEzLjMxMDIgMjEuMDA4IDEyLjMxNDYgMTcgMTIuMDYyVjExSDIzVjdaTTcuNSAxNC41QzcuNSAxMy40NjA2IDkuMzMzMzMgMTIuMzY4IDEzIDEyLjA3NTZWMTUuNUgxN1YxMi4wNzU5QzIwLjkzODQgMTIuMzkyNyAyMi41IDEzLjYzMzkgMjIuNSAxNC41QzIyLjUgMTUuMzIyIDIwLjAwMDggMTUuODA2MSAxNyAxNS45NTI1QzE1LjcwODIgMTYuMDQ2MiAxMy43OTUxIDE1Ljk4MjYgMTMgMTUuOTM5MUM5Ljk5OTIxIDE1Ljc1NTkgNy41IDE1LjE4MDkgNy41IDE0LjVaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K",
-            //                     "idSorting": 0,
-            //                     "links": [
-            //                         {
-            //                             "tx": "https://etherscan.io/tx/",
-            //                             "address": "https://etherscan.io/address/",
-            //                             "blockChain": "Ethereum"
-            //                         },
-            //                         {
-            //                             "tx": "https://tronscan.org/#/transaction/",
-            //                             "address": "https://tronscan.org/#/address/",
-            //                             "blockChain": "Tron"
-            //                         },
-            //                         {
-            //                             "tx": "https://bscscan.com/tx/",
-            //                             "address": "https://bscscan.com/address/",
-            //                             "blockChain": "Binance"
-            //                         }
-            //                     ],
-            //                     "clientTxLimits": {
-            //                         "minDeposit": "0.001",
-            //                         "minWithdraw": "1",
-            //                         "maxWithdraw": "100000",
-            //                         "withdrawCommissionPercentage": "NaN",
-            //                         "withdrawCommissionFixed": {
-            //                             "Tron": "2",
-            //                             "Binance": "2",
-            //                             "Ethereum": "20"
-            //                         }
-            //                     }
-            //                 },
-            //                 "quantities": {
-            //                     "asks": "5.58760757",
-            //                     "bids": "2226.98663823032198"
-            //                 }
-            //             }
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            Map<String, Object> pair = (Map<String, Object>) this.safeDict(result, "pair", new HashMap<String, Object>() {{}});
-            return this.parseTicker(pair, market);
-        }).thenApply(Ticker::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "name", market.get("id") );
+        }};
+        Map<String, Object> response = (this.publicGetTradeApiPairName(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "pair": {
+        //                 "id": 2,
+        //                 "name": "eth_usdt",
+        //                 "baseAssetId": 2,
+        //                 "quoteAssetId": 3,
+        //                 "fullName": "ETH USDT",
+        //                 "description": "ETH   USDT",
+        //                 "lastBuy": "1976.715012",
+        //                 "lastSell": "1971.995006",
+        //                 "lastPrice": "1976.715012",
+        //                 "change24": "1.02",
+        //                 "volume24": 24.0796457,
+        //                 "volume24USD": 44282.347995912205,
+        //                 "active": true,
+        //                 "baseStep": 8,
+        //                 "quoteStep": 6,
+        //                 "status": 1,
+        //                 "settings": {
+        //                     "limit_usd": "0.1",
+        //                     "price_max": "10000000000000",
+        //                     "price_min": "1",
+        //                     "price_tick": "1",
+        //                     "pricescale": 10000,
+        //                     "lot_size_max": "1000000000000000",
+        //                     "lot_size_min": "1",
+        //                     "lot_size_tick": "1",
+        //                     "price_view_min": 6,
+        //                     "default_slippage": 10,
+        //                     "lot_size_view_min": 6
+        //                 },
+        //                 "asks": [
+        //                     {
+        //                     "price": "1976.405003",
+        //                     "quantity": "0.0051171",
+        //                     "amount": "10.1134620408513"
+        //                     },
+        //                     {
+        //                     "price": "1976.405013",
+        //                     "quantity": "0.09001559",
+        //                     "amount": "177.90726332415267"
+        //                     },
+        //                     {
+        //                     "price": "2010.704988",
+        //                     "quantity": "0.00127892",
+        //                     "amount": "2.57153082325296"
+        //                     }
+        //                 ],
+        //                 "bids": [
+        //                     {
+        //                     "price": "1976.404988",
+        //                     "quantity": "0.09875861",
+        //                     "amount": "195.18700941194668"
+        //                     },
+        //                     {
+        //                     "price": "1905.472973",
+        //                     "quantity": "0.00263591",
+        //                     "amount": "5.02265526426043"
+        //                     },
+        //                     {
+        //                     "price": "1904.274973",
+        //                     "quantity": "0.09425304",
+        //                     "amount": "179.48370520116792"
+        //                     }
+        //                 ],
+        //                 "updateId": "78",
+        //                 "timeStart": "2021-01-28T09:19:30.706Z",
+        //                 "makerFee": 200,
+        //                 "takerFee": 200,
+        //                 "quoteVolume24": 49125.1374009045,
+        //                 "lowPrice24": 1966.704999,
+        //                 "highPrice24": 2080.354997,
+        //                 "baseCurrency": {
+        //                     "id": 2,
+        //                     "status": 1,
+        //                     "symbol": "eth",
+        //                     "title": "Ethereum",
+        //                     "logoURL": "https://ethereum.org/static/6b935ac0e6194247347855dc3d328e83/34ca5/eth-diamond-black.png",
+        //                     "isDiscount": false,
+        //                     "address": "https://ethereum.org/",
+        //                     "description": "Ethereum ETH",
+        //                     "decimals": 18,
+        //                     "blockChain": "Ethereum",
+        //                     "precision": 8,
+        //                     "currentRate": null,
+        //                     "active": true,
+        //                     "timeStart": "2021-01-28T08:57:41.719Z",
+        //                     "txLimits": {
+        //                         "minDeposit": "100000000000000",
+        //                         "maxWithdraw": "10000000000000000000000",
+        //                         "minWithdraw": "20000000000000000",
+        //                         "withdrawCommissionFixed": "5000000000000000",
+        //                         "withdrawCommissionPercentage": "NaN"
+        //                     },
+        //                     "type": "crypto",
+        //                     "typeNetwork": "internalGW",
+        //                     "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTAgMTVDMCA2LjcxNTczIDYuNzE1NzMgMCAxNSAwVjBDMjMuMjg0MyAwIDMwIDYuNzE1NzMgMzAgMTVWMTVDMzAgMjMuMjg0MyAyMy4yODQzIDMwIDE1IDMwVjMwQzYuNzE1NzMgMzAgMCAyMy4yODQzIDAgMTVWMTVaIiBmaWxsPSJibGFjayIvPgo8cGF0aCBkPSJNMTQuOTU1NyAxOS45NzM5TDkgMTYuMzUwOUwxNC45NTIxIDI1TDIwLjkxMDkgMTYuMzUwOUwxNC45NTIxIDE5Ljk3MzlIMTQuOTU1N1pNMTUuMDQ0MyA1TDkuMDkwOTUgMTUuMTg1M0wxNS4wNDQzIDE4LjgxNDZMMjEgMTUuMTg5MUwxNS4wNDQzIDVaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K",
+        //                     "idSorting": 2,
+        //                     "links": [
+        //                         {
+        //                             "tx": "https://etherscan.io/tx/",
+        //                             "address": "https://etherscan.io/address/",
+        //                             "blockChain": "Ethereum"
+        //                         }
+        //                     ],
+        //                     "clientTxLimits": {
+        //                         "minDeposit": "0.0001",
+        //                         "minWithdraw": "0.02",
+        //                         "maxWithdraw": "10000",
+        //                         "withdrawCommissionPercentage": "NaN",
+        //                         "withdrawCommissionFixed": "0.005"
+        //                     }
+        //                 },
+        //                 "quoteCurrency": {
+        //                     "id": 3,
+        //                     "status": 1,
+        //                     "symbol": "usdt",
+        //                     "title": "Tether USD",
+        //                     "logoURL": "https://cryptologos.cc/logos/tether-usdt-logo.png?v=010",
+        //                     "isDiscount": false,
+        //                     "address": "https://tether.to/",
+        //                     "description": "Tether USD",
+        //                     "decimals": 6,
+        //                     "blockChain": "",
+        //                     "precision": 6,
+        //                     "currentRate": null,
+        //                     "active": true,
+        //                     "timeStart": "2021-01-28T09:04:17.170Z",
+        //                     "txLimits": {
+        //                         "minDeposit": "1000",
+        //                         "maxWithdraw": "100000000000",
+        //                         "minWithdraw": "1000000",
+        //                         "withdrawCommissionFixed": {
+        //                             "Tron": "2000000",
+        //                             "Binance": "2000000000000000000",
+        //                             "Ethereum": "20000000"
+        //                         },
+        //                         "withdrawCommissionPercentage": "NaN"
+        //                     },
+        //                     "type": "crypto",
+        //                     "typeNetwork": "internalGW",
+        //                     "icon": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzAiIGhlaWdodD0iMzAiIHZpZXdCb3g9IjAgMCAzMCAzMCIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTAgMTVDMCA2LjcxNTczIDYuNzE1NzMgMCAxNSAwVjBDMjMuMjg0MyAwIDMwIDYuNzE1NzMgMzAgMTVWMTVDMzAgMjMuMjg0MyAyMy4yODQzIDMwIDE1IDMwVjMwQzYuNzE1NzMgMzAgMCAyMy4yODQzIDAgMTVWMTVaIiBmaWxsPSIjNkZBNjg4Ii8+CjxwYXRoIGZpbGwtcnVsZT0iZXZlbm9kZCIgY2xpcC1ydWxlPSJldmVub2RkIiBkPSJNMjMgN0g3VjExSDEzVjEyLjA2MkM4Ljk5MjAyIDEyLjMxNDYgNiAxMy4zMTAyIDYgMTQuNUM2IDE1LjY4OTggOC45OTIwMiAxNi42ODU0IDEzIDE2LjkzOFYyM0gxN1YxNi45MzhDMjEuMDA4IDE2LjY4NTQgMjQgMTUuNjg5OCAyNCAxNC41QzI0IDEzLjMxMDIgMjEuMDA4IDEyLjMxNDYgMTcgMTIuMDYyVjExSDIzVjdaTTcuNSAxNC41QzcuNSAxMy40NjA2IDkuMzMzMzMgMTIuMzY4IDEzIDEyLjA3NTZWMTUuNUgxN1YxMi4wNzU5QzIwLjkzODQgMTIuMzkyNyAyMi41IDEzLjYzMzkgMjIuNSAxNC41QzIyLjUgMTUuMzIyIDIwLjAwMDggMTUuODA2MSAxNyAxNS45NTI1QzE1LjcwODIgMTYuMDQ2MiAxMy43OTUxIDE1Ljk4MjYgMTMgMTUuOTM5MUM5Ljk5OTIxIDE1Ljc1NTkgNy41IDE1LjE4MDkgNy41IDE0LjVaIiBmaWxsPSJ3aGl0ZSIvPgo8L3N2Zz4K",
+        //                     "idSorting": 0,
+        //                     "links": [
+        //                         {
+        //                             "tx": "https://etherscan.io/tx/",
+        //                             "address": "https://etherscan.io/address/",
+        //                             "blockChain": "Ethereum"
+        //                         },
+        //                         {
+        //                             "tx": "https://tronscan.org/#/transaction/",
+        //                             "address": "https://tronscan.org/#/address/",
+        //                             "blockChain": "Tron"
+        //                         },
+        //                         {
+        //                             "tx": "https://bscscan.com/tx/",
+        //                             "address": "https://bscscan.com/address/",
+        //                             "blockChain": "Binance"
+        //                         }
+        //                     ],
+        //                     "clientTxLimits": {
+        //                         "minDeposit": "0.001",
+        //                         "minWithdraw": "1",
+        //                         "maxWithdraw": "100000",
+        //                         "withdrawCommissionPercentage": "NaN",
+        //                         "withdrawCommissionFixed": {
+        //                             "Tron": "2",
+        //                             "Binance": "2",
+        //                             "Ethereum": "20"
+        //                         }
+        //                     }
+        //                 },
+        //                 "quantities": {
+        //                     "asks": "5.58760757",
+        //                     "bids": "2226.98663823032198"
+        //                 }
+        //             }
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        Map<String, Object> pair = this.safeDict(result, "pair", new HashMap<String, Object>() {{}});
+        return this.parseTicker(pair, market);
 
     }
 
-    public Object parseTicker(Object ticker, Object... optionalArgs)
+    public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market)
     {
         //
         // fetchTicker
@@ -1989,21 +1974,20 @@ public class Bitteam extends BitteamApi
         //         "highest_price_24h": 38389.994463,
         //         "lowest_price_24h": 37574.894999
         //     }
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeStringLower(ticker, "trading_pairs");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String bestBidPrice = null;
         String bestAskPrice = null;
         String bestBidVolume = null;
         String bestAskVolume = null;
-        List<Object> bids = (List<Object>) this.safeList(ticker, "bids");
-        List<Object> asks = (List<Object>) this.safeList(ticker, "asks");
-        if ((!java.util.Objects.equals(bids, null)) && (bids instanceof List) && (!java.util.Objects.equals(asks, null)) && (asks instanceof List))
+        List<Object> bids = this.safeList(ticker, "bids", null);
+        List<Object> asks = this.safeList(ticker, "asks", null);
+        if ((!java.util.Objects.equals(bids, null)) && (!java.util.Objects.equals(asks, null)))
         {
-            Map<String, Object> bestBid = (Map<String, Object>) this.safeDict(bids, 0, new HashMap<String, Object>() {{}});
+            Map<String, Object> bestBid = this.safeDict(bids, 0, new HashMap<String, Object>() {{}});
             bestBidPrice = this.safeString(bestBid, "price");
             bestBidVolume = this.safeString(bestBid, "quantity");
-            Map<String, Object> bestAsk = (Map<String, Object>) this.safeDict(asks, 0, new HashMap<String, Object>() {{}});
+            Map<String, Object> bestAsk = this.safeDict(asks, 0, new HashMap<String, Object>() {{}});
             bestAskPrice = this.safeString(bestAsk, "price");
             bestAskVolume = this.safeString(bestAsk, "quantity");
         } else
@@ -2017,32 +2001,27 @@ public class Bitteam extends BitteamApi
         String low = this.safeString2(ticker, "lowPrice24", "lowest_price_24h");
         String close = this.safeString2(ticker, "lastPrice", "last_price");
         String changePcnt = this.safeString2(ticker, "change24", "price_change_percent_24h");
-        final Object finalMarket = market;
-        final Object finalBestBidPrice = bestBidPrice;
-        final Object finalBestBidVolume = bestBidVolume;
-        final Object finalBestAskPrice = bestAskPrice;
-        final Object finalBestAskVolume = bestAskVolume;
-        return this.safeTicker(new HashMap<String, Object>() {{
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
-            put( "timestamp", null );
-            put( "datetime", null );
-            put( "open", null );
-            put( "high", high );
-            put( "low", low );
-            put( "close", close );
-            put( "bid", finalBestBidPrice );
-            put( "bidVolume", finalBestBidVolume );
-            put( "ask", finalBestAskPrice );
-            put( "askVolume", finalBestAskVolume );
-            put( "vwap", null );
-            put( "previousClose", null );
-            put( "change", null );
-            put( "percentage", changePcnt );
-            put( "average", null );
-            put( "baseVolume", baseVolume );
-            put( "quoteVolume", quoteVolume );
-            put( "info", ticker );
-        }}, market);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("symbol", marketResolved.get("symbol"));
+        mapLiteral7.put("timestamp", null);
+        mapLiteral7.put("datetime", null);
+        mapLiteral7.put("open", null);
+        mapLiteral7.put("high", high);
+        mapLiteral7.put("low", low);
+        mapLiteral7.put("close", close);
+        mapLiteral7.put("bid", bestBidPrice);
+        mapLiteral7.put("bidVolume", bestBidVolume);
+        mapLiteral7.put("ask", bestAskPrice);
+        mapLiteral7.put("askVolume", bestAskVolume);
+        mapLiteral7.put("vwap", null);
+        mapLiteral7.put("previousClose", null);
+        mapLiteral7.put("change", null);
+        mapLiteral7.put("percentage", changePcnt);
+        mapLiteral7.put("average", null);
+        mapLiteral7.put("baseVolume", baseVolume);
+        mapLiteral7.put("quoteVolume", quoteVolume);
+        mapLiteral7.put("info", ticker);
+        return this.safeTicker(mapLiteral7, marketResolved);
     }
 
     /**
@@ -2056,46 +2035,45 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object since = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "pair", ((Map<String, Object>)market).get("id") );
-            }};
-            List<Object> response = (this.publicGetTradeApiCmcTradesPair(this.extend(request, parameters))).join();
-            //
-            //     [
-            //         {
-            //             "trade_id": 34970337,
-            //             "price": 37769.994793,
-            //             "base_volume": 0.00119062,
-            //             "quote_volume": 44.96971120044166,
-            //             "timestamp": 1700827234000,
-            //             "type": "buy"
-            //         },
-            //         {
-            //             "trade_id": 34970347,
-            //             "price": 37769.634497,
-            //             "base_volume": 0.00104009,
-            //             "quote_volume": 39.28381914398473,
-            //             "timestamp": 1700827248000,
-            //             "type": "buy"
-            //         },
-            //         ...
-            //     ]
-            //
-            return this.parseTrades(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "pair", market.get("id") );
+        }};
+        List<Object> response = (this.publicGetTradeApiCmcTradesPair(this.extend(request, parameters))).join();
+        //
+        //     [
+        //         {
+        //             "trade_id": 34970337,
+        //             "price": 37769.994793,
+        //             "base_volume": 0.00119062,
+        //             "quote_volume": 44.96971120044166,
+        //             "timestamp": 1700827234000,
+        //             "type": "buy"
+        //         },
+        //         {
+        //             "trade_id": 34970347,
+        //             "price": 37769.634497,
+        //             "base_volume": 0.00104009,
+        //             "quote_volume": 39.28381914398473,
+        //             "timestamp": 1700827248000,
+        //             "type": "buy"
+        //         },
+        //         ...
+        //     ]
+        //
+        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2110,172 +2088,170 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("pairId", ((Map<String, Object>)market).get("numericId"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Map<String, Object> response = (this.privateGetTradeApiCcxtTradesOfUser(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 3,
-            //             "trades": [
-            //                 {
-            //                     "id": 34880724,
-            //                     "tradeId": "4368041",
-            //                     "makerOrderId": 106742914,
-            //                     "takerOrderId": 106761614,
-            //                     "pairId": 2,
-            //                     "quantity": "0.00955449",
-            //                     "price": "1993.674994",
-            //                     "isBuyerMaker": true,
-            //                     "baseDecimals": 18,
-            //                     "quoteDecimals": 6,
-            //                     "side": "sell",
-            //                     "timestamp": 1700615250,
-            //                     "rewarded": true,
-            //                     "makerUserId": 21639,
-            //                     "takerUserId": 15913,
-            //                     "baseCurrencyId": 2,
-            //                     "quoteCurrencyId": 3,
-            //                     "feeMaker": {
-            //                         "amount": "0.0000191",
-            //                         "symbol": "eth",
-            //                         "userId": 21639,
-            //                         "decimals": 18,
-            //                         "symbolId": 2
-            //                     },
-            //                     "feeTaker": {
-            //                         "amount": "0",
-            //                         "symbol": "usdt",
-            //                         "userId": 15913,
-            //                         "decimals": 6,
-            //                         "symbolId": 3,
-            //                         "discountAmount": "0",
-            //                         "discountSymbol": "btt",
-            //                         "discountDecimals": 18,
-            //                         "discountSymbolId": 5
-            //                     },
-            //                     "pair": "eth_usdt",
-            //                     "createdAt": "2023-11-22T01:07:30.593Z",
-            //                     "updatedAt": "2023-11-22T01:10:00.117Z",
-            //                     "isCurrentSide": "maker"
-            //                 },
-            //                 {
-            //                     "id": 34875793,
-            //                     "tradeId": "4368010",
-            //                     "makerOrderId": 106742914,
-            //                     "takerOrderId": 106745926,
-            //                     "pairId": 2,
-            //                     "quantity": "0.0027193",
-            //                     "price": "1993.674994",
-            //                     "isBuyerMaker": true,
-            //                     "baseDecimals": 18,
-            //                     "quoteDecimals": 6,
-            //                     "side": "sell",
-            //                     "timestamp": 1700602983,
-            //                     "rewarded": true,
-            //                     "makerUserId": 21639,
-            //                     "takerUserId": 15912,
-            //                     "baseCurrencyId": 2,
-            //                     "quoteCurrencyId": 3,
-            //                     "feeMaker": {
-            //                         "amount": "0.00000543",
-            //                         "symbol": "eth",
-            //                         "userId": 21639,
-            //                         "decimals": 18,
-            //                         "symbolId": 2
-            //                     },
-            //                     "feeTaker": {
-            //                         "amount": "0",
-            //                         "symbol": "usdt",
-            //                         "userId": 15912,
-            //                         "decimals": 6,
-            //                         "symbolId": 3,
-            //                         "discountAmount": "0",
-            //                         "discountSymbol": "btt",
-            //                         "discountDecimals": 18,
-            //                         "discountSymbolId": 5
-            //                     },
-            //                     "pair": "eth_usdt",
-            //                     "createdAt": "2023-11-21T21:43:02.758Z",
-            //                     "updatedAt": "2023-11-21T21:45:00.147Z",
-            //                     "isCurrentSide": "maker"
-            //                 },
-            //                 {
-            //                     "id": 34871727,
-            //                     "tradeId": "3441840",
-            //                     "makerOrderId": 106733299,
-            //                     "takerOrderId": 106733308,
-            //                     "pairId": 22,
-            //                     "quantity": "0.00001",
-            //                     "price": "37017.495008",
-            //                     "isBuyerMaker": false,
-            //                     "baseDecimals": 8,
-            //                     "quoteDecimals": 6,
-            //                     "side": "buy",
-            //                     "timestamp": 1700594960,
-            //                     "rewarded": true,
-            //                     "makerUserId": 15909,
-            //                     "takerUserId": 21639,
-            //                     "baseCurrencyId": 11,
-            //                     "quoteCurrencyId": 3,
-            //                     "feeMaker": {
-            //                         "amount": "0",
-            //                         "symbol": "usdt",
-            //                         "userId": 15909,
-            //                         "decimals": 6,
-            //                         "symbolId": 3,
-            //                         "discountAmount": "0",
-            //                         "discountSymbol": "btt",
-            //                         "discountDecimals": 18,
-            //                         "discountSymbolId": 5
-            //                     },
-            //                     "feeTaker": {
-            //                         "amount": "0.00000002",
-            //                         "symbol": "btc",
-            //                         "userId": 21639,
-            //                         "decimals": 8,
-            //                         "symbolId": 11
-            //                     },
-            //                     "pair": "btc_usdt",
-            //                     "createdAt": "2023-11-21T19:29:20.092Z",
-            //                     "updatedAt": "2023-11-21T19:30:00.159Z"
-            //                     "isCurrentSide": "taker"
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> trades = (List<Object>) this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList()));
-            return this.parseTrades(trades, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("pairId", market.get("numericId"));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> response = (this.privateGetTradeApiCcxtTradesOfUser(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 3,
+        //             "trades": [
+        //                 {
+        //                     "id": 34880724,
+        //                     "tradeId": "4368041",
+        //                     "makerOrderId": 106742914,
+        //                     "takerOrderId": 106761614,
+        //                     "pairId": 2,
+        //                     "quantity": "0.00955449",
+        //                     "price": "1993.674994",
+        //                     "isBuyerMaker": true,
+        //                     "baseDecimals": 18,
+        //                     "quoteDecimals": 6,
+        //                     "side": "sell",
+        //                     "timestamp": 1700615250,
+        //                     "rewarded": true,
+        //                     "makerUserId": 21639,
+        //                     "takerUserId": 15913,
+        //                     "baseCurrencyId": 2,
+        //                     "quoteCurrencyId": 3,
+        //                     "feeMaker": {
+        //                         "amount": "0.0000191",
+        //                         "symbol": "eth",
+        //                         "userId": 21639,
+        //                         "decimals": 18,
+        //                         "symbolId": 2
+        //                     },
+        //                     "feeTaker": {
+        //                         "amount": "0",
+        //                         "symbol": "usdt",
+        //                         "userId": 15913,
+        //                         "decimals": 6,
+        //                         "symbolId": 3,
+        //                         "discountAmount": "0",
+        //                         "discountSymbol": "btt",
+        //                         "discountDecimals": 18,
+        //                         "discountSymbolId": 5
+        //                     },
+        //                     "pair": "eth_usdt",
+        //                     "createdAt": "2023-11-22T01:07:30.593Z",
+        //                     "updatedAt": "2023-11-22T01:10:00.117Z",
+        //                     "isCurrentSide": "maker"
+        //                 },
+        //                 {
+        //                     "id": 34875793,
+        //                     "tradeId": "4368010",
+        //                     "makerOrderId": 106742914,
+        //                     "takerOrderId": 106745926,
+        //                     "pairId": 2,
+        //                     "quantity": "0.0027193",
+        //                     "price": "1993.674994",
+        //                     "isBuyerMaker": true,
+        //                     "baseDecimals": 18,
+        //                     "quoteDecimals": 6,
+        //                     "side": "sell",
+        //                     "timestamp": 1700602983,
+        //                     "rewarded": true,
+        //                     "makerUserId": 21639,
+        //                     "takerUserId": 15912,
+        //                     "baseCurrencyId": 2,
+        //                     "quoteCurrencyId": 3,
+        //                     "feeMaker": {
+        //                         "amount": "0.00000543",
+        //                         "symbol": "eth",
+        //                         "userId": 21639,
+        //                         "decimals": 18,
+        //                         "symbolId": 2
+        //                     },
+        //                     "feeTaker": {
+        //                         "amount": "0",
+        //                         "symbol": "usdt",
+        //                         "userId": 15912,
+        //                         "decimals": 6,
+        //                         "symbolId": 3,
+        //                         "discountAmount": "0",
+        //                         "discountSymbol": "btt",
+        //                         "discountDecimals": 18,
+        //                         "discountSymbolId": 5
+        //                     },
+        //                     "pair": "eth_usdt",
+        //                     "createdAt": "2023-11-21T21:43:02.758Z",
+        //                     "updatedAt": "2023-11-21T21:45:00.147Z",
+        //                     "isCurrentSide": "maker"
+        //                 },
+        //                 {
+        //                     "id": 34871727,
+        //                     "tradeId": "3441840",
+        //                     "makerOrderId": 106733299,
+        //                     "takerOrderId": 106733308,
+        //                     "pairId": 22,
+        //                     "quantity": "0.00001",
+        //                     "price": "37017.495008",
+        //                     "isBuyerMaker": false,
+        //                     "baseDecimals": 8,
+        //                     "quoteDecimals": 6,
+        //                     "side": "buy",
+        //                     "timestamp": 1700594960,
+        //                     "rewarded": true,
+        //                     "makerUserId": 15909,
+        //                     "takerUserId": 21639,
+        //                     "baseCurrencyId": 11,
+        //                     "quoteCurrencyId": 3,
+        //                     "feeMaker": {
+        //                         "amount": "0",
+        //                         "symbol": "usdt",
+        //                         "userId": 15909,
+        //                         "decimals": 6,
+        //                         "symbolId": 3,
+        //                         "discountAmount": "0",
+        //                         "discountSymbol": "btt",
+        //                         "discountDecimals": 18,
+        //                         "discountSymbolId": 5
+        //                     },
+        //                     "feeTaker": {
+        //                         "amount": "0.00000002",
+        //                         "symbol": "btc",
+        //                         "userId": 21639,
+        //                         "decimals": 8,
+        //                         "symbolId": 11
+        //                     },
+        //                     "pair": "btc_usdt",
+        //                     "createdAt": "2023-11-21T19:29:20.092Z",
+        //                     "updatedAt": "2023-11-21T19:30:00.159Z"
+        //                     "isCurrentSide": "taker"
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> trades = this.safeList(result, "trades", new ArrayList<Object>(Arrays.asList()));
+        return this.parseTrades(trades, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseTrade(Object trade, Object... optionalArgs)
+    public Trade parseTrade(Object trade, Map<String, Object> market)
     {
         //
         // fetchTrades
@@ -2331,10 +2307,9 @@ public class Bitteam extends BitteamApi
         //         "isCurrentSide": "maker"
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(trade, "pair");
-        market = this.safeMarket(marketId, market);
-        Object symbol = ((Map<String, Object>)market).get("symbol");
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
+        String symbol = this.safeString(marketResolved, "symbol");
         String id = this.safeString2(trade, "id", "trade_id");
         String price = this.safeString(trade, "price");
         String amount = this.safeString2(trade, "quantity", "base_volume");
@@ -2347,7 +2322,7 @@ public class Bitteam extends BitteamApi
         }
         // the exchange returns the side of the taker
         String side = this.safeString2(trade, "side", "type");
-        Object feeInfo = null;
+        Map<String, Object> feeInfo = null;
         String order = null;
         if (java.util.Objects.equals(takerOrMaker, "maker"))
         {
@@ -2368,55 +2343,53 @@ public class Bitteam extends BitteamApi
         String feeCurrencyId = this.safeString(feeInfo, "symbol");
         String feeCost = this.safeString(feeInfo, "amount");
         Map<String, Object> fee = new HashMap<String, Object>() {{
-            put( "currency", Bitteam.this.safeCurrencyCode(feeCurrencyId) );
+            put( "currency", Bitteam.this.safeCurrencyCode(feeCurrencyId, null) );
             put( "cost", feeCost );
         }};
         Long intTs = this.parseToInt(timestamp);
-        final Object finalOrder = order;
-        final Object finalSide = side;
-        final Object finalTakerOrMaker = takerOrMaker;
-        return this.safeTrade((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "order", finalOrder );
-            put( "timestamp", intTs );
-            put( "datetime", Bitteam.this.iso8601(intTs) );
-            put( "symbol", symbol );
-            put( "type", null );
-            put( "side", finalSide );
-            put( "takerOrMaker", finalTakerOrMaker );
-            put( "price", price );
-            put( "amount", amount );
-            put( "cost", cost );
-            put( "fee", fee );
-            put( "info", trade );
-        }}), market);
+        HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+        mapLiteral8.put("id", id);
+        mapLiteral8.put("order", order);
+        mapLiteral8.put("timestamp", intTs);
+        mapLiteral8.put("datetime", this.iso8601(intTs));
+        mapLiteral8.put("symbol", symbol);
+        mapLiteral8.put("type", null);
+        mapLiteral8.put("side", side);
+        mapLiteral8.put("takerOrMaker", takerOrMaker);
+        mapLiteral8.put("price", price);
+        mapLiteral8.put("amount", amount);
+        mapLiteral8.put("cost", cost);
+        mapLiteral8.put("fee", fee);
+        mapLiteral8.put("info", trade);
+        return this.safeTrade(mapLiteral8, marketResolved);
     }
 
     /**
      * @method
-     * @name betteam#fetchBalance
+     * @name bitteam#fetchBalance
      * @description query for balance and get the amount of funds available for trading or funds locked in orders
      * @see https://bit.team/trade/api/documentation#/PRIVATE/getTradeApiCcxtBalance
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Object... optionalArgs)
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    }
+
+    private Object fetchBalanceCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> response = (this.privateGetTradeApiCcxtBalance(parameters)).join();
-            return this.parseBalance(response);
-        }).thenApply(Balances::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> response = (this.privateGetTradeApiCcxtBalance(parameters)).join();
+        return this.parseBalance(response);
 
     }
 
-    public Object parseBalance(Object response)
+    public Balances parseBalance(Map<String, Object> response)
     {
         //
         //     {
@@ -2464,20 +2437,21 @@ public class Bitteam extends BitteamApi
             put( "timestamp", null );
             put( "datetime", null );
         }};
-        Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-        Object balanceByCurrencies = this.omit(result, new ArrayList<Object>(Arrays.asList("free", "used", "total")));
-        List<Object> rawCurrencyIds = Helpers.objectKeys(balanceByCurrencies);
-        for (var i = 0; i < ((List<?>)rawCurrencyIds).size(); i++)
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        Map<String, Object> balanceByCurrencies = this.omit(result, new ArrayList<Object>(Arrays.asList("free", "used", "total")));
+        List<String> rawCurrencyIds = new ArrayList<String>(balanceByCurrencies.keySet());
+        for (var i = 0; i < rawCurrencyIds.size(); i++)
         {
-            Object rawCurrencyId = (rawCurrencyIds == null || i < 0 || i >= rawCurrencyIds.size() ? null : rawCurrencyIds.get(i));
-            Map<String, Object> currencyBalance = (Map<String, Object>) this.safeDict(result, rawCurrencyId);
+            String rawCurrencyId = (rawCurrencyIds == null || i < 0 || i >= rawCurrencyIds.size() ? null : rawCurrencyIds.get(i));
+            Map<String, Object> currencyBalance = this.safeDict(result, rawCurrencyId, null);
             String free = this.safeString(currencyBalance, "free");
             String used = this.safeString(currencyBalance, "used");
             String total = this.safeString(currencyBalance, "total");
-            String currencyCode = this.safeCurrencyCode((String) (((String)rawCurrencyId).toLowerCase()));
+            String rawCurrencyIdLower = rawCurrencyId.toLowerCase();
+            String currencyCode = this.safeCurrencyCode(rawCurrencyIdLower, null);
             if (!java.util.Objects.equals(currencyCode, null))
             {
-                ((Map<String, Object>)balance).put((String)currencyCode, new HashMap<String, Object>() {{
+                balance.put(currencyCode, new HashMap<String, Object>() {{
     put( "free", free );
     put( "used", used );
     put( "total", total );
@@ -2498,127 +2472,125 @@ public class Bitteam extends BitteamApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [transaction structure]{@link https://github.com/ccxt/ccxt/wiki/Manual#transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(Object... optionalArgs)
+    public CompletableFuture<List<Transaction>> fetchDepositsWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchDepositsWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object currency = null;
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(code, null))
-            {
-                currency = this.currency((String) (code));
-                ((Map<String, Object>)request).put("currency", ((Map<String, Object>)currency).get("numericId"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Map<String, Object> response = (this.privateGetTradeApiTransactionsOfUser(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "ok": true,
-            //         "result": {
-            //             "count": 2,
-            //             "transactions": [
-            //                 {
-            //                     "id": 1329686,
-            //                     "orderId": "2f060ad5-30f7-4f2b-ac5f-1bb8f5fd34dc",
-            //                     "transactionCoreId": "561863",
-            //                     "userId": 21639,
-            //                     "recipient": "0x9050dfA063D1bE7cA711c750b18D51fDD13e90Ee",
-            //                     "sender": "0x6894a93B6fea044584649278621723cac51443Cd",
-            //                     "symbolId": 2,
-            //                     "CommissionId": 17571,
-            //                     "amount": "44000000000000000",
-            //                     "params": {},
-            //                     "reason": null,
-            //                     "timestamp": 1700715341743,
-            //                     "status": "approving",
-            //                     "statusDescription": null,
-            //                     "type": "withdraw",
-            //                     "message": null,
-            //                     "blockChain": "",
-            //                     "before": null,
-            //                     "after": null,
-            //                     "currency": {
-            //                         "symbol": "eth",
-            //                         "decimals": 18,
-            //                         "blockChain": "Ethereum",
-            //                         "links": [
-            //                             {
-            //                                 "tx": "https://etherscan.io/tx/",
-            //                                 "address": "https://etherscan.io/address/",
-            //                                 "blockChain": "Ethereum"
-            //                             }
-            //                         ]
-            //                     }
-            //                 },
-            //                 {
-            //                     "id": 1329229,
-            //                     "orderId": null,
-            //                     "transactionCoreId": "561418",
-            //                     "userId": 21639,
-            //                     "recipient": "0x7d6a797f2406e06b2f9b41d067df324affa315dd",
-            //                     "sender": null,
-            //                     "symbolId": 3,
-            //                     "CommissionId": null,
-            //                     "amount": "100000000",
-            //                     "params": {
-            //                         "tx_id": "0x2253823c828d838acd983fe6a348fb0e034efe3874b081871d8b80da76ec758b"
-            //                     },
-            //                     "reason": null,
-            //                     "timestamp": 1700594180417,
-            //                     "status": "success",
-            //                     "statusDescription": null,
-            //                     "type": "deposit",
-            //                     "message": null,
-            //                     "blockChain": "Ethereum",
-            //                     "before": 0,
-            //                     "after": 100000000,
-            //                     "currency": {
-            //                         "symbol": "usdt",
-            //                         "decimals": 6,
-            //                         "blockChain": "",
-            //                         "links": [
-            //                             {
-            //                                 "tx": "https://etherscan.io/tx/",
-            //                                 "address": "https://etherscan.io/address/",
-            //                                 "blockChain": "Ethereum"
-            //                             },
-            //                             {
-            //                                 "tx": "https://tronscan.org/#/transaction/",
-            //                                 "address": "https://tronscan.org/#/address/",
-            //                                 "blockChain": "Tron"
-            //                             },
-            //                             {
-            //                                 "tx": "https://bscscan.com/tx/",
-            //                                 "address": "https://bscscan.com/address/",
-            //                                 "blockChain": "Binance"
-            //                             }
-            //                         ]
-            //                     }
-            //                 }
-            //             ]
-            //         }
-            //     }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            List<Object> transactions = (List<Object>) this.safeList(result, "transactions", new ArrayList<Object>(Arrays.asList()));
-            return this.parseTransactions(transactions, currency, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = null;
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(code, null))
+        {
+            currency = this.currency(code);
+            request.put("currency", currency.get("numericId"));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> response = (this.privateGetTradeApiTransactionsOfUser(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "ok": true,
+        //         "result": {
+        //             "count": 2,
+        //             "transactions": [
+        //                 {
+        //                     "id": 1329686,
+        //                     "orderId": "2f060ad5-30f7-4f2b-ac5f-1bb8f5fd34dc",
+        //                     "transactionCoreId": "561863",
+        //                     "userId": 21639,
+        //                     "recipient": "0x9050dfA063D1bE7cA711c750b18D51fDD13e90Ee",
+        //                     "sender": "0x6894a93B6fea044584649278621723cac51443Cd",
+        //                     "symbolId": 2,
+        //                     "CommissionId": 17571,
+        //                     "amount": "44000000000000000",
+        //                     "params": {},
+        //                     "reason": null,
+        //                     "timestamp": 1700715341743,
+        //                     "status": "approving",
+        //                     "statusDescription": null,
+        //                     "type": "withdraw",
+        //                     "message": null,
+        //                     "blockChain": "",
+        //                     "before": null,
+        //                     "after": null,
+        //                     "currency": {
+        //                         "symbol": "eth",
+        //                         "decimals": 18,
+        //                         "blockChain": "Ethereum",
+        //                         "links": [
+        //                             {
+        //                                 "tx": "https://etherscan.io/tx/",
+        //                                 "address": "https://etherscan.io/address/",
+        //                                 "blockChain": "Ethereum"
+        //                             }
+        //                         ]
+        //                     }
+        //                 },
+        //                 {
+        //                     "id": 1329229,
+        //                     "orderId": null,
+        //                     "transactionCoreId": "561418",
+        //                     "userId": 21639,
+        //                     "recipient": "0x7d6a797f2406e06b2f9b41d067df324affa315dd",
+        //                     "sender": null,
+        //                     "symbolId": 3,
+        //                     "CommissionId": null,
+        //                     "amount": "100000000",
+        //                     "params": {
+        //                         "tx_id": "0x2253823c828d838acd983fe6a348fb0e034efe3874b081871d8b80da76ec758b"
+        //                     },
+        //                     "reason": null,
+        //                     "timestamp": 1700594180417,
+        //                     "status": "success",
+        //                     "statusDescription": null,
+        //                     "type": "deposit",
+        //                     "message": null,
+        //                     "blockChain": "Ethereum",
+        //                     "before": 0,
+        //                     "after": 100000000,
+        //                     "currency": {
+        //                         "symbol": "usdt",
+        //                         "decimals": 6,
+        //                         "blockChain": "",
+        //                         "links": [
+        //                             {
+        //                                 "tx": "https://etherscan.io/tx/",
+        //                                 "address": "https://etherscan.io/address/",
+        //                                 "blockChain": "Ethereum"
+        //                             },
+        //                             {
+        //                                 "tx": "https://tronscan.org/#/transaction/",
+        //                                 "address": "https://tronscan.org/#/address/",
+        //                                 "blockChain": "Tron"
+        //                             },
+        //                             {
+        //                                 "tx": "https://bscscan.com/tx/",
+        //                                 "address": "https://bscscan.com/address/",
+        //                                 "blockChain": "Binance"
+        //                             }
+        //                         ]
+        //                     }
+        //                 }
+        //             ]
+        //         }
+        //     }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        List<Object> transactions = this.safeList(result, "transactions", new ArrayList<Object>(Arrays.asList()));
+        return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseTransaction(Map<String, Object> transaction, Object... optionalArgs)
+    public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency)
     {
         //
         //     {
@@ -2667,50 +2639,50 @@ public class Bitteam extends BitteamApi
         //         }
         //     }
         //
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Map<String, Object> currencyObject = (Map<String, Object>) this.safeDict(transaction, "currency");
+        Map<String, Object> currencyObject = this.safeDict(transaction, "currency", null);
         String currencyId = this.safeString(currencyObject, "symbol");
         String code = this.safeCurrencyCode(currencyId, currency);
         String id = this.safeString(transaction, "id");
-        Map<String, Object> parameters = (Map<String, Object>) this.safeDict(transaction, "params");
+        Map<String, Object> parameters = this.safeDict(transaction, "params", null);
         String txid = this.safeString(parameters, "tx_id");
         Long timestamp = this.safeInteger(transaction, "timestamp");
         String networkId = this.safeString(transaction, "blockChain");
         if (java.util.Objects.equals(networkId, null))
         {
-            List<Object> links = (List<Object>) this.safeList(currencyObject, "links", new ArrayList<Object>(Arrays.asList()));
-            Map<String, Object> blockChain = (Map<String, Object>) this.safeDict(links, 0, new HashMap<String, Object>() {{}});
+            List<Object> links = this.safeList(currencyObject, "links", new ArrayList<Object>(Arrays.asList()));
+            Map<String, Object> blockChain = this.safeDict(links, 0, new HashMap<String, Object>() {{}});
             networkId = this.safeString(blockChain, "blockChain");
         }
         String addressFrom = this.safeString(transaction, "sender");
         String addressTo = this.safeString(transaction, "recipient");
         String tag = this.safeString(transaction, "message");
         String type = this.parseTransactionType(this.safeString(transaction, "type"));
-        String amount = this.parseValueToPricision((Map<String, Object>) (transaction), "amount", currencyObject, "decimals");
+        String amount = this.parseValueToPricision(transaction, "amount", currencyObject, "decimals");
         String status = this.parseTransactionStatus(this.safeString(transaction, "status"));
-        final Object finalNetworkId = networkId;
-        return new HashMap<String, Object>() {{
-            put( "info", transaction );
-            put( "id", id );
-            put( "txid", txid );
-            put( "timestamp", timestamp );
-            put( "datetime", Bitteam.this.iso8601(timestamp) );
-            put( "network", Bitteam.this.networkIdToCode(finalNetworkId, code) );
-            put( "addressFrom", addressFrom );
-            put( "address", null );
-            put( "addressTo", addressTo );
-            put( "tagFrom", null );
-            put( "tag", tag );
-            put( "tagTo", null );
-            put( "type", type );
-            put( "amount", Bitteam.this.parseNumber(amount) );
-            put( "currency", code );
-            put( "status", status );
-            put( "updated", null );
-            put( "fee", null );
-            put( "comment", Bitteam.this.safeString(transaction, "description") );
-            put( "internal", false );
-        }};
+        {
+            HashMap<String, Object> h2kMap0 = new HashMap<String, Object>();
+            h2kMap0.put("info", transaction);
+            h2kMap0.put("id", id);
+            h2kMap0.put("txid", txid);
+            h2kMap0.put("timestamp", timestamp);
+            h2kMap0.put("datetime", this.iso8601(timestamp));
+            h2kMap0.put("network", this.networkIdToCode(networkId, code));
+            h2kMap0.put("addressFrom", addressFrom);
+            h2kMap0.put("address", null);
+            h2kMap0.put("addressTo", addressTo);
+            h2kMap0.put("tagFrom", null);
+            h2kMap0.put("tag", tag);
+            h2kMap0.put("tagTo", null);
+            h2kMap0.put("type", type);
+            h2kMap0.put("amount", this.parseNumber(amount));
+            h2kMap0.put("currency", code);
+            h2kMap0.put("status", status);
+            h2kMap0.put("updated", null);
+            h2kMap0.put("fee", null);
+            h2kMap0.put("comment", this.safeString(transaction, "description"));
+            h2kMap0.put("internal", false);
+            return h2kMap0;
+        }
     }
 
     public String parseTransactionType(String type)
@@ -2731,78 +2703,79 @@ public class Bitteam extends BitteamApi
         return this.safeString(statuses, ((String)status), status);
     }
 
-    public Object sign(Object path, Object... optionalArgs)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object api = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "public";
-        Object method = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "GET";
-        Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-        Object headers = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : null;
-        Object body = optionalArgs != null && optionalArgs.length > 4 ? optionalArgs[4] : null;
-        Object request = this.omit(parameters, this.extractParams(path));
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
+        Map<String, Object> request = this.omit(parameters, this.extractParams(path));
         String endpoint = ("/" + this.implodeParams(path, parameters));
-        Object url = Helpers.add(Helpers.GetValue(((Map<String, Object>)this.urls).get("api"), api), endpoint);
-        Object query = this.urlencode(request);
-        if (java.util.Objects.equals(api, "private"))
+        String apiUrl = this.safeString(this.urls.get("api"), apiName);
+        if (java.util.Objects.equals(apiUrl, null))
         {
-            this.checkRequiredCredentials();
-            if (java.util.Objects.equals(method, "POST"))
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        String url = (apiUrl + endpoint);
+        String query = this.urlencode(request);
+        String requestBody = null;
+        Map<String, Object> requestHeaders = null;
+        if (java.util.Objects.equals(apiName, "private"))
+        {
+            this.checkRequiredCredentials(true);
+            if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST"))
             {
-                body = this.json(request);
-            } else if ((((String)query).length() != 0))
+                requestBody = this.json(request);
+            } else if ((query.length() != 0))
             {
                 url = (url + ("?" + query));
             }
             String auth = ((this.apiKey + ":") + this.secret);
-            Object auth64 = this.stringToBase64(auth);
+            String auth64 = this.stringToBase64(auth);
             String signature = ("Basic " + auth64);
-            headers = new HashMap<String, Object>() {{
+            requestHeaders = new HashMap<String, Object>() {{
                 put( "Authorization", signature );
                 put( "Content-Type", "application/json" );
             }};
-        } else if ((((String)query).length() != 0))
+        } else if ((query.length() != 0))
         {
             url = (url + ("?" + query));
         }
-        final Object finalUrl = url;
-        final Object finalMethod = method;
-        final Object finalBody = body;
-        final Object finalHeaders = headers;
-        return new HashMap<String, Object>() {{
-            put( "url", finalUrl );
-            put( "method", finalMethod );
-            put( "body", finalBody );
-            put( "headers", finalHeaders );
-        }};
+        String bodyResolved = requestBody;
+        Map<String, Object> headersResolved = requestHeaders;
+        {
+            HashMap<String, Object> h2kMap1 = new HashMap<String, Object>();
+            h2kMap1.put("url", url);
+            h2kMap1.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
+            h2kMap1.put("body", bodyResolved);
+            h2kMap1.put("headers", headersResolved);
+            return h2kMap1;
+        }
     }
 
-    public Object handleErrors(Object code, Object reason, Object url, Object method, Object headers, Object body, Object response, Object requestHeaders, Object requestBody)
+    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody)
     {
         if (java.util.Objects.equals(response, null))
         {
             return null;
         }
-        if (!Helpers.isEqual(code, 200))
+        if ((code == null || code != 200))
         {
-            if (Helpers.isEqual(code, 404))
+            if ((code != null && code == 404))
             {
-                if ((((String)url).indexOf("/ccxt/order/") >= 0) && (java.util.Objects.equals(method, "GET")))
+                if ((url.indexOf("/ccxt/order/") >= 0) && (java.util.Objects.equals(method, "GET")))
                 {
-                    Object parts = new ArrayList<Object>(Arrays.asList(((String)url).split(java.util.regex.Pattern.quote("/order/"))));
-                    String orderId = this.safeString(parts, 1);
+                    String orderId = this.safeString(new ArrayList<Object>(Arrays.asList(url.split(java.util.regex.Pattern.quote("/order/")))), 1, "");
                     throw new OrderNotFound((((this.id + " order ") + orderId) + " not found")) ;
                 }
-                if (((String)url).indexOf("/cmc/orderbook/") >= 0)
+                if (url.indexOf("/cmc/orderbook/") >= 0)
                 {
-                    Object parts = new ArrayList<Object>(Arrays.asList(((String)url).split(java.util.regex.Pattern.quote("/cmc/orderbook/"))));
-                    String symbolId = this.safeString(parts, 1);
+                    String symbolId = this.safeString(new ArrayList<Object>(Arrays.asList(url.split(java.util.regex.Pattern.quote("/cmc/orderbook/")))), 1, "");
                     throw new BadSymbol((((this.id + " symbolId ") + symbolId) + " not found")) ;
                 }
             }
             String feedback = ((this.id + " ") + body);
             String message = this.safeString(response, "message");
             String responseCode = this.safeString(response, "code");
-            this.throwBroadlyMatchedException(((Map<String, Object>)this.exceptions).get("broad"), message, feedback);
-            this.throwExactlyMatchedException(((Map<String, Object>)this.exceptions).get("exact"), responseCode, feedback);
+            this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), message, feedback);
+            this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), responseCode, feedback);
             throw new ExchangeError(feedback) ;
         }
         return null;

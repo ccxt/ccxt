@@ -99,7 +99,7 @@ class foxbit extends foxbit$1["default"] {
                     'https://docs.foxbit.com.br',
                 ],
             },
-            'precisionMode': number.DECIMAL_PLACES,
+            'precisionMode': number.TICK_SIZE,
             'exceptions': {
                 'exact': {
                     // https://docs.foxbit.com.br/rest/v3/#tag/API-Codes/Errors
@@ -209,7 +209,7 @@ class foxbit extends foxbit$1["default"] {
                     'cardano': 'ADA',
                     'cosmos': 'ATOM',
                     'dogecoin': 'DOGE',
-                    'erc20': 'ETH',
+                    'erc20': 'ERC20',
                     'hedera': 'HBAR',
                     'litecoin': 'LTC',
                     'near': 'NEAR',
@@ -233,7 +233,7 @@ class foxbit extends foxbit$1["default"] {
                     'ADA': 'cardano',
                     'ATOM': 'cosmos',
                     'DOGE': 'dogecoin',
-                    'ETH': 'erc20',
+                    'ERC20': 'erc20',
                     'HBAR': 'hedera',
                     'LTC': 'litecoin',
                     'NEAR': 'near',
@@ -378,7 +378,6 @@ class foxbit extends foxbit$1["default"] {
         return this.parseCurrencies(data);
     }
     parseCurrency(rawCurrency) {
-        const precision = this.safeInteger(rawCurrency, 'precision');
         const currencyId = this.safeString(rawCurrency, 'symbol');
         const name = this.safeString(rawCurrency, 'name');
         const code = this.safeCurrencyCode(currencyId);
@@ -388,23 +387,21 @@ class foxbit extends foxbit$1["default"] {
         const type = this.safeStringLower(rawCurrency, 'type');
         const parsedNetworks = {};
         for (let j = 0; j < networks.length; j++) {
-            const network = networks[j];
+            const network = this.safeDict(networks, j);
             const networkId = this.safeString(network, 'code');
             const networkCode = this.networkIdToCode(networkId, code);
             const networkWithdrawInfo = this.safeDict(network, 'withdraw_info');
             const networkDepositInfo = this.safeDict(network, 'deposit_info');
-            const isWithdrawEnabled = this.safeString(networkWithdrawInfo, 'status') === 'ENABLED';
-            const isDepositEnabled = this.safeString(networkDepositInfo, 'status') === 'ENABLED';
             if (networkCode !== undefined) {
                 parsedNetworks[networkCode] = {
                     'info': rawCurrency,
                     'id': networkId,
                     'network': networkCode,
                     'name': this.safeString(network, 'name'),
-                    'deposit': isDepositEnabled,
-                    'withdraw': isWithdrawEnabled,
+                    'deposit': (this.safeString(networkDepositInfo, 'status') === 'ENABLED'),
+                    'withdraw': (this.safeString(networkWithdrawInfo, 'status') === 'ENABLED'),
                     'active': true,
-                    'precision': precision,
+                    'precision': undefined,
                     'fee': this.safeNumber(networkWithdrawInfo, 'fee'),
                     'limits': {
                         'amount': {
@@ -433,7 +430,7 @@ class foxbit extends foxbit$1["default"] {
             'deposit': this.safeBool(depositInfo, 'enabled', false),
             'withdraw': this.safeBool(withdrawInfo, 'enabled', false),
             'fee': this.safeNumber(withdrawInfo, 'fee'),
-            'precision': precision,
+            'precision': this.parseNumber(this.parsePrecision(this.safeString(rawCurrency, 'precision'))),
             'limits': {
                 'amount': {
                     'min': undefined,
@@ -624,7 +621,7 @@ class foxbit extends foxbit$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const response = await this.v3PublicGetMarketsTicker24hr(params);
         //  {
         //    "data": [
@@ -648,7 +645,7 @@ class foxbit extends foxbit$1["default"] {
         //    ]
         //  }
         const data = this.safeList(response, 'data', []);
-        return this.parseTickers(data, symbols);
+        return this.parseTickers(data, symbolsNormalized);
     }
     /**
      * @method
@@ -676,7 +673,7 @@ class foxbit extends foxbit$1["default"] {
             const entry = data[i];
             const marketId = this.safeString(entry, 'market_symbol');
             const market = this.safeMarket(marketId);
-            const symbol = market['symbol'];
+            const symbol = this.safeString(market, 'symbol', '');
             result[symbol] = this.parseTradingFee(entry, market);
         }
         return result;
@@ -844,7 +841,7 @@ class foxbit extends foxbit$1["default"] {
             'info': response,
         };
         for (let i = 0; i < accounts.length; i++) {
-            const account = accounts[i];
+            const account = this.safeDict(accounts, i);
             const currencyId = this.safeString(account, 'currency_symbol');
             const currencyCode = this.safeCurrencyCode(currencyId);
             const total = this.safeString(account, 'balance');
@@ -889,8 +886,41 @@ class foxbit extends foxbit$1["default"] {
     async fetchClosedOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         return await this.fetchOrdersByStatus('FILLED', symbol, since, limit, params);
     }
+    /**
+     * @method
+     * @name foxbit#fetchCanceledOrders
+     * @description fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending (PENDING_CANCEL) is not a state of the order listing and is not returned
+     * @see https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+     * @param {string} [symbol] unified market symbol of the market orders were made in
+     * @param {int} [since] the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+     * @param {int} [limit] the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.state] 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+     * @param {int} [params.page] the page to fetch, only with params.state, since a page of each state is not a page of both
+     * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
     async fetchCanceledOrders(symbol = undefined, since = undefined, limit = undefined, params = {}) {
-        return await this.fetchOrdersByStatus('CANCELED', symbol, since, limit, params);
+        const state = this.safeString(params, 'state');
+        if (state !== undefined) {
+            if ((state !== 'CANCELED') && (state !== 'PARTIALLY_CANCELED')) {
+                throw new errors.BadRequest(this.id + ' fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED');
+            }
+            return await this.fetchOrdersByStatus(state, symbol, since, limit, this.omit(params, 'state'));
+        }
+        if (this.safeString(params, 'page') !== undefined) {
+            throw new errors.BadRequest(this.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both');
+        }
+        const canceled = await this.fetchOrdersByStatus('CANCELED', symbol, since, limit, params);
+        const partiallyCanceled = await this.fetchOrdersByStatus('PARTIALLY_CANCELED', symbol, since, limit, params);
+        const orders = this.sortBy(this.arrayConcat(canceled, partiallyCanceled), 'timestamp');
+        let pageLimit = limit;
+        if (pageLimit === undefined) {
+            pageLimit = 10;
+        }
+        else if (pageLimit > 100) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit(orders, since, pageLimit, 'timestamp', true);
     }
     async fetchOrdersByStatus(status, symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
@@ -939,24 +969,22 @@ class foxbit extends foxbit$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        type = type.toUpperCase();
-        if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
-            throw new errors.InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
+        const typeValue = type.toUpperCase();
+        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'STOP_LIMIT' && typeValue !== 'INSTANT') {
+            throw new errors.InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
         }
         const timeInForce = this.safeStringUpper(params, 'timeInForce');
         const postOnly = this.safeBool(params, 'postOnly', false);
         const triggerPrice = this.safeNumber(params, 'triggerPrice');
-        if (side === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' createOrder() requires a side argument');
-        }
+        this.checkRequiredArgument('createOrder', side, 'side');
         const request = {
             'market_symbol': market['id'],
             'side': side.toUpperCase(),
-            'type': type,
+            'type': typeValue,
         };
-        if (type === 'STOP_MARKET' || type === 'STOP_LIMIT') {
+        if (typeValue === 'STOP_MARKET' || typeValue === 'STOP_LIMIT') {
             if (triggerPrice === undefined) {
-                throw new errors.InvalidOrder('Invalid order type: ' + type + '. Must have triggerPrice.');
+                throw new errors.InvalidOrder('Invalid order type: ' + typeValue + '. Must have triggerPrice.');
             }
         }
         if (timeInForce !== undefined) {
@@ -967,27 +995,27 @@ class foxbit extends foxbit$1["default"] {
                 request['time_in_force'] = timeInForce;
             }
         }
-        if (postOnly === true) {
+        if (postOnly) {
             request['post_only'] = true;
         }
         if (triggerPrice !== undefined) {
             request['stop_price'] = this.priceToPrecision(symbol, triggerPrice);
         }
-        if (type === 'INSTANT') {
+        if (typeValue === 'INSTANT') {
             request['amount'] = this.priceToPrecision(symbol, amount);
         }
         else {
             request['quantity'] = this.amountToPrecision(symbol, amount);
         }
-        if (type === 'LIMIT' || type === 'STOP_LIMIT') {
+        if (typeValue === 'LIMIT' || typeValue === 'STOP_LIMIT') {
             request['price'] = this.priceToPrecision(symbol, price);
         }
         const clientOrderId = this.safeString(params, 'clientOrderId');
         if (clientOrderId !== undefined) {
             request['client_order_id'] = clientOrderId;
         }
-        params = this.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId']);
-        const response = await this.v3PrivatePostOrders(this.extend(request, params));
+        const paramsOmitted = this.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId']);
+        const response = await this.v3PrivatePostOrders(this.extend(request, paramsOmitted));
         // {
         //     "id": 1234567890,
         //     "sn": "OKMAKSDHRVVREK",
@@ -1013,7 +1041,7 @@ class foxbit extends foxbit$1["default"] {
             const order = this.safeDict(orders, i);
             const symbol = this.safeString(order, 'symbol');
             const market = this.market(symbol);
-            const type = this.safeStringUpper(order, 'type');
+            const type = this.safeStringUpper(order, 'type', '');
             const orderParams = this.safeDict(order, 'params', {});
             if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'STOP_LIMIT' && type !== 'INSTANT') {
                 throw new errors.InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.');
@@ -1040,7 +1068,7 @@ class foxbit extends foxbit$1["default"] {
                 }
                 delete orderParams['timeInForce'];
             }
-            if (postOnly === true) {
+            if (postOnly) {
                 request['post_only'] = true;
                 delete orderParams['postOnly'];
             }
@@ -1178,8 +1206,7 @@ class foxbit extends foxbit$1["default"] {
         //     "instant_amount_executed": "290.0",
         //     "created_at": "2021-02-15T22:06:32.999Z",
         //     "trades_count": "2",
-        //     "remark": "A remarkable note for the order.",
-        //     "funds_received": "290.0"
+        //     "remark": "A remarkable note for the order."
         // }
         return this.parseOrder(response);
     }
@@ -1234,8 +1261,7 @@ class foxbit extends foxbit$1["default"] {
         //         "instant_amount_executed": "290.0",
         //         "created_at": "2021-02-15T22:06:32.999Z",
         //         "trades_count": "2",
-        //         "remark": "A remarkable note for the order.",
-        //         "funds_received": "290.0"
+        //         "remark": "A remarkable note for the order."
         //         }
         //     ]
         // }
@@ -1373,7 +1399,7 @@ class foxbit extends foxbit$1["default"] {
         //     ]
         // }
         const data = this.safeList(response, 'data', []);
-        return this.parseTransactions(data, currency, since, limit);
+        return this.parseTransactions(data, currency, since, limit, { 'type': 'deposit' });
     }
     /**
      * @method
@@ -1437,7 +1463,7 @@ class foxbit extends foxbit$1["default"] {
         //     ]
         // }
         const data = this.safeList(response, 'data', []);
-        return this.parseTransactions(data, currency, since, limit);
+        return this.parseTransactions(data, currency, since, limit, { 'type': 'withdrawal' });
     }
     /**
      * @method
@@ -1446,17 +1472,27 @@ class foxbit extends foxbit$1["default"] {
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Withdrawal/operation/WithdrawalsController_listWithdrawals
      * @see https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
      * @param {string} [code] unified currency code
-     * @param {int} [since] the earliest time in ms to fetch withdrawals for
-     * @param {int} [limit] the maximum number of withdrawal structures to retrieve
-     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [since] the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+     * @param {int} [limit] the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+     * @param {object} [params] extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
     async fetchTransactions(code = undefined, since = undefined, limit = undefined, params = {}) {
+        if (this.safeString(params, 'page') !== undefined) {
+            throw new errors.BadRequest(this.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals');
+        }
         const withdrawals = await this.fetchWithdrawals(code, since, limit, params);
         const deposits = await this.fetchDeposits(code, since, limit, params);
         const allTransactions = this.arrayConcat(withdrawals, deposits);
         const result = this.sortBy(allTransactions, 'timestamp');
-        return result;
+        let pageLimit = limit;
+        if (pageLimit === undefined) {
+            pageLimit = 10;
+        }
+        else if (pageLimit > 100) {
+            pageLimit = 100;
+        }
+        return this.filterBySinceLimit(result, since, pageLimit, 'timestamp', true);
     }
     /**
      * @method
@@ -1468,22 +1504,21 @@ class foxbit extends foxbit$1["default"] {
      */
     async fetchStatus(params = {}) {
         const response = await this.statusPublicGetStatus(params);
-        // {
-        //     "data": {
-        //       "id": 1,
-        //       "attributes": {
-        //         "status": "NORMAL",
-        //         "createdAt": "2023-05-17T18:37:05.934Z",
-        //         "updatedAt": "2024-04-17T02:33:50.945Z",
-        //         "publishedAt": "2023-05-17T18:37:07.653Z",
-        //         "locale": "pt-BR"
-        //       }
-        //     },
-        //     "meta": {
+        //
+        //     {
+        //         "data": {
+        //             "id": 14,
+        //             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        //             "alert": null,
+        //             "status": "NORMAL",
+        //             "updatedAt": "2026-10-31T18:46:16.100Z",
+        //             "locale": "pt-BR"
+        //         },
+        //         "meta": {}
         //     }
-        // }
+        //
         const data = this.safeDict(response, 'data', {});
-        const attributes = this.safeDict(data, 'attributes', {});
+        const attributes = this.safeDict(data, 'attributes', data);
         const statusRaw = this.safeString(attributes, 'status');
         const statusMap = {
             'NORMAL': 'ok',
@@ -1512,19 +1547,33 @@ class foxbit extends foxbit$1["default"] {
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
     async editOrder(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
-        if (symbol === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires a symbol argument');
-        }
-        type = type.toUpperCase();
-        if (type !== 'LIMIT' && type !== 'MARKET' && type !== 'STOP_MARKET' && type !== 'INSTANT') {
-            throw new errors.InvalidOrder('Invalid order type: ' + type + '. Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT.');
+        this.checkRequiredArgument('editOrder', symbol, 'symbol');
+        const typeValue = type.toUpperCase();
+        if (typeValue !== 'LIMIT' && typeValue !== 'MARKET' && typeValue !== 'STOP_MARKET' && typeValue !== 'INSTANT') {
+            throw new errors.InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT.');
         }
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        if (side === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' editOrder() requires a side argument');
+        this.checkRequiredArgument('editOrder', side, 'side');
+        const createRequest = {
+            'type': typeValue,
+            'side': side.toUpperCase(),
+            'market_symbol': market['id'],
+        };
+        if (typeValue === 'LIMIT' || typeValue === 'MARKET') {
+            createRequest['quantity'] = this.amountToPrecision(symbol, amount);
+            if (typeValue === 'LIMIT') {
+                createRequest['price'] = this.priceToPrecision(symbol, price);
+            }
+        }
+        if (typeValue === 'STOP_MARKET') {
+            createRequest['stop_price'] = this.priceToPrecision(symbol, price);
+            createRequest['quantity'] = this.amountToPrecision(symbol, amount);
+        }
+        if (typeValue === 'INSTANT') {
+            createRequest['amount'] = this.priceToPrecision(symbol, amount);
         }
         const request = {
             'mode': 'ALLOW_FAILURE',
@@ -1532,25 +1581,8 @@ class foxbit extends foxbit$1["default"] {
                 'type': 'ID',
                 'id': this.parseNumber(id),
             },
-            'create': {
-                'type': type,
-                'side': side.toUpperCase(),
-                'market_symbol': market['id'],
-            },
+            'create': createRequest,
         };
-        if (type === 'LIMIT' || type === 'MARKET') {
-            request['create']['quantity'] = this.amountToPrecision(symbol, amount);
-            if (type === 'LIMIT') {
-                request['create']['price'] = this.priceToPrecision(symbol, price);
-            }
-        }
-        if (type === 'STOP_MARKET') {
-            request['create']['stop_price'] = this.priceToPrecision(symbol, price);
-            request['create']['quantity'] = this.amountToPrecision(symbol, amount);
-        }
-        if (type === 'INSTANT') {
-            request['create']['amount'] = this.priceToPrecision(symbol, amount);
-        }
         const response = await this.v3PrivatePostOrdersCancelReplace(this.extend(request, params));
         // {
         //     "cancel": {
@@ -1572,12 +1604,13 @@ class foxbit extends foxbit$1["default"] {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1587,23 +1620,29 @@ class foxbit extends foxbit$1["default"] {
             'amount': this.numberToString(amount),
             'destination_address': address,
         };
-        if (tag !== undefined) {
-            request['destination_tag'] = tag;
+        if (tagWithdrawTag !== undefined) {
+            request['destination_tag'] = tagWithdrawTag;
         }
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(paramsWithdrawTag);
         if (networkCode !== undefined) {
             request['network_code'] = this.networkCodeToId(networkCode, code);
         }
-        const response = await this.v3PrivatePostWithdrawals(this.extend(request, params));
+        const response = await this.v3PrivatePostWithdrawals(this.extend(request, paramsNetworkCode));
         // {
-        //     "amount": "2",
+        //     "sn": "WBZYUBF73C4GUU",
+        //     "state": "SUBMITTED",
         //     "currency_symbol": "xrp",
-        //     "network_code": "ripple",
-        //     "destination_address": "0x1234567890123456789012345678",
-        //     "destination_tag": "123456"
+        //     "amount": "2",
+        //     "fee": "0.25",
+        //     "created_at": "2026-10-07T16:45:00.000Z",
+        //     "details_crypto": {
+        //         "transaction_id": null,
+        //         "destination_address": "r00000000000000000000000000000000",
+        //         "destination_tag": "123456",
+        //         "network_code": "ripple"
+        //     }
         // }
-        return this.parseTransaction(response);
+        return this.extend(this.parseTransaction(response, currency), { 'type': 'withdrawal' });
     }
     /**
      * @method
@@ -1647,6 +1686,9 @@ class foxbit extends foxbit$1["default"] {
         const quoteId = this.safeString(quoteAssets, 'symbol');
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const symbol = base + '/' + quote;
         const fees = this.safeDict(market, 'default_fees');
         return this.safeMarketStructure({
@@ -1679,9 +1721,8 @@ class foxbit extends foxbit$1["default"] {
             'tierBased': false,
             'feeSide': 'get',
             'precision': {
-                'price': this.safeInteger(quoteAssets, 'precision'),
-                'amount': this.safeInteger(baseAssets, 'precision'),
-                'cost': this.safeInteger(quoteAssets, 'precision'),
+                'price': this.safeNumber(market, 'price_increment'),
+                'amount': this.safeNumber(market, 'quantity_increment'),
             },
             'limits': {
                 'amount': {
@@ -1717,12 +1758,20 @@ class foxbit extends foxbit$1["default"] {
     parseTicker(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'market_symbol');
         const symbol = this.safeSymbol(marketId, market, undefined, 'spot');
-        const rolling_24h = ticker['rolling_24h'];
+        const rolling_24h = this.safeDict(ticker, 'rolling_24h');
         const best = this.safeDict(ticker, 'best');
         const bestAsk = this.safeDict(best, 'ask');
         const bestBid = this.safeDict(best, 'bid');
-        const lastTrade = ticker['last_trade'];
-        const lastPrice = this.safeString(lastTrade, 'price');
+        const lastTrade = this.safeDict(ticker, 'last_trade');
+        let lastPrice = this.safeString(lastTrade, 'price');
+        let change = this.safeString(rolling_24h, 'price_change');
+        let percentage = this.safeString(rolling_24h, 'price_change_percent');
+        // never-traded markets report all-zero placeholders instead of omitting the values
+        if (Precise["default"].stringEq(lastPrice, '0')) {
+            lastPrice = undefined;
+            change = undefined;
+            percentage = undefined;
+        }
         return this.safeTicker({
             'symbol': symbol,
             'timestamp': this.parseDate(this.safeString(lastTrade, 'date')),
@@ -1738,8 +1787,8 @@ class foxbit extends foxbit$1["default"] {
             'close': lastPrice,
             'last': lastPrice,
             'previousClose': undefined,
-            'change': this.safeString(rolling_24h, 'price_change'),
-            'percentage': this.safeString(rolling_24h, 'price_change_percent'),
+            'change': change,
+            'percentage': percentage,
             'average': undefined,
             'baseVolume': this.safeString(rolling_24h, 'volume'),
             'quoteVolume': this.safeString(rolling_24h, 'quote_volume'),
@@ -1757,6 +1806,7 @@ class foxbit extends foxbit$1["default"] {
         ];
     }
     parseTrade(trade, market = undefined) {
+        const tradeMarket = this.safeMarket(this.safeString(trade, 'market_symbol'), market);
         const timestamp = this.parseDate(this.safeString(trade, 'created_at'));
         const price = this.safeString(trade, 'price');
         const amount = this.safeString(trade, 'volume', this.safeString(trade, 'quantity'));
@@ -1764,7 +1814,7 @@ class foxbit extends foxbit$1["default"] {
         const side = this.safeStringLower(trade, 'taker_side', privateSideField);
         const cost = Precise["default"].stringMul(price, amount);
         const fee = {
-            'currency': this.safeSymbol(this.safeString(trade, 'fee_currency_symbol')),
+            'currency': this.safeCurrencyCode(this.safeString(trade, 'fee_currency_symbol')),
             'cost': this.safeNumber(trade, 'fee'),
             'rate': undefined,
         };
@@ -1773,20 +1823,20 @@ class foxbit extends foxbit$1["default"] {
             'info': trade,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
-            'symbol': this.safeString(market, 'symbol'),
-            'order': undefined,
+            'symbol': tradeMarket['symbol'],
+            'order': this.safeString(trade, 'order_id'),
             'type': undefined,
             'side': side,
-            'takerOrMaker': undefined,
+            'takerOrMaker': this.safeStringLower(trade, 'role'),
             'price': price,
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market);
+        }, tradeMarket);
     }
     parseOrderStatus(status) {
         const statuses = {
-            'PARTIALLY_CANCELED': 'open',
+            'PARTIALLY_CANCELED': 'canceled',
             'ACTIVE': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
@@ -1797,11 +1847,13 @@ class foxbit extends foxbit$1["default"] {
     }
     parseOrder(order, market = undefined) {
         let symbol = this.safeString(order, 'market_symbol');
-        if (market === undefined && symbol !== undefined) {
-            market = this.market(symbol);
-        }
+        let marketResolved = market;
         if (market !== undefined) {
-            symbol = market['symbol'];
+            symbol = this.safeString(market, 'symbol');
+        }
+        else if (symbol !== undefined) {
+            marketResolved = this.market(symbol);
+            symbol = this.safeString(marketResolved, 'symbol');
         }
         const timestamp = this.parseDate(this.safeString(order, 'created_at'));
         const price = this.safeString(order, 'price');
@@ -1812,16 +1864,11 @@ class foxbit extends foxbit$1["default"] {
         if (remaining !== undefined && filled !== undefined) {
             amount = Precise["default"].stringAdd(remaining, filled);
         }
-        let cost = this.safeString(order, 'funds_received');
-        if ((cost === undefined) || (cost === '')) {
-            const priceAverage = this.safeString(order, 'price_avg');
-            const priceToCalculate = this.safeString(order, 'price', priceAverage);
-            cost = Precise["default"].stringMul(priceToCalculate, amount);
-        }
+        const cost = Precise["default"].stringMul(this.safeString(order, 'price_avg'), filled);
         const side = this.safeStringLower(order, 'side');
-        let feeCurrency = this.safeStringUpper(market, 'quoteId');
+        let feeCurrency = this.safeStringUpper(marketResolved, 'quoteId');
         if (side === 'buy') {
-            feeCurrency = this.safeStringUpper(market, 'baseId');
+            feeCurrency = this.safeStringUpper(marketResolved, 'baseId');
         }
         return this.safeOrder({
             'id': this.safeString(order, 'id'),
@@ -1831,8 +1878,8 @@ class foxbit extends foxbit$1["default"] {
             'datetime': this.iso8601(timestamp),
             'lastTradeTimestamp': undefined,
             'status': this.parseOrderStatus(this.safeString(order, 'state')),
-            'symbol': this.safeString(market, 'symbol'),
-            'type': this.safeString(order, 'type'),
+            'symbol': this.safeString(marketResolved, 'symbol'),
+            'type': this.safeStringLower(order, 'type'),
             'timeInForce': this.safeString(order, 'time_in_force'),
             'postOnly': this.safeBool(order, 'post_only'),
             'reduceOnly': undefined,
@@ -1872,13 +1919,18 @@ class foxbit extends foxbit$1["default"] {
             'SUBMITTING': 'pending',
             'SUBMITTED': 'pending',
             'REJECTED': 'failed',
+            'AWAITING_TRAVEL_RULE': 'pending',
+            'AWAITING_TRAVEL_RULE_REVIEW': 'pending',
             // DEPOSIT-SPECIFIC
             'CANCELLED': 'canceled',
             'ACCEPTED': 'ok',
             'WARNING': 'pending',
             'UNBLOCKED': 'pending',
             'BLOCKED': 'pending',
+            'MANUAL_CHARGEBACK_INITIATED': 'pending',
+            'CHARGEDBACK': 'failed',
             // WITHDRAWAL-SPECIFIC
+            'AWAITING_CONFIRMATION': 'pending',
             'PROCESSING': 'pending',
             'CANCELED': 'canceled',
             'FAILED': 'failed',
@@ -1886,14 +1938,10 @@ class foxbit extends foxbit$1["default"] {
         };
         return this.safeString(statuses, status, status);
     }
-    parseTransaction(transaction, currency = undefined, since = undefined, limit = undefined) {
-        const cryptoDetails = this.safeDict(transaction, 'details_crypto');
+    parseTransaction(transaction, currency = undefined) {
+        const cryptoDetails = this.safeDict(transaction, 'details_crypto', transaction);
         const address = this.safeString2(cryptoDetails, 'receiving_address', 'destination_address');
-        const sn = this.safeString(transaction, 'sn');
-        let type = 'withdrawal';
-        if (sn !== undefined && sn[0] === 'D') {
-            type = 'deposit';
-        }
+        const tag = this.safeString(cryptoDetails, 'destination_tag');
         const fee = this.safeString(transaction, 'fee', '0');
         const amount = this.safeString(transaction, 'amount');
         const currencySymbol = this.safeString(transaction, 'currency_symbol');
@@ -1919,14 +1967,14 @@ class foxbit extends foxbit$1["default"] {
             'txid': this.safeString(cryptoDetails, 'transaction_id'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'network': this.safeString(transaction, 'network_code'),
+            'network': this.networkIdToCode(this.safeString(cryptoDetails, 'network_code'), currencyCode),
             'address': address,
             'addressTo': address,
             'addressFrom': undefined,
-            'tag': this.safeString(transaction, 'destination_tag'),
-            'tagTo': this.safeString(transaction, 'destination_tag'),
+            'tag': tag,
+            'tagTo': tag,
             'tagFrom': undefined,
-            'type': type,
+            'type': undefined,
             'amount': this.parseNumber(amount),
             'currency': currencyCode,
             'status': status,
@@ -1976,18 +2024,16 @@ class foxbit extends foxbit$1["default"] {
         if (amount === undefined) {
             throw new errors.ArgumentsRequired(this.id + ' parseLedgerEntry() requires a amount argument');
         }
-        if (amount < 0) {
-            direction = 'out';
-            if (amount === undefined) {
-                throw new errors.ArgumentsRequired(this.id + ' parseLedgerEntry() requires a amount argument');
-            }
-            realAmount = amount * -1;
-        }
         if (balance === undefined) {
             throw new errors.ExchangeError(this.id + ' parseLedgerEntry() missing balance');
         }
-        if (amount === undefined) {
-            throw new errors.ArgumentsRequired(this.id + ' parseLedgerEntry() requires a amount argument');
+        let before = undefined;
+        if (amount !== undefined && balance !== undefined) {
+            before = balance - amount;
+            if (0 > amount) {
+                direction = 'out';
+                realAmount = -amount;
+            }
         }
         return {
             'id': id,
@@ -2001,13 +2047,13 @@ class foxbit extends foxbit$1["default"] {
             'type': type,
             'currency': currencySymbol,
             'amount': realAmount,
-            'before': balance - amount,
+            'before': before,
             'after': balance,
             'status': 'ok',
             'fee': fee,
         };
     }
-    sign(path, api = [], method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = [], method = 'GET', params = {}) {
         const version = api[0];
         let urlPath = api[1];
         let fullPath = '/rest/' + version + '/' + this.implodeParams(path, params);
@@ -2015,70 +2061,76 @@ class foxbit extends foxbit$1["default"] {
             fullPath = '/status';
             urlPath = 'status';
         }
-        let url = this.urls['api'][urlPath] + fullPath;
-        params = this.omit(params, this.extractParams(path));
+        const apiUrl = this.safeString(this.urls['api'], urlPath);
+        if (apiUrl === undefined) {
+            throw new errors.ExchangeError(this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + fullPath;
+        const paramsOmitted = this.omit(params, this.extractParams(path));
         const timestamp = this.milliseconds();
         let query = '';
         let signatureQuery = '';
         if (method === 'GET') {
-            const paramKeys = Object.keys(params);
+            const paramsCopy = this.extend({}, paramsOmitted);
+            const paramKeys = Object.keys(paramsCopy);
             const paramKeysLength = paramKeys.length;
+            const lastKeyIndex = paramKeysLength - 1;
             if (paramKeysLength > 0) {
-                query = this.urlencode(params);
+                query = this.urlencode(paramsOmitted);
                 url += '?' + query;
             }
             for (let i = 0; i < paramKeys.length; i++) {
                 const key = paramKeys[i];
-                const value = this.safeString(params, key);
+                const value = this.safeString(paramsOmitted, key);
                 if (value !== undefined) {
                     signatureQuery += key + '=' + value;
                 }
-                if (i < paramKeysLength - 1) {
+                if (i < lastKeyIndex) {
                     signatureQuery += '&';
                 }
             }
         }
-        if (method === 'POST' || method === 'PUT') {
-            body = this.json(params);
-        }
+        let requestBody = undefined;
         let bodyToSignature = '';
-        if (body !== undefined) {
-            bodyToSignature = body;
+        if (method === 'POST' || method === 'PUT') {
+            const jsonBody = this.json(paramsOmitted);
+            requestBody = jsonBody;
+            bodyToSignature = jsonBody;
         }
-        headers = {
+        const headersValue = {
             'Content-Type': 'application/json',
             'X-FB-CLIENT': 'ccxt',
             'X-FB-CLIENT-VERSION': this.getCcxtVersion(),
         };
         if (urlPath === 'private') {
             this.checkRequiredCredentials();
-            const preHash = this.numberToString(timestamp) + method + fullPath + signatureQuery + bodyToSignature;
+            const preHash = timestamp.toString() + method + fullPath + signatureQuery + bodyToSignature;
             const signature = this.hmac(this.encode(preHash), this.encode(this.secret), sha2_js.sha256, 'hex');
-            headers['X-FB-ACCESS-KEY'] = this.apiKey;
-            headers['X-FB-ACCESS-TIMESTAMP'] = this.numberToString(timestamp);
-            headers['X-FB-ACCESS-SIGNATURE'] = signature;
+            headersValue['X-FB-ACCESS-KEY'] = this.apiKey;
+            headersValue['X-FB-ACCESS-TIMESTAMP'] = timestamp.toString();
+            headersValue['X-FB-ACCESS-SIGNATURE'] = signature;
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': headersValue };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             return undefined;
         }
         const error = this.safeDict(response, 'error');
-        const code = this.safeString(error, 'code');
+        const codeError = this.safeString(error, 'code');
         const details = this.safeList(error, 'details');
-        const message = this.safeString(error, 'message');
+        const message = this.safeString(error, 'message', '');
         let detailsString = '';
         if (details !== undefined) {
             for (let i = 0; i < details.length; i++) {
-                detailsString = detailsString + details[i] + ' ';
+                detailsString = detailsString + this.safeString(details, i, '') + ' ';
             }
         }
         if (error !== undefined) {
             const feedback = this.id + ' ' + message + ' details: ' + detailsString;
             this.throwBroadlyMatchedException(this.exceptions['broad'], message, feedback);
             this.throwBroadlyMatchedException(this.exceptions['broad'], detailsString, feedback);
-            this.throwExactlyMatchedException(this.exceptions['exact'], code, feedback);
+            this.throwExactlyMatchedException(this.exceptions['exact'], codeError, feedback);
             throw new errors.ExchangeError(feedback);
         }
         return undefined;

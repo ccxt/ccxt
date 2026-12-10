@@ -12,7 +12,7 @@ use React\Async;
 use React\Promise\PromiseInterface;
 
 class kucoinfutures extends kucoin {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kucoinfutures',
             'name' => 'KuCoin Futures',
@@ -28,6 +28,7 @@ class kucoinfutures extends kucoin {
                 'swap' => true,
                 'future' => true,
                 'option' => null,
+                'editOrder' => false,
                 'fetchBidsAsks' => true,
                 'transfer' => true,
             ),
@@ -84,7 +85,6 @@ class kucoinfutures extends kucoin {
             'amount' => $amountToPrecision,
         );
         $toAccountString = $this->parse_transfer_type($toAccount);
-        $response = null;
         if ($toAccountString === 'TRADE' || $toAccountString === 'MAIN') {
             $request['recAccountType'] = $toAccountString;
             $response = Async\await($this->futuresPrivatePostTransferOut($this->extend($request, $params)));

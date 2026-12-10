@@ -6,7 +6,7 @@ import Exchange from './abstract/paymium.js';
 import { ExchangeError } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, NullableDict, Endpoint, List, Order } from './base/types.js';
+import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Num, Dict, Strings, int, DepositAddress, Endpoint, List, Order, NullableDict, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { TransferEntry, Balances, Currency, Int, Market, OrderBook, OrderSi
  * @augments Exchange
  */
 export default class paymium extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'paymium',
             'name': 'Paymium',
@@ -159,19 +159,18 @@ export default class paymium extends Exchange {
         });
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const result: Dict = { 'info': response };
         const currencies = Object.keys (this.currencies);
         for (let i = 0; i < currencies.length; i++) {
             const code = currencies[i];
             const currency = this.currency (code);
             const currencyId = currency['id'];
-            const free = 'balance_' + currencyId;
-            if (free in response) {
+            const freeAmount = this.safeString (response, 'balance_' + currencyId);
+            if (freeAmount !== undefined) {
                 const account = this.account ();
-                const used = 'locked_' + currencyId;
-                account['free'] = this.safeString (response, free);
-                account['used'] = this.safeString (response, used);
+                account['free'] = freeAmount;
+                account['used'] = this.safeString (response, 'locked_' + currencyId);
                 result[code] = account;
             }
         }
@@ -307,10 +306,11 @@ export default class paymium extends Exchange {
     override parseTrade (trade: Dict, market: Market = undefined): Trade {
         const timestamp = this.safeTimestamp (trade, 'created_at_int');
         const id = this.safeString (trade, 'uuid');
-        market = this.safeMarket (undefined, market);
+        const marketResolved: Market = this.safeMarket (undefined, market);
         const side = this.safeString (trade, 'side');
         const price = this.safeString (trade, 'price');
-        const amountField = 'traded_' + market['base'].toLowerCase ();
+        const baseId = this.safeString (marketResolved, 'base', '');
+        const amountField = 'traded_' + baseId.toLowerCase ();
         const amount = this.safeString (trade, amountField);
         return this.safeTrade ({
             'info': trade,
@@ -318,7 +318,7 @@ export default class paymium extends Exchange {
             'order': undefined,
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
@@ -326,7 +326,7 @@ export default class paymium extends Exchange {
             'amount': amount,
             'cost': undefined,
             'fee': undefined,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -432,7 +432,7 @@ export default class paymium extends Exchange {
         return this.parseDepositAddresses (response, codes, false);
     }
 
-    override parseDepositAddress (depositAddress: any, currency: Currency = undefined): DepositAddress {
+    override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
         //
         //     {
         //         "address": "1HdjGr6WCTcnmW1tNNsHX7fh4Jr5C2PeKe",
@@ -631,40 +631,56 @@ export default class paymium extends Exchange {
         return this.safeString (statuses, status, status);
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
-        let url = this.urls['api']['rest'] + '/' + this.version + '/' + this.implodeParams (path, params);
+    override nonce (): int {
+        // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return this.milliseconds ();
+    }
+
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const baseApiUrl = this.safeString (this.urls['api'], 'rest');
+        if (baseApiUrl === undefined) {
+            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        }
+        const baseUrl: string = baseApiUrl;
+        let url = baseUrl + '/' + this.version + '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
-        if (api === 'public') {
-            if (Object.keys (query).length > 0) {
+        const hasQuery = Object.keys (query).length > 0;
+        if (api[0] === 'public') {
+            if (hasQuery) {
                 url += '?' + this.urlencode (query);
             }
         } else {
             this.checkRequiredCredentials ();
-            const nonce = this.nonce ().toString ();
+            // paymium requires an increasing nonce
+            const nonce = this.incrementingNonce ().toString ();
             let auth = nonce + url;
-            headers = {
+            const signedHeaders: Dict = {
                 'Api-Key': this.apiKey,
                 'Api-Nonce': nonce,
             };
+            let signedBody: string = '';
+            if (method === 'POST' && hasQuery) {
+                signedBody = this.json (query);
+            }
             if (method === 'POST') {
-                if (Object.keys (query).length > 0) {
-                    body = this.json (query);
-                    auth += body;
-                    headers['Content-Type'] = 'application/json';
+                if (hasQuery) {
+                    auth += signedBody;
+                    signedHeaders['Content-Type'] = 'application/json';
                 }
             } else {
-                if (Object.keys (query).length > 0) {
+                if (hasQuery) {
                     const queryString = this.urlencode (query);
-                    auth += queryString;
+                    auth = nonce + url + queryString;
                     url += '?' + queryString;
                 }
             }
-            headers['Api-Signature'] = this.hmac (this.encode (auth), this.encode (this.secret), sha256);
+            signedHeaders['Api-Signature'] = this.hmac (this.encode (auth), this.encode (this.secret), sha256);
+            return { 'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (httpCode: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }

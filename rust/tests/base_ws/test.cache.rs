@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use ccxt::pro::*;
 
@@ -12,1287 +11,1354 @@ fn equals(a: Value, b: Value) -> Value {
 }
 // ----------------------------------------------------------------------------
 pub fn testWsCache() {
-    let mut arrayCache = ArrayCache::new(Value::Int(3));
+    let mut arrayCache: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(3));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(1));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(2));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(3));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(4));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(arrayCache.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&arrayCache), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(2));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(3));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(4));
     m
-})])))));
+})])).as_bool() == Some(true));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(5));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(6));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(7));
         m
     }));
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(8));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(arrayCache.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&arrayCache), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(6));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(7));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(8));
     m
-})])))));
+})])).as_bool() == Some(true));
     arrayCache.clear();
     arrayCache.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(1));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(arrayCache.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&arrayCache), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(1));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
-    let mut arraycache2 = ArrayCache::new(Value::Int(1));
+    let mut arraycache2: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(1));
     arraycache2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(1));
         m
     }));
     arraycache2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(2));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(arraycache2.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&arraycache2), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
         m.insert("data".to_string(), Value::Int(2));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
-    let mut timestampCache = ArrayCacheByTimestamp::new(Value::Null);
-    let mut ohlcv1: Value = Value::List(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3)]);
-    let mut ohlcv2: Value = Value::List(vec![Value::Int(200), Value::Int(5), Value::Int(6), Value::Int(7)]);
+    let mut timestampCache: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Null);
+    let ohlcv1: Value = Value::from(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3)]);
+    let ohlcv2: Value = Value::from(vec![Value::Int(200), Value::Int(5), Value::Int(6), Value::Int(7)]);
     timestampCache.append(ohlcv1.clone());
     timestampCache.append(ohlcv2.clone());
-    assert!(ccxt::runtime::is_true(&(equals(timestampCache.clone(), Value::List(vec![ohlcv1.clone(), ohlcv2.clone()])))));
-    let mut modify2: Value = Value::List(vec![Value::Int(200), Value::Int(10), Value::Int(11), Value::Int(12)]);
+    assert!(equals(Value::from(&timestampCache), Value::from(vec![ohlcv1.clone(), ohlcv2])).as_bool() == Some(true));
+    let modify2: Value = Value::from(vec![Value::Int(200), Value::Int(10), Value::Int(11), Value::Int(12)]);
     timestampCache.append(modify2.clone());
-    assert!(ccxt::runtime::is_true(&(equals(timestampCache.clone(), Value::List(vec![ohlcv1.clone(), modify2.clone()])))));
+    assert!(equals(Value::from(&timestampCache), Value::from(vec![ohlcv1, modify2])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
-    let mut cacheSymbolId = ArrayCacheBySymbolById::new(Value::Null);
-    let mut object1: Value = Value::Map({
+    let mut cacheSymbolId: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
+    let object1: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("abcdef".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("abcdef".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     });
-    let mut object2: Value = Value::Map({
+    let object2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("qwerty".to_string()));
+            m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+            m.insert("id".to_string(), Value::Str("qwerty".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     });
-    let mut object3: Value = Value::Map({
+    let object3: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("abcdef".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("abcdef".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     });
-    cacheSymbolId.append(object1.clone());
+    cacheSymbolId.append(object1);
     cacheSymbolId.append(object2.clone());
     cacheSymbolId.append(object3.clone()); // should update index 0
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId.clone(), Value::List(vec![object2.clone(), object3.clone()])))));
+    assert!(equals(Value::from(&cacheSymbolId), Value::from(vec![object2, object3])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
-    let mut cacheSymbolId5 = ArrayCacheBySymbolById::new(Value::Int(5));
+    let mut cacheSymbolId5: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Int(5));
     {
-                let mut i: Value = Value::Int(1);
-        let mut __for_first_1454: bool = true;
-        while { if !__for_first_1454 { i = add(&i, &Value::Int(1)); } __for_first_1454 = false; is_less_than(&i, &Value::Int(11)) } {
+                let mut i: i64 = 1;
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { i += 1; } __for_first_0 = false; (i as f64) < Value::Int(11).as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId5.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), i.clone());
+                m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("6".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("6".into()));
         m.insert("i".to_string(), Value::Int(6));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(7));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(8));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("9".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("9".into()));
         m.insert("i".to_string(), Value::Int(9));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("10".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("10".into()));
         m.insert("i".to_string(), Value::Int(10));
     m
-})])))));
+})])).as_bool() == Some(true));
     {
-                let mut i: Value = Value::Int(1);
-        let mut __for_first_1455: bool = true;
-        while { if !__for_first_1455 { i = add(&i, &Value::Int(1)); } __for_first_1455 = false; is_less_than(&i, &Value::Int(11)) } {
+                let mut i: i64 = 1;
+        let mut __for_first_1: bool = true;
+        while { if !__for_first_1 { i += 1; } __for_first_1 = false; (i as f64) < Value::Int(11).as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId5.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), add(&i, &Value::Int(10)));
+                m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int((i + 10)));
             m
         }));
     }
     }
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("6".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("6".into()));
         m.insert("i".to_string(), Value::Int(16));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(17));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(18));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("9".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("9".into()));
         m.insert("i".to_string(), Value::Int(19));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("10".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("10".into()));
         m.insert("i".to_string(), Value::Int(20));
     m
-})])))));
-    let mut middle: Value = Value::Map({
+})])).as_bool() == Some(true));
+    let middle: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("8".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("8".into()));
             m.insert("i".to_string(), Value::Int(28));
         m
     });
-    cacheSymbolId5.append(middle.clone());
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    cacheSymbolId5.append(middle);
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("6".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("6".into()));
         m.insert("i".to_string(), Value::Int(16));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(17));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("9".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("9".into()));
         m.insert("i".to_string(), Value::Int(19));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("10".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("10".into()));
         m.insert("i".to_string(), Value::Int(20));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(28));
     m
-})])))));
-    let mut otherMiddle: Value = Value::Map({
+})])).as_bool() == Some(true));
+    let otherMiddle: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("7".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("7".into()));
             m.insert("i".to_string(), Value::Int(27));
         m
     });
-    cacheSymbolId5.append(otherMiddle.clone());
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    cacheSymbolId5.append(otherMiddle);
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("6".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("6".into()));
         m.insert("i".to_string(), Value::Int(16));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("9".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("9".into()));
         m.insert("i".to_string(), Value::Int(19));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("10".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("10".into()));
         m.insert("i".to_string(), Value::Int(20));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(28));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(27));
     m
-})])))));
+})])).as_bool() == Some(true));
     {
-                let mut i: Value = Value::Int(30);
-        let mut __for_first_1456: bool = true;
-        while { if !__for_first_1456 { i = add(&i, &Value::Int(1)); } __for_first_1456 = false; is_less_than(&i, &Value::Int(33)) } {
+                let mut i: i64 = 30;
+        let mut __for_first_2: bool = true;
+        while { if !__for_first_2 { i += 1; } __for_first_2 = false; (i as f64) < Value::Int(33).as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId5.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), add(&i, &Value::Int(10)));
+                m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int((i + 10)));
             m
         }));
     }
     }
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(28));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(27));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("30".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("30".into()));
         m.insert("i".to_string(), Value::Int(40));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("31".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("31".into()));
         m.insert("i".to_string(), Value::Int(41));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("32".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("32".into()));
         m.insert("i".to_string(), Value::Int(42));
     m
-})])))));
-    let mut first: Value = Value::Map({
+})])).as_bool() == Some(true));
+    let first: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("8".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("8".into()));
             m.insert("i".to_string(), Value::Int(38));
         m
     });
-    cacheSymbolId5.append(first.clone());
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    cacheSymbolId5.append(first);
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(27));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("30".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("30".into()));
         m.insert("i".to_string(), Value::Int(40));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("31".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("31".into()));
         m.insert("i".to_string(), Value::Int(41));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("32".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("32".into()));
         m.insert("i".to_string(), Value::Int(42));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(38));
     m
-})])))));
-    let mut another: Value = Value::Map({
+})])).as_bool() == Some(true));
+    let another: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("30".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("30".into()));
             m.insert("i".to_string(), Value::Int(50));
         m
     });
-    cacheSymbolId5.append(another.clone());
-    assert!(ccxt::runtime::is_true(&(equals(cacheSymbolId5.clone(), Value::List(vec![Value::Map({
+    cacheSymbolId5.append(another);
+    assert!(equals(Value::from(&cacheSymbolId5), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("7".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("7".into()));
         m.insert("i".to_string(), Value::Int(27));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("31".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("31".into()));
         m.insert("i".to_string(), Value::Int(41));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("32".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("32".into()));
         m.insert("i".to_string(), Value::Int(42));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("8".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("8".into()));
         m.insert("i".to_string(), Value::Int(38));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("30".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("30".into()));
         m.insert("i".to_string(), Value::Int(50));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById limit with symbol set
-    let mut symbol: Value = Value::Str("BTC/USDT".to_string());
-    let mut cacheSymbolId2 = ArrayCacheBySymbolById::new(Value::Null);
+    let mut symbol: Value = Value::Str("BTC/USDT".into());
+    let mut cacheSymbolId2: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     let mut initialLength: Value = Value::Int(5);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1457: bool = true;
-        while { if !__for_first_1457 { i = add(&i, &Value::Int(1)); } __for_first_1457 = false; is_less_than(&i, &initialLength) } {
+                let mut i: i64 = 0;
+        let mut __for_first_3: bool = true;
+        while { if !__for_first_3 { i += 1; } __for_first_3 = false; (i as f64) < initialLength.as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId2.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), symbol.clone());
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), i.clone());
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
-    let mut limited: Value = cacheSymbolId2.get_limit(symbol.clone(), Value::Null);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&initialLength, &limited)))));
+    let mut limited: Value = Value::from(cacheSymbolId2.get_limit(symbol.as_str(), None::<i64>));
+    assert!((initialLength.as_f64() == limited.as_f64()));
     // ----------------------------------------------------------------------------
-    let mut cacheSymbolId3 = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheSymbolId3: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     let mut appendItemsLength: Value = Value::Int(3);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1458: bool = true;
-        while { if !__for_first_1458 { i = add(&i, &Value::Int(1)); } __for_first_1458 = false; is_less_than(&i, &appendItemsLength) } {
+                let mut i: i64 = 0;
+        let mut __for_first_4: bool = true;
+        while { if !__for_first_4 { i += 1; } __for_first_4 = false; (i as f64) < appendItemsLength.as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId3.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), symbol.clone());
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), i.clone());
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
     let mut outsideLimit: Value = Value::Int(5);
-    limited = cacheSymbolId3.get_limit(symbol.clone(), outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&appendItemsLength, &limited)))));
+    limited = Value::from(cacheSymbolId3.get_limit(symbol.as_str(), outsideLimit.as_i64()));
+    assert!((appendItemsLength.as_f64() == limited.as_f64()));
     outsideLimit = Value::Int(2); // if limit < newsUpdate that should be returned
-    limited = cacheSymbolId3.get_limit(symbol.clone(), outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&outsideLimit, &limited)))));
+    limited = Value::from(cacheSymbolId3.get_limit(symbol.as_str(), outsideLimit.as_i64()));
+    assert!((outsideLimit.as_f64() == limited.as_f64()));
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById limit with symbol undefined
-    symbol = Value::Str("BTC/USDT".to_string());
-    let mut cacheSymbolId4 = ArrayCacheBySymbolById::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
+    let mut cacheSymbolId4: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     initialLength = Value::Int(5);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1459: bool = true;
-        while { if !__for_first_1459 { i = add(&i, &Value::Int(1)); } __for_first_1459 = false; is_less_than(&i, &initialLength) } {
+                let mut i: i64 = 0;
+        let mut __for_first_5: bool = true;
+        while { if !__for_first_5 { i += 1; } __for_first_5 = false; (i as f64) < initialLength.as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId4.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), symbol.clone());
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), i.clone());
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
-    limited = cacheSymbolId4.get_limit(Value::Null, Value::Null);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&initialLength, &limited)))));
+    limited = Value::from(cacheSymbolId4.get_limit(None::<&str>, None::<i64>));
+    assert!((initialLength.as_f64() == limited.as_f64()));
     // ----------------------------------------------------------------------------
-    let mut cacheSymbolId6 = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheSymbolId6: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     appendItemsLength = Value::Int(3);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1460: bool = true;
-        while { if !__for_first_1460 { i = add(&i, &Value::Int(1)); } __for_first_1460 = false; is_less_than(&i, &appendItemsLength) } {
+                let mut i: i64 = 0;
+        let mut __for_first_6: bool = true;
+        while { if !__for_first_6 { i += 1; } __for_first_6 = false; (i as f64) < appendItemsLength.as_f64().unwrap_or(f64::NAN) } {
         cacheSymbolId6.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), symbol.clone());
-                m.insert("id".to_string(), to_string_val(&i));
-                m.insert("i".to_string(), i.clone());
+                m.insert("id".to_string(), Value::Str(format!("{}", i).into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
     outsideLimit = Value::Int(5);
-    limited = cacheSymbolId6.get_limit(symbol.clone(), outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&appendItemsLength, &limited)))));
+    limited = Value::from(cacheSymbolId6.get_limit(symbol.as_str(), outsideLimit.as_i64()));
+    assert!((appendItemsLength.as_f64() == limited.as_f64()));
     outsideLimit = Value::Int(2); // if limit < newsUpdate that should be returned
-    limited = cacheSymbolId6.get_limit(symbol.clone(), outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&outsideLimit, &limited)))));
+    limited = Value::from(cacheSymbolId6.get_limit(symbol.as_str(), outsideLimit.as_i64()));
+    assert!((outsideLimit.as_f64() == limited.as_f64()));
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById, same order should not increase the limit
-    let mut cacheSymbolId7 = ArrayCacheBySymbolById::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
-    let mut otherSymbol: Value = Value::Str("ETH/USDT".to_string());
+    let mut cacheSymbolId7: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
+    let otherSymbol: String = "ETH/USDT".to_string();
     cacheSymbolId7.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("singleId".to_string()));
+            m.insert("id".to_string(), Value::Str("singleId".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
     cacheSymbolId7.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("singleId".to_string()));
+            m.insert("id".to_string(), Value::Str("singleId".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
     cacheSymbolId7.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), otherSymbol.clone());
-            m.insert("id".to_string(), Value::Str("singleId".to_string()));
+            m.insert("symbol".to_string(), Value::from(otherSymbol));
+            m.insert("id".to_string(), Value::Str("singleId".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
     outsideLimit = Value::Int(5);
-    limited = cacheSymbolId7.get_limit(symbol.clone(), outsideLimit.clone());
-    let mut limited2: Value = cacheSymbolId7.get_limit(Value::Null, outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&limited, &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&limited2, &Value::Int(2))))));
+    limited = Value::from(cacheSymbolId7.get_limit(symbol.as_str(), outsideLimit.as_i64()));
+    let limited2: Value = Value::from(cacheSymbolId7.get_limit(None::<&str>, outsideLimit.as_i64()));
+    assert!((limited.as_f64() == Some(1.0)));
+    assert!((limited2.as_f64() == Some(2.0)));
     // ----------------------------------------------------------------------------
     // test testLimitArrayCacheByTimestamp limit
-    let mut timestampCache2 = ArrayCacheByTimestamp::new(Value::Null);
+    let mut timestampCache2: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Null);
     initialLength = Value::Int(5);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1461: bool = true;
-        while { if !__for_first_1461 { i = add(&i, &Value::Int(1)); } __for_first_1461 = false; is_less_than(&i, &initialLength) } {
-        timestampCache2.append(Value::List(vec![multiply(&i, &Value::Int(10)), multiply(&i, &Value::Int(10)), multiply(&i, &Value::Int(10)), multiply(&i, &Value::Int(10))]));
+                let mut i: i64 = 0;
+        let mut __for_first_7: bool = true;
+        while { if !__for_first_7 { i += 1; } __for_first_7 = false; (i as f64) < initialLength.as_f64().unwrap_or(f64::NAN) } {
+        timestampCache2.append(Value::from(vec![Value::Int((i * 10)), Value::Int((i * 10)), Value::Int((i * 10)), Value::Int((i * 10))]));
     }
     }
-    limited = timestampCache2.get_limit(Value::Null, Value::Null);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&initialLength, &limited)))));
+    limited = Value::from(timestampCache2.get_limit(None::<&str>, None::<i64>));
+    assert!((initialLength.as_f64() == limited.as_f64()));
     appendItemsLength = Value::Int(3);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1462: bool = true;
-        while { if !__for_first_1462 { i = add(&i, &Value::Int(1)); } __for_first_1462 = false; is_less_than(&i, &appendItemsLength) } {
-        timestampCache2.append(Value::List(vec![multiply(&i, &Value::Int(4)), multiply(&i, &Value::Int(4)), multiply(&i, &Value::Int(4)), multiply(&i, &Value::Int(4))]));
+                let mut i: i64 = 0;
+        let mut __for_first_8: bool = true;
+        while { if !__for_first_8 { i += 1; } __for_first_8 = false; (i as f64) < appendItemsLength.as_f64().unwrap_or(f64::NAN) } {
+        timestampCache2.append(Value::from(vec![Value::Int((i * 4)), Value::Int((i * 4)), Value::Int((i * 4)), Value::Int((i * 4))]));
     }
     }
     outsideLimit = Value::Int(5);
-    limited = timestampCache2.get_limit(Value::Null, outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&appendItemsLength, &limited)))));
+    limited = Value::from(timestampCache2.get_limit(None::<&str>, outsideLimit.as_i64()));
+    assert!((appendItemsLength.as_f64() == limited.as_f64()));
     outsideLimit = Value::Int(2); // if limit < newsUpdate that should be returned
-    limited = timestampCache2.get_limit(Value::Null, outsideLimit.clone());
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&outsideLimit, &limited)))));
+    limited = Value::from(timestampCache2.get_limit(None::<&str>, outsideLimit.as_i64()));
+    assert!((outsideLimit.as_f64() == limited.as_f64()));
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById, watch all orders, same symbol and order id gets updated
-    let mut cacheSymbolId8 = ArrayCacheBySymbolById::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
+    let mut cacheSymbolId8: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
     outsideLimit = Value::Int(5);
     cacheSymbolId8.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("oneId".to_string()));
+            m.insert("id".to_string(), Value::Str("oneId".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     })); // create first order
-    cacheSymbolId8.get_limit(Value::Null, outsideLimit.clone()); // watch all orders
+    Value::from(cacheSymbolId8.get_limit(None::<&str>, outsideLimit.as_i64())); // watch all orders
     cacheSymbolId8.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("oneId".to_string()));
+            m.insert("id".to_string(), Value::Str("oneId".into()));
             m.insert("i".to_string(), Value::Int(4));
         m
     })); // first order is closed
-    cacheSymbolId8.get_limit(Value::Null, outsideLimit.clone()); // watch all orders
+    Value::from(cacheSymbolId8.get_limit(None::<&str>, outsideLimit.as_i64())); // watch all orders
     cacheSymbolId8.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("twoId".to_string()));
+            m.insert("id".to_string(), Value::Str("twoId".into()));
             m.insert("i".to_string(), Value::Int(5));
         m
     })); // create second order
-    cacheSymbolId8.get_limit(Value::Null, outsideLimit.clone()); // watch all orders
+    Value::from(cacheSymbolId8.get_limit(None::<&str>, outsideLimit.as_i64())); // watch all orders
     cacheSymbolId8.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("twoId".to_string()));
+            m.insert("symbol".to_string(), symbol);
+            m.insert("id".to_string(), Value::Str("twoId".into()));
             m.insert("i".to_string(), Value::Int(6));
         m
     })); // second order is closed
-    limited = cacheSymbolId8.get_limit(Value::Null, outsideLimit.clone()); // watch all orders
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&limited, &Value::Int(1)))))); // one new update
+    limited = Value::from(cacheSymbolId8.get_limit(None::<&str>, outsideLimit.as_i64())); // watch all orders
+    assert!((limited.as_f64() == Some(1.0))); // one new update
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolById, watch all orders, and watchOrders (symbol) work independently
-    let mut cacheSymbolId9 = ArrayCacheBySymbolById::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
-    let mut symbol2: Value = Value::Str("ETH/USDT".to_string());
+    let mut cacheSymbolId9: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
+    let mut symbol2: String = "ETH/USDT".to_string();
     outsideLimit = Value::Int(5);
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("one".to_string()));
+            m.insert("id".to_string(), Value::Str("one".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     })); // create first order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("id".to_string(), Value::Str("two".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     })); // create second order
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolId9.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(2)))))); // watch all orders
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolId9.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // watch by symbol
+    assert!((Value::from(cacheSymbolId9.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all orders
+    assert!((Value::from(cacheSymbolId9.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch by symbol
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("id".to_string(), Value::Str("one".to_string()));
+            m.insert("id".to_string(), Value::Str("one".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     })); // update first order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("id".to_string(), Value::Str("two".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     })); // update second order
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolId9.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // watch by symbol
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolId9.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(2)))))); // watch all orders
+    assert!((Value::from(cacheSymbolId9.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch by symbol
+    assert!((Value::from(cacheSymbolId9.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all orders
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("id".to_string(), Value::Str("two".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("id".to_string(), Value::Str("two".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     })); // update second order
     cacheSymbolId9.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("id".to_string(), Value::Str("three".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("id".to_string(), Value::Str("three".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     })); // create third order
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolId9.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(2)))))); // watch all orders
+    assert!((Value::from(cacheSymbolId9.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all orders
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolBySide, watch all positions, same symbol and side id gets updated
-    let mut cacheSymbolSide = ArrayCacheBySymbolBySide::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
+    let mut cacheSymbolSide: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
     outsideLimit = Value::Int(5);
     cacheSymbolSide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create first position
     cacheSymbolSide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(0));
         m
     })); // first position is closed
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // limit position
+    assert!((Value::from(cacheSymbolSide.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // limit position
     cacheSymbolSide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create first position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all positions
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolBySide, watch all positions, same symbol and side id gets updated
-    let mut cacheSymbolSide2 = ArrayCacheBySymbolBySide::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
+    let mut cacheSymbolSide2: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
     outsideLimit = Value::Int(5);
     cacheSymbolSide2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create first position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide2.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(1)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide2.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all positions
     cacheSymbolSide2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(0));
         m
     })); // first position is closed
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide2.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(1)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide2.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all positions
     cacheSymbolSide2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
     })); // create second position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide2.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(1)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide2.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all positions
     cacheSymbolSide2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     })); // second position is reduced
     cacheSymbolSide2.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), symbol);
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // second position is reduced
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide2.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(1)))))); // watch all orders
+    assert!((Value::from(cacheSymbolSide2.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all orders
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolBySide, watchPositions, and watchPosition (symbol) work independently
-    let mut cacheSymbolSide3 = ArrayCacheBySymbolBySide::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
-    symbol2 = Value::Str("ETH/USDT".to_string());
+    let mut cacheSymbolSide3: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
+    symbol2 = "ETH/USDT".to_string();
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create first position
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create second position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide3.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(2)))))); // watch all positions
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide3.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // watch by symbol
+    assert!((Value::from(cacheSymbolSide3.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all positions
+    assert!((Value::from(cacheSymbolSide3.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch by symbol
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     })); // update first position
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     })); // update second position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide3.get_limit(symbol.clone(), outsideLimit.clone()), &Value::Int(1)))))); // watch by symbol
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide3.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(2)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide3.get_limit(symbol.as_str(), outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch by symbol
+    assert!((Value::from(cacheSymbolSide3.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(2.0))); // watch all positions
     cacheSymbolSide3.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
     })); // update second position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheSymbolSide3.get_limit(Value::Null, outsideLimit.clone()), &Value::Int(1)))))); // watch all positions
+    assert!((Value::from(cacheSymbolSide3.get_limit(None::<&str>, outsideLimit.as_i64())).as_f64() == Some(1.0))); // watch all positions
     // ----------------------------------------------------------------------------
     // test ArrayCacheBySymbolBySide, watchPositions does not override
-    let mut cacheSymbolSide4 = ArrayCacheBySymbolBySide::new(Value::Null);
-    symbol = Value::Str("BTC/USDT".to_string());
-    symbol2 = Value::Str("ETH/USDT".to_string());
-    let mut symbol3: Value = Value::Str("XRP/USDT".to_string());
+    let mut cacheSymbolSide4: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
+    symbol = Value::Str("BTC/USDT".into());
+    symbol2 = "ETH/USDT".to_string();
+    let symbol3: String = "XRP/USDT".to_string();
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("symbol".to_string(), symbol.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     })); // create first position
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     })); // create second position
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol3.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol3.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
     })); // create short position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(0)), &Value::Str("symbol".to_string())), &symbol)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(1)), &Value::Str("symbol".to_string())), &symbol2)))));
+    assert!(equals(Value::from(&cacheSymbolSide4), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), symbol.clone());
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(2));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol3.as_str()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+})])).as_bool() == Some(true));
     cacheSymbolSide4.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), symbol2.clone());
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::from(symbol2.as_str()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(4));
         m
     })); // update first position
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(0)), &Value::Str("contracts".to_string())), &Value::Int(1)) && is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(0)), &Value::Str("symbol".to_string())), &symbol)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(1)), &Value::Str("contracts".to_string())), &Value::Int(3)) && is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(1)), &Value::Str("symbol".to_string())), &symbol3)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(2)), &Value::Str("contracts".to_string())), &Value::Int(4)) && is_equal(&get_value(&get_value(&cacheSymbolSide4, &Value::Int(2)), &Value::Str("symbol".to_string())), &symbol2)))));
-    let mut arrayLength: Value = get_array_length(&cacheSymbolSide4);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&arrayLength, &Value::Int(3))))));
+    assert!(equals(Value::from(&cacheSymbolSide4), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), symbol.clone());
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol3));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::from(symbol2));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(4));
+    m
+})])).as_bool() == Some(true));
+    let arrayLength: i64 = Value::Int(cacheSymbolSide4.size()).as_i64().unwrap_or_default();
+    assert!((arrayLength == 3));
     // ----------------------------------------------------------------------------
     // test clear () really resets ArrayCacheBySymbolById - the hashmap used to keep
     // claiming the cleared ids, so re-appending them merged into orphaned references
     // and findIndex returned -1, making splice (-1, 1) drop an unrelated row
-    let mut cacheClearById = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheClearById: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheClearById.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheClearById.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("b".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("b".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
     cacheClearById.clear();
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheClearById), &Value::Int(0))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheClearById.get_limit(Value::Null, Value::Int(10)), &Value::Int(0)))))); // no phantom updates
+    assert!((Value::Int(cacheClearById.size()).as_f64() == Some(0.0)));
+    assert!((Value::from(cacheClearById.get_limit(None::<&str>, Some(10))).as_f64() == Some(0.0))); // no phantom updates
     cacheClearById.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
     cacheClearById.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("b".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("b".into()));
             m.insert("i".to_string(), Value::Int(4));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(cacheClearById.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheClearById), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("a".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("a".into()));
         m.insert("i".to_string(), Value::Int(3));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("b".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("b".into()));
         m.insert("i".to_string(), Value::Int(4));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test clear () really resets ArrayCacheByTimestamp - a re-appended timestamp
     // used to merge into a reference that was no longer in the array, so the candle
     // was silently dropped and the cache stayed empty
-    let mut cacheClearTimestamp = ArrayCacheByTimestamp::new(Value::Null);
-    cacheClearTimestamp.append(Value::List(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3)]));
-    cacheClearTimestamp.append(Value::List(vec![Value::Int(200), Value::Int(4), Value::Int(5), Value::Int(6)]));
+    let mut cacheClearTimestamp: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Null);
+    cacheClearTimestamp.append(Value::from(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3)]));
+    cacheClearTimestamp.append(Value::from(vec![Value::Int(200), Value::Int(4), Value::Int(5), Value::Int(6)]));
     cacheClearTimestamp.clear();
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheClearTimestamp), &Value::Int(0))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&cacheClearTimestamp.get_limit(Value::Null, Value::Int(10)), &Value::Int(0)))))); // no phantom updates
-    cacheClearTimestamp.append(Value::List(vec![Value::Int(100), Value::Int(7), Value::Int(8), Value::Int(9)]));
-    assert!(ccxt::runtime::is_true(&(equals(cacheClearTimestamp.clone(), Value::List(vec![Value::List(vec![Value::Int(100), Value::Int(7), Value::Int(8), Value::Int(9)])])))));
+    assert!((Value::Int(cacheClearTimestamp.size()).as_f64() == Some(0.0)));
+    assert!((Value::from(cacheClearTimestamp.get_limit(None::<&str>, Some(10))).as_f64() == Some(0.0))); // no phantom updates
+    cacheClearTimestamp.append(Value::from(vec![Value::Int(100), Value::Int(7), Value::Int(8), Value::Int(9)]));
+    assert!(equals(Value::from(&cacheClearTimestamp), Value::from(vec![Value::from(vec![Value::Int(100), Value::Int(7), Value::Int(8), Value::Int(9)])])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test clear () really resets ArrayCacheBySymbolBySide
-    let mut cacheClearBySide = ArrayCacheBySymbolBySide::new(Value::Null);
+    let mut cacheClearBySide: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
     cacheClearBySide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     }));
     cacheClearBySide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     }));
     cacheClearBySide.clear();
-    let mut clearedBySideLength: Value = get_array_length(&cacheClearBySide);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&clearedBySideLength, &Value::Int(0))))));
+    let clearedBySideLength: i64 = Value::Int(cacheClearBySide.size()).as_i64().unwrap_or_default();
+    assert!((clearedBySideLength == 0));
     cacheClearBySide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(3));
         m
     }));
     cacheClearBySide.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(4));
         m
     }));
-    let mut reappendedBySideLength: Value = get_array_length(&cacheClearBySide);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&reappendedBySideLength, &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheClearBySide, &Value::Int(0)), &Value::Str("contracts".to_string())), &Value::Int(3))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheClearBySide, &Value::Int(1)), &Value::Str("contracts".to_string())), &Value::Int(4))))));
+    let reappendedBySideLength: i64 = Value::Int(cacheClearBySide.size()).as_i64().unwrap_or_default();
+    assert!((reappendedBySideLength == 2));
+    assert!(equals(Value::from(&cacheClearBySide), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(3));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+        m.insert("side".to_string(), Value::Str("long".into()));
+        m.insert("contracts".to_string(), Value::Int(4));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test a falsy maxSize means unbounded, it must not swallow rows
-    let mut cacheUnbounded = ArrayCache::new(Value::Int(0));
+    let mut cacheUnbounded: ccxt::pro::cache::Cache = ArrayCache::new(Value::Int(0));
     cacheUnbounded.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(1));
         m
     }));
     cacheUnbounded.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(2));
         m
     }));
     cacheUnbounded.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("data".to_string(), Value::Int(3));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheUnbounded), &Value::Int(3))))));
+    assert!((Value::Int(cacheUnbounded.size()).as_f64() == Some(3.0)));
     // ----------------------------------------------------------------------------
     // test a keyed update MERGES fields instead of replacing the row - a partial
     // order delta must not drop the fields it does not mention
-    let mut cachePartial = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cachePartial: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cachePartial.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a1".to_string()));
-            m.insert("status".to_string(), Value::Str("open".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a1".into()));
+            m.insert("status".to_string(), Value::Str("open".into()));
             m.insert("amount".to_string(), Value::Int(5));
             m.insert("fee".to_string(), Value::Int(7));
         m
     }));
     cachePartial.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a1".to_string()));
-            m.insert("status".to_string(), Value::Str("closed".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a1".into()));
+            m.insert("status".to_string(), Value::Str("closed".into()));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cachePartial), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cachePartial, &Value::Int(0)), &Value::Str("status".to_string())), &Value::Str("closed".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cachePartial, &Value::Int(0)), &Value::Str("amount".to_string())), &Value::Int(5))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cachePartial, &Value::Int(0)), &Value::Str("fee".to_string())), &Value::Int(7))))));
+    assert!((Value::Int(cachePartial.size()).as_f64() == Some(1.0)));
+    assert!(equals(Value::from(&cachePartial), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("a1".into()));
+        m.insert("status".to_string(), Value::Str("closed".into()));
+        m.insert("amount".to_string(), Value::Int(5));
+        m.insert("fee".to_string(), Value::Int(7));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test the symbol and the id are matched as two separate fields - concatenating
     // them makes ('BTC/USDT1', '2') collide with ('BTC/USDT', '12')
-    let mut cacheColliding = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheColliding: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheColliding.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT1".to_string()));
-            m.insert("id".to_string(), Value::Str("2".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT1".into()));
+            m.insert("id".to_string(), Value::Str("2".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheColliding.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("12".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("12".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheColliding), &Value::Int(2))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheColliding, &Value::Int(0)), &Value::Str("i".to_string())), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheColliding, &Value::Int(1)), &Value::Str("i".to_string())), &Value::Int(2))))));
+    assert!((Value::Int(cacheColliding.size()).as_f64() == Some(2.0)));
+    assert!(equals(Value::from(&cacheColliding), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT1".into()));
+        m.insert("id".to_string(), Value::Str("2".into()));
+        m.insert("i".to_string(), Value::Int(1));
+    m
+}), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("12".into()));
+        m.insert("i".to_string(), Value::Int(2));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test two symbols may share one order id - matching on the id alone splices
     // out the wrong row, so assert the positional contents and not just the count
-    let mut cacheSharedId = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheSharedId: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheSharedId.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("shared".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("shared".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheSharedId.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("ETH/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("shared".to_string()));
+            m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+            m.insert("id".to_string(), Value::Str("shared".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
     cacheSharedId.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("shared".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("shared".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(cacheSharedId.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheSharedId), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("ETH/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("shared".to_string()));
+        m.insert("symbol".to_string(), Value::Str("ETH/USDT".into()));
+        m.insert("id".to_string(), Value::Str("shared".into()));
         m.insert("i".to_string(), Value::Int(2));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-        m.insert("id".to_string(), Value::Str("shared".to_string()));
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Str("shared".into()));
         m.insert("i".to_string(), Value::Int(3));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test ArrayCacheByTimestamp eviction. Re-appending an evicted timestamp must
     // create a fresh row at the end, which proves the hashmap entry went away with
     // the evicted candle instead of leaking
-    let mut cacheTimestampLimited = ArrayCacheByTimestamp::new(Value::Int(3));
+    let mut cacheTimestampLimited: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Int(3));
     {
                 let mut i: Value = Value::Int(1);
-        let mut __for_first_1463: bool = true;
-        while { if !__for_first_1463 { i = add(&i, &Value::Int(1)); } __for_first_1463 = false; is_less_than(&i, &Value::Int(7)) } {
-        cacheTimestampLimited.append(Value::List(vec![multiply(&i, &Value::Int(100)), i.clone(), i.clone(), i.clone()]));
+        let mut __for_first_9: bool = true;
+        while { if !__for_first_9 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_9 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(7).as_f64().unwrap_or(f64::NAN) } {
+        cacheTimestampLimited.append(Value::from(vec![(match (&(i), &(Value::Int(100))) { (Value::Int(x), Value::Int(y)) => Value::Int(x * y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 * *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x * *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x * y), _ => Value::Null }), i.clone(), i.clone(), i.clone()]));
     }
     }
-    assert!(ccxt::runtime::is_true(&(equals(cacheTimestampLimited.clone(), Value::List(vec![Value::List(vec![Value::Int(400), Value::Int(4), Value::Int(4), Value::Int(4)]), Value::List(vec![Value::Int(500), Value::Int(5), Value::Int(5), Value::Int(5)]), Value::List(vec![Value::Int(600), Value::Int(6), Value::Int(6), Value::Int(6)])])))));
-    cacheTimestampLimited.append(Value::List(vec![Value::Int(100), Value::Int(9), Value::Int(9), Value::Int(9)]));
-    assert!(ccxt::runtime::is_true(&(equals(cacheTimestampLimited.clone(), Value::List(vec![Value::List(vec![Value::Int(500), Value::Int(5), Value::Int(5), Value::Int(5)]), Value::List(vec![Value::Int(600), Value::Int(6), Value::Int(6), Value::Int(6)]), Value::List(vec![Value::Int(100), Value::Int(9), Value::Int(9), Value::Int(9)])])))));
+    assert!(equals(Value::from(&cacheTimestampLimited), Value::from(vec![Value::from(vec![Value::Int(400), Value::Int(4), Value::Int(4), Value::Int(4)]), Value::from(vec![Value::Int(500), Value::Int(5), Value::Int(5), Value::Int(5)]), Value::from(vec![Value::Int(600), Value::Int(6), Value::Int(6), Value::Int(6)])])).as_bool() == Some(true));
+    cacheTimestampLimited.append(Value::from(vec![Value::Int(100), Value::Int(9), Value::Int(9), Value::Int(9)]));
+    assert!(equals(Value::from(&cacheTimestampLimited), Value::from(vec![Value::from(vec![Value::Int(500), Value::Int(5), Value::Int(5), Value::Int(5)]), Value::from(vec![Value::Int(600), Value::Int(6), Value::Int(6), Value::Int(6)]), Value::from(vec![Value::Int(100), Value::Int(9), Value::Int(9), Value::Int(9)])])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test a shorter OHLCV update does not leave a stale tail behind - merging
     // [ 100, 9, 9 ] onto [ 100, 1, 2, 3, 4, 5 ] used to yield [ 100, 9, 9, 3, 4, 5 ]
-    let mut cacheShortOhlcv = ArrayCacheByTimestamp::new(Value::Null);
-    cacheShortOhlcv.append(Value::List(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4), Value::Int(5)]));
-    cacheShortOhlcv.append(Value::List(vec![Value::Int(100), Value::Int(9), Value::Int(9)]));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheShortOhlcv), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(equals(cacheShortOhlcv.clone(), Value::List(vec![Value::List(vec![Value::Int(100), Value::Int(9), Value::Int(9)])])))));
+    let mut cacheShortOhlcv: ccxt::pro::cache::Cache = ArrayCacheByTimestamp::new(Value::Null);
+    cacheShortOhlcv.append(Value::from(vec![Value::Int(100), Value::Int(1), Value::Int(2), Value::Int(3), Value::Int(4), Value::Int(5)]));
+    cacheShortOhlcv.append(Value::from(vec![Value::Int(100), Value::Int(9), Value::Int(9)]));
+    assert!((Value::Int(cacheShortOhlcv.size()).as_f64() == Some(1.0)));
+    assert!(equals(Value::from(&cacheShortOhlcv), Value::from(vec![Value::from(vec![Value::Int(100), Value::Int(9), Value::Int(9)])])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test ArrayCacheByOutcomeById keys the first nesting level on the outcome and
     // not on the symbol - prediction markets stream several outcomes of the same
     // market, so a symbol-keyed lookup would merge two distinct outcomes that
     // happen to share one order id into a single row
-    let mut cacheByOutcome = ArrayCacheByOutcomeById::new(Value::Null);
+    let mut cacheByOutcome: ccxt::pro::cache::Cache = ArrayCacheByOutcomeById::new(Value::Null);
     cacheByOutcome.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".to_string()));
-            m.insert("outcome".to_string(), Value::Str("yes".to_string()));
-            m.insert("id".to_string(), Value::Str("o1".to_string()));
+            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
+            m.insert("outcome".to_string(), Value::Str("yes".into()));
+            m.insert("id".to_string(), Value::Str("o1".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheByOutcome.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".to_string()));
-            m.insert("outcome".to_string(), Value::Str("no".to_string()));
-            m.insert("id".to_string(), Value::Str("o1".to_string()));
+            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
+            m.insert("outcome".to_string(), Value::Str("no".into()));
+            m.insert("id".to_string(), Value::Str("o1".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
     cacheByOutcome.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".to_string()));
-            m.insert("outcome".to_string(), Value::Str("yes".to_string()));
-            m.insert("id".to_string(), Value::Str("o1".to_string()));
+            m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
+            m.insert("outcome".to_string(), Value::Str("yes".into()));
+            m.insert("id".to_string(), Value::Str("o1".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(equals(cacheByOutcome.clone(), Value::List(vec![Value::Map({
+    assert!(equals(Value::from(&cacheByOutcome), Value::from(vec![Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("TRUMP-2024".to_string()));
-        m.insert("outcome".to_string(), Value::Str("no".to_string()));
-        m.insert("id".to_string(), Value::Str("o1".to_string()));
+        m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
+        m.insert("outcome".to_string(), Value::Str("no".into()));
+        m.insert("id".to_string(), Value::Str("o1".into()));
         m.insert("i".to_string(), Value::Int(2));
     m
 }), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("symbol".to_string(), Value::Str("TRUMP-2024".to_string()));
-        m.insert("outcome".to_string(), Value::Str("yes".to_string()));
-        m.insert("id".to_string(), Value::Str("o1".to_string()));
+        m.insert("symbol".to_string(), Value::Str("TRUMP-2024".into()));
+        m.insert("outcome".to_string(), Value::Str("yes".into()));
+        m.insert("id".to_string(), Value::Str("o1".into()));
         m.insert("i".to_string(), Value::Int(3));
     m
-})])))));
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test a numeric id is matched the same way a string one is - exchanges do send
     // integer order ids, and the lookup must neither throw nor miss and append a
     // duplicate row instead of merging the update in
-    let mut cacheNumericId = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheNumericId: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheNumericId.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("id".to_string(), Value::Int(1));
-            m.insert("status".to_string(), Value::Str("open".to_string()));
+            m.insert("status".to_string(), Value::Str("open".into()));
             m.insert("amount".to_string(), Value::Int(5));
         m
     }));
     cacheNumericId.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
             m.insert("id".to_string(), Value::Int(1));
-            m.insert("status".to_string(), Value::Str("closed".to_string()));
+            m.insert("status".to_string(), Value::Str("closed".into()));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_array_length(&cacheNumericId), &Value::Int(1))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheNumericId, &Value::Int(0)), &Value::Str("status".to_string())), &Value::Str("closed".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&get_value(&cacheNumericId, &Value::Int(0)), &Value::Str("amount".to_string())), &Value::Int(5))))));
+    assert!((Value::Int(cacheNumericId.size()).as_f64() == Some(1.0)));
+    assert!(equals(Value::from(&cacheNumericId), Value::from(vec![Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+        m.insert("id".to_string(), Value::Int(1));
+        m.insert("status".to_string(), Value::Str("closed".into()));
+        m.insert("amount".to_string(), Value::Int(5));
+    m
+})])).as_bool() == Some(true));
     // ----------------------------------------------------------------------------
     // test eviction removes the emptied outer bucket too - a stream of short-lived
     // symbols used to leak one empty object per symbol into the hashmap forever,
     // so the map grew without bound even though the array stayed at maxSize
-    let mut cacheEvictBuckets = ArrayCacheBySymbolById::new(Value::Int(3));
+    let mut cacheEvictBuckets: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Int(3));
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1464: bool = true;
-        while { if !__for_first_1464 { i = add(&i, &Value::Int(1)); } __for_first_1464 = false; is_less_than(&i, &Value::Int(10)) } {
+                let mut i: i64 = 0;
+        let mut __for_first_10: bool = true;
+        while { if !__for_first_10 { i += 1; } __for_first_10 = false; (i as f64) < Value::Int(10).as_f64().unwrap_or(f64::NAN) } {
         cacheEvictBuckets.append(Value::Map({
             let mut m = indexmap::IndexMap::new();
-                m.insert("symbol".to_string(), add(&add(&Value::Str("S".to_string()), &to_string_val(&i)), &Value::Str("/USDT".to_string())));
-                m.insert("id".to_string(), Value::Str("x".to_string()));
-                m.insert("i".to_string(), i.clone());
+                m.insert("symbol".to_string(), Value::Str(format!("{}{}", Value::Str(format!("{}{}", Value::Str("S".into()), Value::Str(format!("{}", i).into())).into()), "/USDT").into()));
+                m.insert("id".to_string(), Value::Str("x".into()));
+                m.insert("i".to_string(), Value::Int(i));
             m
         }));
     }
     }
-    let mut evictedLength: Value = get_array_length(&cacheEvictBuckets);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&evictedLength, &Value::Int(3))))));
-    let mut bucketKeys: Value = object_keys(&get_value(&cacheEvictBuckets, &Value::Str("hashmap".to_string())));
-    let mut bucketCount: Value = get_array_length(&bucketKeys);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&bucketCount, &Value::Int(3)))))); // no empty leftover buckets
+    let evictedLength: i64 = Value::Int(cacheEvictBuckets.size()).as_i64().unwrap_or_default();
+    assert!((evictedLength == 3));
+    let bucketKeys: Vec<Value> = cacheEvictBuckets.hashmap().keys().cloned().map(Value::from).collect();
+    let bucketCount: i64 = bucketKeys.len() as i64;
+    assert!((bucketCount == 3)); // no empty leftover buckets
     // ----------------------------------------------------------------------------
     // test the symbol-scoped and the global getLimit scopes count independently -
     // deriving the global count from the symbol-scoped seen set double-counts an
     // id that updates again after a symbol poll
-    let mut cacheTwoScopes = ArrayCacheBySymbolById::new(Value::Null);
+    let mut cacheTwoScopes: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Null);
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("b".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("b".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
-    let mut symbolScopeFirst: Value = cacheTwoScopes.get_limit(Value::Str("BTC/USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&symbolScopeFirst, &Value::Int(2))))));
+    let symbolScopeFirst: Value = Value::from(cacheTwoScopes.get_limit(Some("BTC/USDT"), Some(100)));
+    assert!((symbolScopeFirst.as_f64() == Some(2.0)));
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     }));
-    let mut globalScope: Value = cacheTwoScopes.get_limit(Value::Null, Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&globalScope, &Value::Int(2)))))); // distinct ids a and b since no global poll happened - id a must not double-count
-    let mut symbolScopeSecond: Value = cacheTwoScopes.get_limit(Value::Str("BTC/USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&symbolScopeSecond, &Value::Int(1)))))); // id a since the last symbol-scoped poll
+    let globalScope: Value = Value::from(cacheTwoScopes.get_limit(None::<&str>, Some(100)));
+    assert!((globalScope.as_f64() == Some(2.0))); // distinct ids a and b since no global poll happened - id a must not double-count
+    let symbolScopeSecond: Value = Value::from(cacheTwoScopes.get_limit(Some("BTC/USDT"), Some(100)));
+    assert!((symbolScopeSecond.as_f64() == Some(1.0))); // id a since the last symbol-scoped poll
     // the inverse direction: a global poll (and the append that fires its
     // deferred reset) must not erase the symbol scope's window
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("d".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("d".into()));
             m.insert("i".to_string(), Value::Int(4));
         m
     }));
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("e".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("e".into()));
             m.insert("i".to_string(), Value::Int(5));
         m
     }));
-    let mut globalScopeSecond: Value = cacheTwoScopes.get_limit(Value::Null, Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&globalScopeSecond, &Value::Int(2)))))); // ids d and e since the first global poll - id a was consumed by it
+    let globalScopeSecond: Value = Value::from(cacheTwoScopes.get_limit(None::<&str>, Some(100)));
+    assert!((globalScopeSecond.as_f64() == Some(2.0))); // ids d and e since the first global poll - id a was consumed by it
     cacheTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("d".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("d".into()));
             m.insert("i".to_string(), Value::Int(6));
         m
     }));
-    let mut symbolScopeThird: Value = cacheTwoScopes.get_limit(Value::Str("BTC/USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&symbolScopeThird, &Value::Int(2)))))); // ids d, e since the last symbol poll - the global poll in between must not reset this window
+    let symbolScopeThird: Value = Value::from(cacheTwoScopes.get_limit(Some("BTC/USDT"), Some(100)));
+    assert!((symbolScopeThird.as_f64() == Some(2.0))); // ids d, e since the last symbol poll - the global poll in between must not reset this window
     // ----------------------------------------------------------------------------
     // the BySide twin of the two-scope case, covering both directions
-    let mut sideTwoScopes = ArrayCacheBySymbolBySide::new(Value::Null);
+    let mut sideTwoScopes: ccxt::pro::cache::Cache = ArrayCacheBySymbolBySide::new(Value::Null);
     sideTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     }));
     sideTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(1));
         m
     }));
-    let mut sideSymbolFirst: Value = sideTwoScopes.get_limit(Value::Str("BTC/USDT:USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&sideSymbolFirst, &Value::Int(2))))));
+    let sideSymbolFirst: Value = Value::from(sideTwoScopes.get_limit(Some("BTC/USDT:USDT"), Some(100)));
+    assert!((sideSymbolFirst.as_f64() == Some(2.0)));
     sideTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("long".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
+            m.insert("side".to_string(), Value::Str("long".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     }));
-    let mut sideGlobal: Value = sideTwoScopes.get_limit(Value::Null, Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&sideGlobal, &Value::Int(2)))))); // long and short distinct since no global poll - the re-updated long must not double-count
+    let sideGlobal: Value = Value::from(sideTwoScopes.get_limit(None::<&str>, Some(100)));
+    assert!((sideGlobal.as_f64() == Some(2.0))); // long and short distinct since no global poll - the re-updated long must not double-count
     sideTwoScopes.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".to_string()));
-            m.insert("side".to_string(), Value::Str("short".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT:USDT".into()));
+            m.insert("side".to_string(), Value::Str("short".into()));
             m.insert("contracts".to_string(), Value::Int(2));
         m
     }));
-    let mut sideSymbolSecond: Value = sideTwoScopes.get_limit(Value::Str("BTC/USDT:USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&sideSymbolSecond, &Value::Int(2)))))); // long and short since the last symbol poll - the global poll must not reset this window
+    let sideSymbolSecond: Value = Value::from(sideTwoScopes.get_limit(Some("BTC/USDT:USDT"), Some(100)));
+    assert!((sideSymbolSecond.as_f64() == Some(2.0))); // long and short since the last symbol poll - the global poll must not reset this window
     // ----------------------------------------------------------------------------
     // eviction bounds the seen scopes: an id evicted by maxSize leaves both seen
     // sets, so the counts mean distinct ids within the retained window - exactly
     // what a consumer can slice - and single-scope pollers stay bounded
-    let mut cacheEvictSeen = ArrayCacheBySymbolById::new(Value::Int(2));
+    let mut cacheEvictSeen: ccxt::pro::cache::Cache = ArrayCacheBySymbolById::new(Value::Int(2));
     cacheEvictSeen.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("a".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("a".into()));
             m.insert("i".to_string(), Value::Int(1));
         m
     }));
     cacheEvictSeen.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("b".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("b".into()));
             m.insert("i".to_string(), Value::Int(2));
         m
     }));
     cacheEvictSeen.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("c".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("c".into()));
             m.insert("i".to_string(), Value::Int(3));
         m
     })); // evicts id a
-    let mut evictSymbolCount: Value = cacheEvictSeen.get_limit(Value::Str("BTC/USDT".to_string()), Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&evictSymbolCount, &Value::Int(2)))))); // ids b and c - the evicted id a no longer counts
+    let evictSymbolCount: Value = Value::from(cacheEvictSeen.get_limit(Some("BTC/USDT"), Some(100)));
+    assert!((evictSymbolCount.as_f64() == Some(2.0))); // ids b and c - the evicted id a no longer counts
     cacheEvictSeen.append(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("symbol".to_string(), Value::Str("BTC/USDT".to_string()));
-            m.insert("id".to_string(), Value::Str("d".to_string()));
+            m.insert("symbol".to_string(), Value::Str("BTC/USDT".into()));
+            m.insert("id".to_string(), Value::Str("d".into()));
             m.insert("i".to_string(), Value::Int(4));
         m
     })); // evicts id b
-    let mut evictGlobalCount: Value = cacheEvictSeen.get_limit(Value::Null, Value::Int(100));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&evictGlobalCount, &Value::Int(2)))))); // ids c and d - the counts track distinct ids within the retained window in both scopes
+    let evictGlobalCount: Value = Value::from(cacheEvictSeen.get_limit(None::<&str>, Some(100)));
+    assert!((evictGlobalCount.as_f64() == Some(2.0))); // ids c and d - the counts track distinct ids within the retained window in both scopes
 }

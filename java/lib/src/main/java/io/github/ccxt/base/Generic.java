@@ -7,17 +7,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 
 public class Generic {
 
     // ---------- helpers ----------
-    public static boolean isWhole(double d) {
-        return !Double.isNaN(d) && !Double.isInfinite(d) && Math.floor(d) == d;
-    }
 
-    public static double toDouble(Object o) {
+    private static double toDouble(Object o) {
         if (o == null) return 0.0;
         if (o instanceof Number n) return n.doubleValue();
         // JS coerces booleans to 0/1 in arithmetic (e.g. `true + 1 == 2`).
@@ -43,7 +39,7 @@ public class Generic {
 
     // ---------- sortBy ----------
 
-    public static List<Object> sortBy(Object array, Object value1, Object desc2, Object defaultValue2) {
+    public static <T> List<T> sortBy(Object array, Object value1, Object desc2, Object defaultValue2) {
         boolean desc = (desc2 instanceof Boolean b) ? b : false;
         Object defaultValue = (defaultValue2 != null) ? defaultValue2 : "";
         List<Object> lst = (List<Object>) array;
@@ -58,14 +54,10 @@ public class Generic {
         } else {
             int index = ((Number) value1).intValue();
             sorted = new ArrayList<>(lst);
-            sorted.sort((a, b1) -> {
-                Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
-                Object vb = (b1 instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
-                return compareJsLike(va, vb, defaultValue);
-            });
+            sorted.sort((a, b1) -> compareListElement(a, b1, index, defaultValue));
         }
         if (desc) Collections.reverse(sorted);
-        return sorted;
+        return (List<T>) (List<?>) sorted;
     }
 
     /**
@@ -106,31 +98,37 @@ public class Generic {
         }
     }
 
-    public static List<Object> sortBy2(Object array, Object key1, Object key2, Object desc2) {
+    public static <T> List<T> sortBy2(Object array, Object key1, Object key2, Object desc2) {
         boolean desc = (desc2 instanceof Boolean b) ? b : false;
         List<Object> lst = (List<Object>) array;
 
         if (key1 instanceof String k1 && key2 instanceof String k2) {
             List<Object> sorted = new ArrayList<>(lst);
             sorted.sort(Comparator
-                .comparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k1);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing((Object s) -> {
-                    Object v = ((Map<String, Object>) s).get(k2);
-                    return v == null ? null : v.toString();
-                }, Comparator.nullsFirst(Comparator.naturalOrder()))
+                .comparing((Object s) -> mapKeyToString(s, k1), Comparator.nullsFirst(Comparator.naturalOrder()))
+                .thenComparing((Object s) -> mapKeyToString(s, k2), Comparator.nullsFirst(Comparator.naturalOrder()))
             );
             if (desc) Collections.reverse(sorted);
-            return sorted;
+            return (List<T>) (List<?>) sorted;
         }
         return null;
     }
 
+    private static int compareListElement(Object a, Object b, int index, Object defaultValue) {
+        Object va = (a instanceof List<?> la && index >= 0 && index < la.size()) ? la.get(index) : null;
+        Object vb = (b instanceof List<?> lb && index >= 0 && index < lb.size()) ? lb.get(index) : null;
+        return compareJsLike(va, vb, defaultValue);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static String mapKeyToString(Object s, String key) {
+        Object v = ((Map<String, Object>) s).get(key);
+        return v == null ? null : v.toString();
+    }
+
     // ---------- filterBy ----------
 
-    public static List<Object> filterBy(Object aa, Object key, Object value) {
+    public static <T> List<T> filterBy(Object aa, Object key, Object value) {
         List<Object> targetA;
         if (aa instanceof List) {
             targetA = (List<Object>) aa;
@@ -146,23 +144,16 @@ public class Generic {
                 out.add(elem);
             }
         }
-        return out;
+        return (List<T>) (List<?>) out;
     }
 
-    // ---------- extend / Extend (shallow merge) ----------
+    // ---------- extend (shallow merge) ----------
 
     public static Map<String, Object> extend(Object aa, Object bb) {
-        return Extend(aa, bb);
-    }
-
-    public static Map<String, Object> Extend(Object aa, Object bb) {
         Map<String, Object> a = (Map<String, Object>) aa;
         Map<String, Object> out = new LinkedHashMap<>();
-        // Snapshot the source maps before iterating: callers commonly pass
-        // shared state like Exchange.options (Collections.synchronizedMap-wrapped)
-        // that another thread may be writing concurrently. Iterating directly
-        // would throw ConcurrentModificationException; the snapshot is cheap
-        // and decouples us from the caller's locking discipline.
+        // Sources are either caller-owned or copy-on-write stores that publish an immutable
+        // map on every write, so the snapshot below needs no external lock.
         // a may be null/undefined in transpiled code (extend(this.safeDict(...), x)) —
         // JS Object.assign tolerates that, so must we
         if (a != null) {
@@ -180,42 +171,12 @@ public class Generic {
     }
 
     private static List<Map.Entry<String, Object>> snapshotEntries(Map<String, Object> map) {
-        // synchronized() is a no-op for an unwrapped HashMap and the correct
-        // lock for a Collections.synchronizedMap. Either way the returned
-        // ArrayList is detached from the source.
-        synchronized (map) {
-            return new ArrayList<>(map.entrySet());
-        }
+        // The map is owned by this thread or is an immutable published snapshot, so the
+        // returned ArrayList detaches from a source that no one mutates in place.
+        return new ArrayList<>(map.entrySet());
     }
 
-    // ---------- deepExtend2 (older impl kept as-is) ----------
-
-    public static Object deepExtend2(Object... objs) {
-        Object out = new LinkedHashMap<String, Object>();
-        for (Object obj : objs) {
-            Object obj2 = (obj == null) ? new LinkedHashMap<String, Object>() : obj;
-            if (obj2 instanceof Map<?, ?> map) {
-                Map<String, Object> outMap = (Map<String, Object>) out;
-                for (String key : ((Set<String>) map.keySet())) {
-                    Object value = ((Map<String, Object>) map).get(key);
-                    if (value instanceof Map<?, ?>) {
-                        if (outMap.containsKey(key)) {
-                            outMap.put(key, deepExtend2(outMap.get(key), value));
-                        } else {
-                            outMap.put(key, deepExtend2(value));
-                        }
-                    } else {
-                        outMap.put(key, value);
-                    }
-                }
-            } else {
-                out = obj;
-            }
-        }
-        return out;
-    }
-
-    // ---------- deepExtend (newer impl) ----------
+    // ---------- deepExtend ----------
 
     public static Map<String, Object> deepExtend(Object... objs) {
         Object outObj = null;
@@ -299,17 +260,7 @@ public class Generic {
         return false;
     }
 
-    // ---------- isArray ----------
-
-    public static boolean isArray(Object a) {
-        return (a instanceof List<?>);
-    }
-
-    // ---------- indexBy / indexBySafe ----------
-
-    public static Map<String, Object> indexBySafe(Object a, Object key2) {
-        return indexBy(a, key2);
-    }
+    // ---------- indexBy ----------
 
     public static Map<String, Object> indexBy(Object a, Object key2) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -388,17 +339,17 @@ public class Generic {
 
     // ---------- sum ----------
 
-    public static Object sum(Object... args) {
-        Object res = 0;
+    public static Number sum(Object... args) {
+        Number res = 0;
         for (Object arg : args) res = sum(res, arg);
         return res;
     }
 
-    public static Object sum(Object a, Object b) {
+    public static Number sum(Object a, Object b) {
         if (a == null) a = 0;
         if (b == null) b = 0;
         double s = toDouble(a) + toDouble(b);
-        if (isWhole(s)) return (long) s;
+        if (Double.isFinite(s) && Math.floor(s) == s) return (long) s;
         return s;
     }
 

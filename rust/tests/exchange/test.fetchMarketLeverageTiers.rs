@@ -3,21 +3,20 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchMarketLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchMarketLeverageTiers".to_string());
-    let mut tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_market_leverage_tiers", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiers.clone(), symbol.clone()]);
+    let method: Value = Value::Str("fetchMarketLeverageTiers".into());
+    let tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_market_leverage_tiers", vec![symbol.clone()]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiers.clone(), symbol]);
     {
-                let mut j: Value = Value::Int(0);
-        let mut __for_first_1496: bool = true;
-        while { if !__for_first_1496 { j = add(&j, &Value::Int(1)); } __for_first_1496 = false; is_less_than(&j, &get_array_length(&tiers)) } {
-        testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), get_value(&tiers, &j));
+                let mut j: i64 = 0;
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (tiers.len() as i64) } {
+        testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiers.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
     }
     }
     return Value::Bool(true);

@@ -3887,9 +3887,9 @@
                                     "wdTickSz": "8"
                                 }
                             },
-                            "ETH": {
+                            "ERC20": {
                                 "id": "ETH-ERC20",
-                                "network": "ETH",
+                                "network": "ERC20",
                                 "active": null,
                                 "deposit": true,
                                 "withdraw": true,
@@ -8206,6 +8206,7 @@
                         "lastUpdateTimestamp": null,
                         "maintenanceMargin": 0.00044356,
                         "maintenanceMarginPercentage": 0.0065,
+                        "positionMargin": null,
                         "collateral": 0.0227466666666667,
                         "initialMargin": 0.0227466666666667,
                         "initialMarginPercentage": 0.3333,
@@ -8295,7 +8296,8 @@
                         "datetime": "2024-02-19T14:00:30.102Z",
                         "lastUpdateTimestamp": 1708354805699,
                         "maintenanceMargin": null,
-                        "maintenanceMarginPercentage": 0,
+                        "maintenanceMarginPercentage": null,
+                        "positionMargin": null,
                         "collateral": null,
                         "initialMargin": null,
                         "initialMarginPercentage": 0.1,
@@ -8462,6 +8464,139 @@
             }
         ],
         "fetchOHLCV": [
+            {
+                "description": "paginate with since and until: each window asks for candles before its own end (min of window end and until), so all 6 mark candles come back; sending after=until in every window returns the last 3 twice",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h",
+                    1792368000000,
+                    null,
+                    {
+                        "paginate": true,
+                        "price": "mark",
+                        "maxEntriesPerRequest": 3,
+                        "until": 1792389600000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "after=1792378800000": {
+                        "code": "0",
+                        "data": [
+                            [
+                                "1792375200000",
+                                "82404.2",
+                                "82780",
+                                "82307.6",
+                                "82677.2",
+                                "1"
+                            ],
+                            [
+                                "1792371600000",
+                                "82262.7",
+                                "82535",
+                                "82241.6",
+                                "82404.2",
+                                "1"
+                            ],
+                            [
+                                "1792368000000",
+                                "82069.7",
+                                "82510.3",
+                                "81964.6",
+                                "82262.7",
+                                "1"
+                            ]
+                        ],
+                        "msg": ""
+                    },
+                    "after=1792389599999": {
+                        "code": "0",
+                        "data": [
+                            [
+                                "1792386000000",
+                                "82740.8",
+                                "82752.9",
+                                "82502",
+                                "82727",
+                                "1"
+                            ],
+                            [
+                                "1792382400000",
+                                "82483.7",
+                                "82844.8",
+                                "82444.7",
+                                "82740.8",
+                                "1"
+                            ],
+                            [
+                                "1792378800000",
+                                "82677.2",
+                                "82693.3",
+                                "82430.8",
+                                "82484",
+                                "1"
+                            ]
+                        ],
+                        "msg": ""
+                    },
+                    "after=1792389600000": {
+                        "code": "0",
+                        "data": [],
+                        "msg": ""
+                    }
+                },
+                "parsedResponse": [
+                    [
+                        1792368000000,
+                        82069.7,
+                        82510.3,
+                        81964.6,
+                        82262.7,
+                        null
+                    ],
+                    [
+                        1792371600000,
+                        82262.7,
+                        82535,
+                        82241.6,
+                        82404.2,
+                        null
+                    ],
+                    [
+                        1792375200000,
+                        82404.2,
+                        82780,
+                        82307.6,
+                        82677.2,
+                        null
+                    ],
+                    [
+                        1792378800000,
+                        82677.2,
+                        82693.3,
+                        82430.8,
+                        82484,
+                        null
+                    ],
+                    [
+                        1792382400000,
+                        82483.7,
+                        82844.8,
+                        82444.7,
+                        82740.8,
+                        null
+                    ],
+                    [
+                        1792386000000,
+                        82740.8,
+                        82752.9,
+                        82502,
+                        82727,
+                        null
+                    ]
+                ]
+            },
             {
                 "description": "spot ohlcv with limit and since",
                 "method": "fetchOHLCV",
@@ -9264,7 +9399,7 @@
                   "currency": "ETH",
                   "address": "AAAABBBCCCDDDDA",
                   "tag": null,
-                  "network": "ETH",
+                  "network": "ERC20",
                   "info": {
                     "chain": "ETH-ERC20",
                     "ctAddr": "",
@@ -9984,6 +10119,43 @@
                 }
             }
         ],
+        "addMargin": [
+            {
+                "description": "add margin to an inverse swap position",
+                "method": "addMargin",
+                "input": [
+                    "BTC/USD:BTC",
+                    0.0001
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        {
+                            "amt": "0.0001",
+                            "instId": "BTC-USD-SWAP",
+                            "type": "add"
+                        }
+                    ],
+                    "msg": ""
+                },
+                "parsedResponse": {
+                    "info": {
+                        "amt": "0.0001",
+                        "instId": "BTC-USD-SWAP",
+                        "type": "add"
+                    },
+                    "symbol": "BTC/USD:BTC",
+                    "type": "add",
+                    "marginMode": "isolated",
+                    "amount": 0.0001,
+                    "code": "BTC",
+                    "total": null,
+                    "status": "ok",
+                    "timestamp": null,
+                    "datetime": null
+                }
+            }
+        ],
         "fetchLedger": [
             {
                 "description": "fetch ledger",
@@ -10250,6 +10422,7 @@
                     "lastUpdateTimestamp": 1712390404547,
                     "maintenanceMargin": 0.00131729,
                     "maintenanceMarginPercentage": 0.0065,
+                    "positionMargin": null,
                     "collateral": 0.057576,
                     "initialMargin": 0.020266,
                     "initialMarginPercentage": 0.0999,
@@ -10424,6 +10597,7 @@
                     "lastUpdateTimestamp": 1768899436623,
                     "maintenanceMargin": 0.000004345115113,
                     "maintenanceMarginPercentage": 0.004,
+                    "positionMargin": null,
                     "collateral": 0.0000554987714204,
                     "initialMargin": 0.000054313938912,
                     "initialMarginPercentage": 0.0499,
@@ -10598,8 +10772,9 @@
                     "lastUpdateTimestamp": 1768899783914,
                     "maintenanceMargin": 0.0000043300962256,
                     "maintenanceMarginPercentage": 0.004,
-                    "collateral": 0.0003611412062116,
-                    "initialMargin": 0.000361141206211628,
+                    "positionMargin": 0.0003611412062116,
+                    "collateral": 0.0003620407684556,
+                    "initialMargin": 0.0003611412062116,
                     "initialMarginPercentage": 0.3333333333333333,
                     "leverage": 3,
                     "marginRatio": 0.0119,
@@ -10772,11 +10947,12 @@
                     "lastUpdateTimestamp": 1773228124186,
                     "maintenanceMargin": 0.02778276,
                     "maintenanceMarginPercentage": 0.004,
-                    "collateral": 0.693047,
-                    "initialMargin": 0.69457594569,
+                    "positionMargin": 0.693047,
+                    "collateral": 0.7082669999999996,
+                    "initialMargin": 0.693047,
                     "initialMarginPercentage": 0.1,
                     "leverage": 10,
-                    "marginRatio": 0.04,
+                    "marginRatio": 0.0392,
                     "stopLossPrice": null,
                     "takeProfitPrice": null
                 }
@@ -10970,7 +11146,7 @@
                 "description": "FetchTransfer",
                 "method": "fetchTransfer",
                 "input": [
-                    0,
+                    "0",
                     "USDC"
                 ],
                 "httpResponse": {
@@ -11361,6 +11537,215 @@
                 }
             }
         ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "paginate walks back from until over the returned fundingTime values, so a swap with 4h funding gets all 6 settlements of the day; with a fixed 8h step the 24h window starting at 1792368000000 gets only its first 3 rows and 12:00-20:00 are dropped",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "TIA/USDT:USDT",
+                    1792368000000,
+                    null,
+                    {
+                        "paginate": true,
+                        "maxEntriesPerRequest": 3,
+                        "until": 1792454400000
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "after=1792454400000": {
+                        "code": "0",
+                        "data": [
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792440000000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792425600000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.0000391268434787",
+                                "fundingTime": "1792411200000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.0000391268434787"
+                            }
+                        ],
+                        "msg": ""
+                    },
+                    "after=1792411199999": {
+                        "code": "0",
+                        "data": [
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792396800000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792382400000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "-0.0000273277828473",
+                                "fundingTime": "1792368000000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "-0.0000273277828473"
+                            }
+                        ],
+                        "msg": ""
+                    },
+                    "before=1792367999999": {
+                        "code": "0",
+                        "data": [
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792396800000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "0.00005",
+                                "fundingTime": "1792382400000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "0.00005"
+                            },
+                            {
+                                "formulaType": "withRate",
+                                "fundingRate": "-0.0000273277828473",
+                                "fundingTime": "1792368000000",
+                                "instId": "TIA-USDT-SWAP",
+                                "instType": "SWAP",
+                                "method": "current_period",
+                                "realizedRate": "-0.0000273277828473"
+                            }
+                        ],
+                        "msg": ""
+                    }
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "-0.0000273277828473",
+                            "fundingTime": "1792368000000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "-0.0000273277828473"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": -0.0000273277828473,
+                        "timestamp": 1792368000000,
+                        "datetime": "2026-10-19T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "0.00005",
+                            "fundingTime": "1792382400000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "0.00005"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": 0.00005,
+                        "timestamp": 1792382400000,
+                        "datetime": "2026-10-19T04:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "0.00005",
+                            "fundingTime": "1792396800000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "0.00005"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": 0.00005,
+                        "timestamp": 1792396800000,
+                        "datetime": "2026-10-19T08:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "0.0000391268434787",
+                            "fundingTime": "1792411200000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "0.0000391268434787"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": 0.0000391268434787,
+                        "timestamp": 1792411200000,
+                        "datetime": "2026-10-19T12:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "0.00005",
+                            "fundingTime": "1792425600000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "0.00005"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": 0.00005,
+                        "timestamp": 1792425600000,
+                        "datetime": "2026-10-19T16:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "formulaType": "withRate",
+                            "fundingRate": "0.00005",
+                            "fundingTime": "1792440000000",
+                            "instId": "TIA-USDT-SWAP",
+                            "instType": "SWAP",
+                            "method": "current_period",
+                            "realizedRate": "0.00005"
+                        },
+                        "symbol": "TIA/USDT:USDT",
+                        "fundingRate": 0.00005,
+                        "timestamp": 1792440000000,
+                        "datetime": "2026-10-19T20:00:00.000Z"
+                    }
+                ]
+            }
+        ],
         "fetchFundingHistory": [
             {
                 "description": "fetchFundingHistory linear swap",
@@ -11456,6 +11841,161 @@
                     "datetime": "2026-03-10T16:00:02.431Z",
                     "id": "3377454988989915430",
                     "amount": 0.0197523380434766
+                    }
+                ]
+            }
+        ],
+        "fetchOpenInterestHistory": [
+            {
+                "description": "linear swap open interest history",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1h"
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        [
+                            "1790550000000",
+                            "2800476.45000000721",
+                            "28006.5419000000704",
+                            "2360916466.88445607832561"
+                        ],
+                        [
+                            "1790546400000",
+                            "2783626.66000000743",
+                            "27836.2666000000743",
+                            "2343515799.66738625526499"
+                        ]
+                    ],
+                    "msg": ""
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "baseVolume": 27836.266600000075,
+                        "quoteVolume": null,
+                        "openInterestAmount": 2783626.6600000076,
+                        "openInterestValue": 2343515799.667386,
+                        "timestamp": 1790546400000,
+                        "datetime": "2026-09-27T22:00:00.000Z",
+                        "info": [
+                            "1790546400000",
+                            "2783626.66000000743",
+                            "27836.2666000000743",
+                            "2343515799.66738625526499"
+                        ]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "baseVolume": 28006.54190000007,
+                        "quoteVolume": null,
+                        "openInterestAmount": 2800476.450000007,
+                        "openInterestValue": 2360916466.884456,
+                        "timestamp": 1790550000000,
+                        "datetime": "2026-09-27T23:00:00.000Z",
+                        "info": [
+                            "1790550000000",
+                            "2800476.45000000721",
+                            "28006.5419000000704",
+                            "2360916466.88445607832561"
+                        ]
+                    }
+                ]
+            },
+            {
+                "description": "currency open interest history",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC",
+                    "1h"
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        [
+                            "1790550000000",
+                            "3082688316.027",
+                            "256558194.8862"
+                        ],
+                        [
+                            "1790546400000",
+                            "3112543377.9399",
+                            "91396983.4356"
+                        ]
+                    ],
+                    "msg": ""
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": null,
+                        "baseVolume": null,
+                        "quoteVolume": 91396983.4356,
+                        "openInterestAmount": null,
+                        "openInterestValue": 3112543377.9399,
+                        "timestamp": 1790546400000,
+                        "datetime": "2026-09-27T22:00:00.000Z",
+                        "info": [
+                            "1790546400000",
+                            "3112543377.9399",
+                            "91396983.4356"
+                        ]
+                    },
+                    {
+                        "symbol": null,
+                        "baseVolume": null,
+                        "quoteVolume": 256558194.8862,
+                        "openInterestAmount": null,
+                        "openInterestValue": 3082688316.027,
+                        "timestamp": 1790550000000,
+                        "datetime": "2026-09-27T23:00:00.000Z",
+                        "info": [
+                            "1790550000000",
+                            "3082688316.027",
+                            "256558194.8862"
+                        ]
+                    }
+                ]
+            }
+        ],
+        "fetchLongShortRatioHistory": [
+            {
+                "description": "calendar months keep the earliest entries from since on, okx returns the latest first",
+                "method": "fetchLongShortRatioHistory",
+                "disabledGO": true,
+                "disabledRS": true,
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1M",
+                    1769875200000,
+                    1
+                ],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        [
+                            "1772294400000",
+                            "2.0610611345694878"
+                        ],
+                        [
+                            "1769875200000",
+                            "2.5161500284761207"
+                        ]
+                    ],
+                    "msg": ""
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "timestamp": "1769875200000",
+                            "longShortRatio": "2.5161500284761207"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1769875200000,
+                        "datetime": "2026-01-31T16:00:00.000Z",
+                        "timeframe": null,
+                        "longShortRatio": 2.5161500284761207
                     }
                 ]
             }

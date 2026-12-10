@@ -79,12 +79,18 @@ class woo extends woo$1["default"] {
         const options = this.safeDict(this.options, 'requestId', {});
         const previousValue = this.safeInteger(options, url, 0);
         const newValue = this.sum(previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        const entry = {};
+        entry[url] = newValue;
+        this.options['requestId'] = this.extend(this.safeDict(this.options, 'requestId', {}), entry);
         return newValue;
     }
     async watchPublic(messageHash, message) {
-        const urlUid = (this.uid !== '') ? '/' + this.uid : '';
-        const url = this.urls['api']['ws']['public'] + urlUid;
+        let urlUid = '';
+        if ((this.uid !== undefined) && (this.uid !== '')) {
+            urlUid = '/' + this.uid;
+        }
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const subscribe = {
             'id': requestId,
@@ -93,8 +99,12 @@ class woo extends woo$1["default"] {
         return await this.watch(url, messageHash, request, messageHash, subscribe);
     }
     async unwatchPublic(subHash, symbol, topic, params = {}) {
-        const urlUid = (this.uid !== '') ? '/' + this.uid : '';
-        const url = this.urls['api']['ws']['public'] + urlUid;
+        let urlUid = '';
+        if ((this.uid !== undefined) && (this.uid !== '')) {
+            urlUid = '/' + this.uid;
+        }
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const unsubHash = 'unsubscribe::' + subHash;
         const message = {
@@ -111,11 +121,11 @@ class woo extends woo$1["default"] {
             'unsubMessageHashes': [unsubHash],
         };
         const symbolsAndTimeframes = this.safeList(params, 'symbolsAndTimeframes');
+        const paramsOmitted = (symbolsAndTimeframes !== undefined) ? this.omit(params, 'symbolsAndTimeframes') : params;
         if (symbolsAndTimeframes !== undefined) {
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes;
-            params = this.omit(params, 'symbolsAndTimeframes');
         }
-        return await this.watch(url, unsubHash, this.extend(message, params), unsubHash, subscription);
+        return await this.watch(url, unsubHash, this.extend(message, paramsOmitted), unsubHash, subscription);
     }
     /**
      * @method
@@ -133,12 +143,16 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let method = undefined;
-        [method, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'method', 'orderbook');
+        const [method, paramsMethod] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'method', 'orderbook');
         const market = this.market(symbol);
-        const topic = market['id'] + '@' + method;
-        const urlUid = (this.uid !== '') ? '/' + this.uid : '';
-        const url = this.urls['api']['ws']['public'] + urlUid;
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@' + method;
+        let urlUid = '';
+        if ((this.uid !== undefined) && (this.uid !== '')) {
+            urlUid = '/' + this.uid;
+        }
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'public', '');
+        const url = apiUrl + urlUid;
         const requestId = this.requestId(url);
         const request = {
             'event': 'subscribe',
@@ -150,12 +164,12 @@ class woo extends woo$1["default"] {
             'name': method,
             'symbol': market['symbol'],
             'limit': limit,
-            'params': params,
+            'params': paramsMethod,
         };
         if (method === 'orderbookupdate') {
             subscription['method'] = this.handleOrderBookSubscription;
         }
-        const orderbook = await this.watch(url, topic, this.extend(request, params), topic, subscription);
+        const orderbook = await this.watch(url, topic, this.extend(request, paramsMethod), topic, subscription);
         return orderbook.limit();
     }
     /**
@@ -172,12 +186,12 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let method = undefined;
-        [method, params] = this.handleOptionAndParams(params, 'watchOrderBook', 'method', 'orderbook');
+        const [method, paramsMethod] = this.handleOptionStringAndParams(params, 'watchOrderBook', 'method', 'orderbook');
         const market = this.market(symbol);
-        const subHash = market['id'] + '@' + method;
+        const marketId = this.safeString(market, 'id', '');
+        const subHash = marketId + '@' + method;
         const topic = 'orderbook';
-        return await this.unwatchPublic(subHash, market['symbol'], topic, params);
+        return await this.unwatchPublic(subHash, market['symbol'], topic, paramsMethod);
     }
     handleOrderBook(client, message) {
         //
@@ -243,7 +257,7 @@ class woo extends woo$1["default"] {
         else {
             if (!(symbol in this.orderbooks)) {
                 const defaultLimit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
-                const subscription = this.safeValue(client.subscriptions, topic);
+                const subscription = this.safeDict(client.subscriptions, topic);
                 const limit = this.safeInteger(subscription, 'limit', defaultLimit);
                 this.orderbooks[symbol] = this.orderBook({}, limit);
             }
@@ -261,19 +275,26 @@ class woo extends woo$1["default"] {
         if (symbol === undefined) {
             return;
         }
-        if (symbol in this.orderbooks) {
-            delete this.orderbooks[symbol];
+        if (!(symbol in this.orderbooks)) {
+            this.orderbooks[symbol] = this.orderBook({}, limit);
         }
-        this.orderbooks[symbol] = this.orderBook({}, limit);
+        const orderbook = this.orderbooks[symbol];
+        // handleOrderBook queues deltas while timestamp is undefined, until the REST snapshot lands
+        orderbook['timestamp'] = undefined;
+        orderbook['datetime'] = undefined;
+        orderbook.cache = [];
         this.spawn(this.fetchOrderBookSnapshot, client, message, subscription);
     }
     async fetchOrderBookSnapshot(client, message, subscription) {
-        const symbol = this.safeString(subscription, 'symbol');
+        const symbol = this.safeString(subscription, 'symbol', '');
+        if (symbol === '') {
+            return;
+        }
         const messageHash = this.safeString(message, 'topic');
         try {
             const defaultLimit = this.safeInteger(this.options, 'watchOrderBookLimit', 1000);
             const limit = this.safeInteger(subscription, 'limit', defaultLimit);
-            const params = this.safeValue(subscription, 'params');
+            const params = this.safeDict(subscription, 'params');
             const snapshot = await this.fetchRestOrderBookSafe(symbol, limit, params);
             if (this.safeDict(this.orderbooks, symbol) === undefined) {
                 // if the orderbook is dropped before the snapshot is received
@@ -283,21 +304,20 @@ class woo extends woo$1["default"] {
             orderbook.reset(snapshot);
             const messages = orderbook.cache;
             for (let i = 0; i < messages.length; i++) {
-                const messageItem = messages[i];
+                const messageItem = this.safeDict(messages, i, {});
                 const ts = this.safeInteger(messageItem, 'ts');
                 if (ts === undefined) {
                     continue;
                 }
-                if (ts < orderbook['timestamp']) {
+                const orderbookTimestamp = this.safeInteger(orderbook, 'timestamp');
+                if ((orderbookTimestamp !== undefined) && (ts < orderbookTimestamp)) {
                     continue;
                 }
                 else {
                     this.handleOrderBookMessage(client, messageItem, orderbook);
                 }
             }
-            if (symbol !== undefined) {
-                this.orderbooks[symbol] = orderbook;
-            }
+            this.orderbooks[symbol] = orderbook;
             client.resolve(orderbook, messageHash);
         }
         catch (e) {
@@ -340,8 +360,8 @@ class woo extends woo$1["default"] {
         }
         const name = 'ticker';
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        const topic = market['id'] + '@' + name;
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@' + name;
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -361,12 +381,12 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        let method = undefined;
-        [method, params] = this.handleOptionAndParams(params, 'watchTicker', 'method', 'ticker');
+        const [method, paramsMethod] = this.handleOptionStringAndParams(params, 'watchTicker', 'method', 'ticker');
         const market = this.market(symbol);
-        const subHash = market['id'] + '@' + method;
+        const marketId = this.safeString(market, 'id', '');
+        const subHash = marketId + '@' + method;
         const topic = 'ticker';
-        return await this.unwatchPublic(subHash, market['symbol'], topic, params);
+        return await this.unwatchPublic(subHash, market['symbol'], topic, paramsMethod);
     }
     parseWsTicker(ticker, market = undefined) {
         //
@@ -421,8 +441,8 @@ class woo extends woo$1["default"] {
         //         }
         //     }
         //
-        const data = this.safeValue(message, 'data');
-        const topic = this.safeValue(message, 'topic');
+        const data = this.safeDict(message, 'data', {});
+        const topic = this.safeString(message, 'topic');
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
         const timestamp = this.safeInteger(message, 'ts');
@@ -446,7 +466,7 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const name = 'tickers';
         const topic = name;
         const request = {
@@ -455,7 +475,7 @@ class woo extends woo$1["default"] {
         };
         const message = this.extend(request, params);
         const tickers = await this.watchPublic(topic, message);
-        return this.filterByArray(tickers, 'symbol', symbols);
+        return this.filterByArray(tickers, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -507,8 +527,8 @@ class woo extends woo$1["default"] {
         //         ]
         //     }
         //
-        const topic = this.safeValue(message, 'topic');
-        const data = this.safeValue(message, 'data');
+        const topic = this.safeString(message, 'topic');
+        const data = this.safeList(message, 'data', []);
         const timestamp = this.safeInteger(message, 'ts');
         const result = [];
         for (let i = 0; i < data.length; i++) {
@@ -533,7 +553,7 @@ class woo extends woo$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols);
+        const symbolsNormalized = this.marketSymbols(symbols);
         const name = 'bbos';
         const topic = name;
         const request = {
@@ -545,7 +565,7 @@ class woo extends woo$1["default"] {
         if (this.newUpdates) {
             return bidsasks;
         }
-        return this.filterByArray(this.bidsasks, 'symbol', symbols);
+        return this.filterByArray(this.bidsasks, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -592,9 +612,8 @@ class woo extends woo$1["default"] {
             if (ticker === undefined) {
                 continue;
             }
-            ticker['ts'] = timestamp;
-            const parsedTicker = this.parseWsBidAsk(ticker);
-            const symbol = parsedTicker['symbol'];
+            const parsedTicker = this.parseWsBidAsk(this.extend(ticker, { 'ts': timestamp }));
+            const symbol = this.safeString(parsedTicker, 'symbol');
             if (symbol !== undefined) {
                 this.bidsasks[symbol] = parsedTicker;
             }
@@ -606,8 +625,8 @@ class woo extends woo$1["default"] {
     }
     parseWsBidAsk(ticker, market = undefined) {
         const marketId = this.safeString(ticker, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = this.safeString(market, 'symbol');
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 'ts');
         return this.safeTicker({
             'symbol': symbol,
@@ -618,7 +637,7 @@ class woo extends woo$1["default"] {
             'bid': this.safeString(ticker, 'bid'),
             'bidVolume': this.safeString(ticker, 'bidSize'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -640,19 +659,21 @@ class woo extends woo$1["default"] {
             throw new errors.ExchangeError(this.id + ' watchOHLCV timeframe argument must be 1m, 5m, 15m, 30m, 1h, 1d, 1w, 1M');
         }
         const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const name = 'kline';
-        const topic = market['id'] + '@' + name + '_' + interval;
+        const topic = marketId + '@' + name + '_' + interval;
         const request = {
             'event': 'subscribe',
             'topic': topic,
         };
         const message = this.extend(request, params);
         const ohlcv = await this.watchPublic(topic, message);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit(market['symbol'], limit);
+            limitResolved = ohlcv.getLimit(market['symbol'], limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
     }
     /**
      * @method
@@ -670,10 +691,11 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
         const interval = this.safeString(this.timeframes, timeframe, timeframe);
         const topic = 'ohlcv';
         const name = 'kline';
-        const subHash = market['id'] + '@' + name + '_' + interval;
+        const subHash = marketId + '@' + name + '_' + interval;
         params['symbolsAndTimeframes'] = [[market['symbol'], timeframe]];
         return await this.unwatchPublic(subHash, market['symbol'], topic, params);
     }
@@ -697,7 +719,7 @@ class woo extends woo$1["default"] {
         //     }
         //
         const data = this.safeDict(message, 'data');
-        const topic = this.safeValue(message, 'topic');
+        const topic = this.safeString(message, 'topic');
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
         const symbol = market['symbol'];
@@ -739,18 +761,20 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        const topic = market['id'] + '@trade';
+        const symbolValue = this.safeString(market, 'symbol');
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@trade';
         const request = {
             'event': 'subscribe',
             'topic': topic,
         };
         const message = this.extend(request, params);
         const trades = await this.watchPublic(topic, message);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit(market['symbol'], limit);
+            limitResolved = trades.getLimit(market['symbol'], limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(trades, symbolValue, since, limitResolved, true);
     }
     /**
      * @method
@@ -766,8 +790,9 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
+        const marketId = this.safeString(market, 'id', '');
         const topic = 'trades';
-        const subHash = market['id'] + '@trade';
+        const subHash = marketId + '@trade';
         return await this.unwatchPublic(subHash, market['symbol'], topic, params);
     }
     handleTrade(client, message) {
@@ -789,7 +814,7 @@ class woo extends woo$1["default"] {
         const data = this.safeDict(message, 'data');
         const marketId = this.safeString(data, 'symbol');
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const trade = this.parseWsTrade(this.extend(data, { 'timestamp': timestamp }), market);
         let tradesArray = this.safeValue(this.trades, symbol);
         if (tradesArray === undefined) {
@@ -841,8 +866,8 @@ class woo extends woo$1["default"] {
         //   }
         //
         const marketId = this.safeString(trade, 'symbol');
-        market = this.safeMarket(marketId, market);
-        const symbol = market['symbol'];
+        const marketResolved = this.safeMarket(marketId, market);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const price = this.safeString2(trade, 'executedPrice', 'price');
         const amount = this.safeString2(trade, 'executedQuantity', 'size');
         const cost = Precise["default"].stringMul(price, amount);
@@ -876,7 +901,7 @@ class woo extends woo$1["default"] {
             'type': type,
             'fee': fee,
             'info': trade,
-        }, market);
+        }, marketResolved);
     }
     checkRequiredUid(error = true) {
         if ((this.uid === undefined) || (this.uid === '')) {
@@ -891,7 +916,8 @@ class woo extends woo$1["default"] {
     }
     async authenticate(params = {}) {
         this.checkRequiredCredentials();
-        const url = this.urls['api']['ws']['private'] + '/' + this.uid;
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = apiUrl + '/' + this.uid;
         const client = this.client(url);
         const messageHash = 'authenticated';
         const event = 'auth';
@@ -916,7 +942,8 @@ class woo extends woo$1["default"] {
     }
     async watchPrivate(messageHash, message, params = {}) {
         await this.authenticate(params);
-        const url = this.urls['api']['ws']['private'] + '/' + this.uid;
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId(url);
         const subscribe = {
             'id': requestId,
@@ -926,7 +953,8 @@ class woo extends woo$1["default"] {
     }
     async watchPrivateMultiple(messageHashes, message, params = {}) {
         await this.authenticate(params);
-        const url = this.urls['api']['ws']['private'] + '/' + this.uid;
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = apiUrl + '/' + this.uid;
         const requestId = this.requestId(url);
         const subscribe = {
             'id': requestId,
@@ -952,24 +980,28 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger', false);
-        const topic = (trigger === true) ? 'algoexecutionreportv2' : 'executionreport';
-        params = this.omit(params, ['stop', 'trigger']);
+        let topic = 'executionreport';
+        if (trigger) {
+            topic = 'algoexecutionreportv2';
+        }
+        const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         let messageHash = topic;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
-            const market = this.market(symbol);
-            symbol = market['symbol'];
-            messageHash += ':' + symbol;
+            symbolResolved = this.symbol(symbol);
+            messageHash = topic + ':' + symbolResolved;
         }
         const request = {
             'event': 'subscribe',
             'topic': topic,
         };
-        const message = this.extend(request, params);
+        const message = this.extend(request, paramsOmitted);
         const orders = await this.watchPrivate(messageHash, message);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = orders.getLimit(symbol, limit);
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(orders, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true);
     }
     /**
      * @method
@@ -989,24 +1021,28 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const trigger = this.safeBool2(params, 'stop', 'trigger', false);
-        const topic = (trigger === true) ? 'algoexecutionreportv2' : 'executionreport';
-        params = this.omit(params, ['stop', 'trigger']);
+        let topic = 'executionreport';
+        if (trigger) {
+            topic = 'algoexecutionreportv2';
+        }
+        const paramsOmitted = this.omit(params, ['stop', 'trigger']);
         let messageHash = 'myTrades';
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
-            const market = this.market(symbol);
-            symbol = market['symbol'];
-            messageHash += ':' + symbol;
+            symbolResolved = this.symbol(symbol);
+            messageHash = 'myTrades' + ':' + symbolResolved;
         }
         const request = {
             'event': 'subscribe',
             'topic': topic,
         };
-        const message = this.extend(request, params);
+        const message = this.extend(request, paramsOmitted);
         const trades = await this.watchPrivate(messageHash, message);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit(symbol, limit);
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return this.filterBySymbolSinceLimit(trades, symbol, since, limit, true);
+        return this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true);
     }
     parseWsOrder(order, market = undefined) {
         //
@@ -1078,8 +1114,8 @@ class woo extends woo$1["default"] {
         //
         const orderId = this.safeString2(order, 'orderId', 'algoOrderId');
         const marketId = this.safeString(order, 'symbol');
-        market = this.market(marketId);
-        const symbol = market['symbol'];
+        const marketResolved = this.market(marketId);
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(order, 'timestamp');
         const fee = {
             'cost': this.safeString(order, 'totalFee'),
@@ -1156,20 +1192,20 @@ class woo extends woo$1["default"] {
         //         }
         //     }
         //
-        const topic = this.safeString(message, 'topic');
-        const data = this.safeValue(message, 'data');
-        if (Array.isArray(data)) {
+        const topic = this.safeString(message, 'topic', '');
+        const dataList = this.safeList(message, 'data');
+        if (dataList !== undefined) {
             // algoexecutionreportv2
-            for (let i = 0; i < data.length; i++) {
-                const order = data[i];
-                const tradeId = this.omitZero(this.safeString(data, 'tradeId'));
+            for (let i = 0; i < dataList.length; i++) {
+                const tradeId = this.omitZero(this.safeString(dataList, 'tradeId'));
                 if (tradeId !== undefined) {
-                    this.handleMyTrade(client, order);
+                    this.handleMyTrade(client, this.safeDict(dataList, i, {}));
                 }
-                this.handleOrder(client, order, topic);
+                this.handleOrder(client, this.safeDict(dataList, i, {}), topic);
             }
         }
         else {
+            const data = this.safeDict(message, 'data', {});
             // executionreport
             const tradeId = this.omitZero(this.safeString(data, 'tradeId'));
             if (tradeId !== undefined) {
@@ -1195,7 +1231,7 @@ class woo extends woo$1["default"] {
                 if (fee !== undefined) {
                     parsed['fee'] = fee;
                 }
-                const fees = this.safeValue(order, 'fees');
+                const fees = this.safeList(order, 'fees');
                 if (fees !== undefined) {
                     parsed['fees'] = fees;
                 }
@@ -1247,7 +1283,8 @@ class woo extends woo$1["default"] {
         }
         const trade = this.parseWsTrade(message);
         myTrades.append(trade);
-        let messageHash = 'myTrades:' + trade['symbol'];
+        const tradeSymbol = this.safeString(trade, 'symbol', '');
+        let messageHash = 'myTrades:' + tradeSymbol;
         client.resolve(myTrades, messageHash);
         messageHash = 'myTrades';
         client.resolve(myTrades, messageHash);
@@ -1268,30 +1305,31 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const messageHashes = [];
-        symbols = this.marketSymbols(symbols);
-        if (!this.isEmpty(symbols)) {
-            if (symbols === undefined) {
+        const symbolsNormalized = this.marketSymbols(symbols);
+        if (!this.isEmpty(symbolsNormalized)) {
+            if (symbolsNormalized === undefined) {
                 throw new errors.ArgumentsRequired(this.id + ' watchPositions() symbols is required');
             }
-            for (let i = 0; i < symbols.length; i++) {
-                if (symbols === undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                if (symbolsNormalized === undefined) {
                     throw new errors.ArgumentsRequired(this.id + ' watchPositions() symbols is required');
                 }
-                const symbol = symbols[i];
+                const symbol = symbolsNormalized[i];
                 messageHashes.push('positions::' + symbol);
             }
         }
         else {
             messageHashes.push('positions');
         }
-        const url = this.urls['api']['ws']['private'] + '/' + this.uid;
+        const apiUrl = this.safeString(this.urls['api']['ws'], 'private', '');
+        const url = apiUrl + '/' + this.uid;
         const client = this.client(url);
-        this.setPositionsCache(client, symbols);
+        this.setPositionsCache(client, symbolsNormalized);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (this.positions === undefined)) {
             const snapshot = await client.future('fetchPositionsSnapshot');
-            return this.filterBySymbolsSinceLimit(snapshot, symbols, since, limit, true);
+            return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
         }
         const request = {
             'event': 'subscribe',
@@ -1301,7 +1339,7 @@ class woo extends woo$1["default"] {
         if (this.newUpdates) {
             return newPositions;
         }
-        return this.filterBySymbolsSinceLimit(this.positions, symbols, since, limit, true);
+        return this.filterBySymbolsSinceLimit(this.positions, symbolsNormalized, since, limit, true);
     }
     setPositionsCache(client, type, symbols = undefined) {
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', false);
@@ -1371,11 +1409,11 @@ class woo extends woo$1["default"] {
         for (let i = 0; i < postitionsIds.length; i++) {
             const marketId = postitionsIds[i];
             const market = this.safeMarket(marketId);
-            const rawPosition = rawPositions[marketId];
-            const position = this.parsePosition(rawPosition, market);
+            const position = this.parsePosition(this.safeDict(rawPositions, marketId, {}), market);
             newPositions.push(position);
             cache.append(position);
-            const messageHash = 'positions::' + market['symbol'];
+            const marketSymbol = this.safeString(market, 'symbol', '');
+            const messageHash = 'positions::' + marketSymbol;
             client.resolve(position, messageHash);
         }
         client.resolve(newPositions, 'positions');
@@ -1430,8 +1468,8 @@ class woo extends woo$1["default"] {
         //
         //    }
         //
-        const data = this.safeValue(message, 'data');
-        const balances = this.safeValue(data, 'balances');
+        const data = this.safeDict(message, 'data');
+        const balances = this.safeDict(data, 'balances', {});
         const keys = Object.keys(balances);
         const ts = this.safeInteger(message, 'ts');
         this.balance['info'] = data;
@@ -1439,19 +1477,16 @@ class woo extends woo$1["default"] {
         this.balance['datetime'] = this.iso8601(ts);
         for (let i = 0; i < keys.length; i++) {
             const key = keys[i];
-            const value = balances[key];
+            const value = this.safeDict(balances, key);
             const code = this.safeCurrencyCode(key);
-            let account = this.account();
-            if ((code !== undefined) && (code in this.balance)) {
-                account = this.balance[code];
-            }
+            const account = this.account();
             const total = this.safeString(value, 'holding');
             const used = this.safeString(value, 'frozen');
             account['total'] = total;
             account['used'] = used;
             account['free'] = Precise["default"].stringSub(total, used);
             if (code !== undefined) {
-                this.balance[code] = account;
+                this.balance[code] = this.extend(this.safeDict(this.balance, code, {}), account);
             }
         }
         this.balance = this.safeBalance(this.balance);
@@ -1471,8 +1506,8 @@ class woo extends woo$1["default"] {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        const topic = market['id'] + '@estfundingrate';
+        const marketId = this.safeString(market, 'id', '');
+        const topic = marketId + '@estfundingrate';
         const request = {
             'event': 'subscribe',
             'topic': topic,
@@ -1494,7 +1529,7 @@ class woo extends woo$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const fundingRate = this.parseFundingRate(data);
-        const symbol = fundingRate['symbol'];
+        const symbol = this.safeString(fundingRate, 'symbol');
         if (symbol !== undefined) {
             this.fundingRates[symbol] = fundingRate;
         }
@@ -1508,8 +1543,8 @@ class woo extends woo$1["default"] {
         if (!('success' in message)) {
             return false;
         }
-        const success = this.safeBool(message, 'success');
-        if (success === true) {
+        const success = this.safeBool(message, 'success', false);
+        if (success) {
             return false;
         }
         const errorMessage = this.safeString(message, 'errorMsg');
@@ -1544,14 +1579,14 @@ class woo extends woo$1["default"] {
         //         "data": "SPOT_BTC_USDT@orderbook"
         //     }
         //
-        const subscribeHash = this.safeString(message, 'data');
+        const subscribeHash = this.safeString(message, 'data', '');
         const unsubscribeHash = 'unsubscribe::' + subscribeHash;
         const subscription = this.safeDict(client.subscriptions, unsubscribeHash, {});
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
         const unsubMessageHashes = this.safeList(subscription, 'unsubMessageHashes', []);
         for (let i = 0; i < subMessageHashes.length; i++) {
-            const subHash = subMessageHashes[i];
-            const unsubHash = unsubMessageHashes[i];
+            const subHash = this.safeString(subMessageHashes, i);
+            const unsubHash = this.safeString(unsubMessageHashes, i);
             this.cleanUnsubscription(client, subHash, unsubHash);
         }
         this.cleanCache(subscription);
@@ -1645,7 +1680,7 @@ class woo extends woo$1["default"] {
         const subscription = this.safeDict(subscriptionsById, id, {});
         const method = this.safeValue(subscription, 'method');
         if (method !== undefined) {
-            method.call(this, client, message, subscription);
+            this.handleOrderBookSubscription(client, message, subscription);
         }
         return message;
     }
@@ -1658,8 +1693,8 @@ class woo extends woo$1["default"] {
         //     }
         //
         const messageHash = 'authenticated';
-        const success = this.safeBool(message, 'success');
-        if (success === true) {
+        const success = this.safeBool(message, 'success', false);
+        if (success) {
             // client.resolve (message, messageHash);
             const future = this.safeValue(client.futures, 'authenticated');
             future.resolve(true);

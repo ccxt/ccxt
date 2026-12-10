@@ -9,7 +9,8 @@ import asyncio
 import hashlib
 import math
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheByOutcomeById
-from ccxt.base.types import Balances, Int, Market, Num, Str, Strings, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, PredictionOrderRequest
+from ccxt.base.types import Balances, Bool, Int, Market, Num, OrderSide, OrderType, Str, Strings, Transaction, TransferEntry, PredictionEvent, fetchEventsParams, PredictionTicker, PredictionTickers, PredictionOrder, PredictionOrderBook, PredictionTrade, PredictionPosition, PredictionOpenInterest, PredictionTradingFee, PredictionOrderRequest
+from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -19,6 +20,8 @@ from ccxt.base.errors import BadSymbol
 from ccxt.base.errors import InsufficientFunds
 from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import OrderNotFillable
+from ccxt.base.errors import NotSupported
+from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.decimal_to_precision import ROUND
 from ccxt.base.decimal_to_precision import TRUNCATE
 from ccxt.base.decimal_to_precision import DECIMAL_PLACES
@@ -27,7 +30,7 @@ from ccxt.base.precise import Precise
 
 class polymarket(PredictionExchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(polymarket, self).describe(), {
             'id': 'polymarket',
             'name': 'Polymarket',
@@ -54,6 +57,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 'createMarketBuyOrderWithCost': True,
                 'createOrder': True,
                 'createOrders': True,
+                'deposit': True,            # Custom: move collateral from the polymarket wallet into the perps account (gasless relayer)
                 'fetchBalance': True,
                 'fetchCurrencies': False,
                 'fetchDeposits': False,
@@ -78,6 +82,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 'fetchTradingFee': True,
                 'fetchWithdrawals': False,
                 'prediction': True,         # Prediction market support
+                'redeemPosition': True,     # Custom: claim a resolved position through the gasless relayer
+                'redeemPositions': True,    # Custom: claim every redeemable position in one batch
+                'transfer': True,           # collateral transfer between perps accounts
                 'watchMyTrades': True,
                 'watchOrderBook': True,
                 'watchOrders': True,
@@ -97,6 +104,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
                     'gamma': 'https://gamma-api.polymarket.com',
                     'clob': 'https://clob.polymarket.com',
                     'data': 'https://data-api.polymarket.com',
+                    'relayer': 'https://relayer-v2.polymarket.com',
+                    'perps': 'https://api.perpetuals.polymarket.com/v1',  # only used by transfer, the perps venue itself is ccxt.polymarket
+                    'rpc': 'https://polygon.drpc.org',  # Polygon JSON-RPC node, read-only balance lookups for protocol v2 redemptions
                     'ws': 'wss://ws-subscriptions-clob.polymarket.com/ws/market',
                     'wsUser': 'wss://ws-subscriptions-clob.polymarket.com/ws/user',
                 },
@@ -255,7 +265,40 @@ class polymarket(PredictionExchange, ImplicitAPI):
                             'v1/leaderboard': {'cost': 1},
                             'v1/market-positions': {'cost': 1},
                             'v1/positions/combos': {'cost': 1},
+                            'v2/positions': {'cost': 1},
                             'value': {'cost': 1},
+                        },
+                    },
+                },
+                'perps': {
+                    'public': {
+                        'post': {
+                            # authenticated by the signature inside the body, no headers
+                            'account/internal-transfer': {'cost': 1},
+                        },
+                    },
+                },
+                'rpc': {
+                    'public': {
+                        'post': {
+                            # a JSON-RPC node has a single url: the path is a label only (see sign)
+                            'call': {'cost': 1},
+                        },
+                    },
+                },
+                'relayer': {
+                    'public': {
+                        'get': {
+                            'deployed': {'cost': 1},
+                            'v1/account/transactions/params': {'cost': 1},
+                        },
+                    },
+                    'private': {
+                        'get': {
+                            'v1/account/transactions/{id}': {'cost': 1},
+                        },
+                        'post': {
+                            'submit': {'cost': 1},
                         },
                     },
                 },
@@ -279,6 +322,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
                     'not enough balance / allowance': InsufficientFunds,
                     'invalid signature': AuthenticationError,
                     'api key not found': AuthenticationError,
+                    'invalid authorization': AuthenticationError,
+                    'quota exceeded': RateLimitExceeded,
                 },
                 'broad': {
                     'No orderbook exists': BadSymbol,
@@ -339,10 +384,29 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 'builder': '0xea409de8b037bb6ac664b6d12d6831b03cb04a37',
                 'builderFee': True,  # when true, feeRate below is packed into the builder code's upper bytes
                 'feeRate': 0,  # builder fee in bps, applied only when builderFee is true
+                # redemption (claiming resolved positions) goes through the gasless relayer, which
+                # needs its own credentials: either a relayer api key (polymarket.com > Settings >
+                # API Keys > Relayer API Keys) or a builder api key (Settings > Builders)
+                'relayerApiKey': None,
+                'relayerApiKeyAddress': None,  # the address that owns the relayer api key, defaults to the privateKey's address
+                'builderApiKey': None,
+                'builderSecret': None,
+                'builderPassphrase': None,
+                # contracts used by redeemPosition/redeemPositions (Polygon)
+                'collateralAddress': '0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB',  # pUSD
+                'conditionalTokensAddress': '0x4D97DCd97eC945f40cF65F87097ACe5EA0476045',
+                'ctfCollateralAdapter': '0xAdA100Db00Ca00073811820692005400218FcE1f',
+                'negRiskCtfCollateralAdapter': '0xadA2005600Dec949baf300f4C6120000bDB6eAab',
+                'depositWalletFactory': '0x00000000000Fb5C9ADea0298D729A0CB3823Cc07',
+                'safeMultiSend': '0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761',
+                'protocolV2Router': '0x12121212006e4CD160D18e3f00711DA5c3372600',
+                'positionManager': '0x006F54F7f9A22e0000CC2AB60031000000ae9fEF',
+                'perpsDepositContract': '0xDCa4af75705dbB50f62437045afF9921947917d2',
+                'redeemBatchSize': 20,  # the most markets redeemed in one relayer transaction
             },
         })
 
-    async def fetch_markets(self, params={}) -> list[Market]:
+    async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
         retrieves data on all markets for polymarket, each prediction market becomes one market with its outcome tokens listed under the outcomes key
 
@@ -372,7 +436,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             ccxtMarkets = self.parse_event_to_markets(rawEvent)
             for mi in range(0, len(ccxtMarkets)):
                 flatMarkets.append(ccxtMarkets[mi])
-            parsedEvent = self.parse_event(rawEvent)
+            parsedEvent = self.parse_event(self.extend({}, rawEvent))
             eventSlug = self.safe_string(rawEvent, 'slug')
             if (eventSlug is not None) and (eventSlug != ''):
                 eventKey = self.shorten_slug(eventSlug)
@@ -380,7 +444,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         self.events = eventsDict
         return flatMarkets
 
-    async def fetch_raw_events_by_search(self, queries: list[str], params={}) -> list[object]:
+    async def fetch_raw_events_by_search(self, queries: list[str], params: dict = {}) -> list[dict]:
         """
  @ignore
         fetches raw gamma event objects matching the given search terms, paginating through all result pages
@@ -426,20 +490,20 @@ class polymarket(PredictionExchange, ImplicitAPI):
             firstEventsLength = len(firstEvents)
             pagination = self.safe_dict(first, 'pagination', {})
             totalResults = self.safe_integer(pagination, 'totalResults', firstEventsLength)
-            totalPages = int(math.ceil(totalResults / pageSize))
+            totalPages = self.parse_to_int(int(math.ceil(totalResults / pageSize)))
             # only page as far as `limit` needs (applyEventFetchParams slices to it afterwards);
             # with no limit, cap the fan-out at options.maxSearchPages so a broad query stays bounded
             if resultLimit is not None:
-                limitPages = int(math.ceil(resultLimit / pageSize))
+                limitPages = self.parse_to_int(int(math.ceil(resultLimit / pageSize)))
                 if limitPages < totalPages:
                     totalPages = limitPages
             else:
                 optionMaxPages = self.safe_integer(self.options, 'maxSearchPages', 5)
-                maxSearchPages = self.safe_integer(params, 'maxSearchPages', optionMaxPages)
+                maxSearchPages = self.parse_to_int(self.safe_integer(params, 'maxSearchPages', optionMaxPages))
                 if maxSearchPages < totalPages:
                     totalPages = maxSearchPages
             remainingPages = []
-            for p in range(2, totalPages):
+            for p in range(2, totalPages + 1):
                 remainingPages.append(p)
             restPromises = []
             for pi in range(0, len(remainingPages)):
@@ -488,7 +552,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             return lower
         return slug
 
-    async def fetch_raw_events_list(self, params={}) -> list[object]:
+    async def fetch_raw_events_list(self, params: dict = {}) -> list[dict]:
         """
  @ignore
         fetches raw gamma event objects from the events listing endpoint, paginating in parallel
@@ -552,15 +616,16 @@ class polymarket(PredictionExchange, ImplicitAPI):
         firstPageRequest = {'offset': 0}
         firstPageRequest = self.extend(firstPageRequest, baseRequest)
         firstPageResponse = await self.gammaPublicGetEvents(firstPageRequest)
-        firstPageIsArray = isinstance(firstPageResponse, list)
-        firstPage = firstPageResponse if (firstPageIsArray) else []
+        firstPage = []
+        if isinstance(firstPageResponse, list):
+            firstPage = firstPageResponse
         firstPageLength = len(firstPage)
         allRawEvents = []
         for fi in range(0, firstPageLength):
             allRawEvents.append(firstPage[fi])
         if firstPageLength >= pageSize:
             offsets = []
-            for p in range(1, maxPages):
+            for p in range(1, p):
                 offsets.append(p * pageSize)
             restPromises = []
             for oi in range(0, len(offsets)):
@@ -569,7 +634,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 restPromises.append(self.gammaPublicGetEvents(pageRequest))
             restPages = await asyncio.gather(*restPromises)
             for ri in range(0, len(restPages)):
-                page = restPages[ri] if (restPages[ri] is not None) else []
+                page = self.safe_list(restPages, ri, [])
                 pageLength = len(page)
                 for pi in range(0, pageLength):
                     allRawEvents.append(page[pi])
@@ -676,7 +741,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             active = self.safe_bool(market, 'active', False)
             closed = self.safe_bool(market, 'closed', False)
             # resolution: a closed/uma-resolved market settles each outcome price to 0 or 1
-            marketResolved = (closed is True) or (self.safe_string_lower(market, 'umaResolutionStatus') == 'resolved')
+            marketResolved = (closed) or (self.safe_string_lower(market, 'umaResolutionStatus') == 'resolved')
             resolvedOutcome = None
             # gamma exposes the order-book tick as orderPriceMinTickSize; minimumTickSize is the clob alias
             tickSize = self.safe_number_2(market, 'orderPriceMinTickSize', 'minimumTickSize', 0.01)
@@ -692,20 +757,11 @@ class polymarket(PredictionExchange, ImplicitAPI):
             parsedOutcomes = self.parse_json(self.safe_string(market, 'outcomes', '[]'))
             parsedTokenIds = self.parse_json(self.safe_string(market, 'clobTokenIds', '[]'))
             parsedPrices = self.parse_json(self.safe_string(market, 'outcomePrices', '[]'))
-            parsedOutcomesLength = None
             if parsedOutcomes is not None:
-                parsedOutcomesLength = (len(parsedOutcomes))
-            parsedTokenIdsLength = None
-            if parsedTokenIds is not None:
-                parsedTokenIdsLength = (len(parsedTokenIds))
-            parsedPricesLength = None
-            if parsedPrices is not None:
-                parsedPricesLength = (len(parsedPrices))
-            if (parsedOutcomes is not None) and (parsedOutcomesLength is not None):
                 outcomeLabels = parsedOutcomes
-            if (parsedTokenIds is not None) and (parsedTokenIdsLength is not None):
+            if parsedTokenIds is not None:
                 clobTokenIds = parsedTokenIds
-            if (parsedPrices is not None) and (parsedPricesLength is not None):
+            if parsedPrices is not None:
                 outcomePrices = parsedPrices
             outcomeLabelsLength = len(outcomeLabels)
             clobTokenIdsLength = len(clobTokenIds)
@@ -716,8 +772,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
             # Build outcomes array
             outcomes = []
             for oi in range(0, len(outcomeLabels)):
-                outcomeLabel = outcomeLabels[oi]
-                clobTokenId = clobTokenIds[oi]
+                outcomeLabel = self.safe_string(outcomeLabels, oi)
+                clobTokenId = self.safe_string(clobTokenIds, oi)
                 outcomePrice = self.safe_number(outcomePrices, oi)
                 if (clobTokenId is None) or (clobTokenId == ''):
                     continue
@@ -733,7 +789,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                         winnerRaw = True
                         settleFractionRaw = 1
                         resolvedOutcome = outcomeHandle
-                    elif outcomePrice <= 0.01:
+                    elif 0.01 >= outcomePrice:
                         winnerRaw = False
                         settleFractionRaw = 0
                 # effectively-final copies: Java emits the object literal below as an anonymous
@@ -746,7 +802,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                     'market': marketSymbol,
                     'label': outcomeLabel,
                     'price': outcomePrice,
-                    'active': (active is True) and (closed is not True),
+                    'active': (active) and (not closed),
                     'winner': winner,
                     'settleFraction': settleFraction,
                     # carry the order precision so createOrder needs no extra request
@@ -780,7 +836,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 'future': False,
                 'option': False,
                 'prediction': True,
-                'active': (active is True) and (closed is not True),
+                'active': (active) and (not closed),
                 'resolved': marketResolved,
                 'resolvedOutcome': marketResolvedOutcome,
                 'contract': False,
@@ -830,7 +886,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # `=== -1` passes through and never matches mb_strpos's false return
         if (outcomeSymbol.find(':') < 0) and (self.outcome_search_query(outcomeSymbol) is None):
             response = await self.gammaPublicGetMarkets({'clob_token_ids': outcomeSymbol})
-            rawMarkets = response if (response is not None) else []
+            rawMarkets = []
+            if response is not None:
+                rawMarkets = response
             rawMarketsLength = len(rawMarkets)
             if rawMarketsLength > 0:
                 if self.markets is None:
@@ -838,14 +896,13 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 ccxtMarkets = self.parse_event_to_markets({'markets': rawMarkets})
                 ccxtMarketsLength = len(ccxtMarkets)
                 for i in range(0, ccxtMarketsLength):
-                    mkt = ccxtMarkets[i]
+                    mkt = self.safe_dict(ccxtMarkets, i)
                     if mkt is None:
                         raise ExchangeError(self.id + ' fetchOutcome() could not resolve mkt')
                     self.markets[mkt['market']] = mkt
                 self.populate_outcomes()
-                byId = self.safe_value(self.outcomes_by_id, outcomeSymbol)
-                if byId is not None:
-                    return byId
+                if self.safe_dict(self.outcomes_by_id, outcomeSymbol) is not None:
+                    return self.safe_dict(self.outcomes_by_id, outcomeSymbol)
         return await super(polymarket, self).fetch_outcome(outcomeSymbol)
 
     async def fetch_outcomes(self, outcomeSymbols: list[str]) -> object:
@@ -860,7 +917,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         """
         tokenIds = []
         for i in range(0, len(outcomeSymbols)):
-            outcomeSymbol = outcomeSymbols[i]
+            outcomeSymbol = self.safe_string(outcomeSymbols, i, '')
             # only id-like symbols (no ':', no searchable words) belong in the by-id batch —
             # see the same gate in fetchOutcome. absence must be `< 0` — the php transpiler
             # maps that to `=== false`, while a literal `=== -1` passes through and never
@@ -875,30 +932,32 @@ class polymarket(PredictionExchange, ImplicitAPI):
             chunkSize = self.safe_integer(self.options, 'fetchOutcomesBatchSize', 50)
             startIndex = 0
             while(startIndex < tokenIdsLength):
-                endIndex = self.sum(startIndex, chunkSize)
+                endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
                 if endIndex > tokenIdsLength:
                     endIndex = tokenIdsLength
                 chunk = []
                 for i in range(startIndex, endIndex):
-                    chunk.append(tokenIds[i])
+                    chunkId = self.safe_string(tokenIds, i, '')
+                    chunk.append(chunkId)
                 # gamma matches repeated clob_token_ids params — comma-joined ids are rejected
                 # with a validation error, so the list rides through urlencodeWithArrayRepeat
                 response = await self.gammaPublicGetMarkets({'clob_token_ids': chunk, 'limit': chunkSize})
                 rawMarkets = response if (response is not None) else []
                 ccxtMarkets = self.parse_event_to_markets({'markets': rawMarkets})
                 for i in range(0, len(ccxtMarkets)):
-                    mkt = ccxtMarkets[i]
+                    mkt = self.safe_dict(ccxtMarkets, i)
                     if mkt is None:
                         raise ExchangeError(self.id + ' fetchOutcomes() could not resolve mkt')
                     self.markets[mkt['market']] = mkt
                 startIndex = self.sum(startIndex, chunkSize)
             self.populate_outcomes()
         for i in range(0, len(outcomeSymbols)):
-            if not self.has_outcome(outcomeSymbols[i]):
-                await self.fetch_outcome(outcomeSymbols[i])
+            pendingSymbol = self.safe_string(outcomeSymbols, i, '')
+            if not self.has_outcome(pendingSymbol):
+                await self.fetch_outcome(pendingSymbol)
         return self.outcomes
 
-    async def fetch_ticker(self, outcome: str, params={}) -> PredictionTicker:
+    async def fetch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
         fetches the current mid-price and best bid/ask for a single outcome token
 
@@ -911,7 +970,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         promises = [
             self.clobPublicGetMidpoint({'token_id': tokenId}),
             self.clobPublicGetBook({'token_id': tokenId}),
@@ -957,7 +1016,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             outcomeObj
         )
 
-    async def fetch_tickers(self, outcomes: Strings = None, params={}) -> PredictionTickers:
+    async def fetch_tickers(self, outcomes: Strings = None, params: dict = {}) -> PredictionTickers:
         """
         fetches tickers for multiple outcome tokens at once using the batched CLOB book, midpoint and last-trade-price endpoints(200 per request trio)
 
@@ -973,13 +1032,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())')
         # batch-resolve the uncached outcomes (one gamma request per 50 token ids)
         await self.load_outcomes(outcomes)
-        targets = []
-        for oi in range(0, len(outcomes)):
-            targets.append(outcomes[oi])
         outcomesByTokenId = {}
         tokenIds = []
-        for i in range(0, len(targets)):
-            outcomeObj = self.outcome(targets[i])
+        for i in range(0, len(outcomes)):
+            outcomeObj = self.outcome(outcomes[i])
             tokenId = self.safe_string(outcomeObj, 'outcomeId')
             if (tokenId is not None) and not (tokenId in outcomesByTokenId):
                 outcomesByTokenId[tokenId] = outcomeObj
@@ -989,32 +1045,21 @@ class polymarket(PredictionExchange, ImplicitAPI):
         tokenIdsLength = len(tokenIds)
         startIndex = 0
         while(startIndex < tokenIdsLength):
-            endIndex = self.sum(startIndex, chunkSize)
+            endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
             if endIndex > tokenIdsLength:
                 endIndex = tokenIdsLength
             bookParams = []
             for i in range(startIndex, endIndex):
-                bookParams.append({'token_id': tokenIds[i]})
+                bookParams.append({'token_id': self.safe_string(tokenIds, i)})
             promises = [
                 self.clobPublicPostBooks(bookParams),
                 self.clobPublicPostMidpoints(bookParams),
                 self.clobPublicPostLastTradesPrices(bookParams),
             ]
             responses = await asyncio.gather(*promises)
-            booksResponse = responses[0]
             midpoints = responses[1]
-            lastTradesResponse = responses[2]
-            booksIsArray = isinstance(booksResponse, list)
-            books = booksResponse if (booksIsArray) else []
-            lastTradesIsArray = isinstance(lastTradesResponse, list)
-            lastTrades = lastTradesResponse if (lastTradesIsArray) else []
-            lastTradesByTokenId = {}
-            lastTradesLength = len(lastTrades)
-            for li in range(0, lastTradesLength):
-                lastTradeEntry = lastTrades[li]
-                lastTradeTokenId = self.safe_string(lastTradeEntry, 'token_id')
-                if lastTradeTokenId is not None:
-                    lastTradesByTokenId[lastTradeTokenId] = lastTradeEntry
+            books = self.safe_list(responses, 0, [])
+            lastTradesByTokenId = self.index_by(self.safe_list(responses, 2, []), 'token_id')
             booksLength = len(books)
             for i in range(0, booksLength):
                 book = books[i]
@@ -1093,7 +1138,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         timestamp = self.safe_integer(bookData, 'timestamp')
         quoteVolume = None
         if market is not None:
-            quoteVolume = self.safe_number_2(market['info'], 'volume24hr', 'volume')
+            quoteVolume = self.safe_number_2(self.safe_dict(market, 'info'), 'volume24hr', 'volume')
         return self.safe_prediction_ticker({
             'outcome': outcome,
             'outcomeId': self.safe_string(market, 'outcomeId'),
@@ -1123,7 +1168,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'info': ticker,
         }, market)
 
-    async def fetch_order_book(self, outcome: Str, limit: Int = None, params={}) -> PredictionOrderBook:
+    async def fetch_order_book(self, outcome: str, limit: Int = None, params: dict = {}) -> PredictionOrderBook:
         """
         fetches the CLOB order book for a single outcome token
 
@@ -1135,7 +1180,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict: a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         request = {
             'token_id': tokenId,
         }
@@ -1164,7 +1209,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         orderbook = self.parse_order_book(response, self.safe_outcome_symbol(outcome, outcomeObj), timestamp, 'bids', 'asks', 'price', 'size')
         return self.safe_prediction_order_book(orderbook, outcomeObj)
 
-    async def fetch_ohlcv(self, outcome: str, timeframe='1m', since: Int = None, limit: Int = None, params={}) -> list[list]:
+    async def fetch_ohlcv(self, outcome: str, timeframe='1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
         fetches price history ticks for a single outcome token and buckets them client-side into OHLCV candles, snapping tick timestamps to the candle boundary
 
@@ -1182,19 +1227,21 @@ class polymarket(PredictionExchange, ImplicitAPI):
             supportedKeys = list(self.timeframes.keys())
             raise BadRequest(self.id + ' fetchOHLCV() unsupported timeframe ' + timeframe + ', supported timeframes are ' + ', '.join(supportedKeys))
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         fidelityMin = self.safe_integer(self.timeframes, timeframe, 1)  # fidelity in minutes
         nowS = self.seconds()
-        startS: number
-        endS = nowS
+        startS = self.parse_to_int(0)
+        endS = self.parse_to_int(nowS)
         if since is not None:
             startS = self.parse_to_int(since / 1000)
             if limit is not None:
-                endBound = self.sum(startS, limit * fidelityMin * 60)
+                endBound = self.parse_to_int(self.sum(startS, limit * fidelityMin * 60))
                 endS = endBound if (endBound < nowS) else nowS
         else:
-            barCount = limit if (limit is not None) else 100
-            startS = nowS - (barCount * fidelityMin * 60)
+            if limit is not None:
+                startS = self.parse_to_int(nowS - (limit * fidelityMin * 60))
+            else:
+                startS = self.parse_to_int(nowS - (100 * fidelityMin * 60))
         # the venue rejects startTs/endTs spans over 15 days ("interval is too long")
         # regardless of fidelity, so clamp the window to the cap: keep the requested
         # `since` anchor (oldest chunk first, consistent with since/limit paging),
@@ -1202,9 +1249,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         maxWindow = self.safe_integer(self.options, 'maxPricesHistoryWindow', 1296000)
         if (endS - startS) > maxWindow:
             if since is not None:
-                endS = self.sum(startS, maxWindow)
+                endS = self.parse_to_int(self.sum(startS, maxWindow))
             else:
-                startS = endS - maxWindow
+                startS = self.parse_to_int(endS - maxWindow)
         request = {
             'market': tokenId,
             'fidelity': fidelityMin,
@@ -1223,15 +1270,17 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # Client-side bucket aggregation: snap each tick to its candle boundary and
         # build open/high/low/close/volume. Assumes history is sorted ascending by time.
         resolutionMs = fidelityMin * 60 * 1000
+        if resolutionMs <= 0:
+            raise BadRequest(self.id + ' fetchOHLCV() invalid timeframe resolution')
         buckets = {}
         for i in range(0, len(history)):
-            item = history[i]
+            item = self.safe_dict(history, i)
             t = self.safe_integer(item, 't')
             price = self.safe_number(item, 'p')
             if (t is None) or (price is None):
                 continue
             rawMs = t * 1000
-            snappedMs = int(math.floor(rawMs / resolutionMs)) * resolutionMs
+            snappedMs = self.parse_to_int(rawMs / resolutionMs) * resolutionMs
             # the venue supplies no candle volume ({t, p} ticks only) — leave it undefined
             # rather than fabricating a 0, probing s/v in case the field ever appears
             vol = self.safe_number(item, 's')
@@ -1241,14 +1290,24 @@ class polymarket(PredictionExchange, ImplicitAPI):
             if not (bucketKey in buckets):
                 buckets[bucketKey] = [snappedMs, price, price, price, price, vol]
             else:
-                candle = buckets[bucketKey]
-                candle[2] = max(candle[2], price)  # high
-                candle[3] = min(candle[3], price)  # low
-                candle[4] = price                                  # close (last tick wins)
+                prevVol = self.safe_number(buckets[bucketKey], 5)
+                candleVol = prevVol
                 if vol is not None:
-                    prevVol = candle[5]
-                    candle[5] = vol if (prevVol is None) else self.sum(prevVol, vol)  # volume
-                buckets[bucketKey] = candle  # reassign after mutation, php arrays are value types
+                    if prevVol is None:
+                        candleVol = vol
+                    else:
+                        candleVol = self.sum(prevVol, vol)
+                open = self.safe_number(buckets[bucketKey], 1)
+                high = price
+                prevHigh = self.safe_number(buckets[bucketKey], 2)
+                if (prevHigh is not None) and (price is not None) and (prevHigh > price):
+                    high = prevHigh
+                low = price
+                prevLow = self.safe_number(buckets[bucketKey], 3)
+                if (prevLow is not None) and (price is not None) and (price > prevLow):
+                    low = prevLow
+                # close is the last tick
+                buckets[bucketKey] = [snappedMs, open, high, low, price, candleVol]
         bucketKeys = list(buckets.keys())
         unsortedCandles = []
         for i in range(0, len(bucketKeys)):
@@ -1270,7 +1329,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         price = self.safe_number(ohlcv, 'p')
         return [self.safe_timestamp(ohlcv, 't'), price, price, price, price, None]
 
-    async def fetch_time(self, params={}) -> Int:
+    async def fetch_time(self, params: dict = {}) -> Int:
         """
         fetches the current timestamp from the CLOB server
 
@@ -1283,9 +1342,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
         #
         #     1781273248
         #
-        return self.parse_to_int(response) * 1000
+        result = {'serverTime': response}
+        return self.safe_timestamp(result, 'serverTime')
 
-    async def fetch_status(self, params={}) -> object:
+    async def fetch_status(self, params: dict = {}) -> object:
         """
         fetches the gamma API health status
 
@@ -1307,7 +1367,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'info': response,
         }
 
-    async def fetch_open_interest(self, outcome: str, params={}) -> PredictionOpenInterest:
+    async def fetch_open_interest(self, outcome: str, params: dict = {}) -> PredictionOpenInterest:
         """
         fetches the open interest of a prediction market outcome
 
@@ -1350,7 +1410,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         del openInterest['symbol']
         return openInterest
 
-    async def fetch_trading_fee(self, outcome: str, params={}) -> PredictionTradingFee:
+    async def fetch_trading_fee(self, outcome: str, params: dict = {}) -> PredictionTradingFee:
         """
         fetches the base fee rate for a prediction market outcome token
 
@@ -1380,7 +1440,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'tierBased': False,
         }
 
-    async def fetch_trades(self, outcome: str, since: Int = None, limit: Int = None, params={}) -> list[PredictionTrade]:
+    async def fetch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetches public trade history for a single outcome token from the data API
 
@@ -1393,7 +1453,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict[]: a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId', '')
         outcomeInfo = self.safe_dict(outcomeObj, 'info', {})
         conditionId = self.safe_string(outcomeInfo, 'conditionId')
         if conditionId is None:
@@ -1417,7 +1477,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # parsePredictionTrade resolves the outcome from each trade's asset id
         return self.parse_prediction_trades(filteredTrades, None, since, limit)
 
-    async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params={}) -> list[PredictionTrade]:
+    async def fetch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetches the authenticated user's trade history from the CLOB, optionally filtered by outcome token
 
@@ -1434,12 +1494,12 @@ class polymarket(PredictionExchange, ImplicitAPI):
         outcomeObj = None
         if outcome is not None:
             outcomeObj = await self.load_outcome(outcome)
-            request['asset_id'] = outcomeObj['outcomeId']
+            request['asset_id'] = self.safe_string(outcomeObj, 'outcomeId')
         response = await self.clobPrivateGetDataTrades(self.extend(request, params))
         rawTrades = response if isinstance(response, list) else self.safe_list(response, 'data', [])
         return self.parse_prediction_trades(rawTrades, outcomeObj, since, limit)
 
-    async def fetch_order_trades(self, id: str, outcome: Str = None, since: Int = None, limit: Int = None, params={}) -> list[PredictionTrade]:
+    async def fetch_order_trades(self, id: str, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         fetches all the trades made from a single order
 
@@ -1462,7 +1522,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
             belongs = (self.safe_string(trade, 'order') == id) or (self.safe_string(info, 'taker_order_id') == id)
             makerOrders = self.safe_list(info, 'maker_orders', [])
             for j in range(0, len(makerOrders)):
-                if self.safe_string(makerOrders[j], 'order_id') == id:
+                makerOrder = self.safe_dict(makerOrders, j)
+                if self.safe_string(makerOrder, 'order_id') == id:
                     belongs = True
             if belongs:
                 result.append(trade)
@@ -1485,12 +1546,20 @@ class polymarket(PredictionExchange, ImplicitAPI):
         price = self.safe_number(trade, 'price')
         amount = self.safe_number(trade, 'size')
         rawSide = self.safe_string_lower(trade, 'side')
-        side = rawSide if (rawSide == 'buy' or rawSide == 'sell') else None
+        side = None
+        if rawSide == 'buy' or rawSide == 'sell':
+            side = rawSide
         assetId = self.safe_string_2(trade, 'asset', 'asset_id')
-        mkt = market if (market is not None) else self.safe_outcome(assetId)
+        mkt = None
+        if market is not None:
+            mkt = market
+        else:
+            mkt = self.safe_outcome(assetId)
         outcome = self.safe_outcome_symbol(None, mkt)
         rawTakerOrMaker = self.safe_string_lower(trade, 'trader_side')
-        takerOrMaker = rawTakerOrMaker if (rawTakerOrMaker == 'taker' or rawTakerOrMaker == 'maker') else None
+        takerOrMaker = None
+        if rawTakerOrMaker == 'taker' or rawTakerOrMaker == 'maker':
+            takerOrMaker = rawTakerOrMaker
         feeRateBps = self.safe_string(trade, 'fee_rate_bps')
         fee = None
         if feeRateBps is not None:
@@ -1517,7 +1586,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'fee': fee,
         }, mkt)
 
-    async def fetch_balance(self, params={}) -> Balances:
+    async def fetch_balance(self, params: dict = {}) -> Balances:
         """
         fetches the USDC collateral balance available for trading on the CLOB
 
@@ -1538,7 +1607,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         response = await self.clobPrivateGetBalanceAllowance(self.extend(request, rest))
         return self.parse_balance(response)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         """
  @ignore
         parses a balance-allowance response into a balances object with a USDC entry
@@ -1558,7 +1627,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         }
         return self.safe_balance(result)
 
-    async def fetch_positions(self, outcomes: Strings = None, params={}) -> list[PredictionPosition]:
+    async def fetch_positions(self, outcomes: Strings = None, params: dict = {}) -> list[PredictionPosition]:
         """
         fetches open outcome token positions for the wallet from the data API
 
@@ -1583,15 +1652,16 @@ class polymarket(PredictionExchange, ImplicitAPI):
         positions = self.safe_list(response, 'data', [])
         # parse without the base outcome filter (it resolves standard markets, not outcome tokens),
         # then filter by the requested outcomes' token ids ourselves
-        parsed = self.parse_prediction_positions(positions)
         if outcomesLength == 0:
-            return parsed
+            return self.parse_prediction_positions(positions)
+        parsed = self.parse_prediction_positions(positions)
         wantedIds = {}
         if outcomes is None:
             raise ExchangeError(self.id + ' fetchPositions() missing outcomes')
         for i in range(0, len(outcomes)):
             outcomeObj = self.outcome(outcomes[i])
-            wantedIds[outcomeObj['outcomeId']] = True
+            outcomeId = self.safe_string(outcomeObj, 'outcomeId', '')
+            wantedIds[outcomeId] = True
         result = []
         for i in range(0, len(parsed)):
             position = parsed[i]
@@ -1601,7 +1671,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 result.append(position)
         return result
 
-    async def fetch_position(self, outcome: str, params={}) -> PredictionPosition:
+    async def fetch_position(self, outcome: str, params: dict = {}) -> PredictionPosition:
         """
         fetches the open position for a single outcome token
 
@@ -1664,7 +1734,660 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'info': position,
         })
 
-    async def fetch_open_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params={}) -> list[PredictionOrder]:
+    async def redeem_position(self, outcome: Str = None, params: dict = {}) -> dict:
+        """
+        claims a resolved position back to collateral(pUSD) through the gasless relayer
+
+        https://docs.polymarket.com/trading/positions/manage
+        https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+        :param str [outcome]: the outcome token id(or an already-loaded unified outcome) of the resolved position
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.conditionId]: the market condition id(bytes32 hex) to redeem directly, instead of looking the position up
+        :param boolean [params.negRisk]: whether params.conditionId is a negative-risk market, default False
+        :param str [params.version]: the protocol of params.conditionId, 'v1'(default) or 'v2'
+        :param boolean [params.approve]: also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default False
+        :param int [params.signatureType]: 2=GNOSIS_SAFE, 3=POLY_1271(deposit wallet); defaults to options.signatureType
+        :param str [params.funder]: the wallet that holds the positions; defaults to options.funder or walletAddress
+        :returns dict} the relayer transaction: {info, id, status, conditionIds, skipped, remaining:
+        """
+        conditionId = self.safe_string_2(params, 'conditionId', 'condition_id')
+        if conditionId is not None:
+            rest = self.omit(params, ['conditionId', 'condition_id'])
+            return await self.redeem_positions(None, self.extend(rest, {'conditionIds': [conditionId]}))
+        if outcome is None:
+            raise ArgumentsRequired(self.id + ' redeemPosition() requires an outcome or a params.conditionId')
+        result = await self.redeem_positions([outcome], params)
+        if self.safe_string(result, 'id') is None:
+            raise BadRequest(self.id + ' redeemPosition() found nothing to claim for self outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): ' + self.json(result))
+        return result
+
+    async def redeem_positions(self, outcomes: Strings = None, params: dict = {}) -> dict:
+        """
+        claims every resolved winning position of the wallet back to collateral(pUSD) in one gasless relayer transaction
+
+        https://docs.polymarket.com/trading/positions/manage
+        https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+        https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+        :param str[] [outcomes]: outcome token ids(or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str[] [params.conditionIds]: market condition ids(bytes32 hex) to redeem directly, instead of looking the positions up
+        :param boolean [params.negRisk]: whether params.conditionIds are negative-risk markets, default False
+        :param str [params.version]: the protocol of params.conditionIds, 'v1'(default) or 'v2'
+        :param boolean [params.approve]: also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default False
+        :param int [params.maxConditions]: the most markets to hasattr(self, redeem) transaction, defaults to options.redeemBatchSize(20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
+        :param int [params.signatureType]: 2=GNOSIS_SAFE, 3=POLY_1271(deposit wallet); defaults to options.signatureType
+        :param str [params.funder]: the wallet that holds the positions; defaults to options.funder or walletAddress
+        :param str [params.metadata]: a note stored with the relayer transaction
+        :returns dict} the relayer transaction: {info, id, status, conditionIds, skipped, remaining:
+        """
+        if self.privateKey is None:
+            raise ArgumentsRequired(self.id + ' redeemPositions() requires a privateKey')
+        # the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
+        holder = self.safe_string_2(params, 'funder', 'maker', self.safe_string(self.options, 'funder', self.walletAddress))
+        if holder is None:
+            raise ArgumentsRequired(self.id + ' redeemPositions() requires a walletAddress')
+        walletAddr = self.eth_checksum_address(holder)
+        signatureType = self.safe_integer_2(params, 'signatureType', 'signature_type', self.safe_integer(self.options, 'signatureType', 3))
+        # parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        sigType = self.parse_to_int(signatureType)
+        if (sigType != 3) and (sigType != 2):
+            raise NotSupported(self.id + ' redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain')
+        approve = self.safe_bool(params, 'approve', False)
+        maxConditions = self.safe_integer(params, 'maxConditions', self.safe_integer(self.options, 'redeemBatchSize', 20))
+        # typed lists filled by push: the typed transpilers lose the element type on a reassignment
+        directIds = self.safe_list(params, 'conditionIds', [])
+        directIdsLength = len(directIds)
+        targets = []
+        skipped = []
+        if directIdsLength > 0:
+            directNegRisk = self.safe_bool(params, 'negRisk', False)
+            directVersion = self.safe_string(params, 'version', 'v1')
+            for i in range(0, directIdsLength):
+                targets.append({'conditionId': directIds[i], 'negRisk': directNegRisk, 'version': directVersion})
+        else:
+            found = await self.fetch_redeemable_conditions(holder, outcomes)
+            foundTargets = self.safe_list(found, 'targets', [])
+            for i in range(0, len(foundTargets)):
+                targets.append(foundTargets[i])
+            foundSkipped = self.safe_list(found, 'skipped', [])
+            for i in range(0, len(foundSkipped)):
+                skipped.append(foundSkipped[i])
+        targetsLength = len(targets)
+        calls = []
+        submitted = []
+        # the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+        # examined is how many targets were looked at, so the rest is what a later call still has to do
+        examined = 0
+        for i in range(0, targetsLength):
+            submittedCount = len(submitted)
+            if submittedCount >= maxConditions:
+                break
+            examined = self.sum(examined, 1)
+            target = targets[i]
+            targetId = self.safe_string(target, 'conditionId', '')
+            if self.safe_string(target, 'version') == 'v2':
+                # a protocol v2 redemption names the exact token amount, read from the chain
+                v2Calls = await self.build_redeem_calls_v2(targetId, walletAddr)
+                v2CallsLength = len(v2Calls)
+                if v2CallsLength == 0:
+                    skipped.append({'conditionId': targetId, 'reason': 'the wallet holds no tokens of self market'})
+                    continue
+                if approve:
+                    # the router moves the wallet's positions out of the position manager
+                    v2Approval = self.build_approval_call(self.safe_string(self.options, 'positionManager', ''), self.safe_string(self.options, 'protocolV2Router', ''))
+                    calls.append(v2Approval)
+                for j in range(0, v2CallsLength):
+                    v2Call = self.safe_dict(v2Calls, j, {})
+                    calls.append(v2Call)
+            else:
+                adapterKey = 'ctfCollateralAdapter'
+                if self.safe_bool(target, 'negRisk', False):
+                    adapterKey = 'negRiskCtfCollateralAdapter'
+                adapterAddr = self.safe_string(self.options, adapterKey, '')
+                if approve:
+                    # the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+                    v1Approval = self.build_approval_call(self.safe_string(self.options, 'conditionalTokensAddress', ''), adapterAddr)
+                    calls.append(v1Approval)
+                v1Call = self.build_redeem_call(targetId, adapterAddr)
+                calls.append(v1Call)
+            submitted.append(targetId)
+        submittedLength = len(submitted)
+        remaining = targetsLength - examined
+        if submittedLength == 0:
+            return {
+                'info': None,
+                'id': None,
+                'status': None,
+                'conditionIds': submitted,
+                'skipped': skipped,
+                'remaining': remaining,
+            }
+        response = await self.submit_relayer_calls(calls, walletAddr, sigType, 'Redeem positions', params)
+        #
+        #     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
+        #
+        return {
+            'info': response,
+            'id': self.safe_string(response, 'transactionID'),
+            'status': self.safe_string(response, 'state'),
+            'conditionIds': submitted,
+            'skipped': skipped,
+            'remaining': remaining,
+        }
+
+    async def submit_relayer_calls(self, calls: list, walletAddr: str, sigType: Int, defaultMetadata: str, params: dict = {}) -> dict:
+        """
+ @ignore
+        signs a batch of contract calls for the wallet and submits it to the gasless relayer
+
+        https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+        :param dict[] calls: a list of {target, value, data} calls
+        :param str walletAddr: the wallet(deposit wallet or safe) that executes the calls
+        :param int sigType: 3 for a deposit wallet, 2 for a safe
+        :param str defaultMetadata: the note stored with the relayer transaction unless params.metadata is set
+        :param dict [params]: extra parameters: nonce, deadline, metadata
+        :returns dict: the raw relayer response
+        """
+        signerAddr = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey))
+        relayerType = 'WALLET' if (sigType == 3) else 'SAFE'
+        nonceValue = self.safe_integer(params, 'nonce')
+        if nonceValue is None:
+            executeParams = await self.relayerPublicGetV1AccountTransactionsParams({'address': signerAddr, 'type': relayerType})
+            nonceValue = self.safe_integer(executeParams, 'nonce')
+        if nonceValue is None:
+            raise ExchangeError(self.id + ' could not read the wallet nonce from the relayer')
+        metadata = self.safe_string(params, 'metadata', defaultMetadata)
+        zeroAddress = '0x0000000000000000000000000000000000000000'
+        request = {}
+        if sigType == 3:
+            deadlineValue = self.safe_integer(params, 'deadline', self.sum(self.seconds(), 600))
+            request = {
+                'type': relayerType,
+                'from': signerAddr,
+                'to': self.safe_string(self.options, 'depositWalletFactory'),
+                'nonce': str(nonceValue),
+                'signature': self.sign_deposit_wallet_batch(walletAddr, calls, nonceValue, deadlineValue),
+                'metadata': metadata,
+                'depositWalletParams': {
+                    'depositWallet': walletAddr,
+                    'deadline': str(deadlineValue),
+                    'calls': calls,
+                },
+            }
+        else:
+            # a safe runs one call directly, several through a MultiSend delegatecall
+            callsLength = len(calls)
+            firstCall = self.safe_dict(calls, 0, {})
+            safeTo = self.safe_string(firstCall, 'target')
+            safeData = self.safe_string(firstCall, 'data')
+            safeOperation = 0
+            if callsLength > 1:
+                safeTo = self.safe_string(self.options, 'safeMultiSend')
+                safeData = self.encode_safe_multi_send(calls)
+                safeOperation = 1
+            request = {
+                'type': relayerType,
+                'from': signerAddr,
+                'to': safeTo,
+                'proxyWallet': walletAddr,
+                'data': safeData,
+                'nonce': str(nonceValue),
+                'signature': self.sign_safe_transaction(walletAddr, safeTo, safeData, safeOperation, nonceValue),
+                'signatureParams': {
+                    'gasPrice': '0',
+                    'operation': str(safeOperation),
+                    'safeTxnGas': '0',
+                    'baseGas': '0',
+                    'gasToken': zeroAddress,
+                    'refundReceiver': zeroAddress,
+                },
+                'metadata': metadata,
+            }
+        response = await self.relayerPrivatePostSubmit(request)
+        return response
+
+    async def deposit(self, code: str, amount: float, params: dict = {}) -> Transaction:
+        """
+        deposits collateral(pUSD) from the polymarket wallet into the perps account of the same key. self is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+
+        https://docs.polymarket.com/perps/fund-your-account
+        https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+
+        :param str code: the collateral currency code, polymarket only moves pUSD
+        :param float amount: the amount to deposit
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param boolean [params.approve]: also approve the deposit contract for exactly self amount of collateral in the same transaction, default False
+        :param int [params.signatureType]: 2=GNOSIS_SAFE, 3=POLY_1271(deposit wallet); defaults to options.signatureType
+        :param str [params.funder]: the wallet that holds the collateral; defaults to options.funder or walletAddress
+        :param str [params.metadata]: a note stored with the relayer transaction
+        :returns dict: a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+        """
+        if self.privateKey is None:
+            raise ArgumentsRequired(self.id + ' deposit() requires a privateKey')
+        holder = self.safe_string_2(params, 'funder', 'maker', self.safe_string(self.options, 'funder', self.walletAddress))
+        if holder is None:
+            raise ArgumentsRequired(self.id + ' deposit() requires a walletAddress')
+        walletAddr = self.eth_checksum_address(holder)
+        signatureType = self.safe_integer_2(params, 'signatureType', 'signature_type', self.safe_integer(self.options, 'signatureType', 3))
+        # parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        sigType = self.parse_to_int(signatureType)
+        if (sigType != 3) and (sigType != 2):
+            raise NotSupported(self.id + ' deposit() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to deposit on-chain')
+        # the contract takes raw base units of the collateral token (6 decimals)
+        precised = self.decimal_to_precision(self.number_to_string(amount), TRUNCATE, 6, DECIMAL_PLACES)
+        baseUnits = self.parse_to_int(Precise.string_mul(precised, '1000000'))
+        if baseUnits <= 0:
+            raise BadRequest(self.id + ' deposit() amount must be greater than zero')
+        amountWord = self.int_to_abi_word(baseUnits)
+        signerAddr = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey))
+        tokenAddr = self.safe_string(self.options, 'collateralAddress')
+        depositContract = self.safe_string(self.options, 'perpsDepositContract')
+        calls = []
+        if self.safe_bool(params, 'approve', False):
+            # approve(address spender, uint256 amount) on the collateral token
+            calls.append({
+                'target': tokenAddr,
+                'value': '0',
+                'data': '0x095ea7b3' + self.hex_to_abi_word(depositContract) + amountWord,
+            })
+        # deposit(address token, uint256 amount, address to): credits the perps account of the signing key
+        calls.append({
+            'target': depositContract,
+            'value': '0',
+            'data': '0xf45346dc' + self.hex_to_abi_word(tokenAddr) + amountWord + self.hex_to_abi_word(signerAddr),
+        })
+        response = await self.submit_relayer_calls(calls, walletAddr, sigType, 'Deposit to perps', params)
+        #
+        #     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
+        #
+        timestamp = self.milliseconds()
+        return {
+            'info': response,
+            'id': self.safe_string(response, 'transactionID'),
+            'txid': self.safe_string(response, 'transactionHash'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'network': None,
+            'address': None,
+            'addressTo': signerAddr,
+            'addressFrom': walletAddr,
+            'tag': None,
+            'tagTo': None,
+            'tagFrom': None,
+            'type': 'deposit',
+            'amount': self.parse_number(precised),
+            'currency': code,
+            'status': 'pending',
+            'updated': None,
+            'comment': None,
+            'internal': False,
+            'fee': None,
+        }
+
+    async def transfer(self, code: str, amount: float, fromAccount: str, toAccount: str, params: dict = {}) -> TransferEntry:
+        """
+        transfers collateral(pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+
+        https://docs.polymarket.com/perps/fund-your-account
+
+        :param str code: the collateral currency code, polymarket only moves pUSD
+        :param float amount: the amount to transfer
+        :param str fromAccount: not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+        :param str toAccount: the main address of the receiving perps account
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.label]: a reconciliation label, up to 64 bytes
+        :returns dict: a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+        """
+        if self.privateKey is None:
+            raise ArgumentsRequired(self.id + ' transfer() requires a privateKey')
+        if toAccount is None:
+            raise ArgumentsRequired(self.id + ' transfer() requires the address of the receiving account as toAccount')
+        ownerAddr = self.eth_get_address_from_private_key(self.privateKey)
+        if toAccount.lower() == ownerAddr.lower():
+            raise BadRequest(self.id + ' transfer() cannot send collateral to the account it comes from')
+        tokenAddr = self.safe_string(self.options, 'collateralAddress')
+        # the amount travels decimalized, truncated to the token precision
+        precised = self.decimal_to_precision(self.number_to_string(amount), TRUNCATE, 6, DECIMAL_PLACES)
+        # the perps api signs operations as an EIP-712 Op over the keccak hash of the msgpack-encoded
+        # positional operation; the label is not part of the signed operation
+        signable = ['internalTransfer', [ownerAddr, tokenAddr, precised, toAccount]]
+        dataHash = self.hash_message(self.packb(signable))
+        opTimestamp = self.safe_integer(params, 'ts', self.milliseconds())
+        opSalt = self.safe_integer(params, 'salt', self.rand_number(9))
+        opDomain = {
+            'name': 'Polymarket',
+            'version': '1',
+            'chainId': self.safe_integer(self.options, 'chainId', 137),
+        }
+        opTypes = {
+            'Op': [
+                {'name': 'data', 'type': 'bytes32'},
+                {'name': 'salt', 'type': 'uint64'},
+                {'name': 'ts', 'type': 'uint64'},
+            ],
+        }
+        opMessage = {
+            'data': dataHash,
+            'salt': opSalt,
+            'ts': opTimestamp,
+        }
+        encoded = self.eth_encode_structured_data(opDomain, opTypes, opMessage)
+        sig = self.sign_message(encoded, self.privateKey)
+        opSignature = '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(sig['v'])
+        request = {
+            'op': {
+                'type': 'internalTransfer',
+                'args': {
+                    'account': ownerAddr,
+                    'token': tokenAddr,
+                    'amount': precised,
+                    'to': toAccount,
+                },
+            },
+            'sig': opSignature.lower(),
+            'salt': opSalt,
+            'ts': opTimestamp,
+        }
+        label = self.safe_string(params, 'label')
+        if label is not None:
+            request['label'] = label
+        response = await self.perpsPublicPostAccountInternalTransfer(request)
+        #
+        #     { "status": "ok", "transfer_id": 123 }
+        #
+        return {
+            'info': response,
+            'id': self.safe_string(response, 'transfer_id'),
+            'timestamp': opTimestamp,
+            'datetime': self.iso8601(opTimestamp),
+            'currency': code,
+            'amount': self.parse_number(precised),
+            'fromAccount': ownerAddr,
+            'toAccount': toAccount,
+            'status': 'ok',
+        }
+
+    async def fetch_redeemable_conditions(self, holder: str, outcomes: Strings = None) -> dict:
+        """
+ @ignore
+        lists the resolved markets where the wallet holds a position that pays out
+
+        https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+
+        :param str holder: the wallet that holds the positions
+        :param str[] [outcomes]: outcome token ids(or already-loaded unified outcomes) to restrict the list to
+        :returns dict} {targets: [{conditionId, negRisk}], skipped: [{conditionId, reason}]:
+        """
+        wantedIds = {}
+        outcomesLength = 0
+        if outcomes is not None:
+            outcomesLength = len(outcomes)
+            for i in range(0, outcomesLength):
+                wanted = outcomes[i]
+                # gamma only lists closed markets on request, so a resolved outcome that is not in the
+                # cache cannot be loaded by its unified name: a bare token id is taken as it is
+                if not self.has_outcome(wanted) and (wanted.find(':') < 0):
+                    wantedIds[wanted] = True
+                else:
+                    outcomeObj = await self.load_outcome(wanted)
+                    wantedId = self.safe_string(outcomeObj, 'outcomeId', '')
+                    wantedIds[wantedId] = True
+        request = {
+            'user': holder,
+            'status': 'REDEEMABLE',
+            'limit': 500,
+        }
+        negRiskById = {}
+        conditionIds = []
+        maxPages = self.safe_integer(self.options, 'redeemMaxPages', 10)
+        for i in range(0, maxPages):
+            response = await self.dataPublicGetV2Positions(request)
+            #
+            #     {
+            #         "data": [
+            #             {
+            #                 "proxy_wallet": "0x0346afae2603313d2bbee96b628536c8cbe352a5",
+            #                 "token_id": "82817987717838060565598545003612915467411907641028160465593544124037866683611",
+            #                 "condition_id": "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8",
+            #                 "current_size": 99.954,
+            #                 "current_price": 0.0,
+            #                 "current_value": 0.0,
+            #                 "status": "REDEEMABLE",
+            #                 "redeemable": true,
+            #                 "negative_risk": true,
+            #                 "outcome": "No",
+            #                 "outcome_index": 1
+            #             }
+            #         ],
+            #         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
+            #     }
+            #
+            rows = self.safe_list(response, 'data', [])
+            for j in range(0, len(rows)):
+                row = self.safe_dict(rows, j, {})
+                tokenId = self.safe_string(row, 'token_id', '')
+                if (outcomesLength > 0) and not (tokenId in wantedIds):
+                    continue
+                # the losing side of a resolved market is listed as redeemable too, but pays nothing
+                payout = self.safe_number(row, 'current_value', 0)
+                rowConditionId = self.safe_string(row, 'condition_id')
+                if (payout <= 0) or (rowConditionId is None) or (rowConditionId in negRiskById):
+                    continue
+                negRiskById[rowConditionId] = self.safe_bool(row, 'negative_risk', False)
+                conditionIds.append(rowConditionId)
+            pagination = self.safe_dict(response, 'pagination', {})
+            nextCursor = self.safe_string(pagination, 'next_cursor')
+            if (nextCursor is None) or (nextCursor == ''):
+                break
+            request['cursor'] = nextCursor
+        # the position rows do not say which protocol a market lives on, gamma does
+        versions = {}
+        conditionIdsLength = len(conditionIds)
+        chunkSize = self.safe_integer(self.options, 'redeemLookupBatchSize', 20)
+        startIndex = 0
+        while(startIndex < conditionIdsLength):
+            endIndex = self.parse_to_int(self.sum(startIndex, chunkSize))
+            if endIndex > conditionIdsLength:
+                endIndex = conditionIdsLength
+            chunk = []
+            for i in range(startIndex, endIndex):
+                chunkId = self.safe_string(conditionIds, i, '')
+                chunk.append(chunkId)
+            # 'true' as a string: the repeat encoder capitalizes booleans under the C# base
+            rawMarkets = await self.gammaPublicGetMarkets({'condition_ids': chunk, 'closed': 'true', 'limit': chunkSize})
+            marketsWrap = {'markets': rawMarkets}
+            marketsList = self.safe_list(marketsWrap, 'markets', [])
+            for i in range(0, len(marketsList)):
+                rawMarket = marketsList[i]
+                rawConditionId = self.safe_string(rawMarket, 'conditionId', '')
+                versions[rawConditionId] = self.safe_string(rawMarket, 'version')
+            startIndex = self.sum(startIndex, chunkSize)
+        targets = []
+        skipped = []
+        for i in range(0, conditionIdsLength):
+            foundId = conditionIds[i]
+            version = self.safe_string(versions, foundId)
+            if (version == 'v1') or (version == 'v2'):
+                targets.append({'conditionId': foundId, 'negRisk': negRiskById[foundId], 'version': version})
+            else:
+                skipped.append({'conditionId': foundId, 'reason': 'unknown market version'})
+        return {
+            'targets': targets,
+            'skipped': skipped,
+        }
+
+    def build_approval_call(self, tokenContract: str, operatorAddr: str) -> dict:
+        """
+ @ignore
+        builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+        :param str tokenContract: the ERC-1155 contract that holds the tokens
+        :param str operatorAddr: the contract to approve
+        :returns dict} a {target, value, data: call
+        """
+        return {
+            'target': tokenContract,
+            'value': '0',
+            'data': '0xa22cb465' + self.hex_to_abi_word(operatorAddr) + self.int_to_abi_word(1),
+        }
+
+    def build_redeem_call(self, conditionId: str, adapterAddr: str) -> dict:
+        """
+ @ignore
+        builds the contract call that redeems one resolved CTF market through its collateral adapter
+
+        https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+
+        :param str conditionId: the market condition id(bytes32 hex)
+        :param str adapterAddr: the collateral adapter of the market, the negative-risk one for a negative-risk market
+        :returns dict} a {target, value, data: call
+        """
+        conditionWord = self.remove0x_prefix(conditionId).lower()
+        if (conditionId.find('0x') != 0) or (len(conditionWord) != 64):
+            raise BadRequest(self.id + ' redeemPositions() expects a bytes32 hex condition id, got ' + conditionId)
+        # redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
+        # with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
+        return {
+            'target': adapterAddr,
+            'value': '0',
+            'data': '0x01b7037c' + self.hex_to_abi_word(self.safe_string(self.options, 'collateralAddress', '')) + self.int_to_abi_word(0) + conditionWord + self.int_to_abi_word(128) + self.int_to_abi_word(2) + self.int_to_abi_word(1) + self.int_to_abi_word(2),
+        }
+
+    async def build_redeem_calls_v2(self, conditionId: str, holder: str) -> list:
+        """
+ @ignore
+        builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
+
+        https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+
+        :param str conditionId: the market condition id as gamma and the data api give it(a bytes31 id in a bytes32 hex word)
+        :param str holder: the wallet that holds the positions
+        :returns dict[]} a list of {target, value, data: calls, empty when the wallet holds nothing
+        """
+        conditionWord = self.remove0x_prefix(conditionId).lower()
+        if (conditionId.find('0x') != 0) or (len(conditionWord) != 64) or (conditionWord[62:] != '00'):
+            raise BadRequest(self.id + ' redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ' + conditionId)
+        # a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
+        idPrefix = conditionWord[0:62]
+        holderWord = self.hex_to_abi_word(holder)
+        manager = self.safe_string(self.options, 'positionManager')
+        router = self.safe_string(self.options, 'protocolV2Router')
+        # balanceOfBatch(address[] accounts, uint256[] ids) for both outcomes of the market
+        balanceCall = '0x4e1273f4' + self.int_to_abi_word(64) + self.int_to_abi_word(160) + self.int_to_abi_word(2) + holderWord + holderWord + self.int_to_abi_word(2) + idPrefix + '00' + idPrefix + '01'
+        response = await self.rpcPublicPostCall({
+            'jsonrpc': '2.0',
+            'id': 1,
+            'method': 'eth_call',
+            'params': [{'to': manager, 'data': balanceCall}, 'latest'],
+        })
+        #
+        #     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
+        #
+        resultHex = self.remove0x_prefix(self.safe_string(response, 'result', ''))
+        if len(resultHex) != 256:
+            raise ExchangeError(self.id + ' redeemPositions() could not read the position balances from the Polygon node: ' + self.json(response))
+        zeroWord = self.int_to_abi_word(0)
+        # the last two words are the balances; slices start at 0 or run to the end, the only
+        # forms that mean the same in every target language
+        balancesHex = resultHex[128:]
+        yesBalanceWord = balancesHex[0:64]
+        noBalanceWord = balancesHex[64:]
+        redeemCalls = []
+        # redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+        if yesBalanceWord != zeroWord:
+            redeemCalls.append({
+                'target': router,
+                'value': '0',
+                'data': '0xd217a3cc' + conditionWord + self.int_to_abi_word(0) + yesBalanceWord,
+            })
+        if noBalanceWord != zeroWord:
+            redeemCalls.append({
+                'target': router,
+                'value': '0',
+                'data': '0xd217a3cc' + conditionWord + self.int_to_abi_word(1) + noBalanceWord,
+            })
+        return redeemCalls
+
+    def hex_to_abi_word(self, hexValue: str) -> str:
+        # left-pads a hex value (an address or a number already in hex) to one 32-byte abi word
+        cleaned = self.remove0x_prefix(hexValue).lower()
+        return cleaned.rjust(64, '0')
+
+    def int_to_abi_word(self, value: Int) -> str:
+        hexValue = self.int_to_base16(value)
+        return self.hex_to_abi_word(hexValue)
+
+    def keccak_hex(self, hexData: str) -> str:
+        return self.hash(self.base16_to_binary(hexData), 'keccak', 'hex')
+
+    def sign_digest(self, digestHex: str, vOffset: Int) -> str:
+        sig = self.sign_hash('0x' + digestHex, self.privateKey)
+        signature = '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(self.sum(sig['v'], vOffset))
+        return signature.lower()
+
+    def sign_deposit_wallet_batch(self, walletAddr: str, calls: list, nonceValue: Int, deadlineValue: Int) -> str:
+        # EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
+        # by hand from hex words, a nested struct array is not portable across the language codecs.
+        # the type hashes are keccak256 of these type strings, precomputed:
+        #   Call(address target,uint256 value,bytes data)
+        #   Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)Call(address target,uint256 value,bytes data)
+        #   EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)
+        # and the domain is { name: "DepositWallet", version: "1", chainId, verifyingContract: the wallet }
+        callTypeHash = '84fa2cf05cd88e992eae77e851af68a4ee278dcff6ef504e487a55b3baadfbe5'
+        batchTypeHash = '712ef66e8362c387e862cabf0923c209db0fa24cfc97d25eccba7c86f3ee1dd3'
+        domainTypeHash = '8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f'
+        nameHash = 'd682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b'
+        versionHash = 'c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6'
+        callHashes = ''
+        for i in range(0, len(calls)):
+            call = self.safe_dict(calls, i, {})
+            callDataHash = self.keccak_hex(self.remove0x_prefix(self.safe_string(call, 'data')))
+            callHashes = callHashes + self.keccak_hex(callTypeHash + self.hex_to_abi_word(self.safe_string(call, 'target')) + self.int_to_abi_word(0) + callDataHash)
+        structHash = self.keccak_hex(batchTypeHash + self.hex_to_abi_word(walletAddr) + self.int_to_abi_word(nonceValue) + self.int_to_abi_word(deadlineValue) + self.keccak_hex(callHashes))
+        chainIdValue = self.safe_integer(self.options, 'chainId', 137)
+        domainSeparator = self.keccak_hex(domainTypeHash + nameHash + versionHash + self.int_to_abi_word(chainIdValue) + self.hex_to_abi_word(walletAddr))
+        return self.sign_digest(self.keccak_hex('1901' + domainSeparator + structHash), 0)
+
+    def sign_safe_transaction(self, safeAddr: str, toAddr: str, callData: str, operationValue: Int, nonceValue: Int) -> str:
+        # Safe transaction signature of the safe owner: the EIP-712 SafeTx digest is signed as an
+        # eth_sign message (prefixed), which the safe marks by a v of 31/32 instead of 27/28.
+        # the type hashes are keccak256 of these type strings, precomputed:
+        #   EIP712Domain(uint256 chainId,address verifyingContract)
+        #   SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)
+        domainTypeHash = '47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218'
+        safeTxTypeHash = 'bb8310d486368db6bd6f849402fdd73ad53d316b5a4b2644ad6efe0f941286d8'
+        zeroWord = self.int_to_abi_word(0)
+        # value, safeTxGas, baseGas, gasPrice, gasToken and refundReceiver are all zero
+        structHash = self.keccak_hex(safeTxTypeHash + self.hex_to_abi_word(toAddr) + zeroWord + self.keccak_hex(self.remove0x_prefix(callData)) + self.int_to_abi_word(operationValue) + zeroWord + zeroWord + zeroWord + zeroWord + zeroWord + self.int_to_abi_word(nonceValue))
+        chainIdValue = self.safe_integer(self.options, 'chainId', 137)
+        domainSeparator = self.keccak_hex(domainTypeHash + self.int_to_abi_word(chainIdValue) + self.hex_to_abi_word(safeAddr))
+        digest = self.keccak_hex('1901' + domainSeparator + structHash)
+        # 0x19 + "Ethereum Signed Message:\n32" in hex
+        messagePrefix = '19457468657265756d205369676e6564204d6573736167653a0a3332'
+        return self.sign_digest(self.keccak_hex(messagePrefix + digest), 4)
+
+    def encode_safe_multi_send(self, calls: list) -> str:
+        # multiSend(bytes transactions): each transaction is packed as
+        # uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
+        packed = ''
+        for i in range(0, len(calls)):
+            call = self.safe_dict(calls, i, {})
+            callData = self.remove0x_prefix(self.safe_string(call, 'data'))
+            callTarget = self.remove0x_prefix(self.safe_string(call, 'target')).lower()
+            callDataBytes = self.parse_to_int(len(callData) / 2)
+            packed = packed + '00' + callTarget + self.int_to_abi_word(0) + self.int_to_abi_word(callDataBytes) + callData
+        packedBytes = self.parse_to_int(len(packed) / 2)
+        # the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+        wordCount = self.parse_to_int((packedBytes + 31) / 32)
+        missingBytes = (wordCount * 32) - packedBytes
+        # appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+        for i in range(0, missingBytes):
+            packed = packed + '00'
+        return '0x8d80ff0a' + self.int_to_abi_word(32) + self.int_to_abi_word(packedBytes) + packed
+
+    async def fetch_open_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         fetches open resting orders for the authenticated user, optionally filtered by outcome token
 
@@ -1681,12 +2404,12 @@ class polymarket(PredictionExchange, ImplicitAPI):
         outcomeObj = None
         if outcome is not None:
             outcomeObj = await self.load_outcome(outcome)
-            request['asset_id'] = outcomeObj['outcomeId']
+            request['asset_id'] = self.safe_string(outcomeObj, 'outcomeId')
         response = await self.clobPrivateGetDataOrders(self.extend(request, params))
         orders = self.safe_list(response, 'data', [])
         return self.parse_prediction_orders(orders, outcomeObj, since, limit)
 
-    async def fetch_order(self, id: Str, outcome: Str = None, params={}) -> PredictionOrder:
+    async def fetch_order(self, id: str, outcome: Str = None, params: dict = {}) -> PredictionOrder:
         """
         fetches a single order by id from the CLOB private data endpoint
 
@@ -1740,7 +2463,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'datetime': self.iso8601(ts),
             'lastTradeTimestamp': None,
             'status': status,
-            'outcome': mkt['outcome'],
+            'outcome': self.safe_string(mkt, 'outcome'),
             'outcomeId': self.safe_string(mkt, 'outcomeId'),
             'label': self.safe_string(mkt, 'label'),
             'market': self.safe_string(mkt, 'market'),
@@ -1782,7 +2505,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         normalized = self.safe_string_lower({'status': status}, 'status')
         return self.safe_string(statuses, normalized, normalized)
 
-    async def create_order(self, outcome: str, type: Str, side: Str, amount: Num, price: Num = None, params={}) -> PredictionOrder:
+    async def create_order(self, outcome: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> PredictionOrder:
         """
         places a limit or market order on the CLOB for the given outcome token
 
@@ -1799,7 +2522,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :param str [params.funder]: the wallet that holds the USDC collateral; defaults to options.funder or the signing address
         :param str [params.tickSize]: the market tick size('0.1'/'0.01'/'0.001'/'0.0001'); read from the outcome when omitted
         :param bool [params.negRisk]: whether the market is a neg-risk market; read from the outcome when omitted
-        :param str [params.salt]: order salt; defaults to the current time in ms(pin it for idempotent retries)
+        :param str [params.salt]: order salt; defaults to a strictly-increasing millisecond value(pin it for idempotent retries)
         :param str [params.timestamp]: order timestamp; defaults to the current time in ms
         :param str [params.expiration]: unix-seconds expiration for GTD orders; defaults to '0'(no expiry)
         :param str [params.builderCode]: builder wallet address or full bytes32 builder code attached to the order for attribution(zero fee — tracking only); defaults to options.builder
@@ -1815,7 +2538,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         order['info'] = response   # keep info the raw exchange response, not the request echo
         return order
 
-    async def create_orders(self, orders: list[PredictionOrderRequest], params={}) -> list[PredictionOrder]:
+    async def create_orders(self, orders: list[PredictionOrderRequest], params: dict = {}) -> list[PredictionOrder]:
         """
         places multiple orders on the CLOB in a single batched request
 
@@ -1830,7 +2553,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # requested outcomes first (one gamma request for all uncached token ids)
         orderOutcomes = []
         for i in range(0, len(orders)):
-            o = orders[i]
+            o = self.safe_dict(orders, i)
             __oc = self.safe_string(o, 'outcome')
             if __oc is not None:
                 orderOutcomes.append(__oc)
@@ -1838,13 +2561,13 @@ class polymarket(PredictionExchange, ImplicitAPI):
         bodies = []
         outcomes = []
         requests = []
-        batchSalt = self.milliseconds()
         for i in range(0, len(orders)):
-            o = orders[i]
+            o = self.safe_dict(orders, i)
             orderParams = self.safe_dict(o, 'params', {})
             if self.safe_string(orderParams, 'salt') is None:
-                # a distinct salt per order so two identical orders in one batch don't collide
-                orderParams = self.extend(orderParams, {'salt': self.number_to_string(self.sum(batchSalt, i))})
+                # a distinct salt per order so two identical orders don't collide, within a batch or across calls
+                orderSalt = self.incrementing_nonce()  # hoisted to a named local: nesting the &mut self call inside numberToString breaks the Rust borrow checker
+                orderParams = self.extend(orderParams, {'salt': self.number_to_string(orderSalt)})
             built = self.build_clob_order_body(self.safe_string(o, 'outcome'), self.safe_string(o, 'type'), self.safe_string(o, 'side'), self.safe_number(o, 'amount'), self.safe_number(o, 'price'), orderParams)
             bodies.append(self.safe_dict(built, 'body', {}))
             outcomes.append(self.safe_dict(built, 'outcome', {}))
@@ -1854,15 +2577,16 @@ class polymarket(PredictionExchange, ImplicitAPI):
         if isinstance(response, list):
             for i in range(0, len(response)):
                 # request echo first so the response's real orderID/status win on overlap
-                enriched = self.extend(requests[i], response[i])
-                parsedItem = self.parse_prediction_order(enriched, outcomes[i])
-                parsedItem['info'] = response[i]   # keep info the raw exchange response
+                rawItem = response[i]
+                enriched = self.extend(self.safe_dict(requests, i), rawItem)
+                parsedItem = self.parse_prediction_order(enriched, self.safe_dict(outcomes, i))
+                parsedItem['info'] = rawItem   # keep info the raw exchange response
                 result.append(parsedItem)
         else:
-            result.append(self.parse_prediction_order(response))
+            result.append(self.parse_prediction_order(self.safe_dict(response, 0, {})))
         return result
 
-    def build_clob_order_body(self, outcome: Str, type: Str, side: Str, amount: Num, price: Num = None, params={}) -> dict:
+    def build_clob_order_body(self, outcome: Str, type: Str, side: Str, amount: Num, price: Num = None, params: dict = {}) -> dict:
         """
  @ignore
         builds and signs a single CLOB order request body(shared by createOrder and createOrders)
@@ -1873,7 +2597,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # dict, which throws a TypeError
         # outcome () validates the outcome against the loaded outcomes (built from events or markets)
         outcomeObj = self.outcome(outcome)
-        tokenId = outcomeObj['outcomeId']
+        tokenId = self.safe_string(outcomeObj, 'outcomeId')
         sideStr = side.upper()
         isMarket = (type == 'market')
         # CCXT type (limit/market) maps to a polymarket time-in-force: limit -> GTC, market -> FOK.
@@ -1892,12 +2616,13 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 orderTypeStr = 'GTD'
         if orderTypeStr is None:
             orderTypeStr = 'FOK' if isMarket else 'GTC'
-        if price is None:
+        priceResolved = price
+        if priceResolved is None:
             if not isMarket:
                 raise ArgumentsRequired(self.id + ' createOrder() requires a price for limit orders')
             # market order without an explicit price: use the outcome's current price as the marketable reference
-            price = self.safe_number(outcomeObj, 'price')
-            if price is None:
+            priceResolved = self.safe_number(outcomeObj, 'price')
+            if priceResolved is None:
                 raise ArgumentsRequired(self.id + ' createOrder() could not determine a price from the outcome, pass an explicit price')
         # tick size + neg-risk flag drive the rounding and the verifying contract; both are read from the
         # outcome object (set in parseMarket) and can be overridden via params to keep requests deterministic
@@ -1910,16 +2635,18 @@ class polymarket(PredictionExchange, ImplicitAPI):
         signatureType = self.safe_integer_2(params, 'signatureType', 'signature_type', self.safe_integer(self.options, 'signatureType', 3))
         # the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
         eoa = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey))
-        funder = self.eth_checksum_address(self.safe_string_2(params, 'funder', 'maker', self.safe_string(self.options, 'funder', self.walletAddress)))
-        # salt and timestamp default to the current time but can be pinned via params for idempotency
-        salt = self.safe_string(params, 'salt', self.number_to_string(self.milliseconds()))
+        funderAddress = self.safe_string_2(params, 'funder', 'maker', self.safe_string(self.options, 'funder', self.walletAddress))
+        funder = self.eth_checksum_address(funderAddress)
+        # the salt defaults to a strictly-increasing millisecond value and the timestamp to the current time; both can be pinned via params for idempotency
+        defaultSalt = self.incrementing_nonce()  # hoisted to a named local: nesting the &mut self call inside numberToString breaks the Rust borrow checker
+        salt = self.safe_string(params, 'salt', self.number_to_string(defaultSalt))
         timestamp = self.safe_string(params, 'timestamp', self.number_to_string(self.milliseconds()))
         # GTD (good-til-date) orders need a unix-seconds expiration; 0 means no expiry
         expiration = self.safe_string(params, 'expiration', '0')
         # a market buy can be sized by USDC cost instead of shares (see createMarketBuyOrderWithCost)
         cost = self.safe_number(params, 'cost')
         rest = self.omit(params, ['signatureType', 'signature_type', 'funder', 'maker', 'orderType', 'timeInForce', 'postOnly', 'tickSize', 'negRisk', 'salt', 'timestamp', 'expiration', 'cost', 'builder', 'builderCode'])
-        amounts = self.polymarket_order_raw_amounts(sideStr, amount, price, tickSize, cost)
+        amounts = self.polymarket_order_raw_amounts(sideStr, amount, priceResolved, tickSize, cost)
         makerAmount = self.safe_string(amounts, 'makerAmount')
         takerAmount = self.safe_string(amounts, 'takerAmount')
         sideInt = 0 if (sideStr == 'BUY') else 1
@@ -1935,21 +2662,23 @@ class polymarket(PredictionExchange, ImplicitAPI):
             if len(builderHex) <= 40:
                 builderFeeEnabled = self.safe_bool(self.options, 'builderFee', True)
                 feeRate = 0
-                if builderFeeEnabled is True:
+                if builderFeeEnabled:
                     feeRate = self.safe_integer(self.options, 'feeRate', 0)
                 feeHex = self.int_to_base16(feeRate)
                 feeHex = feeHex.rjust(24, '0')
-                addressHex = builderHex
-                addressHex = addressHex.rjust(40, '0')
-                builderHex = feeHex + addressHex
+                addressHex = builderHex.rjust(40, '0')
+                packedHex = feeHex + addressHex
+                builderBytes32 = '0x' + packedHex
             else:
-                builderHex = builderHex.rjust(64, '0')
-            builderBytes32 = '0x' + builderHex
+                paddedHex = builderHex.rjust(64, '0')
+                builderBytes32 = '0x' + paddedHex
         # POLY_1271 (type 3): the order signer is the deposit wallet itself — the exchange calls
         # wallet.isValidSignature and the inner ERC-7739 domain's verifyingContract is the wallet (the EOA
         # still produces the signature and is checked on-chain as the wallet owner). Otherwise signer = EOA.
         maker = funder
-        signer = funder if (signatureType == 3) else eoa
+        signer = eoa
+        if signatureType == 3:
+            signer = funder
         message = {
             'salt': salt,
             'maker': maker,
@@ -1965,7 +2694,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         }
         exchangeV2 = self.safe_string(self.options, 'exchangeAddress', '0xE111180000d2663C0091e4f400237545B87B996B')
         negRiskExchangeV2 = self.safe_string(self.options, 'negRiskExchangeAddress', '0xe2222d279d744050d28e00520010520000310F59')
-        exchangeAddress = negRiskExchangeV2 if (negRisk is True) else exchangeV2
+        exchangeAddress = exchangeV2
+        if negRisk:
+            exchangeAddress = negRiskExchangeV2
         domainVersion = self.safe_string(self.options, 'ctfExchangeVersion', '2')
         signature = self.sign_clob_order(message, exchangeAddress, domainVersion, signatureType)
         owner = self.safe_string(self.options, 'l2ApiKey', self.apiKey)
@@ -1996,7 +2727,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # them and return a fully-populated order instead of undefined side/price/amount
         requestEcho = {
             'side': sideStr,
-            'price': price,
+            'price': priceResolved,
             'asset_id': tokenId,
             'time_in_force': orderTypeStr,
             'postOnly': postOnly,
@@ -2013,7 +2744,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'request': requestEcho,
         }
 
-    async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params={}) -> PredictionOrder:
+    async def create_market_buy_order_with_cost(self, outcome: str, cost: float, params: dict = {}) -> PredictionOrder:
         """
         places a market buy order sized by USDC cost(how much to spend) rather than shares
 
@@ -2097,7 +2828,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             eoaSig = self.sign_message(encoded, self.privateKey)
             # lowercase: intToBase16 emits uppercase hex in some target languages, but the
             # signature is case-insensitive bytes and the rest of the hex is lowercase
-            eoaSignature = '0x' + self.remove0x_prefix(eoaSig['r']) + self.remove0x_prefix(eoaSig['s']) + self.int_to_base16(eoaSig['v'])
+            eoaSignature = '0x' + self.remove0x_prefix(self.safe_string(eoaSig, 'r')) + self.remove0x_prefix(self.safe_string(eoaSig, 's')) + self.int_to_base16(eoaSig['v'])
             return eoaSignature.lower()
         # POLY_1271 — ERC-7739 wrapped signature validated on-chain by the deposit wallet.
         # ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
@@ -2135,7 +2866,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         }
         innerEncoded = self.eth_encode_structured_data(orderDomain, {'TypedDataSign': typedDataSignStruct, 'Order': orderStruct}, innerValue)
         innerSigObj = self.sign_message(innerEncoded, self.privateKey)
-        innerSig = self.remove0x_prefix(innerSigObj['r']) + self.remove0x_prefix(innerSigObj['s']) + self.int_to_base16(innerSigObj['v'])
+        innerSig = self.remove0x_prefix(self.safe_string(innerSigObj, 'r')) + self.remove0x_prefix(self.safe_string(innerSigObj, 's')) + self.int_to_base16(innerSigObj['v'])
         # innerSig(65) || appDomainSep(32) || contentsHash(32) || contentsType || uint16_BE(len)
         # orderTypeString.length is used inline (not via a `const n = str.length;` statement) so the
         # php transpiler emits strlen() — the standalone statement form wrongly becomes count() (array)
@@ -2149,7 +2880,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # uppercase hex in some targets); the signature is case-insensitive bytes
         return wrappedSignature.lower()
 
-    async def cancel_order(self, id: Str, outcome: Str = None, params={}) -> PredictionOrder:
+    async def cancel_order(self, id: str, outcome: Str = None, params: dict = {}) -> PredictionOrder:
         """
         cancels a single open order by id on the CLOB
 
@@ -2168,10 +2899,12 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # fields, so report the cancellation outcome explicitly rather than parsing an empty order
         notCanceled = self.safe_dict(response, 'not_canceled', {})
         failureReason = self.safe_string(notCanceled, id)
-        status = 'canceled' if (failureReason is None) else 'open'
+        status = 'open'
+        if failureReason is None:
+            status = 'canceled'
         return self.safe_prediction_order({'id': id, 'status': status, 'info': response})
 
-    async def cancel_orders(self, ids: list[str], outcome: Str = None, params={}) -> list[PredictionOrder]:
+    async def cancel_orders(self, ids: list[str], outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
         cancels multiple open orders by id on the CLOB in a single request
 
@@ -2191,7 +2924,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             orders.append(self.safe_prediction_order({'id': self.safe_string(canceled, i), 'status': 'canceled', 'info': response}))
         return orders
 
-    async def cancel_all_orders(self, outcome: Str = None, params={}) -> list[PredictionOrder]:
+    async def cancel_all_orders(self, outcome: Str = None, params: dict = {}) -> list[PredictionOrder]:
         """
         cancels all open orders on the CLOB, optionally scoped to one outcome token
 
@@ -2207,7 +2940,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         if outcome is not None:
             # scope to a single outcome token via DELETE /cancel-market-orders { asset_id }
             outcomeObj = await self.load_outcome(outcome)
-            request = {'asset_id': outcomeObj['outcomeId']}
+            request = {'asset_id': self.safe_string(outcomeObj, 'outcomeId')}
             response = await self.clobPrivateDeleteCancelMarketOrders(self.extend(request, params))
         else:
             # cancel every open order via DELETE /cancel-all (no body, no market data needed)
@@ -2256,8 +2989,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
             else:
                 lookup['slug'] = requestedSlug
             response = await self.gammaPublicGetEvents(lookup)
-            responseIsArray = isinstance(response, list)
-            rawEvents = response if (responseIsArray) else []
+            lookupPage = []
+            if isinstance(response, list):
+                lookupPage = response
+            rawEvents = self.array_concat(rawEvents, lookupPage)
         elif queriesLength > 0:
             rawEvents = await self.fetch_raw_events_by_search(queries, rest)
         else:
@@ -2283,14 +3018,14 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 elif rawEventSlug is not None:
                     detailedEvent = await self.gammaPublicGetEventsSlugSlug({'slug': rawEventSlug})
                 if detailedEvent is not None:
-                    eventForParsing = self.safe_value(detailedEvent, 'event', detailedEvent)
+                    eventForParsing = self.safe_dict(detailedEvent, 'event', detailedEvent)
                     ccxtMarkets = self.parse_event_to_markets(eventForParsing)
             for mi in range(0, len(ccxtMarkets)):
-                m = ccxtMarkets[mi]
+                m = self.safe_dict(ccxtMarkets, mi)
                 if m is None:
                     raise ExchangeError(self.id + ' fetchEvents() missing m')
                 self.markets[m['market']] = m
-            parsedEvent = self.parse_event(eventForParsing)
+            parsedEvent = self.parse_event(self.extend({}, eventForParsing))
             result.append(parsedEvent)
         # populateOutcomes rebuilds the outcome cache from the markets registered above; the
         # shared applyEventFetchParams then caches (setEvents) and applies the unified
@@ -2302,12 +3037,14 @@ class polymarket(PredictionExchange, ImplicitAPI):
             # title match (the caller can override); the other venues search exactly and need no
             # such default. inject the defaults as explicit params so the shared pipeline stays
             # the single behaviour definition
-            effectiveParams = self.extend({}, params)
-            effectiveParams['status'] = self.safe_string(params, 'status', 'active')
-            effectiveParams['searchIn'] = self.safe_string(params, 'searchIn', 'title')
+            defaults = {
+                'status': self.safe_string(params, 'status', 'active'),
+                'searchIn': self.safe_string(params, 'searchIn', 'title'),
+            }
+            effectiveParams = self.extend(params, defaults)
         return self.apply_event_fetch_params(result, effectiveParams, queries)
 
-    async def fetch_event(self, id: str, params={}) -> PredictionEvent:
+    async def fetch_event(self, id: str, params: dict = {}) -> PredictionEvent:
         """
         fetches a single prediction-market event by its id or slug
 
@@ -2326,11 +3063,11 @@ class polymarket(PredictionExchange, ImplicitAPI):
         eventForParsing = self.safe_dict(response, 'event', response)
         if eventForParsing is None:
             eventForParsing = {}
-        event = self.parse_event(eventForParsing)
+        event = self.parse_event(self.extend({}, eventForParsing))
         self.index_event_outcomes(event)
         return event
 
-    def parse_event(self, rawEvent: dict) -> dict:
+    def parse_event(self, rawEvent: dict) -> PredictionEvent:
         # {
         #     "id": "73113",
         #     "ticker": "ukraine-agrees-not-to-join-nato-before-2027",
@@ -2401,7 +3138,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         closed = self.safe_bool(rawEvent, 'closed', False)
         active = None
         if rawActive is not None:
-            active = (rawActive is True) and (closed is not True)
+            active = (rawActive) and (not closed)
         # surface gamma's tag objects as a top-level string[] so the unified `tags` filter
         # — filterEventsByTags reads event['tags'], not event.info.tags — can actually match.
         # prefer the human-readable label ("Fed Rates") over the slug — matching is
@@ -2435,7 +3172,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'info': rawEvent,
         })
 
-    def parse_events(self, rawEvents: list[object]) -> list[object]:
+    def parse_events(self, rawEvents: list[object]) -> list[dict]:
         """
  @ignore
         parses an array of raw gamma event objects into unified event objects
@@ -2444,11 +3181,10 @@ class polymarket(PredictionExchange, ImplicitAPI):
         """
         result = []
         for i in range(0, len(rawEvents)):
-            rawEvent = rawEvents[i]
-            result.append(self.parse_event(rawEvent))
+            result.append(self.parse_event(self.extend({}, rawEvents[i])))
         return result
 
-    def handle_errors(self, code: Int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         # the CLOB api returns { "error": "..." } (and createOrder variants use "errorMsg");
         # map the known messages so callers can distinguish a dead book or a rejected order
         # from a transport outage (the base otherwise maps a bare 404 to a retryable error)
@@ -2461,24 +3197,30 @@ class polymarket(PredictionExchange, ImplicitAPI):
             self.throw_broadly_matched_exception(self.exceptions['broad'], errorMessage, feedback)
         return None
 
-    def sign(self, path: object, api: object = 'gamma', method='GET', params={}, headers: object = None, body: object = None):
+    def nonce(self) -> int:
+        # the order salt is a millisecond timestamp; incrementingNonce () reads this and keeps salts
+        # unique when two identical orders are signed within the same millisecond
+        return self.milliseconds()
+
+    def sign(self, path: str, api: list[str] = ['gamma'], method: str = 'GET', params: dict = {}):
         """
  @ignore
         builds the request url and attaches HMAC-SHA256 authentication headers for private endpoints
         :param str path: the endpoint path
-        :param string|str[] api: the api group and access level
+        :param str[] api: the api group and access level
         :param str method: the http method
         :param dict params: the request parameters
-        :param dict [headers]: request headers
-        :param str [body]: the request body
         :returns dict: a dict with url, method, body and headers
         """
-        # api is either a string ('gamma') or array (['gamma', 'public'])
-        apiGroup = api if isinstance(api, str) else api[0]
-        access = 'public' if isinstance(api, str) else api[1]
+        apiGroup = api[0]
+        access = api[1]
         baseUrls = self.urls['api']
         baseUrl = self.safe_string(baseUrls, apiGroup, baseUrls['gamma'])
-        url = baseUrl + '/' + self.implode_params(path, params)
+        # a JSON-RPC node has a single url, without a path
+        pathPart = '/' + self.implode_params(path, params)
+        if apiGroup == 'rpc':
+            pathPart = ''
+        url = baseUrl + pathPart
         # an empty params container must not become a body: in PHP an empty array is
         # indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         isArrayBody = False
@@ -2488,7 +3230,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
             isArrayBody = paramsListLength > 0
         query = {}
         if not isArrayBody:
-            query = self.omit(params, self.extract_params(path))
+            query = self.extend({}, self.omit(params, self.extract_params(path)))
+        bodyValue = None
         if method == 'GET':
             # array-valued params must repeat the key (gamma's clob_token_ids rejects
             # comma-joined ids); scalar-only queries keep the plain encoder — the repeat
@@ -2498,18 +3241,22 @@ class polymarket(PredictionExchange, ImplicitAPI):
             for i in range(0, len(queryKeys)):
                 if isinstance(query[queryKeys[i]], list):
                     hasArrayParam = True
-            querystring = self.urlencode_with_array_repeat(query) if hasArrayParam else self.urlencode(query)
+            querystring = None
+            if hasArrayParam:
+                querystring = self.urlencode_with_array_repeat(query)
+            else:
+                querystring = self.urlencode(query)
             if querystring != '':
                 url += '?' + querystring
         elif isArrayBody:
-            body = self.json(params)
+            bodyValue = self.json(params)
         else:
             queryKeys = list(query.keys())
             queryKeysLength = len(queryKeys)
             if queryKeysLength > 0:
-                body = self.json(query)
-        headerDefaults = headers if (headers is not None) else {}
-        headers = self.extend({
+                bodyValue = self.json(query)
+        headerDefaults = {}
+        headersValue = self.extend({
             'Accept': 'application/json',
             'Content-Type': 'application/json',
         }, headerDefaults)
@@ -2520,7 +3267,43 @@ class polymarket(PredictionExchange, ImplicitAPI):
             # would corrupt the literal to 'auth/derive-$api-key' and break this check
             deriveApiKeyPath = 'auth/derive-' + 'api-key'
             isL1Auth = (path == 'auth/api-key') or (path == deriveApiKeyPath) or (path == 'auth/api-keys')
-            if isL1Auth:
+            if apiGroup == 'relayer':
+                # the relayer takes a static relayer api key, or a builder api key with an HMAC
+                relayerKey = self.safe_string(self.options, 'relayerApiKey')
+                builderKey = self.safe_string(self.options, 'builderApiKey')
+                if relayerKey is not None:
+                    keyOwner = self.safe_string(self.options, 'relayerApiKeyAddress')
+                    if keyOwner is None:
+                        if self.privateKey is None:
+                            raise ArgumentsRequired(self.id + ' ' + path + ' requires a privateKey or options["relayerApiKeyAddress"]')
+                        keyOwner = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey))
+                    headersValue = self.extend(headersValue, {
+                        'RELAYER_API_KEY': relayerKey,
+                        'RELAYER_API_KEY_ADDRESS': keyOwner,
+                    })
+                elif builderKey is not None:
+                    builderSecretValue = self.safe_string(self.options, 'builderSecret')
+                    builderPassValue = self.safe_string(self.options, 'builderPassphrase')
+                    if (builderSecretValue is None) or (builderPassValue is None):
+                        raise ArgumentsRequired(self.id + ' ' + path + ' requires options["builderSecret"] and options["builderPassphrase"] next to options["builderApiKey"]')
+                    builderTimestamp = str(self.seconds())
+                    builderAuth = builderTimestamp + method + '/' + self.implode_params(path, params)
+                    if bodyValue is not None:
+                        builderAuth = builderAuth + bodyValue
+                    builderPlusSecret = builderSecretValue.replace('-', '+')
+                    builderNormalizedSecret = builderPlusSecret.replace('_', '/')
+                    builderSignature = self.hmac(self.encode(builderAuth), self.base64_to_binary(builderNormalizedSecret), hashlib.sha256, 'base64')
+                    builderSignature = builderSignature.replace('+', '-')
+                    builderSignature = builderSignature.replace('/', '_')
+                    headersValue = self.extend(headersValue, {
+                        'POLY_BUILDER_API_KEY': builderKey,
+                        'POLY_BUILDER_PASSPHRASE': builderPassValue,
+                        'POLY_BUILDER_SIGNATURE': builderSignature,
+                        'POLY_BUILDER_TIMESTAMP': builderTimestamp,
+                    })
+                else:
+                    raise AuthenticationError(self.id + ' redeeming a position is an on-chain contract call that the Polymarket REST API (CLOB) cannot make, so it is sent through the Polymarket relayer, which does not accept the trading credentials (apiKey, secret, password) and needs credentials of its own. Set options["relayerApiKey"] to a Relayer API Key created at polymarket.com > Settings > API Keys > Relayer API Keys by the same account as the privateKey, or set options["builderApiKey"], options["builderSecret"] and options["builderPassphrase"] to a Builder API Key (Settings > Builders)')
+            elif isL1Auth:
                 # L1 (private-key / EIP-712) auth used to create or derive the L2 api credentials
                 if self.privateKey is None:
                     raise ArgumentsRequired(self.id + ' ' + path + ' requires a privateKey')
@@ -2529,7 +3312,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 timestamp = str(self.seconds())
                 nonce = self.safe_integer(params, 'nonce', 0)
                 l1signature = self.sign_clob_auth(address, timestamp, nonce)
-                headers = self.extend(headers, {
+                headersValue = self.extend(headersValue, {
                     'POLY_ADDRESS': address,
                     'POLY_SIGNATURE': l1signature,
                     'POLY_TIMESTAMP': timestamp,
@@ -2543,33 +3326,36 @@ class polymarket(PredictionExchange, ImplicitAPI):
                 secret = self.safe_string(self.options, 'l2Secret', self.secret)
                 passphrase = self.safe_string(self.options, 'l2Passphrase', self.password)
                 # POLY_ADDRESS is the api-key owner = the signer EOA (derived from the privateKey when present)
-                address = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey)) if (self.privateKey is not None) else self.walletAddress
+                address = None
+                if self.privateKey is not None:
+                    address = self.eth_checksum_address(self.eth_get_address_from_private_key(self.privateKey))
+                else:
+                    address = self.walletAddress
                 timestamp = str(self.seconds())
                 # the L2 HMAC signs only the request path (no query string), matching
                 # @polymarket/clob-client — query params are sent separately, not signed
                 requestPath = '/' + self.implode_params(path, params)
                 auth = timestamp + method + requestPath
-                if body is not None:
-                    auth = auth + body
+                if bodyValue is not None:
+                    auth = auth + bodyValue
                 # the L2 api secret is base64url-encoded; decode it to raw bytes for the HMAC key.
                 # unchained replaceAll: the php transpiler only converts the outermost .replaceAll
                 # in a chain, leaving the inner call as an (invalid) method call
-                normalizedSecret = secret
-                normalizedSecret = normalizedSecret.replace('-', '+')
-                normalizedSecret = normalizedSecret.replace('_', '/')
+                plusSecret = secret.replace('-', '+')
+                normalizedSecret = plusSecret.replace('_', '/')
                 secretBytes = self.base64_to_binary(normalizedSecret)
                 signature = self.hmac(self.encode(auth), secretBytes, hashlib.sha256, 'base64')
                 # url-safe base64, preserving '=' padding (matches the reference client)
                 signature = signature.replace('+', '-')
                 signature = signature.replace('/', '_')
-                headers = self.extend(headers, {
+                headersValue = self.extend(headersValue, {
                     'POLY_ADDRESS': address,
                     'POLY_API_KEY': apiKey,
                     'POLY_PASSPHRASE': passphrase,
                     'POLY_SIGNATURE': signature,
                     'POLY_TIMESTAMP': timestamp,
                 })
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        return {'url': url, 'method': method, 'body': bodyValue, 'headers': headersValue}
 
     def hash_message(self, message: object) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
@@ -2585,7 +3371,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
         result = ''
         for i in range(0, len(addrChars)):
             ch = addrChars[i]
-            if upperNibbles.find(hashChars[i]) >= 0:
+            hashCh = hashChars[i]
+            if upperNibbles.find(hashCh) >= 0:
                 result = result + ch.upper()
             else:
                 result = result + ch
@@ -2594,8 +3381,8 @@ class polymarket(PredictionExchange, ImplicitAPI):
     def sign_hash(self, hash: str, privateKey: str) -> dict:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         # assign before padStart so the PHP str_pad regex matches (it only handles a bare identifier)
-        rRaw = signature['r']
-        sRaw = signature['s']
+        rRaw = self.safe_string(signature, 'r', '')
+        sRaw = self.safe_string(signature, 's', '')
         r = rRaw.rjust(64, '0')
         s = sRaw.rjust(64, '0')
         return {
@@ -2630,9 +3417,9 @@ class polymarket(PredictionExchange, ImplicitAPI):
         }
         encoded = self.eth_encode_structured_data(domain, messageTypes, messageData)
         sig = self.sign_message(encoded, self.privateKey)
-        return '0x' + self.remove0x_prefix(sig['r']) + self.remove0x_prefix(sig['s']) + self.int_to_base16(sig['v'])
+        return '0x' + self.remove0x_prefix(self.safe_string(sig, 'r')) + self.remove0x_prefix(self.safe_string(sig, 's')) + self.int_to_base16(sig['v'])
 
-    async def derive_api_key(self, params={}) -> dict:
+    async def derive_api_key(self, params: dict = {}) -> dict:
         """
         derives the L2 api credentials(apiKey, secret, passphrase) deterministically from the wallet private key
 
@@ -2645,7 +3432,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         response = await self.clobPrivateGetAuthDeriveApiKey(params)
         return self.set_api_credentials(response)
 
-    async def create_api_key(self, params={}) -> dict:
+    async def create_api_key(self, params: dict = {}) -> dict:
         """
         creates new L2 api credentials(apiKey, secret, passphrase) for the wallet private key
 
@@ -2658,7 +3445,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         response = await self.clobPrivatePostAuthApiKey(params)
         return self.set_api_credentials(response)
 
-    async def create_or_derive_api_key(self, params={}) -> dict:
+    async def create_or_derive_api_key(self, params: dict = {}) -> dict:
         """
         derives the existing L2 api credentials for the wallet private key, creating them if none exist yet
 
@@ -2718,32 +3505,35 @@ class polymarket(PredictionExchange, ImplicitAPI):
         # keepAlive interval set in describe.streaming sends it on both the market and user channels
         return 'PING'
 
-    def handle_message(self, client: object, message: object):
+    def handle_text_message(self, client: Client, message: str):
         # Polymarket keeps the ws alive with text PING/PONG (not protocol ping-pong frames), so the
         # client's onPong never fires; refresh client.lastPong here on the "PONG" reply, otherwise the
         # base keepalive treats the connection as stale and times it out after maxPingPongMisses.
-        if isinstance(message, str):
-            client.lastPong = self.milliseconds()
-            return
-        events = message if isinstance(message, list) else [message]
-        for i in range(0, len(events)):
-            event = events[i]
-            if (event is None) or (event is None) or (not isinstance(event, dict)):
-                continue
-            eventType = self.safe_string(event, 'event_type')
-            if eventType == 'book':
-                self.handle_order_book_snapshot(client, event)
-            elif eventType == 'price_change':
-                self.handle_order_book_delta(client, event)
-            elif eventType == 'last_trade_price':
-                self.handle_trade(client, event)
-            elif eventType == 'order':
-                self.handle_order(client, event)
-            elif eventType == 'trade':
-                self.handle_my_trade(client, event)
-            # tick_size_change events are silently ignored for now
+        client.lastPong = self.milliseconds()
 
-    def handle_order_book_snapshot(self, client: object, event: object):
+    def handle_message(self, client: Client, message: dict):
+        self.handle_message_event(client, message)
+
+    def handle_list_message(self, client: Client, message: list):
+        for i in range(0, len(message)):
+            # a non-object element reads as {}, which carries no event_type and is ignored
+            self.handle_message_event(client, self.safe_dict(message, i, {}))
+
+    def handle_message_event(self, client: Client, event: dict):
+        eventType = self.safe_string(event, 'event_type')
+        if eventType == 'book':
+            self.handle_order_book_snapshot(client, event)
+        elif eventType == 'price_change':
+            self.handle_order_book_delta(client, event)
+        elif eventType == 'last_trade_price':
+            self.handle_trade(client, event)
+        elif eventType == 'order':
+            self.handle_order(client, event)
+        elif eventType == 'trade':
+            self.handle_my_trade(client, event)
+        # tick_size_change events are silently ignored for now
+
+    def handle_order_book_snapshot(self, client: Client, event: dict):
         tokenId = self.safe_string(event, 'asset_id')
         outcome = self.token_id_to_symbol(tokenId)
         if outcome is None:
@@ -2757,13 +3547,13 @@ class polymarket(PredictionExchange, ImplicitAPI):
         rawAsks = self.safe_list(event, 'asks', [])
         bids = []
         for i in range(0, len(rawBids)):
-            b = rawBids[i]
+            b = self.safe_dict(rawBids, i)
             bids.append([self.safe_number(b, 'price'), self.safe_number(b, 'size')])
         asks = []
         for j in range(0, len(rawAsks)):
-            a = rawAsks[j]
+            a = self.safe_dict(rawAsks, j)
             asks.append([self.safe_number(a, 'price'), self.safe_number(a, 'size')])
-        outcomeObj = self.safe_outcome(outcome)
+        outcomeObj = self.safe_outcome(tokenId)
         orderbook.reset({
             'bids': bids,
             'asks': asks,
@@ -2776,12 +3566,12 @@ class polymarket(PredictionExchange, ImplicitAPI):
         client.resolve(orderbook, 'orderbook::' + outcome)
         client.resolve(orderbook, 'ticker::' + outcome)
 
-    def handle_order_book_delta(self, client: object, event: object):
+    def handle_order_book_delta(self, client: Client, event: dict):
         timestamp = self.parse_poly_timestamp(self.safe_string(event, 'timestamp'))
         changes = self.safe_list(event, 'price_changes', [])
         updated = {}
         for i in range(0, len(changes)):
-            change = changes[i]
+            change = self.safe_dict(changes, i)
             tokenId = self.safe_string(change, 'asset_id')
             outcome = self.token_id_to_symbol(tokenId)
             if (outcome is None) or not (outcome in self.orderbooks):
@@ -2804,7 +3594,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             client.resolve(orderbook, 'orderbook::' + outcome)
             client.resolve(orderbook, 'ticker::' + outcome)
 
-    def handle_trade(self, client: object, event: object):
+    def handle_trade(self, client: Client, event: dict):
         tokenId = self.safe_string(event, 'asset_id')
         outcome = self.token_id_to_symbol(tokenId)
         if outcome is None:
@@ -2841,7 +3631,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
         stored.append(trade)
         client.resolve(stored, 'trades::' + outcome)
 
-    async def watch_order_book(self, outcome: Str, limit: Int = None, params={}) -> PredictionOrderBook:
+    async def watch_order_book(self, outcome: str, limit: Int = None, params: dict = {}) -> PredictionOrderBook:
         """
         streams live order-book updates for a single Polymarket outcome token
         :param str outcome: unified outcome(e.g. "TRUMP_WINS_2028:YES") or an outcome token id
@@ -2850,16 +3640,16 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict: a `prediction order book structure <https://docs.ccxt.com/#/?id=prediction-order-book-structure>`
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = self.safe_string(outcomeObj, 'outcomeId')
-        outcome = self.safe_string(outcomeObj, 'outcome')
-        messageHash = 'orderbook::' + outcome
+        tokenId = self.safe_string(outcomeObj, 'outcomeId', '')
+        outcomeValue = self.safe_string(outcomeObj, 'outcome', '')
+        messageHash = 'orderbook::' + outcomeValue
         subscribeHash = 'subscribe::' + tokenId
         subscribeMsg = {'assets_ids': [tokenId], 'type': 'market'}
         url = self.urls['api']['ws']
         orderbook = await self.watch(url, messageHash, subscribeMsg, subscribeHash)
         return orderbook.limit()
 
-    async def watch_trades(self, outcome: Str, since: Int = None, limit: Int = None, params={}) -> list[PredictionTrade]:
+    async def watch_trades(self, outcome: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         streams live fills for a single Polymarket outcome token
         :param str outcome: unified outcome
@@ -2869,16 +3659,16 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict[]: a list of `prediction trade structures <https://docs.ccxt.com/#/?id=prediction-trade-structure>`
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = self.safe_string(outcomeObj, 'outcomeId')
-        outcome = self.safe_string(outcomeObj, 'outcome')
-        messageHash = 'trades::' + outcome
+        tokenId = self.safe_string(outcomeObj, 'outcomeId', '')
+        outcomeValue = self.safe_string(outcomeObj, 'outcome', '')
+        messageHash = 'trades::' + outcomeValue
         subscribeHash = 'subscribe::' + tokenId
         subscribeMsg = {'assets_ids': [tokenId], 'type': 'market'}
         url = self.urls['api']['ws']
         trades = await self.watch(url, messageHash, subscribeMsg, subscribeHash)
         return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
 
-    async def watch_ticker(self, outcome: Str, params={}) -> PredictionTicker:
+    async def watch_ticker(self, outcome: str, params: dict = {}) -> PredictionTicker:
         """
         streams a synthetic ticker derived from order-book snapshots and deltas(mid = (bid + ask) / 2)
         :param str outcome: unified outcome
@@ -2886,37 +3676,35 @@ class polymarket(PredictionExchange, ImplicitAPI):
         :returns dict: a `prediction ticker structure <https://docs.ccxt.com/#/?id=prediction-ticker-structure>`
         """
         outcomeObj = await self.load_outcome(outcome)
-        tokenId = self.safe_string(outcomeObj, 'outcomeId')
-        outcome = self.safe_string(outcomeObj, 'outcome')
-        messageHash = 'ticker::' + outcome
+        tokenId = self.safe_string(outcomeObj, 'outcomeId', '')
+        outcomeValue = self.safe_string(outcomeObj, 'outcome')
+        if outcomeValue is None:
+            raise ExchangeError(self.id + ' watchTicker() missing outcome')
+        messageHash = 'ticker::' + outcomeValue
         subscribeHash = 'subscribe::' + tokenId
         subscribeMsg = {'assets_ids': [tokenId], 'type': 'market'}
-        if outcome is None:
-            raise ExchangeError(self.id + ' watchTicker() missing outcome')
-        if not (outcome in self.orderbooks):
+        if not (outcomeValue in self.orderbooks):
             seededBook = self.order_book({})
-            if outcome is not None:
-                self.orderbooks[outcome] = seededBook
+            if outcomeValue is not None:
+                self.orderbooks[outcomeValue] = seededBook
         url = self.urls['api']['ws']
-        orderbook = await self.watch(url, messageHash, subscribeMsg, subscribeHash)
+        await self.watch(url, messageHash, subscribeMsg, subscribeHash)
+        # the watch resolves with the book cached under this outcome
+        orderbook = self.orderbooks[outcomeValue]
         bids = orderbook['bids']
         asks = orderbook['asks']
         bestBid = None
         bestBidVolume = None
-        bidsLength = 0
-        if bids is not None:
-            bidsLength = len(bids)
-        if (bids is not None) and (bidsLength > 0):
-            bestBid = bids[0][0]
-            bestBidVolume = bids[0][1]
+        bidsLength = len(bids)
+        if bidsLength > 0:
+            bestBid = self.safe_number(bids[0], 0)
+            bestBidVolume = self.safe_number(bids[0], 1)
         bestAsk = None
         bestAskVolume = None
-        asksLength = 0
-        if asks is not None:
-            asksLength = len(asks)
-        if (asks is not None) and (asksLength > 0):
-            bestAsk = asks[0][0]
-            bestAskVolume = asks[0][1]
+        asksLength = len(asks)
+        if asksLength > 0:
+            bestAsk = self.safe_number(asks[0], 0)
+            bestAskVolume = self.safe_number(asks[0], 1)
         mid = None
         if (bestBid is not None) and (bestAsk is not None):
             sum = Precise.string_add(self.number_to_string(bestBid), self.number_to_string(bestAsk))
@@ -2925,14 +3713,14 @@ class polymarket(PredictionExchange, ImplicitAPI):
             mid = bestBid
         else:
             mid = bestAsk
-        market = self.safe_outcome(outcome)
+        market = self.safe_outcome(outcomeValue)
         return self.safe_prediction_ticker({
-            'outcome': outcome,
+            'outcome': outcomeValue,
             'outcomeId': self.safe_string(market, 'outcomeId'),
             'label': self.safe_string(market, 'label'),
             'market': self.safe_string(market, 'market'),
-            'timestamp': orderbook['timestamp'],
-            'datetime': orderbook['datetime'],
+            'timestamp': self.safe_integer(orderbook, 'timestamp'),
+            'datetime': self.safe_string(orderbook, 'datetime'),
             'high': None,
             'low': None,
             'bid': bestBid,
@@ -2952,7 +3740,7 @@ class polymarket(PredictionExchange, ImplicitAPI):
             'info': orderbook,
         }, market)
 
-    async def watch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params={}) -> list[PredictionOrder]:
+    async def watch_orders(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionOrder]:
         """
         watches the authenticated user's order updates over the CLOB user websocket channel
 
@@ -2966,16 +3754,19 @@ class polymarket(PredictionExchange, ImplicitAPI):
         """
         await self.load_api_credentials()
         messageHash = 'orders'
-        if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
-            outcome = self.safe_string(outcomeObj, 'outcome')
-            messageHash = 'orders::' + outcome
+        outcomeResolved = outcome
+        if outcomeResolved is not None:
+            outcomeObj = await self.load_outcome(outcomeResolved)
+            outcomeResolved = self.safe_string(outcomeObj, 'outcome')
+            outcomeName = self.safe_string(outcomeObj, 'outcome', '')
+            messageHash = 'orders::' + outcomeName
         orders = await self.subscribe_user_channel(messageHash, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(outcome, limit)
-        return self.filter_by_outcome_since_limit(orders, outcome, since, limit, True)
+            limitResolved = orders.getLimit(outcomeResolved, limitResolved)
+        return self.filter_by_outcome_since_limit(orders, outcomeResolved, since, limitResolved, True)
 
-    async def watch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params={}) -> list[PredictionTrade]:
+    async def watch_my_trades(self, outcome: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[PredictionTrade]:
         """
         watches the authenticated user's trade fills over the CLOB user websocket channel
 
@@ -2989,19 +3780,26 @@ class polymarket(PredictionExchange, ImplicitAPI):
         """
         await self.load_api_credentials()
         messageHash = 'myTrades'
-        if outcome is not None:
-            outcomeObj = await self.load_outcome(outcome)
-            outcome = self.safe_string(outcomeObj, 'outcome')
-            messageHash = 'myTrades::' + outcome
+        outcomeResolved = outcome
+        if outcomeResolved is not None:
+            outcomeObj = await self.load_outcome(outcomeResolved)
+            outcomeResolved = self.safe_string(outcomeObj, 'outcome')
+            outcomeName = self.safe_string(outcomeObj, 'outcome', '')
+            messageHash = 'myTrades::' + outcomeName
         trades = await self.subscribe_user_channel(messageHash, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(outcome, limit)
-        return self.filter_by_outcome_since_limit(trades, outcome, since, limit, True)
+            limitResolved = trades.getLimit(outcomeResolved, limitResolved)
+        return self.filter_by_outcome_since_limit(trades, outcomeResolved, since, limitResolved, True)
 
-    async def subscribe_user_channel(self, messageHash: str, params={}):
+    async def subscribe_user_channel(self, messageHash: str, params: dict = {}):
         # the user channel authenticates inside the subscribe frame, not via HMAC headers
         apiKey = self.apiKey if (self.apiKey is not None) else self.safe_string(self.options, 'l2ApiKey')
-        secret = self.secret if (self.secret is not None) else self.safe_string(self.options, 'l2Secret')
+        secret = None
+        if self.secret is not None:
+            secret = self.secret
+        else:
+            secret = self.safe_string(self.options, 'l2Secret')
         passphrase = self.password if (self.password is not None) else self.safe_string(self.options, 'l2Passphrase')
         auth = {'apiKey': apiKey, 'secret': secret, 'passphrase': passphrase}
         # an empty markets list subscribes to every market the user is active in
@@ -3010,24 +3808,24 @@ class polymarket(PredictionExchange, ImplicitAPI):
         subscribeHash = 'user'
         return await self.watch(url, messageHash, self.extend(subscribeMsg, params), subscribeHash)
 
-    def handle_order(self, client: object, event: object):
+    def handle_order(self, client: Client, event: dict):
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheByOutcomeById(limit)
         stored = self.orders
-        parsed = self.parse_prediction_order(event)
+        parsed = self.parse_prediction_order(self.extend({}, event))
         stored.append(parsed)
         client.resolve(stored, 'orders')
         outcome = self.safe_string(parsed, 'outcome')
         if outcome is not None:
             client.resolve(stored, 'orders::' + outcome)
 
-    def handle_my_trade(self, client: object, event: object):
+    def handle_my_trade(self, client: Client, event: dict):
         if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.myTrades = ArrayCacheByOutcomeById(limit)
         stored = self.myTrades
-        parsed = self.parse_prediction_trade(event)
+        parsed = self.parse_prediction_trade(self.extend({}, event))
         stored.append(parsed)
         client.resolve(stored, 'myTrades')
         outcome = self.safe_string(parsed, 'outcome')
@@ -3050,7 +3848,4 @@ class polymarket(PredictionExchange, ImplicitAPI):
     def parse_poly_timestamp(self, raw: Str) -> Int:
         if raw is None:
             return None
-        n = self.parse_to_int(raw)
-        if n is None:
-            return None
-        return n
+        return self.parse_to_int(raw)

@@ -2,11 +2,11 @@ package ccxt
 
 import (
 	"encoding/json"
-	"fmt"
+	"math"
 	"reflect"
 	"regexp"
+	"slices"
 	"sort"
-	"sync"
 )
 
 // keysort sorts the keys of a map and returns a new map with the sorted keys.
@@ -32,16 +32,6 @@ func (this *BaseExchange) Keysort(parameters2 any) map[string]any {
 	case map[string]any:
 		tempMap = v
 
-	case *sync.Map:
-		tempMap = make(map[string]any)
-		v.Range(func(k, val any) bool {
-			keyStr, ok := k.(string)
-			if ok {
-				tempMap[keyStr] = val
-			}
-			return true
-		})
-
 	default:
 		// Unsupported type; return empty map
 		return map[string]any{}
@@ -61,7 +51,7 @@ func (this *BaseExchange) Keysort(parameters2 any) map[string]any {
 }
 
 func (this *BaseExchange) Sort(input any) []any {
-	var list []any
+	list := []any{}
 
 	switch v := input.(type) {
 	case []string:
@@ -69,144 +59,59 @@ func (this *BaseExchange) Sort(input any) []any {
 			list = append(list, item)
 		}
 	case []any:
-		list = append([]any{}, v...)
+		// typed-pointer elements (*string from SafeStringPtr) sort and return by value, as in JS
+		for _, item := range v {
+			list = append(list, derefScalar(item))
+		}
 	default:
 		return []any{}
 	}
 
 	sort.Slice(list, func(i, j int) bool {
-		ai, aok := toFloat64(list[i])
-		bi, bok := toFloat64(list[j])
-		if aok && bok {
-			return ai < bi
-		}
-		return fmt.Sprintf("%v", list[i]) < fmt.Sprintf("%v", list[j])
+		return compareSortValues(list[i], list[j])
 	})
 	return list
 }
 
-func toFloat64(v any) (float64, bool) {
-	switch n := v.(type) {
-	case int:
-		return float64(n), true
-	case int32:
-		return float64(n), true
-	case int64:
-		return float64(n), true
-	case float32:
-		return float64(n), true
-	case float64:
-		return n, true
-	}
-	return 0, false
-}
-
-// omit removes specified keys from a map.
-// func (this *BaseExchange) Omit(a any, parameters ...any) any {
-// 	if len(parameters) == 1 {
-// 		// maybe we got []any as the only variadic argument, handle it
-// 		if reflect.TypeOf(parameters[0]).Kind() == reflect.Slice {
-// 			return this.OmitN(a, parameters[0].([]any))
-// 		}
-// 	}
-// 	keys := make([]any, len(parameters))
-// 	for i, parameter := range parameters {
-// 		keys[i] = parameter
-// 	}
-// 	return this.OmitMap(a, keys)
-// }
-
+// Omit returns a shallow copy of map a without the specified keys; non-map values are returned unchanged.
 func (this *BaseExchange) Omit(a any, parameters ...any) any {
-	if len(parameters) == 1 {
-		// Handle single argument which could be a slice of various types
-		switch keys := parameters[0].(type) {
-		case []any:
-			return this.OmitN(a, keys)
-		case []string:
-			// Convert []string to []any
-			interfaceKeys := make([]any, len(keys))
-			for i, key := range keys {
-				interfaceKeys[i] = key
-			}
-			return this.OmitN(a, interfaceKeys)
-		}
-	}
-
-	// Handle variadic parameters as individual keys
-	keys := make([]any, len(parameters))
-	copy(keys, parameters)
-	return this.OmitMap(a, keys)
-}
-
-// omitMap removes specified keys from a map.
-func (this *BaseExchange) OmitMap(aa any, k any) any {
-	// if reflect.TypeOf(aa).Kind() == reflect.Slice {
-	// 	return aa
-	// 	//  if ok {
-	// 	// 	 return res
-	// 	//  }
-	// 	//  return
-	// }
-
-	switch aa.(type) {
-	case []any, []string, []bool, []int, []int64, []float64, []map[string]any:
-		return aa
-	}
-
-	// Handle case where aa is not a map (e.g., string, nil, etc.)
-	if aa == nil {
-		return aa
-	}
-
-	// Try to convert to map, if it fails, return the original value
-	a, ok := aa.(map[string]any)
+	a = derefScalar(a)
+	m, ok := a.(map[string]any)
 	if !ok {
-		// If it's not a map, return the original value
-		return aa
+		return a
 	}
-
-	var keys []any
-	switch k.(type) {
-	case string:
-		// keys = []string{k.(string)}
-	case []any:
-		for _, v := range k.([]any) {
-			keys = append(keys, derefScalar(v).(string))
+	var keys []string
+	src := parameters
+	if len(parameters) == 1 {
+		switch raw := parameters[0].(type) {
+		case []string:
+			keys = raw
+			src = nil
+		case []any:
+			src = raw
 		}
 	}
-
-	outDict := make(map[string]any)
-	for key, value := range a {
-		if !this.Contains(keys, key) {
+	if len(src) > 0 {
+		keys = make([]string, 0, len(src))
+		for _, v := range src {
+			if s, ok := derefScalar(v).(string); ok {
+				keys = append(keys, s)
+			}
+		}
+	}
+	outDict := make(map[string]any, len(m))
+	for key, value := range m {
+		if !slices.Contains(keys, key) {
 			outDict[key] = value
 		}
 	}
 	return outDict
 }
 
-// omitN removes specified keys from a map.
-func (this *BaseExchange) OmitN(aa any, keys []any) any {
-	outDict := make(map[string]any)
-	a, ok := aa.(map[string]any)
-	if ok {
-		for key, value := range a {
-			if !this.Contains(keys, key) {
-				outDict[key] = value
-			}
-		}
-		return outDict
-	}
-	return aa
-}
-
-// contains checks if a slice contains a specific element.
-func (this *BaseExchange) Contains(slice []any, elem string) bool {
-	for _, s := range slice {
-		if derefScalar(s).(string) == elem {
-			return true
-		}
-	}
-	return false
+// OmitDict is Omit for a map argument: a fresh map, or nil for a nil map (as Omit answers absent).
+func (this *BaseExchange) OmitDict(a map[string]any, parameters ...any) map[string]any {
+	res, _ := this.Omit(a, parameters...).(map[string]any)
+	return res
 }
 
 func (this *BaseExchange) ToArray(a any) []any {
@@ -219,6 +124,13 @@ func (this *BaseExchange) ToArray(a any) []any {
 	// Check if `a` is a slice of `[]any`
 	if slice, ok := a.([]any); ok {
 		return slice
+	}
+	if rows, ok := a.([][]any); ok {
+		outList := make([]any, len(rows))
+		for i, row := range rows {
+			outList[i] = row
+		}
+		return outList
 	}
 
 	// Check if `a` implements IArrayCache interface (handles all cache types)
@@ -233,13 +145,6 @@ func (this *BaseExchange) ToArray(a any) []any {
 			outList = append(outList, value)
 		}
 		return outList
-	} else if m, ok := a.(*sync.Map); ok {
-		outList := make([]any, 0)
-		m.Range(func(key, value any) bool {
-			outList = append(outList, value)
-			return true
-		})
-		return outList
 	}
 
 	// Unsupported type
@@ -251,6 +156,7 @@ func (this *BaseExchange) ToArray(a any) []any {
 // TS `arrayConcat (a: any[], b: any[])` is always an array, so the Go twin reports `[]any`
 // instead of boxing it back into `any` (nil when an operand is not a slice, as before).
 func (this *BaseExchange) ArrayConcat(aa, bb any) []any {
+	aa, bb = derefScalar(aa), derefScalar(bb)
 	if aa != nil && bb != nil && reflect.TypeOf(aa).Kind() == reflect.Slice && reflect.TypeOf(bb).Kind() == reflect.Slice {
 		va := reflect.ValueOf(aa)
 		vb := reflect.ValueOf(bb)
@@ -277,8 +183,14 @@ func (this *BaseExchange) Aggregate(bidasks any) []any {
 
 	for _, pair := range bidasks.([][]any) {
 		if len(pair) >= 2 {
-			price := ToFloat64(pair[0])
-			volume := ToFloat64(pair[1])
+			price := math.NaN()
+			if f, err := ToSafeFloat(pair[0]); err == nil {
+				price = f
+			}
+			volume := math.NaN()
+			if f, err := ToSafeFloat(pair[1]); err == nil {
+				volume = f
+			}
 			result[price] += volume
 		}
 	}

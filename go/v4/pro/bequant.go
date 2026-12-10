@@ -15,15 +15,14 @@ func newBequant() *Bequant {
 	base := newHitbtc()
 	p.base = base
 	p.Hitbtc = base
-	ccxt.SetDefaults(p)
 	return p
 }
 
-func (this *Bequant) Describe() any {
+func (this *Bequant) Describe() map[string]any {
 	// eslint-disable-next-line new-cap
 	restInstance := ccxt.NewBequant(nil)
-	var restDescribe any = restInstance.Describe()
-	var parentWsDescribe any = this.base.DescribeData()
+	var restDescribe map[string]any = restInstance.Describe()
+	var parentWsDescribe map[string]any = this.base.DescribeData()
 	var extended map[string]any = this.DeepExtend(restDescribe, parentWsDescribe)
 	return this.DeepExtend(extended, map[string]any{
 		"id":        "bequant",

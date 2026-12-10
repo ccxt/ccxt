@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\alpaca as Exchange;
 
 class alpaca extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'alpaca',
             'name' => 'Alpaca',
@@ -471,25 +471,11 @@ class alpaca extends Exchange {
         //         next_close: '2023-11-22T16:00:00-05:00'
         //     }
         //
-        $timestamp = $this->safe_string($response, 'timestamp');
+        $timestamp = $this->parse8601($this->safe_string($response, 'timestamp'));
         if ($timestamp === null) {
             throw new ExchangeError($this->id . ' fetchTime() missing timestamp');
         }
-        $localTime = mb_substr($timestamp, 0, 23 - 0);
-        if ($timestamp === null) {
-            throw new ExchangeError($this->id . ' fetchTime() missing timestamp');
-        }
-        $jetlagStrStart = strlen($timestamp) - 6;
-        if ($timestamp === null) {
-            throw new ExchangeError($this->id . ' fetchTime() missing timestamp');
-        }
-        $jetlagStrEnd = strlen($timestamp) - 3;
-        if ($timestamp === null) {
-            throw new ExchangeError($this->id . ' fetchTime() missing timestamp');
-        }
-        $jetlag = mb_substr($timestamp, $jetlagStrStart, $jetlagStrEnd - $jetlagStrStart);
-        $iso = $this->parse_to_int($this->parse8601($localTime)) - $this->parse_to_numeric($jetlag) * 3600 * 1000;
-        return $iso;
+        return $timestamp;
     }
 
     public function fetch_markets($params = array()): array {
@@ -566,6 +552,9 @@ class alpaca extends Exchange {
         // We can safely coerce us_equity quote to USD
         if ($quote === null && $assetClass === 'us_equity') {
             $quote = 'USD';
+        }
+        if (($base === null) || ($quote === null)) {
+            return null;
         }
         $symbol = $base . '/' . $quote;
         $status = $this->safe_string($asset, 'status');
@@ -649,14 +638,14 @@ class alpaca extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marketId = $market['id'];
+        $marketId = $this->safe_string($market, 'id');
         $loc = $this->safe_string($params, 'loc', 'us');
         $method = $this->safe_string($params, 'method', 'marketPublicGetV1beta3CryptoLocTrades');
         $request = array(
             'symbols' => $marketId,
             'loc' => $loc,
         );
-        $params = $this->omit($params, array( 'loc', 'method' ));
+        $paramsOmitted = $this->omit($params, array( 'loc', 'method' ));
         $symbolTrades = null;
         if ($method === 'marketPublicGetV1beta3CryptoLocTrades') {
             if ($since !== null) {
@@ -665,7 +654,7 @@ class alpaca extends Exchange {
             if ($limit !== null) {
                 $request['limit'] = $limit;
             }
-            $response = $this->marketPublicGetV1beta3CryptoLocTrades($this->extend($request, $params));
+            $response = $this->marketPublicGetV1beta3CryptoLocTrades($this->extend($request, $paramsOmitted));
             //
             //    {
             //        "next_page_token": null,
@@ -685,7 +674,7 @@ class alpaca extends Exchange {
             $trades = $this->safe_dict($response, 'trades', array());
             $symbolTrades = $this->safe_list($trades, $marketId, array());
         } elseif ($method === 'marketPublicGetV1beta3CryptoLocLatestTrades') {
-            $response = $this->marketPublicGetV1beta3CryptoLocLatestTrades($this->extend($request, $params));
+            $response = $this->marketPublicGetV1beta3CryptoLocLatestTrades($this->extend($request, $paramsOmitted));
             //
             //    {
             //       "trades": {
@@ -728,7 +717,7 @@ class alpaca extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $id = $market['id'];
+        $id = $this->safe_string($market, 'id');
         $loc = $this->safe_string($params, 'loc', 'us');
         $request = array(
             'symbols' => $id,
@@ -801,18 +790,19 @@ class alpaca extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $marketId = $market['id'];
+        $marketId = $this->safe_string($market, 'id');
         $loc = $this->safe_string($params, 'loc', 'us');
         $method = $this->safe_string($params, 'method', 'marketPublicGetV1beta3CryptoLocBars');
         $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate', false);
-        $paginationCalls = 10;
-        list($paginationCalls, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginationCalls', 10);
+        $query = null;
+        list($paginate, $query) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
+        list($paginationCalls, $queryPagination) = $this->handle_option_integer_and_params($query, 'fetchOHLCV', 'paginationCalls', 10);
+        $query = $queryPagination;
         $request = array(
             'symbols' => $marketId,
             'loc' => $loc,
         );
-        $params = $this->omit($params, array( 'loc', 'method' ));
+        $query = $this->omit($query, array( 'loc', 'method' ));
         $ohlcvs = null;
         if ($method === 'marketPublicGetV1beta3CryptoLocBars') {
             if ($limit !== null) {
@@ -821,13 +811,13 @@ class alpaca extends Exchange {
             if ($since !== null) {
                 $request['start'] = $this->iso8601($since);
             }
-            $until = $this->safe_integer($params, 'until');
+            $until = $this->safe_integer($query, 'until');
             if ($until !== null) {
-                $params = $this->omit($params, 'until');
+                $query = $this->omit($query, 'until');
                 $request['end'] = $this->iso8601($until);
             }
             $request['timeframe'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-            $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $params));
+            $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $query));
             //
             //    {
             //        "bars": {
@@ -868,7 +858,7 @@ class alpaca extends Exchange {
                         break;
                     }
                     $request['page_token'] = $pageToken;
-                    $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $params));
+                    $response = $this->marketPublicGetV1beta3CryptoLocBars($this->extend($request, $query));
                     $bars = $this->safe_dict($response, 'bars', array());
                     $page = $this->safe_list($bars, $marketId, array());
                     $pageLength = count($page);
@@ -880,7 +870,7 @@ class alpaca extends Exchange {
                 }
             }
         } elseif ($method === 'marketPublicGetV1beta3CryptoLocLatestBars') {
-            $response = $this->marketPublicGetV1beta3CryptoLocLatestBars($this->extend($request, $params));
+            $response = $this->marketPublicGetV1beta3CryptoLocLatestBars($this->extend($request, $query));
             //
             //    {
             //        "bars": {
@@ -933,21 +923,22 @@ class alpaca extends Exchange {
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
          *
          * @see https://docs.alpaca.markets/reference/cryptosnapshots-1
          *
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->loc] crypto location, default => us
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbol = $this->symbol($symbol);
-        $tickers = $this->fetch_tickers(array( $symbol ), $params);
-        return $this->safe_dict($tickers, $symbol);
+        $symbolValue = $this->symbol($symbol);
+        $tickers = $this->fetch_tickers(array( $symbolValue ), $params);
+        $ticker = $this->safe_dict($tickers, $symbolValue);
+        return $ticker;
     }
 
     public function fetch_tickers(?array $symbols = null, $params = array()): array {
@@ -964,20 +955,18 @@ class alpaca extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        if ($symbols === null) {
-            // every listed market is a crypto market because fetchMarkets requests asset_class=crypto, so default to all of them
-            $allSymbols = $this->sort($this->symbols); // symbol iteration order differs per language
-            $symbols = $allSymbols;
-        }
-        $symbols = $this->market_symbols($symbols);
+        // every listed market is a crypto market because fetchMarkets requests asset_class=crypto, so default to all of them
+        // symbol iteration order differs per language
+        $symbolsSorted = ($symbols === null) ? $this->sort($this->symbols) : $symbols;
+        $symbolsNormalized = $this->market_symbols($symbolsSorted);
         $loc = $this->safe_string($params, 'loc', 'us');
-        $ids = $this->market_ids($symbols);
+        $ids = $this->market_ids($symbolsNormalized);
         $request = array(
             'symbols' => implode(',', $ids),
             'loc' => $loc,
         );
-        $params = $this->omit($params, 'loc');
-        $response = $this->marketPublicGetV1beta3CryptoLocSnapshots($this->extend($request, $params));
+        $paramsOmitted = $this->omit($params, 'loc');
+        $response = $this->marketPublicGetV1beta3CryptoLocSnapshots($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "snapshots": {
@@ -1067,7 +1056,7 @@ class alpaca extends Exchange {
             ), $market);
             $results[] = $ticker;
         }
-        return $this->filter_by_array($results, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($results, 'symbol', $symbolsNormalized);
     }
 
     public function generate_client_order_id(array $params): ?string {
@@ -1076,8 +1065,7 @@ class alpaca extends Exchange {
         $parts = explode('-', $uuid);
         $random_id = implode('', $parts);
         $defaultClientId = $this->implode_params($clientOrderIdprefix, array( 'id' => $random_id ));
-        $clientOrderId = $this->safe_string($params, 'clientOrderId', $defaultClientId);
-        return $clientOrderId;
+        return $this->safe_string($params, 'clientOrderId', $defaultClientId);
     }
 
     public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): array {
@@ -1162,7 +1150,7 @@ class alpaca extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $id = $market['id'];
+        $id = $this->safe_string($market, 'id');
         $request = array(
             'symbol' => $id,
             'side' => $side,
@@ -1170,6 +1158,7 @@ class alpaca extends Exchange {
         );
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stop_price');
         if ($triggerPrice !== null) {
+            $newType = null;
             if (mb_strpos($type, 'limit') !== false) {
                 $newType = 'stop_limit';
             } else {
@@ -1183,22 +1172,21 @@ class alpaca extends Exchange {
         }
         $cost = $this->safe_string($params, 'cost');
         if ($cost !== null) {
-            $params = $this->omit($params, 'cost');
             $request['notional'] = $this->cost_to_precision($symbol, $cost);
         } else {
             $request['qty'] = $this->amount_to_precision($symbol, $amount);
         }
-        $defaultTIF = null;
-        list($defaultTIF, $params) = $this->handle_option_and_params($params, 'createOrder', 'timeInForce');
+        $paramsCost = ($cost !== null) ? $this->omit($params, 'cost') : $params;
+        list($defaultTIF, $paramsTimeInForce) = $this->handle_option_string_and_params($paramsCost, 'createOrder', 'timeInForce');
+        // the venue only accepts lowercase values, normalize the unified uppercase spellings
         if ($defaultTIF !== null) {
-            // the venue only accepts lowercase values, normalize the unified uppercase spellings
-            $defaultTIF = strtolower($defaultTIF);
+            $request['time_in_force'] = strtolower($defaultTIF);
+        } else {
+            $request['time_in_force'] = null;
         }
-        $request['time_in_force'] = $defaultTIF;
-        $params = $this->omit($params, array( 'timeInForce', 'triggerPrice' ));
-        $request['client_order_id'] = $this->generate_client_order_id($params);
-        $params = $this->omit($params, array( 'clientOrderId' ));
-        $order = $this->traderPrivatePostV2Orders($this->extend($request, $params));
+        $paramsOmitted = $this->omit($paramsTimeInForce, array( 'timeInForce', 'triggerPrice' ));
+        $request['client_order_id'] = $this->generate_client_order_id($paramsOmitted);
+        $order = $this->traderPrivatePostV2Orders($this->extend($request, $this->omit($paramsOmitted, array( 'clientOrderId' ))));
         //
         //   {
         //      "id": "61e69015-8549-4bfd-b9c3-01e75843f47d",
@@ -1276,15 +1264,7 @@ class alpaca extends Exchange {
             $this->load_markets();
         }
         $response = $this->traderPrivateDeleteV2Orders($params);
-        if ((gettype($response) === 'array' && array_keys($response) === array_keys(array_keys($response)))) {
-            return $this->parse_orders($response);
-        } else {
-            return array(
-                $this->safe_order(array(
-                    'info' => $response,
-                )),
-            );
-        }
+        return $this->parse_orders($response);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1337,12 +1317,12 @@ class alpaca extends Exchange {
         }
         $until = $this->safe_integer($params, 'until');
         if ($until !== null) {
-            $params = $this->omit($params, 'until');
             $request['until'] = $this->iso8601($until);
         }
+        $paramsOmitted = ($until !== null) ? $this->omit($params, 'until') : $params;
         if ($since !== null) {
             $request['after'] = $this->iso8601($since);
-            $direction = $this->safe_string($params, 'direction');
+            $direction = $this->safe_string($paramsOmitted, 'direction');
             if ($direction === null) {
                 // the server default is desc, so a limit would truncate the newest window instead of the range starting at since — request oldest-first like krakenfutures does
                 $request['direction'] = 'asc';
@@ -1351,7 +1331,7 @@ class alpaca extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $response = $this->traderPrivateGetV2Orders($this->extend($request, $params));
+        $response = $this->traderPrivateGetV2Orders($this->extend($request, $paramsOmitted));
         //
         //     [
         //         {
@@ -1469,20 +1449,18 @@ class alpaca extends Exchange {
         $triggerPrice = $this->safe_string_2($params, 'triggerPrice', 'stop_price');
         if ($triggerPrice !== null) {
             $request['stop_price'] = $this->price_to_precision($symbol, $triggerPrice);
-            $params = $this->omit($params, 'triggerPrice');
         }
+        $paramsTrigger = ($triggerPrice !== null) ? $this->omit($params, 'triggerPrice') : $params;
         if ($price !== null) {
             $request['limit_price'] = $this->price_to_precision($symbol, $price);
         }
-        $timeInForce = null;
-        list($timeInForce, $params) = $this->handle_option_and_params($params, 'editOrder', 'timeInForce', 'gtc');
+        list($timeInForce, $paramsTimeInForce) = $this->handle_option_string_and_params($paramsTrigger, 'editOrder', 'timeInForce', 'gtc');
         if ($timeInForce !== null) {
             // the venue only accepts lowercase values, normalize the unified uppercase spellings
             $request['time_in_force'] = strtolower($timeInForce);
         }
-        $request['client_order_id'] = $this->generate_client_order_id($params);
-        $params = $this->omit($params, array( 'clientOrderId' ));
-        $response = $this->traderPrivatePatchV2OrdersOrderId($this->extend($request, $params));
+        $request['client_order_id'] = $this->generate_client_order_id($paramsTimeInForce);
+        $response = $this->traderPrivatePatchV2OrdersOrderId($this->extend($request, $this->omit($paramsTimeInForce, array( 'clientOrderId' ))));
         return $this->parse_order($response, $market);
     }
 
@@ -1526,8 +1504,8 @@ class alpaca extends Exchange {
         //    }
         //
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $alpacaStatus = $this->safe_string($order, 'status');
         $status = $this->parse_order_status($alpacaStatus);
         $feeValue = $this->safe_string($order, 'commission');
@@ -1569,10 +1547,10 @@ class alpaca extends Exchange {
             'trades' => null,
             'fee' => $fee,
             'info' => $order,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'pending_new' => 'open',
             'accepted' => 'open',
@@ -1596,7 +1574,7 @@ class alpaca extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_time_in_force(?string $timeInForce) {
+    public function parse_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'day' => 'Day', // equities-only value kept as-is deliberately: crypto orders reject it with 42210000, verified live 2026-09-13, and the unified set has no day spelling either way
             'gtc' => 'GTC',
@@ -1632,17 +1610,17 @@ class alpaca extends Exchange {
         }
         $until = $this->safe_integer($params, 'until');
         if ($until !== null) {
-            $params = $this->omit($params, 'until');
             $request['until'] = $this->iso8601($until);
         }
+        $paramsOmitted = ($until !== null) ? $this->omit($params, 'until') : $params;
         if ($since !== null) {
             $request['after'] = $this->iso8601($since);
         }
         if ($limit !== null) {
             $request['page_size'] = $limit;
         }
-        list($request, $params) = $this->handle_until_option('until', $request, $params);
-        $response = $this->traderPrivateGetV2AccountActivitiesActivityType($this->extend($request, $params));
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('until', $request, $paramsOmitted);
+        $response = $this->traderPrivateGetV2AccountActivitiesActivityType($this->extend($requestUntil, $paramsUntil));
         //
         //     [
         //         {
@@ -1754,7 +1732,7 @@ class alpaca extends Exchange {
         return $this->parse_deposit_address($response, $currency);
     }
 
-    public function parse_deposit_address(mixed $depositAddress, ?array $currency = null): array {
+    public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
         //
         //     {
         //         "asset_id": "4fa30c85-77b7-4cbc-92dd-7b7513640aad",
@@ -1764,7 +1742,7 @@ class alpaca extends Exchange {
         //
         $parsedCurrency = null;
         if ($currency !== null) {
-            $parsedCurrency = $currency['id'];
+            $parsedCurrency = $this->safe_string($currency, 'id');
         }
         return array(
             'info' => $depositAddress,
@@ -1775,7 +1753,7 @@ class alpaca extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -1784,25 +1762,25 @@ class alpaca extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag a memo for the transaction
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        $this->check_address($address);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             $this->load_markets();
         }
         $currency = $this->currency($code);
-        if (($tag !== null) && ($tag !== '')) {
-            $address = $address . ':' . $tag;
-        }
+        $tagSuffix = $this->safe_string($params, 'tag', '');
+        $taggedAddress = $address . ':' . $tagSuffix;
+        $addressValue = ($tagSuffix !== '') ? $taggedAddress : $address;
         $request = array(
             'asset' => $currency['id'],
-            'address' => $address,
+            'address' => $addressValue,
             'amount' => $this->number_to_string($amount),
         );
-        $response = $this->traderPrivatePostV2WalletsTransfers($this->extend($request, $params));
+        $response = $this->traderPrivatePostV2WalletsTransfers($this->extend($request, $paramsWithdrawTag));
         //
         //     {
         //         "id": "e27b70a6-5610-40d7-8468-a516a284b776",
@@ -1828,7 +1806,7 @@ class alpaca extends Exchange {
         $this->options['sandboxMode'] = $enable;
     }
 
-    public function fetch_transactions_helper(mixed $type, mixed $code, mixed $since, mixed $limit, mixed $params): array {
+    public function fetch_transactions_helper(string $type, ?string $code, ?int $since, ?int $limit, mixed $params): array {
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -1837,7 +1815,7 @@ class alpaca extends Exchange {
             $currency = $this->currency($code);
         }
         $sandboxMode = $this->isSandboxModeEnabled || $this->safe_bool($this->options, 'sandboxMode', false);
-        if ($sandboxMode === true) {
+        if ($sandboxMode) {
             // paper-trading hosts do not serve the crypto wallets api at all, so route
             // through the account activities ledger instead, filtered to transfer-like
             // entries, see https://github.com/ccxt/ccxt/issues/24847
@@ -1866,7 +1844,10 @@ class alpaca extends Exchange {
                 $activityType = $this->safe_string($entry, 'activity_type');
                 $amount = $this->safe_string($entry, 'net_amount');
                 $isIncoming = ($activityType === 'CSD') || (($activityType === 'TRANS') && !Precise::string_lt($amount, '0'));
-                $entryDirection = $isIncoming ? 'INCOMING' : 'OUTGOING';
+                $entryDirection = 'OUTGOING';
+                if ($isIncoming) {
+                    $entryDirection = 'INCOMING';
+                }
                 if (($type === 'BOTH') || ($entryDirection === $type)) {
                     $filtered[] = $entry;
                 }
@@ -1920,7 +1901,8 @@ class alpaca extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        return $this->fetch_transactions_helper('BOTH', $code, $since, $limit, $params);
+        $transactions = $this->fetch_transactions_helper('BOTH', $code, $since, $limit, $params);
+        return $this->to_array($transactions);
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1935,7 +1917,8 @@ class alpaca extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
-        return $this->fetch_transactions_helper('INCOMING', $code, $since, $limit, $params);
+        $transactions = $this->fetch_transactions_helper('INCOMING', $code, $since, $limit, $params);
+        return $this->to_array($transactions);
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1950,7 +1933,8 @@ class alpaca extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
-        return $this->fetch_transactions_helper('OUTGOING', $code, $since, $limit, $params);
+        $transactions = $this->fetch_transactions_helper('OUTGOING', $code, $since, $limit, $params);
+        return $this->to_array($transactions);
     }
 
     public function parse_transaction(array $transaction, ?array $currency = null): array {
@@ -2001,7 +1985,8 @@ class alpaca extends Exchange {
         if ($activityType !== null) {
             $netAmount = $this->safe_string($transaction, 'net_amount');
             $isIncoming = ($activityType === 'CSD') || (($activityType === 'TRANS') && !Precise::string_lt($netAmount, '0'));
-            $timestamp = $this->parse8601($this->safe_string($transaction, 'date') . 'T00:00:00Z');
+            $date = $this->safe_string($transaction, 'date', '');
+            $timestamp = $this->parse8601($date . 'T00:00:00Z');
             $datetime = $this->iso8601($timestamp);
             $type = $isIncoming ? 'deposit' : 'withdrawal';
             $amount = $this->parse_number(Precise::string_abs($netAmount));
@@ -2023,14 +2008,14 @@ class alpaca extends Exchange {
             $txid = $this->safe_string($transaction, 'tx_hash');
             $datetime = $this->safe_string($transaction, 'created_at');
             $timestamp = $this->parse8601($datetime);
-            $network = $this->safe_string($transaction, 'chain');
             $address = $this->safe_string($transaction, 'to_address');
             $addressTo = $this->safe_string($transaction, 'to_address');
             $addressFrom = $this->safe_string($transaction, 'from_address');
             $type = $this->parse_transaction_type($this->safe_string($transaction, 'direction'));
-            $amount = $this->safe_number($transaction, 'amount');
+            $amount = $this->parse_number($this->safe_string($transaction, 'amount'));
             $currencyId = $this->safe_string($transaction, 'asset');
             $code = $this->safe_currency_code($currencyId, $currency);
+            $network = $this->network_id_to_code($this->safe_string($transaction, 'chain'), $code);
             $status = $this->parse_transaction_status($this->safe_string($transaction, 'status'));
             $fees = $this->safe_string($transaction, 'fees');
             $networkFee = $this->safe_string($transaction, 'network_fee');
@@ -2064,7 +2049,7 @@ class alpaca extends Exchange {
         );
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             // crypto wallets api
             'PROCESSING' => 'pending',
@@ -2160,7 +2145,7 @@ class alpaca extends Exchange {
         return $this->parse_balance($response);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         //
         // crypto holdings live on the positions endpoint, the account endpoint carries only the cash currency
         //
@@ -2197,9 +2182,9 @@ class alpaca extends Exchange {
             $result[$code] = $cashAccount;
         }
         for ($i = 0; $i < count($positions); $i++) {
-            $position = $positions[$i];
-            $positionSymbol = $this->safe_string($position, 'symbol');
-            if ($positionSymbol === null) {
+            $position = $this->safe_dict($positions, $i);
+            $positionSymbol = $this->safe_string($position, 'symbol', '');
+            if ($positionSymbol === '') {
                 continue;
             }
             $baseId = null;
@@ -2209,7 +2194,7 @@ class alpaca extends Exchange {
             } else {
                 // crypto position symbols come compressed with a USD tail, e.g. BTCUSD or USDTUSD
                 $baseLength = strlen($positionSymbol) - 3;
-                if (($baseLength > 0) && (mb_substr($positionSymbol, $baseLength) === 'USD')) {
+                if (($baseLength > 0) && str_ends_with($positionSymbol, 'USD')) {
                     $baseId = mb_substr($positionSymbol, 0, $baseLength - 0);
                 }
             }
@@ -2227,29 +2212,34 @@ class alpaca extends Exchange {
         return $this->safe_balance($result);
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
         $endpoint = '/' . $this->implode_params($path, $params);
-        $url = $this->implode_hostname($this->urls['api'][$api[0]]);
-        $headers = ($headers !== null) ? $headers : array();
+        $baseApiUrl = $this->safe_string($this->urls['api'], $api[0]);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $headersValue = array();
         if ($api[1] === 'private') {
             $this->check_required_credentials();
-            $headers['APCA-API-KEY-ID'] = $this->apiKey;
-            $headers['APCA-API-SECRET-KEY'] = $this->secret;
+            $headersValue['APCA-API-KEY-ID'] = $this->apiKey;
+            $headersValue['APCA-API-SECRET-KEY'] = $this->secret;
         }
         $query = $this->omit($params, $this->extract_params($path));
+        $bodyJson = null;
         if (count($query) > 0) {
             if (($method === 'GET') || ($method === 'DELETE')) {
                 $endpoint .= '?' . $this->urlencode($query);
             } else {
-                $body = $this->json($query);
-                $headers['Content-Type'] = 'application/json';
+                $bodyJson = $this->json($query);
+                $headersValue['Content-Type'] = 'application/json';
             }
         }
-        $url = $url . $endpoint;
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $url = $this->implode_hostname($baseApiUrl) . $endpoint;
+        $bodyResolved = $bodyJson;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersValue );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // default error handler
         }
@@ -2259,15 +2249,15 @@ class alpaca extends Exchange {
         // }
         $feedback = $this->id . ' ' . $body;
         $errorCode = $this->safe_string($response, 'code');
-        if ($code !== null) {
-            $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
-        }
+        // code is an int: it is never undefined, the guard was dead
+        $this->throw_exactly_matched_exception($this->exceptions['exact'], $errorCode, $feedback);
         $message = $this->safe_string($response, 'message');
         if ($message !== null) {
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
             $codeAsString = (string) $code;
-            if (($code < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
+            $statusCode = $this->parse_to_int($code);
+            if (($statusCode < 400) || !(is_array($this->httpExceptions) && array_key_exists($codeAsString ?? '', $this->httpExceptions))) {
                 // an error envelope must always throw — also for statuses the http-status handler has no entry for
                 throw new ExchangeError($feedback);
             }

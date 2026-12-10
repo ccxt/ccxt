@@ -6,7 +6,7 @@ import Exchange from './abstract/coinbaseexchange.js';
 import { InsufficientFunds, ArgumentsRequired, ExchangeError, InvalidOrder, InvalidAddress, AuthenticationError, OrderNotFound, OnMaintenance, PermissionDenied, RateLimitExceeded } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Strings, Market, Currency, CurrencyInterface, Num, Account, Currencies, TradingFees, Dict, Fee, int, List, LedgerEntry, DepositAddress, NullableDict, Endpoint } from './base/types.js';
+import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, Balances, Str, Transaction, Ticker, OrderBook, Tickers, Strings, Market, Currency, CurrencyInterface, Num, Account, Currencies, TradingFees, Dict, Fee, int, List, LedgerEntry, DepositAddress, NullableDict, Endpoint, Bool } from './base/types.js';
 
 // ----------------------------------------------------------------------------
 
@@ -19,7 +19,7 @@ import type { Int, OrderSide, OrderType, Trade, OHLCV, Order, Balances, Str, Tra
  * class instead. For Coinbase International derivatives see coinbaseinternational.
  */
 export default class coinbaseexchange extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'coinbaseexchange',
             'name': 'Coinbase Exchange',
@@ -187,7 +187,7 @@ export default class coinbaseexchange extends Exchange {
                     'get': {
                         'address-book': { 'cost': 1 } as Endpoint<List>,
                         'address-book/counterparty': { 'cost': 1 } as Endpoint<List>,
-                        'accounts': { 'cost': 1 } as Endpoint<Dict>,
+                        'accounts': { 'cost': 1 } as Endpoint<List>,
                         'accounts/{id}': { 'cost': 1 } as Endpoint<Dict>,
                         'accounts/{id}/holds': { 'cost': 1 } as Endpoint<List>,
                         'accounts/{id}/ledger': { 'cost': 1 } as Endpoint<List>,
@@ -400,10 +400,10 @@ export default class coinbaseexchange extends Exchange {
                 'networks': {
                     'BTC': 'bitcoin',
                     // LIGHTNING unsupported
-                    'ETH': 'ethereum',
-                    // TRON unsupported
+                    'ERC20': 'ethereum',
+                    // TRC20 unsupported
                     'SOL': 'solana',
-                    // BSC unsupported
+                    // BEP20 unsupported
                     'ARBITRUM': 'arbitrum',
                     'AVAXC': 'avacchain',
                     'MATIC': 'polygon',
@@ -411,7 +411,7 @@ export default class coinbaseexchange extends Exchange {
                     'SUI': 'sui',
                     'OP': 'optimism',
                     'NEAR': 'near',
-                    // CRONOS unsupported
+                    // CRC20 unsupported
                     // GNO unsupported
                     'APT': 'aptos',
                     // SCROLL unsupported
@@ -553,7 +553,7 @@ export default class coinbaseexchange extends Exchange {
         const code = this.safeCurrencyCode (id);
         const details = this.safeDict (rawCurrency, 'details', {});
         const networks: Dict = {};
-        const supportedNetworks = this.safeList (rawCurrency, 'supported_networks', []);
+        const supportedNetworks: Dict[] = this.safeList (rawCurrency, 'supported_networks', []);
         for (let j = 0; j < supportedNetworks.length; j++) {
             const network = supportedNetworks[j];
             const networkId = this.safeString (network, 'id');
@@ -663,16 +663,21 @@ export default class coinbaseexchange extends Exchange {
         //     ]
         //
         const result: Market[] = [];
-        const rawMarkets = this.toArray (response);
+        const rawMarkets: Dict[] = this.toArray (response);
         for (let i = 0; i < rawMarkets.length; i++) {
             const market = rawMarkets[i];
             const id = this.safeString (market, 'id');
-            const [ baseId, quoteId ] = (id as string).split ('-');
+            const parts: string[] = (id as string).split ('-');
+            const baseId = parts[0];
+            const quoteId = parts[1];
             // BTCAUCTION-USD vs BTC-USD conflict workaround, see the output sample above
             // const baseId = this.safeString (market, 'base_currency');
             // const quoteId = this.safeString (market, 'quote_currency');
             const base = this.safeCurrencyCode (baseId);
             const quote = this.safeCurrencyCode (quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             const status = this.safeString (market, 'status');
             result.push (this.extend (this.fees['trading'], {
                 'id': id,
@@ -784,10 +789,11 @@ export default class coinbaseexchange extends Exchange {
         };
     }
 
-    override parseBalance (response: any): Balances {
+    parseBalanceList (response: Dict[]): Balances {
         const result: Dict = { 'info': response };
-        for (let i = 0; i < response.length; i++) {
-            const balance = response[i];
+        const rawBalances = this.toArray (response);
+        for (let i = 0; i < rawBalances.length; i++) {
+            const balance = this.safeDict (rawBalances, i);
             const currencyId = this.safeString (balance, 'currency');
             const code = this.safeCurrencyCode (currencyId);
             const account = this.account ();
@@ -814,7 +820,7 @@ export default class coinbaseexchange extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.privateGetAccounts (params);
-        return this.parseBalance (response);
+        return this.parseBalanceList (response);
     }
 
     /**
@@ -902,19 +908,15 @@ export default class coinbaseexchange extends Exchange {
         let low: Str = undefined;
         let open: Str = undefined;
         let volume: Str = undefined;
-        const symbol = (market === undefined) ? undefined : market['symbol'];
-        if (Array.isArray (ticker)) {
-            last = this.safeString (ticker, 4);
-        } else {
-            timestamp = this.parse8601 (this.safeString (ticker, 'time'));
-            bid = this.safeString (ticker, 'bid');
-            ask = this.safeString (ticker, 'ask');
-            high = this.safeString (ticker, 'high');
-            low = this.safeString (ticker, 'low');
-            open = this.safeString (ticker, 'open');
-            last = this.safeString2 (ticker, 'price', 'last');
-            volume = this.safeString (ticker, 'volume');
-        }
+        const symbol = this.safeString (market, 'symbol');
+        timestamp = this.parse8601 (this.safeString (ticker, 'time'));
+        bid = this.safeString (ticker, 'bid');
+        ask = this.safeString (ticker, 'ask');
+        high = this.safeString (ticker, 'high');
+        low = this.safeString (ticker, 'low');
+        open = this.safeString (ticker, 'open');
+        last = this.safeString2 (ticker, 'price', 'last');
+        volume = this.safeString (ticker, 'volume');
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -939,6 +941,40 @@ export default class coinbaseexchange extends Exchange {
         }, market);
     }
 
+    parseTickerList (ticker: List, market: Market = undefined): Ticker {
+        //
+        //      [
+        //         1639472400, // timestamp
+        //         4.26, // low
+        //         4.38, // high
+        //         4.35, // open
+        //         4.27 // close
+        //      ]
+        //
+        return this.safeTicker ({
+            'symbol': this.safeString (market, 'symbol'),
+            'timestamp': undefined,
+            'datetime': undefined,
+            'high': undefined,
+            'low': undefined,
+            'bid': undefined,
+            'bidVolume': undefined,
+            'ask': undefined,
+            'askVolume': undefined,
+            'vwap': undefined,
+            'open': undefined,
+            'close': this.safeString (ticker, 4),
+            'last': this.safeString (ticker, 4),
+            'previousClose': undefined,
+            'change': undefined,
+            'percentage': undefined,
+            'average': undefined,
+            'baseVolume': undefined,
+            'quoteVolume': undefined,
+            'info': ticker,
+        }, market);
+    }
+
     /**
      * @method
      * @name coinbaseexchange#fetchTickers
@@ -952,7 +988,7 @@ export default class coinbaseexchange extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const request: Dict = {};
         const response = await this.publicGetProductsSparkLines (this.extend (request, params));
         //
@@ -981,12 +1017,11 @@ export default class coinbaseexchange extends Exchange {
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const entry = this.safeList (response, marketId, []);
-            const first = this.safeList (entry, 0, []);
             const market = this.safeMarket (marketId, undefined, delimiter);
-            const symbol = market['symbol'];
-            result[symbol] = this.parseTicker (first, market);
+            const symbol = this.safeString (market, 'symbol', '');
+            result[symbol] = this.parseTickerList (this.safeList (entry, 0, []), market);
         }
-        return this.filterByArrayTickers (result, 'symbol', symbols);
+        return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
 
     /**
@@ -1064,38 +1099,42 @@ export default class coinbaseexchange extends Exchange {
         //
         const timestamp = this.parse8601 (this.safeString2 (trade, 'time', 'created_at'));
         const marketId = this.safeString (trade, 'product_id');
-        market = this.safeMarket (marketId, market, '-');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-');
         let feeRate: Str = undefined;
         let takerOrMaker: Str = undefined;
         let cost: Str = undefined;
-        const feeCurrencyId = this.safeStringLower (market, 'quoteId');
+        const feeCurrencyId = this.safeStringLower (marketResolved, 'quoteId');
         if (feeCurrencyId !== undefined) {
             const costField = feeCurrencyId + '_value';
             cost = this.safeString (trade, costField);
             const liquidity = this.safeString (trade, 'liquidity');
             if (liquidity !== undefined) {
                 takerOrMaker = (liquidity === 'T') ? 'taker' : 'maker';
-                feeRate = this.safeString (market, takerOrMaker);
+                feeRate = this.safeString (marketResolved, takerOrMaker);
             }
         }
         const feeCost = this.safeString2 (trade, 'fill_fees', 'fee');
         const fee = {
             'cost': feeCost,
-            'currency': market['quote'],
+            'currency': marketResolved['quote'],
             'rate': feeRate,
         };
         const id = this.safeString (trade, 'trade_id');
-        let side = (trade['side'] === 'buy') ? 'sell' : 'buy';
+        const rawSide = this.safeString (trade, 'side');
+        let side: Str = 'buy';
+        if (rawSide === 'buy') {
+            side = 'sell';
+        }
         const orderId = this.safeString (trade, 'order_id');
         // Coinbase Pro returns inverted side to fetchMyTrades vs fetchTrades
         const makerOrderId = this.safeString (trade, 'maker_order_id');
         const takerOrderId = this.safeString (trade, 'taker_order_id');
         if ((orderId !== undefined) || ((makerOrderId !== undefined) && (takerOrderId !== undefined))) {
-            side = (trade['side'] === 'buy') ? 'buy' : 'sell';
+            side = (rawSide === 'buy') ? 'buy' : 'sell';
         }
         const price = this.safeString (trade, 'price');
         const amount = this.safeString (trade, 'size');
-        const symbol = market['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         return this.safeTrade ({
             'id': id,
             'order': orderId,
@@ -1110,7 +1149,7 @@ export default class coinbaseexchange extends Exchange {
             'amount': amount,
             'fee': fee,
             'cost': cost,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1130,10 +1169,9 @@ export default class coinbaseexchange extends Exchange {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchMyTrades() requires a symbol argument');
         }
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchMyTrades', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, params, 100) as Trade[];
+            return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, paramsPaginate, 100) as Trade[];
         }
         if (this.markets === undefined) {
             await this.loadMarkets ();
@@ -1148,12 +1186,12 @@ export default class coinbaseexchange extends Exchange {
         if (since !== undefined) {
             request['start_date'] = this.iso8601 (since);
         }
-        const until = this.safeValue2 (params, 'until', 'end_date');
+        const until = this.safeInteger2 (paramsPaginate, 'until', 'end_date');
         if (until !== undefined) {
-            params = this.omit (params, [ 'until' ]);
             request['end_date'] = this.iso8601 (until);
         }
-        const response = await this.privateGetFills (this.extend (request, params));
+        const paramsUntil: Dict = (until !== undefined) ? this.omit (paramsPaginate, [ 'until' ]) : paramsPaginate;
+        const response = await this.privateGetFills (this.extend (request, paramsUntil));
         return this.parseTrades (response, market, since, limit);
     }
 
@@ -1217,8 +1255,9 @@ export default class coinbaseexchange extends Exchange {
         const maker = this.safeNumber (response, 'maker_fee_rate');
         const taker = this.safeNumber (response, 'taker_fee_rate');
         const result: Dict = {};
-        for (let i = 0; i < this.symbols.length; i++) {
-            const symbol = this.symbols[i];
+        const symbols: string[] = this.symbols;
+        for (let i = 0; i < symbols.length; i++) {
+            const symbol = symbols[i];
             result[symbol] = {
                 'info': response,
                 'symbol': symbol,
@@ -1270,10 +1309,9 @@ export default class coinbaseexchange extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, params, 300) as OHLCV[];
+            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 300) as OHLCV[];
         }
         const market = this.market (symbol);
         const parsedTimeframe = this.safeInteger (this.timeframes, timeframe);
@@ -1285,28 +1323,30 @@ export default class coinbaseexchange extends Exchange {
         } else {
             request['granularity'] = timeframe;
         }
-        const until = this.safeValue2 (params, 'until', 'end');
-        params = this.omit (params, [ 'until' ]);
+        const until = this.safeInteger2 (paramsPaginate, 'until', 'end');
+        const paramsOmitted: Dict = this.omit (paramsPaginate, [ 'until' ]);
+        // https://docs.pro.coinbase.com/#get-historic-rates max = 300
+        let cappedLimit = 300;
+        if (limit !== undefined) {
+            cappedLimit = this.parseToInt (Math.min (limit, 300));
+        }
+        const limitResolved = (since !== undefined) ? cappedLimit : limit;
         if (since !== undefined) {
             request['start'] = this.iso8601 (since);
-            if (limit === undefined) {
-                // https://docs.pro.coinbase.com/#get-historic-rates
-                limit = 300; // max = 300
-            } else {
-                limit = Math.min (300, limit);
-            }
             if (until === undefined) {
-                const parsedTimeframeMilliseconds = (parsedTimeframe as number) * 1000;
-                if (this.isRoundNumber (since % parsedTimeframeMilliseconds)) {
-                    request['end'] = this.iso8601 (this.sum ((limit - 1) * parsedTimeframeMilliseconds, since));
-                } else {
-                    request['end'] = this.iso8601 (this.sum (limit * parsedTimeframeMilliseconds, since));
+                if (parsedTimeframe !== undefined) {
+                    const parsedTimeframeMilliseconds = parsedTimeframe * 1000;
+                    if (this.isRoundNumber (since % parsedTimeframeMilliseconds)) {
+                        request['end'] = this.iso8601 (this.sum ((cappedLimit * parsedTimeframeMilliseconds) - parsedTimeframeMilliseconds, since));
+                    } else {
+                        request['end'] = this.iso8601 (this.sum (cappedLimit * parsedTimeframeMilliseconds, since));
+                    }
                 }
             } else {
                 request['end'] = this.iso8601 (until);
             }
         }
-        const response = await this.publicGetProductsIdCandles (this.extend (request, params));
+        const response = await this.publicGetProductsIdCandles (this.extend (request, paramsOmitted));
         //
         //     [
         //         [1591514160,0.02507,0.02507,0.02507,0.02507,0.02816506],
@@ -1314,7 +1354,7 @@ export default class coinbaseexchange extends Exchange {
         //         [1591514040,0.02505,0.02507,0.02505,0.02507,0.19918178]
         //     ]
         //
-        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limit);
+        return this.parseOHLCVs (this.toArray (response), market, timeframe, since, limitResolved);
     }
 
     /**
@@ -1335,7 +1375,7 @@ export default class coinbaseexchange extends Exchange {
         return this.safeTimestamp (response, 'epoch');
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'pending': 'open',
             'active': 'open',
@@ -1371,7 +1411,7 @@ export default class coinbaseexchange extends Exchange {
         //
         const timestamp = this.parse8601 (this.safeString (order, 'created_at'));
         const marketId = this.safeString (order, 'product_id');
-        market = this.safeMarket (marketId, market, '-');
+        const marketResolved: Market = this.safeMarket (marketId, market, '-');
         let status = this.parseOrderStatus (this.safeString (order, 'status'));
         const doneReason = this.safeString (order, 'done_reason');
         if ((status === 'closed') && (doneReason === 'canceled')) {
@@ -1386,7 +1426,7 @@ export default class coinbaseexchange extends Exchange {
         if (feeCost !== undefined) {
             fee = {
                 'cost': feeCost,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
                 'rate': undefined,
             };
         }
@@ -1405,7 +1445,7 @@ export default class coinbaseexchange extends Exchange {
             'datetime': this.iso8601 (timestamp),
             'lastTradeTimestamp': undefined,
             'status': status,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': timeInForce,
             'postOnly': postOnly,
@@ -1419,7 +1459,7 @@ export default class coinbaseexchange extends Exchange {
             'fee': fee,
             'average': undefined,
             'trades': undefined,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1444,8 +1484,8 @@ export default class coinbaseexchange extends Exchange {
             response = await this.privateGetOrdersId (this.extend (request, params));
         } else {
             request['client_oid'] = clientOrderId;
-            params = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
-            response = await this.privateGetOrdersClientClientOid (this.extend (request, params));
+            const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
+            response = await this.privateGetOrdersClientClientOid (this.extend (request, paramsOmitted));
         }
         return this.parseOrder (response);
     }
@@ -1512,10 +1552,9 @@ export default class coinbaseexchange extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchOpenOrders', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOpenOrders', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic ('fetchOpenOrders', symbol, since, limit, params, 100) as Order[];
+            return await this.fetchPaginatedCallDynamic ('fetchOpenOrders', symbol, since, limit, paramsPaginate, 100) as Order[];
         }
         const request: Dict = {};
         let market: Market = undefined;
@@ -1529,12 +1568,12 @@ export default class coinbaseexchange extends Exchange {
         if (since !== undefined) {
             request['start_date'] = this.iso8601 (since);
         }
-        const until = this.safeValue2 (params, 'until', 'end_date');
+        const until = this.safeInteger2 (paramsPaginate, 'until', 'end_date');
         if (until !== undefined) {
-            params = this.omit (params, [ 'until' ]);
             request['end_date'] = this.iso8601 (until);
         }
-        const response = await this.privateGetOrders (this.extend (request, params));
+        const paramsUntil: Dict = (until !== undefined) ? this.omit (paramsPaginate, [ 'until' ]) : paramsPaginate;
+        const response = await this.privateGetOrders (this.extend (request, paramsUntil));
         return this.parseOrders (response, market, since, limit);
     }
 
@@ -1608,29 +1647,29 @@ export default class coinbaseexchange extends Exchange {
             request['time_in_force'] = timeInForce;
         }
         const postOnly = this.safeBool2 (params, 'postOnly', 'post_only', false);
-        if (postOnly === true) {
+        if (postOnly) {
             request['post_only'] = true;
         }
-        params = this.omit (params, [ 'timeInForce', 'time_in_force', 'stopPrice', 'stop_price', 'clientOrderId', 'client_oid', 'postOnly', 'post_only', 'triggerPrice' ]);
+        const paramsOmitted: Dict = this.omit (params, [ 'timeInForce', 'time_in_force', 'stopPrice', 'stop_price', 'clientOrderId', 'client_oid', 'postOnly', 'post_only', 'triggerPrice' ]);
+        const costParam = this.safeNumber2 (paramsOmitted, 'cost', 'funds');
+        const omitCost = (type === 'market') && (costParam !== undefined);
+        let paramsCost: Dict = paramsOmitted;
+        if (omitCost) {
+            paramsCost = this.omit (paramsOmitted, [ 'cost', 'funds' ]);
+        }
         if (type === 'limit') {
             request['price'] = this.priceToPrecision (symbol, price);
             request['size'] = this.amountToPrecision (symbol, amount);
         } else if (type === 'market') {
-            let cost = this.safeNumber2 (params, 'cost', 'funds');
-            if (cost === undefined) {
-                if (price !== undefined) {
-                    cost = amount * price;
-                }
-            } else {
-                params = this.omit (params, [ 'cost', 'funds' ]);
-            }
-            if (cost !== undefined) {
-                request['funds'] = this.costToPrecision (symbol, cost);
+            if (costParam !== undefined) {
+                request['funds'] = this.costToPrecision (symbol, costParam);
+            } else if (price !== undefined) {
+                request['funds'] = this.costToPrecision (symbol, Precise.stringMul (this.numberToString (amount), this.numberToString (price)));
             } else {
                 request['size'] = this.amountToPrecision (symbol, amount);
             }
         }
-        const response = await this.privatePostOrders (this.extend (request, params));
+        const response = await this.privatePostOrders (this.extend (request, paramsCost));
         //
         //     {
         //         "id": "d0c5340b-6d6c-49d9-b567-48c4bfca13d2",
@@ -1675,8 +1714,8 @@ export default class coinbaseexchange extends Exchange {
             request['id'] = id;
         } else {
             request['client_oid'] = clientOrderId;
-            params = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
         }
+        const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'client_oid' ]);
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
@@ -1684,9 +1723,9 @@ export default class coinbaseexchange extends Exchange {
         }
         let response = undefined;
         if (clientOrderId === undefined) {
-            response = await this.privateDeleteOrdersId (this.extend (request, params));
+            response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
         } else {
-            response = await this.privateDeleteOrdersClientClientOid (this.extend (request, params));
+            response = await this.privateDeleteOrdersClientClientOid (this.extend (request, paramsOmitted));
         }
         return this.safeOrder ({ 'info': response });
     }
@@ -1714,7 +1753,7 @@ export default class coinbaseexchange extends Exchange {
         return [ this.safeOrder ({ 'info': response }) ];
     }
 
-    override async fetchPaymentMethods (params: Dict = {}): Promise<Dict> {
+    override async fetchPaymentMethods (params: Dict = {}): Promise<Dict[]> {
         return await this.privateGetPaymentMethods (params);
     }
 
@@ -1727,13 +1766,13 @@ export default class coinbaseexchange extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    override async withdraw (code: string, amount: number, address: string, tag: Str = undefined, params: Dict = {}): Promise<Transaction> {
-        [ tag, params ] = this.handleWithdrawTagAndParams (tag, params);
-        this.checkAddress (address);
+    override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
+        const [ tagWithdrawTag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
+        this.checkAddress (address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -1743,16 +1782,16 @@ export default class coinbaseexchange extends Exchange {
             'amount': amount,
         };
         let response = undefined;
-        if ('payment_method_id' in params) {
-            response = await this.privatePostWithdrawalsPaymentMethod (this.extend (request, params));
-        } else if ('coinbase_account_id' in params) {
-            response = await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, params));
+        if ('payment_method_id' in paramsWithdrawTag) {
+            response = await this.privatePostWithdrawalsPaymentMethod (this.extend (request, paramsWithdrawTag));
+        } else if ('coinbase_account_id' in paramsWithdrawTag) {
+            response = await this.privatePostWithdrawalsCoinbaseAccount (this.extend (request, paramsWithdrawTag));
         } else {
             request['crypto_address'] = address;
-            if (tag !== undefined) {
-                request['destination_tag'] = tag;
+            if (tagWithdrawTag !== undefined) {
+                request['destination_tag'] = tagWithdrawTag;
             }
-            response = await this.privatePostWithdrawalsCrypto (this.extend (request, params));
+            response = await this.privatePostWithdrawalsCrypto (this.extend (request, paramsWithdrawTag));
         }
         if (response === undefined) {
             throw new ExchangeError (this.id + ' withdraw() error: ' + this.json (response));
@@ -1886,17 +1925,18 @@ export default class coinbaseexchange extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // default 100
         }
-        const until = this.safeValue2 (params, 'until', 'end_date');
+        const until = this.safeInteger2 (params, 'until', 'end_date');
         if (until !== undefined) {
-            params = this.omit (params, [ 'until' ]);
             request['end_date'] = this.iso8601 (until);
         }
-        const response = await this.privateGetAccountsIdLedger (this.extend (request, params));
+        const paramsUntil: Dict = this.omit (params, [ 'until' ]);
+        const response = await this.privateGetAccountsIdLedger (this.extend (request, paramsUntil));
         const entries = this.toArray (response);
+        const entriesWithCurrency = [];
         for (let i = 0; i < entries.length; i++) {
-            entries[i]['currency'] = code;
+            entriesWithCurrency.push (this.extend (entries[i], { 'currency': code }));
         }
-        return this.parseLedger (entries, currency, since, limit);
+        return this.parseLedger (entriesWithCurrency, currency, since, limit);
     }
 
     /**
@@ -1927,7 +1967,7 @@ export default class coinbaseexchange extends Exchange {
                 if (account === undefined) {
                     throw new ExchangeError (this.id + ' fetchDepositsWithdrawals() could not find account id for ' + code);
                 }
-                id = account['id'];
+                id = this.safeString (account, 'id');
             }
         }
         const request: Dict = {};
@@ -1968,12 +2008,14 @@ export default class coinbaseexchange extends Exchange {
             //        }
             //    ]
             //
-            response = this.toArray (transfers);
-            for (let i = 0; i < response.length; i++) {
-                const account_id = this.safeString (response[i], 'account_id');
+            const transferRows: List = this.toArray (transfers);
+            response = [];
+            for (let i = 0; i < transferRows.length; i++) {
+                const row: Dict = this.extend ({}, transferRows[i]);
+                const account_id = this.safeString (row, 'account_id');
                 const account = this.safeDict (this.accountsById, account_id);
-                const codeInner = this.safeString (account, 'code');
-                response[i]['currency'] = codeInner;
+                row['currency'] = this.safeString (account, 'code');
+                response.push (row);
             }
         } else {
             const accountTransfers = await this.privateGetAccountsIdTransfers (this.extend (request, params));
@@ -2003,9 +2045,12 @@ export default class coinbaseexchange extends Exchange {
             //        }
             //    ]
             //
-            response = this.toArray (accountTransfers);
-            for (let i = 0; i < response.length; i++) {
-                response[i]['currency'] = code;
+            const transferRows: List = this.toArray (accountTransfers);
+            response = [];
+            for (let i = 0; i < transferRows.length; i++) {
+                const row: Dict = this.extend ({}, transferRows[i]);
+                row['currency'] = code;
+                response.push (row);
             }
         }
         return this.parseTransactions (response, currency, since, limit);
@@ -2044,12 +2089,12 @@ export default class coinbaseexchange extends Exchange {
     }
 
     parseTransactionStatus (transaction: Dict): string {
-        const canceled = this.safeValue (transaction, 'canceled_at');
+        const canceled = this.safeString (transaction, 'canceled_at');
         if ((canceled !== undefined) && (canceled !== null)) {
             return 'canceled';
         }
-        const processed = this.safeValue (transaction, 'processed_at');
-        const completed = this.safeValue (transaction, 'completed_at');
+        const processed = this.safeString (transaction, 'processed_at');
+        const completed = this.safeString (transaction, 'completed_at');
         if ((completed !== undefined) && (completed !== null)) {
             return 'ok';
         } else if ((processed !== undefined) && (processed !== null)) {
@@ -2094,7 +2139,8 @@ export default class coinbaseexchange extends Exchange {
         const timestamp = this.parse8601 (this.safeString (transaction, 'created_at'));
         const currencyId = this.safeString (transaction, 'currency');
         const code = this.safeCurrencyCode (currencyId, currency);
-        let amount = this.safeNumber (transaction, 'amount');
+        const amountRaw = this.safeNumber (transaction, 'amount');
+        let amount = amountRaw;
         let type = this.safeString (transaction, 'type');
         let address = this.safeString (details, 'crypto_address');
         address = this.safeString (transaction, 'crypto_address', address);
@@ -2108,8 +2154,8 @@ export default class coinbaseexchange extends Exchange {
             address = this.safeString (details, 'sent_to_address', address);
             const feeCost = this.safeNumber (details, 'fee');
             if (feeCost !== undefined) {
-                if (amount !== undefined) {
-                    amount -= feeCost;
+                if (amountRaw !== undefined) {
+                    amount = amountRaw - feeCost;
                 }
                 fee['cost'] = feeCost;
                 fee['currency'] = code;
@@ -2154,14 +2200,15 @@ export default class coinbaseexchange extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        let accounts = this.safeValue (this.options, 'coinbaseAccounts');
+        let accounts = this.safeList (this.options, 'coinbaseAccounts');
         if (accounts === undefined) {
             accounts = await this.privateGetCoinbaseAccounts ();
             this.options['coinbaseAccounts'] = accounts; // cache it
             this.options['coinbaseAccountsByCurrencyId'] = this.indexBy (accounts, 'currency');
         }
         const currencyId = currency['id'];
-        const account = this.safeDict (this.options['coinbaseAccountsByCurrencyId'], currencyId);
+        const accountsByCurrencyId = this.safeDict (this.options, 'coinbaseAccountsByCurrencyId');
+        const account = this.safeDict (accountsByCurrencyId, currencyId);
         if (account === undefined) {
             // eslint-disable-next-line quotes
             throw new InvalidAddress (this.id + " createDepositAddress() could not find currency code " + code + " with id = " + currencyId + " in this.options['coinbaseAccountsByCurrencyId']");
@@ -2181,7 +2228,10 @@ export default class coinbaseexchange extends Exchange {
         } as DepositAddress;
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const apiName = api[0];
+        let requestHeaders: NullableDict = undefined;
+        let requestBody: Str = undefined;
         let request = '/' + this.implodeParams (path, params);
         const query = this.omit (params, this.extractParams (path));
         if (method === 'GET') {
@@ -2189,15 +2239,19 @@ export default class coinbaseexchange extends Exchange {
                 request += '?' + this.urlencode (query);
             }
         }
-        const url = this.implodeHostname (this.urls['api'][api]) + request;
-        if (api === 'private') {
+        const apiUrl = this.safeString (this.urls['api'], apiName);
+        if (apiUrl === undefined) {
+            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        }
+        const url = this.implodeHostname (apiUrl) + request;
+        if (apiName === 'private') {
             this.checkRequiredCredentials ();
             const nonce = this.nonce ().toString ();
             let payload = '';
             if (method !== 'GET') {
                 if (Object.keys (query).length > 0) {
-                    body = this.json (query);
-                    payload = body;
+                    payload = this.json (query);
+                    requestBody = payload;
                 }
             }
             const what = nonce + method + request + payload;
@@ -2208,7 +2262,7 @@ export default class coinbaseexchange extends Exchange {
                 throw new AuthenticationError (this.id + ' sign() invalid base64 secret');
             }
             const signature = this.hmac (this.encode (what), secret, sha256, 'base64');
-            headers = {
+            requestHeaders = {
                 'CB-ACCESS-KEY': this.apiKey,
                 'CB-ACCESS-SIGN': signature,
                 'CB-ACCESS-TIMESTAMP': nonce,
@@ -2216,12 +2270,12 @@ export default class coinbaseexchange extends Exchange {
                 'Content-Type': 'application/json',
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 400) || (code === 404)) {
-            if (body[0] === '{') {
+            if (body.startsWith ('{')) {
                 const message = this.safeString (response, 'message');
                 const feedback = this.id + ' ' + message;
                 this.throwExactlyMatchedException (this.exceptions['exact'], message, feedback);
@@ -2233,12 +2287,11 @@ export default class coinbaseexchange extends Exchange {
         return undefined;
     }
 
-    override async request (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: any = undefined, body: any = undefined, config: any = {}) {
-        const response = await this.fetch2 (path, api, method, params, headers, body, config);
-        if (typeof response !== 'string') {
-            if ('message' in response) {
-                throw new ExchangeError (this.id + ' ' + this.json (response));
-            }
+    override async request (path: string, api: string[] = [ 'public' ], method = 'GET', params: Dict = {}, config: Dict = {}) {
+        const response = await this.fetch2 (path, api, method, params, config);
+        const message = this.safeString (response, 'message');
+        if (message !== undefined) {
+            throw new ExchangeError (this.id + ' ' + this.json (response));
         }
         return response;
     }

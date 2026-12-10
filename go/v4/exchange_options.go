@@ -1,6 +1,44 @@
 package ccxt
 
-import "sync"
+func exceptionMap(raw any) map[string]func(...any) error {
+	src, ok := raw.(map[string]any)
+	if !ok || src == nil {
+		return nil
+	}
+	out := make(map[string]func(...any) error, len(src))
+	for k, v := range src {
+		if fn, ok := v.(func(...any) error); ok && fn != nil {
+			out[k] = fn
+		}
+	}
+	return out
+}
+
+func exceptionSectionsMap(exceptions map[string]any) map[string]map[string]map[string]func(...any) error {
+	if len(exceptions) == 0 {
+		return nil
+	}
+	sections := make(map[string]map[string]map[string]func(...any) error)
+	for sectionKey, sectionVal := range exceptions {
+		sectionMap, ok := sectionVal.(map[string]any)
+		if !ok || sectionMap == nil {
+			continue
+		}
+		sub := make(map[string]map[string]func(...any) error, len(sectionMap))
+		for subKey, subVal := range sectionMap {
+			if em := exceptionMap(subVal); em != nil {
+				sub[subKey] = em
+			}
+		}
+		if len(sub) > 0 {
+			sections[sectionKey] = sub
+		}
+	}
+	if len(sections) == 0 {
+		return nil
+	}
+	return sections
+}
 
 func (this *BaseExchange) initializeProperties(extendedProperties map[string]any) {
 
@@ -9,16 +47,16 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.cacheLoaded = false
 	reqCred := SafeValue(extendedProperties, "requiredCredentials", map[string]interface{}{})
 	this.RequiredCredentials = reqCred.(map[string]interface{})
-	this.ApiKey = SafeString(extendedProperties, "apiKey", nil)
-	this.Secret = SafeString(extendedProperties, "secret", nil)
-	this.Password = SafeString(extendedProperties, "password", nil)
-	this.Login = SafeString(extendedProperties, "login", nil)
-	this.Twofa = SafeString(extendedProperties, "twofa", nil)
-	this.PrivateKey = SafeString(extendedProperties, "privateKey", nil)
-	this.WalletAddress = SafeString(extendedProperties, "walletAddress", nil)
-	this.Token = SafeString(extendedProperties, "token", nil)
-	this.Uid = SafeString(extendedProperties, "uid", nil)
-	this.AccountId = SafeString(extendedProperties, "accountId", nil)
+	this.ApiKey = SafeString(extendedProperties, "apiKey", "").(string)
+	this.Secret = SafeString(extendedProperties, "secret", "").(string)
+	this.Password = SafeString(extendedProperties, "password", "").(string)
+	this.Login = SafeString(extendedProperties, "login", "").(string)
+	this.Twofa = SafeString(extendedProperties, "twofa", "").(string)
+	this.PrivateKey = SafeString(extendedProperties, "privateKey", "").(string)
+	this.WalletAddress = SafeString(extendedProperties, "walletAddress", "").(string)
+	this.Token = SafeString(extendedProperties, "token", "").(string)
+	this.Uid = SafeString(extendedProperties, "uid", "").(string)
+	this.AccountId = SafeString(extendedProperties, "accountId", "").(string)
 
 	this.UserAgents = SafeValue(extendedProperties, "userAgents", map[string]interface{}{
 		"chrome":    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/62.0.3202.94 Safari/537.36",
@@ -35,10 +73,9 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Hostname = SafeString(extendedProperties, "hostname", "").(string)
 	this.Urls = SafeValue(extendedProperties, "urls", map[string]any{}).(map[string]any)
 
-	this.Options = this.MapToSafeMap(this.GetDefaultOptions().(map[string]any))
+	SafeMapReplace(this.Options, this.GetDefaultOptions().(map[string]any))
 	extendedOptions := SafeValue(extendedProperties, "options", map[string]any{}).(map[string]any)
 	for k, v := range extendedOptions {
-		// this.Options[k] = v
 		this.Options.Store(k, v)
 	}
 
@@ -49,15 +86,23 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.Has = SafeValue(extendedProperties, "has", map[string]any{}).(map[string]any)
 	// this.httpExceptions = SafeValue(extendedProperties, "httpExceptions",map[string]any{}).(map[string]any)
 	this.Exceptions = SafeValue(extendedProperties, "exceptions", map[string]any{}).(map[string]any)
+	this.ExceptionsFlat = exceptionMap(this.Exceptions)
+	this.ExceptionsExact = exceptionMap(this.Exceptions["exact"])
+	this.ExceptionsBroad = exceptionMap(this.Exceptions["broad"])
+	this.ExceptionsWs, _ = this.Exceptions["ws"].(map[string]any)
+	this.ExceptionsWsExact = exceptionMap(this.ExceptionsWs["exact"])
+	this.ExceptionsWsBroad = exceptionMap(this.ExceptionsWs["broad"])
+	this.ExceptionsBySection = exceptionSectionsMap(this.Exceptions)
 	propertiesMarkets := SafeValue(extendedProperties, "markets", nil)
 	if propertiesMarkets != nil {
-		this.Markets = this.MapToSafeMap(propertiesMarkets.(map[string]any))
+		SafeMapReplace(this.Markets, this.Extend(propertiesMarkets))
 	}
 	propCurrencies := SafeValue(extendedProperties, "currencies", map[string]any{}).(map[string]any)
 	if len(propCurrencies) > 0 {
-		this.Currencies = this.MapToSafeMap(propCurrencies)
+		SafeMapReplace(this.Currencies, this.Extend(propCurrencies))
 	}
 	this.EnableRateLimit = SafeValue(extendedProperties, "enableRateLimit", true).(bool)
+	this.ValidateServerSsl = SafeBool(extendedProperties, "validateServerSsl", true).(bool)
 	this.RateLimit = SafeFloat(extendedProperties, "rateLimit", -1).(float64)
 	this.RollingWindowSize = SafeFloat(extendedProperties, "rollingWindowSize", 0.0).(float64)
 	this.RateLimiterAlgorithm = SafeString(extendedProperties, "rateLimiterAlgorithm", "leakyBucket").(string)
@@ -66,7 +111,8 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.PaddingMode = int(SafeInteger(extendedProperties, "paddingMode", this.PaddingMode).(int64))
 	this.CommonCurrencies = SafeValue(extendedProperties, "commonCurrencies", map[string]any{}).(map[string]any)
 	subVal := SafeValue(extendedProperties, "substituteCommonCurrencyCodes", true)
-	this.SubstituteCommonCurrencyCodes = subVal != nil && derefScalar(subVal).(bool)
+	this.SubstituteCommonCurrencyCodes = subVal != nil && subVal.(bool)
+	this.NetworkAliases = map[string]any{"ETH": "ERC20", "TRX": "TRC20", "BSC": "BEP20", "BSC20": "BEP20", "CRONOS": "CRC20", "ARB": "ARBITRUM", "ARBONE": "ARBITRUM", "ARBNOVA": "ARBITRUM_NOVA"}
 	this.Name = SafeString(extendedProperties, "name", "").(string)
 	this.HttpsProxy = SafeString(extendedProperties, "httpsProxy", nil)
 	this.HttpProxy = SafeString(extendedProperties, "httpProxy", nil)
@@ -81,27 +127,54 @@ func (this *BaseExchange) initializeProperties(extendedProperties map[string]any
 	this.FetchHistoryCacheSize = SafeValue(extendedProperties, "fetchHistoryCacheSize", 0).(int)
 }
 
-func (this *BaseExchange) MapToSafeMap(input map[string]any) *sync.Map {
+// MapToSafeMap copies the input into a plain dictionary: the safe dictionary type is
+// a plain map now, so the input is no longer wrapped in a concurrent one.
+func (this *BaseExchange) MapToSafeMap(input map[string]any) map[string]any {
 	if input == nil {
 		return nil
 	}
-	var sm sync.Map
+	copied := make(map[string]any, len(input))
 	for k, v := range input {
-		sm.Store(k, v)
+		copied[k] = v
 	}
-	return &sm
+	return copied
 }
 
-func (this *BaseExchange) SafeMapToMap(sm *sync.Map) map[string]any {
-	if sm == nil {
-		return nil
-	}
-	result := make(map[string]any)
-	sm.Range(func(key, value any) bool {
-		if strKey, ok := key.(string); ok {
-			result[strKey] = value
+// CheckRequiredCredentials reads each required credential from its typed string field on BaseExchange.
+func (this *BaseExchange) CheckRequiredCredentials(raise bool) bool {
+	for key, required := range this.RequiredCredentials {
+		if required != true {
+			continue
 		}
-		return true
-	})
-	return result
+		var value string
+		switch key {
+		case "apiKey":
+			value = this.ApiKey
+		case "secret":
+			value = this.Secret
+		case "password":
+			value = this.Password
+		case "uid":
+			value = this.Uid
+		case "accountId":
+			value = this.AccountId
+		case "token":
+			value = this.Token
+		case "login":
+			value = this.Login
+		case "privateKey":
+			value = this.PrivateKey
+		case "walletAddress":
+			value = this.WalletAddress
+		case "twofa":
+			value = this.Twofa
+		}
+		if value == "" {
+			if raise {
+				panic(AuthenticationError(this.Id + " requires \"" + key + "\" credential"))
+			}
+			return false
+		}
+	}
+	return true
 }

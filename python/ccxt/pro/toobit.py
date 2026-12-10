@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -15,7 +15,7 @@ from ccxt.base.errors import NotSupported
 
 class toobit(ccxt.async_support.toobit):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(toobit, self).describe(), {
             'has': {
                 'ws': True,
@@ -26,11 +26,11 @@ class toobit(ccxt.async_support.toobit):
                 'watchOrderBook': True,
                 'watchOrderBookForSymbols': True,
                 'watchOrders': True,
+                'watchPositions': True,
                 'watchTicker': True,
                 'watchTickers': True,
                 'watchTrades': True,
                 'watchTradesForSymbols': True,
-                # 'watchPosition': false,
             },
             'urls': {
                 'api': {
@@ -80,7 +80,32 @@ class toobit(ccxt.async_support.toobit):
             'ping': self.milliseconds(),
         }
 
-    def handle_message(self, client: Client, message: object):
+    def handle_list_message(self, client: Client, message: list):
+        for i in range(0, len(message)):
+            # a non-object element reads as {}, which carries no event name and is ignored
+            self.handle_list_item(client, self.safe_dict(message, i, {}))
+
+    def handle_list_item(self, client: Client, item: dict) -> None:
+        # private streams
+        methods = {
+            'trade': self.handle_trades,
+            'kline': self.handle_ohlcv,
+            'realtimes': self.handle_tickers,
+            'depth': self.handle_order_book_partial_snapshot,
+            'diffDepth': self.handle_order_book,
+            'outboundAccountInfo': self.handle_balance,
+            'outboundContractAccountInfo': self.handle_balance,
+            'executionReport': self.handle_order,
+            'contractExecutionReport': self.handle_order,
+            'ticketInfo': self.handle_my_trade,
+            'outboundContractPositionInfo': self.handle_positions,
+        }
+        event = self.safe_string(item, 'e')
+        method = self.safe_value(methods, event)
+        if method is not None:
+            method(client, item)
+
+    def handle_message(self, client: Client, message: dict):
         #
         # public
         #
@@ -142,22 +167,14 @@ class toobit(ccxt.async_support.toobit):
             'ticketInfo': self.handle_my_trade,
             'outboundContractPositionInfo': self.handle_positions,
         }
-        method = None if (topic is None) else self.safe_value(methods, topic)
+        method = self.safe_value(methods, topic)
         if method is not None:
             method(client, message)
-        else:
-            # check private streams
-            for i in range(0, len(message)):
-                item = message[i]
-                event = self.safe_string(item, 'e')
-                method2 = None if (event is None) else self.safe_value(methods, event)
-                if method2 is not None:
-                    method2(client, item)
 
     def handle_incoming_pong(self, client: Client, pongTimestamp: Int):
         client.lastPong = pongTimestamp
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         watches information on multiple trades made in a market
 
@@ -169,7 +186,7 @@ class toobit(ccxt.async_support.toobit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -186,28 +203,24 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         messageHashes = []
-        subParams = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            market = self.market(symbol)
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('trade::' + symbol)
-            rawHash = market['id']
-            subParams.append(rawHash)
-        marketIds = self.market_ids(symbols)
-        url = self.urls['api']['ws']['common'] + '/quote/ws/v1'
+        marketIds = self.market_ids(symbolsNormalized)
         request = {
             'symbol': ','.join(marketIds),
             'topic': 'trade',
             'event': 'sub',
         }
-        trades = await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
+        trades = await self.watch_multiple(self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
+        first = self.safe_dict(trades, 0)
+        tradeSymbol = self.safe_string(first, 'symbol')
+        limitResolved = limit
         if self.newUpdates:
-            first = self.safe_dict(trades, 0)
-            tradeSymbol = self.safe_string(first, 'symbol')
-            limit = trades.getLimit(tradeSymbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(tradeSymbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     def handle_trades(self, client: Client, message: dict):
         #
@@ -235,22 +248,20 @@ class toobit(ccxt.async_support.toobit):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             self.trades[symbol] = ArrayCache(limit)
         stored = self.trades[symbol]
         data = self.safe_list(message, 'data', [])
-        parsed = self.parse_ws_trades(data, market)
-        for i in range(0, len(parsed)):
-            trade = parsed[i]
-            trade['symbol'] = symbol
-            stored.append(trade)
+        parsedTrades = self.array_concat(self.parse_ws_trades(data, market), [])
+        for i in range(0, len(parsedTrades)):
+            stored.append(parsedTrades[i])
         messageHash = 'trade::' + symbol
         client.resolve(stored, messageHash)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
-        return self.parse_trade(trade, market)
+        return self.parse_trade(self.extend({}, trade), market)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -268,7 +279,8 @@ class toobit(ccxt.async_support.toobit):
         """
         params['callerMethodName'] = 'watchOHLCV'
         result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, params)
-        return result[symbol][timeframe]
+        bySymbol = result[symbol]
+        return bySymbol[timeframe]
 
     async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -285,22 +297,22 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.urls['api']['ws']['common'] + '/quote/ws/v1'
+        url = self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1'
         messageHashes = []
         timeframes = self.safe_dict(self.options['ws'], 'timeframes', {})
         marketIds = []
-        selectedTimeframe = None
+        selectedTimeframe = ''
         for i in range(0, len(symbolsAndTimeframes)):
-            data = symbolsAndTimeframes[i]
-            symbolStr = self.safe_string(data, 0)
+            data = self.safe_list(symbolsAndTimeframes, i)
+            symbolStr = self.safe_string(data, 0, '')
             market = self.market(symbolStr)
-            marketId = market['id']
+            marketId = self.safe_string(market, 'id', '')
             unfiedTimeframe = self.safe_string(data, 1, '1m')
             rawTimeframe = self.safe_string(timeframes, unfiedTimeframe, unfiedTimeframe)
-            if selectedTimeframe is not None and selectedTimeframe != rawTimeframe:
+            if selectedTimeframe != '' and selectedTimeframe != rawTimeframe:
                 raise NotSupported(self.id + ' watchOHLCVForSymbols() only supports a single timeframe for all symbols')
             else:
-                selectedTimeframe = rawTimeframe
+                selectedTimeframe = self.safe_string(timeframes, unfiedTimeframe, unfiedTimeframe)
             marketIds.append(marketId)
             messageHashes.append('ohlcv::' + symbolStr + '::' + unfiedTimeframe)
         request = {
@@ -309,9 +321,10 @@ class toobit(ccxt.async_support.toobit):
             'event': 'sub',
         }
         symbol, timeframe, stored = await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
+        limitResolved = limit
         if self.newUpdates:
-            limit = stored.getLimit(symbol, limit)
-        filtered = self.filter_by_since_limit(stored, since, limit, 0, True)
+            limitResolved = stored.getLimit(symbol, limit)
+        filtered = self.filter_by_since_limit(stored, since, limitResolved, 0, True)
         return self.create_ohlcv_object(symbol, timeframe, filtered)
 
     def handle_ohlcv(self, client: Client, message: dict):
@@ -342,7 +355,7 @@ class toobit(ccxt.async_support.toobit):
         #
         marketId = self.safe_string(message, 'symbol')
         market = self.market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         params = self.safe_dict(message, 'params', {})
         timeframeId = self.safe_string(params, 'klineType')
         timeframe = self.find_timeframe(timeframeId)
@@ -392,9 +405,9 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbol = self.symbol(symbol)
-        tickers = await self.watch_tickers([symbol], params)
-        return tickers[symbol]
+        symbolValue = self.symbol(symbol)
+        tickers = await self.watch_tickers([symbolValue], params)
+        return tickers[symbolValue]
 
     async def watch_tickers(self, symbols: Strings = None, params: dict = {}) -> Tickers:
         """
@@ -409,28 +422,25 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
+        symbolsNormalized = self.market_symbols(symbols, None, False)
         messageHashes = []
-        subParams = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            market = self.market(symbol)
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('ticker::' + symbol)
-            rawHash = market['id']
-            subParams.append(rawHash)
-        marketIds = self.market_ids(symbols)
-        url = self.urls['api']['ws']['common'] + '/quote/ws/v1'
+        marketIds = self.market_ids(symbolsNormalized)
         request = {
             'symbol': ','.join(marketIds),
             'topic': 'realtimes',
             'event': 'sub',
         }
-        ticker = await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
+        ticker = await self.watch_multiple(self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1', messageHashes, self.extend(request, params), messageHashes)
         if self.newUpdates:
             result = {}
-            result[ticker['symbol']] = ticker
+            tickerSymbol = self.safe_string(ticker, 'symbol')
+            if tickerSymbol is not None:
+                result[tickerSymbol] = ticker
             return result
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
     def handle_tickers(self, client: Client, message: dict):
         #
@@ -473,21 +483,20 @@ class toobit(ccxt.async_support.toobit):
             return
         newTickers = {}
         for i in range(0, len(data)):
-            ticker = data[i]
+            ticker = self.safe_dict(data, i, {})
             parsed = self.parse_ws_ticker(ticker)
             symbol = parsed['symbol']
             if symbol is not None:
                 self.tickers[symbol] = parsed
             if symbol is not None:
                 newTickers[symbol] = parsed
-            messageHash = 'ticker::' + symbol
-            client.resolve(parsed, messageHash)
+            client.resolve(parsed, 'ticker::' + self.safe_string(parsed, 'symbol', ''))
         client.resolve(newTickers, 'tickers')
 
-    def parse_ws_ticker(self, ticker: dict, market: Market = None):
+    def parse_ws_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         return self.parse_ticker(ticker, market)
 
-    def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
+    async def watch_order_book(self, symbol: str, limit: Int = None, params: dict = {}) -> OrderBook:
         """
         watches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -501,7 +510,7 @@ class toobit(ccxt.async_support.toobit):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: A dictionary of `order book structures <https://docs.ccxt.com/?id=order-book-structure>`
         """
-        return self.watch_order_book_for_symbols([symbol], limit, params)
+        return await self.watch_order_book_for_symbols([symbol], limit, params)
 
     async def watch_order_book_for_symbols(self, symbols: list[str], limit: Int = None, params: dict = {}) -> OrderBook:
         """
@@ -519,25 +528,20 @@ class toobit(ccxt.async_support.toobit):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, False)
-        channel = None
-        channel, params = self.handle_option_and_params(params, 'watchOrderBookForSymbols', 'channel', 'depth')
+        symbolsNormalized = self.market_symbols(symbols, None, False)
+        channel, paramsChannel = self.handle_option_string_and_params(params, 'watchOrderBookForSymbols', 'channel', 'depth')
         messageHashes = []
-        subParams = []
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            market = self.market(symbol)
+        for i in range(0, len(symbolsNormalized)):
+            symbol = symbolsNormalized[i]
             messageHashes.append('orderBook::' + symbol + '::' + channel)
-            rawHash = market['id']
-            subParams.append(rawHash)
-        marketIds = self.market_ids(symbols)
-        url = self.urls['api']['ws']['common'] + '/quote/ws/v1'
+        marketIds = self.market_ids(symbolsNormalized)
+        url = self.safe_string(self.urls['api']['ws'], 'common', '') + '/quote/ws/v1'
         request = {
             'symbol': ','.join(marketIds),
             'topic': channel,
             'event': 'sub',
         }
-        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, params), messageHashes)
+        orderbook = await self.watch_multiple(url, messageHashes, self.extend(request, paramsChannel), messageHashes)
         return orderbook.limit()
 
     def handle_order_book(self, client: Client, message: dict):
@@ -563,7 +567,7 @@ class toobit(ccxt.async_support.toobit):
         #     }
         #
         isSnapshot = self.safe_bool(message, 'f', False)
-        if isSnapshot is True:
+        if isSnapshot:
             self.set_order_book_snapshot(client, message, 'diffDepth')
             return
         marketId = self.safe_string(message, 'symbol')
@@ -571,7 +575,7 @@ class toobit(ccxt.async_support.toobit):
         symbol = market['symbol']
         data = self.safe_list(message, 'data', [])
         for i in range(0, len(data)):
-            entry = data[i]
+            entry = self.safe_dict(data, i)
             messageHash = 'orderBook::' + symbol + '::' + 'diffDepth'
             if not (symbol in self.orderbooks):
                 limit = self.safe_integer(self.options['ws'], 'orderBookLimit', 1000)
@@ -621,7 +625,7 @@ class toobit(ccxt.async_support.toobit):
         if length == 0:
             return
         for i in range(0, length):
-            entry = data[i]
+            entry = self.safe_dict(data, i)
             marketId = self.safe_string(entry, 's')
             symbol = self.safe_symbol(marketId)
             messageHash = 'orderBook::' + symbol + '::' + channel
@@ -647,28 +651,33 @@ class toobit(ccxt.async_support.toobit):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        marketType = None
-        marketType, params = self.handle_market_type_and_params('watchBalance', None, params)
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
         isSpot = (marketType == 'spot')
-        type = 'spot' if isSpot else 'contract'
+        type = 'contract'
+        if isSpot:
+            type = 'spot'
         spotSubHash = 'spot:balance'
         swapSubHash = 'contract:private'
         spotMessageHash = 'spot:balance'
         swapMessageHash = 'contract:balance'
-        messageHash = spotMessageHash if isSpot else swapMessageHash
-        subscriptionHash = spotSubHash if isSpot else swapSubHash
-        if subscriptionHash is None:
-            raise ArgumentsRequired(self.id + ' watchBalance() requires a subscription hash')
+        messageHash = swapMessageHash
+        if isSpot:
+            messageHash = spotMessageHash
+        subscriptionHash = swapSubHash
+        if isSpot:
+            subscriptionHash = spotSubHash
         url = self.get_user_stream_url()
         client = self.client(url)
-        self.set_balance_cache(client, marketType, subscriptionHash, params)
+        self.set_balance_cache(client, marketType, subscriptionHash, paramsMarketType)
         client.future(type + ':fetchBalanceSnapshot')
-        return await self.watch(url, messageHash, params, subscriptionHash)
+        return await self.watch(url, messageHash, paramsMarketType, subscriptionHash)
 
     def set_balance_cache(self, client: Client, marketType: Str, subscriptionHash: Str = None, params: dict = {}):
         if (subscriptionHash is None) or (subscriptionHash in client.subscriptions):
             return
-        type = 'spot' if (marketType == 'spot') else 'contract'
+        type = 'contract'
+        if marketType == 'spot':
+            type = 'spot'
         messageHash = type + ':fetchBalanceSnapshot'
         if not (messageHash in client.futures):
             client.future(messageHash)
@@ -711,12 +720,15 @@ class toobit(ccxt.async_support.toobit):
         channel = self.safe_string(message, 'e')
         data = self.safe_list(message, 'B', [])
         timestamp = self.safe_integer(message, 'E')
-        type = 'contract' if (channel == 'outboundContractAccountInfo') else 'spot'
+        type = 'spot'
+        if channel == 'outboundContractAccountInfo':
+            type = 'contract'
         if not (type in self.balance):
             self.balance[type] = {}
-        self.balance[type]['info'] = data
-        self.balance[type]['timestamp'] = timestamp
-        self.balance[type]['datetime'] = self.iso8601(timestamp)
+        typeBalance = self.safe_dict(self.balance, type, {})
+        typeBalance['info'] = self.safe_list(message, 'B', [])
+        typeBalance['timestamp'] = timestamp
+        typeBalance['datetime'] = self.iso8601(timestamp)
         for i in range(0, len(data)):
             balance = data[i]
             currencyId = self.safe_string(balance, 'a')
@@ -725,14 +737,16 @@ class toobit(ccxt.async_support.toobit):
             account['info'] = balance
             account['used'] = self.safe_string(balance, 'l')
             account['free'] = self.safe_string(balance, 'f')
-            if (type is not None) and (code is not None):
-                self.balance[type][code] = account
-        self.balance[type] = self.safe_balance(self.balance[type])
+            if code is not None:
+                typeBalance[code] = account
+        self.balance[type] = self.safe_balance(typeBalance)
         client.resolve(self.balance[type], type + ':balance')
 
     async def load_balance_snapshot(self, client: Client, messageHash: str, marketType: Str):
         response = await self.fetch_balance({'type': marketType})
-        type = 'spot' if (marketType == 'spot') else 'contract'
+        type = 'contract'
+        if marketType == 'spot':
+            type = 'spot'
         self.balance[type] = self.extend(response, self.safe_dict(self.balance, type, {}))
         # don't remove the future from the .futures cache
         if messageHash in client.futures:
@@ -758,15 +772,16 @@ class toobit(ccxt.async_support.toobit):
             await self.load_markets()
         await self.authenticate()
         market = self.market_or_null(symbol)
-        symbol = self.safe_string(market, 'symbol', symbol)
+        symbolValue = self.safe_string(market, 'symbol', symbol)
         messageHash = 'orders'
-        if symbol is not None:
-            messageHash = messageHash + ':' + symbol
+        if symbolValue is not None:
+            messageHash = 'orders' + ':' + symbolValue
         url = self.get_user_stream_url()
         orders = await self.watch(url, messageHash, params, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolValue, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolValue, since, limitResolved, True)
 
     def handle_order(self, client: Client, message: dict):
         #
@@ -808,7 +823,7 @@ class toobit(ccxt.async_support.toobit):
         orders.append(order)
         messageHash = 'orders'
         client.resolve(orders, messageHash)
-        messageHash = 'orders:' + self.safe_string(order, 'symbol')
+        messageHash = 'orders:' + self.safe_string(order, 'symbol', '')
         client.resolve(orders, messageHash)
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
@@ -872,15 +887,16 @@ class toobit(ccxt.async_support.toobit):
             await self.load_markets()
         await self.authenticate()
         market = self.market_or_null(symbol)
-        symbol = self.safe_string(market, 'symbol', symbol)
+        symbolValue = self.safe_string(market, 'symbol', symbol)
         messageHash = 'myTrades'
-        if symbol is not None:
-            messageHash = messageHash + ':' + symbol
+        if symbolValue is not None:
+            messageHash = 'myTrades' + ':' + symbolValue
         url = self.get_user_stream_url()
         trades = await self.watch(url, messageHash, params, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
     def handle_my_trade(self, client: Client, message: dict):
         #
@@ -905,7 +921,7 @@ class toobit(ccxt.async_support.toobit):
             myTrades = ArrayCacheBySymbolById(limit)
         trade = self.parse_my_trade(message)
         myTrades.append(trade)
-        messageHash = 'myTrades:' + trade['symbol']
+        messageHash = 'myTrades:' + self.safe_string(trade, 'symbol', '')
         client.resolve(myTrades, messageHash)
         messageHash = 'myTrades'
         client.resolve(myTrades, messageHash)
@@ -913,8 +929,10 @@ class toobit(ccxt.async_support.toobit):
     def parse_my_trade(self, trade: dict, market: Market = None) -> Trade:
         marketId = self.safe_string(trade, 's')
         ts = self.safe_string(trade, 't')
-        isMaker = (self.safe_bool(trade, 'm') is True)
-        takerOrMaker = 'maker' if isMaker else 'taker'
+        isMaker = self.safe_bool(trade, 'm', False)
+        takerOrMaker = 'taker'
+        if isMaker:
+            takerOrMaker = 'maker'
         return self.safe_trade({
             'info': trade,
             'id': self.safe_string(trade, 'T'),
@@ -948,45 +966,45 @@ class toobit(ccxt.async_support.toobit):
         await self.authenticate()
         type = 'swap'  # the only account type that carries positions here
         messageHash = ''
+        symbolsNormalized = symbols
         if not self.is_empty(symbols):
-            symbols = self.market_symbols(symbols)
-            if symbols is None:
+            marketSymbols = self.market_symbols(symbols)
+            if marketSymbols is None:
                 raise ArgumentsRequired(self.id + ' watchPositions() symbols is required')
-            messageHash = '::' + ','.join(symbols)
+            symbolsNormalized = marketSymbols
+            messageHash = '::' + ','.join(marketSymbols)
         messageHash = type + ':positions' + messageHash
         url = self.get_user_stream_url()
         client = self.client(url)
-        self.set_positions_cache(client, type, symbols)
-        cache = self.safe_value(self.positions, type)
+        self.set_positions_cache(client, type, symbolsNormalized)
+        cache = self.safe_value(self.positionsByType, type)
         if cache is None:
             snapshot = await client.future(type + ':fetchPositionsSnapshot')
-            return self.filter_by_symbols_since_limit(snapshot, symbols, since, limit, True)
+            return self.filter_by_symbols_since_limit(snapshot, symbolsNormalized, since, limit, True)
         newPositions = await self.watch(url, messageHash, None, messageHash)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(cache, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
-    def set_positions_cache(self, client: Client, type: str, symbols: Strings = None, isPortfolioMargin: Bool = False):
-        if self.positions is None:
-            self.positions = {}
-        if type in self.positions:
+    def set_positions_cache(self, client: Client, type: str, symbols: Strings = None):
+        if type in self.positionsByType:
             return
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', False)
         if fetchPositionsSnapshot is True:
             messageHash = type + ':fetchPositionsSnapshot'
             if not (messageHash in client.futures):
                 client.future(messageHash)
-                self.spawn(self.load_positions_snapshot, client, messageHash, type, isPortfolioMargin)
+                self.spawn(self.load_positions_snapshot, client, messageHash, type)
         else:
-            self.positions[type] = ArrayCacheBySymbolBySide()
+            self.positionsByType[type] = ArrayCacheBySymbolBySide()
 
     async def load_positions_snapshot(self, client: Client, messageHash: str, type: str):
         params = {
             'type': type,
         }
         positions = await self.fetch_positions(None, params)
-        self.positions[type] = ArrayCacheBySymbolBySide()
-        cache = self.positions[type]
+        self.positionsByType[type] = ArrayCacheBySymbolBySide()
+        cache = self.positionsByType[type]
         for i in range(0, len(positions)):
             position = positions[i]
             cache.append(position)
@@ -996,7 +1014,7 @@ class toobit(ccxt.async_support.toobit):
             future.resolve(cache)
             client.resolve(cache, type + ':positions')
 
-    def handle_positions(self, client: Client, message: object):
+    def handle_positions(self, client: Client, message: dict):
         #
         # [
         #     {
@@ -1022,24 +1040,13 @@ class toobit(ccxt.async_support.toobit):
         # ]
         #
         accountType = 'swap'
-        if self.positions is None:
-            self.positions = {}
-        if not (accountType in self.positions):
-            self.positions[accountType] = ArrayCacheBySymbolBySide()
-        cache = self.positions[accountType]
+        if not (accountType in self.positionsByType):
+            self.positionsByType[accountType] = ArrayCacheBySymbolBySide()
+        cache = self.positionsByType[accountType]
         # handleMessage's fallback dispatches one item at a time
-        rawPositions = message
-        if not isinstance(message, list):
-            rawPositions = [message]
-        newPositions = []
-        for i in range(0, len(rawPositions)):
-            rawPosition = rawPositions[i]
-            position = self.parse_ws_position(rawPosition)
-            timestamp = self.safe_integer(rawPosition, 'E')
-            position['timestamp'] = timestamp
-            position['datetime'] = self.iso8601(timestamp)
-            newPositions.append(position)
-            cache.append(position)
+        position = self.parse_ws_position(message)
+        newPositions = [position]
+        cache.append(position)
         # no local may be named `positions` in this method: build/transpile.ts
         # appends `$` to every local name wherever it appears, string literals
         # included, so a local `positions` rewrites the hash prefix below to
@@ -1057,6 +1064,7 @@ class toobit(ccxt.async_support.toobit):
 
     def parse_ws_position(self, position: dict, market: Market = None) -> Position:
         marketId = self.safe_string(position, 's')
+        timestamp = self.safe_integer(position, 'E')
         return self.safe_position({
             'info': position,
             'id': None,
@@ -1073,8 +1081,8 @@ class toobit(ccxt.async_support.toobit):
             'markPrice': self.safe_string(position, 'mp'),
             'side': self.safe_string_lower(position, 'S'),
             'hedged': None,
-            'timestamp': None,
-            'datetime': None,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
             'maintenanceMargin': self.safe_string(position, 'mm'),
             'maintenanceMarginPercentage': None,
             'collateral': None,
@@ -1088,7 +1096,7 @@ class toobit(ccxt.async_support.toobit):
         time = self.milliseconds()
         lastAuthenticatedTime = self.safe_integer(self.options['ws'], 'lastAuthenticatedTime', 0)
         listenKeyRefreshRate = self.safe_integer(self.options['ws'], 'listenKeyRefreshRate', 1200000)
-        delay = self.sum(listenKeyRefreshRate, 10000)
+        delay = listenKeyRefreshRate + 10000
         if time - lastAuthenticatedTime > delay:
             self.check_required_credentials()
             # single-flight leader election on a never-dialed client, see
@@ -1114,8 +1122,7 @@ class toobit(ccxt.async_support.toobit):
                     # reject instead of caching an empty credential, so waiters
                     # retry rather than dial .../ws/undefined for 20 minutes
                     raise AuthenticationError(self.id + ' authenticate() received an empty listenKey')
-                self.options['ws']['listenKey'] = listenKey
-                self.options['ws']['lastAuthenticatedTime'] = time
+                self.set_ws_options({'listenKey': listenKey, 'lastAuthenticatedTime': time})
                 self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, params)
                 # settle the flight: client.resolve () removes the future from
                 # client.futures and wakes every waiter
@@ -1128,6 +1135,9 @@ class toobit(ccxt.async_support.toobit):
                 client.reject(err, messageHash)
             await future
 
+    def set_ws_options(self, entry: dict):
+        self.options['ws'] = self.extend(self.safe_dict(self.options, 'ws', {}), entry)
+
     async def keep_alive_listen_key(self, params: dict = {}):
         options = self.safe_dict(self.options, 'ws', {})
         listenKey = self.safe_string(options, 'listenKey')
@@ -1136,8 +1146,7 @@ class toobit(ccxt.async_support.toobit):
             return
         try:
             response = await self.privatePostApiV1UserDataStream(params)
-            self.options['ws']['listenKey'] = self.safe_string(response, 'listenKey')
-            self.options['ws']['lastAuthenticatedTime'] = self.milliseconds()
+            self.set_ws_options({'listenKey': self.safe_string(response, 'listenKey'), 'lastAuthenticatedTime': self.milliseconds()})
         except Exception as error:
             url = self.get_user_stream_url()
             client = self.client(url)
@@ -1145,17 +1154,18 @@ class toobit(ccxt.async_support.toobit):
             for i in range(0, len(messageHashes)):
                 messageHash = messageHashes[i]
                 client.reject(error, messageHash)
-            self.options['ws']['listenKey'] = None
-            self.options['ws']['lastAuthenticatedTime'] = 0
+            self.set_ws_options({'listenKey': None, 'lastAuthenticatedTime': 0})
             return
         # whether or not to schedule another listenKey keepAlive request
         listenKeyRefreshRate = self.safe_integer(self.options['ws'], 'listenKeyRefreshRate', 1200000)
         self.delay(listenKeyRefreshRate, self.keep_alive_listen_key, params)
 
-    def get_user_stream_url(self):
-        return self.urls['api']['ws']['common'] + '/api/v1/ws/' + self.options['ws']['listenKey']
+    def get_user_stream_url(self) -> str:
+        wsBaseUrl = self.safe_string(self.urls['api']['ws'], 'common', '')
+        listenKey = self.safe_string(self.options['ws'], 'listenKey', '')
+        return wsBaseUrl + '/api/v1/ws/' + listenKey
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "code": '-100010',
@@ -1164,7 +1174,7 @@ class toobit(ccxt.async_support.toobit):
         #
         code = self.safe_string(message, 'code')
         if code is not None:
-            desc = self.safe_string(message, 'desc')
+            desc = self.safe_string(message, 'desc', '')
             msg = self.id + ' code: ' + code + ' message: ' + desc
             exception = ExchangeError(msg)  # c# fix
             client.reject(exception)

@@ -5,16 +5,17 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Liquidation, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import RequestTimeout
 
 
 class hyperliquid(ccxt.async_support.hyperliquid):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hyperliquid, self).describe(), {
             'has': {
                 'ws': True,
@@ -24,6 +25,9 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'createOrdersWs': True,
                 'editOrderWs': True,
                 'watchBalance': True,
+                'watchBidsAsks': True,
+                'watchMyLiquidations': True,
+                'watchMyLiquidationsForSymbols': True,
                 'watchMyTrades': True,
                 'watchOHLCV': True,
                 'watchOrderBook': True,
@@ -34,6 +38,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'watchTradesForSymbols': False,
                 'watchPosition': False,
                 'unWatchBalance': True,
+                'unWatchBidsAsks': True,
                 'watchPositions': True,
                 'unWatchPositions': True,
                 'unWatchOrderBook': True,
@@ -57,6 +62,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 },
             },
             'options': {
+                'unsubscribeTimeout': 10000,  # ms a watch waits for a pending unsubscribe ack
             },
             'streaming': {
                 'ping': self.ping,
@@ -191,11 +197,18 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         statuses = self.safe_list(data, 'statuses', [])
         orders = []
         for i in range(0, len(statuses)):
-            status = statuses[i]
-            orders.append(self.safe_order({
-                'info': status,
-                'status': status,
-            }))
+            statusDict = self.safe_dict(statuses, i)
+            if statusDict is not None:
+                orders.append(self.safe_order({
+                    'info': statusDict,
+                    'status': statusDict,
+                }))
+            else:
+                statusText = self.safe_string(statuses, i)
+                orders.append(self.safe_order({
+                    'info': statusText,
+                    'status': statusText,
+                }))
         return orders
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -228,21 +241,25 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'orderbook:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook:' + symbolValue
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'subscribe',
             'subscription': {
                 'type': 'l2Book',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
         message = self.extend(request, params)
+        await self.wait_for_pending_unsubscribe(url, messageHash)
         orderbook = await self.watch(url, messageHash, message, messageHash)
         return orderbook.limit()
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches information on open orders with bid(buy) and ask(sell) prices, volumes and other data
 
@@ -255,17 +272,21 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        subMessageHash = 'orderbook:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        subMessageHash = 'orderbook:' + symbolValue
         messageHash = 'unsubscribe:' + subMessageHash
         url = self.urls['api']['ws']['public']
-        id = str(self.nonce())
+        nonce = self.incrementing_nonce()
+        id = self.number_to_string(nonce)
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'id': id,
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'l2Book',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
         message = self.extend(request, params)
@@ -301,7 +322,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         coin = self.safe_string(entry, 'coin')
         marketId = self.coinToMarketId(coin)
         market = self.market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         rawData = self.safe_list(entry, 'levels', [])
         data = {
             'bids': self.safe_list(rawData, 0, []),
@@ -317,6 +338,126 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         messageHash = 'orderbook:' + symbol
         client.resolve(orderbook, messageHash)
 
+    async def watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> Tickers:
+        """
+        watches the best bid & ask of a market
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+
+        :param str[] symbols: a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to watch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a dictionary of `ticker structures <https://docs.ccxt.com/?id=ticker-structure>`
+        """
+        if self.markets is None:
+            await self.load_markets()
+        bidAskSymbol = self.single_bid_ask_symbol('watchBidsAsks', symbols)
+        market = self.market(bidAskSymbol)
+        symbol = self.safe_string(market, 'symbol', '')
+        messageHash = 'bidask:' + symbol
+        url = self.urls['api']['ws']['public']
+        request = {
+            'method': 'subscribe',
+            'subscription': {
+                'type': 'bbo',
+                'coin': market['baseName'] if (self.safe_bool(market, 'swap', False)) else market['id'],
+            },
+        }
+        message = self.extend(request, params)
+        await self.wait_for_pending_unsubscribe(url, messageHash)
+        ticker = await self.watch(url, messageHash, message, messageHash)
+        if self.newUpdates:
+            result = {}
+            result[symbol] = ticker
+            return result
+        return self.filter_by_array(self.bidsasks, 'symbol', [symbol])
+
+    async def un_watch_bids_asks(self, symbols: Strings = None, params: dict = {}) -> object:
+        """
+        unWatches the best bid & ask of a market
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+
+        :param str[] symbols: a list with a single unified symbol, the stream is per market so the method must be called once for each symbol to unwatch
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: the exchange response
+        """
+        if self.markets is None:
+            await self.load_markets()
+        bidAskSymbol = self.single_bid_ask_symbol('unWatchBidsAsks', symbols)
+        market = self.market(bidAskSymbol)
+        symbol = self.safe_string(market, 'symbol', '')
+        subMessageHash = 'bidask:' + symbol
+        messageHash = 'unsubscribe:' + subMessageHash
+        url = self.urls['api']['ws']['public']
+        nonce = self.incrementing_nonce()
+        id = self.number_to_string(nonce)
+        request = {
+            'id': id,
+            'method': 'unsubscribe',
+            'subscription': {
+                'type': 'bbo',
+                'coin': market['baseName'] if (self.safe_bool(market, 'swap', False)) else market['id'],
+            },
+        }
+        message = self.extend(request, params)
+        return await self.watch(url, messageHash, message, messageHash)
+
+    def single_bid_ask_symbol(self, methodName: str, symbols: Strings = None) -> str:
+        """
+ @ignore
+        the bbo stream is subscribed per market, returns the only symbol of the list or throws
+        :param str methodName: the name of the calling method
+        :param str[] symbols: a list with a single unified symbol
+        :returns str: the symbol
+        """
+        symbolsLength = 0
+        if symbols is not None:
+            symbolsLength = len(symbols)
+        if symbolsLength != 1:
+            raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a symbols argument with a single symbol, the stream is per market, call the method once for each symbol')
+        return self.safe_string(symbols, 0, '')
+
+    def handle_bid_ask(self, client: Client, message: dict) -> None:
+        #
+        #     {
+        #         "channel": "bbo",
+        #         "data": {
+        #             "coin": "BTC",
+        #             "time": 1795692679488,
+        #             "bbo": [
+        #                 { "px": "60612.0", "sz": "12.46853", "n": 39 },
+        #                 { "px": "60613.0", "sz": "1.43894", "n": 8 }
+        #             ]
+        #         }
+        #     }
+        #
+        entry = self.safe_dict(message, 'data', {})
+        ticker = self.parse_ws_bid_ask(entry)
+        symbol = self.safe_string(ticker, 'symbol', '')
+        self.bidsasks[symbol] = ticker
+        messageHash = 'bidask:' + symbol
+        client.resolve(ticker, messageHash)
+
+    def parse_ws_bid_ask(self, ticker: dict, market: Market = None) -> Ticker:
+        coin = self.safe_string(ticker, 'coin')
+        marketId = self.coinToMarketId(coin)
+        marketResolved = self.safe_market(marketId, market)
+        timestamp = self.safe_integer(ticker, 'time')
+        # either side is null when the book has no orders on it
+        levels = self.safe_list(ticker, 'bbo', [])
+        bid = self.safe_dict(levels, 0, {})
+        ask = self.safe_dict(levels, 1, {})
+        return self.safe_ticker({
+            'symbol': self.safe_string(marketResolved, 'symbol'),
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'bid': self.safe_string(bid, 'px'),
+            'bidVolume': self.safe_string(bid, 'sz'),
+            'ask': self.safe_string(ask, 'px'),
+            'askVolume': self.safe_string(ask, 'sz'),
+            'info': ticker,
+        }, marketResolved)
+
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
 
@@ -330,13 +471,16 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         # the single-symbol path subscribes to the per-coin context channel, which hyperliquid
         # pushes at block cadence with full ticker fields (mark, oracle, funding, volume),
         # instead of the aggregate allMids broadcast that only carries mids and arrives at the
         # server's own batch cadence, see https://github.com/ccxt/ccxt/issues/27475
-        messageHash = 'ticker:' + symbol
+        messageHash = 'ticker:' + symbolValue
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'subscribe',
             'subscription': {
@@ -344,12 +488,13 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 # always 'activeAssetCtx', the server routes spot coins to the spot channel,
                 # see https://github.com/ccxt/ccxt/issues/27475
                 'type': 'activeAssetCtx',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
+        await self.wait_for_pending_unsubscribe(url, messageHash)
         return await self.watch(url, messageHash, self.extend(request, params), messageHash)
 
-    async def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches the price ticker stream of a specific market
 
@@ -362,15 +507,18 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        subMessageHash = 'ticker:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        subMessageHash = 'ticker:' + symbolValue
         messageHash = 'unsubscribe:' + subMessageHash
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'activeAssetCtx',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
         return await self.watch(url, messageHash, self.extend(request, params), messageHash)
@@ -388,33 +536,36 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True)
+        symbolsNormalized = self.market_symbols(symbols, None, True)
         messageHash = 'tickers'
         url = self.urls['api']['ws']['public']
-        request = {
-            'method': 'subscribe',
-            'subscription': {
-                'type': 'allMids',
-            },
+        subscription = {
+            'type': 'allMids',
         }
         defaultDex = self.safe_string(params, 'dex')
-        firstSymbol = self.safe_string(symbols, 0)
+        firstSymbol = self.safe_string(symbolsNormalized, 0)
         if firstSymbol is not None:
             market = self.market(firstSymbol)
             dexName = self.safe_string(self.safe_dict(market, 'info', {}), 'dex')
             if dexName is not None:
                 defaultDex = dexName
+        paramsOmitted = self.omit(params, 'dex') if (defaultDex is not None) else params
         if defaultDex is not None:
-            params = self.omit(params, 'dex')
             messageHash = 'tickers:' + defaultDex
-            request['subscription']['type'] = 'allMids'
-            request['subscription']['dex'] = defaultDex
-        tickers = await self.watch(url, messageHash, self.extend(request, params), messageHash)
+            subscription['type'] = 'allMids'
+            subscription['dex'] = defaultDex
+        request = {
+            'method': 'subscribe',
+            'subscription': subscription,
+        }
+        # unWatchTickers always registers the bare 'unsubscribe:tickers' hash, dex-scoped or not
+        await self.wait_for_pending_unsubscribe(url, 'tickers')
+        tickers = await self.watch(url, messageHash, self.extend(request, paramsOmitted), messageHash)
         if self.newUpdates:
-            return self.filter_by_array_tickers(tickers, 'symbol', symbols)
+            return self.filter_by_array_tickers(tickers, 'symbol', symbolsNormalized)
         return self.tickers
 
-    async def un_watch_tickers(self, symbols: Strings = None, params={}) -> object:
+    async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
@@ -426,7 +577,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols, None, True)
+        self.market_symbols(symbols, None, True)
         subMessageHash = 'tickers'
         messageHash = 'unsubscribe:' + subMessageHash
         url = self.urls['api']['ws']['public']
@@ -451,16 +602,13 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         :param str [params.user]: user address, will default to self.walletAddress if not provided
         :returns dict[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('watchMyTrades', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('watchMyTrades', params)
         if self.markets is None:
             await self.load_markets()
         messageHash = 'myTrades'
-        if symbol is not None:
-            symbol = self.symbol(symbol)
-            messageHash += ':' + symbol
+        symbolResolved = self.symbol(symbol) if (symbol is not None) else symbol
+        if symbolResolved is not None:
+            messageHash = 'myTrades:' + symbolResolved
         url = self.urls['api']['ws']['public']
         request = {
             'method': 'subscribe',
@@ -469,16 +617,76 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
         if userAddress is None:
             raise ArgumentsRequired(self.id + ' watchMyTrades() requires a user address')
         subscribeHash = 'subscribe:userFills::' + userAddress.lower()
+        # unWatchMyTrades registers 'unsubscribe:myTrades', not the per-user dedup hash
+        await self.wait_for_pending_unsubscribe(url, 'myTrades')
         trades = await self.watch(url, messageHash, message, subscribeHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
-    async def un_watch_my_trades(self, symbol: Str = None, params={}) -> object:
+    async def watch_my_liquidations(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+        """
+        watch the private liquidations of a trading pair
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+
+        :param str symbol: unified CCXT market symbol
+        :param int [since]: the earliest time in ms to fetch liquidations for
+        :param int [limit]: the maximum number of liquidation structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
+        """
+        return await self.watch_my_liquidations_for_symbols([symbol], since, limit, params)
+
+    async def watch_my_liquidations_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+        """
+        watch the private liquidations of a list of trading pairs
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+
+        :param str[] symbols: list of unified market symbols
+        :param int [since]: the earliest time in ms to fetch liquidations for
+        :param int [limit]: the maximum number of liquidation structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
+        """
+        userAddress, paramsValue = self.handlePublicAddress('watchMyLiquidationsForSymbols', params)
+        if self.markets is None:
+            await self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols, None, True, True)
+        messageHashes = []
+        if self.is_empty(symbolsNormalized):
+            messageHashes.append('myLiquidations')
+        else:
+            for i in range(0, len(symbolsNormalized)):
+                messageHashes.append('myLiquidations::' + symbolsNormalized[i])
+        url = self.urls['api']['ws']['public']
+        request = {
+            'method': 'subscribe',
+            'subscription': {
+                'type': 'userFills',
+                'user': userAddress,
+            },
+        }
+        message = self.extend(request, paramsValue)
+        if userAddress is None:
+            raise ArgumentsRequired(self.id + ' watchMyLiquidationsForSymbols() requires a user address')
+        # shares the userFills subscription with watchMyTrades
+        subscribeHash = 'subscribe:userFills::' + userAddress.lower()
+        await self.wait_for_pending_unsubscribe(url, 'myTrades')
+        newLiquidations = await self.watch_multiple(url, messageHashes, message, [subscribeHash])
+        if self.newUpdates:
+            return newLiquidations
+        return self.filter_by_symbols_since_limit(self.myLiquidations, symbolsNormalized, since, limit, True)
+
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unWatches information on multiple trades made by the user
 
@@ -493,10 +701,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             await self.load_markets()
         if symbol is not None:
             raise NotSupported(self.id + ' unWatchMyTrades does not support a symbol argument, unWatch from all markets only')
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('unWatchMyTrades', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('unWatchMyTrades', params)
         messageHash = 'unsubscribe:myTrades'
         url = self.urls['api']['ws']['public']
         request = {
@@ -506,7 +711,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
         return await self.watch(url, messageHash, message, messageHash)
 
     def handle_ws_tickers(self, client: Client, message: dict) -> bool:
@@ -533,7 +738,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 name = keys[i]
                 marketId = self.coinToMarketId(name)
                 market = self.safe_market(marketId, None, None, 'swap')
-                symbol = market['symbol']
+                symbol = self.safe_string(market, 'symbol', '')
                 ticker = self.parse_ws_ticker({
                     'price': self.safe_number(mids, name),
                 }, market)
@@ -572,7 +777,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         coin = self.safe_string(data, 'coin')
         marketId = self.coinToMarketId(coin)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         ctx = self.safe_dict(data, 'ctx', {})
         ticker = self.parse_ws_ticker(ctx, market)
         self.tickers[symbol] = ticker
@@ -580,7 +785,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         client.resolve(ticker, messageHash)
         return True
 
-    def parse_ws_ticker(self, rawTicker: object, market: Market = None) -> Ticker:
+    def parse_ws_ticker(self, rawTicker: dict, market: Market = None) -> Ticker:
         return self.parse_ticker(rawTicker, market)
 
     def handle_my_trades(self, client: Client, message: dict):
@@ -612,6 +817,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         #         }
         #     }
         #
+        # an empty snapshot still seeds the liquidations cache
+        self.handle_my_liquidations(client, message)
         entry = self.safe_dict(message, 'data', {})
         if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
@@ -625,16 +832,56 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         for i in range(0, len(data)):
             rawTrade = data[i]
             parsed = self.parse_ws_trade(rawTrade)
-            symbol = parsed['symbol']
+            symbol = self.safe_string(parsed, 'symbol', '')
             symbols[symbol] = True
             trades.append(parsed)
         keys = list(symbols.keys())
         for i in range(0, len(keys)):
-            currentMessageHash = 'myTrades:' + keys[i]
-            client.resolve(trades, currentMessageHash)
+            client.resolve(trades, 'myTrades:' + self.safe_string(keys, i, ''))
         # non-symbol specific
         messageHash = 'myTrades'
         client.resolve(trades, messageHash)
+
+    def handle_my_liquidations(self, client: Client, message: dict):
+        #
+        # userFills message, see handleMyTrades, liquidation fills carry
+        #
+        #     "liquidation": {
+        #         "liquidatedUser": "0x5c902b2eb0e1d9eb9a232014824ae6247df0a480",
+        #         "markPx": "4.69112",
+        #         "method": "market"
+        #     }
+        #
+        entry = self.safe_dict(message, 'data', {})
+        # every subscription starts with a snapshot, a resubscribe replays it
+        isSnapshot = self.safe_bool(entry, 'isSnapshot', False)
+        if isSnapshot or (self.myLiquidations is None):
+            limit = self.safe_integer(self.options, 'myLiquidationsLimit', 1000)
+            self.myLiquidations = ArrayCache(limit)
+        user = self.safe_string_lower(entry, 'user')
+        fills = self.safe_list(entry, 'fills', [])
+        newLiquidations = []
+        for i in range(0, len(fills)):
+            fill = fills[i]
+            liquidation = self.safe_dict(fill, 'liquidation', {})
+            # liquidator fills carry the liquidated counterparty here
+            if self.safe_string_lower(liquidation, 'liquidatedUser') == user:
+                newLiquidations.append(self.parse_liquidation(fill))
+        newLiquidationsLength = len(newLiquidations)
+        if newLiquidationsLength == 0:
+            return
+        cache = self.myLiquidations
+        symbols = {}
+        for i in range(0, newLiquidationsLength):
+            cache.append(newLiquidations[i])
+            liquidationSymbol = self.safe_string(newLiquidations[i], 'symbol', '')
+            symbols[liquidationSymbol] = True
+        keys = list(symbols.keys())
+        for i in range(0, len(keys)):
+            symbol = keys[i]
+            symbolLiquidations = self.filter_by_symbol(newLiquidations, symbol)
+            client.resolve(symbolLiquidations, 'myLiquidations::' + symbol)
+        client.resolve(newLiquidations, 'myLiquidations')
 
     async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -651,23 +898,28 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'trade:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'trade:' + symbolValue
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'subscribe',
             'subscription': {
                 'type': 'trades',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
         message = self.extend(request, params)
+        await self.wait_for_pending_unsubscribe(url, messageHash)
         trades = await self.watch(url, messageHash, message, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches information on multiple trades made in a market
 
@@ -680,15 +932,18 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        subMessageHash = 'trade:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        subMessageHash = 'trade:' + symbolValue
         messageHash = 'unsubscribe:' + subMessageHash
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'trades',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
             },
         }
         message = self.extend(request, params)
@@ -719,7 +974,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         coin = self.safe_string(first, 'coin')
         marketId = self.coinToMarketId(coin)
         market = self.market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         if not (symbol in self.trades):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             stored = ArrayCache(limit)
@@ -771,8 +1026,8 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         amount = self.safe_string(trade, 'sz')
         coin = self.safe_string(trade, 'coin')
         marketId = self.coinToMarketId(coin)
-        market = self.safe_market(marketId)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId)
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'tid')
         side = self.safe_string(trade, 'side')
         if side is not None:
@@ -792,7 +1047,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             'amount': amount,
             'cost': None,
             'fee': {'cost': fee, 'currency': 'USDC'},
-        }, market)
+        }, marketResolved)
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -810,24 +1065,29 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'subscribe',
             'subscription': {
                 'type': 'candle',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
                 'interval': timeframe,
             },
         }
-        messageHash = 'candles:' + timeframe + ':' + symbol
+        messageHash = 'candles:' + timeframe + ':' + symbolValue
         message = self.extend(request, params)
+        await self.wait_for_pending_unsubscribe(url, messageHash)
         ohlcv = await self.watch(url, messageHash, message, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
-    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params={}) -> object:
+    async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
         watches historical candlestick data containing the open, high, low, close price, and the volume of a market
 
@@ -841,17 +1101,20 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         url = self.urls['api']['ws']['public']
+        wireCoin = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'swap', False):
+            wireCoin = self.safe_string(market, 'baseName', '')
         request = {
             'method': 'unsubscribe',
             'subscription': {
                 'type': 'candle',
-                'coin': market['baseName'] if (market['swap'] is True) else market['id'],
+                'coin': wireCoin,
                 'interval': timeframe,
             },
         }
-        subMessageHash = 'candles:' + timeframe + ':' + symbol
+        subMessageHash = 'candles:' + timeframe + ':' + symbolValue
         messagehash = 'unsubscribe:' + subMessageHash
         message = self.extend(request, params)
         return await self.watch(url, messagehash, message, messagehash)
@@ -878,7 +1141,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         base = self.safe_string(data, 's')
         marketId = self.coinToMarketId(base)
         symbol = self.safe_symbol(marketId)
-        timeframe = self.safe_string(data, 'i')
+        timeframe = self.safe_string(data, 'i', '')
         if not (symbol in self.ohlcvs):
             self.ohlcvs[symbol] = {}
         if not (timeframe in self.ohlcvs[symbol]):
@@ -919,27 +1182,24 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         """
         if self.markets is None:
             await self.load_markets()
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('watchBalance', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
-        type = None
-        type, params = self.handle_market_type_and_params('watchBalance', None, params)
-        isUnifiedEnabled = None
-        unifiedResult = await self.isUnifiedEnabled('watchBalance', userAddress, False, params)
-        isUnifiedEnabled = self.safe_bool(unifiedResult, 0)
-        params = self.safe_dict(unifiedResult, 1, params)
-        dex = self.safe_string(params, 'dex')
-        isSpot = ((type == 'spot') or (isUnifiedEnabled is True)) and (dex is None)
-        topic = 'spotState' if (isSpot is True) else 'clearinghouseState'
+        userAddress, paramsValue = self.handlePublicAddress('watchBalance', params)
+        type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, paramsValue)
+        unifiedResult = await self.isUnifiedEnabled('watchBalance', userAddress, False, paramsMarketType)
+        isUnifiedEnabled = self.safe_bool(unifiedResult, 0, False)
+        paramsValue2 = self.safe_dict(unifiedResult, 1, paramsMarketType)
+        dex = self.safe_string(paramsValue2, 'dex')
+        isSpot = ((type == 'spot') or isUnifiedEnabled) and (dex is None)
+        topic = 'clearinghouseState'
+        if isSpot:
+            topic = 'spotState'
         messageHash = topic + '::balance'
         url = self.urls['api']['ws']['public']
         subscription = {
             'type': topic,
             'user': userAddress,
         }
-        if isSpot is True:
-            if isUnifiedEnabled is True:
+        if isSpot:
+            if isUnifiedEnabled:
                 subscription['isPortfolioMargin'] = True
         else:
             if dex is not None:
@@ -948,10 +1208,14 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             'method': 'subscribe',
             'subscription': subscription,
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue2)
+        # the swap topic 'clearinghouseState' is one server subscription shared
+        # with watchPositions, so a pending unWatchPositions delays this watch
+        # too - its ack tears the shared stream down and sweeps both futures
+        await self.wait_for_pending_unsubscribe(url, topic)
         return await self.watch(url, messageHash, message, topic)
 
-    async def un_watch_balance(self, params={}) -> object:
+    async def un_watch_balance(self, params: dict = {}) -> object:
         """
         unWatches balance
 
@@ -963,19 +1227,16 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.markets is None:
             await self.load_markets()
         url = self.urls['api']['ws']['public']
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('unWatchBalance', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
-        type = None
-        type, params = self.handle_market_type_and_params('unWatchBalance', None, params)
-        isUnifiedEnabled = None
-        unifiedResult = await self.isUnifiedEnabled('unWatchBalance', userAddress, False, params)
-        isUnifiedEnabled = self.safe_bool(unifiedResult, 0)
-        params = self.safe_dict(unifiedResult, 1, params)
-        dex = self.safe_string(params, 'dex')
-        isSpot = ((type == 'spot') or (isUnifiedEnabled is True)) and (dex is None)
-        topic = 'spotState' if (isSpot is True) else 'clearinghouseState'
+        userAddress, paramsValue = self.handlePublicAddress('unWatchBalance', params)
+        type, paramsMarketType = self.handle_market_type_and_params('unWatchBalance', None, paramsValue)
+        unifiedResult = await self.isUnifiedEnabled('unWatchBalance', userAddress, False, paramsMarketType)
+        isUnifiedEnabled = self.safe_bool(unifiedResult, 0, False)
+        paramsValue2 = self.safe_dict(unifiedResult, 1, paramsMarketType)
+        dex = self.safe_string(paramsValue2, 'dex')
+        isSpot = ((type == 'spot') or isUnifiedEnabled) and (dex is None)
+        topic = 'clearinghouseState'
+        if isSpot:
+            topic = 'spotState'
         messageHash = 'unsubscribe' + ':' + topic
         request = {
             'method': 'unsubscribe',
@@ -984,7 +1245,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue2)
         return await self.watch(url, messageHash, message, messageHash)
 
     def handle_balance(self, client: Client, message: dict):
@@ -1043,33 +1304,38 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if self.balance is None:
             self.balance = {}
         topic = self.safe_string(message, 'channel')
-        messageHash = topic + '::balance'
-        info = None
         rawBalances = []
-        account = None
+        clearinghouseState = None
+        account = ''
         timestamp = None
-        data = self.safe_value(message, 'data', [])
+        data = self.safe_dict(message, 'data', {})
         if topic == 'spotState':
             spotState = self.safe_dict(data, 'spotState')
             rawBalances = self.safe_list(spotState, 'balances', [])
             account = 'spot'
-            info = rawBalances
         if topic == 'clearinghouseState':
             account = 'swap'
             clearinghouseState = self.safe_dict(data, 'clearinghouseState')
             rawBalances.append(clearinghouseState)
-            info = clearinghouseState
             timestamp = self.safe_integer(clearinghouseState, 'time')
             self.handle_positions(client, message)
         for i in range(0, len(rawBalances)):
-            self.parse_ws_balance(rawBalances[i], account)
-        if self.safe_value(self.balance, account) is None:
+            self.parse_ws_balance(self.safe_dict(rawBalances, i, {}), account)
+        if not (account in self.balance):
             self.balance[account] = {}
-        self.balance[account]['info'] = info
-        self.balance[account]['timestamp'] = timestamp
-        self.balance[account]['datetime'] = self.iso8601(timestamp)
-        self.balance[account] = self.safe_balance(self.balance[account])
-        client.resolve(self.balance[account], messageHash)
+        accountEntry = self.safe_dict(self.balance, account, {})
+        if topic == 'spotState':
+            accountEntry['info'] = rawBalances
+        elif topic == 'clearinghouseState':
+            accountEntry['info'] = clearinghouseState
+        else:
+            accountEntry['info'] = None
+        accountEntry['timestamp'] = timestamp
+        accountEntry['datetime'] = self.iso8601(timestamp)
+        self.balance[account] = self.safe_balance(accountEntry)
+        if topic is not None:
+            messageHash = topic + '::balance'
+            client.resolve(self.balance[account], messageHash)
 
     def parse_ws_balance(self, balance: dict, accountType: Str = None):
         #
@@ -1115,10 +1381,10 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             account['used'] = self.safe_string(balance, 'hold')
             account['total'] = self.safe_string(balance, 'total')
         if accountType is not None:
-            if self.safe_value(self.balance, accountType) is None:
-                self.balance[accountType] = {}
-            if (accountType is not None) and (code is not None):
-                self.balance[accountType][code] = account
+            accountBalance = self.safe_dict(self.balance, accountType, {})
+            if code is not None:
+                accountBalance[code] = account
+            self.balance[accountType] = accountBalance
         else:
             if code is not None:
                 self.balance[code] = account
@@ -1138,35 +1404,41 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         """
         if self.markets is None:
             await self.load_markets()
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('watchPositions', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('watchPositions', params)
         topic = 'clearinghouseState'
         messageHash = topic + '::positions'
-        if (symbols is not None) and not self.is_empty(symbols):
-            symbols = self.market_symbols(symbols)
-            messageHash += '::' + ','.join(symbols)
+        hasSymbols = (symbols is not None) and not self.is_empty(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        if hasSymbols and (symbolsNormalized is not None):
+            joinParts = []
+            for si in range(0, len(symbolsNormalized)):
+                symbolEntry = self.safe_string(symbolsNormalized, si, '')
+                joinParts.append(symbolEntry)
+            messageHash += '::' + ','.join(joinParts)
         url = self.urls['api']['ws']['public']
         subscription = {
             'type': topic,
             'user': userAddress,
         }
-        dexName = self.getDexFromSymbols('watchPositions', symbols)
+        dexName = self.getDexFromSymbols('watchPositions', symbolsNormalized)
         if dexName is not None:
             subscription['dex'] = dexName
         request = {
             'method': 'subscribe',
             'subscription': subscription,
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
+        # the topic 'clearinghouseState' is one server subscription shared with
+        # the swap watchBalance, so a pending unWatchBalance delays this watch
+        # too - its ack tears the shared stream down and sweeps both futures
+        await self.wait_for_pending_unsubscribe(url, topic)
         client = self.client(url)
-        self.set_positions_cache(client, symbols)
+        self.set_positions_cache(client, symbolsNormalized)
         cache = self.positions
         newPositions = await self.watch(url, messageHash, message, topic)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(cache, symbols, since, limit, True)
+        return self.filter_by_symbols_since_limit(cache, symbolsNormalized, since, limit, True)
 
     def set_positions_cache(self, client: Client, symbols: Strings = None):
         if self.positions is not None:
@@ -1200,7 +1472,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 client.resolve(positions, messageHash)
         client.resolve(newPositions, baseMessageHash)
 
-    async def un_watch_positions(self, symbols: Strings = None, params={}) -> object:
+    async def un_watch_positions(self, symbols: Strings = None, params: dict = {}) -> object:
         """
         unWatches all open positions
 
@@ -1216,10 +1488,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             raise NotSupported(self.id + ' unWatchPositions() does not support a symbol parameter, you must unwatch all orders')
         messageHash = 'unsubscribe:clearinghouseState'
         url = self.urls['api']['ws']['public']
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('unWatchPositions', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('unWatchPositions', params)
         request = {
             'method': 'unsubscribe',
             'subscription': {
@@ -1227,7 +1496,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
         return await self.watch(url, messageHash, message, messageHash)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -1245,16 +1514,13 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         """
         if self.markets is None:
             await self.load_markets()
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('watchOrders', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('watchOrders', params)
         market = None
         messageHash = 'order'
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            messageHash = messageHash + ':' + symbol
+            messageHash = 'order:' + self.safe_string(market, 'symbol', '')
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
         url = self.urls['api']['ws']['public']
         request = {
             'method': 'subscribe',
@@ -1263,7 +1529,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
         # dedup by (channel, user), not by messageHash: the server subscription is per-user,
         # so a second user must send its own subscribe (https://github.com/ccxt/ccxt/issues/28369),
         # and a second symbol-scoped call for the same user must NOT resend - hyperliquid answers
@@ -1273,12 +1539,15 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         if userAddress is None:
             raise ArgumentsRequired(self.id + ' watchOrders() requires a user address')
         subscribeHash = 'subscribe:orderUpdates::' + userAddress.lower()
+        # unWatchOrders registers 'unsubscribe:order', not the per-user dedup hash
+        await self.wait_for_pending_unsubscribe(url, 'order')
         orders = await self.watch(url, messageHash, message, subscribeHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(orders, symbol, since, limit, True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(orders, symbolResolved, since, limitResolved, True)
 
-    async def un_watch_orders(self, symbol: Str = None, params={}) -> object:
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unWatches information on multiple orders made by the user
 
@@ -1295,10 +1564,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             raise NotSupported(self.id + ' unWatchOrders() does not support a symbol argument, unWatch from all markets only')
         messageHash = 'unsubscribe:order'
         url = self.urls['api']['ws']['public']
-        userAddress = None
-        userAddressResult = self.handlePublicAddress('unWatchOrders', params)
-        userAddress = self.safe_string(userAddressResult, 0)
-        params = self.safe_dict(userAddressResult, 1, params)
+        userAddress, paramsValue = self.handlePublicAddress('unWatchOrders', params)
         request = {
             'method': 'unsubscribe',
             'subscription': {
@@ -1306,7 +1572,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 'user': userAddress,
             },
         }
-        message = self.extend(request, params)
+        message = self.extend(request, paramsValue)
         return await self.watch(url, messageHash, message, messageHash)
 
     def handle_order(self, client: Client, message: dict):
@@ -1353,7 +1619,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             client.resolve(stored, innerMessageHash)
         client.resolve(stored, messageHash)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #      "channel": "post",
@@ -1391,6 +1657,14 @@ class hyperliquid(ccxt.async_support.hyperliquid):
                 # and data keeps flowing; rejecting all pending futures here would poison the
                 # whole connection, see https://github.com/ccxt/ccxt/issues/28369
                 return True
+            if ret_msg.find('Already unsubscribed') >= 0:
+                # the requested state is already reached, so the unWatch call resolves through the
+                # regular unsubscription handler, the subscription is echoed only inside the text
+                subscriptionStart = ret_msg.find('{')
+                subscription = self.parse_json(ret_msg[subscriptionStart:])
+                if subscription is not None:
+                    self.handle_unsubscription(client, subscription)
+                    return True
             error = ExchangeError(self.id + ' ' + ret_msg)
             client.reject(error)
             return True
@@ -1411,11 +1685,39 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             client.reject(error, id)
             return True
         try:
-            self.handle_errors(0, '', '', '', {}, self.json(payload), payload, {}, {})
+            self.handle_errors(0, '', '', '', {}, self.json(payload), payload, {}, None)
         except Exception as e:
             client.reject(e, id)
             return True
         return False
+
+    async def wait_for_pending_unsubscribe(self, url: str, subHash: str) -> object:
+        """
+ @ignore
+        waits for the acknowledgement of a still-pending unsubscribe request for the same subscription before subscribing again — a watch armed inside that window would never send a subscribe(deduplicated against the stale entry) and its future would be rejected by the pending ack, see https://github.com/ccxt/ccxt/issues/30419
+        :param str url: the websocket endpoint the subscription lives on
+        :param str subHash: the subscription hash the watch call is about to register
+        :returns any: resolves once no unsubscribe request is pending for the subscription, or after options.unsubscribeTimeout ms
+        """
+        if url in self.clients:
+            client = self.client(url)
+            unsubHash = 'unsubscribe:' + subHash
+            if unsubHash in client.subscriptions:
+                # share the unWatch caller's future; a lost ack is timed out so the watch cannot hang
+                timeout = self.safe_integer(self.options, 'unsubscribeTimeout', 10000)
+                self.delay(timeout, self.expire_pending_unsubscribe, client, subHash, unsubHash)
+                try:
+                    await client.future(unsubHash)
+                except Exception as e:
+                    if not (isinstance(e, RequestTimeout)):
+                        raise e
+        return None
+
+    async def expire_pending_unsubscribe(self, client: Client, subHash: str, unsubHash: str):
+        if unsubHash in client.subscriptions:
+            error = RequestTimeout(self.id + ' unsubscribe ' + subHash + ' was not acknowledged')
+            client.reject(error, unsubHash)
+            self.clean_unsubscription(client, subHash, unsubHash)
 
     def handle_order_book_unsubscription(self, client: Client, subscription: dict):
         #
@@ -1455,6 +1757,22 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         for i in range(0, len(symbols)):
             del self.tickers[symbols[i]]
 
+    def handle_bid_ask_unsubscription(self, client: Client, subscription: dict) -> None:
+        #
+        #        "subscription":{
+        #           "type":"bbo",
+        #           "coin":"BTC"
+        #        }
+        #
+        coin = self.safe_string(subscription, 'coin')
+        marketId = self.coinToMarketId(coin)
+        symbol = self.safe_symbol(marketId)
+        subMessageHash = 'bidask:' + symbol
+        messageHash = 'unsubscribe:' + subMessageHash
+        self.clean_unsubscription(client, subMessageHash, messageHash)
+        if symbol in self.bidsasks:
+            del self.bidsasks[symbol]
+
     def handle_ticker_unsubscription(self, client: Client, subscription: dict):
         #
         coin = self.safe_string(subscription, 'coin')
@@ -1470,8 +1788,10 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         coin = self.safe_string(subscription, 'coin')
         marketId = self.coinToMarketId(coin)
         symbol = self.safe_symbol(marketId)
-        interval = self.safe_string(subscription, 'interval')
+        interval = self.safe_string(subscription, 'interval', '')
         timeframe = self.find_timeframe(interval)
+        if (timeframe is None) or (symbol is None):
+            return
         subMessageHash = 'candles:' + timeframe + ':' + symbol
         messageHash = 'unsubscribe:' + subMessageHash
         self.clean_unsubscription(client, subMessageHash, messageHash)
@@ -1499,6 +1819,9 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         subHash = 'myTrades'
         unSubHash = 'unsubscribe:' + subHash
         self.clean_unsubscription(client, subHash, unSubHash, True)
+        # userFills also feeds watchMyLiquidations
+        self.clean_unsubscription(client, 'myLiquidations', unSubHash, True)
+        self.myLiquidations = None
         # the prefix sweep above can't see the per-user dedup key (prefix-disjoint by design);
         # clear it for the user echoed in the ack so a later watch re-subscribes
         user = self.safe_string_lower(subscription, 'user')
@@ -1559,25 +1882,30 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         method = self.safe_string(data, 'method')
         if method == 'unsubscribe':
             subscription = self.safe_dict(data, 'subscription', {})
-            type = self.safe_string(subscription, 'type')
-            if type == 'l2Book':
-                self.handle_order_book_unsubscription(client, subscription)
-            elif type == 'trades':
-                self.handle_trades_unsubscription(client, subscription)
-            elif type == 'candle':
-                self.handle_ohlcv_unsubscription(client, subscription)
-            elif type == 'orderUpdates':
-                self.handle_order_unsubscription(client, subscription)
-            elif type == 'userFills':
-                self.handle_my_trades_unsubscription(client, subscription)
-            elif type == 'clearinghoustState':
-                self.handle_positions_unsubscription(client, subscription)
-            elif type == 'spotState':
-                self.handle_spot_balance_unsubscription(client, subscription)
-            elif (type == 'activeAssetCtx') or (type == 'activeSpotAssetCtx'):
-                self.handle_ticker_unsubscription(client, subscription)
-            elif type == 'allMids':
-                self.handle_tickers_unsubscription(client, subscription)
+            self.handle_unsubscription(client, subscription)
+
+    def handle_unsubscription(self, client: Client, subscription: dict):
+        type = self.safe_string(subscription, 'type')
+        if type == 'l2Book':
+            self.handle_order_book_unsubscription(client, subscription)
+        elif type == 'bbo':
+            self.handle_bid_ask_unsubscription(client, subscription)
+        elif type == 'trades':
+            self.handle_trades_unsubscription(client, subscription)
+        elif type == 'candle':
+            self.handle_ohlcv_unsubscription(client, subscription)
+        elif type == 'orderUpdates':
+            self.handle_order_unsubscription(client, subscription)
+        elif type == 'userFills':
+            self.handle_my_trades_unsubscription(client, subscription)
+        elif type == 'clearinghouseState':
+            self.handle_positions_unsubscription(client, subscription)
+        elif type == 'spotState':
+            self.handle_spot_balance_unsubscription(client, subscription)
+        elif (type == 'activeAssetCtx') or (type == 'activeSpotAssetCtx'):
+            self.handle_ticker_unsubscription(client, subscription)
+        elif type == 'allMids':
+            self.handle_tickers_unsubscription(client, subscription)
 
     def handle_message(self, client: Client, message: dict):
         #
@@ -1601,6 +1929,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
             'pong': self.handle_pong,
             'trades': self.handle_trades,
             'l2Book': self.handle_order_book,
+            'bbo': self.handle_bid_ask,
             'candle': self.handle_ohlcv,
             'orderUpdates': self.handle_order,
             'userFills': self.handle_my_trades,
@@ -1638,7 +1967,7 @@ class hyperliquid(ccxt.async_support.hyperliquid):
         client.lastPong = self.safe_integer(message, 'pong', self.milliseconds())
         return message
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         return requestId

@@ -488,7 +488,10 @@ export default class gemini extends Exchange {
         const code = this.safeCurrencyCode(id);
         const fiatFlag = this.safeString(rawCurrency, 7);
         const isFiat = (fiatFlag !== undefined) && (fiatFlag !== '');
-        const type = isFiat ? 'fiat' : 'crypto';
+        let type = 'crypto';
+        if (isFiat) {
+            type = 'fiat';
+        }
         const precision = this.parseNumber(this.parsePrecision(this.safeString(rawCurrency, 5)));
         const networks = {};
         const networkId = this.safeString(rawCurrency, 9);
@@ -564,12 +567,16 @@ export default class gemini extends Exchange {
     async fetchMarketsFromWeb(params = {}) {
         const data = await this.fetchWebEndpoint('fetchMarkets', 'webGetRestApi', false, '<h1 id="symbols-and-minimums">Symbols and minimums</h1>');
         const error = this.id + ' fetchMarketsFromWeb() the API doc HTML markup has changed, breaking the parser of order limits and precision info for markets.';
+        if (typeof data !== 'string') {
+            throw new NotSupported(error);
+        }
         const tables = data.split('tbody>');
         const numTables = tables.length;
         if (numTables < 2) {
             throw new NotSupported(error);
         }
-        const rows = tables[1].split("\n<tr>\n"); // eslint-disable-line quotes
+        const table = this.safeString(tables, 1, '');
+        const rows = table.split("\n<tr>\n"); // eslint-disable-line quotes
         const numRows = rows.length;
         if (numRows < 2) {
             throw new NotSupported(error);
@@ -590,22 +597,29 @@ export default class gemini extends Exchange {
             //         '<td>0.01 USD', // quote currency price increment
             //         '</tr>'
             //     ]
-            let marketId = cells[0].replace('<td>', '');
-            marketId = marketId.replace('*', '');
+            const cell0 = this.safeString(cells, 0, '');
+            const marketIdRaw = cell0.replace('<td>', '');
+            const marketId = marketIdRaw.replace('*', '');
             // const base = this.safeCurrencyCode (baseId);
-            const minAmountString = cells[1].replace('<td>', '');
+            const cell1 = this.safeString(cells, 1, '');
+            const minAmountString = cell1.replace('<td>', '');
             const minAmountParts = minAmountString.split(' ');
             const minAmount = this.safeNumber(minAmountParts, 0);
-            const amountPrecisionString = cells[2].replace('<td>', '');
+            const cell2 = this.safeString(cells, 2, '');
+            const amountPrecisionString = cell2.replace('<td>', '');
             const amountPrecisionParts = amountPrecisionString.split(' ');
-            const idLength = marketId.length - 0;
+            const idLength = marketId.length;
             const startingIndex = idLength - 3;
-            const pricePrecisionString = cells[3].replace('<td>', '');
+            const cell3 = this.safeString(cells, 3, '');
+            const pricePrecisionString = cell3.replace('<td>', '');
             const pricePrecisionParts = pricePrecisionString.split(' ');
             const quoteId = this.safeStringLower(pricePrecisionParts, 1, marketId.slice(startingIndex, idLength));
             const baseId = this.safeStringLower(amountPrecisionParts, 1, marketId.replace(quoteId, ''));
             const base = this.safeCurrencyCode(baseId);
             const quote = this.safeCurrencyCode(quoteId);
+            if ((base === undefined) || (quote === undefined)) {
+                continue;
+            }
             result.push({
                 'id': marketId,
                 'symbol': base + '/' + quote,
@@ -680,13 +694,16 @@ export default class gemini extends Exchange {
         const fetchUsdtMarkets = this.safeList(this.options, 'fetchUsdtMarkets', []);
         const result = [];
         for (let i = 0; i < fetchUsdtMarkets.length; i++) {
-            const marketId = fetchUsdtMarkets[i];
+            const marketId = this.safeString(fetchUsdtMarkets, i, '');
             const request = {
                 'symbol': marketId,
             };
             // don't use Promise.all here, for some reason the exchange can't handle it and crashes
             const rawResponse = await this.publicGetV1SymbolsDetailsSymbol(this.extend(request, params));
-            result.push(this.parseMarket(rawResponse));
+            const parsed = this.parseMarket(rawResponse);
+            if (parsed !== undefined) {
+                result.push(parsed);
+            }
         }
         return result;
     }
@@ -704,7 +721,7 @@ export default class gemini extends Exchange {
         const brokenPairs = this.safeList(this.options, 'brokenPairs', []);
         const marketIds = [];
         let allMarketIds = [];
-        if (Array.isArray(marketIdsRaw)) {
+        if (marketIdsRaw !== undefined) {
             allMarketIds = marketIdsRaw;
         }
         for (let i = 0; i < allMarketIds.length; i++) {
@@ -715,7 +732,7 @@ export default class gemini extends Exchange {
         if (this.safeBool(options, 'fetchDetailsForAllSymbols', false)) {
             const promises = [];
             for (let i = 0; i < marketIds.length; i++) {
-                const marketId = marketIds[i];
+                const marketId = this.safeString(marketIds, i, '');
                 const request = {
                     'symbol': marketId,
                 };
@@ -735,7 +752,10 @@ export default class gemini extends Exchange {
             }
             const responses = await Promise.all(promises);
             for (let i = 0; i < responses.length; i++) {
-                result.push(this.parseMarket(responses[i]));
+                const parsed = this.parseMarket(responses[i]);
+                if (parsed !== undefined) {
+                    result.push(parsed);
+                }
             }
         }
         else {
@@ -744,17 +764,23 @@ export default class gemini extends Exchange {
             if (tradingPairs !== undefined) {
                 const indexedTradingPairs = this.indexBy(tradingPairs, 0);
                 for (let i = 0; i < marketIds.length; i++) {
-                    const marketId = marketIds[i];
+                    const marketId = this.safeString(marketIds, i, '');
                     const pairInfo = this.safeList(indexedTradingPairs, marketId.toUpperCase());
                     if (pairInfo !== undefined && !this.inArray(marketId, brokenPairs)) {
-                        result.push(this.parseMarket(pairInfo));
+                        const parsed = this.parseMarket(pairInfo);
+                        if (parsed !== undefined) {
+                            result.push(parsed);
+                        }
                     }
                 }
             }
             else {
                 for (let i = 0; i < marketIds.length; i++) {
                     if (!this.inArray(marketIds[i], brokenPairs)) {
-                        result.push(this.parseMarket(marketIds[i]));
+                        const parsed = this.parseMarket(marketIds[i]);
+                        if (parsed !== undefined) {
+                            result.push(parsed);
+                        }
                     }
                 }
             }
@@ -820,7 +846,7 @@ export default class gemini extends Exchange {
         }
         else {
             // if no detailed API was called, then parse either string or array
-            if (isString) {
+            if (typeof response === 'string') {
                 marketId = response;
             }
             else {
@@ -829,6 +855,9 @@ export default class gemini extends Exchange {
                 amountPrecision = this.parseNumber(this.parsePrecision(this.safeString(response, 2))); // quantityTickDecimalPlaces
                 minSize = this.safeNumber(response, 3); // quantityMinimum
             }
+            if (marketId === undefined) {
+                throw new ExchangeError(this.id + ' parseMarket() missing marketId');
+            }
             const marketIdUpper = marketId.toUpperCase();
             const isPerp = (marketIdUpper.indexOf('PERP') >= 0);
             const marketIdWithoutPerp = marketIdUpper.replace('PERP', '');
@@ -836,16 +865,21 @@ export default class gemini extends Exchange {
             const lowerCaseId = marketIdWithoutPerp.toLowerCase();
             if (lowerCaseId in conflictingMarkets) {
                 const conflictingMarket = conflictingMarkets[lowerCaseId];
-                baseId = conflictingMarket['base'];
-                quoteId = conflictingMarket['quote'];
+                baseId = this.safeString(conflictingMarket, 'base');
+                quoteId = this.safeString(conflictingMarket, 'quote');
                 if (isPerp) {
-                    settleId = conflictingMarket['quote'];
+                    settleId = this.safeString(conflictingMarket, 'quote');
                 }
             }
             else {
-                const quoteCurrencies = this.handleOption('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                const quoteCurrenciesOption = this.handleOption('fetchMarketsFromAPI', 'quoteCurrencies', []);
+                let quoteCurrencies = [];
+                const quoteCurrenciesList = this.safeStringList([quoteCurrenciesOption], [0]);
+                if (quoteCurrenciesList !== undefined) {
+                    quoteCurrencies = quoteCurrenciesList;
+                }
                 for (let i = 0; i < quoteCurrencies.length; i++) {
-                    const quoteCurrency = quoteCurrencies[i];
+                    const quoteCurrency = this.safeString(quoteCurrencies, i, '');
                     if (marketIdWithoutPerp.endsWith(quoteCurrency)) {
                         const quoteLength = this.parseToInt(-1 * quoteCurrency.length);
                         baseId = marketIdWithoutPerp.slice(0, quoteLength);
@@ -860,16 +894,22 @@ export default class gemini extends Exchange {
         }
         const base = this.safeCurrencyCode(baseId);
         const quote = this.safeCurrencyCode(quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const settle = this.safeCurrencyCode(settleId);
         let symbol = base + '/' + quote;
-        if (settleId !== undefined) {
-            symbol = symbol + ':' + settle;
+        if (settle !== undefined) {
+            symbol = base + '/' + quote + ':' + settle;
             swap = true;
             contractSize = tickSize; // always same
             linear = true; // always linear
             inverse = false;
         }
-        const type = swap ? 'swap' : 'spot';
+        let type = 'spot';
+        if (swap) {
+            type = 'swap';
+        }
         const isSpot = !swap;
         return this.safeMarketStructure({
             'id': marketId,
@@ -994,17 +1034,18 @@ export default class gemini extends Exchange {
         return this.parseTicker(response, market);
     }
     async fetchTickerV1AndV2(symbol, params = {}) {
+        await this.loadMarkets();
         const tickerPromiseA = this.fetchTickerV1(symbol, params);
         const tickerPromiseB = this.fetchTickerV2(symbol, params);
         const [tickerA, tickerB] = await Promise.all([tickerPromiseA, tickerPromiseB]);
         return this.deepExtend(tickerA, {
-            'open': tickerB['open'],
-            'high': tickerB['high'],
-            'low': tickerB['low'],
-            'change': tickerB['change'],
-            'percentage': tickerB['percentage'],
-            'average': tickerB['average'],
-            'info': tickerB['info'],
+            'open': this.safeString(tickerB, 'open'),
+            'high': this.safeString(tickerB, 'high'),
+            'low': this.safeString(tickerB, 'low'),
+            'change': this.safeString(tickerB, 'change'),
+            'percentage': this.safeString(tickerB, 'percentage'),
+            'average': this.safeString(tickerB, 'average'),
+            'info': this.safeDict(tickerB, 'info'),
         });
     }
     /**
@@ -1069,13 +1110,13 @@ export default class gemini extends Exchange {
         const timestamp = this.safeInteger(volume, 'timestamp');
         let symbol = undefined;
         const marketId = this.safeStringLower(ticker, 'pair');
-        market = this.safeMarket(marketId, market);
+        const marketResolved = this.safeMarket(marketId, market);
         let baseId = undefined;
         let quoteId = undefined;
         let base = undefined;
         let quote = undefined;
-        if ((marketId !== undefined) && (market === undefined)) {
-            const idLength = marketId.length - 0;
+        if ((marketId !== undefined) && (marketResolved === undefined)) {
+            const idLength = marketId.length;
             if (idLength === 7) {
                 baseId = marketId.slice(0, 4);
                 quoteId = marketId.slice(4, 7);
@@ -1086,12 +1127,14 @@ export default class gemini extends Exchange {
             }
             base = this.safeCurrencyCode(baseId);
             quote = this.safeCurrencyCode(quoteId);
-            symbol = base + '/' + quote;
+            if ((base !== undefined) && (quote !== undefined)) {
+                symbol = base + '/' + quote;
+            }
         }
-        if ((symbol === undefined) && (market !== undefined)) {
-            symbol = market['symbol'];
-            baseId = this.safeStringUpper(market, 'baseId');
-            quoteId = this.safeStringUpper(market, 'quoteId');
+        if ((symbol === undefined) && (marketResolved !== undefined)) {
+            symbol = marketResolved['symbol'];
+            baseId = this.safeStringUpper(marketResolved, 'baseId');
+            quoteId = this.safeStringUpper(marketResolved, 'quoteId');
         }
         const price = this.safeString(ticker, 'price');
         const last = this.safeString2(ticker, 'last', 'close', price);
@@ -1120,7 +1163,7 @@ export default class gemini extends Exchange {
             'baseVolume': baseVolume,
             'quoteVolume': quoteVolume,
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
     /**
      * @method
@@ -1258,10 +1301,10 @@ export default class gemini extends Exchange {
         //
         return this.parseTrades(response, market, since, limit);
     }
-    parseBalance(response) {
+    parseBalanceList(response) {
         const result = { 'info': response };
         for (let i = 0; i < response.length; i++) {
-            const balance = response[i];
+            const balance = this.safeDict(response, i);
             const currencyId = this.safeString(balance, 'currency');
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
@@ -1348,7 +1391,7 @@ export default class gemini extends Exchange {
             await this.loadMarkets();
         }
         const response = await this.privatePostV1Balances(params);
-        return this.parseBalance(response);
+        return this.parseBalanceList(response);
     }
     parseOrder(order, market = undefined) {
         //
@@ -1454,10 +1497,10 @@ export default class gemini extends Exchange {
         const remaining = this.safeString(order, 'remaining_amount');
         const filled = this.safeString(order, 'executed_amount');
         let status = 'closed';
-        if (order['is_live'] === true) {
+        if (this.safeBool(order, 'is_live', false)) {
             status = 'open';
         }
-        if (order['is_cancelled'] === true) {
+        if (this.safeBool(order, 'is_cancelled', false)) {
             status = 'canceled';
         }
         const price = this.safeString(order, 'price');
@@ -1470,9 +1513,8 @@ export default class gemini extends Exchange {
             type = 'market';
         }
         else {
-            type = order['type'];
+            type = this.safeString(order, 'type');
         }
-        const fee = undefined;
         const marketId = this.safeString(order, 'symbol');
         const symbol = this.safeSymbol(marketId, market);
         const id = this.safeString(order, 'order_id');
@@ -1514,7 +1556,7 @@ export default class gemini extends Exchange {
             'amount': amount,
             'filled': filled,
             'remaining': remaining,
-            'fee': fee,
+            'fee': undefined,
             'trades': undefined,
         }, market);
     }
@@ -1629,7 +1671,6 @@ export default class gemini extends Exchange {
             throw new ExchangeError(this.id + ' createOrder() allows limit orders only');
         }
         let clientOrderId = this.safeString2(params, 'clientOrderId', 'client_order_id');
-        params = this.omit(params, ['clientOrderId', 'client_order_id']);
         if (clientOrderId === undefined) {
             clientOrderId = this.milliseconds().toString();
         }
@@ -1645,12 +1686,17 @@ export default class gemini extends Exchange {
             'type': 'exchange limit', // gemini allows limit orders only
             // 'options': [], one of:  maker-or-cancel, immediate-or-cancel, fill-or-kill, auction-only, indication-of-interest
         };
-        type = this.safeString(params, 'type', type);
-        params = this.omit(params, 'type');
+        const typeValue = this.safeString(params, 'type', type);
         const triggerPrice = this.safeStringN(params, ['triggerPrice', 'stop_price', 'stopPrice']);
-        params = this.omit(params, ['triggerPrice', 'stop_price', 'stopPrice', 'type']);
-        if (type === 'stopLimit') {
-            throw new ArgumentsRequired(this.id + ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' + type + ' orders');
+        // timeInForce and postOnly are consumed only by non-trigger orders
+        const omitKeys = ['clientOrderId', 'client_order_id', 'type', 'triggerPrice', 'stop_price', 'stopPrice'];
+        let optionKeys = [];
+        if (triggerPrice === undefined) {
+            optionKeys = ['timeInForce', 'postOnly'];
+        }
+        const paramsOmitted = this.omit(params, this.arrayConcat(omitKeys, optionKeys));
+        if (typeValue === 'stopLimit') {
+            throw new ArgumentsRequired(this.id + ' createOrder() requires a triggerPrice parameter or a stop_price parameter for ' + typeValue + ' orders');
         }
         if (triggerPrice !== undefined) {
             request['stop_price'] = this.priceToPrecision(symbol, triggerPrice);
@@ -1659,7 +1705,6 @@ export default class gemini extends Exchange {
         else {
             // No options can be applied to stop-limit orders at this time.
             const timeInForce = this.safeString(params, 'timeInForce');
-            params = this.omit(params, 'timeInForce');
             if (timeInForce !== undefined) {
                 if ((timeInForce === 'IOC') || (timeInForce === 'immediate-or-cancel')) {
                     request['options'] = ['immediate-or-cancel'];
@@ -1672,8 +1717,7 @@ export default class gemini extends Exchange {
                 }
             }
             const postOnly = this.safeBool(params, 'postOnly', false);
-            params = this.omit(params, 'postOnly');
-            if (postOnly === true) {
+            if (postOnly) {
                 request['options'] = ['maker-or-cancel'];
             }
             // allowing override for auction-only and indication-of-interest order options
@@ -1682,7 +1726,7 @@ export default class gemini extends Exchange {
                 request['options'] = [options];
             }
         }
-        const response = await this.privatePostV1OrderNew(this.extend(request, params));
+        const response = await this.privatePostV1OrderNew(this.extend(request, paramsOmitted));
         //
         //      {
         //          "order_id":"106027397702",
@@ -1791,13 +1835,13 @@ export default class gemini extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    async withdraw(code, amount, address, tag = undefined, params = {}) {
-        [tag, params] = this.handleWithdrawTagAndParams(tag, params);
-        this.checkAddress(address);
+    async withdraw(code, amount, address, params = {}) {
+        const [tagWithdrawTag, paramsWithdrawTag] = this.handleParamString(params, 'tag');
+        this.checkAddress(address, code, tagWithdrawTag);
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -1807,7 +1851,7 @@ export default class gemini extends Exchange {
             'amount': amount,
             'address': address,
         };
-        const response = await this.privatePostV1WithdrawCurrency(this.extend(request, params));
+        const response = await this.privatePostV1WithdrawCurrency(this.extend(request, paramsWithdrawTag));
         //
         //   for BTC
         //     {
@@ -1966,9 +2010,8 @@ export default class gemini extends Exchange {
             await this.loadMarkets();
         }
         const indexedByNetwork = await this.fetchDepositAddressesByNetwork(code, params);
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
-        return this.safeValue(indexedByNetwork, networkCode);
+        const networkCode = this.handleNetworkCodeAndParams(params)[0];
+        return this.safeDict(indexedByNetwork, networkCode);
     }
     /**
      * @method
@@ -1985,32 +2028,34 @@ export default class gemini extends Exchange {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        code = currency['code'];
-        let networkCode = undefined;
-        [networkCode, params] = this.handleNetworkCodeAndParams(params);
+        const codeValue = this.safeString(currency, 'code', '');
+        const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         if (networkCode === undefined) {
             throw new ArgumentsRequired(this.id + ' fetchDepositAddresses() requires a network parameter');
         }
-        const networkId = this.networkCodeToId(networkCode, currency['code']);
+        const networkId = this.networkCodeToId(networkCode, this.safeString(currency, 'code'));
         const request = {
             'network': networkId,
         };
-        const response = await this.privatePostV1AddressesNetwork(this.extend(request, params));
-        const results = this.parseDepositAddresses(response, [code], false, { 'network': networkCode, 'currency': code });
+        const response = await this.privatePostV1AddressesNetwork(this.extend(request, paramsNetworkCode));
+        const results = this.parseDepositAddresses(response, [codeValue], false, { 'network': networkCode, 'currency': codeValue });
         // one address structure per network, like every other venue (the endpoint is scoped to a
         // single network, so the last address the venue lists for it wins — same as before)
         return this.indexBy(results, 'network');
     }
-    sign(path, api = 'public', method = 'GET', params = {}, headers = undefined, body = undefined) {
+    sign(path, api = ['public'], method = 'GET', params = {}) {
+        const apiName = api[0];
         let url = '/' + this.implodeParams(path, params);
         const query = this.omit(params, this.extractParams(path));
-        if (api === 'private') {
+        let headersSigned = undefined;
+        if (apiName === 'private') {
             this.checkRequiredCredentials();
-            const apiKey = this.apiKey;
-            if (apiKey.indexOf('account') < 0) {
+            if (this.apiKey.indexOf('account') < 0) {
                 throw new AuthenticationError(this.id + ' sign() requires an account-key, master-keys are not-supported');
             }
-            const nonce = this.nonce().toString();
+            // gemini rejects a nonce that is not greater than the previously used one (InvalidNonce)
+            const nonceValue = this.incrementingNonce();
+            const nonce = this.numberToString(nonceValue);
             const finalUrl = url;
             const request = this.extend({
                 'request': finalUrl,
@@ -2019,7 +2064,7 @@ export default class gemini extends Exchange {
             let payload = this.json(request);
             payload = this.stringToBase64(payload);
             const signature = this.hmac(this.encode(payload), this.encode(this.secret), sha384);
-            headers = {
+            headersSigned = {
                 'Content-Type': 'text/plain',
                 'X-GEMINI-APIKEY': this.apiKey,
                 'X-GEMINI-PAYLOAD': payload,
@@ -2027,17 +2072,22 @@ export default class gemini extends Exchange {
             };
         }
         else {
-            if (Object.keys(query).length > 0) {
+            if (!(this.isEmpty(query))) {
                 url += '?' + this.urlencode(query);
             }
         }
-        url = this.urls['api'][api] + url;
-        if ((method === 'POST') || (method === 'DELETE')) {
-            body = this.json(query);
+        const apiUrl = this.safeString(this.urls['api'], apiName);
+        if (apiUrl === undefined) {
+            throw new ExchangeError(this.id + ' sign() has no API URL for this endpoint');
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const fullUrl = apiUrl + url;
+        let bodyResolved = undefined;
+        if ((method === 'POST') || (method === 'DELETE')) {
+            bodyResolved = this.json(query);
+        }
+        return { 'url': fullUrl, 'method': method, 'body': bodyResolved, 'headers': headersSigned };
     }
-    handleErrors(httpCode, reason, url, method, headers, body, response, requestHeaders, requestBody) {
+    handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         if (response === undefined) {
             if (typeof body === 'string') {
                 const feedback = this.id + ' ' + body;
@@ -2095,12 +2145,12 @@ export default class gemini extends Exchange {
     /**
      * @method
      * @name gemini#fetchOHLCV
-     * @description fetches historical candlestick data containing the open, high, low, and close price, and the volume of a market
-     * @see https://docs.gemini.com/rest-api/#candles
+     * @description fetches OHLCV candles from Gemini's latest window; older windows cannot be requested or paginated
+     * @see https://developer.gemini.com/trading/rest-api/market-data/list-candles
      * @param {string} symbol unified symbol of the market to fetch OHLCV data for
      * @param {string} timeframe the length of time each candle represents
-     * @param {int} [since] timestamp in ms of the earliest candle to fetch
-     * @param {int} [limit] the maximum amount of candles to fetch
+     * @param {int} [since] inclusive timestamp in ms for local filtering; a date before the window does not retrieve older candles
+     * @param {int} [limit] maximum number of candles to return; the first matching candles if since is set, otherwise the most recent ones
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -2122,11 +2172,7 @@ export default class gemini extends Exchange {
         //         [1591514400000,0.02503,0.02503,0.02503,0.02503,0],
         //     ]
         //
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
+        return this.parseOHLCVs(response, market, timeframe, since, limit);
     }
     /**
      * @method

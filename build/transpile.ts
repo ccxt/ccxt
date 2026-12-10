@@ -321,7 +321,7 @@ class Transpiler {
             [ /\.fetchOHLCVS/g, '.fetch_ohlcvs'],
             [ /\.fetchOHLCVWs/g, '.fetch_ohlcvws'],
             [ /\.parseOHLCVS/g, '.parse_ohlcvs'],
-            [ /\.buildOHLCVC/g, '.build_ohlcv'],
+            [ /\.buildOHLCVC/g, '.build_ohlcvc'],
             [ /\.intToBase16/g, '.int_to_base16'],
             [ /\.parseDate/g, '.parse_date'],
             [ /\.urlencodeBase64/g, '.urlencode_base64'],
@@ -460,6 +460,15 @@ class Transpiler {
             [ /this\[([a-zA-Z0-9_]+)\] = (.*?);/g, 'setattr(self, $1, $2)' ],
             [ /this\./g, 'self.' ],
             [ /([^a-zA-Z\'])this([^a-zA-Z])/g, '$1self$2' ],
+            // a skipped destructure slot (`const [ , x ] = ..`) binds `_` in Python
+            [ /(?:let|const|var)\s\[[^\]\n]*\]/g, (m: string) => m.replace (/\[\s*,/, '[ _,').replace (/,\s*(?=,)/g, ', _') ],
+            // single-slot tuple destructure `const [ x ] = self.f (...)` / `[ x ] = await this.f (...)`: the generic
+            // rule below drops the brackets and binds the whole tuple to x, so pick slot 0 explicitly.
+            // only declarations or a bare statement-start `[ x ] =` (never `obj[k] = v`) and only method-call right sides
+            [ /(^|[^a-zA-Z0-9_$\]\)])((?:let|const|var)\s+)\[\s*(\w+)\s*\]\s*=\s*await\s+(self\.\w+\s*\([^;]*\))\s*;/g, '$1$2$3 = (await $4)[0];' ],
+            [ /(^|[^a-zA-Z0-9_$\]\)])((?:let|const|var)\s+)\[\s*(\w+)\s*\]\s*=\s*(self\.\w+\s*\([^;]*\))\s*;/g, '$1$2$3 = $4[0];' ],
+            [ /^(\s*)\[\s*(\w+)\s*\]\s*=\s*await\s+(self\.\w+\s*\([^;]*\))\s*;/gm, '$1$2 = (await $3)[0];' ],
+            [ /^(\s*)\[\s*(\w+)\s*\]\s*=\s*(self\.\w+\s*\([^;]*\))\s*;/gm, '$1$2 = $3[0];' ],
             [ /\[\s*([^\]]+)\s\]\s=/g, '$1 =' ],
             [ /((?:let|const|var) \w+\: )([0-9a-zA-Z]+)\[\]\[\]/g, '$1list[list[$2]]' ],  // typed variables with double list type (must precede the single-list rule)
             [ /((?:let|const|var) \w+\: )([0-9a-zA-Z]+)\[\]/g, '$1list[$2]' ],  // typed variable with list type
@@ -489,6 +498,8 @@ class Transpiler {
             [ /if\s+\((.*)\)\s*[\n]/g, "if $1:\n" ],
             [ /\}\s*else\s*\{/g, 'else:' ],
             [ /else\s*[\n]/g, "else:\n" ],
+            // `<=` is inclusive and range() stops before its end: print `end + 1`
+            [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+\<=\s*(\w+(?:\.(?!length\b)\w+)*)\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, $3 + 1):'],
             [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(?:\<=|\>=|<|>)\s*(.*)\.length\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, len($3)):'],
             [ /for\s+\(([a-zA-Z0-9_]+)\s*=\s*([^\;\s]+\s*)\;[^\<\>\=]+(?:\<=|\>=|<|>)\s*(.*)\s*\;[^\)]+\)\s*{/g, 'for $1 in range($2, $3):'],
             [ /\s\|\|\s/g, ' or ' ],
@@ -519,7 +530,7 @@ class Transpiler {
             [ /Math\.round\s*\(([^\)]+)\)/g, 'int(round($1))' ],
             [ /Math\.ceil\s*\(([^\)]+)\)/g, 'int(math.ceil($1))' ],
             [ /Math\.log/g, 'math.log' ],
-            [ /([a-zA-Z0-9_\.]*\([^\)]+\)|[^\s]+)\s+\?\s*([^\:]+)\s+\:\s*([^\n]+)/g, '$2 if $1 else $3'],
+            [ /([a-zA-Z0-9_\.]*\((?:[^()]|\([^()]*\))+\)|[^\s]+)\s+\?\s*([^\:]+)\s+\:\s*([^\n]+)/g, '$2 if $1 else $3'],
             [ /([^\s]+)\.slice \(([^\,\)]+)\,\s?([^\)]+)\)/g, '$1[$2:$3]' ],
             [ /([^\s]+)\.slice \(([^\)\:]+)\)/g, '$1[$2:]' ],
             [ /([^\s(:]+)\.length/g, 'len($1)' ],
@@ -1114,6 +1125,7 @@ class Transpiler {
             'OptionChain': /-> OptionChain:/,
             'Order': /-> (?:[Ll]ist\[)?Order\]?:/,
             'OrderBook': /-> OrderBook:/,
+            'OrderBookL3': /-> OrderBookL3:/,
             'OrderRequest': /: (?:[Ll]ist\[)?OrderRequest/,
             'CancellationRequest': /: (?:[Ll]ist\[)?CancellationRequest/,
             'OrderSide': /: OrderSide/,
@@ -1138,7 +1150,7 @@ class Transpiler {
             'DepositWithdrawFees': /-> DepositWithdrawFees:/,
             'Transaction': /-> (?:[Ll]ist\[)?Transaction/,
             'FundingRateHistory': /-> (?:[Ll]ist\[)?FundingRateHistory/,
-            'MarketInterface': /-> (?:[Ll]ist\[)?MarketInterface/,
+            'MarketInterface': /(-> (?:[Ll]ist\[)?MarketInterface|: MarketInterface\b)/,
             'TransferEntry': /-> (?:[Ll]ist\[)?TransferEntry\b/,
             'PredictionEvent': /-> (?:[Ll]ist\[)?PredictionEvent/,
             'PredictionOutcome': /: (?:[Ll]ist\[)?PredictionOutcome/,
@@ -1616,7 +1628,7 @@ class Transpiler {
         return phpBody
     }
 
-    transpileJavaScriptToPHP ({ js, variables }: any, async = false) {
+    transpileJavaScriptToPHP ({ js, variables, arrayVariables }: any, async = false) {
 
         // match all local variables (let, const or var)
         let localVariablesRegex = /(?:^|[^a-zA-Z0-9_])(?:let|const|var)\s+(?:\[([^\]]+)\]|([a-zA-Z0-9_]+))/g // local variables
@@ -1628,7 +1640,8 @@ class Transpiler {
             if (localVariablesMatches[1]) {
                 // this is a destructuring assignment like
                 // let [ a, b, c ] = 'a-b-c'.split ('-')
-                let matches = localVariablesMatches[1].trim ().split (', ') // split the destructuring assignment by comma
+                // a skipped slot (`[ , x ]`) is empty and names no variable
+                let matches = localVariablesMatches[1].split (',').map ((x: string) => x.trim ()).filter ((x: string) => x !== '')
                 matches.forEach (x => allVariables.push (x.trim ())) // trim each variable name
             } else {
                 // this is a single variable assignment
@@ -1654,6 +1667,12 @@ class Transpiler {
         }
 
         allVariables = allVariables.map ((error:any) => this.regexAll (error, this.getCommonRegexes ()))
+
+        // `.length` on a name declared as an array (`x: T[]` param or local) is count(), never strlen()
+        const arrayNames = (arrayVariables || []).concat ([ ... js.matchAll (/(?:let|const|var)\s+(\w+)\s*:\s*[\w<>]+\[\]\s*=/g) ].map ((m: any) => m[1]))
+        for (const name of arrayNames) {
+            js = js.replace (new RegExp ('(?<![\\w$.])' + name + '\\.length\\b', 'g'), 'count(' + name + ')')
+        }
 
         // append $ to all variables in the method (PHP syntax demands $ at the beginning of a variable name)
         // some exchange/base methods use a parameter named like a php language construct
@@ -1682,7 +1701,11 @@ class Transpiler {
         // same idea for dynamic constructor calls, e.g. new $broad[$broadKey] ($error);
         // the variable only gets its "$" from phpVariablesRegexes below, so handle it here.
         const noSpaceBeforeDynamicNewParen = [ /new (\$[A-Za-z_][A-Za-z0-9_]*(?:\[[^\]]*\])*) \(/g, 'new $1(' ]
-        let phpBody = this.regexAll (js, phpRegexes.concat (phpVariablesRegexes).concat (variablePropertiesRegexes).concat ([ noSpaceBeforeCallParen, noSpaceBeforeDynamicNewParen ]))
+        let phpBody = this.regexAll (js, phpRegexes)
+        // string literals are data, the variable rules must never turn '&signature=' into '&$signature='
+        const { masked: phpCode, literals } = this.maskPhpStringLiterals (phpBody)
+        phpBody = this.unmaskPhpStringLiterals (this.regexAll (phpCode, phpVariablesRegexes.concat (variablePropertiesRegexes)), literals)
+        phpBody = this.regexAll (phpBody, [ noSpaceBeforeCallParen, noSpaceBeforeDynamicNewParen ])
         // indent async php — awaiting bodies stay flat here on purpose: the caller
         // (transpileMethodsToAllLanguages) emits a thin public stub
         // `return Async\async(self::do_<name>(...))($args);` and re-homes this flat
@@ -1788,6 +1811,53 @@ class Transpiler {
 
     unmaskStringSpaceParens (body: string) {
         return body.replace (/\x02/g, ' ')
+    }
+
+    maskPhpStringLiterals (body: string) {
+        // swaps the contents of every quoted literal that closes on its own line for a
+        // regex-inert token; docstring lines and text after a // marker are left as is
+        const literals: string[] = []
+        const lines = body.split ('\n')
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i]
+            if (/^\s*\/?\*/.test (line) || (line.indexOf ("'") < 0 && line.indexOf ('"') < 0)) {
+                continue
+            }
+            let out = ''
+            let j = 0
+            while (j < line.length) {
+                const c = line[j]
+                if (c === '/' && line[j + 1] === '/') {
+                    break
+                }
+                if (c !== "'" && c !== '"') {
+                    out += c
+                    j++
+                    continue
+                }
+                let k = j + 1
+                while (k < line.length && line[k] !== c) {
+                    k += (line[k] === '\\') ? 2 : 1
+                }
+                if (k >= line.length) {
+                    break
+                }
+                const content = line.slice (j + 1, k)
+                if (content.length > 0) {
+                    literals.push (content)
+                    out += c + '\x03' + (literals.length - 1).toString () + '\x03' + c
+                } else {
+                    out += c + c
+                }
+                j = k + 1
+            }
+            lines[i] = out + line.slice (j)
+        }
+        return { masked: lines.join ('\n'), literals }
+    }
+
+    unmaskPhpStringLiterals (body: string, literals: string[]) {
+        return body.replace (/\x03(\d+)\x03/g, (match: string, index: string) => literals[parseInt (index)])
     }
 
     maskComments (js: string) {
@@ -2233,7 +2303,7 @@ class Transpiler {
             }
             // strip TypeScript overload signature lines (body-less declarations ending with ';')
             // they carry no runtime code and the implementation signature below handles all cases
-            while (lines.length > 1 && /^\s*(?:async\s+)?[a-zA-Z0-9_$]+(?:\s*<[^>]+>)?\s*\([^{]*\)\s*:\s*[^{};]+;\s*$/.test (lines[0])) {
+            while (lines.length > 1 && /^\s*(?:override\s+)?(?:async\s+)?[a-zA-Z0-9_$]+(?:\s*<[^>]+>)?\s*\([^{]*\)\s*:\s*[^{};]+;\s*$/.test (lines[0])) {
                 lines.shift ()
             }
             // re-strip any blanks/comments left between overloads and the implementation
@@ -2292,6 +2362,7 @@ class Transpiler {
 
             // get names of all method arguments for later substitutions
             let variables = argsArray.map (arg => arg.split ('=').map (x => x.split (':')[0].trim ().replace (/\?$/, '')) [0])
+            const arrayVariables = argsArray.filter (arg => /^[\w?]+\s*:\s*[\w<>]+\[\]\s*(=|$)/.test (arg)).map (arg => arg.split (':')[0].trim ().replace (/\?$/, ''))
 
             let phpArgs = ''
             let syncPhpSignature = ''
@@ -2326,7 +2397,15 @@ class Transpiler {
                 'Dict': 'dict',
                 'NullableDict': 'dict',
                 'List': 'list',
-                'NullableList': 'list'
+                'NullableList': 'list',
+                // an exchange instance parameter prints untyped, as `any` did
+                'BaseExchange': 'object',
+                // the ws order book class alias prints untyped, as `any` did
+                'WsOrderBook': 'object',
+                'FeeString': 'dict',
+                // the ws order book side class prints untyped, as `any` did
+                'OrderBookSide': 'object',
+                'void': 'None',
             }
             const unwrapLists = (type: string) => {
                 // a union like `Dict | Dict[] | undefined` must be mapped member-by-member;
@@ -2367,8 +2446,15 @@ class Transpiler {
                     'NullableDict': '?array',
                     'List': 'array',
                     'NullableList': '?array',
+                    // the ws order book class alias prints untyped, as `any` did
+                    'WsOrderBook': 'mixed',
+                    // an exchange instance parameter prints untyped, as `any` did
+                    'BaseExchange': 'mixed',
+                    'FeeString': '?array',
+                    // the ws order book side class prints untyped, as `any` did
+                    'OrderBookSide': 'mixed',
                 }
-                const phpArrayRegex = /^(?:Market|Currency|Account|AccountStructure|BalanceAccount|object|OHLCV|ADL|Order|OrderBooks?|Tickers?|Trade|Transaction|Balances?|MarketInterface|CurrencyInterface|TransferEntry|TransferEntries|Leverages|Leverage|Greeks|AllGreeks|MarginModes|MarginMode|MarketMarginModes|MarginModification|MarginLoan|LastPrice|LastPrices|TradingFeeInterface|Currencies|TradingFees|DepositWithdrawFee|DepositWithdrawFees|DepositWithdrawFeeNetwork|CrossBorrowRates?|IsolatedBorrowRates?|FundingRates|FundingRate|FundingRateHistory|LedgerEntry|LeverageTier|LeverageTiers|Conversion|DepositAddress|DepositAddresses|LongShortRatio|PositionModeInfo|Position|BorrowInterest|PredictionTicker|PredictionTickers|PredictionOrder|PredictionTrade|PredictionPosition|PredictionOrderBook|PredictionEvent|PredictionMarket|PredictionOutcome|PredictionTradingFee|PredictionOpenInterest|PredictionSettlement|fetchEventsParams|OpenInterests?|Options?|OptionChain|Liquidations?|Status)( \| undefined)?$|\w+\[\]/
+                const phpArrayRegex = /^(?:Market|Currency|Account|AccountStructure|BalanceAccount|object|OHLCV|ADL|Order|OrderBooks?|OrderBookL3|Tickers?|Trade|Transaction|Balances?|MarketInterface|CurrencyInterface|TransferEntry|TransferEntries|Leverages|Leverage|Greeks|AllGreeks|MarginModes|MarginMode|MarketMarginModes|MarginModification|MarginLoan|LastPrice|LastPrices|TradingFeeInterface|Currencies|TradingFees|DepositWithdrawFee|DepositWithdrawFees|DepositWithdrawFeeNetwork|DepositWithdrawFeeNetworkEntry|CrossBorrowRates?|IsolatedBorrowRates?|FundingRates|FundingRate|FundingRateHistory|LedgerEntry|LeverageTier|LeverageTiers|Conversion|DepositAddress|DepositAddresses|LongShortRatio|PositionModeInfo|Position|BorrowInterest|PredictionTicker|PredictionTickers|PredictionOrder|PredictionTrade|PredictionPosition|PredictionOrderBook|PredictionEvent|PredictionMarket|PredictionOutcome|PredictionTradingFee|PredictionOpenInterest|PredictionSettlement|fetchEventsParams|OpenInterests?|Options?|OptionChain|Liquidations?|Status)( \| undefined)?$|\w+\[\]/
 
                 phpArgs = argsArray.map (x => {
                     const parts = x.split (':')
@@ -2380,7 +2466,8 @@ class Transpiler {
                         let nullable = false
                         let endpart = ''
                         if (secondPart.length === 2) {
-                            const trimmed = secondPart[1].trim ()
+                            // php-cs-fixer wants long array syntax for list defaults: `[ 'public' ]` -> `array('public')`
+                            const trimmed = secondPart[1].trim ().replace (/^\[\s*(.*?)\s*\]$/, 'array($1)')
                             nullable = trimmed === 'undefined'
                             endpart = ' = ' + trimmed
                         }
@@ -2393,7 +2480,9 @@ class Transpiler {
                         // overrides as `params: Dict = {}`, which would emit `array` here, so keep
                         // any `params` argument that defaults to `{}` untyped to match the base.
                         const isUntypedParamsBag = (variable === 'params') && (secondPart.length === 2) && (secondPart[1].trim () === '{}')
-                        if (isUntypedParamsBag) {
+                        // an override cannot narrow the base's untyped `params` box either (PHP contravariance)
+                        const isNarrowedOverrideParams = (variable === 'params') && (secondPart.length === 1) && /^\s*override\s/.test (lines[0])
+                        if (isUntypedParamsBag || isNarrowedOverrideParams) {
                             return '$' + variable + endpart
                         }
                         // Normalise union parameter types so we never emit invalid PHP like
@@ -2467,7 +2556,8 @@ class Transpiler {
                         const annotation = parts[1].trim ()
                         const defaultIndex = annotation.indexOf (' = ')
                         const typeExpression = (defaultIndex === -1) ? annotation : annotation.slice (0, defaultIndex)
-                        const defaultExpression = (defaultIndex === -1) ? '' : annotation.slice (defaultIndex)
+                        // PEP8 E201/E202: list/dict defaults carry ts bracket padding (`[ 'public' ]`)
+                        const defaultExpression = (defaultIndex === -1) ? '' : annotation.slice (defaultIndex).replace (/([\[{]) +/g, '$1').replace (/ +([\]}])/g, '$1')
                         const rawType = unwrapLists (typeExpression.trim ())
                         return variable + ': ' + rawType + defaultExpression
                     } else {
@@ -2485,7 +2575,7 @@ class Transpiler {
             let js = lines.slice (1, -1).join ("\n")
 
             // transpile everything
-            let { python3Body, python2Body, phpBody, phpAsyncBody, phpAsyncBodyIsFlatAwait } = this.transpileJavaScriptToPythonAndPHP ({ js, className, variables, removeEmptyLines: true })
+            let { python3Body, python2Body, phpBody, phpAsyncBody, phpAsyncBodyIsFlatAwait } = this.transpileJavaScriptToPythonAndPHP ({ js, className, variables, arrayVariables, removeEmptyLines: true })
 
             if (this.buildPython) {
                 // compile the final Python code for the method signature
@@ -3263,7 +3353,8 @@ class Transpiler {
         });
 
         // create worker
-        const maxThreads = Math.min (Number(process.env.CCXT_TRANSPILE_PROCESSES) || os.availableParallelism ())
+        const requestedThreads = Number (process.env.CCXT_TRANSPILE_PROCESSES);
+        const maxThreads = requestedThreads > 0 ? requestedThreads : Math.max (1, Math.min (4, os.availableParallelism ()));
         const piscina = new Piscina({
             filename: resolve(__dirname, './ast-transpiler-worker.ts'),
             maxThreads,
@@ -3272,14 +3363,19 @@ class Transpiler {
         const chunkSize = 10;
         const promises: Promise<any>[] = [];
         const now = Date.now();
-        for (let i = 0; i < workerConfigArray.length; i += chunkSize) {
-            const chunk = workerConfigArray.slice(i, i + chunkSize);
-            promises.push(piscina.run({transpilerConfig:parserConfig, filesConfig:chunk}));
+        let flatResult: any[] = [];
+        try {
+            for (let i = 0; i < workerConfigArray.length; i += chunkSize) {
+                const chunk = workerConfigArray.slice(i, i + chunkSize);
+                promises.push(piscina.run({transpilerConfig:parserConfig, filesConfig:chunk}));
+            }
+            const workerResult = await Promise.all(promises);
+            const elapsed = Date.now() - now;
+            log.green ('[ast-transpiler] Transpiled', workerResult.length, 'tests in', elapsed, 'ms');
+            flatResult = workerResult.flat();
+        } finally {
+            await piscina.destroy();
         }
-        const workerResult = await Promise.all(promises);
-        const elapsed = Date.now() - now;
-        log.green ('[ast-transpiler] Transpiled', workerResult.length, 'tests in', elapsed, 'ms');
-        const flatResult = workerResult.flat();
         return flatResult;
     }
     // ============================================================================
@@ -3350,7 +3446,8 @@ class Transpiler {
         const exchangeCamelCaseProps = (str: string) => {
             // replace all snake_case exchange props to camelCase
             return str.
-                replace (/precision_mode/g, 'precisionMode');
+                replace (/precision_mode/g, 'precisionMode').
+                replace (/network_aliases/g, 'networkAliases');
         };
 
         const pyFixes = (str: string, sync = false) => {
@@ -3995,7 +4092,9 @@ class Transpiler {
 }
 
 async function parallelizeTranspiling (exchanges: string[], processes: number | string | undefined = undefined, force = false, python = false, php = false, allChildren = false) {
-    const processesNum = Math.min(Number(processes) || os.availableParallelism (), exchanges.length)
+    const requested = Number (processes || process.env.CCXT_TRANSPILE_PROCESSES);
+    const defaultProcesses = Math.max (1, Math.min (4, os.availableParallelism ()));
+    const processesNum = Math.min (requested > 0 ? requested : defaultProcesses, exchanges.length);
     log.bright.green ('starting ' + processesNum + ' new processes...')
     // by default the first fork runs without --child so it also transpiles the serial
     // tail (base methods, tests, ...); pass allChildren=true when the caller runs that

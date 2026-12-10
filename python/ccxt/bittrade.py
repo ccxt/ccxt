@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.bittrade import ImplicitAPI
 import hashlib
-from ccxt.base.types import Account, Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
+from ccxt.base.types import Account, Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -28,7 +28,7 @@ from ccxt.base.precise import Precise
 
 class bittrade(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bittrade, self).describe(), {
             'id': 'bittrade',
             'name': 'BitTrade',
@@ -350,6 +350,7 @@ class bittrade(Exchange, ImplicitAPI):
                 'broad': {
                     'contract is restricted of closing positions on API.  Please contact customer service': OnMaintenance,
                     'maintain': OnMaintenance,
+                    'trade not open now': BadSymbol,  # {"status":"error","err-code":"bad-request","err-msg":"symbol:maticjpy trade not open now "}
                 },
                 'exact': {
                     # err-code
@@ -388,8 +389,8 @@ class bittrade(Exchange, ImplicitAPI):
             'options': {
                 'defaultNetwork': 'ERC20',
                 'networks': {
-                    'ETH': 'erc20',
-                    'TRX': 'trc20',
+                    'ERC20': 'erc20',
+                    'TRC20': 'trc20',
                     'HRC20': 'hrc20',
                     'HECO': 'hrc20',
                     'HT': 'hrc20',
@@ -397,7 +398,7 @@ class bittrade(Exchange, ImplicitAPI):
                 },
                 # https://github.com/ccxt/ccxt/issues/5376
                 'fetchOrdersByStates': {
-                    'method': 'private_get_order_orders',  # 'private_get_order_history' // https://github.com/ccxt/ccxt/pull/5392
+                    'method': 'privateGetOrderOrders',  # 'privateGetOrderHistory' // https://github.com/ccxt/ccxt/pull/5392
                 },
                 'fetchOpenOrders': {
                     'method': 'fetch_open_orders_v1',  # 'fetch_open_orders_v2' // https://github.com/ccxt/ccxt/issues/5388
@@ -452,17 +453,20 @@ class bittrade(Exchange, ImplicitAPI):
         #  however if you define symbols = [ 'ETH/BTC', 'LTC/BTC' ] in args it will only load those
         if self.markets is None:
             self.load_markets()
-        if symbols is None:
-            symbols = self.symbols
-        if symbols is None:
+        symbolsResolved = self.market_symbols(symbols)
+        if symbolsResolved is None:
+            symbolsResolved = self.market_symbols(self.symbols)
+        if symbolsResolved is None:
             raise ExchangeError(self.id + ' markets not loaded')
         result = {}
-        for i in range(0, len(symbols)):
-            symbol = symbols[i]
-            result[symbol] = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+        for i in range(0, len(symbolsResolved)):
+            symbol = self.safe_string(symbolsResolved, i)
+            limits = self.fetch_trading_limits_by_id(self.market_id(symbol), params)
+            if symbol is not None:
+                result[symbol] = limits
         return result
 
-    def fetch_trading_limits_by_id(self, id: Str, params: dict = {}):
+    def fetch_trading_limits_by_id(self, id: Str, params: dict = {}) -> dict:
         request = {
             'symbol': id,
         }
@@ -485,7 +489,7 @@ class bittrade(Exchange, ImplicitAPI):
         #
         return self.parse_trading_limits(self.safe_dict(response, 'data', {}))
 
-    def parse_trading_limits(self, limits: dict, symbol: Str = None, params: dict = {}):
+    def parse_trading_limits(self, limits: dict, symbol: Str = None, params: dict = {}) -> dict:
         #
         #   {                                  symbol: "aidocbtc",
         #                  "buy-limit-must-less-than":  1.1,
@@ -512,7 +516,8 @@ class bittrade(Exchange, ImplicitAPI):
         }
 
     def cost_to_precision(self, symbol: Str, cost: object) -> Str:
-        return self.decimal_to_precision(cost, TRUNCATE, self.market(symbol)['precision']['cost'], self.precisionMode)
+        precision = self.safe_dict(self.market(symbol), 'precision', {})
+        return self.decimal_to_precision(cost, TRUNCATE, precision['cost'], self.precisionMode)
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -520,7 +525,7 @@ class bittrade(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        method = self.handle_option('fetchMarkets', 'method', 'publicGetCommonSymbols')
+        method = self.safe_string(self.options['fetchMarkets'], 'method', 'publicGetCommonSymbols')
         response = None
         if method == 'publicGetCommonSymbols':
             response = self.publicGetCommonSymbols(params)
@@ -569,6 +574,8 @@ class bittrade(Exchange, ImplicitAPI):
             quoteId = self.safe_string(market, 'quote-currency')
             base = self.safe_currency_code(baseId)
             quote = self.safe_currency_code(quoteId)
+            if (base is None) or (quote is None):
+                continue
             state = self.safe_string(market, 'state')
             leverageRatio = self.safe_string(market, 'leverage-ratio', '1')
             superLeverageRatio = self.safe_string(market, 'super-margin-leverage-ratio', '1')
@@ -673,19 +680,21 @@ class bittrade(Exchange, ImplicitAPI):
         bidVolume = None
         ask = None
         askVolume = None
-        if 'bid' in ticker:
-            if isinstance(ticker['bid'], list):
-                bid = self.safe_string(ticker['bid'], 0)
-                bidVolume = self.safe_string(ticker['bid'], 1)
-            else:
-                bid = self.safe_string(ticker, 'bid')
+        bidList = self.safe_list(ticker, 'bid')
+        if bidList is not None:
+            bid = self.safe_string(bidList, 0)
+            bidVolume = self.safe_string(bidList, 1)
+        else:
+            bid = self.safe_string(ticker, 'bid')
+            if bid is not None:
                 bidVolume = self.safe_string(ticker, 'bidSize')
-        if 'ask' in ticker:
-            if isinstance(ticker['ask'], list):
-                ask = self.safe_string(ticker['ask'], 0)
-                askVolume = self.safe_string(ticker['ask'], 1)
-            else:
-                ask = self.safe_string(ticker, 'ask')
+        askList = self.safe_list(ticker, 'ask')
+        if askList is not None:
+            ask = self.safe_string(askList, 0)
+            askVolume = self.safe_string(askList, 1)
+        else:
+            ask = self.safe_string(ticker, 'ask')
+            if ask is not None:
                 askVolume = self.safe_string(ticker, 'askSize')
         open = self.safe_string(ticker, 'open')
         close = self.safe_string(ticker, 'close')
@@ -752,9 +761,9 @@ class bittrade(Exchange, ImplicitAPI):
         #     }
         #
         if 'tick' in response:
-            if (response['tick'] is None) or (response['tick'] is None):
-                raise BadSymbol(self.id + ' fetchOrderBook() returned empty response: ' + self.json(response))
             tick = self.safe_dict(response, 'tick')
+            if tick is None:
+                raise BadSymbol(self.id + ' fetchOrderBook() returned empty response: ' + self.json(response))
             timestamp = self.safe_integer(tick, 'ts', self.safe_integer(response, 'ts'))
             result = self.parse_order_book(tick, symbol, timestamp)
             result['nonce'] = self.safe_integer(tick, 'version')
@@ -811,7 +820,7 @@ class bittrade(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = self.marketGetTickers(params)
         tickers = self.safe_list(response, 'data', [])
         timestamp = self.safe_integer(response, 'ts')
@@ -819,12 +828,12 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(tickers)):
             marketId = self.safe_string(tickers[i], 'symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
-            ticker = self.parse_ticker(tickers[i], market)
+            symbol = self.safe_string(market, 'symbol', '')
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
             ticker['timestamp'] = timestamp
             ticker['datetime'] = self.iso8601(timestamp)
             result[symbol] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -864,11 +873,12 @@ class bittrade(Exchange, ImplicitAPI):
         timestamp = self.safe_integer_2(trade, 'ts', 'created-at')
         order = self.safe_string(trade, 'order-id')
         side = self.safe_string(trade, 'direction')
-        type = self.safe_string(trade, 'type')
-        if type is not None:
-            typeParts = type.split('-')
-            side = typeParts[0]
-            type = typeParts[1]
+        type = None
+        typeRaw = self.safe_string(trade, 'type')
+        if typeRaw is not None:
+            typeParts = typeRaw.split('-')
+            side = self.safe_string(typeParts, 0)
+            type = self.safe_string(typeParts, 1)
         takerOrMaker = self.safe_string(trade, 'role')
         price = self.safe_string(trade, 'price')
         amount = self.safe_string_2(trade, 'filled-amount', 'amount')
@@ -995,10 +1005,10 @@ class bittrade(Exchange, ImplicitAPI):
         for i in range(0, len(data)):
             trades = self.safe_list(data[i], 'data', [])
             for j in range(0, len(trades)):
-                trade = self.parse_trade(trades[j], market)
+                trade = self.parse_trade(self.safe_dict(trades, j, {}), market)
                 result.append(trade)
         result = self.sort_by(result, 'timestamp')
-        return self.filter_by_symbol_since_limit(result, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(result, self.safe_string(market, 'symbol'), since, limit)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
         #
@@ -1066,7 +1076,7 @@ class bittrade(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         response = self.privateGetAccountAccounts(params)
-        return self.safe_list(response, 'data', [])
+        return self.to_array(self.safe_list(response, 'data', []))
 
     def fetch_currencies(self, params: dict = {}) -> Currencies:
         """
@@ -1126,10 +1136,10 @@ class bittrade(Exchange, ImplicitAPI):
         code = self.safe_currency_code(id)
         depositEnabled = self.safe_bool(currency, 'deposit-enabled')
         withdrawEnabled = self.safe_bool(currency, 'withdraw-enabled')
-        countryDisabled = self.safe_bool(currency, 'country-disabled')
+        countryDisabled = self.safe_bool(currency, 'country-disabled', False)
         visible = self.safe_bool(currency, 'visible', False)
         state = self.safe_string(currency, 'state')
-        active = (visible is True) and (depositEnabled is True) and (withdrawEnabled is True) and (state == 'online') and (countryDisabled is not True)
+        active = (visible) and (depositEnabled is True) and (withdrawEnabled is True) and (state == 'online') and (countryDisabled is not True)
         name = self.safe_string(currency, 'display-name')
         precision = self.parse_number(self.parse_precision(self.safe_string(currency, 'withdraw-precision')))
         return self.safe_currency_structure({
@@ -1163,25 +1173,18 @@ class bittrade(Exchange, ImplicitAPI):
             'info': currency,
         })
 
-    def parse_balance(self, response: object) -> Balances:
-        balances = self.safe_list(response['data'], 'list', [])
+    def parse_balance(self, response: dict) -> Balances:
+        data = self.safe_dict(response, 'data', {})
+        balances = self.safe_list(data, 'list', [])
         result = {'info': response}
         for i in range(0, len(balances)):
             balance = balances[i]
             currencyId = self.safe_string(balance, 'currency')
             code = self.safe_currency_code(currencyId)
-            account = None
-            if (code is not None) and (code in result):
-                account = result[code]
-            else:
-                account = self.account()
-            if account is None:
-                raise ExchangeError(self.id + ' parseBalance() could not resolve account')
-            if balance['type'] == 'trade':
+            account = self.safe_dict(result, code, self.account())
+            if self.safe_string(balance, 'type') == 'trade':
                 account['free'] = self.safe_string(balance, 'balance')
-            if account is None:
-                raise ExchangeError(self.id + ' parseBalance() could not resolve account')
-            if balance['type'] == 'frozen':
+            if self.safe_string(balance, 'type') == 'frozen':
                 account['used'] = self.safe_string(balance, 'balance')
             if code is not None:
                 result[code] = account
@@ -1196,9 +1199,10 @@ class bittrade(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.load_accounts()
-        method = self.handle_option('fetchBalance', 'method', 'privateGetAccountAccountsIdBalance')
+        method = self.safe_string(self.options['fetchBalance'], 'method', 'privateGetAccountAccountsIdBalance')
+        account = self.safe_dict(self.accounts, 0, {})
         request = {
-            'id': self.accounts[0]['id'],
+            'id': account['id'],
         }
         response = None
         if method == 'privateGetAccountAccountsIdBalance':
@@ -1217,7 +1221,7 @@ class bittrade(Exchange, ImplicitAPI):
         if symbol is not None:
             market = self.market(symbol)
             request['symbol'] = market['id']
-        method = self.handle_option('fetchOrdersByStates', 'method', 'private_get_order_orders')
+        method = self.safe_string(self.options['fetchOrdersByStates'], 'method', 'privateGetOrderOrders')
         response = None
         if (method == 'private_get_order_history') or (method == 'privateGetOrderHistory'):
             response = self.privateGetOrderHistory(self.extend(request, params))
@@ -1240,7 +1244,7 @@ class bittrade(Exchange, ImplicitAPI):
         #                                 "state": "filled",
         #                         "canceled-at":  0                      }  ] }
         #
-        return self.parse_orders(response['data'], market, since, limit)
+        return self.parse_orders(self.safe_list(response, 'data', []), market, since, limit)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1279,7 +1283,7 @@ class bittrade(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        method = self.handle_option('fetchOpenOrders', 'method', 'fetch_open_orders_v1')
+        method = self.safe_string(self.options['fetchOpenOrders'], 'method', 'fetch_open_orders_v1')
         if (method == 'fetch_open_orders_v2') or (method == 'fetchOpenOrdersV2'):
             return self.fetch_open_orders_v2(symbol, since, limit, params)
         return self.fetch_open_orders_v1(symbol, since, limit, params)
@@ -1314,7 +1318,7 @@ class bittrade(Exchange, ImplicitAPI):
             self.load_accounts()
             for i in range(0, len(self.accounts)):
                 account = self.accounts[i]
-                if account['type'] == 'spot':
+                if self.safe_string(account, 'type') == 'spot':
                     accountId = self.safe_string(account, 'id')
                     if accountId is not None:
                         break
@@ -1347,7 +1351,7 @@ class bittrade(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'partial-filled': 'open',
             'partial-canceled': 'canceled',
@@ -1393,13 +1397,14 @@ class bittrade(Exchange, ImplicitAPI):
         side = None
         type = None
         status = None
-        if 'type' in order:
-            orderType = order['type'].split('-')
-            side = orderType[0]
-            type = orderType[1]
+        orderTypeRaw = self.safe_string(order, 'type')
+        if orderTypeRaw is not None:
+            orderType = orderTypeRaw.split('-')
+            side = self.safe_string(orderType, 0)
+            type = self.safe_string(orderType, 1)
             status = self.parse_order_status(self.safe_string(order, 'state'))
         marketId = self.safe_string(order, 'symbol')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_integer(order, 'created-at')
         clientOrderId = self.safe_string(order, 'client-order-id')
         amount = self.safe_string(order, 'amount')
@@ -1409,7 +1414,11 @@ class bittrade(Exchange, ImplicitAPI):
         feeCost = self.safe_string_2(order, 'filled-fees', 'field-fees')  # typo in their API, filled fees
         fee = None
         if feeCost is not None:
-            feeCurrency = market['quote'] if (side == 'sell') else market['base']
+            feeCurrency = None
+            if side == 'sell':
+                feeCurrency = self.safe_string(marketResolved, 'quote')
+            else:
+                feeCurrency = self.safe_string(marketResolved, 'base')
             fee = {
                 'cost': feeCost,
                 'currency': feeCurrency,
@@ -1421,7 +1430,7 @@ class bittrade(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'timeInForce': None,
             'postOnly': None,
@@ -1436,7 +1445,7 @@ class bittrade(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
     def create_market_buy_order_with_cost(self, symbol: str, cost: float, params: dict = {}) -> Order:
         """
@@ -1449,7 +1458,7 @@ class bittrade(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if market['spot'] is not True:
+        if not self.safe_bool(market, 'spot', False):
             raise NotSupported(self.id + ' createMarketBuyOrderWithCost() supports spot orders only')
         params['createMarketBuyOrderRequiresPrice'] = False
         return self.create_order(symbol, 'market', 'buy', cost, None, params)
@@ -1469,25 +1478,25 @@ class bittrade(Exchange, ImplicitAPI):
             self.load_markets()
         self.load_accounts()
         market = self.market(symbol)
+        account = self.safe_dict(self.accounts, 0, {})
         request = {
-            'account-id': self.accounts[0]['id'],
+            'account-id': account['id'],
             'symbol': market['id'],
             'type': side + '-' + type,
         }
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client-order-id')  # must be 64 chars max and unique within 24 hours
         if clientOrderId is None:
-            broker = self.safe_dict(self.options, 'broker', {})
-            brokerId = self.safe_string(broker, 'id')
+            brokerId = self.safe_string(self.options['broker'], 'id', '')
             request['client-order-id'] = brokerId + self.uuid()
         else:
             request['client-order-id'] = clientOrderId
-        params = self.omit(params, ['clientOrderId', 'client-order-id'])
+        paramsOmitted = self.omit(params, ['clientOrderId', 'client-order-id'])
+        paramsOrder = paramsOmitted
         if (type == 'market') and (side == 'buy'):
             quoteAmount = None
-            createMarketBuyOrderRequiresPrice = True
-            createMarketBuyOrderRequiresPrice, params = self.handle_option_and_params(params, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
-            cost = self.safe_number(params, 'cost')
-            params = self.omit(params, 'cost')
+            createMarketBuyOrderRequiresPrice, paramsRequiresPrice = self.handle_option_bool_and_params(paramsOmitted, 'createOrder', 'createMarketBuyOrderRequiresPrice', True)
+            cost = self.safe_number(paramsRequiresPrice, 'cost')
+            paramsOrder = self.omit(paramsRequiresPrice, 'cost')
             if cost is not None:
                 quoteAmount = self.amount_to_precision(symbol, cost)
             elif createMarketBuyOrderRequiresPrice:
@@ -1510,10 +1519,10 @@ class bittrade(Exchange, ImplicitAPI):
             request['amount'] = self.amount_to_precision(symbol, amount)
         if type == 'limit' or type == 'ioc' or type == 'limit-maker' or type == 'stop-limit' or type == 'stop-limit-fok':
             request['price'] = self.price_to_precision(symbol, price)
-        method = self.handle_option('createOrder', 'method', 'privatePostOrderOrdersPlace')
+        method = self.safe_string(self.options['createOrder'], 'method', 'privatePostOrderOrdersPlace')
         response = None
         if method == 'privatePostOrderOrdersPlace':
-            response = self.privatePostOrderOrdersPlace(self.extend(request, params))
+            response = self.privatePostOrderOrdersPlace(self.extend(request, paramsOrder))
         else:
             raise NotSupported(self.id + ' createOrder() does not support the ' + method + ' method')
         id = self.safe_string(response, 'data')
@@ -1569,13 +1578,13 @@ class bittrade(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         clientOrderIds = self.safe_value_2(params, 'clientOrderIds', 'client-order-ids')
-        params = self.omit(params, ['clientOrderIds', 'client-order-ids'])
+        paramsOmitted = self.omit(params, ['clientOrderIds', 'client-order-ids'])
         request = {}
         if clientOrderIds is None:
             request['order-ids'] = ids
         else:
             request['client-order-ids'] = clientOrderIds
-        response = self.privatePostOrderOrdersBatchcancel(self.extend(request, params))
+        response = self.privatePostOrderOrdersBatchcancel(self.extend(request, paramsOmitted))
         #
         #     {
         #         "status": "ok",
@@ -1640,15 +1649,17 @@ class bittrade(Exchange, ImplicitAPI):
         #    }
         #
         successes = self.safe_string(orders, 'successes')
-        success = None
+        success = []
         if successes is not None:
             success = successes.split(',')
         else:
-            success = self.safe_list(orders, 'success', [])
+            successList = self.safe_string_list(orders, ['success'])
+            if successList is not None:
+                success = successList
         failed = self.safe_list_2(orders, 'errors', 'failed', [])
         result = []
         for i in range(0, len(success)):
-            order = success[i]
+            order = self.safe_string(success, i)
             result.append(self.safe_order({
                 'info': order,
                 'id': order,
@@ -1702,7 +1713,7 @@ class bittrade(Exchange, ImplicitAPI):
             }),
         ]
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "currency": "usdt",
@@ -1714,13 +1725,13 @@ class bittrade(Exchange, ImplicitAPI):
         address = self.safe_string(depositAddress, 'address')
         tag = self.safe_string(depositAddress, 'addressTag')
         currencyId = self.safe_string(depositAddress, 'currency')
-        currency = self.safe_currency(currencyId, currency)
-        code = self.safe_currency_code(currencyId, currency)
+        currencyResolved = self.safe_currency(currencyId, currency)
+        code = self.safe_currency_code(currencyId, currencyResolved)
         networkId = self.safe_string(depositAddress, 'chain')
-        networks = self.safe_dict(currency, 'networks', {})
+        networks = self.safe_dict(currencyResolved, 'networks', {})
         networksById = self.index_by(networks, 'id')
-        networkValue = self.safe_value(networksById, networkId, networkId)
-        network = self.safe_string(networkValue, 'network')
+        networkEntry = self.safe_dict(networksById, networkId)
+        network = self.safe_string(networkEntry, 'network')
         self.check_address(address)
         return {
             'currency': code,
@@ -1739,8 +1750,7 @@ class bittrade(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        if limit is None or limit > 100:
-            limit = 100
+        limitResolved = 100 if ((limit is None) or (limit > 100)) else limit
         if self.markets is None:
             self.load_markets()
         currency = None
@@ -1752,12 +1762,11 @@ class bittrade(Exchange, ImplicitAPI):
         }
         if currency is not None:
             request['currency'] = currency['id']
-        if limit is not None:
-            request['size'] = limit  # max 100
+        request['size'] = limitResolved  # max 100
         response = self.privateGetQueryDepositWithdraw(self.extend(request, params))
         # return response
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit)
+        return self.parse_transactions(data, currency, since, limitResolved)
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1768,8 +1777,7 @@ class bittrade(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        if limit is None or limit > 100:
-            limit = 100
+        limitResolved = 100 if ((limit is None) or (limit > 100)) else limit
         if self.markets is None:
             self.load_markets()
         currency = None
@@ -1781,12 +1789,11 @@ class bittrade(Exchange, ImplicitAPI):
         }
         if currency is not None:
             request['currency'] = currency['id']
-        if limit is not None:
-            request['size'] = limit  # max 100
+        request['size'] = limitResolved  # max 100
         response = self.privateGetQueryDepositWithdraw(self.extend(request, params))
         # return response
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit)
+        return self.parse_transactions(data, currency, since, limitResolved)
 
     def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
         #
@@ -1845,7 +1852,7 @@ class bittrade(Exchange, ImplicitAPI):
             'txid': self.safe_string(transaction, 'tx-hash'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'network': self.safe_string_upper(transaction, 'chain'),
+            'network': self.network_id_to_code(self.safe_string_upper(transaction, 'chain'), code),
             'address': self.safe_string(transaction, 'address'),
             'addressTo': None,
             'addressFrom': None,
@@ -1866,7 +1873,7 @@ class bittrade(Exchange, ImplicitAPI):
             },
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             # deposit statuses
             'unknown': 'failed',
@@ -1889,39 +1896,41 @@ class bittrade(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
         if self.markets is None:
             self.load_markets()
-        self.check_address(address)
+        self.check_address(address, code, tagWithdrawTag)
         currency = self.currency(code)
         request = {
             'address': address,  # only supports existing addresses in your withdraw address list
             'amount': amount,
-            'currency': currency['id'].lower(),
+            'currency': self.safe_string_lower(currency, 'id'),
         }
-        if tag is not None:
-            request['addr-tag'] = tag  # only for XRP?
-        networks = self.safe_dict(self.options, 'networks', {})
-        network = self.safe_string_upper(params, 'network')  # this line allows the user to specify either ERC20 or ETH
-        network = self.safe_string_lower(networks, network, network)  # handle ETH>ERC20 alias
+        if tagWithdrawTag is not None:
+            request['addr-tag'] = tagWithdrawTag  # only for XRP?
+        network = self.safe_string_upper(paramsWithdrawTag, 'network')
+        if network is not None:
+            network = self.safe_string(self.networkAliases, network, network)  # accepts aliases like ETH for ERC20
+        network = self.safe_string_lower(self.options['networks'], network, network)  # handle ETH>ERC20 alias
         if network is not None:
             # possible chains - usdterc20, trc20usdt, hrc20usdt, usdt, algousdt
             if network == 'erc20':
-                request['chain'] = currency['id'] + network
+                currencyId = self.safe_string(currency, 'id', '')
+                request['chain'] = currencyId + network
             else:
                 request['chain'] = network + currency['id']
-            params = self.omit(params, 'network')
-        response = self.privatePostDwWithdrawApiCreate(self.extend(request, params))
+        paramsNetwork = self.omit(paramsWithdrawTag, 'network') if (network is not None) else paramsWithdrawTag
+        response = self.privatePostDwWithdrawApiCreate(self.extend(request, paramsNetwork))
         #
         #     {
         #         "status": "ok",
@@ -1930,19 +1939,23 @@ class bittrade(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        requestHeaders = None
+        requestBody = None
         url = '/'
-        if api == 'market':
-            url += api
-        elif (api == 'public') or (api == 'private'):
+        if apiName == 'market':
+            url += 'market'
+        elif (apiName == 'public') or (apiName == 'private'):
             url += self.version
-        elif (api == 'v2Public') or (api == 'v2Private'):
+        elif (apiName == 'v2Public') or (apiName == 'v2Private'):
             url += 'v2'
         url += '/' + self.implode_params(path, params)
         query = self.omit(params, self.extract_params(path))
-        if api == 'private' or api == 'v2Private':
+        if apiName == 'private' or apiName == 'v2Private':
             self.check_required_credentials()
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             request = {
                 'SignatureMethod': 'HmacSHA256',
                 'SignatureVersion': '2',
@@ -1951,45 +1964,48 @@ class bittrade(Exchange, ImplicitAPI):
             }
             if method != 'POST':
                 request = self.extend(request, query)
-            requestSorted = self.keysort(request)
-            auth = self.urlencode(requestSorted)
+            auth = self.urlencode(self.keysort(request))
             # unfortunately, PHP demands double quotes for the escaped newline symbol
-            content = [method, self.hostname, url, auth]
             # eslint-disable-next-line quotes
-            payload = "\n".join(content)
+            payload = method + "\n" + self.hostname + "\n" + url + "\n" + auth
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
             auth += '&' + self.urlencode({'Signature': signature})
             url += '?' + auth
             if method == 'POST':
-                body = self.json(query)
-                headers = {
+                requestBody = self.json(query)
+                requestHeaders = {
                     'Content-Type': 'application/json',
                 }
             else:
-                headers = {
+                requestHeaders = {
                     'Content-Type': 'application/x-www-form-urlencoded',
                 }
         else:
             if len(params) > 0:
                 url += '?' + self.urlencode(params)
-        url = self.implode_params(self.urls['api'][api], {
+        baseApiUrl = self.safe_string(self.urls['api'], apiName)
+        if baseApiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_params(baseApiUrl, {
             'hostname': self.hostname,
         }) + url
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        headersResult = requestHeaders
+        bodyResult = requestBody
+        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to default error handler
-        if 'status' in response:
+        if self.safe_string(response, 'status') is not None:
             #
             #     {"status":"error","err-code":"order-limitorder-amount-min-error","err-msg":"limit order amount error, min: `0.001`","data":null}
             #
             status = self.safe_string(response, 'status')
             if status == 'error':
-                code = self.safe_string(response, 'err-code')
+                codeError = self.safe_string(response, 'err-code')
                 feedback = self.id + ' ' + body
                 self.throw_broadly_matched_exception(self.exceptions['broad'], body, feedback)
-                self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+                self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
                 message = self.safe_string(response, 'err-msg')
                 self.throw_exactly_matched_exception(self.exceptions['exact'], message, feedback)
                 raise ExchangeError(feedback)

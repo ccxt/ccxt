@@ -1,9 +1,9 @@
 import modetradeRest from '../modetrade.js';
-import type { Balances, Bool, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market } from '../base/types.js';
+import type { Balances, Dict, Int, OHLCV, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, Trade, Market, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class modetrade extends modetradeRest {
-    describe(): any;
-    requestId(url: string): number;
+    describe(): Dict;
+    requestId(url: string): int;
     watchPublic(messageHash: string, message: Dict): Promise<any>;
     /**
      * @method
@@ -114,7 +114,7 @@ export default class modetrade extends modetradeRest {
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderUpdate(client: Client, message: Dict): void;
-    handleOrder(client: Client, message: Dict, topic: Str): void;
+    handleOrder(client: Client, message: Dict, topic: string): void;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method
@@ -128,10 +128,10 @@ export default class modetrade extends modetradeRest {
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
-    setPositionsCache(client: Client, type: any, symbols?: Strings): void;
+    setPositionsCache(client: Client, symbols?: Strings): void;
     loadPositionsSnapshot(client: Client, messageHash: string): Promise<void>;
     handlePositions(client: Client, message: Dict): void;
-    parseWsPosition(position: any, market?: Market): Position;
+    parseWsPosition(position: NullableDict, market?: Market): Position;
     /**
      * @method
      * @name modetrade#watchBalance
@@ -142,7 +142,7 @@ export default class modetrade extends modetradeRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: any): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     ping(client: Client): Dict;
     pong(client: Client, message: Dict): Promise<void>;

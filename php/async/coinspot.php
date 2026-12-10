@@ -17,7 +17,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class coinspot extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coinspot',
             'name' => 'CoinSpot',
@@ -239,7 +239,7 @@ class coinspot extends Exchange {
                 'DRK' => 'DASH',
             ),
             'options' => array(
-                'fetchBalance' => 'private_post_my_balances',
+                'fetchBalance' => 'privatePostMyBalances',
             ),
             'features' => array(
                 'spot' => array(
@@ -293,16 +293,18 @@ class coinspot extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array( 'info' => $response );
         $balances = $this->safe_value_2($response, 'balance', 'balances');
         if ((gettype($balances) === 'array' && array_keys($balances) === array_keys(array_keys($balances)))) {
-            for ($i = 0; $i < count($balances); $i++) {
-                $currencies = $balances[$i];
-                $currencyIds = is_array($currencies) ? array_keys($currencies) : array();
-                for ($j = 0; $j < count($currencyIds); $j++) {
-                    $currencyId = $currencyIds[$j];
-                    $balance = $currencies[$currencyId];
+            $rows = $this->safe_list_2($response, 'balance', 'balances', array());
+            $numRows = count($rows);
+            for ($i = 0; $i < $numRows; $i++) {
+                $currencies = $this->safe_dict($rows, $i, array());
+                $currencyIdsList = is_array($currencies) ? array_keys($currencies) : array();
+                for ($j = 0; $j < count($currencyIdsList); $j++) {
+                    $currencyId = $currencyIdsList[$j];
+                    $balance = $this->safe_dict($currencies, $currencyId);
                     $code = $this->safe_currency_code($currencyId);
                     $account = $this->account();
                     $account['total'] = $this->safe_string($balance, 'balance');
@@ -312,9 +314,10 @@ class coinspot extends Exchange {
                 }
             }
         } else {
-            $currencyIds = is_array($balances) ? array_keys($balances) : array();
-            for ($i = 0; $i < count($currencyIds); $i++) {
-                $currencyId = $currencyIds[$i];
+            $balancesDict = $this->safe_dict_2($response, 'balance', 'balances', array());
+            $currencyIdsMap = is_array($balancesDict) ? array_keys($balancesDict) : array();
+            for ($i = 0; $i < count($currencyIdsMap); $i++) {
+                $currencyId = $currencyIdsMap[$i];
                 $code = $this->safe_currency_code($currencyId);
                 $account = $this->account();
                 $account['total'] = $this->safe_string($balances, $currencyId);
@@ -342,7 +345,7 @@ class coinspot extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $method = $this->safe_string($this->options, 'fetchBalance', 'private_post_my_balances');
+        $method = $this->safe_string($this->options, 'fetchBalance', 'privatePostMyBalances');
         $response = null;
         if (($method === 'private_post_ro_my_balances') || ($method === 'privatePostRoMyBalances')) {
             $response = Async\await($this->privatePostRoMyBalances($params));
@@ -478,9 +481,9 @@ class coinspot extends Exchange {
          *
          * @see https://www.coinspot.com.au/api#latestprices
          *
-         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the $ticker for, all $market tickers are returned if not assigned
+         * @param {string[]|null} $symbols unified $symbols of the markets to fetch the ticker for, all $market tickers are returned if not assigned
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=$ticker-structure $ticker structures~
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?$id=ticker-structure ticker structures~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -509,10 +512,9 @@ class coinspot extends Exchange {
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $market = $this->safe_market($id);
-            if ($market['spot'] === true) {
-                $symbol = $market['symbol'];
-                $ticker = $prices[$id];
-                $result[$symbol] = $this->parse_ticker($ticker, $market);
+            if ($this->safe_bool($market, 'spot', false)) {
+                $symbol = $this->safe_string($market, 'symbol', '');
+                $result[$symbol] = $this->parse_ticker($this->safe_dict($prices, $id, array()), $market);
             }
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbols);
@@ -711,9 +713,7 @@ class coinspot extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires a $side argument');
-        }
+        $this->check_required_argument('createOrder', $side, 'side');
         $sideUpper = strtoupper($side);
         if ($type === 'market') {
             throw new ExchangeError($this->id . ' createOrder() allows limit orders only');
@@ -757,16 +757,16 @@ class coinspot extends Exchange {
          */
         $side = $this->safe_string($params, 'side');
         if ($side !== 'buy' && $side !== 'sell') {
-            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $side parameter, "buy" or "sell"');
+            throw new ArgumentsRequired($this->id . ' cancelOrder() requires a side parameter, "buy" or "sell"');
         }
-        $params = $this->omit($params, 'side');
+        $paramsOmitted = $this->omit($params, 'side');
         $request = array(
             'id' => $id,
         );
         if ($side === 'buy') {
-            $response = Async\await($this->privatePostMyBuyCancel($this->extend($request, $params)));
+            $response = Async\await($this->privatePostMyBuyCancel($this->extend($request, $paramsOmitted)));
         } else {
-            $response = Async\await($this->privatePostMySellCancel($this->extend($request, $params)));
+            $response = Async\await($this->privatePostMySellCancel($this->extend($request, $paramsOmitted)));
         }
         //
         // status - ok, error
@@ -776,7 +776,7 @@ class coinspot extends Exchange {
         ));
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -788,23 +788,41 @@ class coinspot extends Exchange {
         return null;
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $isVersionedApi = (gettype($api) === 'array' && array_keys($api) === array_keys(array_keys($api)));
-        $version = $isVersionedApi ? $api[0] : null;
-        $accessType = $isVersionedApi ? $api[1] : $api;
+    public function nonce(): int {
+        // the venue accepts any strictly-increasing integer, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return $this->milliseconds();
+    }
+
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $requestHeaders = null;
+        $requestBody = null;
+        $apiLength = count($api);
+        $isVersionedApi = $apiLength > 1;
+        $accessType = $api[0];
+        if ($isVersionedApi) {
+            $accessType = $api[1];
+        }
         $endpoint = '/' . $this->implode_params($path, $params);
-        $fullPath = ($version !== null) ? '/' . $version . $endpoint : $endpoint;
-        $url = $this->urls['api'][$accessType] . $fullPath;
+        $fullPath = $endpoint;
+        if ($isVersionedApi) {
+            $fullPath = '/' . $api[0] . $endpoint;
+        }
+        $apiUrl = $this->safe_string($this->urls['api'], $accessType);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . $fullPath;
         if ($accessType === 'private') {
             $this->check_required_credentials();
-            $nonce = $this->nonce();
-            $body = $this->json($this->extend(array( 'nonce' => $nonce ), $params));
-            $headers = array(
+            // coinspot requires an increasing nonce
+            $nonce = $this->incrementing_nonce();
+            $requestBody = $this->json($this->extend(array( 'nonce' => $nonce ), $params));
+            $requestHeaders = array(
                 'Content-Type' => 'application/json',
                 'key' => $this->apiKey,
-                'sign' => $this->hmac($this->encode($body), $this->encode($this->secret), 'sha512'),
+                'sign' => $this->hmac($this->encode($requestBody), $this->encode($this->secret), 'sha512'),
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 }

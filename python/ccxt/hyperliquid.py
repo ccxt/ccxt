@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.hyperliquid import ImplicitAPI
 import math
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LedgerEntry, MarginModification, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, Transaction, FundingRateHistory, MarketInterface, TransferEntry
+from ccxt.base.types import Account, Balances, BorrowInterest, Bool, CrossBorrowRate, CrossBorrowRates, Currencies, Currency, CurrencyInterface, FundingHistory, Int, LedgerEntry, Leverage, LeverageTier, LeverageTiers, Liquidation, MarginModification, Market, Num, Order, OrderBook, OrderRequest, CancellationRequest, OrderSide, OrderType, Position, Status, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, FundingRates, OpenInterests, Trade, TradingFeeInterface, Transaction, FundingRateHistory, MarketInterface, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
@@ -26,7 +26,7 @@ from ccxt.base.precise import Precise
 
 class hyperliquid(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hyperliquid, self).describe(), {
             'id': 'hyperliquid',
             'name': 'Hyperliquid',
@@ -64,16 +64,16 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'createTriggerOrder': True,
                 'editOrder': True,
                 'editOrders': True,
-                'fetchAccounts': False,
+                'fetchAccounts': True,
                 'fetchBalance': True,
-                'fetchBorrowInterest': False,
+                'fetchBorrowInterest': True,
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchCanceledAndClosedOrders': True,
                 'fetchCanceledOrders': True,
                 'fetchClosedOrders': True,
-                'fetchCrossBorrowRate': False,
-                'fetchCrossBorrowRates': False,
+                'fetchCrossBorrowRate': True,
+                'fetchCrossBorrowRates': True,
                 'fetchCurrencies': True,
                 'fetchDepositAddress': False,
                 'fetchDepositAddresses': False,
@@ -88,14 +88,14 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'fetchIsolatedBorrowRate': False,
                 'fetchIsolatedBorrowRates': False,
                 'fetchLedger': True,
-                'fetchLeverage': False,
-                'fetchLeverageTiers': False,
+                'fetchLeverage': True,
+                'fetchLeverageTiers': True,
                 'fetchLiquidations': False,
                 'fetchMarginMode': None,
-                'fetchMarketLeverageTiers': False,
+                'fetchMarketLeverageTiers': 'emulated',
                 'fetchMarkets': True,
                 'fetchMarkOHLCV': False,
-                'fetchMyLiquidations': False,
+                'fetchMyLiquidations': True,
                 'fetchMyTrades': True,
                 'fetchOHLCV': True,
                 'fetchOpenInterest': True,
@@ -168,7 +168,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'public': {
                     'post': {
                         'info': {
-                            'cost': 20,
+                            'cost': 10,
                             'byType': {
                                 'l2Book': 2,
                                 'allMids': 2,
@@ -223,6 +223,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                     'Insufficient spot balance asset': InsufficientFunds,
                     'Insufficient balance for withdrawal': InsufficientFunds,
                     'Insufficient balance for token transfer': InsufficientFunds,
+                    'Insufficient delegatable balance for priority order': InsufficientFunds,  # priorityFee is paid in HYPE from the undelegated staking balance
                     'TWAP order value too small. Min is $1200, which is $10 per minute.': InvalidOrder,
                     'TWAP was never placed, already canceled, or filled.': OrderNotFound,
                     'Too many cumulative requests sent': RateLimitExceeded,  # {"status":"err","response":"Too many cumulative requests sent (37986 > 10436) for cumulative volume traded $437.92. Place taker orders to free up 1 request per USDC traded."}
@@ -350,6 +351,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                         'stopLossPrice': True,
                         'takeProfitPrice': True,
                         'attachedStopLossTakeProfit': None,  # todo, in two orders
+                        'trailing': True,
                     },
                 },
                 'swap': {
@@ -376,7 +378,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         super(hyperliquid, self).set_sandbox_mode(enabled)
         self.options['sandboxMode'] = enabled
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         # the venue nonce is a millisecond timestamp and must be strictly increasing per signer
         # incrementingNonce () reads this and bumps past the previous value when two signed actions share a millisecond
         return self.milliseconds()
@@ -386,16 +388,18 @@ class hyperliquid(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' market() requires a symbol argument')
         if self.markets is None:
             raise ExchangeError(self.id + ' markets not loaded')
-        if (symbol is not None) and not (symbol in self.markets):
+        if not (symbol in self.markets):
             symbolParts = symbol.split('/')
             baseName = self.safe_string(symbolParts, 0)
             spotCurrencyMapping = self.safe_dict(self.options, 'spotCurrencyMapping', {})
             if baseName in spotCurrencyMapping:
                 unifiedBaseName = self.safe_string(spotCurrencyMapping, baseName)
                 quote = self.safe_string(symbolParts, 1)
-                newSymbol = self.safe_currency_code(unifiedBaseName) + '/' + quote
-                if newSymbol in self.markets:
-                    return self.markets[newSymbol]
+                unifiedBase = self.safe_currency_code(unifiedBaseName)
+                if (unifiedBase is not None) and (quote is not None):
+                    newSymbol = unifiedBase + '/' + quote
+                    if newSymbol in self.markets:
+                        return self.markets[newSymbol]
         return super(hyperliquid, self).market(symbol)
 
     def fetch_status(self, params: dict = {}) -> Status:
@@ -478,7 +482,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         id = self.safe_string(rawCurrency, 'index')
         name = self.safe_string(rawCurrency, 'name')
         code = self.safe_currency_code(name)
-        self.options['cachedCurrenciesById'][id] = name
+        cachedCurrenciesByIdDict1 = self.safe_dict(self.options, 'cachedCurrenciesById', {})
+        cachedCurrenciesByIdDict1[id] = name
+        self.options['cachedCurrenciesById'] = cachedCurrenciesByIdDict1
         result = self.safe_currency_structure({
             'id': id,
             'name': name,
@@ -513,7 +519,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                     nameWithoutU = nameWithoutU + parts[j]
                 baseCode = self.safe_currency_code(nameWithoutU)
                 if code is not None:
-                    self.options['spotCurrencyMapping'][code] = baseCode
+                    spotCurrencyMappingDict2 = self.safe_dict(self.options, 'spotCurrencyMapping', {})
+                    spotCurrencyMappingDict2[code] = baseCode
+                    self.options['spotCurrencyMapping'] = spotCurrencyMappingDict2
         return result
 
     def fetch_markets(self, params: dict = {}) -> list[Market]:
@@ -530,7 +538,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         types = self.safe_list(options, 'types', [])
         rawPromises = []
         for i in range(0, len(types)):
-            marketType = types[i]
+            marketType = self.safe_string(types, i)
             if marketType == 'swap':
                 rawPromises.append(self.fetch_swap_markets(params))
             elif marketType == 'spot':
@@ -540,7 +548,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         promises = rawPromises
         result = []
         for i in range(0, len(promises)):
-            result = self.array_concat(result, promises[i])
+            result = self.array_concat(result, self.safe_list(promises, i, []))
         return result
 
     def fetch_hip3_markets(self, params: dict = {}) -> list[Market]:
@@ -553,9 +561,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: an array of objects representing market data
         """
-        fetchDexes = self.publicPostInfo({
+        fetchDexesResponse = self.publicPostInfo({
             'type': 'perpDexs',
         })
+        fetchDexes = self.info_list(fetchDexesResponse)
         #
         #     [
         #         null,
@@ -575,22 +584,24 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     ]
         #
         perpDexesOffset = {}
-        for i in range(1, len(fetchDexes)):
+        dexesCount = len(fetchDexes)
+        for i in range(1, dexesCount):
             # builder-deployed perp dexs start at 110000
-            dex = self.safe_dict(fetchDexes, i, {})
-            secondPart = (i - 1) * 10000
+            secondPart = i * 10000 - 10000
             offset = self.sum(110000, secondPart)
-            perpDexesOffset[dex['name']] = offset
+            dexKey = self.safe_string(self.safe_dict(fetchDexes, i), 'name', '')
+            perpDexesOffset[dexKey] = offset
         fetchDexesList = []
         options = self.safe_dict(self.options, 'fetchMarkets', {})
         hip3 = self.safe_dict(options, 'hip3', {})
-        dexesProvided = self.safe_list(hip3, 'dexes', [])  # let users provide their own list of dexes to load
+        dexesProvided = self.safe_string_list(hip3, ['dexes'])  # let users provide their own list of dexes to load
         maxLimit = self.safe_integer(hip3, 'limit', 10)
-        userProvidedDexesLength = len(dexesProvided)
-        if userProvidedDexesLength > 0:
-            if userProvidedDexesLength > 0:
-                fetchDexesList = dexesProvided
-        else:
+        userProvidedDexesLength = 0
+        if dexesProvided is not None:
+            userProvidedDexesLength = len(dexesProvided)
+            for i in range(0, len(dexesProvided)):
+                fetchDexesList.append(self.safe_string(dexesProvided, i))
+        if userProvidedDexesLength == 0:
             fetchDexesLength = len(fetchDexes)
             # index 0 is the null main dex, so the loop runs 1..maxLimit to load
             # exactly maxLimit dexes. do NOT rewrite this as `i <= maxLimit`: the
@@ -601,10 +612,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             for i in range(1, maxIteration):
                 if i >= fetchDexesLength:
                     break
-                dex = self.safe_dict(fetchDexes, i, {})
-                if dex is None:
-                    continue
-                dexName = self.safe_string(dex, 'name')
+                dexName = self.safe_string(self.safe_dict(fetchDexes, i), 'name')
                 fetchDexesList.append(dexName)
         rawPromises = []
         for i in range(0, len(fetchDexesList)):
@@ -617,9 +625,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         self.options['hip3TokensByName'] = {}
         markets = []
         for i in range(0, len(promises)):
-            dexName = fetchDexesList[i]
-            offset = perpDexesOffset[dexName]
-            response = promises[i]
+            dexName = self.safe_string(fetchDexesList, i)
+            offset = self.safe_integer(perpDexesOffset, dexName)
+            response = self.safe_list(promises, i)
             meta = self.safe_dict(response, 0, {})
             collateralToken = self.safe_string(meta, 'collateralToken')
             universe = self.safe_list(meta, 'universe', [])
@@ -645,10 +653,12 @@ class hyperliquid(Exchange, ImplicitAPI):
                     # eg: 'flx:crcl' => {'quote': 'USDC', 'code': 'FLX-CRCL'}
                     safeCode = self.safe_currency_code(name)
                     hip3Code = name if (safeCode is None) else safeCode.replace(':', '-')
-                    self.options['hip3TokensByName'][name] = {
+                    hip3TokensByName = self.safe_dict(self.options, 'hip3TokensByName', {})
+                    hip3TokensByName[name] = {
                         'quote': collateralTokenCode,
                         'code': hip3Code,
                     }
+                    self.options['hip3TokensByName'] = hip3TokensByName
                 result.append(data)
             markets = self.array_concat(markets, self.parse_markets(result))
         #
@@ -741,7 +751,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             result.append(data)
         return self.parse_markets(result)
 
-    def calculate_price_precision(self, price: float, amountPrecision: float, maxDecimals: float):
+    def calculate_price_precision(self, price: float, amountPrecision: int, maxDecimals: int) -> int:
         """
         Helper function to calculate the Hyperliquid DECIMAL_PLACES price precision
         :param float price: the price to use in the calculation
@@ -749,18 +759,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param int maxDecimals: the maxDecimals to use in the calculation
         :returns int: The calculated price precision
         """
-        pricePrecision = 0
+        pricePrecision = self.parse_to_int(0)
         priceStr = self.number_to_string(price)
         if priceStr is None:
             return 0
         priceSplitted = priceStr.split('.')
+        maxDecimalsInt = self.parse_to_int(maxDecimals)
+        amountPrecisionInt = self.parse_to_int(amountPrecision)
+        decimalsLeft = maxDecimalsInt - amountPrecisionInt
         if Precise.string_eq(priceStr, '0'):
             # Significant digits is always 5 in this case
-            significantDigits = 5
-            # Integer digits is always 0 in this case (0 doesn't count)
-            integerDigits = 0
-            # Calculate the price precision
-            pricePrecision = min(maxDecimals - amountPrecision, significantDigits - integerDigits)
+            # and integer digits is always 0 (0 doesn't count), so the precision is capped at 5 - 0
+            pricePrecision = self.parse_to_int(5)
         elif Precise.string_gt(priceStr, '0') and Precise.string_lt(priceStr, '1'):
             # Significant digits, always 5 in this case
             significantDigits = 5
@@ -772,16 +782,17 @@ class hyperliquid(Exchange, ImplicitAPI):
                 leadingZeros = leadingZeros + 1
             # Calculate price precision based on leading zeros and significant digits
             pricePrecision = leadingZeros + significantDigits
-            # Calculate the price precision based on maxDecimals - szDecimals and the calculated price precision from the previous step
-            pricePrecision = min(maxDecimals - amountPrecision, pricePrecision)
         else:
             # Count the numbers before the decimal separator
             integerPart = self.safe_string(priceSplitted, 0, '')
             # Get significant digits, take the max() of 5 and the integer digits count
-            significantDigits = max(5, len(integerPart))
-            # Calculate price precision based on maxDecimals - szDecimals and significantDigits - integerPart.length
-            pricePrecision = min(maxDecimals - amountPrecision, significantDigits - len(integerPart))
-        return self.parse_to_int(pricePrecision)
+            # significantDigits - integerPart.length, with significantDigits = max (5, integerPart.length)
+            digitsLeft = 0
+            if len(integerPart) <= 5:
+                digitsLeft = 5 - (len(integerPart))
+            pricePrecision = self.parse_to_int(digitsLeft)
+        # cap by maxDecimals - szDecimals
+        return self.parse_to_int(min(decimalsLeft, pricePrecision))
 
     def fetch_spot_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -844,6 +855,13 @@ class hyperliquid(Exchange, ImplicitAPI):
         second = self.safe_list(response, 1, [])
         meta = self.safe_list(first, 'universe', [])
         tokens = self.safe_list(first, 'tokens', [])
+        # a pair names its tokens by their "index", which isn't their place in the list (the list has gaps)
+        tokensByIndex = {}
+        for i in range(0, len(tokens)):
+            token = self.safe_dict(tokens, i, {})
+            tokenIndex = self.safe_string(token, 'index')
+            if tokenIndex is not None:
+                tokensByIndex[tokenIndex] = token
         markets = []
         for i in range(0, len(meta)):
             market = self.safe_dict(meta, i, {})
@@ -861,10 +879,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             taker = self.safe_number(fees, 'taker')
             maker = self.safe_number(fees, 'maker')
             tokensPos = self.safe_list(market, 'tokens', [])
-            baseTokenPos = self.safe_integer(tokensPos, 0)
-            quoteTokenPos = self.safe_integer(tokensPos, 1)
-            baseTokenInfo = self.safe_dict(tokens, baseTokenPos, {})
-            quoteTokenInfo = self.safe_dict(tokens, quoteTokenPos, {})
+            baseTokenIndex = self.safe_string(tokensPos, 0)
+            quoteTokenIndex = self.safe_string(tokensPos, 1)
+            baseTokenInfo = self.safe_dict(tokensByIndex, baseTokenIndex, {})
+            quoteTokenInfo = self.safe_dict(tokensByIndex, quoteTokenIndex, {})
             baseName = self.safe_string(baseTokenInfo, 'name')
             quoteId = self.safe_string(quoteTokenInfo, 'name')
             if baseName is None or quoteId is None:
@@ -880,14 +898,15 @@ class hyperliquid(Exchange, ImplicitAPI):
             innerBaseTokenInfo = self.safe_dict(baseTokenInfo, 'spec', baseTokenInfo)
             # const innerQuoteTokenInfo = this.safeDict (quoteTokenInfo, 'spec', quoteTokenInfo);
             amountPrecisionStr = self.safe_string(innerBaseTokenInfo, 'szDecimals')
-            amountPrecision = int(amountPrecisionStr)
+            amountPrecision = self.parse_to_int(amountPrecisionStr)
             price = self.safe_number(extraData, 'midPx')
             pricePrecision = 0
             if price is not None:
                 pricePrecision = self.calculate_price_precision(price, amountPrecision, 8)
             pricePrecisionStr = self.number_to_string(pricePrecision)
             # const quotePrecision = this.parseNumber (this.parsePrecision (this.safeString (innerQuoteTokenInfo, 'szDecimals')));
-            baseId = self.number_to_string(index + 10000)
+            indexInt = self.safe_integer(market, 'index', 0)
+            baseId = self.number_to_string(indexInt + 10000)
             entry = {
                 'id': marketName,
                 'symbol': mappedSymbol,
@@ -979,27 +998,34 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     }
         #
         collateralTokenCode = self.safe_string(market, 'collateralTokenName')
-        quoteId = 'USDC' if (collateralTokenCode is None) else collateralTokenCode
-        settleId = 'USDC' if (collateralTokenCode is None) else collateralTokenCode
+        quoteId = collateralTokenCode
+        if collateralTokenCode is None:
+            quoteId = 'USDC'
+        settleId = collateralTokenCode
+        if collateralTokenCode is None:
+            settleId = 'USDC'
         baseName = self.safe_string(market, 'name')
         base = self.safe_currency_code(baseName)
         if base is None:
             raise ExchangeError(self.id + ' parseMarket() missing base currency')
         base = base.replace(':', '-')  # handle hip3 tokens and converts from like flx:crcl to FLX-CRCL
         quote = self.safe_currency_code(quoteId)
+        if quote is None:
+            return None
         baseId = self.safe_string(market, 'baseId')
         settle = self.safe_currency_code(settleId)
-        symbol = base + '/' + quote
+        symbolBase = base + '/' + quote
+        symbol = symbolBase
         contract = True
         swap = True
         if contract:
             if swap:
-                symbol = symbol + ':' + settle
+                symbol = symbolBase + ':' + settle
         fees = self.safe_dict(self.fees, 'swap', {})
         taker = self.safe_number(fees, 'taker')
         maker = self.safe_number(fees, 'maker')
         amountPrecisionStr = self.safe_string(market, 'szDecimals')
-        amountPrecision = int(amountPrecisionStr)
+        amountPrecision = self.parse_to_int(amountPrecisionStr)
         price = self.safe_number(market, 'markPx', 0)
         pricePrecision = 0
         if price is not None:
@@ -1086,21 +1112,17 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         # if user provides a different address in params and does not provide the enableUnifiedMargin we assume we need to request the info again
         shouldRefresh = (self.safe_string_2(params, 'user', 'address') is not None) and self.safe_bool(params, 'enableUnifiedMargin') is None
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchBalance', params)
-        type = None
-        type, params = self.handle_market_type_and_params('fetchBalance', None, params)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('fetchBalance', params)
-        isUnifiedEnabled = None
-        isUnifiedEnabled, params = self.is_unified_enabled('fetchBalance', userAddress, shouldRefresh, params)
-        dex = self.safe_string(params, 'dex')
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchBalance', params)
+        type, paramsMarketType = self.handle_market_type_and_params('fetchBalance', None, paramsPublicAddress)
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('fetchBalance', paramsMarketType)
+        isUnifiedEnabled, paramsValue = self.is_unified_enabled('fetchBalance', userAddress, shouldRefresh, paramsMarginMode)
+        dex = self.safe_string(paramsValue, 'dex')
         isSpot = ((type == 'spot') or (isUnifiedEnabled is True)) and (dex is None)
         request = {
-            'type': 'spotClearinghouseState' if (isSpot is True) else 'clearinghouseState',
+            'type': 'spotClearinghouseState' if (isSpot) else 'clearinghouseState',
             'user': userAddress,
         }
-        response = self.publicPostInfo(self.extend(request, params))
+        response = self.publicPostInfo(self.extend(request, paramsValue))
         #
         #     {
         #         "assetPositions": [],
@@ -1140,9 +1162,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         if balances is not None:
             spotBalances = {'info': response}
             for i in range(0, len(balances)):
-                balance = balances[i]
+                balance = self.safe_dict(balances, i)
                 unifiedCode = self.safe_currency_code(self.safe_string(balance, 'coin'))
-                code = self.update_spot_currency_code(unifiedCode) if (isSpot is True) else unifiedCode
+                code = self.update_spot_currency_code(unifiedCode) if (isSpot) else unifiedCode
                 account = self.account()
                 total = self.safe_string(balance, 'total')
                 used = self.safe_string(balance, 'hold')
@@ -1184,7 +1206,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'type': 'l2Book',
-            'coin': self.safe_string(market, 'baseName') if (market['swap'] is True) else market['id'],
+            'coin': self.safe_string(market, 'baseName') if (self.safe_bool(market, 'swap', False)) else market['id'],
         }
         response = self.publicPostInfo(self.extend(request, params))
         #
@@ -1232,38 +1254,36 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         # at this stage, to get tickers data, we use fetchMarkets endpoints
         response = []
         type = self.safe_string(params, 'type')
-        params = self.omit(params, 'type')
-        hip3 = False
-        hip3, params = self.handle_option_and_params(params, 'fetchTickers', 'hip3', False)
-        if symbols is not None:
+        paramsOmitted = self.omit(params, 'type')
+        hip3Option, paramsHip3 = self.handle_option_bool_and_params(paramsOmitted, 'fetchTickers', 'hip3', False)
+        hip3 = hip3Option
+        if symbolsNormalized is not None:
             # infer from first symbol
-            firstSymbol = self.safe_string(symbols, 0)
+            firstSymbol = self.safe_string(symbolsNormalized, 0)
             if firstSymbol is not None:
                 market = self.market(firstSymbol)
-                if self.safe_bool(self.safe_dict(market, 'info'), 'hip3') is True:
+                if self.safe_bool(self.safe_dict(market, 'info'), 'hip3', False):
                     hip3 = True
         if hip3:
-            params = self.omit(params, 'hip3')
-            response = self.fetch_hip3_markets(params)
+            response = self.fetch_hip3_markets(self.omit(paramsHip3, 'hip3'))
         elif type == 'spot':
-            response = self.fetch_spot_markets(params)
+            response = self.fetch_spot_markets(paramsHip3)
         elif type == 'swap':
-            response = self.fetch_swap_markets(params)
+            response = self.fetch_swap_markets(paramsHip3)
         else:
-            response = self.fetch_markets(params)
+            response = self.fetch_markets(paramsHip3)
         # same response as under "fetchMarkets"
         result = {}
         for i in range(0, len(response)):
-            market = response[i]
-            info = market['info']
-            ticker = self.parse_ticker(info, market)
+            info = self.safe_dict(response[i], 'info', {})
+            ticker = self.parse_ticker(info, self.extend({}, response[i]))
             symbol = self.safe_string(ticker, 'symbol')
             result[symbol] = ticker
-        return self.filter_by_array_tickers(result, 'symbol', symbols)
+        return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
 
     def fetch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
@@ -1277,7 +1297,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         self.load_markets()
         market = self.market(symbol)
-        rates = self.fetch_funding_rates([market['symbol']], params)
+        marketSymbol = self.safe_string(market, 'symbol', '')
+        rates = self.fetch_funding_rates([marketSymbol], params)
         rate = self.safe_dict(rates, market['symbol'])
         if rate is None:
             raise BadSymbol(self.id + ' fetchFundingRate() could not find a funding rate for ' + symbol)
@@ -1291,12 +1312,51 @@ class hyperliquid(Exchange, ImplicitAPI):
 
         :param str[] [symbols]: list of unified market symbols
         :param dict [params]: extra parameters specific to the exchange API endpoint
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-predicted-funding-rates-for-different-venues
+
+        :param str [params.dex]: perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
+        :param str [params.method]: 'metaAndAssetCtxs'(default) for the current funding rates, or 'predictedFundings' for the predicted rate and time of the next funding, only available for the main dex, the predictions for other venues are in info
         :returns dict[]: an array of objects representing market data
         """
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        method = self.safe_string(self.handle_option_and_params(params, 'fetchFundingRates', 'method', 'metaAndAssetCtxs'), 0)
+        paramsMethod = self.safe_dict(self.handle_option_and_params(params, 'fetchFundingRates', 'method', 'metaAndAssetCtxs'), 1, {})
+        if method == 'predictedFundings':
+            predictedResponse = self.publicPostInfo(self.extend({'type': 'predictedFundings'}, paramsMethod))
+            #
+            #     [
+            #         [
+            #             "BTC",
+            #             [
+            #                 [ "BinPerp", { "fundingRate": "0.00007851", "nextFundingTime": 1795708800000, "fundingIntervalHours": 8 } ],
+            #                 [ "HlPerp", { "fundingRate": "-0.0000054226", "nextFundingTime": 1795690800000, "fundingIntervalHours": 1 } ],
+            #                 [ "BybitPerp", null ]
+            #             ]
+            #         ]
+            #     ]
+            #
+            predictedRows = self.info_list(predictedResponse)
+            predicted = []
+            for i in range(0, len(predictedRows)):
+                coinEntry = self.safe_list(predictedRows, i, [])
+                venues = self.safe_list(coinEntry, 1, [])
+                venuesByName = {}
+                for j in range(0, len(venues)):
+                    venue = self.safe_list(venues, j, [])
+                    venueName = self.safe_string(venue, 0, '')
+                    venuesByName[venueName] = self.safe_dict(venue, 1)
+                predicted.append({'name': self.safe_string(coinEntry, 0), 'predictedFundings': venuesByName})
+            return self.parse_funding_rates(predicted, symbolsNormalized)
         request = {
             'type': 'metaAndAssetCtxs',
         }
-        response = self.publicPostInfo(self.extend(request, params))
+        dexName = self.get_dex_from_symbols('fetchFundingRates', symbolsNormalized)
+        if dexName is not None:
+            request['dex'] = dexName
+        response = self.publicPostInfo(self.extend(request, paramsMethod))
         #
         #     [
         #         {
@@ -1338,9 +1398,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                 self.safe_dict(assetCtxs, i, {})
             )
             result.append(data)
-        return self.parse_funding_rates(result, symbols)
+        return self.parse_funding_rates(result, symbolsNormalized)
 
-    def parse_funding_rate(self, info: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, info: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "maxLeverage": "50",
@@ -1364,10 +1424,46 @@ class hyperliquid(Exchange, ImplicitAPI):
         base = self.safe_string(info, 'name')
         marketId = self.coin_to_market_id(base)
         symbol = self.safe_symbol(marketId, market)
+        predictedFundings = self.safe_dict(info, 'predictedFundings')
+        if predictedFundings is not None:
+            #
+            #     {
+            #         "name": "BTC",
+            #         "predictedFundings": {
+            #             "BinPerp": { "fundingRate": "0.00007851", "nextFundingTime": 1795708800000, "fundingIntervalHours": 8 },
+            #             "HlPerp": { "fundingRate": "-0.0000054226", "nextFundingTime": 1795690800000, "fundingIntervalHours": 1 },
+            #             "BybitPerp": null
+            #         }
+            #     }
+            #
+            predictedFunding = self.safe_dict(predictedFundings, 'HlPerp', {})
+            nextFundingTimestamp = self.safe_integer(predictedFunding, 'nextFundingTime')
+            intervalHours = self.safe_string(predictedFunding, 'fundingIntervalHours', '1')
+            return {
+                'info': info,
+                'symbol': symbol,
+                'markPrice': None,
+                'indexPrice': None,
+                'interestRate': None,
+                'estimatedSettlePrice': None,
+                'timestamp': None,
+                'datetime': None,
+                'fundingRate': None,
+                'fundingTimestamp': None,
+                'fundingDatetime': None,
+                'nextFundingRate': self.safe_number(predictedFunding, 'fundingRate'),
+                'nextFundingTimestamp': nextFundingTimestamp,
+                'nextFundingDatetime': self.iso8601(nextFundingTimestamp),
+                'previousFundingRate': None,
+                'previousFundingTimestamp': None,
+                'previousFundingDatetime': None,
+                'interval': intervalHours + 'h',
+            }
         funding = self.safe_number(info, 'funding')
         markPx = self.safe_number(info, 'markPx')
         oraclePx = self.safe_number(info, 'oraclePx')
-        fundingTimestamp = (int(math.floor(self.milliseconds()) / 60 / 60 / 1000) + 1) * 60 * 60 * 1000
+        currentHour = self.parse_to_int(self.milliseconds() / 60 / 60 / 1000)
+        fundingTimestamp = (currentHour + 1) * 60 * 60 * 1000
         return {
             'info': info,
             'symbol': symbol,
@@ -1407,10 +1503,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         name = self.safe_string(ticker, 'name')
         marketId = self.coin_to_market_id(name)
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         bidAsk = self.safe_list(ticker, 'impactPxs')
         return self.safe_ticker({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': None,
             'datetime': None,
             'previousClose': self.safe_number(ticker, 'prevDayPx'),
@@ -1420,7 +1516,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'ask': self.safe_number(bidAsk, 1),
             'quoteVolume': self.safe_number(ticker, 'dayNtlVlm'),
             'info': ticker,
-        }, market)
+        }, marketResolved)
 
     def fetch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -1442,27 +1538,31 @@ class hyperliquid(Exchange, ImplicitAPI):
         until = self.safe_integer(params, 'until', self.milliseconds())
         useTail = since is None
         originalSince = since
+        startTime = since
         if since is None:
             if limit is not None:
                 # optimization if limit is provided
                 timeframeInMilliseconds = self.parse_timeframe(timeframe) * 1000
-                since = self.sum(until, timeframeInMilliseconds * limit * -1)
-                if since < 0:
-                    since = 0
+                calculatedStartTime = until - (timeframeInMilliseconds * limit)
+                startTime = 0 if (calculatedStartTime < 0) else calculatedStartTime
                 useTail = False
             else:
-                since = 0
-        params = self.omit(params, ['until'])
+                startTime = 0
+        paramsOmitted = self.omit(params, ['until'])
+        req = {
+            'coin': market['id'],
+            'interval': self.safe_string(self.timeframes, timeframe, timeframe),
+            'startTime': startTime,
+            'endTime': until,
+        }
+        if self.safe_bool(market, 'swap', False):
+            req['coin'] = self.safe_string(market, 'baseName')
         request = {
             'type': 'candleSnapshot',
-            'req': {
-                'coin': self.safe_string(market, 'baseName') if (market['swap'] is True) else market['id'],
-                'interval': self.safe_string(self.timeframes, timeframe, timeframe),
-                'startTime': since,
-                'endTime': until,
-            },
+            'req': req,
         }
-        response = self.publicPostInfo(self.extend(request, params))
+        candlesResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        candles = self.info_list(candlesResponse)
         #
         #     [
         #         {
@@ -1479,9 +1579,6 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        candles = []
-        if isinstance(response, list):
-            candles = response
         return self.parse_ohlcvs(candles, market, timeframe, originalSince, limit, useTail)
 
     def parse_ohlcv(self, ohlcv: object, market: Market = None) -> list:
@@ -1525,8 +1622,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.subAccountAddress]: sub account user address
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchTrades', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchTrades', params)
         if self.markets is None:
             self.load_markets()
         market = None
@@ -1540,11 +1636,12 @@ class hyperliquid(Exchange, ImplicitAPI):
             request['startTime'] = since
         else:
             request['type'] = 'userFills'
-        until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
+        until = self.safe_integer(paramsPublicAddress, 'until')
+        paramsOmitted = self.omit(paramsPublicAddress, 'until')
         if until is not None:
             request['endTime'] = until
-        response = self.publicPostInfo(self.extend(request, params))
+        fillsResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        fills = self.info_list(fillsResponse)
         #
         #     [
         #         {
@@ -1565,68 +1662,67 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        fills = []
-        if isinstance(response, list):
-            fills = response
         return self.parse_trades(fills, market, since, limit)
 
     def amount_to_precision(self, symbol: Str, amount: object) -> str:
         market = self.market(symbol)
-        result = self.decimal_to_precision(amount, ROUND, market['precision']['amount'], self.precisionMode, self.paddingMode)
+        result = self.decimal_to_precision(amount, ROUND, self.safe_number(market['precision'], 'amount'), self.precisionMode, self.paddingMode)
         # a size of zero is meaningful to hyperliquid, a whole position tp/sl order is sent
         # with grouping positionTpsl and size 0, so only reject a positive amount that
         # became zero after rounding, never an explicitly requested zero
         if Precise.string_eq(result, '0') and Precise.string_gt(self.number_to_string(amount), '0'):
-            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + self.number_to_string(market['precision']['amount']))
+            minPrecision = self.safe_string(market['precision'], 'amount', '')
+            raise InvalidOrder(self.id + ' amount of ' + market['symbol'] + ' must be greater than minimum amount precision of ' + minPrecision)
         return result
 
     def price_to_precision(self, symbol: Str, price: object) -> Str:
         market = self.market(symbol)
         priceStr = self.number_to_string(price)
-        integerPart = priceStr.split('.')[0]
+        priceStrParts = priceStr.split('.')
+        integerPart = priceStrParts[0]
         significantDigits = max(5, len(integerPart))
         result = self.decimal_to_precision(price, ROUND, significantDigits, SIGNIFICANT_DIGITS, self.paddingMode)
-        maxDecimals = 8 if (market['spot'] is True) else 6
+        maxDecimals = 6
+        if self.safe_bool(market, 'spot', False):
+            maxDecimals = 8
         subtractedValue = maxDecimals - self.precision_from_string(self.safe_string(market['precision'], 'amount'))
         return self.decimal_to_precision(result, ROUND, subtractedValue, DECIMAL_PLACES, self.paddingMode)
 
-    def hash_message(self, message: object):
+    def hash_message(self, message: object) -> str:
         return '0x' + self.hash(message, 'keccak', 'hex')
 
     def sign_hash(self, hash: str, privateKey: str) -> dict:
         signature = self.ecdsa(hash[-64:], privateKey[-64:], 'secp256k1', None)
         return {
-            'r': '0x' + signature['r'],
-            's': '0x' + signature['s'],
+            'r': '0x' + self.safe_string(signature, 'r', ''),
+            's': '0x' + self.safe_string(signature, 's', ''),
             'v': self.sum(27, signature['v']),
         }
 
     def sign_message(self, message: object, privateKey: str) -> dict:
         return self.sign_hash(self.hash_message(message), privateKey[-64:])
 
-    def construct_phantom_agent(self, hash: object, isTestnet=True):
+    def construct_phantom_agent(self, hash: object, isTestnet: bool = True) -> dict:
         source = 'b' if (isTestnet) else 'a'
         return {
             'source': source,
             'connectionId': hash,
         }
 
-    def action_hash(self, action: object, vaultAddress: object, nonce: object, expiresAfter: Int = None):
+    def action_hash(self, action: object, vaultAddress: Str, nonce: object, expiresAfter: Int = None):
         dataBinary = self.packb(action)
         dataHex = self.binary_to_base16(dataBinary)
-        data = dataHex
-        data += '00000' + self.int_to_base16(nonce)
+        data = dataHex + '00000' + self.int_to_base16(nonce)
         if vaultAddress is None:
             data += '00'
         else:
             data += '01'
             data += vaultAddress
         if expiresAfter is not None:
-            data += '00'
-            data += '00000' + self.int_to_base16(expiresAfter)
+            data += '0000000' + self.int_to_base16(expiresAfter)
         return self.hash(self.base16_to_binary(data), 'keccak', 'binary')
 
-    def sign_l1_action(self, action: object, nonce: object, vaultAdress: Str = None, expiresAfter: Int = None) -> object:
+    def sign_l1_action(self, action: object, nonce: object, vaultAdress: Str = None, expiresAfter: Int = None) -> dict:
         hash = self.action_hash(action, vaultAdress, nonce, expiresAfter)
         isTestnet = self.safe_bool(self.options, 'sandboxMode', False)
         phantomAgent = self.construct_phantom_agent(hash, isTestnet)
@@ -1705,6 +1801,21 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         return self.sign_user_signed_action(messageTypes, message)
 
+    def build_send_asset_sig(self, message: dict) -> dict:
+        messageTypes = {
+            'HyperliquidTransaction:SendAsset': [
+                {'name': 'hyperliquidChain', 'type': 'string'},
+                {'name': 'destination', 'type': 'string'},
+                {'name': 'sourceDex', 'type': 'string'},
+                {'name': 'destinationDex', 'type': 'string'},
+                {'name': 'token', 'type': 'string'},
+                {'name': 'amount', 'type': 'string'},
+                {'name': 'fromSubAccount', 'type': 'string'},
+                {'name': 'nonce', 'type': 'uint64'},
+            ],
+        }
+        return self.sign_user_signed_action(messageTypes, message)
+
     def build_withdraw_sig(self, message: dict) -> dict:
         messageTypes = {
             'HyperliquidTransaction:Withdraw': [
@@ -1749,10 +1860,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         return self.sign_user_signed_action(messageTypes, message)
 
-    def set_ref(self):
-        if self.safe_bool(self.options, 'refSet', False):
+    def set_ref(self, alreadySet: bool = False):
+        if alreadySet:
             return True
-        self.options['refSet'] = True
         action = {
             'type': 'setReferrer',
             'code': self.safe_string(self.options, 'ref', 'CCXT1'),
@@ -1764,19 +1874,19 @@ class hyperliquid(Exchange, ImplicitAPI):
             'nonce': nonce,
             'signature': signature,
         }
-        response = None
+        success = False
         try:
-            response = self.privatePostExchange(request)
-            return response
+            self.privatePostExchange(request)
+            success = True
         except Exception as e:
-            response = None  # ignore this
-        return response
+            success = False  # ignore this
+        return success
 
     def approve_builder_fee(self, builder: str, maxFeeRate: str):
         nonce = self.incrementing_nonce()
         isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         payload = {
-            'hyperliquidChain': 'Testnet' if (isSandboxMode is True) else 'Mainnet',
+            'hyperliquidChain': 'Testnet' if (isSandboxMode) else 'Mainnet',
             'maxFeeRate': maxFeeRate,
             'builder': builder,
             'nonce': nonce,
@@ -1806,29 +1916,37 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return self.privatePostExchange(request)
 
-    def initialize_client(self):
+    def initialize_client(self) -> bool:
         try:
-            [self.handle_builder_fee_approval(), self.set_ref(), self.is_unified_enabled('fetchBalance', None, False, {})]  # for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
+            # each call settles before the next: they write this.options, which a parallel Promise.all would race on in Go
+            refSet = self.safe_bool(self.options, 'refSet', False)
+            self.options['refSet'] = True
+            feeApproved = self.handle_builder_fee_approval()
+            if feeApproved:
+                self.options['approvedBuilderFee'] = True
+            else:
+                self.options['builderFee'] = False  # disable builder fee if an error occurs
+            self.set_ref(refSet)
+            [self.is_unified_enabled('fetchBalance', None, False, {})]  # for now only fetchBalance requires the unified knowledge, but we can extend this to other methods as needed
         except Exception as e:
             return False
         return True
 
-    def handle_builder_fee_approval(self):
+    def handle_builder_fee_approval(self) -> bool:
         buildFee = self.safe_bool(self.options, 'builderFee', True)
         approvedBuilderFee = self.safe_bool(self.options, 'approvedBuilderFee', False)
-        if approvedBuilderFee is True:
+        if approvedBuilderFee:
             return True  # skip if builder fee is already approved
         try:
             builder = self.safe_string(self.options, 'builder', '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6')
             # when the user disables the builder fee (builderFee = false) we still approve and attach the builder,
             # but with a 0% fee rate, so orders remain attributed to the builder for statistics purposes only and the user is not charged
             maxFeeRate = self.safe_string(self.options, 'feeRate', '0.01%')
-            if buildFee is not True:
+            if not buildFee:
                 maxFeeRate = '0%'
             self.approve_builder_fee(builder, maxFeeRate)
-            self.options['approvedBuilderFee'] = True
         except Exception as e:
-            self.options['builderFee'] = False  # disable builder fee if an error occurs
+            return False
         return True
 
     def is_unified_enabled(self, method: str, address: Str = None, shouldRefresh: bool = False, params: dict = {}) -> list:
@@ -1843,13 +1961,14 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns bool: enableUnifiedMargin
         """
-        userAddress = None
-        if address is not None:
-            userAddress = address
-        else:
-            userAddress, params = self.handle_public_address('isUnifiedEnabled', params)
-        enableUnifiedMargin = None
-        enableUnifiedMargin, params = self.handle_option_and_params(params, method, 'enableUnifiedMargin')
+        publicAddress = None
+        paramsPublicAddress = {}
+        if address is None:
+            publicAddress, paramsPublicAddress = self.handle_public_address('isUnifiedEnabled', params)
+        userAddress = address if (address is not None) else publicAddress
+        paramsAddress = params if (address is not None) else paramsPublicAddress
+        enableUnifiedMarginOption, paramsEnableUnifiedMargin = self.handle_option_bool_and_params(paramsAddress, method, 'enableUnifiedMargin')
+        enableUnifiedMargin = enableUnifiedMarginOption
         if enableUnifiedMargin is None or shouldRefresh:
             request = {
                 'type': 'userAbstraction',
@@ -1857,7 +1976,9 @@ class hyperliquid(Exchange, ImplicitAPI):
             }
             response = None
             try:
-                rawResponse = self.publicPostInfo(self.extend(request, params))
+                # the request keys win: a caller's own 'type' or 'user' params (e.g. transfer's
+                # type 'swap') must not overwrite the info query, which would silently fail here
+                rawResponse = self.publicPostInfo(self.extend(paramsEnableUnifiedMargin, request))
                 if isinstance(rawResponse, str):
                     response = rawResponse
             except Exception as e:
@@ -1868,12 +1989,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             # "unifiedAccount" | "portfolioMargin" | "disabled" | "default" | "dexAbstraction"
             #
             if response is not None:
-                response = response.replace('"', '')
-                response = response.replace('"', '')
-                enableUnifiedMargin = response == 'unifiedAccount'
+                enableUnifiedMargin = (response.replace('"', '') == 'unifiedAccount')
             # don't cache this result if this is a different addresss
             self.options['enableUnifiedMargin'] = enableUnifiedMargin  # cache this for future calls
-        return [enableUnifiedMargin, params]
+        return [enableUnifiedMargin, paramsEnableUnifiedMargin]
 
     def set_user_abstraction(self, abstraction: str, params: dict = {}):
         """
@@ -1886,14 +2005,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.type]: 'userSetAbstraction' or 'agentSetAbstraction' default is 'userSetAbstraction'
         :returns: dictionary response from the exchange
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('setUserAbstraction', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('setUserAbstraction', params)
         nonce = self.incrementing_nonce()
         isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        type = self.safe_string(params, 'type', 'userSetAbstraction')
-        params = self.omit(params, 'type')
+        type = self.safe_string(paramsPublicAddress, 'type', 'userSetAbstraction')
         payload = {
-            'hyperliquidChain': 'Testnet' if (isSandboxMode is True) else 'Mainnet',
+            'hyperliquidChain': 'Testnet' if (isSandboxMode) else 'Mainnet',
             'user': userAddress,
             'abstraction': abstraction,
             'nonce': nonce,
@@ -1931,14 +2048,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.type]: 'userDexAbstraction' or 'agentEnableDexAbstraction' default is 'userDexAbstraction'
         :returns: dictionary response from the exchange
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('enableUserDexAbstraction', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('enableUserDexAbstraction', params)
         nonce = self.incrementing_nonce()
         isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
-        type = self.safe_string(params, 'type', 'userDexAbstraction')
-        params = self.omit(params, 'type')
+        type = self.safe_string(paramsPublicAddress, 'type', 'userDexAbstraction')
         payload = {
-            'hyperliquidChain': 'Testnet' if (isSandboxMode is True) else 'Mainnet',
+            'hyperliquidChain': 'Testnet' if (isSandboxMode) else 'Mainnet',
             'user': userAddress,
             'enabled': enabled,
             'nonce': nonce,
@@ -1994,6 +2109,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         create a trade order
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
 
         :param str symbol: unified symbol of the market to create an order in
         :param str type: 'market' or 'limit'
@@ -2009,13 +2125,96 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.slippage]: the slippage for market order
         :param str [params.vaultAddress]: the vault address for order
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.priorityFee]: the order priority fee rate in units of 1e-8(10000 = 1 bp), only for IOC orders(market orders included) or post-only orders that are not reduce-only, paid in HYPE from the undelegated staking balance
+        :param float [params.trailingPercent]: *swap only* the percent to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+        :param float [params.trailingAmount]: *swap only* the quote amount to trail away from the best mark price, the order is sent as a native trailing stop that executes as a market order
+        :param float [params.trailingTriggerPrice]: *swap only* the mark price at which a trailing order starts tracking, tracking starts immediately if omitted
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
             self.load_markets()
+        isTrailing = self.safe_string_2(params, 'trailingPercent', 'trailingAmount') is not None
+        if isTrailing:
+            self.initialize_client()
+            trailingMarket = self.market(symbol)
+            trailingRequest = self.create_trailing_stop_request(symbol, side, amount, params)
+            trailingResponse = self.privatePostExchange(trailingRequest)
+            #
+            #     {
+            #         "status": "ok",
+            #         "response": {
+            #             "type": "trailingStop",
+            #             "data": {
+            #                 "oid": 77738308
+            #             }
+            #         }
+            #     }
+            #
+            trailingResponseObj = self.safe_dict(trailingResponse, 'response', {})
+            trailingData = self.safe_dict(trailingResponseObj, 'data', {})
+            return self.parse_order(self.extend(trailingData, {'status': 'open'}), trailingMarket)
         order, globalParams = self.parse_create_edit_order_args(None, symbol, type, side, amount, price, params)
         orders = self.create_orders([order], globalParams)
-        return orders[0]
+        created = self.safe_dict(orders, 0)
+        return created
+
+    def create_trailing_stop_request(self, symbol: str, side: OrderSide, amount: float, params: dict = {}) -> dict:
+        """
+ @ignore
+        builds the signed request of a native trailing stop order, which executes as a market order once the mark price retraces from its best level, used by createOrder when trailingPercent or trailingAmount is set
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-a-trailing-stop-order
+
+        :param str symbol: unified symbol of the swap market to create an order in
+        :param str side: 'buy' or 'sell'
+        :param float amount: how much of currency you want to trade in units of base currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param float [params.trailingPercent]: the percent to trail away from the best mark price
+        :param float [params.trailingAmount]: the quote amount to trail away from the best mark price
+        :param float [params.trailingTriggerPrice]: the mark price at which the order starts tracking, tracking starts immediately if omitted
+        :param bool [params.reduceOnly]: True or False whether the order is reduce-only
+        :param str [params.vaultAddress]: the vault address for order
+        :returns dict: the request to be sent to the exchange endpoint
+        """
+        market = self.market(symbol)
+        if not market['swap']:
+            raise NotSupported(self.id + ' createOrder() supports trailing orders for swap markets only')
+        trailingPercent = self.safe_string(params, 'trailingPercent')
+        trailingAmount = self.safe_string(params, 'trailingAmount')
+        trailingTriggerPrice = self.safe_string(params, 'trailingTriggerPrice')
+        retracement = {}
+        if trailingPercent is not None:
+            retracement['pct'] = trailingPercent + '%'
+        else:
+            retracement['px'] = self.price_to_precision(symbol, trailingAmount)
+        vaultAddressOption, paramsVault = self.handle_option_string_and_params(params, 'createOrder', 'vaultAddress')
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        nonce = self.incrementing_nonce()
+        # the action is hashed and signed, so the order of the keys must match the exchange's
+        action = {
+            'type': 'trailingStop',
+            'asset': self.parse_to_int(market['baseId']),
+            'isBuy': (side.upper() == 'BUY'),
+            'sz': self.amount_to_precision(symbol, amount),
+            'reduceOnly': self.safe_bool(paramsVault, 'reduceOnly', False),
+            'retracement': retracement,
+            'activationPx': None,
+        }
+        if trailingTriggerPrice is not None:
+            action['activationPx'] = self.price_to_precision(symbol, trailingTriggerPrice)
+        expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
+        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
+        request = {
+            'action': action,
+            'nonce': nonce,
+            'signature': signature,
+        }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
+        if vaultAddress is not None:
+            request['vaultAddress'] = vaultAddress
+        return request
 
     def create_twap_order(self, symbol: str, side: OrderSide, amount: float, duration: float, params: dict = {}) -> Order:
         """
@@ -2027,7 +2226,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param bool [params.randomize]: whether to randomize the time intervals of the TWAP order slices(default is False, meaning equal intervals)
         :param bool [params.reduceOnly]: True or False whether the order is reduce-only
-        :param int [params.expiresAfter]: time in ms after which the twap order expires
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :param str [params.vaultAddress]: the vault address for order
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2036,18 +2235,17 @@ class hyperliquid(Exchange, ImplicitAPI):
         self.initialize_client()
         market = self.market(symbol)
         nonce = self.incrementing_nonce()
-        isBuy = (side == 'BUY')
-        vaultAddress = None
+        isBuy = (side.upper() == 'BUY')
         randomize = self.safe_bool(params, 'randomize', False)
-        params = self.omit(params, 'randomize')
-        vaultAddress, params = self.handle_option_and_params(params, 'createOrder', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        durationMins = int(math.floor(duration / 1000 / 60))  # convert from ms to minutes
+        paramsOmitted = self.omit(params, 'randomize')
+        vaultAddressOption, paramsVault = self.handle_option_string_and_params(paramsOmitted, 'createOrder', 'vaultAddress')
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        durationMins = int(math.floor(self.parse_to_int(duration)) / 1000 / 60)  # convert from ms to minutes
         orderObj = {
             'a': self.parse_to_int(market['baseId']),
             'b': isBuy,
             's': self.amount_to_precision(symbol, amount),
-            'r': self.safe_bool(params, 'reduceOnly', False),
+            'r': self.safe_bool(paramsVault, 'reduceOnly', False),
             'm': durationMins,
             't': randomize,
         }
@@ -2055,20 +2253,18 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'twapOrder',
             'twap': orderObj,
         }
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(paramsVault, 'expiresAfter')
+        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
-        if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
-            request['vaultAddress'] = vaultAddress
-        expiresAfter = self.safe_integer(params, 'expiresAfter')
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
-            params = self.omit(params, 'expiresAfter')
+        if vaultAddress is not None:
+            request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
         # {
         #     "status":"ok",
@@ -2095,9 +2291,12 @@ class hyperliquid(Exchange, ImplicitAPI):
         create a list of trade orders
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#place-an-order
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.priorityFee]: the order priority fee rate in units of 1e-8(10000 = 1 bp) applied to the whole request, only when every order is IOC(market orders included) or every order is post-only and not reduce-only, paid in HYPE from the undelegated staking balance
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2128,30 +2327,34 @@ class hyperliquid(Exchange, ImplicitAPI):
         ordersToBeParsed = []
         for i in range(0, len(statuses)):
             order = statuses[i]
-            if order == 'waitingForTrigger':
+            if self.safe_string(statuses, i) == 'waitingForTrigger':
                 ordersToBeParsed.append({'status': order})  # tp/sl orders can return a string like "waitingForTrigger",
             else:
                 ordersToBeParsed.append(order)
         return self.parse_orders(ordersToBeParsed)
 
-    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: str, price: Str = None, params: dict = {}) -> dict:
+    def create_order_request(self, symbol: Str, type: Str, side: Str, amount: Str, price: Str = None, params: dict = {}) -> dict:
         if type is None:
             raise ArgumentsRequired(self.id + ' requires a type argument')
         if side is None:
             raise ArgumentsRequired(self.id + ' requires a side argument')
         market = self.market(symbol)
-        type = type.upper()
-        side = side.upper()
-        isMarket = (type == 'MARKET')
-        isBuy = (side == 'BUY')
+        typeValue = type.upper()
+        sideValue = side.upper()
+        isMarket = (typeValue == 'MARKET')
+        isBuy = (sideValue == 'BUY')
         clientOrderId = self.safe_string_2(params, 'clientOrderId', 'client_id')
         slippage = self.safe_string(params, 'slippage')
-        defaultTimeInForce = 'ioc' if (isMarket) else 'gtc'
+        defaultTimeInForce = 'gtc'
+        if isMarket:
+            defaultTimeInForce = 'ioc'
         postOnly = self.safe_bool(params, 'postOnly', False)
-        if postOnly is True:
+        if postOnly:
             defaultTimeInForce = 'alo'
-        timeInForce = self.safe_string_lower(params, 'timeInForce', defaultTimeInForce)
-        timeInForce = self.capitalize(timeInForce)
+        timeInForceLower = self.safe_string_lower(params, 'timeInForce', defaultTimeInForce)
+        if timeInForceLower == 'po':
+            timeInForceLower = 'alo'  # the unified post-only time in force is called Alo on hyperliquid
+        timeInForce = self.capitalize(timeInForceLower)
         triggerPrice = self.safe_string_2(params, 'triggerPrice', 'stopPrice')
         stopLossPrice = self.safe_string(params, 'stopLossPrice', triggerPrice)
         takeProfitPrice = self.safe_string(params, 'takeProfitPrice')
@@ -2174,7 +2377,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                 isTp = True
             else:
                 triggerPrice = self.price_to_precision(symbol, stopLossPrice)
-            tpSlType = 'tp' if (isTp) else 'sl'
+            tpSlType = 'sl'
+            if isTp:
+                tpSlType = 'tp'
             orderType['trigger'] = {
                 'isMarket': isMarket,
                 'triggerPx': triggerPrice,
@@ -2184,7 +2389,6 @@ class hyperliquid(Exchange, ImplicitAPI):
             orderType['limit'] = {
                 'tif': timeInForce,
             }
-        params = self.omit(params, ['clientOrderId', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce', 'client_id', 'reduceOnly', 'postOnly'])
         orderObj = {
             'a': self.parse_to_int(market['baseId']),
             'b': isBuy,
@@ -2209,35 +2413,42 @@ class hyperliquid(Exchange, ImplicitAPI):
         defaultSlippage = self.safe_string(self.options, 'defaultSlippage')
         defaultSlippage = self.safe_string(params, 'slippage', defaultSlippage)
         hasClientOrderId = False
-        for i in range(0, len(orders)):
-            rawOrder = orders[i]
+        ordersLength = len(orders)
+        for i in range(0, ordersLength):
+            rawOrder = self.safe_dict(orders, i)
             orderParams = self.safe_dict(rawOrder, 'params', {})
             clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_id')
             if clientOrderId is not None:
                 hasClientOrderId = True
         if hasClientOrderId:
-            for i in range(0, len(orders)):
-                rawOrder = orders[i]
+            for i in range(0, ordersLength):
+                rawOrder = self.safe_dict(orders, i)
                 orderParams = self.safe_dict(rawOrder, 'params', {})
                 clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_id')
                 if clientOrderId is None:
                     raise ArgumentsRequired(self.id + ' createOrders() all orders must have clientOrderId if at least one has a clientOrderId')
-        params = self.omit(params, ['slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce'])
+        params2 = self.omit(params, ['slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce', 'priorityFee'])
         nonce = self.incrementing_nonce()
         orderReq = []
         grouping = 'na'
-        for i in range(0, len(orders)):
-            rawOrder = orders[i]
+        priorityFee = self.safe_integer(params, 'priorityFee')
+        for i in range(0, ordersLength):
+            rawOrder = self.safe_dict(orders, i)
             marketId = self.safe_string(rawOrder, 'symbol')
             market = self.market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             type = self.safe_string_upper(rawOrder, 'type')
             side = self.safe_string_upper(rawOrder, 'side')
             amount = self.safe_string(rawOrder, 'amount')
             price = self.safe_string(rawOrder, 'price')
             orderParams = self.safe_dict(rawOrder, 'params', {})
+            orderPriorityFee = self.safe_integer(orderParams, 'priorityFee')
+            if orderPriorityFee is not None:
+                if (priorityFee is not None) and (priorityFee != orderPriorityFee):
+                    raise BadRequest(self.id + ' createOrders() all orders must use the same priorityFee, it is applied to the whole request')
+                priorityFee = orderPriorityFee
             slippage = self.safe_string(orderParams, 'slippage', defaultSlippage)
-            orderParams['slippage'] = slippage
+            orderParams = self.extend(orderParams, {'slippage': slippage})
             stopLoss = self.safe_dict(orderParams, 'stopLoss')
             takeProfit = self.safe_dict(orderParams, 'takeProfit')
             hasStopLoss = (stopLoss is not None)
@@ -2281,13 +2492,31 @@ class hyperliquid(Exchange, ImplicitAPI):
                     orderReq.append(orderObj)
             else:
                 orderReq.append(mainOrderObj)
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'createOrder', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params(params2, 'createOrder', 'vaultAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        groupingValue = grouping
+        if priorityFee is not None:
+            # the priority fee replaces the grouping, so it can't be combined with attached stopLoss/takeProfit orders
+            if grouping != 'na':
+                raise NotSupported(self.id + ' createOrders() priorityFee can not be combined with attached stopLoss / takeProfit orders')
+            allIoc = True
+            allPostOnly = True
+            for i in range(0, len(orderReq)):
+                builtOrder = self.safe_dict(orderReq, i, {})
+                builtOrderType = self.safe_dict(builtOrder, 't', {})
+                builtOrderLimit = self.safe_dict(builtOrderType, 'limit', {})
+                builtOrderTif = self.safe_string(builtOrderLimit, 'tif')
+                if builtOrderTif != 'Ioc':
+                    allIoc = False
+                if (builtOrderTif != 'Alo') or self.safe_bool(builtOrder, 'r', False):
+                    allPostOnly = False
+            if not allIoc and not allPostOnly:
+                raise InvalidOrder(self.id + ' createOrders() priorityFee requires every order to be IOC (market orders included) or every order to be post-only and not reduce-only')
+            groupingValue = {'p': priorityFee}
         orderAction = {
             'type': 'order',
             'orders': orderReq,
-            'grouping': grouping,
+            'grouping': groupingValue,
         }
         if self.safe_bool(self.options, 'approvedBuilderFee', False):
             builder = '0x6530512A6c89C7cfCEbC3BA7fcD9aDa5f30827a6'
@@ -2297,15 +2526,18 @@ class hyperliquid(Exchange, ImplicitAPI):
             if not self.safe_bool(self.options, 'builderFee', True):
                 feeInt = 0
             orderAction['builder'] = {'b': wallet, 'f': feeInt}
-        signature = self.sign_l1_action(orderAction, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(orderAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': orderAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
+            params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         return request
 
@@ -2323,13 +2555,15 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.vaultAddress]: the vault address for order
         :param str [params.subAccountAddress]: sub account user address
         :param boolean [params.twap]: whether the order to cancel is a twap order,(default is False)
+        :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.safe_bool(params, 'twap', False):
-            params = self.omit(params, 'twap')
-            return self.cancel_twap_order(id, symbol, params)
+            return self.cancel_twap_order(id, symbol, self.omit(params, 'twap'))
         orders = self.cancel_orders([id], symbol, params)
-        return self.safe_dict(orders, 0)
+        canceled = self.safe_dict(orders, 0)
+        return canceled
 
     def cancel_orders(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -2344,6 +2578,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param string|str[] [params.clientOrderId]: client order ids,(optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         self.check_required_credentials()
@@ -2388,7 +2624,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str id: order id
         :param str symbol: unified symbol of the market the order was made in
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param int [params.expiresAfter]: time in ms after which the twap order expires
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :param str [params.vaultAddress]: the vault address for order
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
@@ -2397,29 +2633,28 @@ class hyperliquid(Exchange, ImplicitAPI):
         if symbol is None:
             raise ArgumentsRequired(self.id + ' cancelTwapOrder() requires a symbol argument')
         market = self.market(symbol)
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'cancelTwapOrder', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
+        vaultAddressOption, paramsUnwrapped = self.handle_option_string_and_params(params, 'cancelTwapOrder', 'vaultAddress')
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        params2 = paramsUnwrapped
         action = {
             'type': 'twapCancel',
             'a': self.parse_to_int(market['baseId']),
             't': self.parse_to_numeric(id),
         }
         nonce = self.incrementing_nonce()
-        signature = self.sign_l1_action(action, nonce, vaultAddress)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(action, nonce, vaultAddress, expiresAfter)
         request = {
             'action': action,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
-        if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
-            request['vaultAddress'] = vaultAddress
-        expiresAfter = self.safe_integer(params, 'expiresAfter')
         if expiresAfter is not None:
             request['expiresAfter'] = expiresAfter
-            params = self.omit(params, 'expiresAfter')
+        if vaultAddress is not None:
+            params2 = self.omit(params2, 'vaultAddress')
+            request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
         #
         #  {
@@ -2445,11 +2680,13 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str[] ids: order ids
         :param str symbol: unified market symbol
         :param dict [params]:
+        :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders,(default is False)
         :returns dict: the raw request object to be sent to the exchange
         """
         market = self.market(symbol)
-        clientOrderId = self.safe_value_2(params, 'clientOrderId', 'client_id')
-        params = self.omit(params, ['clientOrderId', 'client_id'])
+        clientOrderIds = self.safe_string_list(params, ['clientOrderId', 'client_id'])
+        fast = self.safe_bool(params, 'fast', False)
+        params2 = self.omit(params, ['clientOrderId', 'client_id', 'fast'])
         nonce = self.incrementing_nonce()
         request = {
             'nonce': nonce,
@@ -2461,32 +2698,35 @@ class hyperliquid(Exchange, ImplicitAPI):
             'cancels': [],
         }
         baseId = self.parse_to_numeric(market['baseId'])
-        if clientOrderId is not None:
-            if not isinstance(clientOrderId, list):
-                clientOrderId = [clientOrderId]
+        if clientOrderIds is not None:
             cancelAction['type'] = 'cancelByCloid'
-            for i in range(0, len(clientOrderId)):
+            for i in range(0, len(clientOrderIds)):
                 cancelReq.append({
                     'asset': baseId,
-                    'cloid': clientOrderId[i],
+                    'cloid': self.safe_string(clientOrderIds, i),
                 })
         else:
             cancelAction['type'] = 'cancel'
             for i in range(0, len(ids)):
-                o = self.parse_to_numeric(ids[i])
+                o = self.parse_to_numeric(self.safe_string(ids, i))
                 cancelReq.append({
                     'a': baseId,
                     'o': o,
                 })
         cancelAction['cancels'] = cancelReq
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'cancelOrders', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        if fast:
+            # "f" must be omitted when false, actions hashed with "f": false are rejected
+            cancelAction['f'] = True
+        vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelOrders', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
+            params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         return request
 
@@ -2501,6 +2741,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param boolean [params.fast]: whether to send the cancel with the fast flag, rejected for trigger orders, prioritized in the mempool in a future network upgrade,(default is False)
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
         self.check_required_credentials()
@@ -2519,7 +2761,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         cancelByCloid = False
         for i in range(0, len(orders)):
-            order = orders[i]
+            order = self.safe_dict(orders, i)
             clientOrderId = self.safe_string(order, 'clientOrderId')
             if clientOrderId is not None:
                 cancelByCloid = True
@@ -2538,14 +2780,19 @@ class hyperliquid(Exchange, ImplicitAPI):
             cancelReq.append(cancelObj)
         cancelAction['type'] = 'cancelByCloid' if cancelByCloid else 'cancel'
         cancelAction['cancels'] = cancelReq
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        fast = self.safe_bool(params, 'fast', False)
+        if fast:
+            # "f" must be omitted when false, actions hashed with "f": false are rejected
+            cancelAction['f'] = True
+        vaultAddressOption = self.handle_option_string_and_params_2(params, 'cancelOrdersForSymbols', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
         #
@@ -2570,13 +2817,14 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: the api result
         """
         self.check_required_credentials()
         if self.markets is None:
             self.load_markets()
         self.initialize_client()
-        params = self.omit(params, ['clientOrderId', 'client_id'])
+        params2 = self.omit(params, ['clientOrderId', 'client_id'])
         nonce = self.incrementing_nonce()
         request = {
             'nonce': nonce,
@@ -2584,16 +2832,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         cancelAction = {
             'type': 'scheduleCancel',
-            'time': nonce + timeout,
+            'time': nonce + self.parse_to_int(timeout),
         }
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params_2(params2, 'cancelAllOrdersAfter', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(cancelAction, nonce, vaultAddress, expiresAfter)
         request['action'] = cancelAction
         request['signature'] = signature
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
+            params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
         #
@@ -2607,27 +2857,28 @@ class hyperliquid(Exchange, ImplicitAPI):
     def edit_orders_request(self, orders: list, params: dict = {}) -> dict:
         self.check_required_credentials()
         hasClientOrderId = False
-        for i in range(0, len(orders)):
-            rawOrder = orders[i]
+        ordersLength = len(orders)
+        for i in range(0, ordersLength):
+            rawOrder = self.safe_dict(orders, i)
             orderParams = self.safe_dict(rawOrder, 'params', {})
             clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_id')
             if clientOrderId is not None:
                 hasClientOrderId = True
         if hasClientOrderId:
-            for i in range(0, len(orders)):
-                rawOrder = orders[i]
+            for i in range(0, ordersLength):
+                rawOrder = self.safe_dict(orders, i)
                 orderParams = self.safe_dict(rawOrder, 'params', {})
                 clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_id')
                 if clientOrderId is None:
                     raise ArgumentsRequired(self.id + ' editOrders() all orders must have clientOrderId if at least one has a clientOrderId')
-        params = self.omit(params, ['slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce'])
+        params2 = self.omit(params, ['slippage', 'clientOrderId', 'client_id', 'slippage', 'triggerPrice', 'stopPrice', 'stopLossPrice', 'takeProfitPrice', 'timeInForce'])
         modifies = []
-        for i in range(0, len(orders)):
-            rawOrder = orders[i]
+        for i in range(0, ordersLength):
+            rawOrder = self.safe_dict(orders, i)
             id = self.safe_string(rawOrder, 'id')
             marketId = self.safe_string(rawOrder, 'symbol')
             market = self.market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             type = self.safe_string_upper(rawOrder, 'type')
             isMarket = (type == 'MARKET')
             side = self.safe_string_upper(rawOrder, 'side')
@@ -2637,12 +2888,16 @@ class hyperliquid(Exchange, ImplicitAPI):
             orderParams = self.safe_dict(rawOrder, 'params', {})
             defaultSlippage = self.safe_string(self.options, 'defaultSlippage')
             slippage = self.safe_string(orderParams, 'slippage', defaultSlippage)
-            defaultTimeInForce = 'ioc' if (isMarket) else 'gtc'
+            defaultTimeInForce = 'gtc'
+            if isMarket:
+                defaultTimeInForce = 'ioc'
             postOnly = self.safe_bool(orderParams, 'postOnly', False)
-            if postOnly is True:
+            if postOnly:
                 defaultTimeInForce = 'alo'
-            timeInForce = self.safe_string_lower(orderParams, 'timeInForce', defaultTimeInForce)
-            timeInForce = self.capitalize(timeInForce)
+            timeInForceLower = self.safe_string_lower(orderParams, 'timeInForce', defaultTimeInForce)
+            if timeInForceLower == 'po':
+                timeInForceLower = 'alo'  # the unified post-only time in force is called Alo on hyperliquid
+            timeInForce = self.capitalize(timeInForceLower)
             clientOrderId = self.safe_string_2(orderParams, 'clientOrderId', 'client_id')
             triggerPrice = self.safe_string_2(orderParams, 'triggerPrice', 'stopPrice')
             stopLossPrice = self.safe_string(orderParams, 'stopLossPrice', triggerPrice)
@@ -2665,7 +2920,9 @@ class hyperliquid(Exchange, ImplicitAPI):
                     isTp = True
                 else:
                     triggerPrice = self.price_to_precision(symbol, stopLossPrice)
-                tpSlType = 'tp' if (isTp) else 'sl'
+                tpSlType = 'sl'
+                if isTp:
+                    tpSlType = 'tp'
                 orderType['trigger'] = {
                     'isMarket': isMarket,
                     'triggerPx': triggerPrice,
@@ -2698,21 +2955,23 @@ class hyperliquid(Exchange, ImplicitAPI):
             'type': 'batchModify',
             'modifies': modifies,
         }
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'editOrder', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(modifyAction, nonce, vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params(params2, 'editOrder', 'vaultAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(modifyAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': modifyAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         return request
 
-    def edit_order(self, id: str, symbol: str, type: str, side: str, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
+    def edit_order(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
         edit a trade order
 
@@ -2732,6 +2991,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.clientOrderId]: client order id,(optional 128 bit hex string e.g. 0x1234567890abcdef1234567890abcdef)
         :param str [params.vaultAddress]: the vault address for order
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2740,7 +3000,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             raise ArgumentsRequired(self.id + ' editOrder() requires an id argument')
         order, globalParams = self.parse_create_edit_order_args(id, symbol, type, side, amount, price, params)
         orders = self.edit_orders([order], globalParams)
-        return orders[0]
+        edited = self.safe_dict(orders, 0)
+        return edited
 
     def edit_orders(self, orders: list[OrderRequest], params: dict = {}) -> list[Order]:
         """
@@ -2750,6 +3011,7 @@ class hyperliquid(Exchange, ImplicitAPI):
 
         :param Array orders: list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         if self.markets is None:
@@ -2864,10 +3126,11 @@ class hyperliquid(Exchange, ImplicitAPI):
             maxLimit = 500 if (limit is None) else limit
             request['startTime'] = self.milliseconds() - maxLimit * 60 * 60 * 1000
         until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
+        paramsOmitted = self.omit(params, 'until')
         if until is not None:
             request['endTime'] = until
-        response = self.publicPostInfo(self.extend(request, params))
+        fundingsResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        fundings = self.info_list(fundingsResponse)
         #
         #     [
         #         {
@@ -2879,11 +3142,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     ]
         #
         result = []
-        fundings = []
-        if isinstance(response, list):
-            fundings = response
         for i in range(0, len(fundings)):
-            entry = fundings[i]
+            entry = self.safe_dict(fundings, i)
             timestamp = self.safe_integer(entry, 'time')
             result.append({
                 'info': entry,
@@ -2895,7 +3155,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_symbol_since_limit(sorted, symbol, since, limit)
 
-    def get_dex_from_hip3_symbol(self, market: Market):
+    def get_dex_from_hip3_symbol(self, market: Market) -> Str:
         baseName = self.safe_string(market, 'baseName', '')
         part = baseName.split(':')
         partsLength = len(part)
@@ -2919,10 +3179,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.dex]: perp dex name. default is None
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchOpenOrders', params)
-        method = None
-        method, params = self.handle_option_and_params(params, 'fetchOpenOrders', 'method', 'frontendOpenOrders')
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchOpenOrders', params)
+        method, paramsMethod = self.handle_option_string_and_params(paramsPublicAddress, 'fetchOpenOrders', 'method', 'frontendOpenOrders')
         if self.markets is None:
             self.load_markets()
         request = {
@@ -2936,7 +3194,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             dexName = self.get_dex_from_hip3_symbol(market)
             if dexName is not None:
                 request['dex'] = dexName
-        response = self.publicPostInfo(self.extend(request, params))
+        rawOrdersResponse = self.publicPostInfo(self.extend(request, paramsMethod))
+        rawOrders = self.info_list(rawOrdersResponse)
         #
         #     [
         #         {
@@ -2951,11 +3210,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     ]
         #
         orderWithStatus = []
-        rawOrders = []
-        if isinstance(response, list):
-            rawOrders = response
         for i in range(0, len(rawOrders)):
-            order = rawOrders[i]
+            order = self.safe_dict(rawOrders, i)
             extendOrder = {}
             if self.safe_string(order, 'status') is None:
                 extendOrder['ccxtStatus'] = 'open'
@@ -3022,8 +3278,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.dex]: perp dex name. default is None
         :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchOrders', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchOrders', params)
         if self.markets is None:
             self.load_markets()
         market = None
@@ -3037,7 +3292,8 @@ class hyperliquid(Exchange, ImplicitAPI):
             dexName = self.get_dex_from_hip3_symbol(market)
             if dexName is not None:
                 request['dex'] = dexName
-        response = self.publicPostInfo(self.extend(request, params))
+        historicalOrdersResponse = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        historicalOrders = self.info_list(historicalOrdersResponse)
         #
         #     [
         #         {
@@ -3059,14 +3315,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         # so a canceled order appears twice: once as 'open' and once as 'canceled'.
         # Deduplicate by oid, keeping the entry with the most recent statusTimestamp.
         deduplicatedByOid = {}
-        historicalOrders = []
-        if isinstance(response, list):
-            historicalOrders = response
         for i in range(0, len(historicalOrders)):
             rawOrder = historicalOrders[i]
-            entry = self.safe_dict(rawOrder, 'order')
-            if entry is None:
-                entry = rawOrder
+            entry = self.safe_dict(rawOrder, 'order', rawOrder)
             oid = self.safe_string(entry, 'oid')
             if oid is not None:
                 if not (oid in deduplicatedByOid):
@@ -3094,25 +3345,26 @@ class hyperliquid(Exchange, ImplicitAPI):
         :returns dict: An `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
         userAddress = None
-        userAddress, params = self.handle_public_address('fetchOrder', params)
+        params2 = None
+        userAddress, params2 = self.handle_public_address('fetchOrder', params)
         if self.markets is None:
             self.load_markets()
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        clientOrderId = self.safe_string(params, 'clientOrderId')
+        clientOrderId = self.safe_string(params2, 'clientOrderId')
         request = {
             'type': 'orderStatus',
             # 'oid': isClientOrderId ? id : this.parseToNumeric (id),
             'user': userAddress,
         }
         if clientOrderId is not None:
-            params = self.omit(params, 'clientOrderId')
+            params2 = self.omit(params2, 'clientOrderId')
             request['oid'] = clientOrderId
         else:
             isClientOrderId = len(id) >= 34
             request['oid'] = id if isClientOrderId else self.parse_to_numeric(id)
-        response = self.publicPostInfo(self.extend(request, params))
+        response = self.publicPostInfo(self.extend(request, params2))
         #
         #     {
         #         "order": {
@@ -3140,8 +3392,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         "status": "order"
         #     }
         #
-        data = self.safe_dict(response, 'order')
-        return self.parse_order(data, market)
+        return self.parse_order(self.safe_dict(response, 'order', {}), market)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -3246,22 +3497,21 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'info': finalOrder,
                 'status': 'rejected',
             })
-        entry = self.safe_dict_n(order, ['order', 'resting', 'filled'])
-        if entry is None:
-            entry = order
+        entry = self.safe_dict_n(order, ['order', 'resting', 'filled'], order)
         filled = self.safe_dict(order, 'filled', {})
         coin = self.safe_string(entry, 'coin')
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
+        marketResolved = None
         if self.safe_string(entry, 'id') is None:
-            market = self.safe_market(marketId)
+            marketResolved = self.safe_market(marketId)
         else:
-            market = self.safe_market(marketId, market)
-        symbol = market['symbol']
+            marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(entry, 'timestamp')
         status = self.safe_string_2(order, 'status', 'ccxtStatus')
-        order = self.omit(order, ['ccxtStatus'])
+        orderOmitted = self.omit(order, ['ccxtStatus'])
         side = self.safe_string(entry, 'side')
         if side is not None:
             side = 'sell' if (side == 'A') else 'buy'
@@ -3271,26 +3521,32 @@ class hyperliquid(Exchange, ImplicitAPI):
         postOnly = None
         if tif is not None:
             postOnly = (tif == 'ALO')
-        isTrigger = (self.safe_bool(entry, 'isTrigger') is True)
-        triggerPx = self.safe_number(entry, 'triggerPx') if isTrigger else None
+        isTrigger = self.safe_bool(entry, 'isTrigger', False)
+        triggerPx = None
+        if isTrigger:
+            triggerPx = self.safe_number(entry, 'triggerPx')
+        orderTypeRaw = self.safe_string_lower(entry, 'orderType', '')
+        # a trailing stop reports triggerPx "0.0" until it reaches its activation price and starts tracking
+        isTrailing = (orderTypeRaw.find('trailing') >= 0)
+        if isTrailing and Precise.string_eq(self.safe_string(entry, 'triggerPx', '0'), '0'):
+            triggerPx = None
         # standalone stop / take-profit orders carry their trigger in triggerPx - surface it
         # through the unified stopLossPrice / takeProfitPrice fields as well, see #24318
-        orderTypeRaw = self.safe_string_lower(entry, 'orderType', '')
         stopLossPrice = None
         takeProfitPrice = None
-        if triggerPx is not None:
+        if (triggerPx is not None) and not isTrailing:
             if orderTypeRaw.find('stop') >= 0:
                 stopLossPrice = triggerPx
             elif orderTypeRaw.find('take profit') >= 0:
                 takeProfitPrice = triggerPx
         return self.safe_order({
-            'info': order,
+            'info': orderOmitted,
             'id': self.safe_string(entry, 'oid'),
             'clientOrderId': self.safe_string(entry, 'cloid'),
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
-            'lastUpdateTimestamp': self.safe_integer(order, 'statusTimestamp'),
+            'lastUpdateTimestamp': self.safe_integer(orderOmitted, 'statusTimestamp'),
             'symbol': symbol,
             'type': self.parse_order_type(self.safe_string_lower(entry, 'orderType')),
             'timeInForce': tif,
@@ -3309,9 +3565,9 @@ class hyperliquid(Exchange, ImplicitAPI):
             'status': self.parse_order_status(status),
             'fee': None,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         if status is None:
             return None
         statuses = {
@@ -3321,6 +3577,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'canceled': 'canceled',
             'rejected': 'rejected',
             'marginCanceled': 'canceled',
+            'scheduledCancel': 'canceled',  # canceled by the scheduled cancel deadline (dead man's switch), see cancelAllOrdersAfter
         }
         if status.endswith('Rejected'):
             return 'rejected'
@@ -3332,6 +3589,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
+            'trailing stop market': 'market',
         }
         return self.safe_string(statuses, status, status)
 
@@ -3341,6 +3601,7 @@ class hyperliquid(Exchange, ImplicitAPI):
 
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
         https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-twap-slice-fills
 
         :param str symbol: unified market symbol
         :param int [since]: the earliest time in ms to fetch trades for
@@ -3348,10 +3609,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param int [params.until]: timestamp in ms of the latest trade
         :param str [params.subAccountAddress]: sub account user address
+        :param boolean [params.twap]: set to True to fetch the fills of twap orders instead, the exchange returns the 2000 most recent ones and ignores since and until
         :returns Trade[]: a list of `trade structures <https://docs.ccxt.com/?id=trade-structure>`
         """
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchMyTrades', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchMyTrades', params)
         if self.markets is None:
             self.load_markets()
         market = None
@@ -3360,16 +3621,20 @@ class hyperliquid(Exchange, ImplicitAPI):
         request = {
             'user': userAddress,
         }
-        if since is not None:
+        twap = self.safe_bool(paramsPublicAddress, 'twap', False)
+        until = self.safe_integer(paramsPublicAddress, 'until')
+        paramsOmitted = self.omit(paramsPublicAddress, ['until', 'twap'])
+        if twap:
+            request['type'] = 'userTwapSliceFills'
+        elif since is not None:
             request['type'] = 'userFillsByTime'
             request['startTime'] = since
         else:
             request['type'] = 'userFills'
-        until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
-        if until is not None:
+        if (until is not None) and not twap:
             request['endTime'] = until
-        response = self.publicPostInfo(self.extend(request, params))
+        myFillsResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        myFills = self.info_list(myFillsResponse)
         #
         #     [
         #         {
@@ -3391,9 +3656,36 @@ class hyperliquid(Exchange, ImplicitAPI):
         #         }
         #     ]
         #
-        myFills = []
-        if isinstance(response, list):
-            myFills = response
+        if twap:
+            #
+            #     [
+            #         {
+            #             "fill": {
+            #                 "closedPnl": "0.0",
+            #                 "coin": "AVAX",
+            #                 "crossed": true,
+            #                 "dir": "Open Long",
+            #                 "hash": "0x0000000000000000000000000000000000000000000000000000000000000000",
+            #                 "oid": 90542681,
+            #                 "px": "18.435",
+            #                 "side": "B",
+            #                 "startPosition": "26.86",
+            #                 "sz": "93.53",
+            #                 "time": 1681222254710,
+            #                 "fee": "0.01",
+            #                 "feeToken": "USDC",
+            #                 "tid": 118906512037719
+            #             },
+            #             "twapId": 3156
+            #         }
+            #     ]
+            #
+            twapFills = []
+            for i in range(0, len(myFills)):
+                twapFill = self.safe_dict(myFills, i, {})
+                fill = self.safe_dict(twapFill, 'fill', {})
+                twapFills.append(self.extend(fill, {'twapId': self.safe_string(twapFill, 'twapId')}))
+            return self.parse_trades(twapFills, market, since, limit)
         return self.parse_trades(myFills, market, since, limit)
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
@@ -3420,8 +3712,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         amount = self.safe_string(trade, 'sz')
         coin = self.safe_string(trade, 'coin')
         marketId = self.coin_to_market_id(coin)
-        market = self.safe_market(marketId)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId)
+        symbol = self.safe_string(marketResolved, 'symbol')
         id = self.safe_string(trade, 'tid')
         side = self.safe_string(trade, 'side')
         if side is not None:
@@ -3452,7 +3744,106 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'currency': self.safe_string(trade, 'feeToken'),
                 'rate': None,
             },
-        }, market)
+        }, marketResolved)
+
+    def fetch_my_liquidations(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Liquidation]:
+        """
+        retrieves the users liquidated positions
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-fills-by-time
+
+        :param str [symbol]: unified CCXT market symbol
+        :param int [since]: the earliest time in ms to fetch liquidations for
+        :param int [limit]: the maximum number of liquidation structures to retrieve
+        :param dict [params]: exchange specific parameters
+        :param int [params.until]: timestamp in ms of the latest liquidation
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict: an array of `liquidation structures <https://docs.ccxt.com/?id=liquidation-structure>`
+        """
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchMyLiquidations', params)
+        if self.markets is None:
+            self.load_markets()
+        market = None
+        if symbol is not None:
+            market = self.market(symbol)
+        request = {
+            'user': userAddress,
+        }
+        if since is not None:
+            request['type'] = 'userFillsByTime'
+            request['startTime'] = since
+        else:
+            request['type'] = 'userFills'
+        until = self.safe_integer(paramsPublicAddress, 'until')
+        paramsOmitted = self.omit(paramsPublicAddress, 'until')
+        if until is not None:
+            request['endTime'] = until
+        infoResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        response = self.info_list(infoResponse)
+        #
+        #     [
+        #         {
+        #             "coin": "NEAR",
+        #             "px": "4.6879",
+        #             "sz": "64.8",
+        #             "side": "A",
+        #             "time": 1790964546856,
+        #             "startPosition": "64.8",
+        #             "dir": "Close Long",
+        #             "closedPnl": "-16.98408",
+        #             "hash": "0x2cdf7628db20daf2ea775b69cd99d5b63347faa4776a803907fc052901d0506f",
+        #             "oid": 719874965978,
+        #             "crossed": true,
+        #             "fee": "0.131231",
+        #             "tid": 5787071443114480,
+        #             "liquidation": {
+        #                 "liquidatedUser": "0x5c902b2eb0e1d9eb9a232014824ae6247df0a480",
+        #                 "markPx": "4.69112",
+        #                 "method": "market"
+        #             },
+        #             "feeToken": "USDC",
+        #             "twapId": null
+        #         }
+        #     ]
+        #
+        fills = []
+        user = self.safe_string_lower(request, 'user')
+        for i in range(0, len(response)):
+            fill = self.safe_dict(response, i, {})
+            liquidation = self.safe_dict(fill, 'liquidation', {})
+            # liquidator fills carry the liquidated counterparty here
+            if self.safe_string_lower(liquidation, 'liquidatedUser') == user:
+                fills.append(fill)
+        return self.parse_liquidations(fills, market, since, limit)
+
+    def parse_liquidation(self, liquidation: object, market: Market = None) -> Liquidation:
+        #
+        # see fetchMyLiquidations
+        #
+        timestamp = self.safe_integer(liquidation, 'time')
+        marketId = self.coin_to_market_id(self.safe_string(liquidation, 'coin'))
+        marketResolved = self.safe_market(marketId)
+        symbol = self.safe_string(marketResolved, 'symbol')
+        # swap ids are asset indexes, so the market is looked up by symbol
+        if (symbol is not None) and (self.markets is not None) and (symbol in self.markets):
+            marketResolved = self.market(symbol)
+        side = self.safe_string(liquidation, 'side')
+        if side is not None:
+            side = 'sell' if (side == 'A') else 'buy'
+        amount = self.safe_string(liquidation, 'sz')
+        price = self.safe_string(liquidation, 'px')
+        return self.safe_liquidation({
+            'info': liquidation,
+            'symbol': symbol,
+            'contracts': amount,
+            'price': price,
+            'baseValue': amount,
+            'quoteValue': Precise.string_mul(amount, price),
+            'side': side,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+        }, marketResolved)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -3468,22 +3859,21 @@ class hyperliquid(Exchange, ImplicitAPI):
         positions = self.fetch_positions([symbol], params)
         return self.safe_dict(positions, 0, {})
 
-    def get_dex_from_symbols(self, methodName: str, symbols: Strings = None):
+    def get_dex_from_symbols(self, methodName: str, symbols: Strings = None) -> Str:
         if symbols is None:
             return None
         symbolsLength = len(symbols)
         if symbolsLength == 0:
             return None
-        dexName = None
-        for i in range(0, symbolsLength):
-            if dexName is None:
-                market = self.market(symbols[i])
-                dexName = self.get_dex_from_hip3_symbol(market)
-            else:
-                market = self.market(symbols[i])
-                currentDexName = self.get_dex_from_hip3_symbol(market)
-                if currentDexName != dexName:
-                    raise NotSupported(self.id + ' ' + methodName + ' only supports fetching positions for one DEX at a time for HIP3 markets')
+        # the first symbol sets the dex (undefined for the main dex); every other symbol must match it,
+        # so a mix of main-dex and HIP-3 symbols throws instead of silently dropping one side
+        firstMarket = self.market(symbols[0])
+        dexName = self.get_dex_from_hip3_symbol(firstMarket)
+        for i in range(1, symbolsLength):
+            market = self.market(symbols[i])
+            currentDexName = self.get_dex_from_hip3_symbol(market)
+            if currentDexName != dexName:
+                raise NotSupported(self.id + ' ' + methodName + ' only supports symbols from one DEX at a time for HIP3 markets')
         return dexName
 
     def fetch_positions(self, symbols: Strings = None, params: dict = {}) -> list[Position]:
@@ -3501,17 +3891,16 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchPositions', params)
-        symbols = self.market_symbols(symbols)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchPositions', params)
+        symbolsNormalized = self.market_symbols(symbols)
         request = {
             'type': 'clearinghouseState',
             'user': userAddress,
         }
-        dexName = self.get_dex_from_symbols('fetchPositions', symbols)
+        dexName = self.get_dex_from_symbols('fetchPositions', symbolsNormalized)
         if dexName is not None:
             request['dex'] = dexName
-        response = self.publicPostInfo(self.extend(request, params))
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
         #
         #     {
         #         "assetPositions": [
@@ -3560,8 +3949,9 @@ class hyperliquid(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'assetPositions', [])
         result = []
         for i in range(0, len(data)):
-            result.append(self.parse_position(data[i]))
-        return self.filter_by_array_positions(result, 'symbol', symbols, False)
+            parsedPosition = self.parse_position(self.safe_dict(data, i, {}))
+            result.append(parsedPosition)
+        return self.filter_by_array_positions(result, 'symbol', symbolsNormalized)
 
     def parse_position(self, position: dict, market: Market = None) -> Position:
         #
@@ -3593,8 +3983,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         entry = self.safe_dict(position, 'position', {})
         coin = self.safe_string(entry, 'coin')
         marketId = self.coin_to_market_id(coin)
-        market = self.safe_market(marketId)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId)
+        symbol = self.safe_string(marketResolved, 'symbol')
         leverage = self.safe_dict(entry, 'leverage', {})
         marginMode = self.safe_string(leverage, 'type')
         isIsolated = (marginMode == 'isolated')
@@ -3613,6 +4003,11 @@ class hyperliquid(Exchange, ImplicitAPI):
         else:
             initialMargin = marginUsed
         percentage = Precise.string_mul(Precise.string_div(absRawUnrealizedPnl, marginUsed), '100')
+        positionValueString = self.safe_string(entry, 'positionValue')
+        markPriceString = Precise.string_div(positionValueString, size)
+        marginString = None
+        if isIsolated:
+            marginString = initialMargin
         return self.safe_position({
             'info': position,
             'id': None,
@@ -3625,9 +4020,10 @@ class hyperliquid(Exchange, ImplicitAPI):
             'contracts': self.parse_number(size),
             'contractSize': None,
             'entryPrice': self.safe_number(entry, 'entryPx'),
-            'markPrice': None,
-            'notional': self.safe_number(entry, 'positionValue'),
+            'markPrice': self.parse_number(markPriceString),
+            'notional': self.parse_number(positionValueString),
             'leverage': self.safe_number(leverage, 'value'),
+            'positionMargin': self.parse_number(marginString),
             'collateral': self.parse_number(marginUsed),
             'initialMargin': self.parse_number(initialMargin),
             'maintenanceMargin': None,
@@ -3636,6 +4032,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'unrealizedPnl': self.parse_number(rawUnrealizedPnl),
             'liquidationPrice': self.safe_number(entry, 'liquidationPx'),
             'marginMode': marginMode,
+            'marginRatio': None,
             'percentage': self.parse_number(percentage),
         })
 
@@ -3648,6 +4045,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str [params.leverage]: the rate of leverage, is required if setting trade mode(symbol)
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -3661,25 +4059,25 @@ class hyperliquid(Exchange, ImplicitAPI):
         asset = self.parse_to_int(market['baseId'])
         isCross = (marginMode == 'cross')
         nonce = self.incrementing_nonce()
-        params = self.omit(params, ['leverage'])
+        params2 = self.omit(params, ['leverage'])
         updateAction = {
             'type': 'updateLeverage',
             'asset': asset,
             'isCross': isCross,
             'leverage': leverage,
         }
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'setMarginMode', 'vaultAddress', 'subAccountAddress')
-        if vaultAddress is not None:
-            if vaultAddress.startswith('0x'):
-                vaultAddress = vaultAddress.replace('0x', '')
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setMarginMode', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
@@ -3693,6 +4091,164 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return response
 
+    def fetch_leverage_tiers(self, symbols: Strings = None, params: dict = {}) -> LeverageTiers:
+        """
+        retrieve information on the maximum leverage, and maintenance margin for trades of varying trade sizes
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-perpetuals-metadata-universe-and-margin-tables
+        https://hyperliquid.gitbook.io/hyperliquid-docs/trading/margin-tiers
+
+        :param str[] [symbols]: list of unified market symbols, all symbols must belong to the same dex for hip3 markets
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.dex]: the hip3 dex to fetch the tiers from, inferred from the symbols when omitted
+        :returns dict: a dictionary of `leverage tiers structures <https://docs.ccxt.com/?id=leverage-tiers-structure>`, indexed by market symbols
+        """
+        if self.markets is None:
+            self.load_markets()
+        symbolsNormalized = self.market_symbols(symbols)
+        request = {
+            'type': 'meta',
+        }
+        dexName = self.get_dex_from_symbols('fetchLeverageTiers', symbolsNormalized)
+        if dexName is not None:
+            request['dex'] = dexName
+        response = self.publicPostInfo(self.extend(request, params))
+        #
+        #     {
+        #         "universe": [
+        #             { "szDecimals": 2, "name": "SOL", "maxLeverage": 20, "marginTableId": 54 },
+        #             { "szDecimals": 1, "name": "LTC", "maxLeverage": 10, "marginTableId": 10 }
+        #         ],
+        #         "marginTables": [
+        #             [
+        #                 54,
+        #                 {
+        #                     "description": "tiered 20x (2)",
+        #                     "marginTiers": [
+        #                         { "lowerBound": "0.0", "maxLeverage": 20 },
+        #                         { "lowerBound": "70000000.0", "maxLeverage": 10 }
+        #                     ]
+        #                 }
+        #             ]
+        #         ],
+        #         "collateralToken": 0
+        #     }
+        #
+        universe = self.safe_list(response, 'universe', [])
+        marginTables = self.safe_list(response, 'marginTables', [])
+        tablesById = {}
+        for i in range(0, len(marginTables)):
+            marginTable = self.safe_list(marginTables, i, [])
+            tableId = self.safe_string(marginTable, 0, '')
+            tablesById[tableId] = self.safe_dict(marginTable, 1, {})
+        symbolsLength = 0
+        if symbolsNormalized is not None:
+            symbolsLength = len(symbolsNormalized)
+        tiers = {}
+        for i in range(0, len(universe)):
+            asset = self.safe_dict(universe, i, {})
+            # the coin name resolves to the unified symbol, delisted assets have no market
+            marketId = self.coin_to_market_id(self.safe_string(asset, 'name'))
+            market = self.safe_dict(self.markets, marketId)
+            if market is None:
+                continue
+            symbol = self.safe_string(market, 'symbol', '')
+            if (symbolsLength > 0) and not self.in_array(symbol, symbolsNormalized):
+                continue
+            assetTable = self.safe_dict(tablesById, self.safe_string(asset, 'marginTableId'), {})
+            marginTiers = self.safe_list(assetTable, 'marginTiers')
+            if marginTiers is None:
+                # margin table ids below 50 are not listed, they stand for a single tier at the max leverage of the asset
+                marginTiers = [{'lowerBound': '0.0', 'maxLeverage': self.safe_integer(asset, 'maxLeverage')}]
+            tiers[symbol] = self.parse_market_leverage_tiers(self.extend(asset, {'marginTiers': marginTiers}), market)
+        return tiers
+
+    def parse_market_leverage_tiers(self, info: object, market: Market = None) -> list[LeverageTier]:
+        #
+        #     {
+        #         "szDecimals": 2,
+        #         "name": "SOL",
+        #         "maxLeverage": 20,
+        #         "marginTableId": 54,
+        #         "marginTiers": [
+        #             { "lowerBound": "0.0", "maxLeverage": 20 },
+        #             { "lowerBound": "70000000.0", "maxLeverage": 10 }
+        #         ]
+        #     }
+        #
+        marginTiers = self.safe_list(info, 'marginTiers', [])
+        tiers = []
+        for i in range(0, len(marginTiers)):
+            tier = self.safe_dict(marginTiers, i, {})
+            nextTier = self.safe_dict(marginTiers, i + 1, {})
+            maxLeverage = self.safe_string(tier, 'maxLeverage')
+            # the maintenance margin rate is half of the initial margin rate at the max leverage of the tier
+            maintenanceMarginRate = Precise.string_div('1', Precise.string_mul('2', maxLeverage))
+            tiers.append({
+                'tier': i + 1,
+                'symbol': self.safe_string(market, 'symbol'),
+                'currency': self.safe_string(market, 'settle'),
+                'minNotional': self.safe_number(tier, 'lowerBound'),
+                'maxNotional': self.safe_number(nextTier, 'lowerBound'),
+                'maintenanceMarginRate': self.parse_number(maintenanceMarginRate),
+                'maxLeverage': self.parse_number(maxLeverage),
+                'info': tier,
+            })
+        return tiers
+
+    def fetch_leverage(self, symbol: str, params: dict = {}) -> Leverage:
+        """
+        fetch the set leverage and margin mode for a swap market
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint/perpetuals#retrieve-users-active-asset-data
+
+        :param str symbol: unified market symbol
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict: a `leverage structure <https://docs.ccxt.com/?id=leverage-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        market = self.market(symbol)
+        if not market['swap']:
+            raise NotSupported(self.id + ' fetchLeverage() supports swap markets only')
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchLeverage', params)
+        request = {
+            'type': 'activeAssetData',
+            'user': userAddress,
+            'coin': self.safe_string(market, 'baseName'),
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     {
+        #         "user": "0xa15099a30bbf2e68942d6f4c43d70d04faeab0a0",
+        #         "coin": "SOL",
+        #         "leverage": {
+        #             "type": "cross", // or "isolated", which also carries "rawUsd"
+        #             "value": 20
+        #         },
+        #         "maxTradeSzs": [ "13.63", "13.63" ],
+        #         "availableToTrade": [ "48.103059", "48.103059" ],
+        #         "markPx": "70.58"
+        #     }
+        #
+        return self.parse_leverage(self.extend({}, response), market)
+
+    def parse_leverage(self, leverage: dict, market: Market = None) -> Leverage:
+        leverageInfo = self.safe_dict(leverage, 'leverage', {})
+        leverageValue = self.safe_integer(leverageInfo, 'value')
+        coin = self.safe_string(leverage, 'coin')
+        marketId = None
+        if coin is not None:
+            marketId = self.coin_to_market_id(coin)
+        return {
+            'info': leverage,
+            'symbol': self.safe_symbol(marketId, market),
+            'marginMode': self.safe_string_lower(leverageInfo, 'type'),
+            'longLeverage': leverageValue,
+            'shortLeverage': leverageValue,
+        }
+
     def set_leverage(self, leverage: int, symbol: Str = None, params: dict = {}):
         """
         set the level of leverage for a market
@@ -3700,6 +4256,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.marginMode]: margin mode must be either [isolated, cross], default is cross
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: response from the exchange
         """
         if symbol is None:
@@ -3711,25 +4268,27 @@ class hyperliquid(Exchange, ImplicitAPI):
         isCross = (marginMode == 'cross')
         asset = self.parse_to_int(market['baseId'])
         nonce = self.incrementing_nonce()
-        params = self.omit(params, 'marginMode')
+        params2 = self.omit(params, 'marginMode')
         updateAction = {
             'type': 'updateLeverage',
             'asset': asset,
             'isCross': isCross,
             'leverage': leverage,
         }
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'setLeverage', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params_2(params2, 'setLeverage', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
-            params = self.omit(params, 'vaultAddress')
+            params2 = self.omit(params2, 'vaultAddress')
             request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
         #
@@ -3753,6 +4312,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return self.modify_margin_helper(symbol, amount, 'add', params)
@@ -3768,18 +4328,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :param str [params.vaultAddress]: the vault address
         :param str [params.subAccountAddress]: sub account user address
+        :param int [params.expiresAfter]: timestamp in ms after which the request is rejected by the exchange
         :returns dict: a `margin structure <https://docs.ccxt.com/?id=margin-structure>`
         """
         return self.modify_margin_helper(symbol, amount, 'reduce', params)
 
-    def modify_margin_helper(self, symbol: str, amount: object, type: object, params: dict = {}) -> MarginModification:
+    def modify_margin_helper(self, symbol: str, amount: Num, type: str, params: dict = {}) -> MarginModification:
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
         asset = self.parse_to_int(market['baseId'])
-        sz = self.parse_to_int(Precise.string_mul(self.amount_to_precision(symbol, amount), '1000000'))
-        if type == 'reduce':
-            sz = -sz
+        szAbs = self.parse_to_int(Precise.string_mul(self.amount_to_precision(symbol, amount), '1000000'))
+        sz = -szAbs if (type == 'reduce') else szAbs
         nonce = self.incrementing_nonce()
         updateAction = {
             'type': 'updateIsolatedMargin',
@@ -3787,16 +4347,18 @@ class hyperliquid(Exchange, ImplicitAPI):
             'isBuy': True,
             'ntli': sz,
         }
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        signature = self.sign_l1_action(updateAction, nonce, vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params_2(params, 'modifyMargin', 'vaultAddress', 'subAccountAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        expiresAfter = self.safe_integer(params, 'expiresAfter')
+        signature = self.sign_l1_action(updateAction, nonce, vaultAddress, expiresAfter)
         request = {
             'action': updateAction,
             'nonce': nonce,
             'signature': signature,
             # 'vaultAddress': vaultAddress,
         }
+        if expiresAfter is not None:
+            request['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             request['vaultAddress'] = vaultAddress
         response = self.privatePostExchange(request)
@@ -3835,34 +4397,42 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         transfer currency internally between wallets on the same account
 
-        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#l1-usdc-transfer
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-from-spot-account-to-perp-account-and-vice-versa
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#transfer-between-sub-accounts
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#send-asset
 
         :param str code: unified currency code
         :param float amount: amount to transfer
-        :param str fromAccount: account to transfer from *spot, swap*
-        :param str toAccount: account to transfer to *swap, spot or address*
+        :param str fromAccount: account to transfer from *spot, swap, main or a sub-account address*
+        :param str toAccount: account to transfer to *swap, spot, main or a sub-account address*
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.vaultAddress]: the vault address for order
+        :param str [params.vaultAddress]: spot <> swap only, moves the balance inside self vault or sub-account instead of the main account
+        :param str [params.type]: main <> sub-account only, 'spot' moves the spot ledger instead of the perp ledger
+        :param str [params.method]: main <> sub-account only, 'sendAsset' forces the unified-account route, 'subAccountTransfer' forces the legacy sub-account actions; defaults to sendAsset when the account abstraction is unifiedAccount
+        :param boolean [params.enableUnifiedMargin]: main <> sub-account only, skips the abstraction lookup and states whether the account is unified
+        :param str [params.sourceDex]: sendAsset only, perp dex to move from, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+        :param str [params.destinationDex]: sendAsset only, perp dex to move to, '' for the default USDC perp dex or 'spot', defaults to 'spot'
+        :param str [params.user]: sendAsset only, the master wallet address, defaults to walletAddress
         :returns dict: a `transfer structure <https://docs.ccxt.com/?id=transfer-structure>`
         """
         self.check_required_credentials()
         if self.markets is None:
             self.load_markets()
-        isSandboxMode = self.safe_bool(self.options, 'sandboxMode')
+        isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
         nonce = self.incrementing_nonce()
         if self.in_array(fromAccount, ['spot', 'swap', 'perp']):
             # handle swap <> spot account transfer
             if not self.in_array(toAccount, ['spot', 'swap', 'perp']):
                 raise NotSupported(self.id + ' transfer() only support spot <> swap transfer')
             strAmount = self.number_to_string(amount)
-            vaultAddress = self.safe_string_2(params, 'vaultAddress', 'subAccountAddress')
-            if vaultAddress is not None:
-                vaultAddress = self.format_vault_address(vaultAddress)
-                strAmount = strAmount + ' subaccount:' + vaultAddress
+            vaultAddressRaw = self.safe_string_2(params, 'vaultAddress', 'subAccountAddress')
+            vaultAddressFormatted = self.format_vault_address(vaultAddressRaw)
+            if vaultAddressFormatted is not None:
+                strAmount = strAmount + ' subaccount:' + vaultAddressFormatted
             strAmountFinal = strAmount  # java req
             toPerp = (toAccount == 'perp') or (toAccount == 'swap')
             transferPayload = {
-                'hyperliquidChain': 'Testnet' if (isSandboxMode is True) else 'Mainnet',
+                'hyperliquidChain': 'Testnet' if isSandboxMode else 'Mainnet',
                 'amount': strAmountFinal,
                 'toPerp': toPerp,
                 'nonce': nonce,
@@ -3899,12 +4469,66 @@ class hyperliquid(Exchange, ImplicitAPI):
         else:
             raise NotSupported(self.id + ' transfer() only support main <> subaccount transfer')
         self.check_address(subAccountAddress)
-        # hyperliquid keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
+        transferType = self.safe_string(params, 'type')
+        # subAccountTransfer and subAccountSpotTransfer are rejected with "Action disabled when
+        # unified account is active", a unified account has to move balances with sendAsset instead
+        transferMethod, paramsMethod = self.handle_option_string_and_params(params, 'transfer', 'method')
+        masterAddress, paramsAddress = self.handle_public_address('transfer', paramsMethod)
+        query = paramsAddress
+        useSendAsset = (transferMethod == 'sendAsset')
+        if transferMethod is None:
+            isUnified = None
+            isUnified, query = self.is_unified_enabled('transfer', masterAddress, False, query)
+            useSendAsset = (isUnified is True)
+        if useSendAsset:
+            paramsSendAsset = query
+            sendAssetCurrency = self.currency(code)
+            sendAssetCurrencyInfo = self.safe_dict(sendAssetCurrency, 'info', {})
+            sendAssetToken = self.safe_string(sendAssetCurrencyInfo, 'name', '') + ':' + self.safe_string(sendAssetCurrencyInfo, 'tokenId', '')
+            # '' addresses the default USDC perp dex and 'spot' the spot balance, a unified account
+            # keeps every balance in the spot clearinghouse so spot is the default on both sides
+            defaultDex = '' if ((transferType == 'swap') or (transferType == 'perp')) else 'spot'
+            sourceDex = self.safe_string(paramsSendAsset, 'sourceDex', defaultDex)
+            destinationDex = self.safe_string(paramsSendAsset, 'destinationDex', defaultDex)
+            sendAssetPayload = {
+                'hyperliquidChain': 'Testnet' if isSandboxMode else 'Mainnet',
+                'destination': masterAddress,
+                'sourceDex': sourceDex,
+                'destinationDex': destinationDex,
+                'token': sendAssetToken,
+                'amount': self.number_to_string(amount),
+                'fromSubAccount': subAccountAddress,
+                'nonce': nonce,
+            }
+            if isDeposit:
+                sendAssetPayload['destination'] = subAccountAddress
+                sendAssetPayload['fromSubAccount'] = ''
+            sendAssetSig = self.build_send_asset_sig(sendAssetPayload)
+            sendAssetRequest = {
+                'action': {
+                    'hyperliquidChain': sendAssetPayload['hyperliquidChain'],
+                    'signatureChainId': '0x66eee',
+                    'type': 'sendAsset',
+                    'destination': sendAssetPayload['destination'],
+                    'sourceDex': sourceDex,
+                    'destinationDex': destinationDex,
+                    'token': sendAssetToken,
+                    'amount': sendAssetPayload['amount'],
+                    'fromSubAccount': sendAssetPayload['fromSubAccount'],
+                    'nonce': nonce,
+                },
+                'nonce': nonce,
+                'signature': sendAssetSig,
+            }
+            sendAssetResponse = self.privatePostExchange(sendAssetRequest)
+            #
+            # {'response': {'type': 'default'}, 'status': 'ok'}
+            #
+            return self.parse_transfer(sendAssetResponse, sendAssetCurrency)
+        # a standard account keeps separate perp and spot ledgers for sub-account transfers: subAccountTransfer
         # moves perp USD, while subAccountSpotTransfer moves spot tokens (USDC included) - pass
         # params['type'] = 'spot' to move spot USDC, see https://github.com/ccxt/ccxt/issues/27029
-        transferType = self.safe_string(params, 'type')
-        params = self.omit(params, 'type')
-        isUsdc = (code is None) or (code.upper() == 'USDC')
+        isUsdc = (code.upper() == 'USDC')
         if isUsdc and (transferType != 'spot'):
             # Transfer USDC with subAccountTransfer
             usd = self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '1000000'))
@@ -3924,7 +4548,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             #
             # {'response': {'type': 'default'}, 'status': 'ok'}
             #
-            return self.parse_transfer(response)
+            return self.parse_transfer(response, self.safe_currency(code))
         else:
             # Transfer spot tokens (including spot USDC) with subAccountSpotTransfer - the api
             # expects the token as "NAME:tokenId", e.g. "USDC:0x6d1e7cde53ba9467b783cb7c530ce054"
@@ -3932,14 +4556,11 @@ class hyperliquid(Exchange, ImplicitAPI):
                 raise ArgumentsRequired(self.id + ' transfer() requires a currency code for spot sub-account transfers')
             currency = self.currency(code)
             currencyInfo = self.safe_dict(currency, 'info', {})
-            tokenName = self.safe_string(currencyInfo, 'name')
-            tokenId = self.safe_string(currencyInfo, 'tokenId')
-            token = tokenName + ':' + tokenId
             action = {
                 'type': 'subAccountSpotTransfer',
                 'subAccountUser': subAccountAddress,
                 'isDeposit': isDeposit,
-                'token': token,
+                'token': self.safe_string(currencyInfo, 'name', '') + ':' + self.safe_string(currencyInfo, 'tokenId', ''),
                 'amount': self.number_to_string(amount),
             }
             sig = self.sign_l1_action(action, nonce)
@@ -3949,7 +4570,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'signature': sig,
             }
             response = self.privatePostExchange(request)
-            return self.parse_transfer(response)
+            return self.parse_transfer(response, currency)
 
     def parse_transfer(self, transfer: dict, currency: Currency = None) -> TransferEntry:
         #
@@ -3967,7 +4588,7 @@ class hyperliquid(Exchange, ImplicitAPI):
             'status': self.safe_string(transfer, 'status', 'ok'),
         }
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal(only support USDC)
 
@@ -3977,8 +4598,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :param str [params.vaultAddress]: vault address withdraw from
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
@@ -3986,14 +4607,10 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         self.check_address(address)
-        if code is not None:
-            code = code.upper()
-            if code != 'USDC':
-                raise NotSupported(self.id + ' withdraw() only support USDC')
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'withdraw', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        params = self.omit(params, 'vaultAddress')
+        if code.upper() != 'USDC':
+            raise NotSupported(self.id + ' withdraw() only support USDC')
+        vaultAddressOption = self.handle_option_string_and_params(params, 'withdraw', 'vaultAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
         nonce = self.incrementing_nonce()
         action = {}
         sig: dict
@@ -4002,15 +4619,16 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'type': 'vaultTransfer',
                 'vaultAddress': '0x' + vaultAddress,
                 'isDeposit': False,
-                'usd': amount,
+                # like subAccountTransfer, vaultTransfer takes an integer amount of micro-USD (usd * 1e6)
+                'usd': self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '1000000')),
             }
             sig = self.sign_l1_action(action, nonce)
         else:
             isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
             payload = {
-                'hyperliquidChain': 'Testnet' if (isSandboxMode is True) else 'Mainnet',
+                'hyperliquidChain': 'Testnet' if (isSandboxMode) else 'Mainnet',
                 'destination': address,
-                'amount': str(amount),
+                'amount': self.number_to_string(amount),
                 'time': nonce,
             }
             sig = self.build_withdraw_sig(payload)
@@ -4018,7 +4636,7 @@ class hyperliquid(Exchange, ImplicitAPI):
                 'hyperliquidChain': payload['hyperliquidChain'],
                 'signatureChainId': '0x66eee',  # check this out
                 'destination': address,
-                'amount': str(amount),
+                'amount': self.number_to_string(amount),
                 'time': nonce,
                 'type': 'withdraw3',
             }
@@ -4092,14 +4710,13 @@ class hyperliquid(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchTradingFee', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchTradingFee', params)
         market = self.market(symbol)
         request = {
             'type': 'userFees',
             'user': userAddress,
         }
-        response = self.publicPostInfo(self.extend(request, params))
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
         #
         #     {
         #         "dailyUserVlm": [
@@ -4201,18 +4818,19 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         userAddress = None
-        userAddress, params = self.handle_public_address('fetchLedger', params)
+        params2 = None
+        userAddress, params2 = self.handle_public_address('fetchLedger', params)
         request = {
             'type': 'userNonFundingLedgerUpdates',
             'user': userAddress,
         }
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer(params, 'until')
+        until = self.safe_integer(params2, 'until')
         if until is not None:
             request['endTime'] = until
-            params = self.omit(params, ['until'])
-        response = self.publicPostInfo(self.extend(request, params))
+            params2 = self.omit(params2, ['until'])
+        response = self.publicPostInfo(self.extend(request, params2))
         #
         # [
         #     {
@@ -4226,7 +4844,8 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     }
         # ]
         #
-        return self.parse_ledger(response, None, since, limit)
+        rows = self.info_list(response)
+        return self.parse_ledger(rows, None, since, limit)
 
     def parse_ledger_entry(self, item: dict, currency: Currency = None) -> LedgerEntry:
         #
@@ -4291,20 +4910,22 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         userAddress = None
-        userAddress, params = self.handle_public_address('fetchDepositsWithdrawals', params)
+        params2 = None
+        userAddress, params2 = self.handle_public_address('fetchDepositsWithdrawals', params)
         request = {
             'type': 'userNonFundingLedgerUpdates',
             'user': userAddress,
         }
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer(params, 'until')
+        until = self.safe_integer(params2, 'until')
         if until is not None:
             if since is None:
                 raise ArgumentsRequired(self.id + ' fetchDeposits requires since while until is set')
             request['endTime'] = until
-            params = self.omit(params, ['until'])
-        response = self.publicPostInfo(self.extend(request, params))
+            params2 = self.omit(params2, ['until'])
+        depositLedgerResponse = self.publicPostInfo(self.extend(request, params2))
+        depositLedger = self.info_list(depositLedgerResponse)
         #
         # [
         #     {
@@ -4318,23 +4939,20 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     }
         # ]
         #
-        depositLedger = []
-        if isinstance(response, list):
-            depositLedger = response
         records = self.extract_type_from_delta(depositLedger)
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'fetchDepositsWithdrawals', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params(params2, 'fetchDepositsWithdrawals', 'vaultAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        if vaultAddress is None:
+            filtered = self.filter_by_array(records, 'type', ['deposit'], False)
+            return self.parse_transactions(filtered, None, since, limit)
         deposits = []
-        if vaultAddress is not None:
-            for i in range(0, len(records)):
-                record = records[i]
-                if record['type'] == 'vaultDeposit':
-                    delta = self.safe_dict(record, 'delta', {})
-                    if delta['vault'] == '0x' + vaultAddress:
-                        deposits.append(record)
-        else:
-            deposits = self.filter_by_array(records, 'type', ['deposit'], False)
+        for i in range(0, len(records)):
+            record = records[i]
+            if self.safe_string(record, 'type') == 'vaultDeposit':
+                delta = self.safe_dict(record, 'delta', {})
+                deltaVault = self.safe_string(delta, 'vault', '')
+                if deltaVault == '0x' + vaultAddress:
+                    deposits.append(record)
         return self.parse_transactions(deposits, None, since, limit)
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -4352,18 +4970,20 @@ class hyperliquid(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         userAddress = None
-        userAddress, params = self.handle_public_address('fetchDepositsWithdrawals', params)
+        params2 = None
+        userAddress, params2 = self.handle_public_address('fetchDepositsWithdrawals', params)
         request = {
             'type': 'userNonFundingLedgerUpdates',
             'user': userAddress,
         }
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer(params, 'until')
+        until = self.safe_integer(params2, 'until')
         if until is not None:
             request['endTime'] = until
-            params = self.omit(params, ['until'])
-        response = self.publicPostInfo(self.extend(request, params))
+            params2 = self.omit(params2, ['until'])
+        withdrawalLedgerResponse = self.publicPostInfo(self.extend(request, params2))
+        withdrawalLedger = self.info_list(withdrawalLedgerResponse)
         #
         # [
         #     {
@@ -4377,23 +4997,20 @@ class hyperliquid(Exchange, ImplicitAPI):
         #     }
         # ]
         #
-        withdrawalLedger = []
-        if isinstance(response, list):
-            withdrawalLedger = response
         records = self.extract_type_from_delta(withdrawalLedger)
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params(params, 'fetchDepositsWithdrawals', 'vaultAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
+        vaultAddressOption = self.handle_option_string_and_params(params2, 'fetchDepositsWithdrawals', 'vaultAddress')[0]
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        if vaultAddress is None:
+            filtered = self.filter_by_array(records, 'type', ['withdraw'], False)
+            return self.parse_transactions(filtered, None, since, limit)
         withdrawals = []
-        if vaultAddress is not None:
-            for i in range(0, len(records)):
-                record = records[i]
-                if record['type'] == 'vaultWithdraw':
-                    delta = self.safe_dict(record, 'delta', {})
-                    if delta['vault'] == '0x' + vaultAddress:
-                        withdrawals.append(record)
-        else:
-            withdrawals = self.filter_by_array(records, 'type', ['withdraw'], False)
+        for i in range(0, len(records)):
+            record = records[i]
+            if self.safe_string(record, 'type') == 'vaultWithdraw':
+                delta = self.safe_dict(record, 'delta', {})
+                deltaVault = self.safe_string(delta, 'vault', '')
+                if deltaVault == '0x' + vaultAddress:
+                    withdrawals.append(record)
         return self.parse_transactions(withdrawals, None, since, limit)
 
     def fetch_open_interests(self, symbols: Strings = None, params: dict = {}) -> OpenInterests:
@@ -4401,13 +5018,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         Retrieves the open interest for a list of symbols
         :param str[] [symbols]: Unified CCXT market symbol
         :param dict [params]: exchange specific parameters
+        :param str [params.dex]: perp dex name for hip3 markets, eg: 'xyz', inferred from the symbols if not provided
         :returns dict} an open interest structure{@link https://docs.ccxt.com/?id=open-interest-structure:
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
-        swapMarkets = self.fetch_swap_markets()
-        return self.parse_open_interests(swapMarkets, symbols)
+        symbolsNormalized = self.market_symbols(symbols)
+        request = {}
+        dexName = self.get_dex_from_symbols('fetchOpenInterests', symbolsNormalized)
+        if dexName is not None:
+            request['dex'] = dexName
+        swapMarkets = self.fetch_swap_markets(self.extend(request, params))
+        return self.parse_open_interests(swapMarkets, symbolsNormalized)
 
     def fetch_open_interest(self, symbol: str, params: dict = {}) -> OpenInterest:
         """
@@ -4416,13 +5038,14 @@ class hyperliquid(Exchange, ImplicitAPI):
         :param dict [params]: exchange specific parameters
         :returns dict: an `open interest structure <https://docs.ccxt.com/?id=open-interest-structure>`
         """
-        symbol = self.symbol(symbol)
+        symbolValue = self.symbol(symbol)
         if self.markets is None:
             self.load_markets()
-        ois = self.fetch_open_interests([symbol], params)
-        return ois[symbol]
+        ois = self.fetch_open_interests([symbolValue], params)
+        openInterest = self.safe_dict(ois, symbolValue)
+        return openInterest
 
-    def parse_open_interest(self, interest: object, market: Market = None) -> OpenInterest:
+    def parse_open_interest(self, interest: dict, market: Market = None) -> OpenInterest:
         #
         #  {
         #      szDecimals: '2',
@@ -4441,18 +5064,18 @@ class hyperliquid(Exchange, ImplicitAPI):
         #      baseId: 159
         #  }
         #
-        interest = self.safe_dict(interest, 'info', {})
-        coin = self.safe_string(interest, 'name')
+        interestValue = self.safe_dict(interest, 'info', {})
+        coin = self.safe_string(interestValue, 'name')
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
         return self.safe_open_interest({
             'symbol': self.safe_symbol(marketId),
-            'openInterestAmount': self.safe_number(interest, 'openInterest'),
+            'openInterestAmount': self.safe_number(interestValue, 'openInterest'),
             'openInterestValue': None,
             'timestamp': None,
             'datetime': None,
-            'info': interest,
+            'info': interestValue,
         }, market)
 
     def fetch_funding_history(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[FundingHistory]:
@@ -4470,19 +5093,19 @@ class hyperliquid(Exchange, ImplicitAPI):
         market = None
         if symbol is not None:
             market = self.market(symbol)
-        userAddress = None
-        userAddress, params = self.handle_public_address('fetchFundingHistory', params)
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchFundingHistory', params)
         request = {
             'user': userAddress,
             'type': 'userFunding',
         }
         if since is not None:
             request['startTime'] = since
-        until = self.safe_integer(params, 'until')
-        params = self.omit(params, 'until')
+        until = self.safe_integer(paramsPublicAddress, 'until')
+        paramsOmitted = self.omit(paramsPublicAddress, 'until')
         if until is not None:
             request['endTime'] = until
-        response = self.publicPostInfo(self.extend(request, params))
+        fundingResponse = self.publicPostInfo(self.extend(request, paramsOmitted))
+        response = self.info_list(fundingResponse)
         #
         # [
         #     {
@@ -4501,7 +5124,7 @@ class hyperliquid(Exchange, ImplicitAPI):
         #
         return self.parse_incomes(response, market, since, limit)
 
-    def parse_income(self, income: object, market: Market = None) -> dict:
+    def parse_income(self, income: dict, market: Market = None) -> dict:
         #
         # {
         #     "time": 1734026400057,
@@ -4523,13 +5146,13 @@ class hyperliquid(Exchange, ImplicitAPI):
         marketId = None
         if coin is not None:
             marketId = self.coin_to_market_id(coin)
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         amount = self.safe_string(delta, 'usdc')
-        code = self.safe_string(market, 'settle', 'USDC')
+        code = self.safe_string(marketResolved, 'settle', 'USDC')
         rate = self.safe_number(delta, 'fundingRate')
         return {
             'info': income,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'code': code,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
@@ -4559,6 +5182,746 @@ class hyperliquid(Exchange, ImplicitAPI):
         response = self.privatePostExchange(self.extend(request, params))
         return response
 
+    def build_approve_agent_sig(self, message: dict) -> dict:
+        messageTypes = {
+            'HyperliquidTransaction:ApproveAgent': [
+                {'name': 'hyperliquidChain', 'type': 'string'},
+                {'name': 'agentAddress', 'type': 'address'},
+                {'name': 'agentName', 'type': 'string'},
+                {'name': 'nonce', 'type': 'uint64'},
+            ],
+        }
+        return self.sign_user_signed_action(messageTypes, message)
+
+    def approve_agent(self, agentAddress: str, agentName: Str = None, params: dict = {}) -> dict:
+        """
+        approves an API wallet(agent) that can trade on behalf of the account but can not withdraw, the request must be signed with the private key of the main wallet, not with the one of an API wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#approve-an-api-wallet
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/nonces-and-api-wallets#api-wallets
+
+        :param str agentAddress: the address of the API wallet to approve
+        :param str [agentName]: the name of the API wallet, an account has a single unnamed API wallet, which is replaced when another unnamed one is approved, and up to 3 named ones, append ' valid_until <timestamp in ms>' to the name to set an expiration of at most 180 days
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        nonce = self.incrementing_nonce()
+        isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
+        hyperliquidChain = 'Testnet' if (isSandboxMode) else 'Mainnet'
+        # the name is always part of the signed message, it is empty for the unnamed API wallet
+        payload = {
+            'hyperliquidChain': hyperliquidChain,
+            'agentAddress': agentAddress,
+            'agentName': '' if (agentName is None) else agentName,
+            'nonce': nonce,
+        }
+        sig = self.build_approve_agent_sig(payload)
+        action = {
+            'hyperliquidChain': hyperliquidChain,
+            'signatureChainId': '0x66eee',
+            'agentAddress': agentAddress,
+            'nonce': nonce,
+            'type': 'approveAgent',
+        }
+        if agentName is not None:
+            action['agentName'] = agentName
+        request = {
+            'action': action,
+            'nonce': nonce,
+            'signature': sig,
+        }
+        #
+        #     {
+        #         "status": "ok",
+        #         "response": {
+        #             "type": "default"
+        #         }
+        #     }
+        #
+        response = self.privatePostExchange(self.extend(request, params))
+        return response
+
+    def noop(self, nonce: Int = None, params: dict = {}) -> dict:
+        """
+        sends an action that does nothing but marks the nonce as used, which invalidates a pending request sent with the same nonce, it can be a more effective way to cancel in-flight orders than a cancel
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#invalidate-pending-nonce-noop
+
+        :param int [nonce]: the nonce to mark as used, a new one is generated when omitted
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.vaultAddress]: the vault or sub-account address to send the action for
+        :returns dict: a response object
+        """
+        action = {
+            'type': 'noop',
+        }
+        return self.post_l1_action(action, nonce, params)
+
+    def claim_rewards(self, params: dict = {}) -> dict:
+        """
+        claims the rewards earned by the account
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#claim-rewards
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        action = {
+            'type': 'claimRewards',
+        }
+        return self.post_l1_action(action, None, params)
+
+    def post_l1_action(self, action: dict, nonce: Int = None, params: dict = {}) -> dict:
+        """
+ @ignore
+        signs an L1 action that has no market or order data and posts it to the exchange endpoint
+        :param dict action: the action to sign and send
+        :param int [nonce]: the nonce to sign with, a new one is generated when omitted
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.vaultAddress]: the vault or sub-account address to send the action for
+        :returns dict: a response object
+        """
+        requestNonce = self.incrementing_nonce() if (nonce is None) else nonce
+        vaultAddressOption, paramsVault = self.handle_option_string_and_params(params, 'createOrder', 'vaultAddress')
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        signature = self.sign_l1_action(action, requestNonce, vaultAddress)
+        request = {
+            'action': action,
+            'nonce': requestNonce,
+            'signature': signature,
+        }
+        if vaultAddress is not None:
+            request['vaultAddress'] = vaultAddress
+        #
+        #     {
+        #         "status": "ok",
+        #         "response": {
+        #             "type": "default"
+        #         }
+        #     }
+        #
+        response = self.privatePostExchange(self.extend(request, paramsVault))
+        return response
+
+    def usd_send(self, amount: float, address: str, params: dict = {}) -> dict:
+        """
+        sends USDC from the perp balance to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-usdc-transfer
+
+        :param float amount: the amount of USDC to send
+        :param str address: the address to send to
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        self.check_address(address)
+        nonce = self.incrementing_nonce()
+        messageTypes = [
+            {'name': 'hyperliquidChain', 'type': 'string'},
+            {'name': 'destination', 'type': 'string'},
+            {'name': 'amount', 'type': 'string'},
+            {'name': 'time', 'type': 'uint64'},
+        ]
+        message = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'destination': address,
+            'amount': self.number_to_string(amount),
+            'time': nonce,
+        }
+        return self.post_user_signed_action('usdSend', 'HyperliquidTransaction:UsdSend', messageTypes, message, nonce, params)
+
+    def spot_send(self, code: str, amount: float, address: str, params: dict = {}) -> dict:
+        """
+        sends a spot asset to another address on hyperliquid, it does not go through the EVM bridge, the request must be signed with the private key of the main wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#core-spot-transfer
+
+        :param str code: unified currency code of the asset to send
+        :param float amount: the amount to send
+        :param str address: the address to send to
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        if self.markets is None:
+            self.load_markets()
+        self.check_address(address)
+        currency = self.currency(code)
+        currencyInfo = self.safe_dict(currency, 'info', {})
+        nonce = self.incrementing_nonce()
+        messageTypes = [
+            {'name': 'hyperliquidChain', 'type': 'string'},
+            {'name': 'destination', 'type': 'string'},
+            {'name': 'token', 'type': 'string'},
+            {'name': 'amount', 'type': 'string'},
+            {'name': 'time', 'type': 'uint64'},
+        ]
+        message = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'destination': address,
+            'token': self.safe_string(currencyInfo, 'name', '') + ':' + self.safe_string(currencyInfo, 'tokenId', ''),
+            'amount': self.number_to_string(amount),
+            'time': nonce,
+        }
+        return self.post_user_signed_action('spotSend', 'HyperliquidTransaction:SpotSend', messageTypes, message, nonce, params)
+
+    def staking_deposit(self, amount: float, params: dict = {}) -> dict:
+        """
+        moves HYPE from the spot balance into the staking balance, where it can be delegated to validators or used to pay priority fees, the request must be signed with the private key of the main wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#deposit-into-staking
+
+        :param float amount: the amount of HYPE to move into staking
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        nonce = self.incrementing_nonce()
+        messageTypes = [
+            {'name': 'hyperliquidChain', 'type': 'string'},
+            {'name': 'wei', 'type': 'uint64'},
+            {'name': 'nonce', 'type': 'uint64'},
+        ]
+        message = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'wei': self.hype_to_wei(amount),
+            'nonce': nonce,
+        }
+        return self.post_user_signed_action('cDeposit', 'HyperliquidTransaction:CDeposit', messageTypes, message, nonce, params)
+
+    def staking_withdraw(self, amount: float, params: dict = {}) -> dict:
+        """
+        moves HYPE from the staking balance back to the spot balance, the amount goes through a 7 day unstaking queue, the request must be signed with the private key of the main wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#withdraw-from-staking
+
+        :param float amount: the amount of HYPE to move out of staking
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        nonce = self.incrementing_nonce()
+        messageTypes = [
+            {'name': 'hyperliquidChain', 'type': 'string'},
+            {'name': 'wei', 'type': 'uint64'},
+            {'name': 'nonce', 'type': 'uint64'},
+        ]
+        message = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'wei': self.hype_to_wei(amount),
+            'nonce': nonce,
+        }
+        return self.post_user_signed_action('cWithdraw', 'HyperliquidTransaction:CWithdraw', messageTypes, message, nonce, params)
+
+    def token_delegate(self, validator: str, amount: float, isUndelegate: bool = False, params: dict = {}) -> dict:
+        """
+        delegates HYPE of the staking balance to a validator, or undelegates it, a delegation is locked for 1 day, the request must be signed with the private key of the main wallet
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/exchange-endpoint#delegate-or-undelegate-stake-from-validator
+
+        :param str validator: the address of the validator
+        :param float amount: the amount of HYPE to delegate or undelegate
+        :param boolean [isUndelegate]: True to undelegate, False(default) to delegate
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        self.check_address(validator)
+        nonce = self.incrementing_nonce()
+        messageTypes = [
+            {'name': 'hyperliquidChain', 'type': 'string'},
+            {'name': 'validator', 'type': 'address'},
+            {'name': 'wei', 'type': 'uint64'},
+            {'name': 'isUndelegate', 'type': 'bool'},
+            {'name': 'nonce', 'type': 'uint64'},
+        ]
+        message = {
+            'hyperliquidChain': self.hyperliquid_chain_name(),
+            'validator': validator,
+            'wei': self.hype_to_wei(amount),
+            'isUndelegate': isUndelegate,
+            'nonce': nonce,
+        }
+        return self.post_user_signed_action('tokenDelegate', 'HyperliquidTransaction:TokenDelegate', messageTypes, message, nonce, params)
+
+    def hyperliquid_chain_name(self) -> str:
+        """
+ @ignore
+        the chain name that user-signed actions are signed for
+        :returns str: 'Testnet' in sandbox mode, 'Mainnet' otherwise
+        """
+        isSandboxMode = self.safe_bool(self.options, 'sandboxMode', False)
+        return 'Testnet' if (isSandboxMode) else 'Mainnet'
+
+    def hype_to_wei(self, amount: float) -> int:
+        """
+ @ignore
+        converts an amount of HYPE to wei, the unit used by the staking actions, HYPE has 8 decimals
+        :param float amount: the amount of HYPE
+        :returns int: the amount in wei
+        """
+        return self.parse_to_int(Precise.string_mul(self.number_to_string(amount), '100000000'))
+
+    def post_user_signed_action(self, actionType: str, primaryType: str, messageTypes: list, message: dict, nonce: int, params: dict = {}) -> dict:
+        """
+ @ignore
+        signs a user-signed action with the EIP-712 types given and posts it to the exchange endpoint
+        :param str actionType: the type of the action
+        :param str primaryType: the EIP-712 primary type of the message
+        :param dict[] messageTypes: the EIP-712 fields of the message
+        :param dict message: the message to sign, its fields are sent as the action
+        :param int nonce: the nonce of the request
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a response object
+        """
+        types = {}
+        types[primaryType] = messageTypes
+        signature = self.sign_user_signed_action(types, message)
+        action = self.extend(message, {
+            'signatureChainId': '0x66eee',
+            'type': actionType,
+        })
+        request = {
+            'action': action,
+            'nonce': nonce,
+            'signature': signature,
+        }
+        #
+        #     {
+        #         "status": "ok",
+        #         "response": {
+        #             "type": "default"
+        #         }
+        #     }
+        #
+        response = self.privatePostExchange(self.extend(request, params))
+        return response
+
+    def fetch_approved_builders(self, params: dict = {}) -> list[str]:
+        """
+        fetch the addresses of the builders the user approved a builder fee for
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-approved-builders-for-user
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns str[]: a list of builder addresses
+        """
+        userAddress = self.safe_string(self.handle_public_address('fetchApprovedBuilders', params), 0)
+        paramsPublicAddress = self.safe_dict(self.handle_public_address('fetchApprovedBuilders', params), 1, {})
+        request = {
+            'type': 'approvedBuilders',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     [ "0x476fa87b4d3818f437f38f1263bee508d7672d82" ]
+        #
+        rows = self.info_list(response)
+        result = []
+        for i in range(0, len(rows)):
+            item = self.safe_string(rows, i)
+            if item is not None:
+                result.append(item)
+        return result
+
+    def fetch_vault_details(self, vaultAddress: str, params: dict = {}) -> dict:
+        """
+        fetch the details of a vault, its leader, description, portfolio history, apr and followers
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-details-for-a-vault
+
+        :param str vaultAddress: the address of the vault
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: a user address, when provided the response includes the state of that user as a follower of the vault
+        :returns dict: the vault details as returned by the exchange
+        """
+        request = {
+            'type': 'vaultDetails',
+            'vaultAddress': vaultAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, params))
+        #
+        #     {
+        #         "name": "Test",
+        #         "vaultAddress": "0xdfc24b077bc1425ad1dea75bcb6f8158e10df303",
+        #         "leader": "0x677d831aef5328190852e24f13c46cac05f984e7",
+        #         "description": "This community-owned vault provides liquidity to Hyperliquid",
+        #         "portfolio": [
+        #             [ "day", { "accountValueHistory": [ [ 1734397526634, "329265410.90790099" ] ], "pnlHistory": [ [ 1734397526634, "0.0" ] ], "vlm": "0.0" } ]
+        #         ],
+        #         "apr": 0.36387129259090006,
+        #         "followerState": null,
+        #         "leaderFraction": 0.0007904828725729887,
+        #         "leaderCommission": 0,
+        #         "followers": [ { "user": "0x005844b2ffb2e122cf4244be7dbcb4f84924907c", "vaultEquity": "714491.71026243", "pnl": "3203.43553709", "allTimePnl": "79843.74476046", "daysFollowing": 388, "vaultEntryTime": 1700926145201, "lockupUntil": 1734824439201 } ],
+        #         "maxDistributable": 94856870.164485,
+        #         "maxWithdrawable": 742557.680863,
+        #         "isClosed": false,
+        #         "relationship": { "type": "parent", "data": { "childAddresses": [ "0x010461c14e146ac35fe42271bdc1134ee31c703a" ] } },
+        #         "allowDeposits": true,
+        #         "alwaysCloseOnWithdraw": false
+        #     }
+        #
+        return response
+
+    def fetch_staking_delegations(self, params: dict = {}) -> list[dict]:
+        """
+        fetch the amounts of HYPE the user delegated to each validator
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-delegations
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict[]: a list of delegations as returned by the exchange
+        """
+        userAddress = self.safe_string(self.handle_public_address('fetchStakingDelegations', params), 0)
+        paramsPublicAddress = self.safe_dict(self.handle_public_address('fetchStakingDelegations', params), 1, {})
+        request = {
+            'type': 'delegations',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     [
+        #         {
+        #             "validator": "0x5ac99df645f3414876c816caa18b2d234024b487",
+        #             "amount": "12060.16529862",
+        #             "lockedUntilTimestamp": 1735466781353
+        #         }
+        #     ]
+        #
+        return self.info_list(response)
+
+    def fetch_staking_summary(self, params: dict = {}) -> dict:
+        """
+        fetch the staking balances of the user, the undelegated amount is the one priority fees are paid from
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-summary
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict: the staking summary as returned by the exchange
+        """
+        userAddress = self.safe_string(self.handle_public_address('fetchStakingSummary', params), 0)
+        paramsPublicAddress = self.safe_dict(self.handle_public_address('fetchStakingSummary', params), 1, {})
+        request = {
+            'type': 'delegatorSummary',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     {
+        #         "delegated": "12060.16529862",
+        #         "undelegated": "0.0",
+        #         "totalPendingWithdrawal": "0.0",
+        #         "nPendingWithdrawals": 0
+        #     }
+        #
+        return response
+
+    def fetch_staking_history(self, params: dict = {}) -> list[dict]:
+        """
+        fetch the history of the staking deposits, withdrawals, delegations and undelegations of the user
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-history
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict[]: a list of staking events as returned by the exchange
+        """
+        userAddress = self.safe_string(self.handle_public_address('fetchStakingHistory', params), 0)
+        paramsPublicAddress = self.safe_dict(self.handle_public_address('fetchStakingHistory', params), 1, {})
+        request = {
+            'type': 'delegatorHistory',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     [
+        #         {
+        #             "time": 1735380381353,
+        #             "hash": "0x55492465cb523f90815a041a226ba90147008d4b221a24ae8dc35a0dbede4ea4",
+        #             "delta": {
+        #                 "delegate": {
+        #                     "validator": "0x5ac99df645f3414876c816caa18b2d234024b487",
+        #                     "amount": "10000.0",
+        #                     "isUndelegate": false
+        #                 }
+        #             }
+        #         }
+        #     ]
+        #
+        return self.info_list(response)
+
+    def fetch_staking_rewards(self, params: dict = {}) -> list[dict]:
+        """
+        fetch the staking rewards earned by the user
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-a-users-staking-rewards
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict[]: a list of staking rewards as returned by the exchange
+        """
+        userAddress = self.safe_string(self.handle_public_address('fetchStakingRewards', params), 0)
+        paramsPublicAddress = self.safe_dict(self.handle_public_address('fetchStakingRewards', params), 1, {})
+        request = {
+            'type': 'delegatorRewards',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     [
+        #         {
+        #             "time": 1736726400073,
+        #             "source": "delegation",
+        #             "totalAmount": "0.73117184"
+        #         }
+        #     ]
+        #
+        return self.info_list(response)
+
+    def fetch_accounts(self, params: dict = {}) -> list[Account]:
+        """
+        fetch the sub-accounts of a master account
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#retrieve-a-users-subaccounts
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: the master account address, will default to self.walletAddress if not provided
+        :returns dict[]: a list of `account structures <https://docs.ccxt.com/?id=account-structure>`
+        """
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchAccounts', params)
+        request = {
+            'type': 'subAccounts',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     [
+        #         {
+        #             "name": "Test",
+        #             "subAccountUser": "0x035605fc2f24d65300227189025e90a0d947f16c",
+        #             "master": "0x8c967e73e6b15087c42a10d344cff4c96d877f1d",
+        #             "clearinghouseState": {
+        #                 "marginSummary": { "accountValue": "29.78001", "totalNtlPos": "0.0", "totalRawUsd": "29.78001", "totalMarginUsed": "0.0" },
+        #                 "crossMarginSummary": { "accountValue": "29.78001", "totalNtlPos": "0.0", "totalRawUsd": "29.78001", "totalMarginUsed": "0.0" },
+        #                 "crossMaintenanceMarginUsed": "0.0",
+        #                 "withdrawable": "29.78001",
+        #                 "assetPositions": [],
+        #                 "time": 1733968369395
+        #             },
+        #             "spotState": {
+        #                 "balances": [ { "coin": "USDC", "token": 0, "total": "0.22", "hold": "0.0", "entryNtl": "0.0" } ]
+        #             }
+        #         }
+        #     ]
+        #
+        # the response is null when the account has no sub-accounts
+        rows = self.info_list(response)
+        result = []
+        for i in range(0, len(rows)):
+            result.append(self.parse_account(self.safe_dict(rows, i, {})))
+        return result
+
+    def parse_account(self, account: dict) -> Account:
+        return {
+            'id': self.safe_string(account, 'subAccountUser'),
+            'type': 'subaccount',
+            'name': self.safe_string(account, 'name'),
+            'code': None,
+            'info': account,
+        }
+
+    def fetch_cross_borrow_rates(self, params: dict = {}) -> CrossBorrowRates:
+        """
+        fetch the borrow interest rates of all currencies of the borrow/lend protocol
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-all-borrow-lend-reserve-states
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a list of `borrow rate structures <https://docs.ccxt.com/?id=borrow-rate-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        request = {
+            'type': 'allBorrowLendReserveStates',
+        }
+        response = self.publicPostInfo(self.extend(request, params))
+        #
+        #     [
+        #         [
+        #             0,
+        #             {
+        #                 "borrowYearlyRate": "0.05",
+        #                 "supplyYearlyRate": "0.0249808267",
+        #                 "balance": "284714721.5832400322",
+        #                 "utilization": "0.5551294814",
+        #                 "oraclePx": "1.0",
+        #                 "ltv": "0.0",
+        #                 "totalSupplied": "639994288.7804760933",
+        #                 "totalBorrowed": "355279697.6056296229"
+        #             }
+        #         ]
+        #     ]
+        #
+        rows = self.info_list(response)
+        rates = {}
+        for i in range(0, len(rows)):
+            reserve = self.safe_list(rows, i, [])
+            reserveState = self.safe_dict(reserve, 1, {})
+            rate = self.parse_borrow_rate(self.extend(reserveState, {'token': self.safe_string(reserve, 0)}))
+            code = self.safe_string(rate, 'currency', '')
+            rates[code] = rate
+        return rates
+
+    def fetch_cross_borrow_rate(self, code: str, params: dict = {}) -> CrossBorrowRate:
+        """
+        fetch the borrow interest rate of a currency of the borrow/lend protocol
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-reserve-state
+
+        :param str code: unified currency code
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `borrow rate structure <https://docs.ccxt.com/?id=borrow-rate-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        currency = self.currency(code)
+        request = {
+            'type': 'borrowLendReserveState',
+            'token': self.parse_to_int(currency['id']),
+        }
+        response = self.publicPostInfo(self.extend(request, params))
+        #
+        #     {
+        #         "borrowYearlyRate": "0.05",
+        #         "supplyYearlyRate": "0.0008245002",
+        #         "balance": "3245939.4732256099",
+        #         "utilization": "0.018322226",
+        #         "oraclePx": "1.0",
+        #         "ltv": "0.0",
+        #         "totalSupplied": "3306509.7335290499",
+        #         "totalBorrowed": "60582.61869494"
+        #     }
+        #
+        return self.parse_borrow_rate(self.extend(response, {'token': currency['id']}), currency)
+
+    def token_index_to_currency_code(self, tokenIndex: Str) -> Str:
+        """
+ @ignore
+        resolves the index of a spot token, as used by the borrow/lend endpoints, to its unified currency code
+        :param str tokenIndex: the index of the token
+        :returns str: the unified currency code
+        """
+        cachedCurrencies = self.safe_dict(self.options, 'cachedCurrenciesById', {})
+        tokenName = self.safe_string(cachedCurrencies, tokenIndex)
+        if tokenName is not None:
+            return self.safe_currency_code(tokenName)
+        # the cache is filled by fetchCurrencies, look the index of the spot token up in the currencies when they were set from elsewhere
+        currencies = self.currencies
+        codes = list(currencies.keys())
+        for i in range(0, len(codes)):
+            code = codes[i]
+            currency = self.safe_dict(currencies, code, {})
+            currencyInfo = self.safe_dict(currency, 'info', {})
+            if self.safe_string(currencyInfo, 'index') == tokenIndex:
+                return code
+        return self.safe_currency_code(tokenIndex)
+
+    def parse_borrow_rate(self, info: object, currency: Currency = None) -> dict:
+        #
+        #     {
+        #         "token": "0",
+        #         "borrowYearlyRate": "0.05",
+        #         "supplyYearlyRate": "0.0249808267",
+        #         "balance": "284714721.5832400322",
+        #         "utilization": "0.5551294814",
+        #         "oraclePx": "1.0",
+        #         "ltv": "0.0",
+        #         "totalSupplied": "639994288.7804760933",
+        #         "totalBorrowed": "355279697.6056296229"
+        #     }
+        #
+        return {
+            'currency': self.token_index_to_currency_code(self.safe_string(info, 'token')),
+            'rate': self.safe_number(info, 'borrowYearlyRate'),
+            'period': 31536000000,  # the rate is yearly
+            'timestamp': None,
+            'datetime': None,
+            'info': info,
+        }
+
+    def fetch_borrow_interest(self, code: Str = None, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[BorrowInterest]:
+        """
+        fetch the interest owed by the user for the currencies borrowed from the borrow/lend protocol
+
+        https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/info-endpoint#query-borrow-lend-user-state
+
+        :param str [code]: unified currency code
+        :param str [symbol]: not used by hyperliquid fetchBorrowInterest
+        :param int [since]: not used by hyperliquid fetchBorrowInterest, the exchange returns the current state only
+        :param int [limit]: the maximum number of structures to retrieve
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.user]: user address, will default to self.walletAddress if not provided
+        :returns dict[]: a list of `borrow interest structures <https://docs.ccxt.com/?id=borrow-interest-structure>`
+        """
+        if self.markets is None:
+            self.load_markets()
+        userAddress, paramsPublicAddress = self.handle_public_address('fetchBorrowInterest', params)
+        request = {
+            'type': 'borrowLendUserState',
+            'user': userAddress,
+        }
+        response = self.publicPostInfo(self.extend(request, paramsPublicAddress))
+        #
+        #     {
+        #         "tokenToState": [
+        #             [
+        #                 0,
+        #                 {
+        #                     "borrow": { "basis": "100.0", "value": "100.25" },
+        #                     "supply": { "basis": "0.0", "value": "0.0" }
+        #                 }
+        #             ]
+        #         ],
+        #         "health": "healthy",
+        #         "healthFactor": null
+        #     }
+        #
+        tokenToState = self.safe_list(response, 'tokenToState', [])
+        interests = []
+        for i in range(0, len(tokenToState)):
+            tokenState = self.safe_list(tokenToState, i, [])
+            state = self.safe_dict(tokenState, 1, {})
+            borrow = self.safe_dict(state, 'borrow', {})
+            # tokens that are only supplied have nothing borrowed
+            if Precise.string_gt(self.safe_string(borrow, 'value', '0'), '0'):
+                interests.append(self.extend(state, {'token': self.safe_string(tokenState, 0)}))
+        parsed = self.parse_borrow_interests(interests)
+        return self.filter_by_currency_since_limit(parsed, code, None, limit)
+
+    def parse_borrow_interest(self, info: dict, market: Market = None) -> BorrowInterest:
+        #
+        #     {
+        #         "token": "0",
+        #         "borrow": { "basis": "100.0", "value": "100.25" },
+        #         "supply": { "basis": "0.0", "value": "0.0" }
+        #     }
+        #
+        borrow = self.safe_dict(info, 'borrow', {})
+        borrowed = self.safe_string(borrow, 'value')
+        # the basis is the amount borrowed, the value includes the interest accrued since
+        interest = Precise.string_sub(borrowed, self.safe_string(borrow, 'basis'))
+        return {
+            'info': info,
+            'symbol': None,
+            'currency': self.token_index_to_currency_code(self.safe_string(info, 'token')),
+            'interest': self.parse_number(interest),
+            'interestRate': None,
+            'amountBorrowed': self.parse_number(borrowed),
+            'marginMode': 'cross',
+            'timestamp': None,
+            'datetime': None,
+        }
+
     def create_sub_account(self, name: str, params: dict = {}):
         """
         creates a sub-account under the main account
@@ -4577,23 +5940,23 @@ class hyperliquid(Exchange, ImplicitAPI):
         }
         expiresAfter = self.safe_integer(params, 'expiresAfter')
         if expiresAfter is not None:
-            params = self.omit(params, 'expiresAfter')
             request['expiresAfter'] = expiresAfter
         signature = self.sign_l1_action(action, nonce, None, expiresAfter)
         request['action'] = action
         request['signature'] = signature
-        response = self.privatePostExchange(self.extend(request, params))
+        response = self.privatePostExchange(self.extend(request, self.omit(params, 'expiresAfter')))
         return response
 
-    def extract_type_from_delta(self, data: list[dict] = []):
+    def extract_type_from_delta(self, data: list[dict]) -> list[dict]:
         records = []
         for i in range(0, len(data)):
-            record = data[i]
-            record['type'] = record['delta']['type']
+            record = self.safe_dict(data, i, {})
+            delta = self.safe_dict(record, 'delta', {})
+            record['type'] = delta['type']
             records.append(record)
         return records
 
-    def format_vault_address(self, address: Str = None):
+    def format_vault_address(self, address: Str = None) -> Str:
         if address is None:
             return None
         if address.startswith('0x'):
@@ -4601,33 +5964,38 @@ class hyperliquid(Exchange, ImplicitAPI):
         return address
 
     def handle_public_address(self, methodName: str, params: dict) -> list:
-        userAux = None
-        userAux, params = self.handle_option_and_params_2(params, methodName, 'user', 'subAccountAddress')
-        user = userAux
-        user, params = self.handle_option_and_params(params, methodName, 'address', userAux)
+        userAux, paramsUser = self.handle_option_string_and_params_2(params, methodName, 'user', 'subAccountAddress')
+        user, paramsAddress = self.handle_option_string_and_params(paramsUser, methodName, 'address', userAux)
         if (user is not None) and (user != ''):
-            return [user, params]
+            return [user, paramsAddress]
         if (self.walletAddress is not None) and (self.walletAddress != ''):
-            return [self.walletAddress, params]
+            return [self.walletAddress, paramsAddress]
         raise ArgumentsRequired(self.id + ' ' + methodName + '() requires a user parameter inside \'params\' or the wallet address set')
 
-    def coin_to_market_id(self, coin: Str):
+    def coin_to_market_id(self, coin: Str) -> Str:
         # handle also hip3 tokens like flx:CRCL
         if coin is None:
             return None
         hi3TokensByname = self.safe_dict(self.options, 'hip3TokensByName', {})
-        if self.safe_dict(hi3TokensByname, coin) is not None:
-            hip3Dict = self.safe_dict(hi3TokensByname, coin)
+        hip3Dict = self.safe_dict(hi3TokensByname, coin)
+        if hip3Dict is not None:
             quote = self.safe_string(hip3Dict, 'quote', 'USDC')
             code = self.safe_string(hip3Dict, 'code', coin)
-            return code + '/' + quote + ':' + quote
+            if code is not None:
+                return code + '/' + quote + ':' + quote
+            return None
         if coin.find('/') > -1 or coin.find('@') > -1:
             return coin  # spot
+        # hip3
+        coinId = coin
         if coin.find(':') > -1:
-            coin = coin.replace(':', '-')  # hip3
-        return self.safe_currency_code(coin) + '/USDC:USDC'
+            coinId = coin.replace(':', '-')
+        currencyCode = self.safe_currency_code(coinId)
+        if currencyCode is not None:
+            return currencyCode + '/USDC:USDC'
+        return None
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if (response is None) or (response is None):
             return None  # fallback to default error handler
         # {"status":"err","response":"User or API Wallet 0xb8a6f8b26223de27c31938d56e470a5b832703a5 does not exist."}
@@ -4654,8 +6022,9 @@ class hyperliquid(Exchange, ImplicitAPI):
             data = self.safe_dict(responsePayload, 'data', {})
             statuses = self.safe_list(data, 'statuses', [])
             for i in range(0, len(statuses)):
-                message = self.safe_string(statuses[i], 'error')
-                if message is not None:
+                statusError = self.safe_string(statuses[i], 'error')
+                if statusError is not None:
+                    message = statusError
                     break
             if 'status' in data:
                 errorStatus = self.safe_dict(data, 'status', {})
@@ -4671,40 +6040,62 @@ class hyperliquid(Exchange, ImplicitAPI):
             raise ExchangeError(feedback)  # unknown message
         return None
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.implode_hostname(self.urls['api'][api]) + '/' + path
-        if method == 'POST':
-            headers = {
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = self.implode_hostname(apiUrl) + '/' + path
+        isPost = (method == 'POST')
+        requestHeaders = None
+        if isPost:
+            requestHeaders = {
                 'Content-Type': 'application/json',
             }
-            body = self.json(params)
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        requestBody = None
+        if isPost:
+            requestBody = self.json(params)
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def calculate_rate_limiter_cost(self, api: object, method: object, path: object, params: object, config: object = {}):
-        if ('byType' in config) and ('type' in params):
-            type = params['type']
-            byType = config['byType']
+    def calculate_rate_limiter_cost(self, api: list[str], method: str, path: str, params: dict, config: dict = {}):
+        type = self.safe_string(params, 'type')
+        if ('byType' in config) and (type is not None):
+            byType = self.safe_dict(config, 'byType', {})
             if type in byType:
                 return byType[type]
-        return self.safe_value(config, 'cost', 1)
+        return self.safe_number(config, 'cost', 1)
 
     def parse_create_edit_order_args(self, id: Str, symbol: str, type: OrderType, side: OrderSide, amount: float, price: Num = None, params: dict = {}) -> list:
         market = self.market(symbol)
-        vaultAddress = None
-        vaultAddress, params = self.handle_option_and_params_2(params, 'createOrder', 'vaultAddress', 'subAccountAddress')
-        vaultAddress = self.format_vault_address(vaultAddress)
-        symbol = market['symbol']
+        vaultAddressOption, params2 = self.handle_option_string_and_params_2(params, 'createOrder', 'vaultAddress', 'subAccountAddress')
+        vaultAddress = self.format_vault_address(vaultAddressOption)
+        symbolValue = self.safe_string(market, 'symbol', '')
         order = {
-            'symbol': symbol,
+            'symbol': symbolValue,
             'type': type,
             'side': side,
             'amount': amount,
             'price': price,
-            'params': params,
+            'params': self.omit(params2, 'expiresAfter'),
         }
         globalParams = {}
+        expiresAfter = self.safe_integer(params2, 'expiresAfter')
+        if expiresAfter is not None:
+            globalParams['expiresAfter'] = expiresAfter
         if vaultAddress is not None:
             globalParams['vaultAddress'] = vaultAddress
         if id is not None:
             order['id'] = id
         return [order, globalParams]
+
+    def info_list(self, response: dict | list | str) -> list[dict]:
+        """
+ @ignore
+        narrows an info endpoint response for a request type that answers with a JSON array
+        :param object|dict[]|str response: the info endpoint response
+        :returns dict[]: the response array, or an empty array for any other response
+        """
+        result = []
+        if isinstance(response, list):
+            result = response
+        return result

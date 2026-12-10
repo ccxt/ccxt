@@ -6,17 +6,20 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.mercado import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
+from ccxt.base.types import Balances, Bool, Currency, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import InvalidOrder
+from ccxt.base.decimal_to_precision import ROUND
+from ccxt.base.decimal_to_precision import DECIMAL_PLACES
 from ccxt.base.decimal_to_precision import TICK_SIZE
+from ccxt.base.decimal_to_precision import PAD_WITH_ZERO
 from ccxt.base.precise import Precise
 
 
 class mercado(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(mercado, self).describe(), {
             'id': 'mercado',
             'name': 'Mercado Bitcoin',
@@ -311,7 +314,7 @@ class mercado(Exchange, ImplicitAPI):
         amountLimits = self.safe_dict(self.options, 'limits', {})
         coins = self.to_array(response)
         for i in range(0, len(coins)):
-            coin = coins[i]
+            coin = self.safe_string(coins, i, '')
             baseId = coin
             quoteId = 'BRL'
             base = self.safe_currency_code(baseId)
@@ -459,34 +462,41 @@ class mercado(Exchange, ImplicitAPI):
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
         timestamp = self.safe_timestamp_2(trade, 'date', 'executed_timestamp')
-        market = self.safe_market(None, market)
+        marketResolved = self.safe_market(None, market)
         id = self.safe_string_2(trade, 'tid', 'operation_id')
-        type = None
         side = self.safe_string(trade, 'type')
         price = self.safe_string(trade, 'price')
         amount = self.safe_string_2(trade, 'amount', 'quantity')
-        feeCost = self.safe_string(trade, 'fee_rate')
+        # fee_rate is a percentage ("0.70" means 0.7%), charged in the base currency on buys and in the quote currency on sells
+        feeRate = self.safe_string(trade, 'fee_rate')
         fee = None
-        if feeCost is not None:
+        if (feeRate is not None) and (side is not None):
+            rate = Precise.string_div(feeRate, '100')
+            isBuy = (side == 'buy')
+            feeBase = amount if (isBuy) else Precise.string_mul(amount, price)
+            feeCurrency = self.safe_string(marketResolved, 'quote')
+            if isBuy:
+                feeCurrency = self.safe_string(marketResolved, 'base')
             fee = {
-                'cost': feeCost,
-                'currency': None,
+                'cost': Precise.string_mul(feeBase, rate),
+                'currency': feeCurrency,
+                'rate': rate,
             }
         return self.safe_trade({
             'id': id,
             'info': trade,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': None,
-            'type': type,
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': price,
             'amount': amount,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -515,7 +525,7 @@ class mercado(Exchange, ImplicitAPI):
             response = await self.publicGetCoinTrades(self.extend(request, params))
         return self.parse_trades(response, market, since, limit)
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         data = self.safe_dict(response, 'response_data', {})
         balances = self.safe_dict(data, 'balance', {})
         result = {'info': response}
@@ -557,13 +567,14 @@ class mercado(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
+        precisionSymbol = self.safe_string(market, 'symbol', '')
         request = {
             'coin_pair': market['id'],
         }
         response = None
         if type == 'limit':
-            request['limit_price'] = self.price_to_precision(market['symbol'], price)
-            request['quantity'] = self.amount_to_precision(market['symbol'], amount)
+            request['limit_price'] = self.price_to_precision(precisionSymbol, price)
+            request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
             if side == 'buy':
                 response = await self.privatePostPlaceBuyOrder(self.extend(request, params))
             else:
@@ -574,16 +585,15 @@ class mercado(Exchange, ImplicitAPI):
                     raise InvalidOrder(self.id + ' createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount')
                 amountString = self.number_to_string(amount)
                 priceString = self.number_to_string(price)
-                cost = self.parse_to_numeric(Precise.string_mul(amountString, priceString))
-                request['cost'] = self.price_to_precision(market['symbol'], cost)
+                request['cost'] = self.price_to_precision(precisionSymbol, self.parse_to_numeric(Precise.string_mul(amountString, priceString)))
                 response = await self.privatePostPlaceMarketBuyOrder(self.extend(request, params))
             else:
-                request['quantity'] = self.amount_to_precision(market['symbol'], amount)
+                request['quantity'] = self.amount_to_precision(precisionSymbol, amount)
                 response = await self.privatePostPlaceMarketSellOrder(self.extend(request, params))
         # TODO: replace this with a call to parseOrder for unification
         return self.safe_order({
             'info': response,
-            'id': str(response['response_data']['order']['order_id']),
+            'id': self.safe_string(self.safe_dict(self.safe_dict(response, 'response_data'), 'order'), 'order_id'),
         }, market)
 
     async def cancel_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
@@ -629,9 +639,9 @@ class mercado(Exchange, ImplicitAPI):
         #
         responseData = self.safe_dict(response, 'response_data', {})
         order = self.safe_dict(responseData, 'order', {})
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             '2': 'open',
             '3': 'canceled',
@@ -668,15 +678,19 @@ class mercado(Exchange, ImplicitAPI):
         id = self.safe_string(order, 'order_id')
         order_type = self.safe_string(order, 'order_type')
         side = None
-        if 'order_type' in order:
+        if order_type is not None:
             side = 'buy' if (order_type == '1') else 'sell'
         status = self.parse_order_status(self.safe_string(order, 'status'))
         marketId = self.safe_string(order, 'coin_pair')
-        market = self.safe_market(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
         timestamp = self.safe_timestamp(order, 'created_timestamp')
+        # the order fee is charged in the base currency on buys and in the quote currency on sells
+        feeCurrency = None
+        if side is not None:
+            feeCurrency = marketResolved['base'] if (side == 'buy') else marketResolved['quote']
         fee = {
             'cost': self.safe_string(order, 'fee'),
-            'currency': market['quote'],
+            'currency': feeCurrency,
         }
         price = self.safe_string(order, 'limit_price')
         # price = this.safeNumber (order, 'executed_price_avg', price);
@@ -684,8 +698,12 @@ class mercado(Exchange, ImplicitAPI):
         amount = self.safe_string(order, 'quantity')
         filled = self.safe_string(order, 'executed_quantity')
         lastTradeTimestamp = self.safe_timestamp(order, 'updated_timestamp')
-        rawTrades = self.safe_list(order, 'operations', [])
-        symbol = market['symbol']
+        operations = self.safe_list(order, 'operations', [])
+        rawTrades = []
+        for i in range(0, len(operations)):
+            # operations carry no side, parseTrade reads it from 'type' like in public trades
+            rawTrades.append(self.extend(operations[i], {'type': side}))
+        symbol = self.safe_string(marketResolved, 'symbol')
         return self.safe_order({
             'info': order,
             'id': id,
@@ -708,7 +726,7 @@ class mercado(Exchange, ImplicitAPI):
             'status': status,
             'fee': fee,
             'trades': rawTrades,
-        }, market)
+        }, marketResolved)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -725,48 +743,48 @@ class mercado(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'coin_pair': market['id'],
-            'order_id': int(id),
+            'order_id': self.parse_to_int(id),
         }
         response = await self.privatePostGetOrder(self.extend(request, params))
         responseData = self.safe_dict(response, 'response_data', {})
         order = self.safe_dict(responseData, 'order')
-        return self.parse_order(order, market)
+        return self.parse_order(self.extend({}, order), market)
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
         request = {
             'coin': currency['id'],
-            'quantity': format(amount, '.10f'),
+            'quantity': self.decimal_to_precision(amount, ROUND, 10, DECIMAL_PLACES, PAD_WITH_ZERO),
             'address': address,
         }
         if code == 'BRL':
-            account_ref = ('account_ref' in params)
+            account_ref = ('account_ref' in paramsWithdrawTag)
             if not account_ref:
                 raise ArgumentsRequired(self.id + ' withdraw() requires account_ref parameter to withdraw ' + code)
         elif code != 'LTC':
-            tx_fee = ('tx_fee' in params)
+            tx_fee = ('tx_fee' in paramsWithdrawTag)
             if not tx_fee:
                 raise ArgumentsRequired(self.id + ' withdraw() requires tx_fee parameter to withdraw ' + code)
             if code == 'XRP':
-                if tag is None:
-                    if not ('destination_tag' in params):
-                        raise ArgumentsRequired(self.id + ' withdraw() requires a tag argument or destination_tag parameter to withdraw ' + code)
+                if tagWithdrawTag is None:
+                    if not ('destination_tag' in paramsWithdrawTag):
+                        raise ArgumentsRequired(self.id + ' withdraw() requires a tag or destination_tag parameter to withdraw ' + code)
                 else:
-                    request['destination_tag'] = tag
-        response = await self.privatePostWithdrawCoin(self.extend(request, params))
+                    request['destination_tag'] = tagWithdrawTag
+        response = await self.privatePostWithdrawCoin(self.extend(request, paramsWithdrawTag))
         #
         #     {
         #         "response_data": {
@@ -804,7 +822,7 @@ class mercado(Exchange, ImplicitAPI):
         #         "updated_timestamp": "1453912088"
         #     }
         #
-        currency = self.safe_currency(None, currency)
+        currencyResolved = self.safe_currency(None, currency)
         return {
             'id': self.safe_string(transaction, 'id'),
             'txid': None,
@@ -816,7 +834,7 @@ class mercado(Exchange, ImplicitAPI):
             'addressTo': None,
             'amount': None,
             'type': None,
-            'currency': currency['code'],
+            'currency': currencyResolved['code'],
             'status': None,
             'updated': None,
             'tagFrom': None,
@@ -853,20 +871,21 @@ class mercado(Exchange, ImplicitAPI):
         market = self.market(symbol)
         request = {
             'resolution': self.safe_string(self.timeframes, timeframe, timeframe),
-            'symbol': market['base'] + '-' + market['quote'],  # exceptional endpoint, that needs custom symbol syntax
+            'symbol': self.safe_string(market, 'base', '') + '-' + self.safe_string(market, 'quote', ''),  # exceptional endpoint, that needs custom symbol syntax
         }
-        if limit is None:
-            limit = 100  # set some default limit, as it's required if user doesn't provide it
+        # set some default limit, as it's required if user doesn't provide it
+        limitResolved = 100 if (limit is None) else limit
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
-            request['to'] = self.sum(request['from'], limit * self.parse_timeframe(timeframe))
+            request['to'] = self.sum(request['from'], limitResolved * self.parse_timeframe(timeframe))
         else:
-            request['to'] = self.seconds()
-            request['from'] = request['to'] - (limit * self.parse_timeframe(timeframe))
+            to = self.seconds()
+            request['to'] = to
+            request['from'] = to - (limitResolved * self.parse_timeframe(timeframe))
         response = await self.v4PublicNetGetCandles(self.extend(request, params))
         # parseTradingViewOHLCV applies the same default 't','o','h','l','c','v' column names and
         # then parseOHLCVs, and takes the raw response without narrowing it to a candle matrix
-        return self.parse_trading_view_ohlcv(response, market, timeframe, since, limit)
+        return self.parse_trading_view_ohlcv(response, market, timeframe, since, limitResolved)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -936,40 +955,58 @@ class mercado(Exchange, ImplicitAPI):
         ordersRaw = self.safe_list(responseData, 'orders', [])
         orders = self.parse_orders(ordersRaw, market, since, limit)
         trades = self.orders_to_trades(orders)
-        return self.filter_by_symbol_since_limit(trades, market['symbol'], since, limit)
+        return self.filter_by_symbol_since_limit(trades, self.safe_string(market, 'symbol'), since, limit)
 
     def orders_to_trades(self, orders: list[Order]) -> list[Trade]:
         result = []
         for i in range(0, len(orders)):
-            trades = self.safe_list(orders[i], 'trades', [])
+            trades = self.safe_list(self.safe_dict(orders, i), 'trades', [])
             for y in range(0, len(trades)):
                 result.append(trades[y])
         return result
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.urls['api'][api] + '/'
+    def nonce(self) -> int:
+        # the venue accepts any strictly-increasing integer tonce, so use milliseconds: with the second-resolution base nonce a burst of N calls would leave incrementingNonce N seconds ahead of the clock
+        return self.milliseconds()
+
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        apiUrl = self.safe_string(self.urls['api'], apiName)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/'
         query = self.omit(params, self.extract_params(path))
-        if (api == 'public') or (api == 'v4Public') or (api == 'v4PublicNet'):
+        isPublic = (apiName == 'public') or (apiName == 'v4Public') or (apiName == 'v4PublicNet')
+        privateBody = ''
+        privateHeaders = None
+        if isPublic:
             url += self.implode_params(path, params)
             if len(query) > 0:
                 url += '?' + self.urlencode(query)
         else:
             self.check_required_credentials()
             url += self.version + '/'
-            nonce = self.nonce()
-            body = self.urlencode(self.extend({
+            # mercado requires each tonce to be greater than the previous one
+            nonce = self.incrementing_nonce()
+            privateBody = self.urlencode(self.extend({
                 'tapi_method': path,
                 'tapi_nonce': nonce,
             }, params))
-            auth = '/tapi/' + self.version + '/' + '?' + body
-            headers = {
+            auth = '/tapi/' + self.version + '/' + '?' + privateBody
+            privateHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
                 'TAPI-ID': self.apiKey,
                 'TAPI-MAC': self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha512),
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+        requestBody = privateBody
+        if isPublic:
+            requestBody = None
+        requestHeaders = privateHeaders
+        if isPublic:
+            requestHeaders = None
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         #
@@ -977,7 +1014,7 @@ class mercado(Exchange, ImplicitAPI):
         #
         #     {"status":503,"message":"Maintenancing, try again later","result":null}
         #
-        errorMessage = self.safe_value(response, 'error_message')
+        errorMessage = self.safe_string(response, 'error_message')
         if errorMessage is not None:
             raise ExchangeError(self.id + ' ' + self.json(response))
         return None

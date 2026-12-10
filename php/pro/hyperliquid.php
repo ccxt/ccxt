@@ -9,6 +9,7 @@ use Exception; // a common import
 use ccxt\ExchangeError;
 use ccxt\ArgumentsRequired;
 use ccxt\NotSupported;
+use ccxt\RequestTimeout;
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
@@ -17,7 +18,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class hyperliquid extends \ccxt\async\hyperliquid {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -27,6 +28,9 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'createOrdersWs' => true,
                 'editOrderWs' => true,
                 'watchBalance' => true,
+                'watchBidsAsks' => true,
+                'watchMyLiquidations' => true,
+                'watchMyLiquidationsForSymbols' => true,
                 'watchMyTrades' => true,
                 'watchOHLCV' => true,
                 'watchOrderBook' => true,
@@ -37,6 +41,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'watchTradesForSymbols' => false,
                 'watchPosition' => false,
                 'unWatchBalance' => true,
+                'unWatchBidsAsks' => true,
                 'watchPositions' => true,
                 'unWatchPositions' => true,
                 'unWatchOrderBook' => true,
@@ -60,6 +65,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 ),
             ),
             'options' => array(
+                'unsubscribeTimeout' => 10000, // ms a watch waits for a pending unsubscribe ack
             ),
             'streaming' => array(
                 'ping' => array($this, 'ping'),
@@ -219,11 +225,19 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $statuses = $this->safe_list($data, 'statuses', array());
         $orders = array();
         for ($i = 0; $i < count($statuses); $i++) {
-            $status = $statuses[$i];
-            $orders[] = $this->safe_order(array(
-                'info' => $status,
-                'status' => $status,
-            ));
+            $statusDict = $this->safe_dict($statuses, $i);
+            if ($statusDict !== null) {
+                $orders[] = $this->safe_order(array(
+                    'info' => $statusDict,
+                    'status' => $statusDict,
+                ));
+            } else {
+                $statusText = $this->safe_string($statuses, $i);
+                $orders[] = $this->safe_order(array(
+                    'info' => $statusText,
+                    'status' => $statusText,
+                ));
+            }
         }
         return $orders;
     }
@@ -268,17 +282,22 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $messageHash = 'orderbook:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'orderbook:' . $symbolValue;
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'subscribe',
             'subscription' => array(
                 'type' => 'l2Book',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
         $message = $this->extend($request, $params);
+        Async\await($this->wait_for_pending_unsubscribe($url, $messageHash));
         $orderbook = Async\await($this->watch($url, $messageHash, $message, $messageHash));
         return $orderbook->limit();
     }
@@ -301,17 +320,22 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $subMessageHash = 'orderbook:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $subMessageHash = 'orderbook:' . $symbolValue;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $url = $this->urls['api']['ws']['public'];
-        $id = (string) $this->nonce();
+        $nonce = $this->incrementing_nonce();
+        $id = $this->number_to_string($nonce);
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'id' => $id,
             'method' => 'unsubscribe',
             'subscription' => array(
                 'type' => 'l2Book',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
         $message = $this->extend($request, $params);
@@ -348,7 +372,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $coin = $this->safe_string($entry, 'coin');
         $marketId = $this->coinToMarketId($coin);
         $market = $this->market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $rawData = $this->safe_list($entry, 'levels', array());
         $data = array(
             'bids' => $this->safe_list($rawData, 0, array()),
@@ -364,6 +388,144 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $orderbook->reset($snapshot);
         $messageHash = 'orderbook:' . $symbol;
         $client->resolve($orderbook, $messageHash);
+    }
+
+    public function watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_watch_bids_asks(?array $symbols = null, $params = array()) {
+        /**
+         * watches the best bid & ask of a $market
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+         *
+         * @param {string[]} $symbols a list with a single unified $symbol, the stream is per $market so the method must be called once for each $symbol to watch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structures~
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $bidAskSymbol = $this->single_bid_ask_symbol('watchBidsAsks', $symbols);
+        $market = $this->market($bidAskSymbol);
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'bidask:' . $symbol;
+        $url = $this->urls['api']['ws']['public'];
+        $request = array(
+            'method' => 'subscribe',
+            'subscription' => array(
+                'type' => 'bbo',
+                'coin' => ($this->safe_bool($market, 'swap', false)) ? $market['baseName'] : $market['id'],
+            ),
+        );
+        $message = $this->extend($request, $params);
+        Async\await($this->wait_for_pending_unsubscribe($url, $messageHash));
+        $ticker = Async\await($this->watch($url, $messageHash, $message, $messageHash));
+        if ($this->newUpdates) {
+            $result = array();
+            $result[$symbol] = $ticker;
+            return $result;
+        }
+        return $this->filter_by_array($this->bidsasks, 'symbol', array( $symbol ));
+    }
+
+    public function un_watch_bids_asks(?array $symbols = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_bids_asks(...))($symbols, $params);
+    }
+
+    private function do_un_watch_bids_asks(?array $symbols = null, $params = array()) {
+        /**
+         * unWatches the best bid & ask of a $market
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+         *
+         * @param {string[]} $symbols a list with a single unified $symbol, the stream is per $market so the method must be called once for each $symbol to unwatch
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @return {array} the exchange response
+         */
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $bidAskSymbol = $this->single_bid_ask_symbol('unWatchBidsAsks', $symbols);
+        $market = $this->market($bidAskSymbol);
+        $symbol = $this->safe_string($market, 'symbol', '');
+        $subMessageHash = 'bidask:' . $symbol;
+        $messageHash = 'unsubscribe:' . $subMessageHash;
+        $url = $this->urls['api']['ws']['public'];
+        $nonce = $this->incrementing_nonce();
+        $id = $this->number_to_string($nonce);
+        $request = array(
+            'id' => $id,
+            'method' => 'unsubscribe',
+            'subscription' => array(
+                'type' => 'bbo',
+                'coin' => ($this->safe_bool($market, 'swap', false)) ? $market['baseName'] : $market['id'],
+            ),
+        );
+        $message = $this->extend($request, $params);
+        return Async\await($this->watch($url, $messageHash, $message, $messageHash));
+    }
+
+    public function single_bid_ask_symbol(string $methodName, ?array $symbols = null): string {
+        /**
+         * @ignore
+         * the bbo stream is subscribed per market, returns the only symbol of the list or throws
+         * @param {string} $methodName the name of the calling method
+         * @param {string[]} $symbols a list with a single unified symbol
+         * @return {string} the symbol
+         */
+        $symbolsLength = 0;
+        if ($symbols !== null) {
+            $symbolsLength = count($symbols);
+        }
+        if ($symbolsLength !== 1) {
+            throw new ArgumentsRequired($this->id . ' ' . $methodName . '() requires a symbols argument with a single symbol, the stream is per market, call the method once for each symbol');
+        }
+        return $this->safe_string($symbols, 0, '');
+    }
+
+    public function handle_bid_ask(Client $client, array $message): void {
+        //
+        //     {
+        //         "channel": "bbo",
+        //         "data": {
+        //             "coin": "BTC",
+        //             "time": 1795692679488,
+        //             "bbo": [
+        //                 { "px": "60612.0", "sz": "12.46853", "n": 39 },
+        //                 { "px": "60613.0", "sz": "1.43894", "n": 8 }
+        //             ]
+        //         }
+        //     }
+        //
+        $entry = $this->safe_dict($message, 'data', array());
+        $ticker = $this->parse_ws_bid_ask($entry);
+        $symbol = $this->safe_string($ticker, 'symbol', '');
+        $this->bidsasks[$symbol] = $ticker;
+        $messageHash = 'bidask:' . $symbol;
+        $client->resolve($ticker, $messageHash);
+    }
+
+    public function parse_ws_bid_ask(array $ticker, ?array $market = null): array {
+        $coin = $this->safe_string($ticker, 'coin');
+        $marketId = $this->coinToMarketId($coin);
+        $marketResolved = $this->safe_market($marketId, $market);
+        $timestamp = $this->safe_integer($ticker, 'time');
+        // either side is null when the book has no orders on it
+        $levels = $this->safe_list($ticker, 'bbo', array());
+        $bid = $this->safe_dict($levels, 0, array());
+        $ask = $this->safe_dict($levels, 1, array());
+        return $this->safe_ticker(array(
+            'symbol' => $this->safe_string($marketResolved, 'symbol'),
+            'timestamp' => $timestamp,
+            'datetime' => $this->iso8601($timestamp),
+            'bid' => $this->safe_string($bid, 'px'),
+            'bidVolume' => $this->safe_string($bid, 'sz'),
+            'ask' => $this->safe_string($ask, 'px'),
+            'askVolume' => $this->safe_string($ask, 'sz'),
+            'info' => $ticker,
+        ), $marketResolved);
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -384,13 +546,17 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         // the single-symbol path subscribes to the per-coin context channel, which hyperliquid
         // pushes at block cadence with full ticker fields (mark, oracle, funding, volume),
         // instead of the aggregate allMids broadcast that only carries mids and arrives at the
         // server's own batch cadence, see https://github.com/ccxt/ccxt/issues/27475
-        $messageHash = 'ticker:' . $symbol;
+        $messageHash = 'ticker:' . $symbolValue;
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'subscribe',
             'subscription' => array(
@@ -398,9 +564,10 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 // always 'activeAssetCtx', the server routes spot coins to the spot channel,
                 // see https://github.com/ccxt/ccxt/issues/27475
                 'type' => 'activeAssetCtx',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
+        Async\await($this->wait_for_pending_unsubscribe($url, $messageHash));
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
     }
 
@@ -422,15 +589,19 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $subMessageHash = 'ticker:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $subMessageHash = 'ticker:' . $symbolValue;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'unsubscribe',
             'subscription' => array(
                 'type' => 'activeAssetCtx',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
         return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
@@ -448,23 +619,20 @@ class hyperliquid extends \ccxt\async\hyperliquid {
          *
          * @param {string[]} $symbols unified symbol of the $market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->dex] for hip3 tokens subscription, eg => 'xyz' or 'flx`, if $symbols are provided we will infer it from the first symbol's $market
+         * @param {string} [$params->dex] for hip3 tokens $subscription, eg => 'xyz' or 'flx`, if $symbols are provided we will infer it from the first symbol's $market
          * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true);
+        $symbolsNormalized = $this->market_symbols($symbols, null, true);
         $messageHash = 'tickers';
         $url = $this->urls['api']['ws']['public'];
-        $request = array(
-            'method' => 'subscribe',
-            'subscription' => array(
-                'type' => 'allMids',
-            ),
+        $subscription = array(
+            'type' => 'allMids',
         );
         $defaultDex = $this->safe_string($params, 'dex');
-        $firstSymbol = $this->safe_string($symbols, 0);
+        $firstSymbol = $this->safe_string($symbolsNormalized, 0);
         if ($firstSymbol !== null) {
             $market = $this->market($firstSymbol);
             $dexName = $this->safe_string($this->safe_dict($market, 'info', array()), 'dex');
@@ -472,15 +640,21 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 $defaultDex = $dexName;
             }
         }
+        $paramsOmitted = ($defaultDex !== null) ? $this->omit($params, 'dex') : $params;
         if ($defaultDex !== null) {
-            $params = $this->omit($params, 'dex');
             $messageHash = 'tickers:' . $defaultDex;
-            $request['subscription']['type'] = 'allMids';
-            $request['subscription']['dex'] = $defaultDex;
+            $subscription['type'] = 'allMids';
+            $subscription['dex'] = $defaultDex;
         }
-        $tickers = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash));
+        $request = array(
+            'method' => 'subscribe',
+            'subscription' => $subscription,
+        );
+        // unWatchTickers always registers the bare 'unsubscribe:tickers' hash, dex-scoped or not
+        Async\await($this->wait_for_pending_unsubscribe($url, 'tickers'));
+        $tickers = Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsOmitted), $messageHash));
         if ($this->newUpdates) {
-            return $this->filter_by_array_tickers($tickers, 'symbol', $symbols);
+            return $this->filter_by_array_tickers($tickers, 'symbol', $symbolsNormalized);
         }
         return $this->tickers;
     }
@@ -502,7 +676,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols, null, true);
+        $this->market_symbols($symbols, null, true);
         $subMessageHash = 'tickers';
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $url = $this->urls['api']['ws']['public'];
@@ -532,17 +706,14 @@ class hyperliquid extends \ccxt\async\hyperliquid {
          * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('watchMyTrades', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('watchMyTrades', $params);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $messageHash = 'myTrades';
-        if ($symbol !== null) {
-            $symbol = $this->symbol($symbol);
-            $messageHash .= ':' . $symbol;
+        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
+        if ($symbolResolved !== null) {
+            $messageHash = 'myTrades:' . $symbolResolved;
         }
         $url = $this->urls['api']['ws']['public'];
         $request = array(
@@ -552,16 +723,91 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
         if ($userAddress === null) {
             throw new ArgumentsRequired($this->id . ' watchMyTrades() requires a user address');
         }
         $subscribeHash = 'subscribe:userFills::' . strtolower($userAddress);
+        // unWatchMyTrades registers 'unsubscribe:myTrades', not the per-user dedup hash
+        Async\await($this->wait_for_pending_unsubscribe($url, 'myTrades'));
         $trades = Async\await($this->watch($url, $messageHash, $message, $subscribeHash));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
+    }
+
+    public function watch_my_liquidations(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_my_liquidations(...))($symbol, $since, $limit, $params);
+    }
+
+    private function do_watch_my_liquidations(string $symbol, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watch the private liquidations of a trading pair
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+         *
+         * @param {string} $symbol unified CCXT market $symbol
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
+         * @param {int} [$limit] the maximum number of liquidation structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         */
+        return Async\await($this->watch_my_liquidations_for_symbols(array( $symbol ), $since, $limit, $params));
+    }
+
+    public function watch_my_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
+        return Async\async(self::do_watch_my_liquidations_for_symbols(...))($symbols, $since, $limit, $params);
+    }
+
+    private function do_watch_my_liquidations_for_symbols(array $symbols, ?int $since = null, ?int $limit = null, $params = array()) {
+        /**
+         * watch the private liquidations of a list of trading pairs
+         *
+         * @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions
+         *
+         * @param {string[]} $symbols list of unified market $symbols
+         * @param {int} [$since] the earliest time in ms to fetch liquidations for
+         * @param {int} [$limit] the maximum number of liquidation structures to retrieve
+         * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->user] user address, will default to $this->walletAddress if not provided
+         * @return {array} an array of ~@link https://docs.ccxt.com/?id=liquidation-structure liquidation structures~
+         */
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('watchMyLiquidationsForSymbols', $params);
+        if ($this->markets === null) {
+            Async\await($this->load_markets());
+        }
+        $symbolsNormalized = $this->market_symbols($symbols, null, true, true);
+        $messageHashes = array();
+        if ($this->is_empty($symbolsNormalized)) {
+            $messageHashes[] = 'myLiquidations';
+        } else {
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $messageHashes[] = 'myLiquidations::' . $symbolsNormalized[$i];
+            }
+        }
+        $url = $this->urls['api']['ws']['public'];
+        $request = array(
+            'method' => 'subscribe',
+            'subscription' => array(
+                'type' => 'userFills',
+                'user' => $userAddress,
+            ),
+        );
+        $message = $this->extend($request, $paramsValue);
+        if ($userAddress === null) {
+            throw new ArgumentsRequired($this->id . ' watchMyLiquidationsForSymbols() requires a user address');
+        }
+        // shares the userFills subscription with watchMyTrades
+        $subscribeHash = 'subscribe:userFills::' . strtolower($userAddress);
+        Async\await($this->wait_for_pending_unsubscribe($url, 'myTrades'));
+        $newLiquidations = Async\await($this->watch_multiple($url, $messageHashes, $message, array( $subscribeHash )));
+        if ($this->newUpdates) {
+            return $newLiquidations;
+        }
+        return $this->filter_by_symbols_since_limit($this->myLiquidations, $symbolsNormalized, $since, $limit, true);
     }
 
     public function un_watch_my_trades(?string $symbol = null, $params = array()): PromiseInterface {
@@ -583,12 +829,9 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         if ($symbol !== null) {
-            throw new NotSupported($this->id . ' unWatchMyTrades does not support a $symbol argument, unWatch from all markets only');
+            throw new NotSupported($this->id . ' unWatchMyTrades does not support a symbol argument, unWatch from all markets only');
         }
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('unWatchMyTrades', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('unWatchMyTrades', $params);
         $messageHash = 'unsubscribe:myTrades';
         $url = $this->urls['api']['ws']['public'];
         $request = array(
@@ -598,7 +841,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
@@ -626,7 +869,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 $name = $keys[$i];
                 $marketId = $this->coinToMarketId($name);
                 $market = $this->safe_market($marketId, null, null, 'swap');
-                $symbol = $market['symbol'];
+                $symbol = $this->safe_string($market, 'symbol', '');
                 $ticker = $this->parse_ws_ticker(array(
                     'price' => $this->safe_number($mids, $name),
                 ), $market);
@@ -669,7 +912,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $coin = $this->safe_string($data, 'coin');
         $marketId = $this->coinToMarketId($coin);
         $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $ctx = $this->safe_dict($data, 'ctx', array());
         $ticker = $this->parse_ws_ticker($ctx, $market);
         $this->tickers[$symbol] = $ticker;
@@ -678,7 +921,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         return true;
     }
 
-    public function parse_ws_ticker(mixed $rawTicker, ?array $market = null): array {
+    public function parse_ws_ticker(array $rawTicker, ?array $market = null): array {
         return $this->parse_ticker($rawTicker, $market);
     }
 
@@ -711,6 +954,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         //         }
         //     }
         //
+        // an empty snapshot still seeds the liquidations cache
+        $this->handle_my_liquidations($client, $message);
         $entry = $this->safe_dict($message, 'data', array());
         if ($this->myTrades === null) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
@@ -726,18 +971,65 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         for ($i = 0; $i < count($data); $i++) {
             $rawTrade = $data[$i];
             $parsed = $this->parse_ws_trade($rawTrade);
-            $symbol = $parsed['symbol'];
+            $symbol = $this->safe_string($parsed, 'symbol', '');
             $symbols[$symbol] = true;
             $trades->append($parsed);
         }
         $keys = is_array($symbols) ? array_keys($symbols) : array();
         for ($i = 0; $i < count($keys); $i++) {
-            $currentMessageHash = 'myTrades:' . $keys[$i];
-            $client->resolve($trades, $currentMessageHash);
+            $client->resolve($trades, 'myTrades:' . $this->safe_string($keys, $i, ''));
         }
         // non-symbol specific
         $messageHash = 'myTrades';
         $client->resolve($trades, $messageHash);
+    }
+
+    public function handle_my_liquidations(Client $client, array $message) {
+        //
+        // userFills message, see handleMyTrades, liquidation fills carry
+        //
+        //     "liquidation": {
+        //         "liquidatedUser": "0x5c902b2eb0e1d9eb9a232014824ae6247df0a480",
+        //         "markPx": "4.69112",
+        //         "method": "market"
+        //     }
+        //
+        $entry = $this->safe_dict($message, 'data', array());
+        // every subscription starts with a snapshot, a resubscribe replays it
+        $isSnapshot = $this->safe_bool($entry, 'isSnapshot', false);
+        if ($isSnapshot || ($this->myLiquidations === null)) {
+            $limit = $this->safe_integer($this->options, 'myLiquidationsLimit', 1000);
+            $this->myLiquidations = new ArrayCache($limit);
+        }
+        $user = $this->safe_string_lower($entry, 'user');
+        $fills = $this->safe_list($entry, 'fills', array());
+        $newLiquidations = array();
+        for ($i = 0; $i < count($fills); $i++) {
+            $fill = $fills[$i];
+            $liquidation = $this->safe_dict($fill, 'liquidation', array());
+            // liquidator fills carry the liquidated counterparty here
+            if ($this->safe_string_lower($liquidation, 'liquidatedUser') === $user) {
+                $newLiquidations[] = $this->parse_liquidation($fill);
+            }
+        }
+        $newLiquidationsLength = count($newLiquidations);
+        if ($newLiquidationsLength === 0) {
+            return;
+        }
+        $cache = $this->myLiquidations;
+        $symbols = array();
+        for ($i = 0; $i < $newLiquidationsLength; $i++) {
+            $cache->append($newLiquidations[$i]);
+            $liquidationSymbol = $this->safe_string($newLiquidations[$i], 'symbol', '');
+            $symbols[$liquidationSymbol] = true;
+        }
+        $keys = is_array($symbols) ? array_keys($symbols) : array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $symbol = $keys[$i];
+            $symbolLiquidations = $this->filter_by_symbol($newLiquidations, $symbol);
+            $client->resolve($symbolLiquidations, 'myLiquidations::' . $symbol);
+        }
+        $client->resolve($newLiquidations, 'myLiquidations');
     }
 
     public function watch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -760,22 +1052,28 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $messageHash = 'trade:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $messageHash = 'trade:' . $symbolValue;
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'subscribe',
             'subscription' => array(
                 'type' => 'trades',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
         $message = $this->extend($request, $params);
+        Async\await($this->wait_for_pending_unsubscribe($url, $messageHash));
         $trades = Async\await($this->watch($url, $messageHash, $message, $messageHash));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
-        return $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
+        return $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
     }
 
     public function un_watch_trades(string $symbol, $params = array()): PromiseInterface {
@@ -796,15 +1094,19 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $subMessageHash = 'trade:' . $symbol;
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        $subMessageHash = 'trade:' . $symbolValue;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'unsubscribe',
             'subscription' => array(
                 'type' => 'trades',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
             ),
         );
         $message = $this->extend($request, $params);
@@ -837,7 +1139,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $coin = $this->safe_string($first, 'coin');
         $marketId = $this->coinToMarketId($coin);
         $market = $this->market($marketId);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         if (!(is_array($this->trades) && array_key_exists($symbol ?? '', $this->trades))) {
             $limit = $this->safe_integer($this->options, 'tradesLimit', 1000);
             $stored = new ArrayCache($limit);
@@ -892,8 +1194,8 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $amount = $this->safe_string($trade, 'sz');
         $coin = $this->safe_string($trade, 'coin');
         $marketId = $this->coinToMarketId($coin);
-        $market = $this->safe_market($marketId);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $id = $this->safe_string($trade, 'tid');
         $side = $this->safe_string($trade, 'side');
         if ($side !== null) {
@@ -914,7 +1216,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             'amount' => $amount,
             'cost' => null,
             'fee' => array( 'cost' => $fee, 'currency' => 'USDC' ),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -938,23 +1240,29 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'subscribe',
             'subscription' => array(
                 'type' => 'candle',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
                 'interval' => $timeframe,
             ),
         );
-        $messageHash = 'candles:' . $timeframe . ':' . $symbol;
+        $messageHash = 'candles:' . $timeframe . ':' . $symbolValue;
         $message = $this->extend($request, $params);
+        Async\await($this->wait_for_pending_unsubscribe($url, $messageHash));
         $ohlcv = Async\await($this->watch($url, $messageHash, $message, $messageHash));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $ohlcv->getLimit($symbol, $limit);
+            $limitResolved = $ohlcv->getLimit($symbolValue, $limit);
         }
-        return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
@@ -976,17 +1284,21 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
+        $symbolValue = $this->safe_string($market, 'symbol', '');
         $url = $this->urls['api']['ws']['public'];
+        $wireCoin = $this->safe_string($market, 'id', '');
+        if ($this->safe_bool($market, 'swap', false)) {
+            $wireCoin = $this->safe_string($market, 'baseName', '');
+        }
         $request = array(
             'method' => 'unsubscribe',
             'subscription' => array(
                 'type' => 'candle',
-                'coin' => ($market['swap'] === true) ? $market['baseName'] : $market['id'],
+                'coin' => $wireCoin,
                 'interval' => $timeframe,
             ),
         );
-        $subMessageHash = 'candles:' . $timeframe . ':' . $symbol;
+        $subMessageHash = 'candles:' . $timeframe . ':' . $symbolValue;
         $messagehash = 'unsubscribe:' . $subMessageHash;
         $message = $this->extend($request, $params);
         return Async\await($this->watch($url, $messagehash, $message, $messagehash));
@@ -1014,7 +1326,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $base = $this->safe_string($data, 's');
         $marketId = $this->coinToMarketId($base);
         $symbol = $this->safe_symbol($marketId);
-        $timeframe = $this->safe_string($data, 'i');
+        $timeframe = $this->safe_string($data, 'i', '');
         if (!(is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs))) {
             $this->ohlcvs[$symbol] = array();
         }
@@ -1064,27 +1376,25 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('watchBalance', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('watchBalance', null, $params);
-        $isUnifiedEnabled = null;
-        $unifiedResult = Async\await($this->isUnifiedEnabled('watchBalance', $userAddress, false, $params));
-        $isUnifiedEnabled = $this->safe_bool($unifiedResult, 0);
-        $params = $this->safe_dict($unifiedResult, 1, $params);
-        $dex = $this->safe_string($params, 'dex');
-        $isSpot = (($type === 'spot') || ($isUnifiedEnabled === true)) && ($dex === null);
-        $topic = ($isSpot === true) ? 'spotState' : 'clearinghouseState';
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('watchBalance', $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $paramsValue);
+        $unifiedResult = Async\await($this->isUnifiedEnabled('watchBalance', $userAddress, false, $paramsMarketType));
+        $isUnifiedEnabled = $this->safe_bool($unifiedResult, 0, false);
+        $paramsValue2 = $this->safe_dict($unifiedResult, 1, $paramsMarketType);
+        $dex = $this->safe_string($paramsValue2, 'dex');
+        $isSpot = (($type === 'spot') || $isUnifiedEnabled) && ($dex === null);
+        $topic = 'clearinghouseState';
+        if ($isSpot) {
+            $topic = 'spotState';
+        }
         $messageHash = $topic . '::balance';
         $url = $this->urls['api']['ws']['public'];
         $subscription = array(
             'type' => $topic,
             'user' => $userAddress,
         );
-        if ($isSpot === true) {
-            if ($isUnifiedEnabled === true) {
+        if ($isSpot) {
+            if ($isUnifiedEnabled) {
                 $subscription['isPortfolioMargin'] = true;
             }
         } else {
@@ -1096,7 +1406,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             'method' => 'subscribe',
             'subscription' => $subscription,
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue2);
+        // the swap topic 'clearinghouseState' is one server subscription shared
+        // with watchPositions, so a pending unWatchPositions delays this watch
+        // too - its ack tears the shared stream down and sweeps both futures
+        Async\await($this->wait_for_pending_unsubscribe($url, $topic));
         return Async\await($this->watch($url, $messageHash, $message, $topic));
     }
 
@@ -1117,19 +1431,17 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         $url = $this->urls['api']['ws']['public'];
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('unWatchBalance', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('unWatchBalance', null, $params);
-        $isUnifiedEnabled = null;
-        $unifiedResult = Async\await($this->isUnifiedEnabled('unWatchBalance', $userAddress, false, $params));
-        $isUnifiedEnabled = $this->safe_bool($unifiedResult, 0);
-        $params = $this->safe_dict($unifiedResult, 1, $params);
-        $dex = $this->safe_string($params, 'dex');
-        $isSpot = (($type === 'spot') || ($isUnifiedEnabled === true)) && ($dex === null);
-        $topic = ($isSpot === true) ? 'spotState' : 'clearinghouseState';
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('unWatchBalance', $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('unWatchBalance', null, $paramsValue);
+        $unifiedResult = Async\await($this->isUnifiedEnabled('unWatchBalance', $userAddress, false, $paramsMarketType));
+        $isUnifiedEnabled = $this->safe_bool($unifiedResult, 0, false);
+        $paramsValue2 = $this->safe_dict($unifiedResult, 1, $paramsMarketType);
+        $dex = $this->safe_string($paramsValue2, 'dex');
+        $isSpot = (($type === 'spot') || $isUnifiedEnabled) && ($dex === null);
+        $topic = 'clearinghouseState';
+        if ($isSpot) {
+            $topic = 'spotState';
+        }
         $messageHash = 'unsubscribe' . ':' . $topic;
         $request = array(
             'method' => 'unsubscribe',
@@ -1138,7 +1450,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue2);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
@@ -1199,37 +1511,44 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             $this->balance = array();
         }
         $topic = $this->safe_string($message, 'channel');
-        $messageHash = $topic . '::balance';
-        $info = null;
         $rawBalances = array();
-        $account = null;
+        $clearinghouseState = null;
+        $account = '';
         $timestamp = null;
-        $data = $this->safe_value($message, 'data', array());
+        $data = $this->safe_dict($message, 'data', array());
         if ($topic === 'spotState') {
             $spotState = $this->safe_dict($data, 'spotState');
             $rawBalances = $this->safe_list($spotState, 'balances', array());
             $account = 'spot';
-            $info = $rawBalances;
         }
         if ($topic === 'clearinghouseState') {
             $account = 'swap';
             $clearinghouseState = $this->safe_dict($data, 'clearinghouseState');
             $rawBalances[] = $clearinghouseState;
-            $info = $clearinghouseState;
             $timestamp = $this->safe_integer($clearinghouseState, 'time');
             $this->handle_positions($client, $message);
         }
         for ($i = 0; $i < count($rawBalances); $i++) {
-            $this->parse_ws_balance($rawBalances[$i], $account);
+            $this->parse_ws_balance($this->safe_dict($rawBalances, $i, array()), $account);
         }
-        if ($this->safe_value($this->balance, $account) === null) {
+        if (!(is_array($this->balance) && array_key_exists($account ?? '', $this->balance))) {
             $this->balance[$account] = array();
         }
-        $this->balance[$account]['info'] = $info;
-        $this->balance[$account]['timestamp'] = $timestamp;
-        $this->balance[$account]['datetime'] = $this->iso8601($timestamp);
-        $this->balance[$account] = $this->safe_balance($this->balance[$account]);
-        $client->resolve($this->balance[$account], $messageHash);
+        $accountEntry = $this->safe_dict($this->balance, $account, array());
+        if ($topic === 'spotState') {
+            $accountEntry['info'] = $rawBalances;
+        } elseif ($topic === 'clearinghouseState') {
+            $accountEntry['info'] = $clearinghouseState;
+        } else {
+            $accountEntry['info'] = null;
+        }
+        $accountEntry['timestamp'] = $timestamp;
+        $accountEntry['datetime'] = $this->iso8601($timestamp);
+        $this->balance[$account] = $this->safe_balance($accountEntry);
+        if ($topic !== null) {
+            $messageHash = $topic . '::balance';
+            $client->resolve($this->balance[$account], $messageHash);
+        }
     }
 
     public function parse_ws_balance(array $balance, ?string $accountType = null) {
@@ -1277,12 +1596,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             $account['total'] = $this->safe_string($balance, 'total');
         }
         if ($accountType !== null) {
-            if ($this->safe_value($this->balance, $accountType) === null) {
-                $this->balance[$accountType] = array();
+            $accountBalance = $this->safe_dict($this->balance, $accountType, array());
+            if ($code !== null) {
+                $accountBalance[$code] = $account;
             }
-            if (($accountType !== null) && ($code !== null)) {
-                $this->balance[$accountType][$code] = $account;
-            }
+            $this->balance[$accountType] = $accountBalance;
         } else {
             if ($code !== null) {
                 $this->balance[$code] = $account;
@@ -1310,22 +1628,25 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('watchPositions', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('watchPositions', $params);
         $topic = 'clearinghouseState';
         $messageHash = $topic . '::positions';
-        if (($symbols !== null) && !$this->is_empty($symbols)) {
-            $symbols = $this->market_symbols($symbols);
-            $messageHash .= '::' . implode(',', $symbols);
+        $hasSymbols = ($symbols !== null) && !$this->is_empty($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($hasSymbols && ($symbolsNormalized !== null)) {
+            $joinParts = array();
+            for ($si = 0; $si < count($symbolsNormalized); $si++) {
+                $symbolEntry = $this->safe_string($symbolsNormalized, $si, '');
+                $joinParts[] = $symbolEntry;
+            }
+            $messageHash .= '::' . implode(',', $joinParts);
         }
         $url = $this->urls['api']['ws']['public'];
         $subscription = array(
             'type' => $topic,
             'user' => $userAddress,
         );
-        $dexName = $this->getDexFromSymbols('watchPositions', $symbols);
+        $dexName = $this->getDexFromSymbols('watchPositions', $symbolsNormalized);
         if ($dexName !== null) {
             $subscription['dex'] = $dexName;
         }
@@ -1333,15 +1654,19 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             'method' => 'subscribe',
             'subscription' => $subscription,
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
+        // the topic 'clearinghouseState' is one server subscription shared with
+        // the swap watchBalance, so a pending unWatchBalance delays this watch
+        // too - its ack tears the shared stream down and sweeps both futures
+        Async\await($this->wait_for_pending_unsubscribe($url, $topic));
         $client = $this->client($url);
-        $this->set_positions_cache($client, $symbols);
+        $this->set_positions_cache($client, $symbolsNormalized);
         $cache = $this->positions;
         $newPositions = Async\await($this->watch($url, $messageHash, $message, $topic));
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($cache, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($cache, $symbolsNormalized, $since, $limit, true);
     }
 
     public function set_positions_cache(Client $client, ?array $symbols = null) {
@@ -1406,10 +1731,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         }
         $messageHash = 'unsubscribe:clearinghouseState';
         $url = $this->urls['api']['ws']['public'];
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('unWatchPositions', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('unWatchPositions', $params);
         $request = array(
             'method' => 'unsubscribe',
             'subscription' => array(
@@ -1417,7 +1739,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
@@ -1441,17 +1763,14 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('watchOrders', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('watchOrders', $params);
         $market = null;
         $messageHash = 'order';
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $messageHash = $messageHash . ':' . $symbol;
+            $messageHash = 'order:' . $this->safe_string($market, 'symbol', '');
         }
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
         $url = $this->urls['api']['ws']['public'];
         $request = array(
             'method' => 'subscribe',
@@ -1460,7 +1779,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
         // dedup by (channel, user), not by messageHash: the server subscription is per-user,
         // so a second user must send its own subscribe (https://github.com/ccxt/ccxt/issues/28369),
         // and a second symbol-scoped call for the same user must NOT resend - hyperliquid answers
@@ -1471,11 +1790,14 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             throw new ArgumentsRequired($this->id . ' watchOrders() requires a user address');
         }
         $subscribeHash = 'subscribe:orderUpdates::' . strtolower($userAddress);
+        // unWatchOrders registers 'unsubscribe:order', not the per-user dedup hash
+        Async\await($this->wait_for_pending_unsubscribe($url, 'order'));
         $orders = Async\await($this->watch($url, $messageHash, $message, $subscribeHash));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function un_watch_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1497,14 +1819,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             Async\await($this->load_markets());
         }
         if ($symbol !== null) {
-            throw new NotSupported($this->id . ' unWatchOrders() does not support a $symbol argument, unWatch from all markets only');
+            throw new NotSupported($this->id . ' unWatchOrders() does not support a symbol argument, unWatch from all markets only');
         }
         $messageHash = 'unsubscribe:order';
         $url = $this->urls['api']['ws']['public'];
-        $userAddress = null;
-        $userAddressResult = $this->handlePublicAddress('unWatchOrders', $params);
-        $userAddress = $this->safe_string($userAddressResult, 0);
-        $params = $this->safe_dict($userAddressResult, 1, $params);
+        list($userAddress, $paramsValue) = $this->handlePublicAddress('unWatchOrders', $params);
         $request = array(
             'method' => 'unsubscribe',
             'subscription' => array(
@@ -1512,7 +1831,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 'user' => $userAddress,
             ),
         );
-        $message = $this->extend($request, $params);
+        $message = $this->extend($request, $paramsValue);
         return Async\await($this->watch($url, $messageHash, $message, $messageHash));
     }
 
@@ -1565,7 +1884,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $client->resolve($stored, $messageHash);
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         //
         //    {
         //      "channel": "post",
@@ -1604,6 +1923,16 @@ class hyperliquid extends \ccxt\async\hyperliquid {
                 // whole connection, see https://github.com/ccxt/ccxt/issues/28369
                 return true;
             }
+            if (mb_strpos($ret_msg, 'Already unsubscribed') !== false) {
+                // the requested state is already reached, so the unWatch call resolves through the
+                // regular unsubscription handler, the subscription is echoed only inside the text
+                $subscriptionStart = mb_strpos($ret_msg, '{');
+                $subscription = $this->parse_json(mb_substr($ret_msg, $subscriptionStart));
+                if ($subscription !== null) {
+                    $this->handle_unsubscription($client, $subscription);
+                    return true;
+                }
+            }
             $error = new ExchangeError($this->id . ' ' . $ret_msg);
             $client->reject($error);
             return true;
@@ -1628,12 +1957,51 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             return true;
         }
         try {
-            $this->handle_errors(0, '', '', '', array(), $this->json($payload), $payload, array(), array());
+            $this->handle_errors(0, '', '', '', array(), $this->json($payload), $payload, array(), null);
         } catch (Exception $e) {
             $client->reject($e, $id);
             return true;
         }
         return false;
+    }
+
+    public function wait_for_pending_unsubscribe(string $url, string $subHash): PromiseInterface {
+        return Async\async(self::do_wait_for_pending_unsubscribe(...))($url, $subHash);
+    }
+
+    private function do_wait_for_pending_unsubscribe(string $url, string $subHash) {
+        /**
+         * @ignore
+         * waits for the acknowledgement of a still-pending unsubscribe request for the same subscription before subscribing again — a watch armed inside that window would never send a subscribe (deduplicated against the stale entry) and its future would be rejected by the pending ack, see https://github.com/ccxt/ccxt/issues/30419
+         * @param {string} $url the websocket endpoint the subscription lives on
+         * @param {string} $subHash the subscription hash the watch call is about to register
+         * @return {any} resolves once no unsubscribe request is pending for the subscription, or after options.unsubscribeTimeout ms
+         */
+        if (is_array($this->clients) && array_key_exists($url ?? '', $this->clients)) {
+            $client = $this->client($url);
+            $unsubHash = 'unsubscribe:' . $subHash;
+            if (is_array($client->subscriptions) && array_key_exists($unsubHash ?? '', $client->subscriptions)) {
+                // share the unWatch caller's future; a lost ack is timed out so the watch cannot hang
+                $timeout = $this->safe_integer($this->options, 'unsubscribeTimeout', 10000);
+                $this->delay($timeout, array($this, 'expire_pending_unsubscribe'), $client, $subHash, $unsubHash);
+                try {
+                    Async\await($client->future($unsubHash));
+                } catch (Exception $e) {
+                    if (!($e instanceof RequestTimeout)) {
+                        throw $e;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    public function expire_pending_unsubscribe(Client $client, string $subHash, string $unsubHash) {
+        if (is_array($client->subscriptions) && array_key_exists($unsubHash ?? '', $client->subscriptions)) {
+            $error = new RequestTimeout($this->id . ' unsubscribe ' . $subHash . ' was not acknowledged');
+            $client->reject($error, $unsubHash);
+            $this->clean_unsubscription($client, $subHash, $unsubHash);
+        }
     }
 
     public function handle_order_book_unsubscription(Client $client, array $subscription) {
@@ -1680,6 +2048,24 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         }
     }
 
+    public function handle_bid_ask_unsubscription(Client $client, array $subscription): void {
+        //
+        //        "subscription":{
+        //           "type":"bbo",
+        //           "coin":"BTC"
+        //        }
+        //
+        $coin = $this->safe_string($subscription, 'coin');
+        $marketId = $this->coinToMarketId($coin);
+        $symbol = $this->safe_symbol($marketId);
+        $subMessageHash = 'bidask:' . $symbol;
+        $messageHash = 'unsubscribe:' . $subMessageHash;
+        $this->clean_unsubscription($client, $subMessageHash, $messageHash);
+        if (is_array($this->bidsasks) && array_key_exists($symbol ?? '', $this->bidsasks)) {
+            unset($this->bidsasks[$symbol]);
+        }
+    }
+
     public function handle_ticker_unsubscription(Client $client, array $subscription) {
         //
         $coin = $this->safe_string($subscription, 'coin');
@@ -1697,8 +2083,11 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $coin = $this->safe_string($subscription, 'coin');
         $marketId = $this->coinToMarketId($coin);
         $symbol = $this->safe_symbol($marketId);
-        $interval = $this->safe_string($subscription, 'interval');
+        $interval = $this->safe_string($subscription, 'interval', '');
         $timeframe = $this->find_timeframe($interval);
+        if (($timeframe === null) || ($symbol === null)) {
+            return;
+        }
         $subMessageHash = 'candles:' . $timeframe . ':' . $symbol;
         $messageHash = 'unsubscribe:' . $subMessageHash;
         $this->clean_unsubscription($client, $subMessageHash, $messageHash);
@@ -1732,6 +2121,9 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $subHash = 'myTrades';
         $unSubHash = 'unsubscribe:' . $subHash;
         $this->clean_unsubscription($client, $subHash, $unSubHash, true);
+        // userFills also feeds watchMyLiquidations
+        $this->clean_unsubscription($client, 'myLiquidations', $unSubHash, true);
+        $this->myLiquidations = null;
         // the prefix sweep above can't see the per-user dedup key (prefix-disjoint by design);
         // clear it for the user echoed in the ack so a later watch re-subscribes
         $user = $this->safe_string_lower($subscription, 'user');
@@ -1799,26 +2191,32 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         $method = $this->safe_string($data, 'method');
         if ($method === 'unsubscribe') {
             $subscription = $this->safe_dict($data, 'subscription', array());
-            $type = $this->safe_string($subscription, 'type');
-            if ($type === 'l2Book') {
-                $this->handle_order_book_unsubscription($client, $subscription);
-            } elseif ($type === 'trades') {
-                $this->handle_trades_unsubscription($client, $subscription);
-            } elseif ($type === 'candle') {
-                $this->handle_ohlcv_unsubscription($client, $subscription);
-            } elseif ($type === 'orderUpdates') {
-                $this->handle_order_unsubscription($client, $subscription);
-            } elseif ($type === 'userFills') {
-                $this->handle_my_trades_unsubscription($client, $subscription);
-            } elseif ($type === 'clearinghoustState') {
-                $this->handle_positions_unsubscription($client, $subscription);
-            } elseif ($type === 'spotState') {
-                $this->handle_spot_balance_unsubscription($client, $subscription);
-            } elseif (($type === 'activeAssetCtx') || ($type === 'activeSpotAssetCtx')) {
-                $this->handle_ticker_unsubscription($client, $subscription);
-            } elseif ($type === 'allMids') {
-                $this->handle_tickers_unsubscription($client, $subscription);
-            }
+            $this->handle_unsubscription($client, $subscription);
+        }
+    }
+
+    public function handle_unsubscription(Client $client, array $subscription) {
+        $type = $this->safe_string($subscription, 'type');
+        if ($type === 'l2Book') {
+            $this->handle_order_book_unsubscription($client, $subscription);
+        } elseif ($type === 'bbo') {
+            $this->handle_bid_ask_unsubscription($client, $subscription);
+        } elseif ($type === 'trades') {
+            $this->handle_trades_unsubscription($client, $subscription);
+        } elseif ($type === 'candle') {
+            $this->handle_ohlcv_unsubscription($client, $subscription);
+        } elseif ($type === 'orderUpdates') {
+            $this->handle_order_unsubscription($client, $subscription);
+        } elseif ($type === 'userFills') {
+            $this->handle_my_trades_unsubscription($client, $subscription);
+        } elseif ($type === 'clearinghouseState') {
+            $this->handle_positions_unsubscription($client, $subscription);
+        } elseif ($type === 'spotState') {
+            $this->handle_spot_balance_unsubscription($client, $subscription);
+        } elseif (($type === 'activeAssetCtx') || ($type === 'activeSpotAssetCtx')) {
+            $this->handle_ticker_unsubscription($client, $subscription);
+        } elseif ($type === 'allMids') {
+            $this->handle_tickers_unsubscription($client, $subscription);
         }
     }
 
@@ -1845,6 +2243,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
             'pong' => array($this, 'handle_pong'),
             'trades' => array($this, 'handle_trades'),
             'l2Book' => array($this, 'handle_order_book'),
+            'bbo' => array($this, 'handle_bid_ask'),
             'candle' => array($this, 'handle_ohlcv'),
             'orderUpdates' => array($this, 'handle_order'),
             'userFills' => array($this, 'handle_my_trades'),
@@ -1888,7 +2287,7 @@ class hyperliquid extends \ccxt\async\hyperliquid {
         return $message;
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         return $requestId;

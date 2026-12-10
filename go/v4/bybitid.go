@@ -9,11 +9,10 @@ type Bybitid struct {
 
 func newBybitid() *Bybitid {
 	p := &Bybitid{}
-	setDefaults(p)
 	return p
 }
 
-func (this *Bybitid) Describe() any {
+func (this *Bybitid) Describe() map[string]any {
 	// Bybit Indonesia serves the same v5 API as the global exchange, with the
 	// same product categories (spot, linear, inverse, option) but its own
 	// listings and accounts, so only the identity and hostname differ here.
@@ -29,6 +28,9 @@ func (this *Bybitid) Describe() any {
 			"doc":      []any{"https://bybit-exchange.github.io/docs/v5/intro", "https://github.com/bybit-exchange"},
 			"fees":     "https://help.bybit.com/hc/en-us/articles/360039261154",
 			"referral": nil,
+		},
+		"httpExceptions": map[string]any{
+			"403": PermissionDenied,
 		},
 	})
 }

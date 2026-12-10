@@ -1,8 +1,11 @@
 import bitstampRest from '../bitstamp.js';
-import type { Int, Str, OrderBook, Order, Trade, Dict, Market, Bool, FundingRate } from '../base/types.js';
+import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
+import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, FundingRate } from '../base/types.js';
 import Client from '../base/ws/Client.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class bitstamp extends bitstampRest {
-    describe(): any;
+    describe(): Dict;
     /**
      * @method
      * @name bitstamp#watchOrderBook
@@ -22,7 +25,7 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOrderBook(symbol: string, params?: {}): Promise<any>;
+    unWatchOrderBook(symbol: string, params?: Dict): Promise<any>;
     /**
      * @ignore
      * @method
@@ -34,11 +37,11 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchChannel(channel: string, subHash: string, topic: string, symbols: string[], params?: {}): Promise<any>;
+    unWatchChannel(channel: string, subHash: string, topic: string, symbols: string[], params?: Dict): Promise<any>;
     handleOrderBook(client: Client, message: Dict): void;
-    handleDelta(orderbook: any, delta: any): void;
-    handleBidAsks(bookSide: any, bidAsks: any[]): void;
-    getCacheIndex(orderbook: any, deltas: any): number;
+    handleBookDelta(orderbook: WsOrderBook, delta: any): void;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: any[]): void;
+    getCacheIndex(orderbook: NullableDict, deltas: any[]): number;
     /**
      * @method
      * @name bitstamp#watchTrades
@@ -59,8 +62,8 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchTrades(symbol: string, params?: {}): Promise<any>;
-    parseWsTrade(trade: Dict, market?: Market): Trade;
+    unWatchTrades(symbol: string, params?: Dict): Promise<any>;
+    parseWsTrade(trade: NullableDict, market?: Market): Trade;
     handleTrade(client: Client, message: Dict): void;
     /**
      * @method
@@ -71,7 +74,7 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    watchFundingRate(symbol: string, params?: {}): Promise<FundingRate>;
+    watchFundingRate(symbol: string, params?: Dict): Promise<FundingRate>;
     handleFundingRate(client: Client, message: Dict): void;
     /**
      * @method
@@ -93,7 +96,7 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchOrders(symbol?: Str, params?: {}): Promise<any>;
+    unWatchOrders(symbol?: Str, params?: Dict): Promise<any>;
     /**
      * @method
      * @name bitstamp#watchMyTrades
@@ -115,9 +118,9 @@ export default class bitstamp extends bitstampRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    unWatchMyTrades(symbol?: Str, params?: {}): Promise<any>;
+    unWatchMyTrades(symbol?: Str, params?: Dict): Promise<any>;
     handleMyTrades(client: Client, message: Dict): void;
-    parseWsMyTrade(trade: any, market?: Market): Trade;
+    parseWsMyTrade(trade: Dict, market?: Market): Trade;
     handleOrders(client: Client, message: Dict): void;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderBookSubscription(client: Client, message: Dict): void;
@@ -132,9 +135,9 @@ export default class bitstamp extends bitstampRest {
      * @param {string[]} symbols the symbols to remove from the cache
      * @returns {object} the new cache holding the remaining entries
      */
-    pruneCachedBySymbols(newCache: any, cache: any, symbols: string[]): any;
+    pruneCachedBySymbols(newCache: ArrayCacheBySymbolById, cache: ArrayCache, symbols: string[]): ArrayCache;
     handleSubject(client: Client, message: Dict): void;
-    handleErrorMessage(client: Client, message: any): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleMessage(client: Client, message: Dict): void;
     authenticate(params?: Dict): Promise<void>;
     subscribePrivate(subscription: Dict, messageHash: string, params?: Dict): Promise<any>;

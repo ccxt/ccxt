@@ -6,7 +6,7 @@
 from ccxt.base.exchange import Exchange
 from ccxt.abstract.foxbit import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, DepositAddress, Int, LedgerEntry, Market, Num, Order, OrderBook, OrderRequest, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, TradingFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -19,13 +19,13 @@ from ccxt.base.errors import InvalidOrder
 from ccxt.base.errors import RateLimitExceeded
 from ccxt.base.errors import ExchangeNotAvailable
 from ccxt.base.errors import OnMaintenance
-from ccxt.base.decimal_to_precision import DECIMAL_PLACES
+from ccxt.base.decimal_to_precision import TICK_SIZE
 from ccxt.base.precise import Precise
 
 
 class foxbit(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(foxbit, self).describe(), {
             'id': 'foxbit',
             'name': 'Foxbit',
@@ -109,7 +109,7 @@ class foxbit(Exchange, ImplicitAPI):
                     'https://docs.foxbit.com.br',
                 ],
             },
-            'precisionMode': DECIMAL_PLACES,
+            'precisionMode': TICK_SIZE,
             'exceptions': {
                 'exact': {
                     # https://docs.foxbit.com.br/rest/v3/#tag/API-Codes/Errors
@@ -219,7 +219,7 @@ class foxbit(Exchange, ImplicitAPI):
                     'cardano': 'ADA',
                     'cosmos': 'ATOM',
                     'dogecoin': 'DOGE',
-                    'erc20': 'ETH',
+                    'erc20': 'ERC20',
                     'hedera': 'HBAR',
                     'litecoin': 'LTC',
                     'near': 'NEAR',
@@ -243,7 +243,7 @@ class foxbit(Exchange, ImplicitAPI):
                     'ADA': 'cardano',
                     'ATOM': 'cosmos',
                     'DOGE': 'dogecoin',
-                    'ETH': 'erc20',
+                    'ERC20': 'erc20',
                     'HBAR': 'hedera',
                     'LTC': 'litecoin',
                     'NEAR': 'near',
@@ -388,7 +388,6 @@ class foxbit(Exchange, ImplicitAPI):
         return self.parse_currencies(data)
 
     def parse_currency(self, rawCurrency: dict) -> CurrencyInterface:
-        precision = self.safe_integer(rawCurrency, 'precision')
         currencyId = self.safe_string(rawCurrency, 'symbol')
         name = self.safe_string(rawCurrency, 'name')
         code = self.safe_currency_code(currencyId)
@@ -398,23 +397,21 @@ class foxbit(Exchange, ImplicitAPI):
         type = self.safe_string_lower(rawCurrency, 'type')
         parsedNetworks = {}
         for j in range(0, len(networks)):
-            network = networks[j]
+            network = self.safe_dict(networks, j)
             networkId = self.safe_string(network, 'code')
             networkCode = self.network_id_to_code(networkId, code)
             networkWithdrawInfo = self.safe_dict(network, 'withdraw_info')
             networkDepositInfo = self.safe_dict(network, 'deposit_info')
-            isWithdrawEnabled = self.safe_string(networkWithdrawInfo, 'status') == 'ENABLED'
-            isDepositEnabled = self.safe_string(networkDepositInfo, 'status') == 'ENABLED'
             if networkCode is not None:
                 parsedNetworks[networkCode] = {
                     'info': rawCurrency,
                     'id': networkId,
                     'network': networkCode,
                     'name': self.safe_string(network, 'name'),
-                    'deposit': isDepositEnabled,
-                    'withdraw': isWithdrawEnabled,
+                    'deposit': (self.safe_string(networkDepositInfo, 'status') == 'ENABLED'),
+                    'withdraw': (self.safe_string(networkWithdrawInfo, 'status') == 'ENABLED'),
                     'active': True,
-                    'precision': precision,
+                    'precision': None,
                     'fee': self.safe_number(networkWithdrawInfo, 'fee'),
                     'limits': {
                         'amount': {
@@ -441,7 +438,7 @@ class foxbit(Exchange, ImplicitAPI):
             'deposit': self.safe_bool(depositInfo, 'enabled', False),
             'withdraw': self.safe_bool(withdrawInfo, 'enabled', False),
             'fee': self.safe_number(withdrawInfo, 'fee'),
-            'precision': precision,
+            'precision': self.parse_number(self.parse_precision(self.safe_string(rawCurrency, 'precision'))),
             'limits': {
                 'amount': {
                     'min': None,
@@ -630,7 +627,7 @@ class foxbit(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = self.v3PublicGetMarketsTicker24hr(params)
         #  {
         #    "data": [
@@ -654,7 +651,7 @@ class foxbit(Exchange, ImplicitAPI):
         #    ]
         #  }
         data = self.safe_list(response, 'data', [])
-        return self.parse_tickers(data, symbols)
+        return self.parse_tickers(data, symbolsNormalized)
 
     def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -681,7 +678,7 @@ class foxbit(Exchange, ImplicitAPI):
             entry = data[i]
             marketId = self.safe_string(entry, 'market_symbol')
             market = self.safe_market(marketId)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             result[symbol] = self.parse_trading_fee(entry, market)
         return result
 
@@ -839,7 +836,7 @@ class foxbit(Exchange, ImplicitAPI):
             'info': response,
         }
         for i in range(0, len(accounts)):
-            account = accounts[i]
+            account = self.safe_dict(accounts, i)
             currencyId = self.safe_string(account, 'currency_symbol')
             currencyCode = self.safe_currency_code(currencyId)
             total = self.safe_string(account, 'balance')
@@ -883,7 +880,35 @@ class foxbit(Exchange, ImplicitAPI):
         return self.fetch_orders_by_status('FILLED', symbol, since, limit, params)
 
     def fetch_canceled_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
-        return self.fetch_orders_by_status('CANCELED', symbol, since, limit, params)
+        """
+        fetches the canceled orders, including the partially executed ones, an order whose cancel is still pending(PENDING_CANCEL) is not a state of the order listing and is not returned
+
+        https://docs.foxbit.com.br/rest/v3/#tag/Trading/operation/OrdersController_listOrders
+
+        :param str [symbol]: unified market symbol of the market orders were made in
+        :param int [since]: the earliest time in ms to fetch orders for, with limit the latest orders after it are returned
+        :param int [limit]: the maximum number of order structures to retrieve, up to 100, 10 by default, the default page of each state
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.state]: 'CANCELED' or 'PARTIALLY_CANCELED' to fetch only one of them
+        :param int [params.page]: the page to fetch, only with params.state, since a page of each state is not a page of both
+        :returns Order[]: a list of `order structures <https://docs.ccxt.com/?id=order-structure>`
+        """
+        state = self.safe_string(params, 'state')
+        if state is not None:
+            if (state != 'CANCELED') and (state != 'PARTIALLY_CANCELED'):
+                raise BadRequest(self.id + ' fetchCanceledOrders() params.state must be CANCELED or PARTIALLY_CANCELED')
+            return self.fetch_orders_by_status(state, symbol, since, limit, self.omit(params, 'state'))
+        if self.safe_string(params, 'page') is not None:
+            raise BadRequest(self.id + ' fetchCanceledOrders() params.page requires params.state, a page of each state is not a page of both')
+        canceled = self.fetch_orders_by_status('CANCELED', symbol, since, limit, params)
+        partiallyCanceled = self.fetch_orders_by_status('PARTIALLY_CANCELED', symbol, since, limit, params)
+        orders = self.sort_by(self.array_concat(canceled, partiallyCanceled), 'timestamp')
+        pageLimit = limit
+        if pageLimit is None:
+            pageLimit = 10
+        elif pageLimit > 100:
+            pageLimit = 100
+        return self.filter_by_since_limit(orders, since, pageLimit, 'timestamp', True)
 
     def fetch_orders_by_status(self, status: Str, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         if self.markets is None:
@@ -926,42 +951,41 @@ class foxbit(Exchange, ImplicitAPI):
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        type = type.upper()
-        if type != 'LIMIT' and type != 'MARKET' and type != 'STOP_MARKET' and type != 'STOP_LIMIT' and type != 'INSTANT':
-            raise InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.')
+        typeValue = type.upper()
+        if typeValue != 'LIMIT' and typeValue != 'MARKET' and typeValue != 'STOP_MARKET' and typeValue != 'STOP_LIMIT' and typeValue != 'INSTANT':
+            raise InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: limit, market, stop_market, stop_limit, instant.')
         timeInForce = self.safe_string_upper(params, 'timeInForce')
         postOnly = self.safe_bool(params, 'postOnly', False)
         triggerPrice = self.safe_number(params, 'triggerPrice')
-        if side is None:
-            raise ArgumentsRequired(self.id + ' createOrder() requires a side argument')
+        self.check_required_argument('createOrder', side, 'side')
         request = {
             'market_symbol': market['id'],
             'side': side.upper(),
-            'type': type,
+            'type': typeValue,
         }
-        if type == 'STOP_MARKET' or type == 'STOP_LIMIT':
+        if typeValue == 'STOP_MARKET' or typeValue == 'STOP_LIMIT':
             if triggerPrice is None:
-                raise InvalidOrder('Invalid order type: ' + type + '. Must have triggerPrice.')
+                raise InvalidOrder('Invalid order type: ' + typeValue + '. Must have triggerPrice.')
         if timeInForce is not None:
             if timeInForce == 'PO':
                 request['post_only'] = True
             else:
                 request['time_in_force'] = timeInForce
-        if postOnly is True:
+        if postOnly:
             request['post_only'] = True
         if triggerPrice is not None:
             request['stop_price'] = self.price_to_precision(symbol, triggerPrice)
-        if type == 'INSTANT':
+        if typeValue == 'INSTANT':
             request['amount'] = self.price_to_precision(symbol, amount)
         else:
             request['quantity'] = self.amount_to_precision(symbol, amount)
-        if type == 'LIMIT' or type == 'STOP_LIMIT':
+        if typeValue == 'LIMIT' or typeValue == 'STOP_LIMIT':
             request['price'] = self.price_to_precision(symbol, price)
         clientOrderId = self.safe_string(params, 'clientOrderId')
         if clientOrderId is not None:
             request['client_order_id'] = clientOrderId
-        params = self.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId'])
-        response = self.v3PrivatePostOrders(self.extend(request, params))
+        paramsOmitted = self.omit(params, ['timeInForce', 'postOnly', 'triggerPrice', 'clientOrderId'])
+        response = self.v3PrivatePostOrders(self.extend(request, paramsOmitted))
         # {
         #     "id": 1234567890,
         #     "sn": "OKMAKSDHRVVREK",
@@ -986,7 +1010,7 @@ class foxbit(Exchange, ImplicitAPI):
             order = self.safe_dict(orders, i)
             symbol = self.safe_string(order, 'symbol')
             market = self.market(symbol)
-            type = self.safe_string_upper(order, 'type')
+            type = self.safe_string_upper(order, 'type', '')
             orderParams = self.safe_dict(order, 'params', {})
             if type != 'LIMIT' and type != 'MARKET' and type != 'STOP_MARKET' and type != 'STOP_LIMIT' and type != 'INSTANT':
                 raise InvalidOrder('Invalid order type: ' + type + '. Must be one of: limit, market, stop_market, stop_limit, instant.')
@@ -1007,7 +1031,7 @@ class foxbit(Exchange, ImplicitAPI):
                 else:
                     request['time_in_force'] = timeInForce
                 del orderParams['timeInForce']
-            if postOnly is True:
+            if postOnly:
                 request['post_only'] = True
                 del orderParams['postOnly']
             if triggerPrice is not None:
@@ -1135,8 +1159,7 @@ class foxbit(Exchange, ImplicitAPI):
         #     "instant_amount_executed": "290.0",
         #     "created_at": "2021-02-15T22:06:32.999Z",
         #     "trades_count": "2",
-        #     "remark": "A remarkable note for the order.",
-        #     "funds_received": "290.0"
+        #     "remark": "A remarkable note for the order."
         # }
         return self.parse_order(response)
 
@@ -1186,8 +1209,7 @@ class foxbit(Exchange, ImplicitAPI):
         #         "instant_amount_executed": "290.0",
         #         "created_at": "2021-02-15T22:06:32.999Z",
         #         "trades_count": "2",
-        #         "remark": "A remarkable note for the order.",
-        #         "funds_received": "290.0"
+        #         "remark": "A remarkable note for the order."
         #         }
         #     ]
         # }
@@ -1313,7 +1335,7 @@ class foxbit(Exchange, ImplicitAPI):
         #     ]
         # }
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit)
+        return self.parse_transactions(data, currency, since, limit, {'type': 'deposit'})
 
     def fetch_withdrawals(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1372,7 +1394,7 @@ class foxbit(Exchange, ImplicitAPI):
         #     ]
         # }
         data = self.safe_list(response, 'data', [])
-        return self.parse_transactions(data, currency, since, limit)
+        return self.parse_transactions(data, currency, since, limit, {'type': 'withdrawal'})
 
     def fetch_transactions(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
         """
@@ -1382,16 +1404,23 @@ class foxbit(Exchange, ImplicitAPI):
         https://docs.foxbit.com.br/rest/v3/#tag/Deposit/operation/DepositsController_listOrders
 
         :param str [code]: unified currency code
-        :param int [since]: the earliest time in ms to fetch withdrawals for
-        :param int [limit]: the maximum number of withdrawal structures to retrieve
-        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param int [since]: the earliest time in ms to fetch transactions for, with limit the latest transactions after it are returned
+        :param int [limit]: the maximum number of transaction structures to retrieve, up to 100, 10 by default, the default page of deposits and of withdrawals
+        :param dict [params]: extra parameters specific to the exchange API endpoint, params.page is not supported since a page of each list is not a page of both, use fetchDeposits and fetchWithdrawals to page
         :returns dict[]: a list of `transaction structures <https://docs.ccxt.com/?id=transaction-structure>`
         """
+        if self.safe_string(params, 'page') is not None:
+            raise BadRequest(self.id + ' fetchTransactions() does not support params.page, a page of deposits and of withdrawals is not a page of both, use fetchDeposits and fetchWithdrawals')
         withdrawals = self.fetch_withdrawals(code, since, limit, params)
         deposits = self.fetch_deposits(code, since, limit, params)
         allTransactions = self.array_concat(withdrawals, deposits)
         result = self.sort_by(allTransactions, 'timestamp')
-        return result
+        pageLimit = limit
+        if pageLimit is None:
+            pageLimit = 10
+        elif pageLimit > 100:
+            pageLimit = 100
+        return self.filter_by_since_limit(result, since, pageLimit, 'timestamp', True)
 
     def fetch_status(self, params: dict = {}) -> Status:
         """
@@ -1403,22 +1432,21 @@ class foxbit(Exchange, ImplicitAPI):
         :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
         """
         response = self.statusPublicGetStatus(params)
-        # {
-        #     "data": {
-        #       "id": 1,
-        #       "attributes": {
-        #         "status": "NORMAL",
-        #         "createdAt": "2023-05-17T18:37:05.934Z",
-        #         "updatedAt": "2024-04-17T02:33:50.945Z",
-        #         "publishedAt": "2023-05-17T18:37:07.653Z",
-        #         "locale": "pt-BR"
-        #       }
-        #     },
-        #     "meta": {
+        #
+        #     {
+        #         "data": {
+        #             "id": 14,
+        #             "documentId": "cmzs3dj03nnturhys0xfch9w",
+        #             "alert": null,
+        #             "status": "NORMAL",
+        #             "updatedAt": "2026-10-31T18:46:16.100Z",
+        #             "locale": "pt-BR"
+        #         },
+        #         "meta": {}
         #     }
-        # }
+        #
         data = self.safe_dict(response, 'data', {})
-        attributes = self.safe_dict(data, 'attributes', {})
+        attributes = self.safe_dict(data, 'attributes', data)
         statusRaw = self.safe_string(attributes, 'status')
         statusMap = {
             'NORMAL': 'ok',
@@ -1447,37 +1475,36 @@ class foxbit(Exchange, ImplicitAPI):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: an `order structure <https://docs.ccxt.com/?id=order-structure>`
         """
-        if symbol is None:
-            raise ArgumentsRequired(self.id + ' editOrder() requires a symbol argument')
-        type = type.upper()
-        if type != 'LIMIT' and type != 'MARKET' and type != 'STOP_MARKET' and type != 'INSTANT':
-            raise InvalidOrder('Invalid order type: ' + type + '. Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT.')
+        self.check_required_argument('editOrder', symbol, 'symbol')
+        typeValue = type.upper()
+        if typeValue != 'LIMIT' and typeValue != 'MARKET' and typeValue != 'STOP_MARKET' and typeValue != 'INSTANT':
+            raise InvalidOrder('Invalid order type: ' + typeValue + '. Must be one of: LIMIT, MARKET, STOP_MARKET, INSTANT.')
         if self.markets is None:
             self.load_markets()
         market = self.market(symbol)
-        if side is None:
-            raise ArgumentsRequired(self.id + ' editOrder() requires a side argument')
+        self.check_required_argument('editOrder', side, 'side')
+        createRequest = {
+            'type': typeValue,
+            'side': side.upper(),
+            'market_symbol': market['id'],
+        }
+        if typeValue == 'LIMIT' or typeValue == 'MARKET':
+            createRequest['quantity'] = self.amount_to_precision(symbol, amount)
+            if typeValue == 'LIMIT':
+                createRequest['price'] = self.price_to_precision(symbol, price)
+        if typeValue == 'STOP_MARKET':
+            createRequest['stop_price'] = self.price_to_precision(symbol, price)
+            createRequest['quantity'] = self.amount_to_precision(symbol, amount)
+        if typeValue == 'INSTANT':
+            createRequest['amount'] = self.price_to_precision(symbol, amount)
         request = {
             'mode': 'ALLOW_FAILURE',
             'cancel': {
                 'type': 'ID',
                 'id': self.parse_number(id),
             },
-            'create': {
-                'type': type,
-                'side': side.upper(),
-                'market_symbol': market['id'],
-            },
+            'create': createRequest,
         }
-        if type == 'LIMIT' or type == 'MARKET':
-            request['create']['quantity'] = self.amount_to_precision(symbol, amount)
-            if type == 'LIMIT':
-                request['create']['price'] = self.price_to_precision(symbol, price)
-        if type == 'STOP_MARKET':
-            request['create']['stop_price'] = self.price_to_precision(symbol, price)
-            request['create']['quantity'] = self.amount_to_precision(symbol, amount)
-        if type == 'INSTANT':
-            request['create']['amount'] = self.price_to_precision(symbol, amount)
         response = self.v3PrivatePostOrdersCancelReplace(self.extend(request, params))
         # {
         #     "cancel": {
@@ -1491,7 +1518,7 @@ class foxbit(Exchange, ImplicitAPI):
         created = self.safe_dict(response, 'create', {})
         return self.parse_order(created, market)
 
-    def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         Make a withdrawal.
 
@@ -1500,11 +1527,12 @@ class foxbit(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             self.load_markets()
         currency = self.currency(code)
@@ -1513,21 +1541,27 @@ class foxbit(Exchange, ImplicitAPI):
             'amount': self.number_to_string(amount),
             'destination_address': address,
         }
-        if tag is not None:
-            request['destination_tag'] = tag
-        networkCode = None
-        networkCode, params = self.handle_network_code_and_params(params)
+        if tagWithdrawTag is not None:
+            request['destination_tag'] = tagWithdrawTag
+        networkCode, paramsNetworkCode = self.handle_network_code_and_params(paramsWithdrawTag)
         if networkCode is not None:
             request['network_code'] = self.network_code_to_id(networkCode, code)
-        response = self.v3PrivatePostWithdrawals(self.extend(request, params))
+        response = self.v3PrivatePostWithdrawals(self.extend(request, paramsNetworkCode))
         # {
-        #     "amount": "2",
+        #     "sn": "WBZYUBF73C4GUU",
+        #     "state": "SUBMITTED",
         #     "currency_symbol": "xrp",
-        #     "network_code": "ripple",
-        #     "destination_address": "0x1234567890123456789012345678",
-        #     "destination_tag": "123456"
+        #     "amount": "2",
+        #     "fee": "0.25",
+        #     "created_at": "2026-10-07T16:45:00.000Z",
+        #     "details_crypto": {
+        #         "transaction_id": null,
+        #         "destination_address": "r00000000000000000000000000000000",
+        #         "destination_tag": "123456",
+        #         "network_code": "ripple"
+        #     }
         # }
-        return self.parse_transaction(response)
+        return self.extend(self.parse_transaction(response, currency), {'type': 'withdrawal'})
 
     def fetch_ledger(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[LedgerEntry]:
         """
@@ -1566,6 +1600,8 @@ class foxbit(Exchange, ImplicitAPI):
         quoteId = self.safe_string(quoteAssets, 'symbol')
         base = self.safe_currency_code(baseId)
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         symbol = base + '/' + quote
         fees = self.safe_dict(market, 'default_fees')
         return self.safe_market_structure({
@@ -1598,9 +1634,8 @@ class foxbit(Exchange, ImplicitAPI):
             'tierBased': False,
             'feeSide': 'get',
             'precision': {
-                'price': self.safe_integer(quoteAssets, 'precision'),
-                'amount': self.safe_integer(baseAssets, 'precision'),
-                'cost': self.safe_integer(quoteAssets, 'precision'),
+                'price': self.safe_number(market, 'price_increment'),
+                'amount': self.safe_number(market, 'quantity_increment'),
             },
             'limits': {
                 'amount': {
@@ -1636,12 +1671,19 @@ class foxbit(Exchange, ImplicitAPI):
     def parse_ticker(self, ticker: dict, market: Market = None) -> Ticker:
         marketId = self.safe_string(ticker, 'market_symbol')
         symbol = self.safe_symbol(marketId, market, None, 'spot')
-        rolling_24h = ticker['rolling_24h']
+        rolling_24h = self.safe_dict(ticker, 'rolling_24h')
         best = self.safe_dict(ticker, 'best')
         bestAsk = self.safe_dict(best, 'ask')
         bestBid = self.safe_dict(best, 'bid')
-        lastTrade = ticker['last_trade']
+        lastTrade = self.safe_dict(ticker, 'last_trade')
         lastPrice = self.safe_string(lastTrade, 'price')
+        change = self.safe_string(rolling_24h, 'price_change')
+        percentage = self.safe_string(rolling_24h, 'price_change_percent')
+        # never-traded markets report all-zero placeholders instead of omitting the values
+        if Precise.string_eq(lastPrice, '0'):
+            lastPrice = None
+            change = None
+            percentage = None
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': self.parse_date(self.safe_string(lastTrade, 'date')),
@@ -1657,8 +1699,8 @@ class foxbit(Exchange, ImplicitAPI):
             'close': lastPrice,
             'last': lastPrice,
             'previousClose': None,
-            'change': self.safe_string(rolling_24h, 'price_change'),
-            'percentage': self.safe_string(rolling_24h, 'price_change_percent'),
+            'change': change,
+            'percentage': percentage,
             'average': None,
             'baseVolume': self.safe_string(rolling_24h, 'volume'),
             'quoteVolume': self.safe_string(rolling_24h, 'quote_volume'),
@@ -1676,6 +1718,7 @@ class foxbit(Exchange, ImplicitAPI):
         ]
 
     def parse_trade(self, trade: dict, market: Market = None) -> Trade:
+        tradeMarket = self.safe_market(self.safe_string(trade, 'market_symbol'), market)
         timestamp = self.parse_date(self.safe_string(trade, 'created_at'))
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'volume', self.safe_string(trade, 'quantity'))
@@ -1683,7 +1726,7 @@ class foxbit(Exchange, ImplicitAPI):
         side = self.safe_string_lower(trade, 'taker_side', privateSideField)
         cost = Precise.string_mul(price, amount)
         fee = {
-            'currency': self.safe_symbol(self.safe_string(trade, 'fee_currency_symbol')),
+            'currency': self.safe_currency_code(self.safe_string(trade, 'fee_currency_symbol')),
             'cost': self.safe_number(trade, 'fee'),
             'rate': None,
         }
@@ -1692,20 +1735,20 @@ class foxbit(Exchange, ImplicitAPI):
             'info': trade,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': self.safe_string(market, 'symbol'),
-            'order': None,
+            'symbol': tradeMarket['symbol'],
+            'order': self.safe_string(trade, 'order_id'),
             'type': None,
             'side': side,
-            'takerOrMaker': None,
+            'takerOrMaker': self.safe_string_lower(trade, 'role'),
             'price': price,
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market)
+        }, tradeMarket)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
-            'PARTIALLY_CANCELED': 'open',
+            'PARTIALLY_CANCELED': 'canceled',
             'ACTIVE': 'open',
             'PARTIALLY_FILLED': 'open',
             'FILLED': 'closed',
@@ -1716,10 +1759,12 @@ class foxbit(Exchange, ImplicitAPI):
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         symbol = self.safe_string(order, 'market_symbol')
-        if market is None and symbol is not None:
-            market = self.market(symbol)
+        marketResolved = market
         if market is not None:
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol')
+        elif symbol is not None:
+            marketResolved = self.market(symbol)
+            symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.parse_date(self.safe_string(order, 'created_at'))
         price = self.safe_string(order, 'price')
         filled = self.safe_string(order, 'quantity_executed')
@@ -1728,15 +1773,11 @@ class foxbit(Exchange, ImplicitAPI):
         amount = None
         if remaining is not None and filled is not None:
             amount = Precise.string_add(remaining, filled)
-        cost = self.safe_string(order, 'funds_received')
-        if (cost is None) or (cost == ''):
-            priceAverage = self.safe_string(order, 'price_avg')
-            priceToCalculate = self.safe_string(order, 'price', priceAverage)
-            cost = Precise.string_mul(priceToCalculate, amount)
+        cost = Precise.string_mul(self.safe_string(order, 'price_avg'), filled)
         side = self.safe_string_lower(order, 'side')
-        feeCurrency = self.safe_string_upper(market, 'quoteId')
+        feeCurrency = self.safe_string_upper(marketResolved, 'quoteId')
         if side == 'buy':
-            feeCurrency = self.safe_string_upper(market, 'baseId')
+            feeCurrency = self.safe_string_upper(marketResolved, 'baseId')
         return self.safe_order({
             'id': self.safe_string(order, 'id'),
             'info': order,
@@ -1745,8 +1786,8 @@ class foxbit(Exchange, ImplicitAPI):
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
             'status': self.parse_order_status(self.safe_string(order, 'state')),
-            'symbol': self.safe_string(market, 'symbol'),
-            'type': self.safe_string(order, 'type'),
+            'symbol': self.safe_string(marketResolved, 'symbol'),
+            'type': self.safe_string_lower(order, 'type'),
             'timeInForce': self.safe_string(order, 'time_in_force'),
             'postOnly': self.safe_bool(order, 'post_only'),
             'reduceOnly': None,
@@ -1767,7 +1808,7 @@ class foxbit(Exchange, ImplicitAPI):
             },
         })
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         network = self.safe_dict(depositAddress, 'network')
         networkId = self.safe_string(network, 'code')
         currencyCode = self.safe_currency_code(None, currency)
@@ -1780,19 +1821,24 @@ class foxbit(Exchange, ImplicitAPI):
             'info': depositAddress,
         }
 
-    def parse_transaction_status(self, status: Str):
+    def parse_transaction_status(self, status: Str) -> Str:
         statuses = {
             # BOTH
             'SUBMITTING': 'pending',
             'SUBMITTED': 'pending',
             'REJECTED': 'failed',
+            'AWAITING_TRAVEL_RULE': 'pending',
+            'AWAITING_TRAVEL_RULE_REVIEW': 'pending',
             # DEPOSIT-SPECIFIC
             'CANCELLED': 'canceled',
             'ACCEPTED': 'ok',
             'WARNING': 'pending',
             'UNBLOCKED': 'pending',
             'BLOCKED': 'pending',
+            'MANUAL_CHARGEBACK_INITIATED': 'pending',
+            'CHARGEDBACK': 'failed',
             # WITHDRAWAL-SPECIFIC
+            'AWAITING_CONFIRMATION': 'pending',
             'PROCESSING': 'pending',
             'CANCELED': 'canceled',
             'FAILED': 'failed',
@@ -1800,13 +1846,10 @@ class foxbit(Exchange, ImplicitAPI):
         }
         return self.safe_string(statuses, status, status)
 
-    def parse_transaction(self, transaction: object, currency: Currency = None, since: Int = None, limit: Int = None) -> Transaction:
-        cryptoDetails = self.safe_dict(transaction, 'details_crypto')
+    def parse_transaction(self, transaction: dict, currency: Currency = None) -> Transaction:
+        cryptoDetails = self.safe_dict(transaction, 'details_crypto', transaction)
         address = self.safe_string_2(cryptoDetails, 'receiving_address', 'destination_address')
-        sn = self.safe_string(transaction, 'sn')
-        type = 'withdrawal'
-        if sn is not None and sn[0] == 'D':
-            type = 'deposit'
+        tag = self.safe_string(cryptoDetails, 'destination_tag')
         fee = self.safe_string(transaction, 'fee', '0')
         amount = self.safe_string(transaction, 'amount')
         currencySymbol = self.safe_string(transaction, 'currency_symbol')
@@ -1831,14 +1874,14 @@ class foxbit(Exchange, ImplicitAPI):
             'txid': self.safe_string(cryptoDetails, 'transaction_id'),
             'timestamp': timestamp,
             'datetime': datetime,
-            'network': self.safe_string(transaction, 'network_code'),
+            'network': self.network_id_to_code(self.safe_string(cryptoDetails, 'network_code'), currencyCode),
             'address': address,
             'addressTo': address,
             'addressFrom': None,
-            'tag': self.safe_string(transaction, 'destination_tag'),
-            'tagTo': self.safe_string(transaction, 'destination_tag'),
+            'tag': tag,
+            'tagTo': tag,
             'tagFrom': None,
-            'type': type,
+            'type': None,
             'amount': self.parse_number(amount),
             'currency': currencyCode,
             'status': status,
@@ -1887,15 +1930,14 @@ class foxbit(Exchange, ImplicitAPI):
         }
         if amount is None:
             raise ArgumentsRequired(self.id + ' parseLedgerEntry() requires a amount argument')
-        if amount < 0:
-            direction = 'out'
-            if amount is None:
-                raise ArgumentsRequired(self.id + ' parseLedgerEntry() requires a amount argument')
-            realAmount = amount * -1
         if balance is None:
             raise ExchangeError(self.id + ' parseLedgerEntry() missing balance')
-        if amount is None:
-            raise ArgumentsRequired(self.id + ' parseLedgerEntry() requires a amount argument')
+        before = None
+        if amount is not None and balance is not None:
+            before = balance - amount
+            if 0 > amount:
+                direction = 'out'
+                realAmount = -amount
         return {
             'id': id,
             'info': item,
@@ -1908,71 +1950,77 @@ class foxbit(Exchange, ImplicitAPI):
             'type': type,
             'currency': currencySymbol,
             'amount': realAmount,
-            'before': balance - amount,
+            'before': before,
             'after': balance,
             'status': 'ok',
             'fee': fee,
         }
 
-    def sign(self, path: object, api: object = [], method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = [], method: str = 'GET', params: dict = {}) -> dict:
         version = api[0]
         urlPath = api[1]
         fullPath = '/rest/' + version + '/' + self.implode_params(path, params)
         if version == 'status':
             fullPath = '/status'
             urlPath = 'status'
-        url = self.urls['api'][urlPath] + fullPath
-        params = self.omit(params, self.extract_params(path))
+        apiUrl = self.safe_string(self.urls['api'], urlPath)
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + fullPath
+        paramsOmitted = self.omit(params, self.extract_params(path))
         timestamp = self.milliseconds()
         query = ''
         signatureQuery = ''
         if method == 'GET':
-            paramKeys = list(params.keys())
+            paramsCopy = self.extend({}, paramsOmitted)
+            paramKeys = list(paramsCopy.keys())
             paramKeysLength = len(paramKeys)
+            lastKeyIndex = paramKeysLength - 1
             if paramKeysLength > 0:
-                query = self.urlencode(params)
+                query = self.urlencode(paramsOmitted)
                 url += '?' + query
             for i in range(0, len(paramKeys)):
                 key = paramKeys[i]
-                value = self.safe_string(params, key)
+                value = self.safe_string(paramsOmitted, key)
                 if value is not None:
                     signatureQuery += key + '=' + value
-                if i < paramKeysLength - 1:
+                if i < lastKeyIndex:
                     signatureQuery += '&'
-        if method == 'POST' or method == 'PUT':
-            body = self.json(params)
+        requestBody = None
         bodyToSignature = ''
-        if body is not None:
-            bodyToSignature = body
-        headers = {
+        if method == 'POST' or method == 'PUT':
+            jsonBody = self.json(paramsOmitted)
+            requestBody = jsonBody
+            bodyToSignature = jsonBody
+        headersValue = {
             'Content-Type': 'application/json',
             'X-FB-CLIENT': 'ccxt',
             'X-FB-CLIENT-VERSION': self.get_ccxt_version(),
         }
         if urlPath == 'private':
             self.check_required_credentials()
-            preHash = self.number_to_string(timestamp) + method + fullPath + signatureQuery + bodyToSignature
+            preHash = str(timestamp) + method + fullPath + signatureQuery + bodyToSignature
             signature = self.hmac(self.encode(preHash), self.encode(self.secret), hashlib.sha256, 'hex')
-            headers['X-FB-ACCESS-KEY'] = self.apiKey
-            headers['X-FB-ACCESS-TIMESTAMP'] = self.number_to_string(timestamp)
-            headers['X-FB-ACCESS-SIGNATURE'] = signature
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            headersValue['X-FB-ACCESS-KEY'] = self.apiKey
+            headersValue['X-FB-ACCESS-TIMESTAMP'] = str(timestamp)
+            headersValue['X-FB-ACCESS-SIGNATURE'] = signature
+        return {'url': url, 'method': method, 'body': requestBody, 'headers': headersValue}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None
         error = self.safe_dict(response, 'error')
-        code = self.safe_string(error, 'code')
+        codeError = self.safe_string(error, 'code')
         details = self.safe_list(error, 'details')
-        message = self.safe_string(error, 'message')
+        message = self.safe_string(error, 'message', '')
         detailsString = ''
         if details is not None:
             for i in range(0, len(details)):
-                detailsString = detailsString + details[i] + ' '
+                detailsString = detailsString + self.safe_string(details, i, '') + ' '
         if error is not None:
             feedback = self.id + ' ' + message + ' details: ' + detailsString
             self.throw_broadly_matched_exception(self.exceptions['broad'], message, feedback)
             self.throw_broadly_matched_exception(self.exceptions['broad'], detailsString, feedback)
-            self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
+            self.throw_exactly_matched_exception(self.exceptions['exact'], codeError, feedback)
             raise ExchangeError(feedback)
         return None

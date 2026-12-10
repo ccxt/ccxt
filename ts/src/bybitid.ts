@@ -1,12 +1,14 @@
 
 //  ---------------------------------------------------------------------------
 
-import bybit from './bybit.js';
+import bybit from './abstract/bybitid.js';
+import { PermissionDenied } from './base/errors.js';
+import type { Dict } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class bybitid extends bybit {
-    override describe (): any {
+    override describe (): Dict {
         // Bybit Indonesia serves the same v5 API as the global exchange, with the
         // same product categories (spot, linear, inverse, option) but its own
         // listings and accounts, so only the identity and hostname differ here.
@@ -25,6 +27,9 @@ export default class bybitid extends bybit {
                 ],
                 'fees': 'https://help.bybit.com/hc/en-us/articles/360039261154',
                 'referral': undefined,
+            },
+            'httpExceptions': {
+                '403': PermissionDenied, // error:The Amazon CloudFront distribution is configured to block access from your country
             },
         });
     }

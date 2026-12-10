@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges.prediction;
 import io.github.ccxt.api.prediction.MyriadApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.ws.*;
 import io.github.ccxt.Client;
@@ -37,7 +36,7 @@ public class Myriad extends MyriadApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "myriad" );
@@ -304,40 +303,41 @@ public class Myriad extends MyriadApi
      * @param {int} [params.limit] max number of markets to collect (defaults to options.fetchMarketsLimit, 1000); stops the pagination once reached
      * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<Object> fetchMarkets(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    }
+
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object queries = (List<Object>)(this.parseSearchQueries(parameters));
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("query", "queries")));
-            Object queriesLength = ((List<?>)queries).size();
-            Object rawMarkets = new ArrayList<Object>(Arrays.asList());
-            if (Helpers.isGreaterThan(queriesLength, 0))
+        List<Object> queries = this.parseSearchQueries(parameters);
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("query", "queries")));
+        Integer queriesLength = queries.size();
+        List<Object> rawMarkets = new ArrayList<Object>(Arrays.asList());
+        if ((queriesLength != null && queriesLength > 0))
+        {
+            rawMarkets = (this.fetchRawMarketsBySearch(queries, rest)).join();
+        } else
+        {
+            rawMarkets = (this.fetchRawMarketsList(rest)).join();
+        }
+        List<Object> flatMarkets = new ArrayList<Object>(Arrays.asList());
+        Map<String, Object> eventsDict = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < rawMarkets.size(); i++)
+        {
+            Map<String, Object> raw = (Map<String, Object>) (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> m = this.parseMyriadMarket(raw, null);
+            flatMarkets.add(m);
+            Map<String, Object> ev = this.parseMarketToEvent(raw, m);
+            String evKey = this.safeString(ev, "event");
+            if (!java.util.Objects.equals(evKey, null))
             {
-                rawMarkets = (this.fetchRawMarketsBySearch(queries, rest)).join();
-            } else
-            {
-                rawMarkets = (this.fetchRawMarketsList(rest)).join();
+                eventsDict.put(evKey, ev);
             }
-            List<Object> flatMarkets = new ArrayList<Object>(Arrays.asList());
-            Map<String, Object> eventsDict = new HashMap<String, Object>() {{}};
-            for (var i = 0; i < ((List<?>)rawMarkets).size(); i++)
-            {
-                Object raw = (rawMarkets == null || i < 0 || i >= ((List<?>)rawMarkets).size() ? null : ((List<?>)rawMarkets).get(i));
-                Object m = this.parseMyriadMarket((Map<String, Object>) (raw));
-                ((List<Object>)flatMarkets).add(m);
-                Object ev = this.parseMarketToEvent((Map<String, Object>) (raw), m);
-                String evKey = this.safeString(ev, "event");
-                if (!java.util.Objects.equals(evKey, null))
-                {
-                    ((Map<String, Object>)eventsDict).put((String)evKey, ev);
-                }
-            }
-            this.events = eventsDict;
-            return flatMarkets;
-        });
+        }
+        this.events = eventsDict;
+        return flatMarkets;
 
     }
 
@@ -353,43 +353,42 @@ public class Myriad extends MyriadApi
      * @param {string} [params.state] 'open', 'closed' or 'resolved', defaults to options.defaultMarketStatus
      * @returns {object[]} an array of raw myriad market objects
      */
-    public CompletableFuture<Object> fetchRawMarketsBySearch(Object queries, Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchRawMarketsBySearch(List<Object> queries, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsBySearchCore(queries, parameters));
+    }
+
+    private List<Object> fetchRawMarketsBySearchCore(List<Object> queries, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50));
-            String state = this.safeString(parameters, "state", this.safeString(this.options, "defaultMarketStatus", "open"));
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("limit", "state")));
-            Map<String, Object> seen = new HashMap<String, Object>() {{}};
-            List<Object> rawMarkets = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)queries).size(); i++)
+        Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50));
+        String state = this.safeString(parameters, "state", this.safeString(this.options, "defaultMarketStatus", "open"));
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("limit", "state")));
+        Map<String, Object> seen = new HashMap<String, Object>() {{}};
+        List<Object> rawMarkets = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < queries.size(); i++)
+        {
+            Object q = (queries == null || i < 0 || i >= queries.size() ? null : queries.get(i));
+            Map<String, Object> response = (this.myriadPublicGetMarkets(this.extend(new HashMap<String, Object>() {{
+                put( "keyword", q );
+                put( "state", state );
+                put( "limit", limit );
+            }}, rest))).join();
+            List<Map<String, Object>> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            for (var j = 0; j < found.size(); j++)
             {
-                Object q = (queries == null || i < 0 || i >= ((List<?>)queries).size() ? null : ((List<?>)queries).get(i));
-                Map<String, Object> response = (this.myriadPublicGetMarkets(this.extend(new HashMap<String, Object>() {{
-                    put( "keyword", q );
-                    put( "state", state );
-                    put( "limit", limit );
-                }}, rest))).join();
-                Object responseIsArray = (response instanceof List);
-                Object foundList = ((Boolean.TRUE.equals(responseIsArray))) ? response : this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-                Object found = (((!java.util.Objects.equals(foundList, null)))) ? foundList : new ArrayList<Object>(Arrays.asList());
-                for (var j = 0; j < ((List<?>)found).size(); j++)
+                Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                String networkId = this.safeString(raw, "networkId", "");
+                String marketId = this.safeString(raw, "id", "");
+                String key = ((networkId + ":") + marketId);
+                if (!(seen.containsKey(key)))
                 {
-                    Object raw = (found == null || j < 0 || j >= ((List<?>)found).size() ? null : ((List<?>)found).get(j));
-                    String networkId = this.safeString(raw, "networkId");
-                    String marketId = this.safeString(raw, "id");
-                    Object key = Helpers.add((networkId + ":"), marketId);
-                    if (!(seen.containsKey(key)))
-                    {
-                        ((Map<String, Object>)seen).put((String)key, true);
-                        ((List<Object>)rawMarkets).add(raw);
-                    }
+                    seen.put(key, true);
+                    rawMarkets.add(raw);
                 }
             }
-            return rawMarkets;
-        });
+        }
+        return rawMarkets;
 
     }
 
@@ -403,58 +402,56 @@ public class Myriad extends MyriadApi
      * @param {string} [params.state] 'open', 'closed' or 'resolved', defaults to options.defaultMarketStatus
      * @returns {object[]} an array of raw myriad market objects
      */
-    public CompletableFuture<Object> fetchRawMarketsList(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchRawMarketsList(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketsListCore(parameters));
+    }
+
+    private List<Object> fetchRawMarketsListCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Long limit = this.safeInteger(this.options, "defaultFetchMarketsLimit", 50);
-            // scope the listing: without a search query loadMarkets would otherwise page through
-            // every open myriad market. Cap the total number of markets collected.
-            Long maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000));
-            String state = this.safeString2(parameters, "state", "status", this.safeString(this.options, "defaultMarketStatus", "open"));
-            // include both AMM and order-book markets so order-book trading methods can resolve their markets
-            String tradingModel = this.safeString2(parameters, "tradingModel", "trading_model", this.safeString(this.options, "defaultTradingModel", "all"));
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("state", "status", "limit", "tradingModel", "trading_model")));
-            List<Object> allRawMarkets = new ArrayList<Object>(Arrays.asList());
-            // track the running count with an explicit counter (avoids inline array .length / .slice,
-            // which the regex transpiler otherwise mistakes for string strlen()/mb_substr())
-            Object collected = 0;
-            Object page = 1;
-            while (true)
+        Long limit = this.safeInteger(this.options, "defaultFetchMarketsLimit", 50);
+        // scope the listing: without a search query loadMarkets would otherwise page through
+        // every open myriad market. Cap the total number of markets collected.
+        Long maxMarkets = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchMarketsLimit", 1000));
+        String state = this.safeString2(parameters, "state", "status", this.safeString(this.options, "defaultMarketStatus", "open"));
+        // include both AMM and order-book markets so order-book trading methods can resolve their markets
+        String tradingModel = this.safeString2(parameters, "tradingModel", "trading_model", this.safeString(this.options, "defaultTradingModel", "all"));
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("state", "status", "limit", "tradingModel", "trading_model")));
+        List<Object> allRawMarkets = new ArrayList<Object>(Arrays.asList());
+        // track the running count with an explicit counter (avoids inline array .length / .slice,
+        // which the regex transpiler otherwise mistakes for string strlen()/mb_substr())
+        Integer collected = 0;
+        Long page = 1L;
+        while (true)
+        {
+            HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+            mapLiteral1.put("state", state);
+            mapLiteral1.put("limit", limit);
+            mapLiteral1.put("page", page);
+            mapLiteral1.put("trading_model", tradingModel);
+            Map<String, Object> response = (this.myriadPublicGetMarkets(this.extend(mapLiteral1, rest))).join();
+            List<Object> rawMarkets = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            Integer rawMarketsLength = rawMarkets.size();
+            if (java.util.Objects.equals(rawMarketsLength, 0))
             {
-                final Object finalPage = page;
-                Map<String, Object> response = (this.myriadPublicGetMarkets(this.extend(new HashMap<String, Object>() {{
-                    put( "state", state );
-                    put( "limit", limit );
-                    put( "page", finalPage );
-                    put( "trading_model", tradingModel );
-                }}, rest))).join();
-                Object responseIsArray = (response instanceof List);
-                Object rawMarketsList = ((Boolean.TRUE.equals(responseIsArray))) ? response : this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-                Object rawMarkets = (((!java.util.Objects.equals(rawMarketsList, null)))) ? rawMarketsList : new ArrayList<Object>(Arrays.asList());
-                Object rawMarketsLength = ((List<?>)rawMarkets).size();
-                if (java.util.Objects.equals(rawMarketsLength, 0))
+                break;
+            }
+            for (var i = 0; (rawMarketsLength != null && i < rawMarketsLength); i++)
+            {
+                if ((maxMarkets != null && (collected == null || collected < maxMarkets)))
                 {
-                    break;
-                }
-                for (var i = 0; Helpers.isLessThan(i, rawMarketsLength); i++)
-                {
-                    if (Helpers.isLessThan(collected, maxMarkets))
-                    {
-                        ((List<Object>)allRawMarkets).add((rawMarkets == null || i < 0 || i >= ((List<?>)rawMarkets).size() ? null : ((List<?>)rawMarkets).get(i)));
-                        collected = this.sum(collected, 1);
-                    }
-                }
-                page = this.sum(page, 1);
-                if (Helpers.isLessThan(rawMarketsLength, limit) || Helpers.isGreaterThanOrEqual(collected, maxMarkets))
-                {
-                    break;
+                    allRawMarkets.add((rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i)));
+                    collected = allRawMarkets.size();
                 }
             }
-            return allRawMarkets;
-        });
+            page = (page + 1L);
+            if ((limit != null && (rawMarketsLength == null || rawMarketsLength < limit)) || (maxMarkets == null || (collected != null && collected >= maxMarkets)))
+            {
+                break;
+            }
+        }
+        return allRawMarkets;
 
     }
 
@@ -467,25 +464,26 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction event structure](https://docs.ccxt.com/#/?id=prediction-event-structure)
      */
-    public CompletableFuture<PredictionEvent> fetchEvent(String id, Object... optionalArgs)
+    public CompletableFuture<PredictionEvent> fetchEvent(String id, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchEventCore(id, parameters)).thenApply(PredictionEvent::new);
+    }
+
+    private Object fetchEventCore(String id, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (((String)id).indexOf(":") < 0)
-            {
-                Object rawQuestion = (this.fetchRawQuestionById(id, parameters)).join();
-                Object orderBookEvent = this.parseEvent((Map<String, Object>) (rawQuestion));
-                this.indexEventOutcomes(orderBookEvent);
-                return orderBookEvent;
-            }
-            Object response = (this.fetchRawMarketById(id, parameters)).join();
-            Object market = this.parseMyriadMarket((Map<String, Object>) (response));
-            Object eventVar = this.parseMarketToEvent((Map<String, Object>) (response), market);
-            this.indexEventOutcomes(eventVar);
-            return eventVar;
-        }).thenApply(PredictionEvent::new);
+        if (id.indexOf(":") < 0)
+        {
+            Map<String, Object> rawQuestion = (this.fetchRawQuestionById(id, parameters)).join();
+            Map<String, Object> orderBookEvent = this.parseEvent(this.extend(new HashMap<String, Object>() {{}}, rawQuestion));
+            this.indexEventOutcomes(orderBookEvent);
+            return orderBookEvent;
+        }
+        Map<String, Object> response = (this.fetchRawMarketById(id, parameters)).join();
+        Map<String, Object> market = this.parseMyriadMarket(response, null);
+        Map<String, Object> eventVar = this.parseMarketToEvent(response, market);
+        this.indexEventOutcomes(eventVar);
+        return eventVar;
 
     }
 
@@ -498,26 +496,27 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw myriad market object
      */
-    public CompletableFuture<Object> fetchRawMarketById(Object id, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchRawMarketById(String id, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawMarketByIdCore(id, parameters));
+    }
+
+    private Map<String, Object> fetchRawMarketByIdCore(String id, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // the unified event id is a composite networkId:marketId
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object parts = new ArrayList<Object>(Arrays.asList(((String)id).split(java.util.regex.Pattern.quote(":"))));
-            Object partsLength = ((List<?>)parts).size();
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (Helpers.isGreaterThan(partsLength, 1))
-            {
-                ((Map<String, Object>)request).put("network_id", this.safeString(parts, 0));
-                ((Map<String, Object>)request).put("id", this.safeString(parts, 1));
-            } else
-            {
-                ((Map<String, Object>)request).put("id", id);
-            }
-            return (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
-        });
+        // the unified event id is a composite networkId:marketId
+        List<Object> parts = new ArrayList<Object>(Arrays.asList(id.split(java.util.regex.Pattern.quote(":"))));
+        Integer partsLength = parts.size();
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if ((partsLength != null && partsLength > 1))
+        {
+            request.put("network_id", this.safeString(parts, 0));
+            request.put("id", this.safeString(parts, 1));
+        } else
+        {
+            request.put("id", id);
+        }
+        return (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
 
     }
 
@@ -530,49 +529,51 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the raw question object
      */
-    public CompletableFuture<Object> fetchRawQuestionById(Object id, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchRawQuestionById(String id, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionByIdCore(id, parameters));
+    }
+
+    private Map<String, Object> fetchRawQuestionByIdCore(String id, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", id );
-            }};
-            Object result = null;
-            try
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", id );
+        }};
+        Map<String, Object> result = null;
+        try
+        {
+            result = (this.myriadPublicGetQuestionsId(this.extend(request, parameters))).join();
+        } catch(Exception e)
+        {
+            Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+            if (((eCause instanceof RateLimitExceeded)) || ((eCause instanceof AuthenticationError)))
             {
-                result = (this.myriadPublicGetQuestionsId(this.extend(request, parameters))).join();
-            } catch(Exception e)
-            {
-                if ((Helpers.isInstance(e, RateLimitExceeded.class)) || (Helpers.isInstance(e, AuthenticationError.class)))
-                {
-                    throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
-                }
-                Map<String, Object> keywordRequest = new HashMap<String, Object>() {{
-                    put( "keyword", id );
-                    put( "limit", 50 );
-                }};
-                Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(keywordRequest, parameters))).join();
-                List<Object> questions = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-                Object questionsLength = ((List<?>)questions).size();
-                Object idLower = ((String)id).toLowerCase();
-                for (var i = 0; Helpers.isLessThan(i, questionsLength); i++)
-                {
-                    Map<String, Object> q = (Map<String, Object>) this.safeDict(questions, i, new HashMap<String, Object>() {{}});
-                    String qId = this.safeString(q, "id", "");
-                    String qSlug = this.safeString(q, "slug", "");
-                    String qTitle = this.safeString(q, "title", "");
-                    String qHandle = this.shortenSlug(qSlug);
-                    if ((java.util.Objects.equals(qId.toLowerCase(), idLower)) || (java.util.Objects.equals(qSlug.toLowerCase(), idLower)) || (java.util.Objects.equals(qTitle.toLowerCase(), idLower)) || ((!java.util.Objects.equals(qHandle, null)) && (java.util.Objects.equals(qHandle.toLowerCase(), idLower))))
-                    {
-                        return q;
-                    }
-                }
                 throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
             }
-            return result;
-        });
+            Map<String, Object> keywordRequest = new HashMap<String, Object>() {{
+                put( "keyword", id );
+                put( "limit", 50 );
+            }};
+            Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(keywordRequest, parameters))).join();
+            List<Object> questions = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            Integer questionsLength = questions.size();
+            String idLower = id.toLowerCase();
+            for (var i = 0; (questionsLength != null && i < questionsLength); i++)
+            {
+                Map<String, Object> q = this.safeDict(questions, i, new HashMap<String, Object>() {{}});
+                String qId = this.safeString(q, "id", "");
+                String qSlug = this.safeString(q, "slug", "");
+                String qTitle = this.safeString(q, "title", "");
+                String qHandle = this.shortenSlug(qSlug);
+                if ((java.util.Objects.equals(qId.toLowerCase(), idLower)) || (java.util.Objects.equals(qSlug.toLowerCase(), idLower)) || (java.util.Objects.equals(qTitle.toLowerCase(), idLower)) || ((!java.util.Objects.equals(qHandle, null)) && (java.util.Objects.equals(qHandle.toLowerCase(), idLower))))
+                {
+                    return q;
+                }
+            }
+            throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
+        }
+        return result;
 
     }
 
@@ -585,39 +586,38 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of raw myriad question objects
      */
-    public CompletableFuture<Object> fetchRawQuestionsBySearch(Object queries, Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchRawQuestionsBySearch(List<Object> queries, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsBySearchCore(queries, parameters));
+    }
+
+    private List<Object> fetchRawQuestionsBySearchCore(List<Object> queries, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50));
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("limit")));
-            Map<String, Object> seen = new HashMap<String, Object>() {{}};
-            List<Object> rawQuestions = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)queries).size(); i++)
+        Long limit = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "defaultFetchEventsLimit", 50));
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("limit")));
+        Map<String, Object> seen = new HashMap<String, Object>() {{}};
+        List<Object> rawQuestions = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < queries.size(); i++)
+        {
+            Object q = (queries == null || i < 0 || i >= queries.size() ? null : queries.get(i));
+            Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(new HashMap<String, Object>() {{
+                put( "keyword", q );
+                put( "limit", limit );
+            }}, rest))).join();
+            List<Map<String, Object>> found = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            for (var j = 0; j < found.size(); j++)
             {
-                Object q = (queries == null || i < 0 || i >= ((List<?>)queries).size() ? null : ((List<?>)queries).get(i));
-                Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(new HashMap<String, Object>() {{
-                    put( "keyword", q );
-                    put( "limit", limit );
-                }}, rest))).join();
-                Object responseIsArray = (response instanceof List);
-                Object foundList = ((Boolean.TRUE.equals(responseIsArray))) ? response : this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-                Object found = (((!java.util.Objects.equals(foundList, null)))) ? foundList : new ArrayList<Object>(Arrays.asList());
-                for (var j = 0; j < ((List<?>)found).size(); j++)
+                Map<String, Object> raw = (found == null || j < 0 || j >= found.size() ? null : found.get(j));
+                String questionId = this.safeString(raw, "id");
+                if ((!java.util.Objects.equals(questionId, null)) && !(seen.containsKey(questionId)))
                 {
-                    Object raw = (found == null || j < 0 || j >= ((List<?>)found).size() ? null : ((List<?>)found).get(j));
-                    String questionId = this.safeString(raw, "id");
-                    if ((!java.util.Objects.equals(questionId, null)) && !(seen.containsKey(questionId)))
-                    {
-                        ((Map<String, Object>)seen).put((String)questionId, true);
-                        ((List<Object>)rawQuestions).add(raw);
-                    }
+                    seen.put(questionId, true);
+                    rawQuestions.add(raw);
                 }
             }
-            return rawQuestions;
-        });
+        }
+        return rawQuestions;
 
     }
 
@@ -630,66 +630,63 @@ public class Myriad extends MyriadApi
      * @param {string} [params.state] optional question state filter when supported by the backend
      * @returns {object[]} an array of raw myriad question objects
      */
-    public CompletableFuture<Object> fetchRawQuestionsList(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchRawQuestionsList(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchRawQuestionsListCore(parameters));
+    }
+
+    private List<Object> fetchRawQuestionsListCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Long limit = this.safeInteger(this.options, "defaultFetchEventsLimit", 50);
-            Long maxQuestions = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchEventsLimit", 1000));
-            String state = this.safeString2(parameters, "state", "status", this.safeString(this.options, "defaultMarketStatus", "open"));
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("state", "status", "limit", "tradingModel", "trading_model")));
-            List<Object> allRawQuestions = new ArrayList<Object>(Arrays.asList());
-            Map<String, Object> seen = new HashMap<String, Object>() {{}};
-            Object collected = 0;
-            Object page = 1;
-            while (true)
+        Long limit = this.safeInteger(this.options, "defaultFetchEventsLimit", 50);
+        Long maxQuestions = this.safeInteger(parameters, "limit", this.safeInteger(this.options, "fetchEventsLimit", 1000));
+        String state = this.safeString2(parameters, "state", "status", this.safeString(this.options, "defaultMarketStatus", "open"));
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("state", "status", "limit", "tradingModel", "trading_model")));
+        List<Object> allRawQuestions = new ArrayList<Object>(Arrays.asList());
+        Map<String, Object> seen = new HashMap<String, Object>() {{}};
+        Integer collected = 0;
+        Long page = 1L;
+        while (true)
+        {
+            Map<String, Object> request = new HashMap<String, Object>();
+            request.put("limit", limit);
+            request.put("page", page);
+            if (!java.util.Objects.equals(state, null))
             {
-                final Object finalPage = page;
-                Map<String, Object> request = new HashMap<String, Object>() {{
-                    put( "limit", limit );
-                    put( "page", finalPage );
-                }};
-                if (!java.util.Objects.equals(state, null))
+                request.put("state", state);
+            }
+            Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(request, rest))).join();
+            List<Map<String, Object>> rawQuestions = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+            Integer rawQuestionsLength = rawQuestions.size();
+            if (java.util.Objects.equals(rawQuestionsLength, 0))
+            {
+                break;
+            }
+            for (var i = 0; (rawQuestionsLength != null && i < rawQuestionsLength); i++)
+            {
+                Map<String, Object> rawQuestion = (rawQuestions == null || i < 0 || i >= rawQuestions.size() ? null : rawQuestions.get(i));
+                String questionId = this.safeString(rawQuestion, "id");
+                if ((!java.util.Objects.equals(questionId, null)) && (seen.containsKey(questionId)))
                 {
-                    ((Map<String, Object>)request).put("state", state);
+                    continue;
                 }
-                Map<String, Object> response = (this.myriadPublicGetQuestions(this.extend(request, rest))).join();
-                Object responseIsArray = (response instanceof List);
-                Object rawQuestionsList = ((Boolean.TRUE.equals(responseIsArray))) ? response : this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-                Object rawQuestions = (((!java.util.Objects.equals(rawQuestionsList, null)))) ? rawQuestionsList : new ArrayList<Object>(Arrays.asList());
-                Object rawQuestionsLength = ((List<?>)rawQuestions).size();
-                if (java.util.Objects.equals(rawQuestionsLength, 0))
+                if (!java.util.Objects.equals(questionId, null))
                 {
-                    break;
+                    seen.put(questionId, true);
                 }
-                for (var i = 0; Helpers.isLessThan(i, rawQuestionsLength); i++)
+                if ((maxQuestions != null && (collected == null || collected < maxQuestions)))
                 {
-                    Object rawQuestion = (rawQuestions == null || i < 0 || i >= ((List<?>)rawQuestions).size() ? null : ((List<?>)rawQuestions).get(i));
-                    String questionId = this.safeString(rawQuestion, "id");
-                    if ((!java.util.Objects.equals(questionId, null)) && (seen.containsKey(questionId)))
-                    {
-                        continue;
-                    }
-                    if (!java.util.Objects.equals(questionId, null))
-                    {
-                        ((Map<String, Object>)seen).put((String)questionId, true);
-                    }
-                    if (Helpers.isLessThan(collected, maxQuestions))
-                    {
-                        ((List<Object>)allRawQuestions).add(rawQuestion);
-                        collected = this.sum(collected, 1);
-                    }
-                }
-                page = this.sum(page, 1);
-                if ((Helpers.isLessThan(rawQuestionsLength, limit)) || (Helpers.isGreaterThanOrEqual(collected, maxQuestions)))
-                {
-                    break;
+                    allRawQuestions.add(rawQuestion);
+                    collected = allRawQuestions.size();
                 }
             }
-            return allRawQuestions;
-        });
+            page = (page + 1L);
+            if (((limit != null && (rawQuestionsLength == null || rawQuestionsLength < limit))) || ((maxQuestions == null || (collected != null && collected >= maxQuestions))))
+            {
+                break;
+            }
+        }
+        return allRawQuestions;
 
     }
 
@@ -703,76 +700,79 @@ public class Myriad extends MyriadApi
      * @param {string} [params.address] the wallet address to query, defaults to this.walletAddress
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> fetchPositions(Object... optionalArgs)
+    public CompletableFuture<List<PredictionPosition>> fetchPositions(List<String> outcomes, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(outcomes, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchPositionsCore(List<String> outcomes, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // resolve the owner the same way fetchBalance does — derive from the configured privateKey
-            // when no explicit walletAddress/param is set, so a privateKey-only config works for both
-            Object outcomes = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            String address = this.safeString2(parameters, "address", "user", this.walletAddressOrUndefined());
-            if (java.util.Objects.equals(address, null))
+        // resolve the owner the same way fetchBalance does — derive from the configured privateKey
+        // when no explicit walletAddress/param is set, so a privateKey-only config works for both
+        String address = this.safeString2(parameters, "address", "user", this.walletAddressOrUndefined());
+        if (java.util.Objects.equals(address, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchPositions() requires a walletAddress or an address parameter")) ;
+        }
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("address", "user")));
+        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+        mapLiteral2.put("address", address);
+        Map<String, Object> response = (this.myriadPublicGetUsersAddressPortfolio(this.extend(mapLiteral2, rest))).join();
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "marketId": 170145,
+        //                 "marketTitle": "Will Base TGE in 2026?",
+        //                 "marketSlug": "will-base-tge-in-2026",
+        //                 "imageUrl": "https://cdn.polkamarkets.com/Qmacfs1qiiUW5cnMRUyzji393Vn2DcvNdydGukf1Xk82b6",
+        //                 "outcomeId": 0,
+        //                 "outcomeTitle": "Yes",
+        //                 "networkId": 56,
+        //                 "token": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
+        //                 "tokenId": null,
+        //                 "shares": 8.23666644,
+        //                 "price": 0.1214083400468503,
+        //                 "value": 0.9823048396344001,
+        //                 "profit": -0.017695160365599896,
+        //                 "roi": -0.017695160365599896,
+        //                 "totalProfit": -0.017695160365599927,
+        //                 "totalRoi": -0.017695160365599927,
+        //                 "positionFees": 0.02,
+        //                 "totalFees": 0.02,
+        //                 "winningsToClaim": false,
+        //                 "winningsClaimed": false,
+        //                 "voidedWinningsToClaim": false,
+        //                 "voidedWinningsClaimed": false,
+        //                 "status": "ongoing",
+        //                 "claimed": false,
+        //                 "executionMode": 0,
+        //                 "expiresAt": "2026-12-31 23:59:00",
+        //                 "eventId": null
+        //             }
+        //         ],
+        //         "pagination": {
+        //             "page": 1,
+        //             "limit": 20,
+        //             "total": 1,
+        //             "totalPages": 1,
+        //             "hasNext": false,
+        //             "hasPrev": false
+        //         }
+        //     }
+        //
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < data.size(); i++)
+        {
+            Map<String, Object> position = this.parsePredictionPosition(this.safeDict(data, i, new HashMap<String, Object>() {{}}), null);
+            if ((java.util.Objects.equals(outcomes, null)) || this.inArray(position.get("outcome"), outcomes))
             {
-                throw new ArgumentsRequired((this.id + " fetchPositions() requires a walletAddress or an address parameter")) ;
+                result.add(position);
             }
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("address", "user")));
-            final Object finalAddress = address;
-            Map<String, Object> response = (this.myriadPublicGetUsersAddressPortfolio(this.extend(new HashMap<String, Object>() {{
-                put( "address", finalAddress );
-            }}, rest))).join();
-            //
-            //     {
-            //         "data": [
-            //             {
-            //                 "marketId": 170145,
-            //                 "marketTitle": "Will Base TGE in 2026?",
-            //                 "marketSlug": "will-base-tge-in-2026",
-            //                 "imageUrl": "https://cdn.polkamarkets.com/Qmacfs1qiiUW5cnMRUyzji393Vn2DcvNdydGukf1Xk82b6",
-            //                 "outcomeId": 0,
-            //                 "outcomeTitle": "Yes",
-            //                 "networkId": 56,
-            //                 "token": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
-            //                 "tokenId": null,
-            //                 "shares": 8.23666644,
-            //                 "price": 0.1214083400468503,
-            //                 "value": 0.9823048396344001,
-            //                 "profit": -0.017695160365599896,
-            //                 "roi": -0.017695160365599896,
-            //                 "totalProfit": -0.017695160365599927,
-            //                 "totalRoi": -0.017695160365599927,
-            //                 "positionFees": 0.02,
-            //                 "totalFees": 0.02,
-            //                 "winningsToClaim": false,
-            //                 "winningsClaimed": false,
-            //                 "voidedWinningsToClaim": false,
-            //                 "voidedWinningsClaimed": false,
-            //                 "status": "ongoing",
-            //                 "claimed": false,
-            //                 "executionMode": 0,
-            //                 "expiresAt": "2026-12-31 23:59:00",
-            //                 "eventId": null
-            //             }
-            //         ],
-            //         "pagination": {
-            //             "page": 1,
-            //             "limit": 20,
-            //             "total": 1,
-            //             "totalPages": 1,
-            //             "hasNext": false,
-            //             "hasPrev": false
-            //         }
-            //     }
-            //
-            List<Object> data = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)data).size(); i++)
-            {
-                ((List<Object>)result).add(this.parsePredictionPosition((data == null || i < 0 || i >= data.size() ? null : data.get(i))));
-            }
-            return this.filterByArray(result, "outcome", outcomes, false);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        }
+        return result;
 
     }
 
@@ -785,43 +785,39 @@ public class Myriad extends MyriadApi
      * @param {object} [market] not used by myriad
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public Object parsePredictionPosition(Object position, Object... optionalArgs)
+    public Map<String, Object> parsePredictionPosition(Map<String, Object> position, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketSlug = this.safeString(position, "marketSlug", "");
         String outcomeTitle = this.safeString(position, "outcomeTitle", "");
-        Object outcome = this.slugToOutcomeSymbol(marketSlug, marketSlug, outcomeTitle);
-        Object marketSymbol = this.slugToMarketSymbol(marketSlug, marketSlug);
-        String networkId = this.safeString(position, "networkId");
-        String marketId = this.safeString(position, "marketId");
+        String outcome = this.slugToOutcomeSymbol(marketSlug, marketSlug, outcomeTitle);
+        String marketSymbol = this.slugToMarketSymbol(marketSlug, marketSlug);
         String outcomeId = this.safeString(position, "outcomeId");
-        Object id = ((Helpers.add((networkId + ":"), marketId) + "/") + outcomeId);
-        Double shares = this.safeNumber(position, "shares");
-        Double value = this.safeNumber(position, "value");
-        Double profit = this.safeNumber(position, "profit");
+        String id = ((((this.safeString(position, "networkId", "") + ":") + this.safeString(position, "marketId", "")) + "/") + this.safeString(position, "outcomeId", ""));
+        Double shares = this.safeNumber(position, "shares", null);
+        Double value = this.safeNumber(position, "value", null);
+        Double profit = this.safeNumber(position, "profit", null);
         String roi = this.safeString(position, "roi");
         String percentage = null;
         if (!java.util.Objects.equals(roi, null))
         {
             percentage = Precise.stringMul(roi, "100");
         }
-        final Object finalPercentage = percentage;
-        return this.safePredictionPosition(new HashMap<String, Object>() {{
-            put( "info", position );
-            put( "id", id );
-            put( "outcome", outcome );
-            put( "outcomeId", outcomeId );
-            put( "label", outcomeTitle );
-            put( "market", marketSymbol );
-            put( "contracts", shares );
-            put( "side", "long" );
-            put( "notional", value );
-            put( "markPrice", Myriad.this.safeNumber(position, "price") );
-            put( "unrealizedPnl", profit );
-            put( "percentage", Myriad.this.parseNumber(finalPercentage) );
-            put( "marginMode", "cash" );
-            put( "hedged", false );
-        }});
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("info", position);
+        mapLiteral3.put("id", id);
+        mapLiteral3.put("outcome", outcome);
+        mapLiteral3.put("outcomeId", outcomeId);
+        mapLiteral3.put("label", outcomeTitle);
+        mapLiteral3.put("market", marketSymbol);
+        mapLiteral3.put("contracts", shares);
+        mapLiteral3.put("side", "long");
+        mapLiteral3.put("notional", value);
+        mapLiteral3.put("markPrice", this.safeNumber(position, "price", null));
+        mapLiteral3.put("unrealizedPnl", profit);
+        mapLiteral3.put("percentage", this.parseNumber(percentage));
+        mapLiteral3.put("marginMode", "cash");
+        mapLiteral3.put("hedged", false);
+        return this.safePredictionPosition(mapLiteral3);
     }
 
     /**
@@ -836,57 +832,56 @@ public class Myriad extends MyriadApi
      * @param {float} [params.slippage] maximum slippage tolerance (default 0.005)
      * @returns {object} a quote object with price, shares, fees and the on-chain calldata
      */
-    public CompletableFuture<Object> fetchTradeQuote(String outcome, String side, Object amount, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchTradeQuote(String outcome, String side, Double amount, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradeQuoteCore(outcome, side, amount, parameters));
+    }
+
+    private Map<String, Object> fetchTradeQuoteCore(String outcome, String side, Double amount, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            (this.loadOutcome(outcome)).join();
-            Object outcomeObj = this.outcome(outcome);
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            Long outcomeId = this.safeInteger(info, "outcomeId");
-            Object sideStr = ((String)((String)side)).toLowerCase();
-            final Object finalSideStr = sideStr;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "market_id", Myriad.this.parseToInt(marketId) );
-                put( "network_id", Myriad.this.parseToInt(networkId) );
-                put( "outcome_id", outcomeId );
-                put( "action", finalSideStr );
-                put( "slippage", Myriad.this.safeNumber(parameters, "slippage", 0.005) );
-            }};
-            if (java.util.Objects.equals(sideStr, "buy"))
-            {
-                ((Map<String, Object>)request).put("value", amount);
-            } else
-            {
-                ((Map<String, Object>)request).put("shares", amount);
-            }
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("slippage")));
-            Map<String, Object> response = (this.myriadPublicPostMarketsQuote(this.extend(request, rest))).join();
-            //
-            //     {
-            //         "value": 10,
-            //         "shares": 21.566766528674936,
-            //         "shares_threshold": 21.45893269603156,
-            //         "price_average": 0.4636763692278168,
-            //         "price_before": 0.46100295,
-            //         "price_after": 0.46635187379825593,
-            //         "calldata": "0x1...680",
-            //         "net_amount": 10,
-            //         "fees": {
-            //             "treasury": 0,
-            //             "distributor": 0,
-            //             "fee": 0
-            //         }
-            //     }
-            //
-            return this.parseTradeQuote((Map<String, Object>) (this.extend(response, new HashMap<String, Object>() {{
-                put( "action", finalSideStr );
-            }})), ((Object)outcomeObj));
-        });
+        (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> outcomeObj = this.outcome(outcome);
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId");
+        String marketId = this.safeString(info, "marketId");
+        Long outcomeId = this.safeInteger(info, "outcomeId");
+        String sideStr = side.toLowerCase();
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("market_id", this.parseToInt(marketId));
+        request.put("network_id", this.parseToInt(networkId));
+        request.put("outcome_id", outcomeId);
+        request.put("action", sideStr);
+        request.put("slippage", this.safeNumber(parameters, "slippage", 0.005));
+        if (java.util.Objects.equals(sideStr, "buy"))
+        {
+            request.put("value", amount);
+        } else
+        {
+            request.put("shares", amount);
+        }
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("slippage")));
+        Map<String, Object> response = (this.myriadPublicPostMarketsQuote(this.extend(request, rest))).join();
+        //
+        //     {
+        //         "value": 10,
+        //         "shares": 21.566766528674936,
+        //         "shares_threshold": 21.45893269603156,
+        //         "price_average": 0.4636763692278168,
+        //         "price_before": 0.46100295,
+        //         "price_after": 0.46635187379825593,
+        //         "calldata": "0x1...680",
+        //         "net_amount": 10,
+        //         "fees": {
+        //             "treasury": 0,
+        //             "distributor": 0,
+        //             "fee": 0
+        //         }
+        //     }
+        //
+        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+        mapLiteral4.put("action", sideStr);
+        return this.parseTradeQuote(this.extend(response, mapLiteral4), outcomeObj);
 
     }
 
@@ -899,7 +894,7 @@ public class Myriad extends MyriadApi
      * @param {object} [market] the outcome the quote belongs to
      * @returns {object} a quote object
      */
-    public Map<String, Object> parseTradeQuote(Map<String, Object> quote, Object... optionalArgs)
+    public Map<String, Object> parseTradeQuote(Map<String, Object> quote, Object market)
     {
         //
         //     {
@@ -918,116 +913,115 @@ public class Myriad extends MyriadApi
         //         }
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         return new HashMap<String, Object>() {{
             put( "outcome", Myriad.this.safeString(market, "outcome") );
             put( "side", Myriad.this.safeStringLower(quote, "action") );
-            put( "value", Myriad.this.safeNumber(quote, "value") );
-            put( "shares", Myriad.this.safeNumber(quote, "shares") );
-            put( "sharesThreshold", Myriad.this.safeNumber(quote, "shares_threshold") );
-            put( "priceAverage", Myriad.this.safeNumber(quote, "price_average") );
-            put( "priceBefore", Myriad.this.safeNumber(quote, "price_before") );
-            put( "priceAfter", Myriad.this.safeNumber(quote, "price_after") );
-            put( "netAmount", Myriad.this.safeNumber(quote, "net_amount") );
-            put( "fees", Myriad.this.safeDict(quote, "fees") );
+            put( "value", Myriad.this.safeNumber(quote, "value", null) );
+            put( "shares", Myriad.this.safeNumber(quote, "shares", null) );
+            put( "sharesThreshold", Myriad.this.safeNumber(quote, "shares_threshold", null) );
+            put( "priceAverage", Myriad.this.safeNumber(quote, "price_average", null) );
+            put( "priceBefore", Myriad.this.safeNumber(quote, "price_before", null) );
+            put( "priceAfter", Myriad.this.safeNumber(quote, "price_after", null) );
+            put( "netAmount", Myriad.this.safeNumber(quote, "net_amount", null) );
+            put( "fees", Myriad.this.safeDict(quote, "fees", null) );
             put( "calldata", Myriad.this.safeString(quote, "calldata") );
             put( "info", quote );
         }};
     }
 
-    public Object signEvmTransaction(Object tx, Object privateKey)
+    public String signEvmTransaction(Map<String, Object> tx, String privateKey)
     {
         // builds and signs an EIP-1559 (type 0x02) transaction, returning the signed raw tx hex.
         // tx fields (nonce/gas/fees/value) are hex strings; chainId is an int. Verified
         // byte-identical to ethers' serialization
-        Object accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
-        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex(this.safeInteger(tx, "chainId"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
+        String accessList = this.rlpEncodeList(new ArrayList<Object>(Arrays.asList()));
+        List<Object> fields = new ArrayList<Object>(Arrays.asList(this.rlpEncodeBytes(this.intToRlpHex((Long) (this.safeInteger(tx, "chainId")))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "nonce"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxPriorityFeePerGas"))), this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "maxFeePerGas"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "gasLimit"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "to"))),
+            this.rlpEncodeBytes(this.hexToRlpBytes(this.safeString(tx, "value", "0x0"))), this.rlpEncodeBytes(this.remove0xPrefix(this.safeString(tx, "data", "0x"))), accessList));
         String payload = ("02" + this.rlpEncodeList(fields));
-        Object hashHex = this.hash(this.base16ToBinary(payload), keccak(), "hex");
-        Object signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
-        String rHex = this.safeString(signature, "r");
-        String sHex = this.safeString(signature, "s");
-        if (java.util.Objects.equals(rHex, null))
+        String hashHex = this.hash(this.base16ToBinary(payload), keccak());
+        Map<String,Object> signature = ecdsa(hashHex, this.remove0xPrefix(privateKey), secp256k1(), null);
+        String rHexRaw = this.safeString(signature, "r", "");
+        if (java.util.Objects.equals(rHexRaw, ""))
         {
             throw new ExchangeError((this.id + " signEvmTransaction() missing rHex")) ;
         }
-        Object rHexLength = rHex.length();
-        if (!Helpers.isEqual((Helpers.mod(rHexLength, 2)), 0))
-        {
-            rHex = ("0" + rHex);
-        }
-        if (java.util.Objects.equals(sHex, null))
+        String sHexRaw = this.safeString(signature, "s", "");
+        if (java.util.Objects.equals(sHexRaw, ""))
         {
             throw new ExchangeError((this.id + " signEvmTransaction() missing sHex")) ;
         }
-        Object sHexLength = sHex.length();
-        if (!Helpers.isEqual((Helpers.mod(sHexLength, 2)), 0))
-        {
-            sHex = ("0" + sHex);
-        }
+        String rHex = this.padHexToEven(rHexRaw);
+        String sHex = this.padHexToEven(sHexRaw);
         Long yParity = this.safeInteger(signature, "v");
         List<Object> signedFields = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)fields).size(); i++)
+        for (var i = 0; i < fields.size(); i++)
         {
-            ((List<Object>)signedFields).add((fields == null || i < 0 || i >= fields.size() ? null : fields.get(i)));
+            signedFields.add((fields == null || i < 0 || i >= fields.size() ? null : fields.get(i)));
         }
-        ((List<Object>)signedFields).add(this.rlpEncodeBytes(this.intToRlpHex(yParity)));
-        ((List<Object>)signedFields).add(this.rlpEncodeBytes(rHex));
-        ((List<Object>)signedFields).add(this.rlpEncodeBytes(sHex));
+        signedFields.add(this.rlpEncodeBytes(this.intToRlpHex(yParity)));
+        signedFields.add(this.rlpEncodeBytes(rHex));
+        signedFields.add(this.rlpEncodeBytes(sHex));
         return ("0x02" + this.rlpEncodeList(signedFields));
     }
 
-    public CompletableFuture<Object> ethRpc(Object rpcUrl, Object method, Object rpcParams)
+    public CompletableFuture<Object> ethRpc(String rpcUrl, Object method, Object rpcParams)
+    {
+        return BaseExchange.supplyAsync(() -> this.ethRpcCore(rpcUrl, method, rpcParams));
+    }
+
+    private Object ethRpcCore(String rpcUrl, Object method, Object rpcParams)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Map<String, Object> payload = new HashMap<String, Object>() {{
-                put( "jsonrpc", "2.0" );
-                put( "id", 1 );
-                put( "method", method );
-                put( "params", rpcParams );
-            }};
-            Map<String, Object> headers = new HashMap<String, Object>() {{
-                put( "Content-Type", "application/json" );
-            }};
-            Object response = (this.fetch(rpcUrl, "POST", headers, this.json(payload))).join();
-            Object rpcError = this.safeValue(response, "error");
-            if (!java.util.Objects.equals(rpcError, null))
-            {
-                throw new ExchangeError(((((this.id + " rpc ") + method) + " error: ") + this.json(rpcError))) ;
-            }
-            // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
-            // safeString would coerce a receipt object to "[object Object]"
-            return this.safeValue(response, "result");
-        });
+        Map<String, Object> payload = new HashMap<String, Object>() {{
+            put( "jsonrpc", "2.0" );
+            put( "id", 1 );
+            put( "method", method );
+            put( "params", rpcParams );
+        }};
+        Map<String, Object> headers = new HashMap<String, Object>() {{
+            put( "Content-Type", "application/json" );
+        }};
+        Object response = (this.fetch(rpcUrl, "POST", headers, this.json(payload))).join();
+        Object rpcError = this.safeValue(response, "error");
+        if (!java.util.Objects.equals(rpcError, null))
+        {
+            throw new ExchangeError(((((this.id + " rpc ") + method) + " error: ") + this.json(rpcError))) ;
+        }
+        // the result is either a hex string (nonce/gasPrice/txhash) or an object (receipt) —
+        // safeString would coerce a receipt object to "[object Object]"
+        return this.safeValue(response, "result");
 
     }
 
     public CompletableFuture<Object> ensureErc20Allowance(String rpcUrl, String networkId, String token, String owner, String spender)
     {
+        return BaseExchange.supplyAsync(() -> this.ensureErc20AllowanceCore(rpcUrl, networkId, token, owner, spender));
+    }
 
-        return BaseExchange.supplyAsync(() -> {
+    private Object ensureErc20AllowanceCore(String rpcUrl, String networkId, String token, String owner, String spender)
+    {
 
-            // allowance(owner, spender)
-            String allowanceData = (("0xdd62ed3e" + this.padHexAddress(owner)) + this.padHexAddress(spender));
-            Object current = (this.ethRpc(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "to", token );
-        put( "data", allowanceData );
-    }}, "latest")))).join();
-            Object trimmed = this.hexToRlpBytes(current);
-            // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
-            if (((String)trimmed).length() >= 50)
-            {
-                return null;
-            }
-            // approve(spender, maxUint256)
-            String maxUint = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
-            String approveData = (("0x095ea7b3" + this.padHexAddress(spender)) + maxUint);
-            Object approveHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), owner, token, "0x0", approveData, "0x186a0")).join();
-            (this.waitForTransactionReceipt(rpcUrl, approveHash)).join();
+        // allowance(owner, spender)
+        String allowanceData = (("0xdd62ed3e" + this.padHexAddress(owner)) + this.padHexAddress(spender));
+        String current = (this.<String>ethRpcTyped(rpcUrl, "eth_call", new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
+    put( "to", token );
+    put( "data", allowanceData );
+}}, "latest")))).join();
+        String currentHex = this.safeString(new ArrayList<Object>(Arrays.asList(current)), 0);
+        String trimmed = this.hexToRlpBytes(currentHex);
+        // a max-approved allowance is ~32 bytes (64 nibbles); anything much smaller needs (re)approval
+        if (trimmed.length() >= 50)
+        {
             return null;
-        });
+        }
+        // approve(spender, maxUint256)
+        String maxUint = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+        String approveData = (("0x095ea7b3" + this.padHexAddress(spender)) + maxUint);
+        String approveHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), owner, token, "0x0", approveData, "0x186a0")).join();
+        (this.waitForTransactionReceipt(rpcUrl, approveHash, 60000L)).join();
+        return null;
 
     }
 
@@ -1047,31 +1041,31 @@ public class Myriad extends MyriadApi
      * @param {string} [params.expiration] unix-seconds expiration for a GTD order
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createOrder(Object outcome, Object type, Object side, Object amount, Object... optionalArgs)
+    public CompletableFuture<PredictionOrder> createOrder(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
+    }
+
+    private Object createOrderCore(String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String defaultModel = this.safeString(info, "tradingModel", "amm");
-            String tradingModel = this.safeStringLower(parameters, "tradingModel", defaultModel);
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tradingModel")));
-            if (java.util.Objects.equals(tradingModel, "ob"))
-            {
-                return (this.createOrderbookOrder((String) (outcome), (String) (type), (String) (side), amount, price, rest)).join();
-            }
-            // the on-chain AMM path requires native gas and has not been verified end to end; keep it behind
-            // an explicit opt-in so callers do not silently hit an untested signing/broadcast path
-            Object enableAmm = this.safeBool2(parameters, "enableAmm", "enableAmmOrders", this.safeBool(this.options, "enableAmmOrders", false));
-            if (!java.util.Objects.equals(enableAmm, true))
-            {
-                throw new NotSupported((this.id + " createOrder() only supports the gasless order book; this market uses the on-chain AMM (needs native gas and is unverified) — pass params.enableAmm=true to opt in")) ;
-            }
-            return (this.createAmmOrder(outcome, (String) (type), (String) (side), amount, price, this.omit(rest, new ArrayList<Object>(Arrays.asList("enableAmm", "enableAmmOrders"))))).join();
-        }).thenApply(PredictionOrder::new);
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String defaultModel = this.safeString(info, "tradingModel", "amm");
+        String tradingModel = this.safeStringLower(parameters, "tradingModel", defaultModel);
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tradingModel")));
+        if (java.util.Objects.equals(tradingModel, "ob"))
+        {
+            return (this.createOrderbookOrder(outcome, type, side, amount, price, rest)).join();
+        }
+        // the on-chain AMM path requires native gas and has not been verified end to end; keep it behind
+        // an explicit opt-in so callers do not silently hit an untested signing/broadcast path
+        Boolean enableAmm = (Boolean) this.safeBool2(parameters, "enableAmm", "enableAmmOrders", this.safeBool(this.options, "enableAmmOrders", false));
+        if (!Boolean.TRUE.equals(enableAmm))
+        {
+            throw new NotSupported((this.id + " createOrder() only supports the gasless order book; this market uses the on-chain AMM (needs native gas and is unverified) — pass params.enableAmm=true to opt in")) ;
+        }
+        return (this.createAmmOrder(outcome, type, side, amount, price, this.omit(rest, new ArrayList<Object>(Arrays.asList("enableAmm", "enableAmmOrders"))))).join();
 
     }
 
@@ -1082,83 +1076,79 @@ public class Myriad extends MyriadApi
      * @description signs an EIP-712 order and posts it to the gasless order book; the operator settles the match on-chain
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Object> createOrderbookOrder(String outcome, String type2, String side2, Object amount2, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> createOrderbookOrder(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
     {
-        final Object type3 = type2;
-        final Object side3 = side2;
-        final Object amount3 = amount2;
-        return BaseExchange.supplyAsync(() -> {
-            Object type = type3;
-            Object side = side3;
-            Object amount = amount3;
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Map<String, Object> built = this.buildOrderbookOrder((String) (outcome), (String) (type), (String) (side), amount, price, parameters);
-            Map<String, Object> order = (Map<String, Object>) this.safeDict(built, "order");
-            String networkId = this.safeString(built, "networkId");
-            String timeInForce = this.safeString(built, "timeInForce");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "order", order );
-                put( "signature", Myriad.this.safeString(built, "signature") );
-                put( "network_id", Myriad.this.parseToInt(networkId) );
-                put( "time_in_force", timeInForce );
-            }};
-            Map<String, Object> response = (this.myriadPublicPostOrders(request)).join();
-            //
-            //     {
-            //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
-            //         "status": "open",
-            //         "timeInForce": "GTC"
-            //     }
-            //
-            Map<String, Object> orderForResponse = new HashMap<String, Object>() {{
-                put( "trader", Myriad.this.safeString(order, "trader") );
-                put( "marketId", Myriad.this.safeString(order, "marketId") );
-                put( "outcomeId", Myriad.this.safeNumber(order, "outcomeId") );
-                put( "side", Myriad.this.safeNumber(order, "side") );
-                put( "amount", Myriad.this.safeString(order, "amount") );
-                put( "price", Myriad.this.safeString(order, "price") );
-                put( "minFillAmount", Myriad.this.safeString(order, "minFillAmount") );
-                put( "nonce", Myriad.this.safeString(order, "nonce") );
-                put( "expiration", Myriad.this.safeString(order, "expiration") );
-            }};
-            Map<String, Object> wrapper = this.extend(response, new HashMap<String, Object>() {{
-                put( "order", orderForResponse );
-                put( "networkId", networkId );
-                put( "timeInForce", timeInForce );
-            }});
-            Object outcomeObj = this.outcome(outcome);
-            Object parsed = this.parsePredictionOrder(wrapper, outcomeObj);
-            // the POST /orders response is minimal (hash + status), so backfill the known request values
-            // side/type/price/amount/timeInForce and a creation timestamp - when parsePredictionOrder left them empty
-            Object sideStr = (((java.util.Objects.equals(side, null)))) ? null : ((String)((String)side)).toLowerCase();
-            Object typeStr = (((java.util.Objects.equals(type, null)))) ? "limit" : ((String)type).toLowerCase();
-            if (java.util.Objects.equals(this.safeString(parsed, "side"), null))
-            {
-                Helpers.addElementToObject(parsed, "side", sideStr);
-            }
-            if (java.util.Objects.equals(this.safeString(parsed, "type"), null))
-            {
-                Helpers.addElementToObject(parsed, "type", typeStr);
-            }
-            if (java.util.Objects.equals(this.safeString(parsed, "timeInForce"), null))
-            {
-                Helpers.addElementToObject(parsed, "timeInForce", timeInForce);
-            }
-            if ((java.util.Objects.equals(this.safeNumber(parsed, "price"), null)) && (!java.util.Objects.equals(price, null)))
-            {
-                Helpers.addElementToObject(parsed, "price", price);
-            }
-            if ((java.util.Objects.equals(this.safeNumber(parsed, "amount"), null)) && (!java.util.Objects.equals(amount, null)))
-            {
-                Helpers.addElementToObject(parsed, "amount", amount);
-            }
-            if (java.util.Objects.equals(this.safeString(parsed, "status"), null))
-            {
-                Helpers.addElementToObject(parsed, "status", "open");
-            }
-            return parsed;
-        });
+        return BaseExchange.supplyAsync(() -> this.createOrderbookOrderCore(outcome, type, side, amount, price, parameters));
+    }
+
+    private Map<String, Object> createOrderbookOrderCore(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
+    {
+
+        Map<String, Object> built = this.buildOrderbookOrder(outcome, type, side, amount, price, parameters);
+        Map<String, Object> order = this.safeDict(built, "order", null);
+        String networkId = this.safeString(built, "networkId");
+        String timeInForce = this.safeString(built, "timeInForce");
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "order", order );
+            put( "signature", Myriad.this.safeString(built, "signature") );
+            put( "network_id", Myriad.this.parseToInt(networkId) );
+            put( "time_in_force", timeInForce );
+        }};
+        Map<String, Object> response = (this.myriadPublicPostOrders(request)).join();
+        //
+        //     {
+        //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
+        //         "status": "open",
+        //         "timeInForce": "GTC"
+        //     }
+        //
+        Map<String, Object> orderForResponse = new HashMap<String, Object>() {{
+            put( "trader", Myriad.this.safeString(order, "trader") );
+            put( "marketId", Myriad.this.safeString(order, "marketId") );
+            put( "outcomeId", Myriad.this.safeNumber(order, "outcomeId", null) );
+            put( "side", Myriad.this.safeNumber(order, "side", null) );
+            put( "amount", Myriad.this.safeString(order, "amount") );
+            put( "price", Myriad.this.safeString(order, "price") );
+            put( "minFillAmount", Myriad.this.safeString(order, "minFillAmount") );
+            put( "nonce", Myriad.this.safeString(order, "nonce") );
+            put( "expiration", Myriad.this.safeString(order, "expiration") );
+        }};
+        Map<String, Object> wrapper = this.extend(response, new HashMap<String, Object>() {{
+            put( "order", orderForResponse );
+            put( "networkId", networkId );
+            put( "timeInForce", timeInForce );
+        }});
+        Map<String, Object> outcomeObj = this.outcome(outcome);
+        Map<String, Object> parsed = this.parsePredictionOrder(wrapper, outcomeObj);
+        // the POST /orders response is minimal (hash + status), so backfill the known request values
+        // side/type/price/amount/timeInForce and a creation timestamp - when parsePredictionOrder left them empty
+        String sideStr = (((java.util.Objects.equals(side, null)))) ? null : ((String)((String)side)).toLowerCase();
+        String typeStr = (((java.util.Objects.equals(type, null)))) ? "limit" : type.toLowerCase();
+        if (java.util.Objects.equals(this.safeString(parsed, "side"), null))
+        {
+            parsed.put("side", sideStr);
+        }
+        if (java.util.Objects.equals(this.safeString(parsed, "type"), null))
+        {
+            parsed.put("type", typeStr);
+        }
+        if (java.util.Objects.equals(this.safeString(parsed, "timeInForce"), null))
+        {
+            parsed.put("timeInForce", timeInForce);
+        }
+        if ((java.util.Objects.equals(this.safeNumber(parsed, "price", null), null)) && (!java.util.Objects.equals(price, null)))
+        {
+            parsed.put("price", price);
+        }
+        if (java.util.Objects.equals(this.safeNumber(parsed, "amount", null), null))
+        {
+            parsed.put("amount", amount);
+        }
+        if (java.util.Objects.equals(this.safeString(parsed, "status"), null))
+        {
+            parsed.put("status", "open");
+        }
+        return parsed;
 
     }
 
@@ -1169,37 +1159,34 @@ public class Myriad extends MyriadApi
      * @description builds and EIP-712 signs a single order-book order; shared by createOrder and createOrders
      * @returns {object} a dict with the signed order, signature, timeInForce and networkId
      */
-    public Map<String, Object> buildOrderbookOrder(String outcome, String type, String side, Object amount, Object... optionalArgs)
+    public Map<String, Object> buildOrderbookOrder(String outcome, String type, String side, Object amount, Object price, Map<String, Object> parameters)
     {
-        Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(this.privateKey, null))
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a privateKey to sign the order")) ;
         }
-        Object outcomeObj = this.outcome(outcome);
-        Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        Map<String, Object> outcomeObj = this.outcome(outcome);
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
         String networkId = this.safeString(info, "networkId", this.safeString(this.options, "defaultNetworkId", "56"));
         String marketId = this.safeString(info, "marketId");
         Long outcomeId = this.safeInteger(info, "outcomeId", 0);
-        Object trader = this.ethGetAddressFromPrivateKey(this.privateKey);
-        Object typeStr = (((java.util.Objects.equals(type, null)))) ? "limit" : ((String)type).toLowerCase();
-        Object sideStr = ((String)((String)side)).toLowerCase();
-        Object sideInt = (((java.util.Objects.equals(sideStr, "buy")))) ? 0 : 1;
+        String trader = this.ethGetAddressFromPrivateKey(this.privateKey);
+        String typeStr = (((java.util.Objects.equals(type, null)))) ? "limit" : type.toLowerCase();
+        String sideStr = ((String)((String)side)).toLowerCase();
+        Integer sideInt = (((java.util.Objects.equals(sideStr, "buy")))) ? 0 : 1;
         Boolean isMarket = (java.util.Objects.equals(typeStr, "market"));
-        String defaultTif = ((Boolean.TRUE.equals(isMarket))) ? "FOK" : "GTC";
-        String timeInForce = this.safeStringUpper(parameters, "timeInForce", defaultTif);
-        Object priceValue = price;
-        if (java.util.Objects.equals(priceValue, null))
+        String defaultTif = "GTC";
+        if (Boolean.TRUE.equals(isMarket))
         {
-            if (Boolean.TRUE.equals(isMarket))
-            {
-                priceValue = (((Helpers.isEqual(sideInt, 0)))) ? 1 : 0;
-            } else
-            {
-                throw new ArgumentsRequired((this.id + " createOrder() requires a price for limit orders")) ;
-            }
+            defaultTif = "FOK";
         }
+        String timeInForce = this.safeStringUpper(parameters, "timeInForce", defaultTif);
+        if ((java.util.Objects.equals(price, null)) && !Boolean.TRUE.equals(isMarket))
+        {
+            throw new ArgumentsRequired((this.id + " createOrder() requires a price for limit orders")) ;
+        }
+        Integer marketPrice = ((((sideInt != null && sideInt == 0)))) ? 1 : 0;
+        Object priceValue = (((!java.util.Objects.equals(price, null)))) ? price : marketPrice;
         String priceWei = this.toOrderbookWei(priceValue);
         if (Precise.stringLt(priceWei, "1"))
         {
@@ -1219,20 +1206,17 @@ public class Myriad extends MyriadApi
         String nonce = this.safeString(parameters, "nonce", this.numberToString(this.milliseconds()));
         String expiration = this.safeString(parameters, "expiration", "0");
         String minFillAmount = this.safeString(parameters, "minFillAmount", "0");
-        final Object finalSideInt = sideInt;
-        final Object finalPriceWei = priceWei;
-        Map<String, Object> order = new HashMap<String, Object>() {{
-            put( "trader", trader );
-            put( "marketId", marketId );
-            put( "outcomeId", Myriad.this.parseToNumeric(outcomeId) );
-            put( "side", Myriad.this.parseToNumeric(finalSideInt) );
-            put( "amount", amountWei );
-            put( "price", finalPriceWei );
-            put( "minFillAmount", minFillAmount );
-            put( "nonce", nonce );
-            put( "expiration", expiration );
-        }};
-        String signature = this.signClobOrder((Map<String, Object>) (order), networkId);
+        Map<String, Object> order = new HashMap<String, Object>();
+        order.put("trader", trader);
+        order.put("marketId", marketId);
+        order.put("outcomeId", this.parseToNumeric(outcomeId));
+        order.put("side", this.parseToNumeric(sideInt));
+        order.put("amount", amountWei);
+        order.put("price", priceWei);
+        order.put("minFillAmount", minFillAmount);
+        order.put("nonce", nonce);
+        order.put("expiration", expiration);
+        String signature = this.signClobOrder(order, networkId);
         return new HashMap<String, Object>() {{
             put( "order", order );
             put( "signature", signature );
@@ -1251,38 +1235,39 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> createOrders(Object orders, Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> createOrders(List<?> orders, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.createOrdersCore(orders, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object createOrdersCore(List<?> orders, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object ordersLength = ((List<?>)orders).size();
-            List<Object> orderOutcomes = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; Helpers.isLessThan(i, ordersLength); i++)
+        Integer ordersLength = orders.size();
+        List<String> orderOutcomes = new ArrayList<String>(Arrays.asList());
+        for (var i = 0; (ordersLength != null && i < ordersLength); i++)
+        {
+            String __oc = this.safeString((orders == null || i < 0 || i >= orders.size() ? null : orders.get(i)), "outcome");
+            if (!java.util.Objects.equals(__oc, null))
             {
-                String __oc = this.safeString((orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i)), "outcome");
-                if (!java.util.Objects.equals(__oc, null))
-                {
-                    ((List<Object>)orderOutcomes).add(__oc);
-                }
+                orderOutcomes.add(__oc);
             }
-            (this.loadOutcomes(orderOutcomes)).join();
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; Helpers.isLessThan(i, ordersLength); i++)
-            {
-                Object o = (orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i));
-                String outcome = this.safeString(o, "outcome");
-                String type = this.safeString(o, "type");
-                String side = this.safeString(o, "side");
-                Double amount = this.safeNumber(o, "amount");
-                Double price = this.safeNumber(o, "price");
-                Map<String, Object> orderParams = (Map<String, Object>) this.safeDict(o, "params", new HashMap<String, Object>() {{}});
-                Object placed = (this.createOrderbookOrder((String) (outcome), (String) (type), (String) (side), amount, price, this.extend(orderParams, parameters))).join();
-                ((List<Object>)result).add(placed);
-            }
-            return result;
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        }
+        (this.loadOutcomes(orderOutcomes, false, new HashMap<String, Object>() {{}})).join();
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; (ordersLength != null && i < ordersLength); i++)
+        {
+            Map<String, Object> o = this.safeDict(orders, i, null);
+            String outcome = this.safeString(o, "outcome");
+            String type = this.safeString(o, "type");
+            String side = this.safeString(o, "side");
+            Double amount = this.safeNumber(o, "amount", null);
+            Double price = this.safeNumber(o, "price", null);
+            Map<String, Object> orderParams = this.safeDict(o, "params", new HashMap<String, Object>() {{}});
+            Map<String, Object> placed = (this.createOrderbookOrder(outcome, type, side, amount, price, this.extend(orderParams, parameters))).join();
+            result.add(placed);
+        }
+        return result;
 
     }
 
@@ -1304,18 +1289,17 @@ public class Myriad extends MyriadApi
      * @param {string} [params.networkId] the order-book network id, required when using params.rawOrder without an embedded network id
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> editOrder(String id, String outcome, Object type, Object side, Object... optionalArgs)
+    public CompletableFuture<PredictionOrder> editOrder(String id, String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.editOrderCore(id, outcome, type, side, amount, price, parameters)).thenApply(PredictionOrder::new);
+    }
+
+    private Object editOrderCore(String id, String outcome, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object amount = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object price = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            (this.loadOutcome(outcome)).join();
-            (this.cancelOrder((Object)(id), (Object)(outcome), (Object)(parameters))).join();
-            return (this.createOrderbookOrder((String) (outcome), (String) (type), (String) (side), amount, price, parameters)).join();
-        }).thenApply(PredictionOrder::new);
+        (this.loadOutcome(outcome, false)).join();
+        (this.cancelOrder(id, outcome, parameters)).join();
+        return (this.createOrderbookOrder(outcome, type, side, amount, price, parameters)).join();
 
     }
 
@@ -1336,73 +1320,77 @@ public class Myriad extends MyriadApi
      * @param {boolean} [params.skipWaitForReceipt] optional override to skip the post-send receipt wait; implied true when params.transactionHash is provided
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Object> createAmmOrder(Object outcome, String type, String side2, Object amount, Object... optionalArgs)
+    public CompletableFuture<Object> createAmmOrder(String outcome, String type, String side, Double amount, Object price, Map<String, Object> parameters)
     {
-        final Object side3 = side2;
-        return BaseExchange.supplyAsync(() -> {
-            Object side = side3;
-            // the AMM buy endpoint is priced in COLLATERAL, not shares — so a bare createOrder market buy
-            // would silently size `amount` as dollars (inconsistent with every other venue and the wiki).
-            // route dollar-sizing through createMarketBuyOrderWithCost (which sets costDenominated); a
-            // plain createOrder buy on the AMM is rejected so it can't misinterpret shares as collateral
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Object sideLower = (((!java.util.Objects.equals(side, null)))) ? ((String)((String)side)).toLowerCase() : null;
-            Boolean isCostDenominated = (Boolean) this.safeBool(parameters, "costDenominated", false);
-            if ((java.util.Objects.equals(sideLower, "buy")) && (!java.util.Objects.equals(isCostDenominated, true)))
+        return BaseExchange.supplyAsync(() -> this.createAmmOrderCore(outcome, type, side, amount, price, parameters));
+    }
+
+    private Object createAmmOrderCore(String outcome, String type, String side, Double amount, Object price, Map<String, Object> parameters)
+    {
+
+        // the AMM buy endpoint is priced in COLLATERAL, not shares — so a bare createOrder market buy
+        // would silently size `amount` as dollars (inconsistent with every other venue and the wiki).
+        // route dollar-sizing through createMarketBuyOrderWithCost (which sets costDenominated); a
+        // plain createOrder buy on the AMM is rejected so it can't misinterpret shares as collateral
+        String sideLower = side.toLowerCase();
+        Boolean isCostDenominated = this.safeBool(parameters, "costDenominated", false);
+        if ((java.util.Objects.equals(sideLower, "buy")) && (!Boolean.TRUE.equals(isCostDenominated)))
+        {
+            throw new NotSupported((this.id + " createOrder() market buy on the AMM sizes by collateral, not shares — use createMarketBuyOrderWithCost(outcome, collateral) for a dollar buy, or the default order book (omit enableAmm) for a share-denominated order")) ;
+        }
+        if (java.util.Objects.equals(this.privateKey, null))
+        {
+            throw new ArgumentsRequired((this.id + " createOrder() requires a privateKey to sign the on-chain transaction")) ;
+        }
+        (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> outcomeObj = this.outcome(outcome);
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId");
+        Map<String, Object> chains = this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
+        Map<String, Object> chainConfig = this.safeDict(chains, networkId, null);
+        if (java.util.Objects.equals(chainConfig, null))
+        {
+            throw new NotSupported(((this.id + " createOrder() has no on-chain config for network ") + networkId)) ;
+        }
+        String rpcUrl = this.safeString2(parameters, "rpcUrl", "rpc", this.safeString(chainConfig, "rpcUrl"));
+        String predictionMarket = this.safeString(chainConfig, "predictionMarket");
+        String tokenAddress = this.safeString2(parameters, "token", "tokenAddress", this.safeString(info, "tokenAddress"));
+        String gasLimit = this.safeString(parameters, "gasLimit", "0xaae60");
+        String sideStr = sideLower;
+        Map<String, Object> quoteParams = this.omit(parameters, new ArrayList<Object>(Arrays.asList("rpcUrl", "rpc", "token", "tokenAddress", "gasLimit", "costDenominated", "quote", "transactionHash", "txHash", "skipAllowance", "skipWaitForReceipt")));
+        Map<String, Object> quote = this.safeDict(parameters, "quote", null);
+        if (java.util.Objects.equals(quote, null))
+        {
+            quote = (this.fetchTradeQuote(outcome, sideStr, amount, quoteParams)).join();
+        }
+        String calldata = this.safeString(this.safeDict(quote, "info", new HashMap<String, Object>() {{}}), "calldata");
+        if (java.util.Objects.equals(calldata, null))
+        {
+            throw new BadRequest((this.id + " createAmmOrder is missing calldata from fetchTradeQuote")) ;
+        }
+        String fromAddress = this.ethGetAddressFromPrivateKey(this.privateKey);
+        String txHashParam = this.safeString2(parameters, "transactionHash", "txHash");
+        Boolean hasPreBroadcastTxHash = (!java.util.Objects.equals(txHashParam, null));
+        Boolean skipAllowance = (Boolean) this.safeBool(parameters, "skipAllowance", hasPreBroadcastTxHash);
+        if ((java.util.Objects.equals(sideStr, "buy")) && (!java.util.Objects.equals(tokenAddress, null)) && (!Boolean.TRUE.equals(skipAllowance)))
+        {
+            (this.ensureErc20Allowance(rpcUrl, networkId, tokenAddress, fromAddress, predictionMarket)).join();
+        }
+        Boolean skipWaitForReceipt = (Boolean) this.safeBool(parameters, "skipWaitForReceipt", hasPreBroadcastTxHash);
+        if (!java.util.Objects.equals(txHashParam, null))
+        {
+            if (!Boolean.TRUE.equals(skipWaitForReceipt))
             {
-                throw new NotSupported((this.id + " createOrder() market buy on the AMM sizes by collateral, not shares — use createMarketBuyOrderWithCost(outcome, collateral) for a dollar buy, or the default order book (omit enableAmm) for a share-denominated order")) ;
+                (this.waitForTransactionReceipt(rpcUrl, txHashParam, 60000L)).join();
             }
-            if (java.util.Objects.equals(this.privateKey, null))
-            {
-                throw new ArgumentsRequired((this.id + " createOrder() requires a privateKey to sign the on-chain transaction")) ;
-            }
-            (this.loadOutcome(outcome)).join();
-            Object outcomeObj = this.outcome(outcome);
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            Map<String, Object> chains = (Map<String, Object>) this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
-            Map<String, Object> chainConfig = (Map<String, Object>) this.safeDict(chains, networkId);
-            if (java.util.Objects.equals(chainConfig, null))
-            {
-                throw new NotSupported(((this.id + " createOrder() has no on-chain config for network ") + networkId)) ;
-            }
-            String rpcUrl = this.safeString2(parameters, "rpcUrl", "rpc", this.safeString(chainConfig, "rpcUrl"));
-            String predictionMarket = this.safeString(chainConfig, "predictionMarket");
-            String tokenAddress = this.safeString2(parameters, "token", "tokenAddress", this.safeString(info, "tokenAddress"));
-            String gasLimit = this.safeString(parameters, "gasLimit", "0xaae60");
-            Object sideStr = sideLower;
-            Object quoteParams = this.omit(parameters, new ArrayList<Object>(Arrays.asList("rpcUrl", "rpc", "token", "tokenAddress", "gasLimit", "costDenominated", "quote", "transactionHash", "txHash", "skipAllowance", "skipWaitForReceipt")));
-            Object quote = this.safeDict(parameters, "quote");
-            if (java.util.Objects.equals(quote, null))
-            {
-                quote = (this.fetchTradeQuote((String) (outcome), (String) (sideStr), amount, quoteParams)).join();
-            }
-            String calldata = this.safeString(this.safeDict(quote, "info", new HashMap<String, Object>() {{}}), "calldata");
-            if (java.util.Objects.equals(calldata, null))
-            {
-                throw new BadRequest((this.id + " createAmmOrder is missing calldata from fetchTradeQuote")) ;
-            }
-            Object fromAddress = this.ethGetAddressFromPrivateKey(this.privateKey);
-            String txHashParam = this.safeString2(parameters, "transactionHash", "txHash");
-            Boolean hasPreBroadcastTxHash = (!java.util.Objects.equals(txHashParam, null));
-            Object skipAllowance = this.safeBool(parameters, "skipAllowance", hasPreBroadcastTxHash);
-            if ((java.util.Objects.equals(sideStr, "buy")) && (!java.util.Objects.equals(tokenAddress, null)) && (!java.util.Objects.equals(skipAllowance, true)))
-            {
-                (this.ensureErc20Allowance((String) (rpcUrl), (String) (networkId), (String) (tokenAddress), (String) (fromAddress), (String) (predictionMarket))).join();
-            }
-            Object skipWaitForReceipt = this.safeBool(parameters, "skipWaitForReceipt", hasPreBroadcastTxHash);
-            Object txHash = txHashParam;
-            if (java.util.Objects.equals(txHash, null))
-            {
-                txHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)).join();
-            }
-            if (!java.util.Objects.equals(skipWaitForReceipt, true))
-            {
-                (this.waitForTransactionReceipt(rpcUrl, txHash)).join();
-            }
-            return this.parseTradeTx((String) (txHash), (Map<String, Object>) (quote), ((Object)outcomeObj), (String) (sideStr));
-        });
+            return this.parseTradeTx(txHashParam, quote, outcomeObj, sideStr);
+        }
+        String sentHash = (this.sendEvmTransaction(rpcUrl, this.parseToInt(networkId), fromAddress, predictionMarket, "0x0", calldata, gasLimit)).join();
+        if (!Boolean.TRUE.equals(skipWaitForReceipt))
+        {
+            (this.waitForTransactionReceipt(rpcUrl, sentHash, 60000L)).join();
+        }
+        return this.parseTradeTx(sentHash, quote, outcomeObj, sideStr);
 
     }
 
@@ -1416,20 +1404,21 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters passed through to createAmmOrder
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Object cost, Object... optionalArgs)
+    public CompletableFuture<PredictionOrder> createMarketBuyOrderWithCost(String outcome, Double cost, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.createMarketBuyOrderWithCostCore(outcome, cost, parameters)).thenApply(PredictionOrder::new);
+    }
+
+    private Object createMarketBuyOrderWithCostCore(String outcome, Double cost, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // myriad's AMM prices buys in COLLATERAL, so `cost` maps directly onto the AMM value input.
-            // mark the order cost-denominated so createAmmOrder spends exactly `cost` (not `cost` shares)
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = this.extend(parameters, new HashMap<String, Object>() {{
-                put( "enableAmm", true );
-                put( "costDenominated", true );
-            }});
-            return (this.createOrder((Object)(outcome), (Object)("market"), (Object)("buy"), (Object)(cost), (Object)(null), (Object)(request))).join();
-        }).thenApply(PredictionOrder::new);
+        // myriad's AMM prices buys in COLLATERAL, so `cost` maps directly onto the AMM value input.
+        // mark the order cost-denominated so createAmmOrder spends exactly `cost` (not `cost` shares)
+        Map<String, Object> request = this.extend(parameters, new HashMap<String, Object>() {{
+            put( "enableAmm", true );
+            put( "costDenominated", true );
+        }});
+        return (this.createOrder(outcome, "market", "buy", cost, (Double) null, request)).join();
 
     }
 
@@ -1440,10 +1429,10 @@ public class Myriad extends MyriadApi
      * @description EIP-712 signs an order-book typed-data message with the wallet private key (returns a 65-byte 0x signature)
      * @returns {string} the hex signature
      */
-    public String signOrderbookTypedData(Map<String, Object> types, Map<String, Object> message, Object networkId)
+    public String signOrderbookTypedData(Map<String, Object> types, Map<String, Object> message, String networkId)
     {
-        Map<String, Object> chains = (Map<String, Object>) this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
-        Map<String, Object> chainConfig = (Map<String, Object>) this.safeDict(chains, networkId, new HashMap<String, Object>() {{}});
+        Map<String, Object> chains = this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
+        Map<String, Object> chainConfig = this.safeDict(chains, networkId, new HashMap<String, Object>() {{}});
         String exchangeAddress = this.safeString(chainConfig, "obExchangeAddress");
         if (java.util.Objects.equals(exchangeAddress, null))
         {
@@ -1451,21 +1440,19 @@ public class Myriad extends MyriadApi
         }
         String domainName = this.safeString(this.options, "obDomainName", "MyriadCTFExchange");
         String domainVersion = this.safeString(this.options, "obDomainVersion", "1");
-        final Object finalExchangeAddress = exchangeAddress;
-        Map<String, Object> domain = new HashMap<String, Object>() {{
-            put( "name", domainName );
-            put( "version", domainVersion );
-            put( "chainId", Myriad.this.parseToInt(networkId) );
-            put( "verifyingContract", finalExchangeAddress );
-        }};
-        Object encoded = this.ethEncodeStructuredData(domain, types, message);
-        Object digest = this.hash(encoded, keccak(), "hex");
-        Object signature = ecdsa(digest, this.remove0xPrefix(this.privateKey), secp256k1(), null);
-        Object rRaw = Helpers.GetValue(signature, "r");
-        Object sRaw = Helpers.GetValue(signature, "s");
-        Object r = (((String)rRaw).length() >= 64 ? ((String)rRaw).substring(((String)rRaw).length() - 64) : String.format("%" + (64 - ((String)rRaw).length()) + "s", "").replace(' ', '0') + ((String)rRaw));
-        Object s = (((String)sRaw).length() >= 64 ? ((String)sRaw).substring(((String)sRaw).length() - 64) : String.format("%" + (64 - ((String)sRaw).length()) + "s", "").replace(' ', '0') + ((String)sRaw));
-        Object v = this.sum(27, Helpers.GetValue(signature, "v"));
+        Map<String, Object> domain = new HashMap<String, Object>();
+        domain.put("name", domainName);
+        domain.put("version", domainVersion);
+        domain.put("chainId", this.parseToInt(networkId));
+        domain.put("verifyingContract", exchangeAddress);
+        byte[] encoded = this.ethEncodeStructuredData(domain, types, message);
+        String digest = this.hash(encoded, keccak());
+        Map<String,Object> signature = ecdsa(digest, this.remove0xPrefix(this.privateKey), secp256k1(), null);
+        String rRaw = this.safeString(signature, "r", "");
+        String sRaw = this.safeString(signature, "s", "");
+        String r = (((String)rRaw).length() >= 64 ? ((String)rRaw).substring(((String)rRaw).length() - 64) : String.format("%" + (64 - ((String)rRaw).length()) + "s", "").replace(' ', '0') + ((String)rRaw));
+        String s = (((String)sRaw).length() >= 64 ? ((String)sRaw).substring(((String)sRaw).length() - 64) : String.format("%" + (64 - ((String)sRaw).length()) + "s", "").replace(' ', '0') + ((String)sRaw));
+        Number v = this.sum(27, signature.get("v"));
         String sigHex = ((("0x" + r) + s) + this.intToBase16(v));
         return sigHex.toLowerCase();
     }
@@ -1477,7 +1464,7 @@ public class Myriad extends MyriadApi
      * @description EIP-712 signs the order-book Order struct
      * @returns {string} the hex signature
      */
-    public String signClobOrder(Map<String, Object> message, Object networkId)
+    public String signClobOrder(Map<String, Object> message, String networkId)
     {
         List<Object> orderStruct = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "name", "trader" );
@@ -1507,9 +1494,9 @@ public class Myriad extends MyriadApi
     put( "name", "expiration" );
     put( "type", "uint256" );
 }}));
-        return this.signOrderbookTypedData((Map<String, Object>) (new HashMap<String, Object>() {{
+        return this.signOrderbookTypedData(new HashMap<String, Object>() {{
             put( "Order", orderStruct );
-        }}), (Map<String, Object>) (message), networkId);
+        }}, message, networkId);
     }
 
     /**
@@ -1519,7 +1506,7 @@ public class Myriad extends MyriadApi
      * @description EIP-712 signs the order-book CancelAll struct
      * @returns {string} the hex signature
      */
-    public String signCancelAll(Map<String, Object> message, Object networkId)
+    public String signCancelAll(Map<String, Object> message, String networkId)
     {
         List<Object> cancelStruct = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
     put( "name", "trader" );
@@ -1531,9 +1518,9 @@ public class Myriad extends MyriadApi
     put( "name", "timestamp" );
     put( "type", "uint256" );
 }}));
-        return this.signOrderbookTypedData((Map<String, Object>) (new HashMap<String, Object>() {{
+        return this.signOrderbookTypedData(new HashMap<String, Object>() {{
             put( "CancelAll", cancelStruct );
-        }}), (Map<String, Object>) (message), networkId);
+        }}, message, networkId);
     }
 
     /**
@@ -1545,7 +1532,7 @@ public class Myriad extends MyriadApi
      */
     public Map<String, Object> clobOrderMessage(Map<String, Object> rawOrder)
     {
-        Object signer = this.safeString2(rawOrder, "trader", "user");
+        String signer = this.safeString2(rawOrder, "trader", "user");
         if (!java.util.Objects.equals(this.privateKey, null))
         {
             signer = this.ethGetAddressFromPrivateKey(this.privateKey);
@@ -1553,18 +1540,19 @@ public class Myriad extends MyriadApi
         {
             signer = this.walletAddressOrUndefined();
         }
-        final Object finalSigner = signer;
-        return new HashMap<String, Object>() {{
-            put( "trader", finalSigner );
-            put( "marketId", Myriad.this.safeString(rawOrder, "marketId") );
-            put( "outcomeId", Myriad.this.safeInteger(rawOrder, "outcomeId", 0) );
-            put( "side", Myriad.this.safeInteger(rawOrder, "side", 0) );
-            put( "amount", Myriad.this.safeString(rawOrder, "amount") );
-            put( "price", Myriad.this.safeString(rawOrder, "price") );
-            put( "minFillAmount", Myriad.this.safeString(rawOrder, "minFillAmount", "0") );
-            put( "nonce", Myriad.this.safeString(rawOrder, "nonce") );
-            put( "expiration", Myriad.this.safeString(rawOrder, "expiration", "0") );
-        }};
+        {
+            HashMap<String, Object> h2kMap0 = new HashMap<String, Object>();
+            h2kMap0.put("trader", signer);
+            h2kMap0.put("marketId", this.safeString(rawOrder, "marketId"));
+            h2kMap0.put("outcomeId", this.safeInteger(rawOrder, "outcomeId", 0));
+            h2kMap0.put("side", this.safeInteger(rawOrder, "side", 0));
+            h2kMap0.put("amount", this.safeString(rawOrder, "amount"));
+            h2kMap0.put("price", this.safeString(rawOrder, "price"));
+            h2kMap0.put("minFillAmount", this.safeString(rawOrder, "minFillAmount", "0"));
+            h2kMap0.put("nonce", this.safeString(rawOrder, "nonce"));
+            h2kMap0.put("expiration", this.safeString(rawOrder, "expiration", "0"));
+            return h2kMap0;
+        }
     }
 
     /**
@@ -1574,40 +1562,40 @@ public class Myriad extends MyriadApi
      * @description extracts an optional pre-fetched order response from params for static tests and higher-level callers that already resolved the original order
      * @returns {object} the fetchOrder-style response wrapper or a raw-order wrapper
      */
-    public Object getOrderResponseFromParams(String id, Object... optionalArgs)
+    public Map<String, Object> getOrderResponseFromParams(String id, Map<String, Object> parameters)
     {
-        Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-        Map<String, Object> orderResponse = (Map<String, Object>) this.safeDict(parameters, "orderResponse");
+        Map<String, Object> orderResponse = this.safeDict(parameters, "orderResponse", null);
         if (!java.util.Objects.equals(orderResponse, null))
         {
             return orderResponse;
         }
-        Map<String, Object> rawOrder = (Map<String, Object>) this.safeDict(parameters, "rawOrder");
+        Map<String, Object> rawOrder = this.safeDict(parameters, "rawOrder", null);
         if (!java.util.Objects.equals(rawOrder, null))
         {
-            final Object finalRawOrder = rawOrder;
-            return new HashMap<String, Object>() {{
-                put( "orderHash", id );
-                put( "order", finalRawOrder );
-                put( "networkId", Myriad.this.safeString2(parameters, "networkId", "network_id") );
-            }};
+            {
+                HashMap<String, Object> h2kMap1 = new HashMap<String, Object>();
+                h2kMap1.put("orderHash", id);
+                h2kMap1.put("order", rawOrder);
+                h2kMap1.put("networkId", this.safeString2(parameters, "networkId", "network_id"));
+                return h2kMap1;
+            }
         }
-        Map<String, Object> orderResponsesById = (Map<String, Object>) this.safeDict(parameters, "orderResponses");
+        Map<String, Object> orderResponsesById = this.safeDict(parameters, "orderResponses", null);
         if (!java.util.Objects.equals(orderResponsesById, null))
         {
-            Map<String, Object> keyedResponse = (Map<String, Object>) this.safeDict(orderResponsesById, id);
+            Map<String, Object> keyedResponse = this.safeDict(orderResponsesById, id, null);
             if (!java.util.Objects.equals(keyedResponse, null))
             {
                 return keyedResponse;
             }
         }
-        List<Object> orderResponses = (List<Object>) this.safeList(parameters, "orderResponses");
+        List<Object> orderResponses = this.safeList(parameters, "orderResponses", null);
         if (!java.util.Objects.equals(orderResponses, null))
         {
-            Object responsesLength = ((List<?>)orderResponses).size();
-            for (var i = 0; Helpers.isLessThan(i, responsesLength); i++)
+            Integer responsesLength = orderResponses.size();
+            for (var i = 0; (responsesLength != null && i < responsesLength); i++)
             {
-                Map<String, Object> current = (Map<String, Object>) this.safeDict(orderResponses, i, new HashMap<String, Object>() {{}});
+                Map<String, Object> current = this.safeDict(orderResponses, i, new HashMap<String, Object>() {{}});
                 String currentId = this.safeStringN(current, new ArrayList<Object>(Arrays.asList("orderHash", "hash", "id")));
                 if ((!java.util.Objects.equals(currentId, null)) && (java.util.Objects.equals(currentId, id)))
                 {
@@ -1627,7 +1615,7 @@ public class Myriad extends MyriadApi
      */
     public String toOrderbookWei(Object value)
     {
-        Object valueStr = this.numberToString(value);
+        String valueStr = this.numberToString(value);
         String scaled = Precise.stringMul(valueStr, "1000000000000000000");
         // use > -1 (not >= 0): when '.' is absent PHP's mb_strpos returns false, and false >= 0
         // coerces to true (wrongly truncating to empty), whereas false > -1 correctly coerces to false
@@ -1635,14 +1623,14 @@ public class Myriad extends MyriadApi
         {
             throw new ExchangeError((this.id + " toOrderbookWei() missing scaled")) ;
         }
-        Object dotIndex = ((String)scaled).indexOf(".");
+        Integer dotIndex = ((String)scaled).indexOf(".");
         if (java.util.Objects.equals(scaled, null))
         {
             throw new ExchangeError((this.id + " toOrderbookWei() missing scaled")) ;
         }
-        if (Helpers.isGreaterThan(dotIndex, -1))
+        if ((dotIndex != null && dotIndex > -1))
         {
-            return Helpers.slice(scaled, 0, dotIndex);
+            return (scaled == null ? null : scaled.substring(0, (int) Math.min(dotIndex < 0 ? scaled.length() + dotIndex : dotIndex, scaled.length())));
         }
         return scaled;
     }
@@ -1661,34 +1649,44 @@ public class Myriad extends MyriadApi
         return this.safeString(statuses, status, status);
     }
 
-    public Object parsePredictionOrder(Object order, Object... optionalArgs)
+    public Map<String, Object> parsePredictionOrder(Map<String, Object> order, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Map<String, Object> inner = (Map<String, Object>) this.safeDict(order, "order", new HashMap<String, Object>() {{}});
+        Map<String, Object> inner = this.safeDict(order, "order", new HashMap<String, Object>() {{}});
         String orderHash = this.safeString2(order, "orderHash", "hash");
         Long sideInt = this.safeInteger(inner, "side");
-        String side = ((((sideInt != null && sideInt == 1)))) ? "sell" : "buy";
+        String side = "buy";
+        if ((sideInt != null && sideInt == 1))
+        {
+            side = "sell";
+        }
         String amountWei = this.safeString(inner, "amount");
         String priceWei = this.safeString(inner, "price");
         String filledWei = this.safeString(order, "filledAmount");
-        Object amount = (((java.util.Objects.equals(amountWei, null)))) ? null : this.parseNumber(Precise.stringDiv(amountWei, "1000000000000000000"));
-        Object price = (((java.util.Objects.equals(priceWei, null)))) ? null : this.parseNumber(Precise.stringDiv(priceWei, "1000000000000000000"));
-        Object filled = (((java.util.Objects.equals(filledWei, null)))) ? null : this.parseNumber(Precise.stringDiv(filledWei, "1000000000000000000"));
+        Double amount = (((java.util.Objects.equals(amountWei, null)))) ? null : this.parseNumber(Precise.stringDiv(amountWei, "1000000000000000000"));
+        Double price = (((java.util.Objects.equals(priceWei, null)))) ? null : this.parseNumber(Precise.stringDiv(priceWei, "1000000000000000000"));
+        Double filled = (((java.util.Objects.equals(filledWei, null)))) ? null : this.parseNumber(Precise.stringDiv(filledWei, "1000000000000000000"));
         String statusRaw = this.safeStringLower(order, "status");
-        String status = this.parseOrderStatus((String) (statusRaw));
+        String status = this.parseOrderStatus(statusRaw);
         Long timestamp = this.parse8601(this.safeString(order, "createdAt"));
         String tif = this.safeStringUpper(order, "timeInForce");
         Boolean isMarketTif = (java.util.Objects.equals(tif, "FOK")) || (java.util.Objects.equals(tif, "FAK"));
         // resolve the outcome from market/outcome ids when no market was passed (e.g. fetchOrders without a outcome)
-        String outcome = (((java.util.Objects.equals(market, null)))) ? null : this.safeString(market, "outcome");
-        Object outcomeObj = market;
+        String outcome = null;
+        if (java.util.Objects.equals(market, null))
+        {
+            outcome = null;
+        } else
+        {
+            outcome = this.safeString(market, "outcome");
+        }
+        Map<String, Object> outcomeObj = market;
         if (java.util.Objects.equals(outcome, null))
         {
             // the REST order has no top-level networkId; order book lives on the default network
             String networkId = this.safeString2(order, "networkId", "network_id", this.safeString(this.options, "defaultNetworkId", "56"));
             String marketId = this.safeString(inner, "marketId");
             String outcomeId = this.safeString(inner, "outcomeId");
-            Object composite = null;
+            String composite = null;
             if ((!java.util.Objects.equals(networkId, null)) && (!java.util.Objects.equals(marketId, null)) && (!java.util.Objects.equals(outcomeId, null)))
             {
                 composite = ((((networkId + ":") + marketId) + "/") + outcomeId);
@@ -1696,35 +1694,32 @@ public class Myriad extends MyriadApi
             outcomeObj = this.safeOutcome(composite, market);
             outcome = this.safeString(outcomeObj, "outcome");
         }
-        final Object finalOutcome = outcome;
-        final Object finalOutcomeObj = outcomeObj;
-        final Object finalTif = tif;
-        return this.safePredictionOrder(new HashMap<String, Object>() {{
-            put( "id", orderHash );
-            put( "clientOrderId", null );
-            put( "info", order );
-            put( "timestamp", timestamp );
-            put( "datetime", Myriad.this.iso8601(timestamp) );
-            put( "lastTradeTimestamp", null );
-            put( "outcome", finalOutcome );
-            put( "outcomeId", Myriad.this.safeString2(finalOutcomeObj, "outcomeId", "id") );
-            put( "label", Myriad.this.safeString(finalOutcomeObj, "label") );
-            put( "market", Myriad.this.safeString(finalOutcomeObj, "market") );
-            put( "type", ((Boolean.TRUE.equals(isMarketTif))) ? "market" : "limit" );
-            put( "timeInForce", finalTif );
-            put( "postOnly", (java.util.Objects.equals(finalTif, "PO")) );
-            put( "side", side );
-            put( "price", price );
-            put( "triggerPrice", null );
-            put( "amount", amount );
-            put( "filled", filled );
-            put( "remaining", null );
-            put( "cost", null );
-            put( "average", null );
-            put( "status", status );
-            put( "fee", null );
-            put( "trades", null );
-        }}, market);
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("id", orderHash);
+        mapLiteral5.put("clientOrderId", null);
+        mapLiteral5.put("info", order);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("lastTradeTimestamp", null);
+        mapLiteral5.put("outcome", outcome);
+        mapLiteral5.put("outcomeId", this.safeString2(outcomeObj, "outcomeId", "id"));
+        mapLiteral5.put("label", this.safeString(outcomeObj, "label"));
+        mapLiteral5.put("market", this.safeString(outcomeObj, "market"));
+        mapLiteral5.put("type", ((Boolean.TRUE.equals(isMarketTif))) ? "market" : "limit");
+        mapLiteral5.put("timeInForce", tif);
+        mapLiteral5.put("postOnly", (java.util.Objects.equals(tif, "PO")));
+        mapLiteral5.put("side", side);
+        mapLiteral5.put("price", price);
+        mapLiteral5.put("triggerPrice", null);
+        mapLiteral5.put("amount", amount);
+        mapLiteral5.put("filled", filled);
+        mapLiteral5.put("remaining", null);
+        mapLiteral5.put("cost", null);
+        mapLiteral5.put("average", null);
+        mapLiteral5.put("status", status);
+        mapLiteral5.put("fee", null);
+        mapLiteral5.put("trades", null);
+        return this.safePredictionOrder(mapLiteral5, market);
     }
 
     /**
@@ -1736,36 +1731,29 @@ public class Myriad extends MyriadApi
      * @param {object} [market] the outcome object the trade belongs to
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public Object parseAmmEventToOrder(Map<String, Object> trade, Object... optionalArgs)
+    public Object parseAmmEventToOrder(Map<String, Object> trade, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String networkId = this.safeString(trade, "networkId");
         String marketId = this.safeString(trade, "marketId");
         String rawOutcomeId = this.safeString(trade, "outcomeId");
-        Object composite = null;
+        String composite = null;
         if ((!java.util.Objects.equals(networkId, null)) && (!java.util.Objects.equals(marketId, null)) && (!java.util.Objects.equals(rawOutcomeId, null)))
         {
             composite = ((((networkId + ":") + marketId) + "/") + rawOutcomeId);
         }
-        Object outcomeObj = this.safeOutcome(composite, market);
+        Map<String, Object> outcomeObj = this.safeOutcome(composite, market);
         String marketSlug = this.safeString(trade, "marketSlug", marketId);
         String outcomeTitle = this.safeString(trade, "outcomeTitle", rawOutcomeId);
-        Object outcome = this.safeString(outcomeObj, "outcome");
-        if (java.util.Objects.equals(outcome, null))
-        {
-            outcome = this.slugToOutcomeSymbol(marketSlug, marketSlug, outcomeTitle);
-        }
-        Object marketSymbol = this.safeString(outcomeObj, "market");
-        if (java.util.Objects.equals(marketSymbol, null))
-        {
-            marketSymbol = this.slugToMarketSymbol(marketSlug, marketSlug);
-        }
+        String outcomeValue = this.safeString(outcomeObj, "outcome");
+        String outcome = (((!java.util.Objects.equals(outcomeValue, null)))) ? outcomeValue : this.slugToOutcomeSymbol(marketSlug, marketSlug, outcomeTitle);
+        String marketSymbolValue = this.safeString(outcomeObj, "market");
+        String marketSymbol = (((!java.util.Objects.equals(marketSymbolValue, null)))) ? marketSymbolValue : this.slugToMarketSymbol(marketSlug, marketSlug);
         String label = this.safeString(outcomeObj, "label");
         if (java.util.Objects.equals(label, null))
         {
             label = outcomeTitle;
         }
-        Object timestamp = this.safeTimestamp(trade, "timestamp");
+        Long timestamp = this.safeTimestamp(trade, "timestamp");
         String amountStr = this.safeString(trade, "shares");
         String costStr = this.safeString(trade, "value");
         String priceStr = null;
@@ -1773,42 +1761,35 @@ public class Myriad extends MyriadApi
         {
             priceStr = Precise.stringDiv(costStr, amountStr);
         }
-        final Object finalOutcome = outcome;
-        final Object finalComposite = composite;
-        final Object finalLabel = label;
-        final Object finalMarketSymbol = marketSymbol;
-        final Object finalPriceStr = priceStr;
-        final Object finalAmountStr = amountStr;
-        final Object finalCostStr = costStr;
-        return this.safePredictionOrder(new HashMap<String, Object>() {{
-            put( "id", Myriad.this.safeString2(trade, "txId", "id") );
-            put( "clientOrderId", null );
-            put( "info", trade );
-            put( "timestamp", timestamp );
-            put( "datetime", Myriad.this.iso8601(timestamp) );
-            put( "lastTradeTimestamp", timestamp );
-            put( "lastUpdateTimestamp", null );
-            put( "status", "closed" );
-            put( "outcome", finalOutcome );
-            put( "outcomeId", finalComposite );
-            put( "label", finalLabel );
-            put( "market", finalMarketSymbol );
-            put( "type", "market" );
-            put( "timeInForce", "IOC" );
-            put( "postOnly", false );
-            put( "side", Myriad.this.safeStringLower(trade, "action") );
-            put( "price", Myriad.this.parseNumber(finalPriceStr) );
-            put( "triggerPrice", null );
-            put( "amount", Myriad.this.parseNumber(finalAmountStr) );
-            put( "filled", Myriad.this.parseNumber(finalAmountStr) );
-            put( "remaining", 0 );
-            put( "cost", Myriad.this.parseNumber(finalCostStr) );
-            put( "average", Myriad.this.parseNumber(finalPriceStr) );
-            put( "fee", null );
-            put( "reduceOnly", null );
-            put( "trades", new ArrayList<Object>(Arrays.asList()) );
-            put( "event", null );
-        }}, market);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("id", this.safeString2(trade, "txId", "id"));
+        mapLiteral6.put("clientOrderId", null);
+        mapLiteral6.put("info", trade);
+        mapLiteral6.put("timestamp", timestamp);
+        mapLiteral6.put("datetime", this.iso8601(timestamp));
+        mapLiteral6.put("lastTradeTimestamp", timestamp);
+        mapLiteral6.put("lastUpdateTimestamp", null);
+        mapLiteral6.put("status", "closed");
+        mapLiteral6.put("outcome", outcome);
+        mapLiteral6.put("outcomeId", composite);
+        mapLiteral6.put("label", label);
+        mapLiteral6.put("market", marketSymbol);
+        mapLiteral6.put("type", "market");
+        mapLiteral6.put("timeInForce", "IOC");
+        mapLiteral6.put("postOnly", false);
+        mapLiteral6.put("side", this.safeStringLower(trade, "action"));
+        mapLiteral6.put("price", this.parseNumber(priceStr));
+        mapLiteral6.put("triggerPrice", null);
+        mapLiteral6.put("amount", this.parseNumber(amountStr));
+        mapLiteral6.put("filled", this.parseNumber(amountStr));
+        mapLiteral6.put("remaining", 0);
+        mapLiteral6.put("cost", this.parseNumber(costStr));
+        mapLiteral6.put("average", this.parseNumber(priceStr));
+        mapLiteral6.put("fee", null);
+        mapLiteral6.put("reduceOnly", null);
+        mapLiteral6.put("trades", new ArrayList<Object>(Arrays.asList()));
+        mapLiteral6.put("event", null);
+        return this.safePredictionOrder(mapLiteral6, market);
     }
 
     /**
@@ -1822,107 +1803,99 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra exchange-specific parameters
      * @returns {object[]} a list of closed [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<Object> fetchAmmOrders(Object... optionalArgs)
+    public CompletableFuture<Object> fetchAmmOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchAmmOrdersCore(outcome, since, limit, parameters));
+    }
+
+    private Object fetchAmmOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            String requestedStatus = this.safeStringLower(parameters, "status");
-            if ((java.util.Objects.equals(requestedStatus, "open")) || (java.util.Objects.equals(requestedStatus, "cancelled")) || (java.util.Objects.equals(requestedStatus, "canceled")) || (java.util.Objects.equals(requestedStatus, "expired")))
+        String requestedStatus = this.safeStringLower(parameters, "status");
+        if ((java.util.Objects.equals(requestedStatus, "open")) || (java.util.Objects.equals(requestedStatus, "cancelled")) || (java.util.Objects.equals(requestedStatus, "canceled")) || (java.util.Objects.equals(requestedStatus, "expired")))
+        {
+            return new ArrayList<Object>(Arrays.asList());
+        }
+        String trader = this.safeString2(parameters, "trader", "address", this.walletAddressOrUndefined());
+        if (java.util.Objects.equals(trader, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchOrders() for AMM history requires a trader address or wallet/privateKey")) ;
+        }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("address", trader);
+        Map<String, Object> outcomeObj = null;
+        String outcomeSymbol = null;
+        String rowOutcomeId = null;
+        if (!java.util.Objects.equals(outcome, null))
+        {
+            outcomeObj = (this.loadOutcome(outcome, false)).join();
+            outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
+            Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+            request.put("market_id", this.safeString(info, "marketId"));
+            request.put("network_id", this.safeString(info, "networkId"));
+            rowOutcomeId = this.safeString(info, "outcomeId");
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("since", this.parseToInt((((double) since) / ((double) 1000))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("trader", "address", "status")));
+        Map<String, Object> response = (this.myriadPublicGetUsersAddressEvents(this.extend(request, paramsOmitted))).join();
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "user": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
+        //                 "action": "sell",
+        //                 "marketTitle": "Will Base TGE in 2026?",
+        //                 "marketSlug": "will-base-tge-in-2026",
+        //                 "marketId": 170145,
+        //                 "networkId": 56,
+        //                 "outcomeTitle": "Yes",
+        //                 "outcomeId": 0,
+        //                 "imageUrl": "https://cdn.polkamarkets.com/Qmacfs1qiiUW5cnMRUyzji393Vn2DcvNdydGukf1Xk82b6",
+        //                 "shares": 8.22739948,
+        //                 "value": 0.9789,
+        //                 "timestamp": 1784708801,
+        //                 "blockNumber": 111442601,
+        //                 "token": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
+        //                 "txId": "0x93842cbb56b852436f53f7bd5d03580a550c0ac08d49fa80cafaed316d7590d7"
+        //             },
+        //         ],
+        //         "pagination": {
+        //             "page": 1,
+        //             "limit": 20,
+        //             "total": 2,
+        //             "totalPages": 1,
+        //             "hasNext": false,
+        //             "hasPrev": false
+        //         }
+        //     }
+        //
+        List<Map<String, Object>> rows = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        Integer rowsLength = rows.size();
+        for (var i = 0; (rowsLength != null && i < rowsLength); i++)
+        {
+            Map<String, Object> row = (Map<String, Object>) (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
+            String action = this.safeStringLower(row, "action");
+            if ((!java.util.Objects.equals(action, "buy")) && (!java.util.Objects.equals(action, "sell")))
             {
-                return new ArrayList<Object>(Arrays.asList());
+                continue;
             }
-            String trader = this.safeString2(parameters, "trader", "address");
-            if (java.util.Objects.equals(trader, null))
+            String currentOutcomeId = this.safeString(row, "outcomeId");
+            if ((!java.util.Objects.equals(rowOutcomeId, null)) && (!java.util.Objects.equals(currentOutcomeId, rowOutcomeId)))
             {
-                trader = this.walletAddressOrUndefined();
+                continue;
             }
-            if (java.util.Objects.equals(trader, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchOrders() for AMM history requires a trader address or wallet/privateKey")) ;
-            }
-            final Object finalTrader = trader;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "address", finalTrader );
-            }};
-            Object outcomeObj = null;
-            String outcomeSymbol = null;
-            String rowOutcomeId = null;
-            if (!java.util.Objects.equals(outcome, null))
-            {
-                outcomeObj = (this.loadOutcome(outcome)).join();
-                outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                ((Map<String, Object>)request).put("market_id", this.safeString(info, "marketId"));
-                ((Map<String, Object>)request).put("network_id", this.safeString(info, "networkId"));
-                rowOutcomeId = this.safeString(info, "outcomeId");
-            }
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("since", this.parseToInt(Helpers.divide(since, 1000)));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("trader", "address", "status")));
-            Map<String, Object> response = (this.myriadPublicGetUsersAddressEvents(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "data": [
-            //             {
-            //                 "user": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
-            //                 "action": "sell",
-            //                 "marketTitle": "Will Base TGE in 2026?",
-            //                 "marketSlug": "will-base-tge-in-2026",
-            //                 "marketId": 170145,
-            //                 "networkId": 56,
-            //                 "outcomeTitle": "Yes",
-            //                 "outcomeId": 0,
-            //                 "imageUrl": "https://cdn.polkamarkets.com/Qmacfs1qiiUW5cnMRUyzji393Vn2DcvNdydGukf1Xk82b6",
-            //                 "shares": 8.22739948,
-            //                 "value": 0.9789,
-            //                 "timestamp": 1784708801,
-            //                 "blockNumber": 111442601,
-            //                 "token": "0x8d0D000Ee44948FC98c9B98A4FA4921476f08B0d",
-            //                 "txId": "0x93842cbb56b852436f53f7bd5d03580a550c0ac08d49fa80cafaed316d7590d7"
-            //             },
-            //         ],
-            //         "pagination": {
-            //             "page": 1,
-            //             "limit": 20,
-            //             "total": 2,
-            //             "totalPages": 1,
-            //             "hasNext": false,
-            //             "hasPrev": false
-            //         }
-            //     }
-            //
-            List<Object> rows = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            Object rowsLength = ((List<?>)rows).size();
-            for (var i = 0; Helpers.isLessThan(i, rowsLength); i++)
-            {
-                Object row = (rows == null || i < 0 || i >= rows.size() ? null : rows.get(i));
-                String action = this.safeStringLower(row, "action");
-                if ((!java.util.Objects.equals(action, "buy")) && (!java.util.Objects.equals(action, "sell")))
-                {
-                    continue;
-                }
-                String currentOutcomeId = this.safeString(row, "outcomeId");
-                if ((!java.util.Objects.equals(rowOutcomeId, null)) && (!java.util.Objects.equals(currentOutcomeId, rowOutcomeId)))
-                {
-                    continue;
-                }
-                ((List<Object>)result).add(this.parseAmmEventToOrder((Map<String, Object>) (row), outcomeObj));
-            }
-            List<Object> sorted = this.sortBy(result, "timestamp", true);
-            return this.filterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit);
-        });
+            result.add(this.parseAmmEventToOrder(row, outcomeObj));
+        }
+        List<Object> sorted = this.sortBy(result, "timestamp", true);
+        return this.filterByOutcomeSinceLimit(sorted, outcomeSymbol, since, limit, false);
 
     }
 
@@ -1939,75 +1912,73 @@ public class Myriad extends MyriadApi
      * @param {string} [params.networkId] the order-book network id, required when using params.rawOrder without an embedded network id
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> cancelOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<PredictionOrder> cancelOrder(String id, String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    }
+
+    private Object cancelOrderCore(String id, String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.privateKey, null))
-            {
-                throw new ArgumentsRequired((this.id + " cancelOrder() requires a privateKey to sign the cancellation")) ;
-            }
-            Object fetched = this.getOrderResponseFromParams((String) (id), parameters);
-            String networkIdParam = this.safeString2(parameters, "networkId", "network_id");
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("orderResponse", "orderResponses", "rawOrder", "networkId", "network_id")));
-            if (java.util.Objects.equals(fetched, null))
-            {
-                fetched = (this.myriadPublicGetOrdersHash(this.extend(new HashMap<String, Object>() {{
-                    put( "hash", id );
-                }}, parameters))).join();
-            }
-            Map<String, Object> fetchedInfo = (Map<String, Object>) this.safeDict(fetched, "info", new HashMap<String, Object>() {{}});
-            Object rawOrder = this.safeDict(fetched, "order", new HashMap<String, Object>() {{}});
-            List<Object> rawOrderKeys = new ArrayList<Object>(((Map<String, Object>)rawOrder).keySet());
-            Object rawOrderKeysLength = ((List<?>)rawOrderKeys).size();
-            if (java.util.Objects.equals(rawOrderKeysLength, 0))
-            {
-                rawOrder = this.safeDict(fetchedInfo, "order", new HashMap<String, Object>() {{}});
-            }
-            String networkId = this.safeStringN(fetched, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
-            if (java.util.Objects.equals(networkId, null))
-            {
-                networkId = this.safeStringN(fetchedInfo, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
-            }
-            if (java.util.Objects.equals(networkId, null))
-            {
-                networkId = networkIdParam;
-            }
-            if (java.util.Objects.equals(networkId, null))
-            {
-                networkId = this.safeString(this.options, "defaultNetworkId", "56");
-            }
-            Map<String, Object> message = this.clobOrderMessage((Map<String, Object>) (rawOrder));
-            String signature = this.signClobOrder((Map<String, Object>) (message), networkId);
-            final Object finalNetworkId = networkId;
-            Map<String, Object> request = new HashMap<String, Object>() {{
+        if (java.util.Objects.equals(this.privateKey, null))
+        {
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a privateKey to sign the cancellation")) ;
+        }
+        Map<String, Object> fetched = this.getOrderResponseFromParams(id, parameters);
+        String networkIdParam = this.safeString2(parameters, "networkId", "network_id");
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("orderResponse", "orderResponses", "rawOrder", "networkId", "network_id")));
+        if (java.util.Objects.equals(fetched, null))
+        {
+            fetched = (this.myriadPublicGetOrdersHash(this.extend(new HashMap<String, Object>() {{
                 put( "hash", id );
-                put( "order", message );
-                put( "signature", signature );
-                put( "network_id", Myriad.this.parseToInt(finalNetworkId) );
-            }};
-            Map<String, Object> response = (this.myriadPublicDeleteOrdersHash(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
-            //         "status": "cancelled"
-            //     }
-            //
-            String status = this.safeString(response, "status", "canceled");
-            Map<String, Object> wrapper = this.extend(fetched, new HashMap<String, Object>() {{
-                put( "status", status );
-                put( "networkId", finalNetworkId );
-            }});
-            Object market = null;
-            if (!java.util.Objects.equals(outcome, null))
-            {
-                market = (this.loadOutcome(outcome)).join();
-            }
-            return this.parsePredictionOrder(wrapper, ((Object)market));
-        }).thenApply(PredictionOrder::new);
+            }}, paramsOmitted))).join();
+        }
+        Map<String, Object> fetchedInfo = this.safeDict(fetched, "info", new HashMap<String, Object>() {{}});
+        Map<String, Object> rawOrder = this.safeDict(fetched, "order", new HashMap<String, Object>() {{}});
+        List<String> rawOrderKeys = new ArrayList<String>(rawOrder.keySet());
+        Integer rawOrderKeysLength = rawOrderKeys.size();
+        if (java.util.Objects.equals(rawOrderKeysLength, 0))
+        {
+            rawOrder = (Map<String, Object>) this.safeDict(fetchedInfo, "order", new HashMap<String, Object>() {{}});
+        }
+        String networkId = this.safeStringN(fetched, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
+        if (java.util.Objects.equals(networkId, null))
+        {
+            networkId = this.safeStringN(fetchedInfo, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
+        }
+        if (java.util.Objects.equals(networkId, null))
+        {
+            networkId = networkIdParam;
+        }
+        if (java.util.Objects.equals(networkId, null))
+        {
+            networkId = this.safeString(this.options, "defaultNetworkId", "56");
+        }
+        Map<String, Object> message = this.clobOrderMessage(rawOrder);
+        String signature = this.signClobOrder(message, networkId);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("hash", id);
+        request.put("order", message);
+        request.put("signature", signature);
+        request.put("network_id", this.parseToInt(networkId));
+        Map<String, Object> response = (this.myriadPublicDeleteOrdersHash(this.extend(request, paramsOmitted))).join();
+        //
+        //     {
+        //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
+        //         "status": "cancelled"
+        //     }
+        //
+        String status = this.safeString(response, "status", "canceled");
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("status", status);
+        mapLiteral7.put("networkId", networkId);
+        Map<String, Object> wrapper = this.extend(fetched, mapLiteral7);
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(outcome, null))
+        {
+            market = (this.loadOutcome(outcome, false)).join();
+        }
+        return this.parsePredictionOrder(wrapper, market);
 
     }
 
@@ -2020,58 +1991,54 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list with one [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure) whose `info` carries the cancelled count
      */
-    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> cancelAllOrders(String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(outcome, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelAllOrdersCore(String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.privateKey, null))
-            {
-                throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a privateKey to sign the cancellation")) ;
-            }
-            Object trader = this.ethGetAddressFromPrivateKey(this.privateKey);
-            String marketId = this.safeString(parameters, "market_id", "0");
-            String networkId = this.safeString(parameters, "network_id", this.safeString(this.options, "defaultNetworkId", "56"));
-            if (!java.util.Objects.equals(outcome, null))
-            {
-                Object outcomeObj = (this.loadOutcome(outcome)).join();
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                marketId = this.safeString(info, "marketId", marketId);
-                networkId = this.safeString(info, "networkId", networkId);
-            }
-            // timestamp defaults to now (unix seconds) but can be pinned via params for idempotent retries
-            String timestamp = this.safeString(parameters, "timestamp", this.numberToString(this.seconds()));
-            final Object finalMarketId = marketId;
-            Map<String, Object> message = new HashMap<String, Object>() {{
-                put( "trader", trader );
-                put( "marketId", finalMarketId );
-                put( "timestamp", timestamp );
-            }};
-            String signature = this.signCancelAll((Map<String, Object>) (message), networkId);
-            final Object finalNetworkId = networkId;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "trader", trader );
-                put( "market_id", Myriad.this.parseToInt(finalMarketId) );
-                put( "timestamp", timestamp );
-                put( "signature", signature );
-                put( "network_id", Myriad.this.parseToInt(finalNetworkId) );
-            }};
-            Map<String, Object> response = (this.myriadPublicPostOrdersCancelAll(request)).join();
-            //
-            //     {
-            //         "cancelled_count": 2,
-            //         "market_ids_affected": [ "2cfe87e8-12df-4671-b9a9-0758898fd54b" ]
-            //     }
-            //
-            // the endpoint returns a count, not the orders: hand back one canceled order
-            // structure carrying the raw response, like limitless does
-            return new ArrayList<Object>(Arrays.asList(this.safePredictionOrder(new HashMap<String, Object>() {{
-        put( "info", response );
-        put( "status", "canceled" );
-    }})));
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.privateKey, null))
+        {
+            throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a privateKey to sign the cancellation")) ;
+        }
+        String trader = this.ethGetAddressFromPrivateKey(this.privateKey);
+        String marketId = this.safeString(parameters, "market_id", "0");
+        String networkId = this.safeString(parameters, "network_id", this.safeString(this.options, "defaultNetworkId", "56"));
+        if (!java.util.Objects.equals(outcome, null))
+        {
+            Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+            Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+            marketId = this.safeString(info, "marketId", marketId);
+            networkId = this.safeString(info, "networkId", networkId);
+        }
+        // timestamp defaults to now (unix seconds) but can be pinned via params for idempotent retries
+        String timestamp = this.safeString(parameters, "timestamp", this.numberToString(this.seconds()));
+        Map<String, Object> message = new HashMap<String, Object>();
+        message.put("trader", trader);
+        message.put("marketId", marketId);
+        message.put("timestamp", timestamp);
+        String signature = this.signCancelAll(message, networkId);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("trader", trader);
+        request.put("market_id", this.parseToInt(marketId));
+        request.put("timestamp", timestamp);
+        request.put("signature", signature);
+        request.put("network_id", this.parseToInt(networkId));
+        Map<String, Object> response = (this.myriadPublicPostOrdersCancelAll(request)).join();
+        //
+        //     {
+        //         "cancelled_count": 2,
+        //         "market_ids_affected": [ "2cfe87e8-12df-4671-b9a9-0758898fd54b" ]
+        //     }
+        //
+        // the endpoint returns a count, not the orders: hand back one canceled order
+        // structure carrying the raw response, like limitless does
+        return new ArrayList<Object>(Arrays.asList(this.safePredictionOrder(new HashMap<String, Object>() {{
+    put( "info", response );
+    put( "status", "canceled" );
+}}, null)));
 
     }
 
@@ -2087,84 +2054,81 @@ public class Myriad extends MyriadApi
      * @param {string} [params.networkId] the order-book network id fallback for any supplied raw order data
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> cancelOrders(Object ids, Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> cancelOrders(List<String> ids, String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, outcome, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelOrdersCore(List<String> ids, String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.privateKey, null))
+        if (java.util.Objects.equals(this.privateKey, null))
+        {
+            throw new ArgumentsRequired((this.id + " cancelOrders() requires a privateKey to sign the cancellations")) ;
+        }
+        Map<String, Object> paramsForLookup = parameters;
+        String networkIdParam = this.safeString2(parameters, "networkId", "network_id");
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("orderResponse", "orderResponses", "rawOrder", "networkId", "network_id")));
+        Integer idsLength = ids.size();
+        List<Object> signedOrders = new ArrayList<Object>(Arrays.asList());
+        List<Object> wrappers = new ArrayList<Object>(Arrays.asList());
+        String networkId = this.safeString(this.options, "defaultNetworkId", "56");
+        for (var i = 0; (idsLength != null && i < idsLength); i++)
+        {
+            String id = (ids == null || i < 0 || i >= ids.size() ? null : ids.get(i));
+            Map<String, Object> fetched = this.getOrderResponseFromParams(id, paramsForLookup);
+            if (java.util.Objects.equals(fetched, null))
             {
-                throw new ArgumentsRequired((this.id + " cancelOrders() requires a privateKey to sign the cancellations")) ;
+                fetched = (this.myriadPublicGetOrdersHash(new HashMap<String, Object>() {{
+                    put( "hash", id );
+                }})).join();
             }
-            Object paramsForLookup = parameters;
-            String networkIdParam = this.safeString2(parameters, "networkId", "network_id");
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("orderResponse", "orderResponses", "rawOrder", "networkId", "network_id")));
-            Object idsLength = ((List<?>)ids).size();
-            List<Object> signedOrders = new ArrayList<Object>(Arrays.asList());
-            List<Object> wrappers = new ArrayList<Object>(Arrays.asList());
-            String networkId = this.safeString(this.options, "defaultNetworkId", "56");
-            for (var i = 0; Helpers.isLessThan(i, idsLength); i++)
+            Map<String, Object> fetchedInfo = this.safeDict(fetched, "info", new HashMap<String, Object>() {{}});
+            Map<String, Object> rawOrder = this.safeDict(fetched, "order", new HashMap<String, Object>() {{}});
+            List<String> rawOrderKeys = new ArrayList<String>(rawOrder.keySet());
+            Integer rawOrderKeysLength = rawOrderKeys.size();
+            if (java.util.Objects.equals(rawOrderKeysLength, 0))
             {
-                Object id = (ids == null || i < 0 || i >= ((List<?>)ids).size() ? null : ((List<?>)ids).get(i));
-                Object fetched = this.getOrderResponseFromParams((String) (id), paramsForLookup);
-                if (java.util.Objects.equals(fetched, null))
-                {
-                    fetched = (this.myriadPublicGetOrdersHash(new HashMap<String, Object>() {{
-                        put( "hash", id );
-                    }})).join();
-                }
-                Map<String, Object> fetchedInfo = (Map<String, Object>) this.safeDict(fetched, "info", new HashMap<String, Object>() {{}});
-                Object rawOrder = this.safeDict(fetched, "order", new HashMap<String, Object>() {{}});
-                List<Object> rawOrderKeys = new ArrayList<Object>(((Map<String, Object>)rawOrder).keySet());
-                Object rawOrderKeysLength = ((List<?>)rawOrderKeys).size();
-                if (java.util.Objects.equals(rawOrderKeysLength, 0))
-                {
-                    rawOrder = this.safeDict(fetchedInfo, "order", new HashMap<String, Object>() {{}});
-                }
-                String fetchedNetworkId = this.safeStringN(fetched, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
-                if (java.util.Objects.equals(fetchedNetworkId, null))
-                {
-                    fetchedNetworkId = this.safeStringN(fetchedInfo, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
-                }
-                if (java.util.Objects.equals(fetchedNetworkId, null))
-                {
-                    fetchedNetworkId = networkIdParam;
-                }
-                if (!java.util.Objects.equals(fetchedNetworkId, null))
-                {
-                    networkId = fetchedNetworkId;
-                }
-                Map<String, Object> message = this.clobOrderMessage((Map<String, Object>) (rawOrder));
-                String signature = this.signClobOrder((Map<String, Object>) (message), networkId);
-                ((List<Object>)signedOrders).add(new HashMap<String, Object>() {{
-                    put( "order", message );
-                    put( "signature", signature );
-                }});
-    final Object finalNetworkId = networkId;
-                            ((List<Object>)wrappers).add(this.extend(fetched, new HashMap<String, Object>() {{
-                    put( "status", "canceled" );
-                    put( "networkId", finalNetworkId );
-                }}));
+                rawOrder = (Map<String, Object>) this.safeDict(fetchedInfo, "order", new HashMap<String, Object>() {{}});
             }
-            final Object finalNetworkId = networkId;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "orders", signedOrders );
-                put( "network_id", Myriad.this.parseToInt(finalNetworkId) );
-            }};
-            (this.myriadPublicPostOrdersCancelBatch(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "cancelled": [
-            //             "0x5d9d278f049c6e159f3028ec9f174e47fdab5a66665306454e6700a2b310736b",
-            //             "0x0ad92bb0ec7571ca806cf630b1b78dbd2492015570342ff23c1fa0ea3fcaacff"
-            //         ],
-            //         "errors": []
-            //     }
-            //
-            return this.parsePredictionOrders(wrappers);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+            String fetchedNetworkId = this.safeStringN(fetched, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
+            if (java.util.Objects.equals(fetchedNetworkId, null))
+            {
+                fetchedNetworkId = this.safeStringN(fetchedInfo, new ArrayList<Object>(Arrays.asList("networkId", "network_id")));
+            }
+            if (java.util.Objects.equals(fetchedNetworkId, null))
+            {
+                fetchedNetworkId = networkIdParam;
+            }
+            if (!java.util.Objects.equals(fetchedNetworkId, null))
+            {
+                networkId = fetchedNetworkId;
+            }
+            Map<String, Object> message = this.clobOrderMessage(rawOrder);
+            String signature = this.signClobOrder(message, networkId);
+            signedOrders.add(new HashMap<String, Object>() {{
+                put( "order", message );
+                put( "signature", signature );
+            }});
+            HashMap<String, Object> mapLiteral8 = new HashMap<String, Object>();
+            mapLiteral8.put("status", "canceled");
+            mapLiteral8.put("networkId", networkId);
+            wrappers.add(this.extend(fetched, mapLiteral8));
+        }
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("orders", signedOrders);
+        request.put("network_id", this.parseToInt(networkId));
+        (this.myriadPublicPostOrdersCancelBatch(this.extend(request, paramsOmitted))).join();
+        //
+        //     {
+        //         "cancelled": [
+        //             "0x5d9d278f049c6e159f3028ec9f174e47fdab5a66665306454e6700a2b310736b",
+        //             "0x0ad92bb0ec7571ca806cf630b1b78dbd2492015570342ff23c1fa0ea3fcaacff"
+        //         ],
+        //         "errors": []
+        //     }
+        //
+        return this.parsePredictionOrders(wrappers, null, null, null, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2178,49 +2142,49 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<PredictionOrder> fetchOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<PredictionOrder> fetchOrder(String id, String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, outcome, parameters)).thenApply(PredictionOrder::new);
+    }
+
+    private Object fetchOrderCore(String id, String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.myriadPublicGetOrdersHash(this.extend(new HashMap<String, Object>() {{
-                put( "hash", id );
-            }}, parameters))).join();
-            //
-            //     {
-            //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
-            //         "clientOrderId": null,
-            //         "order": {
-            //             "trader": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
-            //             "marketId": 827,
-            //             "outcomeId": 0,
-            //             "side": 0,
-            //             "amount": "1000000000000000000",
-            //             "price": "10000000000000000",
-            //             "minFillAmount": "0",
-            //             "nonce": "1784793980668",
-            //             "expiration": "0"
-            //         },
-            //         "status": "cancelled",
-            //         "signatureType": 0,
-            //         "filledAmount": "0",
-            //         "timeInForce": "GTC",
-            //         "createdAt": "2026-07-23T08:06:21.279Z",
-            //         "filledAt": null,
-            //         "networkId": 56,
-            //         "updatedAt": "2026-07-23T08:22:23.987Z",
-            //         "cancelledAt": "2026-07-23T08:22:23.987Z"
-            //     }
-            //
-            Object market = null;
-            if (!java.util.Objects.equals(outcome, null))
-            {
-                market = (this.loadOutcome(outcome)).join();
-            }
-            return this.parsePredictionOrder(response, ((Object)market));
-        }).thenApply(PredictionOrder::new);
+        Map<String, Object> response = (this.myriadPublicGetOrdersHash(this.extend(new HashMap<String, Object>() {{
+            put( "hash", id );
+        }}, parameters))).join();
+        //
+        //     {
+        //         "orderHash": "0x758a1763c59bbe61c314f3c0c9b5bae0ad942120500eb39e3e8349bbe13990e0",
+        //         "clientOrderId": null,
+        //         "order": {
+        //             "trader": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
+        //             "marketId": 827,
+        //             "outcomeId": 0,
+        //             "side": 0,
+        //             "amount": "1000000000000000000",
+        //             "price": "10000000000000000",
+        //             "minFillAmount": "0",
+        //             "nonce": "1784793980668",
+        //             "expiration": "0"
+        //         },
+        //         "status": "cancelled",
+        //         "signatureType": 0,
+        //         "filledAmount": "0",
+        //         "timeInForce": "GTC",
+        //         "createdAt": "2026-07-23T08:06:21.279Z",
+        //         "filledAt": null,
+        //         "networkId": 56,
+        //         "updatedAt": "2026-07-23T08:22:23.987Z",
+        //         "cancelledAt": "2026-07-23T08:22:23.987Z"
+        //     }
+        //
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(outcome, null))
+        {
+            market = (this.loadOutcome(outcome, false)).join();
+        }
+        return this.parsePredictionOrder(response, market);
 
     }
 
@@ -2237,88 +2201,86 @@ public class Myriad extends MyriadApi
      * @param {string} [params.status] 'open', 'filled', 'cancelled' or 'expired'
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> fetchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            String trader = this.safeString(parameters, "trader");
-            if (java.util.Objects.equals(trader, null))
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        String trader = this.safeString(parameters, "trader");
+        if (java.util.Objects.equals(trader, null))
+        {
+            if (!java.util.Objects.equals(this.privateKey, null))
             {
-                if (!java.util.Objects.equals(this.privateKey, null))
-                {
-                    ((Map<String, Object>)request).put("trader", this.ethGetAddressFromPrivateKey(this.privateKey));
-                } else if (!java.util.Objects.equals(this.walletAddress, null))
-                {
-                    ((Map<String, Object>)request).put("trader", this.walletAddress);
-                }
-            }
-            String requestedTradingModel = this.safeStringLower2(parameters, "tradingModel", "trading_model");
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tradingModel", "trading_model")));
-            Object outcomeObj = null;
-            String outcomeSymbol = null;
-            if (!java.util.Objects.equals(outcome, null))
+                request.put("trader", this.ethGetAddressFromPrivateKey(this.privateKey));
+            } else if (!java.util.Objects.equals(this.walletAddress, null))
             {
-                outcomeObj = (this.loadOutcome(outcome)).join();
-                outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
-                if (java.util.Objects.equals(requestedTradingModel, null))
-                {
-                    Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                    requestedTradingModel = this.safeStringLower(info, "tradingModel");
-                }
+                request.put("trader", this.walletAddress);
             }
-            if (java.util.Objects.equals(requestedTradingModel, "amm"))
+        }
+        String requestedTradingModel = this.safeStringLower2(parameters, "tradingModel", "trading_model");
+        Map<String, Object> paramsOmitted = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tradingModel", "trading_model")));
+        Map<String, Object> outcomeObj = null;
+        String outcomeSymbol = null;
+        if (!java.util.Objects.equals(outcome, null))
+        {
+            outcomeObj = (this.loadOutcome(outcome, false)).join();
+            outcomeSymbol = this.safeString(outcomeObj, "outcome", outcome);
+            if (java.util.Objects.equals(requestedTradingModel, null))
             {
-                return (this.fetchAmmOrders(outcome, since, limit, parameters)).join();
+                Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+                requestedTradingModel = this.safeStringLower(info, "tradingModel");
             }
-            Map<String, Object> response = (this.myriadPublicGetOrders(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "data": [
-            //             {
-            //                 "orderHash": "0x88e5c348bedc7336037bf9a2dc3e074431d386a01a2be07763373c794d28ffc2",
-            //                 "clientOrderId": null,
-            //                 "order": {
-            //                     "trader": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
-            //                     "marketId": 827,
-            //                     "outcomeId": 0,
-            //                     "side": 0,
-            //                     "amount": "1000000000000000000",
-            //                     "price": "10000000000000000",
-            //                     "minFillAmount": "0",
-            //                     "nonce": "1784713298605",
-            //                     "expiration": "0"
-            //                 },
-            //                 "status": "open",
-            //                 "signatureType": 0,
-            //                 "filledAmount": "0",
-            //                 "timeInForce": "GTC",
-            //                 "createdAt": "2026-07-22T09:41:39.035Z",
-            //                 "filledAt": null
-            //             }
-            //         ],
-            //         "pagination": {
-            //             "page": 1,
-            //             "limit": 5000,
-            //             "total": 1,
-            //             "totalPages": 1,
-            //             "hasNext": false,
-            //             "hasPrev": false
-            //         }
-            //     }
-            //
-            List<Object> data = (List<Object>) this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-            // the /orders endpoint ignores a market_id filter server-side (it returns nothing even for a
-            // valid market), so parse every order — each self-resolves its outcome from the network/market/
-            // outcome ids — and filter by the requested outcome client-side
-            Object orders = this.parsePredictionOrders(data);
-            return this.filterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        }
+        if (java.util.Objects.equals(requestedTradingModel, "amm"))
+        {
+            return (this.fetchAmmOrders(outcome, since, limit, paramsOmitted)).join();
+        }
+        Map<String, Object> response = (this.myriadPublicGetOrders(this.extend(request, paramsOmitted))).join();
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "orderHash": "0x88e5c348bedc7336037bf9a2dc3e074431d386a01a2be07763373c794d28ffc2",
+        //                 "clientOrderId": null,
+        //                 "order": {
+        //                     "trader": "0xd282B1436BC99A86eC24A164f7BEeed42CFE8511",
+        //                     "marketId": 827,
+        //                     "outcomeId": 0,
+        //                     "side": 0,
+        //                     "amount": "1000000000000000000",
+        //                     "price": "10000000000000000",
+        //                     "minFillAmount": "0",
+        //                     "nonce": "1784713298605",
+        //                     "expiration": "0"
+        //                 },
+        //                 "status": "open",
+        //                 "signatureType": 0,
+        //                 "filledAmount": "0",
+        //                 "timeInForce": "GTC",
+        //                 "createdAt": "2026-07-22T09:41:39.035Z",
+        //                 "filledAt": null
+        //             }
+        //         ],
+        //         "pagination": {
+        //             "page": 1,
+        //             "limit": 5000,
+        //             "total": 1,
+        //             "totalPages": 1,
+        //             "hasNext": false,
+        //             "hasPrev": false
+        //         }
+        //     }
+        //
+        List<Object> data = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        // the /orders endpoint ignores a market_id filter server-side (it returns nothing even for a
+        // valid market), so parse every order — each self-resolves its outcome from the network/market/
+        // outcome ids — and filter by the requested outcome client-side
+        List<Object> orders = this.parsePredictionOrders(data, null, null, null, new HashMap<String, Object>() {{}});
+        return this.filterByOutcomeSinceLimit(orders, outcomeSymbol, since, limit, false);
 
     }
 
@@ -2333,20 +2295,18 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> fetchOpenOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOpenOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "status", "open" );
-            }};
-            return (this.fetchOrders((Object)(outcome), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "status", "open" );
+        }};
+        return (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -2361,20 +2321,18 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> fetchClosedOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchClosedOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "status", "filled" );
-            }};
-            return (this.fetchOrders((Object)(outcome), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "status", "filled" );
+        }};
+        return (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -2389,20 +2347,18 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> fetchCanceledOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> fetchCanceledOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchCanceledOrdersCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchCanceledOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "status", "cancelled" );
-            }};
-            return (this.fetchOrders((Object)(outcome), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "status", "cancelled" );
+        }};
+        return (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
 
     }
 
@@ -2419,28 +2375,26 @@ public class Myriad extends MyriadApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(Object... optionalArgs)
+    public CompletableFuture<List<PredictionTrade>> fetchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "status", "filled" );
-            }};
-            Object orders = (this.fetchOrders((Object)(outcome), (Object)(since), (Object)(limit), (Object)(this.extend(request, parameters)))).join();
-            List<Object> trades = new ArrayList<Object>(Arrays.asList());
-            Object ordersLength = ((List<?>)orders).size();
-            for (var i = 0; Helpers.isLessThan(i, ordersLength); i++)
-            {
-                Object order = (orders == null || i < 0 || i >= ((List<?>)orders).size() ? null : ((List<?>)orders).get(i));
-                ((List<Object>)trades).add(this.orderToTrade((Map<String, Object>) (order)));
-            }
-            return this.filterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "status", "filled" );
+        }};
+        List<PredictionOrder> orders = (this.fetchOrders(outcome, since, limit, this.extend(request, parameters))).join();
+        List<Object> trades = new ArrayList<Object>(Arrays.asList());
+        Integer ordersLength = orders.size();
+        for (var i = 0; (ordersLength != null && i < ordersLength); i++)
+        {
+            PredictionOrder order = (orders == null || i < 0 || i >= orders.size() ? null : orders.get(i));
+            trades.add(this.orderToTrade((Map<String, Object>) (order)));
+        }
+        return this.filterByValueSinceLimit(trades, "outcome", outcome, since, limit, "timestamp", true);
 
     }
 
@@ -2450,31 +2404,29 @@ public class Myriad extends MyriadApi
         String orderType = this.safeString(order, "type");
         // the REST filled-order response carries the order's limit price (= the fill price for limit
         // orders, but only the protective bound for market orders), so omit the price for market orders
-        Object price = null;
+        Double price = null;
         if (!java.util.Objects.equals(orderType, "market"))
         {
-            price = this.safeNumber(order, "price");
+            price = this.safeNumber(order, "price", null);
         }
-        final Object finalOrderType = orderType;
-        final Object finalPrice = price;
-        return this.safePredictionTrade(new HashMap<String, Object>() {{
-            put( "id", Myriad.this.safeString(order, "id") );
-            put( "order", Myriad.this.safeString(order, "id") );
-            put( "info", Myriad.this.safeDict(order, "info", new HashMap<String, Object>() {{}}) );
-            put( "timestamp", timestamp );
-            put( "datetime", Myriad.this.iso8601(timestamp) );
-            put( "outcome", Myriad.this.safeString(order, "outcome") );
-            put( "outcomeId", Myriad.this.safeString(order, "outcomeId") );
-            put( "label", Myriad.this.safeString(order, "label") );
-            put( "market", Myriad.this.safeString(order, "market") );
-            put( "type", finalOrderType );
-            put( "side", Myriad.this.safeString(order, "side") );
-            put( "takerOrMaker", null );
-            put( "price", finalPrice );
-            put( "amount", Myriad.this.safeNumber(order, "filled") );
-            put( "cost", null );
-            put( "fee", null );
-        }});
+        HashMap<String, Object> mapLiteral9 = new HashMap<String, Object>();
+        mapLiteral9.put("id", this.safeString(order, "id"));
+        mapLiteral9.put("order", this.safeString(order, "id"));
+        mapLiteral9.put("info", this.safeDict(order, "info", new HashMap<String, Object>() {{}}));
+        mapLiteral9.put("timestamp", timestamp);
+        mapLiteral9.put("datetime", this.iso8601(timestamp));
+        mapLiteral9.put("outcome", this.safeString(order, "outcome"));
+        mapLiteral9.put("outcomeId", this.safeString(order, "outcomeId"));
+        mapLiteral9.put("label", this.safeString(order, "label"));
+        mapLiteral9.put("market", this.safeString(order, "market"));
+        mapLiteral9.put("type", orderType);
+        mapLiteral9.put("side", this.safeString(order, "side"));
+        mapLiteral9.put("takerOrMaker", null);
+        mapLiteral9.put("price", price);
+        mapLiteral9.put("amount", this.safeNumber(order, "filled", null));
+        mapLiteral9.put("cost", null);
+        mapLiteral9.put("fee", null);
+        return this.safePredictionTrade(mapLiteral9, null);
     }
 
     /**
@@ -2489,94 +2441,94 @@ public class Myriad extends MyriadApi
      * @param {int} [params.decimals] for USDC and USDT it's 6, default is 18 for USD1
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public CompletableFuture<Balances> fetchBalance(Object... optionalArgs)
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    }
+
+    private Object fetchBalanceCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            String networkId = this.safeString2(parameters, "network_id", "network", this.safeString(this.options, "defaultNetworkId", "56"));
-            Map<String, Object> chains = (Map<String, Object>) this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
-            Map<String, Object> chainConfig = (Map<String, Object>) this.safeDict(chains, networkId, new HashMap<String, Object>() {{}});
-            String rpcUrl = this.safeString2(parameters, "rpcUrl", "rpc", this.safeString(chainConfig, "rpcUrl"));
-            String token = this.safeString2(parameters, "token", "tokenAddress", this.safeString(chainConfig, "collateralToken"));
-            if (java.util.Objects.equals(token, null))
-            {
-                throw new NotSupported(((this.id + " fetchBalance() has no collateral token configured for network ") + networkId)) ;
-            }
-            String currency = this.safeString(parameters, "currency", this.safeString(chainConfig, "collateralCurrency", "USD1"));
-            Long decimals = this.safeInteger(parameters, "decimals", this.safeInteger(chainConfig, "collateralDecimals", 18));
-            String owner = this.walletAddressFromKeys();
-            // ERC20 balanceOf(owner) = selector 0x70a08231 + the 32-byte left-padded owner address
-            String callData = ("0x70a08231" + this.padHexAddress(owner));
-            final Object finalToken = token;
-            List<Object> callParams = new ArrayList<Object>(Arrays.asList(new HashMap<String, Object>() {{
-        put( "to", finalToken );
-        put( "data", callData );
-    }}, "latest"));
-            Object raw = (this.ethRpc(rpcUrl, "eth_call", callParams)).join();
-            String balanceString = this.fromWeiWithDecimals(raw, decimals);
-            Map<String, Object> result = new HashMap<String, Object>() {{
-                put( "info", new HashMap<String, Object>() {{
-                    put( "balanceHex", raw );
-                    put( "token", finalToken );
-                    put( "networkId", networkId );
-                }} );
-            }};
-            Object account = this.account();
-            ((Map<String, Object>)account).put("free", balanceString);
-            ((Map<String, Object>)account).put("total", balanceString);
-            ((Map<String, Object>)result).put((String)currency, account);
-            return this.safeBalance(result);
-        }).thenApply(Balances::new);
+        String networkId = this.safeString2(parameters, "network_id", "network", this.safeString(this.options, "defaultNetworkId", "56"));
+        Map<String, Object> chains = this.safeDict(this.options, "chains", new HashMap<String, Object>() {{}});
+        Map<String, Object> chainConfig = this.safeDict(chains, networkId, new HashMap<String, Object>() {{}});
+        String rpcUrl = this.safeString2(parameters, "rpcUrl", "rpc", this.safeString(chainConfig, "rpcUrl"));
+        String token = this.safeString2(parameters, "token", "tokenAddress", this.safeString(chainConfig, "collateralToken"));
+        if (java.util.Objects.equals(token, null))
+        {
+            throw new NotSupported(((this.id + " fetchBalance() has no collateral token configured for network ") + networkId)) ;
+        }
+        String currency = this.safeString(parameters, "currency", this.safeString(chainConfig, "collateralCurrency", "USD1"));
+        Long decimals = this.safeInteger(parameters, "decimals", this.safeInteger(chainConfig, "collateralDecimals", 18));
+        String owner = this.walletAddressFromKeys();
+        // ERC20 balanceOf(owner) = selector 0x70a08231 + the 32-byte left-padded owner address
+        String callData = ("0x70a08231" + this.padHexAddress(owner));
+        HashMap<String, Object> mapLiteral10 = new HashMap<String, Object>();
+        mapLiteral10.put("to", token);
+        mapLiteral10.put("data", callData);
+        List<Object> callParams = new ArrayList<Object>(Arrays.asList(mapLiteral10, "latest"));
+        String raw = (this.<String>ethRpcTyped(rpcUrl, "eth_call", callParams)).join();
+        String balanceString = this.fromWeiWithDecimals(raw, decimals);
+        Map<String, Object> result = new HashMap<String, Object>();
+        HashMap<String, Object> mapLiteral11 = new HashMap<String, Object>();
+        mapLiteral11.put("balanceHex", raw);
+        mapLiteral11.put("token", token);
+        mapLiteral11.put("networkId", networkId);
+        result.put("info", mapLiteral11);
+        Map<String, Object> account = this.account();
+        account.put("free", balanceString);
+        account.put("total", balanceString);
+        result.put(currency, account);
+        return this.safeBalance(result);
 
     }
 
-    public String hexToDecimalString(Object hexValue)
+    public String hexToDecimalString(String hexValue)
     {
         // portable hex -> decimal string (avoids convertToBigInt, which is not uniform across languages)
-        Object stripped = this.remove0xPrefix(hexValue);
-        if ((java.util.Objects.equals(stripped, null)) || (java.util.Objects.equals(stripped, "")))
+        String stripped = this.remove0xPrefix(hexValue);
+        if (java.util.Objects.equals(stripped, ""))
         {
             return null;
         }
-        Object chars = this.stringToCharsArray(((String)stripped).toLowerCase());
-        Object n = ((List<?>)chars).size();
+        List<String> chars = this.stringToCharsArray(stripped.toLowerCase());
+        Integer n = chars.size();
         String digits = "0123456789abcdef";
         String result = "0";
-        for (var i = 0; Helpers.isLessThan(i, n); i++)
+        for (var i = 0; (n != null && i < n); i++)
         {
-            Object v = Helpers.getIndexOf(digits, (chars == null || i < 0 || i >= ((List<?>)chars).size() ? null : ((List<?>)chars).get(i)));
-            if (Helpers.isGreaterThan(v, -1))
+            Integer v = (digits == null || chars == null || i < 0 || i >= chars.size() || chars.get(i) == null ? -1 : digits.indexOf(chars.get(i)));
+            if ((v != null && v > -1))
             {
                 String mul = Precise.stringMul(result, "16");
-                Object digit = this.numberToString(v);
+                String digit = this.numberToString(v);
                 result = Precise.stringAdd(mul, digit);
             }
         }
         return result;
     }
 
-    public String fromWeiWithDecimals(Object hexValue, Object decimals)
+    public String fromWeiWithDecimals(String hexValue, Long decimals)
     {
         String decimalString = this.hexToDecimalString(hexValue);
         if (java.util.Objects.equals(decimalString, null))
         {
             return null;
         }
-        Object scale = "1";
+        String scale = "1";
         if (java.util.Objects.equals(decimals, null))
         {
             throw new ExchangeError((this.id + " fromWeiWithDecimals() missing decimals")) ;
         }
-        for (var i = 0; Helpers.isLessThan(i, decimals); i++)
+        Long decimalsCount = this.parseToInt(decimals);
+        for (var i = 0; (decimalsCount != null && i < decimalsCount); i++)
         {
             scale = (scale + "0");
         }
         return Precise.stringDiv(decimalString, scale);
     }
 
-    public Object parseTradeTx(String txHash, Map<String, Object> quote, Object market, String side)
+    public Object parseTradeTx(String txHash, Map<String, Object> quote, Map<String, Object> market, String side)
     {
         return this.safePredictionOrder(new HashMap<String, Object>() {{
             put( "id", txHash );
@@ -2590,9 +2542,9 @@ public class Myriad extends MyriadApi
             put( "market", Myriad.this.safeString(market, "market") );
             put( "type", "market" );
             put( "side", side );
-            put( "price", Myriad.this.safeNumber(quote, "priceAverage") );
-            put( "amount", Myriad.this.safeNumber(quote, "shares") );
-            put( "cost", Myriad.this.safeNumber(quote, "value") );
+            put( "price", Myriad.this.safeNumber(quote, "priceAverage", null) );
+            put( "amount", Myriad.this.safeNumber(quote, "shares", null) );
+            put( "cost", Myriad.this.safeNumber(quote, "value", null) );
             put( "status", "closed" );
             put( "fee", null );
         }}, market);
@@ -2607,36 +2559,36 @@ public class Myriad extends MyriadApi
      * @param {object} market the parsed ccxt market
      * @returns {object} an event structure
      */
-    public Object parseMarketToEvent(Map<String, Object> raw, Object market)
+    public Map<String, Object> parseMarketToEvent(Map<String, Object> raw, Map<String, Object> market)
     {
         String slug = this.safeString(raw, "slug", this.safeString(raw, "id"));
         String state = this.safeString(raw, "state", "open");
         String endDate = this.safeString(raw, "expiresAt");
-        final Object finalState = state;
-        final Object finalEndDate = endDate;
-        return new HashMap<String, Object>() {{
-            put( "id", Helpers.GetValue(market, "id") );
-            put( "slug", slug );
-            put( "event", Helpers.GetValue(market, "market") );
-            put( "title", Myriad.this.safeString2(raw, "title", "shortName") );
-            put( "description", Myriad.this.safeString(raw, "description") );
-            put( "markets", new ArrayList<Object>(Arrays.asList(market)) );
-            put( "volume", Myriad.this.safeNumber2(raw, "volumeNotional24h", "volume24h") );
-            put( "liquidity", Myriad.this.safeNumber(raw, "liquidity") );
-            put( "url", null );
-            put( "image", Myriad.this.safeString(raw, "imageUrl") );
-            put( "active", (java.util.Objects.equals(finalState, "open")) );
-            put( "resolved", (java.util.Objects.equals(finalState, "resolved")) );
-            put( "category", null );
-            put( "tags", Myriad.this.safeList(raw, "topics") );
-            put( "created", Myriad.this.parse8601(Myriad.this.safeString(raw, "publishedAt")) );
-            put( "createdDatetime", Myriad.this.safeString(raw, "publishedAt") );
-            put( "end", (((!java.util.Objects.equals(finalEndDate, null)))) ? Myriad.this.parse8601(finalEndDate) : null );
-            put( "endDatetime", finalEndDate );
-            put( "lastUpdatedAt", null );
-            put( "resolutionSource", Myriad.this.safeString(raw, "resolutionSource") );
-            put( "info", raw );
-        }};
+        {
+            HashMap<String, Object> h2kMap2 = new HashMap<String, Object>();
+            h2kMap2.put("id", this.safeString(market, "id", ""));
+            h2kMap2.put("slug", slug);
+            h2kMap2.put("event", this.safeString(market, "market", ""));
+            h2kMap2.put("title", this.safeString2(raw, "title", "shortName"));
+            h2kMap2.put("description", this.safeString(raw, "description"));
+            h2kMap2.put("markets", new ArrayList<Object>(Arrays.asList(market)));
+            h2kMap2.put("volume", this.safeNumber2(raw, "volumeNotional24h", "volume24h", null));
+            h2kMap2.put("liquidity", this.safeNumber(raw, "liquidity", null));
+            h2kMap2.put("url", null);
+            h2kMap2.put("image", this.safeString(raw, "imageUrl"));
+            h2kMap2.put("active", (java.util.Objects.equals(state, "open")));
+            h2kMap2.put("resolved", (java.util.Objects.equals(state, "resolved")));
+            h2kMap2.put("category", null);
+            h2kMap2.put("tags", this.safeList(raw, "topics", null));
+            h2kMap2.put("created", this.parse8601(this.safeString(raw, "publishedAt")));
+            h2kMap2.put("createdDatetime", this.safeString(raw, "publishedAt"));
+            h2kMap2.put("end", (((!java.util.Objects.equals(endDate, null)))) ? this.parse8601(endDate) : null);
+            h2kMap2.put("endDatetime", endDate);
+            h2kMap2.put("lastUpdatedAt", null);
+            h2kMap2.put("resolutionSource", this.safeString(raw, "resolutionSource"));
+            h2kMap2.put("info", raw);
+            return h2kMap2;
+        }
     }
 
     /**
@@ -2648,49 +2600,48 @@ public class Myriad extends MyriadApi
      * @param {string} [eventSlug] the slug of the parent event
      * @returns {object} a [market structure](https://docs.ccxt.com/#/?id=market-structure)
      */
-    public Object parseMyriadMarket(Map<String, Object> raw, Object... optionalArgs)
+    public Map<String, Object> parseMyriadMarket(Map<String, Object> raw, String eventSlug)
     {
-        Object eventSlug = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String networkId = this.safeString(raw, "networkId");
         String marketId = this.safeString(raw, "id");
         String slug = this.safeString(raw, "slug", marketId);
-        Object rawOutcomes = (List<Object>)(this.safeList(raw, "outcomes", new ArrayList<Object>(Arrays.asList())));
+        List<Object> rawOutcomes = this.safeList(raw, "outcomes", new ArrayList<Object>(Arrays.asList()));
         String endDate = this.safeString(raw, "expiresAt");
         String state = this.safeString(raw, "state", "open");
         Boolean active = java.util.Objects.equals(state, "open");
         // resolution: resolvedOutcomeId is "-1" until the market resolves, then the winning outcome id
         String resolvedOutcomeId = this.safeString(raw, "resolvedOutcomeId", "-1");
-        Boolean voided = (Boolean) this.safeBool(raw, "voided", false);
+        Boolean voided = this.safeBool(raw, "voided", false);
         Boolean hasResolution = (!java.util.Objects.equals(resolvedOutcomeId, "-1")) && (!java.util.Objects.equals(resolvedOutcomeId, null)) && (!java.util.Objects.equals(resolvedOutcomeId, ""));
         Boolean marketResolved = Boolean.TRUE.equals(hasResolution) || Boolean.TRUE.equals(voided);
-        Object resolvedOutcome = null;
-        Double volume24h = this.safeNumber(raw, "volume24h");
+        String resolvedOutcome = null;
+        Double volume24h = this.safeNumber(raw, "volume24h", null);
         // qualify the handle only with a real event slug (when passed); myriad market slugs are
         // globally unique, so do NOT fall back to networkId — that would prefix every handle.
         // eventSlug may be undefined (single-market load) — slugToMarketSymbol accepts a nullable slug.
-        Object marketSymbol = this.slugToMarketSymbol(eventSlug, slug);
+        String marketSymbol = this.slugToMarketSymbol(eventSlug, slug);
         // the collateral token (outcome + address + decimals) is per-market; carry it for on-chain trading
-        Map<String, Object> tokenObj = (Map<String, Object>) this.safeDict(raw, "token", new HashMap<String, Object>() {{}});
+        Map<String, Object> tokenObj = this.safeDict(raw, "token", new HashMap<String, Object>() {{}});
         String tokenAddress = this.safeString(tokenObj, "address");
         Long tokenDecimals = this.safeInteger(tokenObj, "decimals", 18);
         String quoteCurrency = this.safeString(tokenObj, "symbol", "USDC");
         // per-side fees: buys are charged the taker fee, sells the maker fee (mirrors fetchTradingFee)
-        Map<String, Object> feesObj = (Map<String, Object>) this.safeDict(raw, "fees", new HashMap<String, Object>() {{}});
-        Map<String, Object> buyFees = (Map<String, Object>) this.safeDict(feesObj, "buy", new HashMap<String, Object>() {{}});
-        Map<String, Object> sellFees = (Map<String, Object>) this.safeDict(feesObj, "sell", new HashMap<String, Object>() {{}});
+        Map<String, Object> feesObj = this.safeDict(raw, "fees", new HashMap<String, Object>() {{}});
+        Map<String, Object> buyFees = this.safeDict(feesObj, "buy", new HashMap<String, Object>() {{}});
+        Map<String, Object> sellFees = this.safeDict(feesObj, "sell", new HashMap<String, Object>() {{}});
         Double takerFee = this.safeNumber(buyFees, "fee", 0.01);
         Double makerFee = this.safeNumber(sellFees, "fee", 0);
         List<Object> outcomes = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)rawOutcomes).size(); i++)
+        for (var i = 0; i < rawOutcomes.size(); i++)
         {
-            Map<String, Object> outcome = (Map<String, Object>) this.safeDict(rawOutcomes, i, new HashMap<String, Object>() {{}});
+            Map<String, Object> outcome = this.safeDict(rawOutcomes, i, new HashMap<String, Object>() {{}});
             String outcomeId = this.safeString(outcome, "outcomeId", this.safeString(outcome, "id", String.valueOf(i)));
             String outcomeLabel = this.safeString(outcome, "label", this.safeString(outcome, "title", outcomeId));
-            Double price = this.safeNumber(outcome, "price");
-            Object outcomeHandle = this.slugToOutcomeSymbol(eventSlug, slug, outcomeLabel);
-            String outcomeCompositeId = ((Helpers.add((networkId + ":"), marketId) + "/") + outcomeId);
-            Object winnerRaw = null;
-            Object settleFractionRaw = null;
+            Double price = this.safeNumber(outcome, "price", null);
+            String outcomeHandle = this.slugToOutcomeSymbol(eventSlug, slug, outcomeLabel);
+            String outcomeCompositeId = ((((networkId + ":") + marketId) + "/") + outcomeId);
+            Boolean winnerRaw = null;
+            Integer settleFractionRaw = null;
             if (Boolean.TRUE.equals(hasResolution))
             {
                 winnerRaw = (java.util.Objects.equals(outcomeId, resolvedOutcomeId));
@@ -2699,93 +2650,93 @@ public class Myriad extends MyriadApi
                 {
                     resolvedOutcome = outcomeHandle;
                 }
-            } else if (java.util.Objects.equals(voided, true))
+            } else if (Boolean.TRUE.equals(voided))
             {
                 winnerRaw = false;
             }
             // effectively-final copies for the object literal below (Java cannot capture a
             // reassigned local into the anonymous inner class it emits for a map literal)
-            Object winner = winnerRaw;
-            Object settleFraction = settleFractionRaw;
-final Object finalNetworkId = networkId;
-            final Object finalOutcomeId = outcomeId;
-            final Object finalState = state;
-                        ((List<Object>)outcomes).add(new HashMap<String, Object>() {{
-                put( "id", outcomeCompositeId );
-                put( "outcomeId", outcomeCompositeId );
-                put( "outcome", outcomeHandle );
-                put( "market", marketSymbol );
-                put( "label", outcomeLabel );
-                put( "active", active );
-                put( "winner", winner );
-                put( "settleFraction", settleFraction );
-                put( "precision", new HashMap<String, Object>() {{
+            Boolean winner = winnerRaw;
+            Integer settleFraction = settleFractionRaw;
+            HashMap<String, Object> mapLiteral12 = new HashMap<String, Object>();
+            mapLiteral12.put("id", outcomeCompositeId);
+            mapLiteral12.put("outcomeId", outcomeCompositeId);
+            mapLiteral12.put("outcome", outcomeHandle);
+            mapLiteral12.put("market", marketSymbol);
+            mapLiteral12.put("label", outcomeLabel);
+            mapLiteral12.put("active", active);
+            mapLiteral12.put("winner", winner);
+            mapLiteral12.put("settleFraction", settleFraction);
+            mapLiteral12.put("precision", new HashMap<String, Object>() {{
                     put( "amount", 0.01 );
                     put( "price", 0.001 );
-                }} );
-                put( "info", new HashMap<String, Object>() {{
-                    put( "networkId", finalNetworkId );
-                    put( "marketId", marketId );
-                    put( "slug", slug );
-                    put( "outcomeId", finalOutcomeId );
-                    put( "outcomeLabel", outcomeLabel );
-                    put( "outcomePrice", price );
-                    put( "volume24h", volume24h );
-                    put( "state", finalState );
-                    put( "tradingModel", Myriad.this.safeString(raw, "tradingModel", "amm") );
-                    put( "tokenAddress", tokenAddress );
-                    put( "tokenDecimals", tokenDecimals );
-                }} );
-            }});
+                }});
+            HashMap<String, Object> mapLiteral13 = new HashMap<String, Object>();
+            mapLiteral13.put("networkId", networkId);
+            mapLiteral13.put("marketId", marketId);
+            mapLiteral13.put("slug", slug);
+            mapLiteral13.put("outcomeId", outcomeId);
+            mapLiteral13.put("outcomeLabel", outcomeLabel);
+            mapLiteral13.put("outcomePrice", price);
+            mapLiteral13.put("volume24h", volume24h);
+            mapLiteral13.put("state", state);
+            mapLiteral13.put("tradingModel", this.safeString(raw, "tradingModel", "amm"));
+            mapLiteral13.put("tokenAddress", tokenAddress);
+            mapLiteral13.put("tokenDecimals", tokenDecimals);
+            mapLiteral12.put("info", mapLiteral13);
+            outcomes.add(mapLiteral12);
         }
         String marketTradingModel = this.safeString(raw, "tradingModel", "amm");
-        String marketExecutionModel = (((java.util.Objects.equals(marketTradingModel, "amm")))) ? "amm" : "clob";
-        Object outcomesLength = ((List<?>)outcomes).size();
+        String marketExecutionModel = "clob";
+        if (java.util.Objects.equals(marketTradingModel, "amm"))
+        {
+            marketExecutionModel = "amm";
+        }
+        Integer outcomesLength = outcomes.size();
         // effectively-final copy for the market object literal below (reassigned in the loop)
-        Object marketResolvedOutcome = resolvedOutcome;
-        final Object finalNetworkId = networkId;
-        final Object finalOutcomesLength = outcomesLength;
-        final Object finalEndDate = endDate;
-        final Object finalState = state;
-        return new HashMap<String, Object>() {{
-            put( "id", Helpers.add((finalNetworkId + ":"), marketId) );
-            put( "market", marketSymbol );
-            put( "marketType", (((Helpers.isGreaterThan(finalOutcomesLength, 2)))) ? "categorical" : "binary" );
-            put( "executionModel", marketExecutionModel );
-            put( "base", slug );
-            put( "quote", quoteCurrency );
-            put( "settle", null );
-            put( "baseId", Helpers.add((finalNetworkId + ":"), marketId) );
-            put( "quoteId", quoteCurrency );
-            put( "settleId", null );
-            put( "type", "prediction" );
-            put( "spot", false );
-            put( "margin", false );
-            put( "swap", false );
-            put( "future", false );
-            put( "option", false );
-            put( "prediction", true );
-            put( "active", active );
-            put( "resolved", marketResolved );
-            put( "resolvedOutcome", marketResolvedOutcome );
-            put( "contract", false );
-            put( "linear", null );
-            put( "inverse", null );
-            put( "contractSize", null );
-            put( "expiry", (((!java.util.Objects.equals(finalEndDate, null) && !java.util.Objects.equals(finalEndDate, "")))) ? Myriad.this.parse8601(finalEndDate) : null );
-            put( "expiryDatetime", finalEndDate );
-            put( "strike", null );
-            put( "optionType", null );
-            put( "taker", takerFee );
-            put( "maker", makerFee );
-            put( "percentage", true );
-            put( "tierBased", false );
-            put( "feeSide", "get" );
-            put( "precision", new HashMap<String, Object>() {{
+        String marketResolvedOutcome = resolvedOutcome;
+        String compositeId = ((this.safeString(raw, "networkId", "") + ":") + this.safeString(raw, "id", ""));
+        String compositeBaseId = ((this.safeString(raw, "networkId", "") + ":") + this.safeString(raw, "id", ""));
+        {
+            HashMap<String, Object> h2kMap3 = new HashMap<String, Object>();
+            h2kMap3.put("id", compositeId);
+            h2kMap3.put("market", marketSymbol);
+            h2kMap3.put("marketType", ((((outcomesLength != null && outcomesLength > 2)))) ? "categorical" : "binary");
+            h2kMap3.put("executionModel", marketExecutionModel);
+            h2kMap3.put("base", slug);
+            h2kMap3.put("quote", quoteCurrency);
+            h2kMap3.put("settle", null);
+            h2kMap3.put("baseId", compositeBaseId);
+            h2kMap3.put("quoteId", quoteCurrency);
+            h2kMap3.put("settleId", null);
+            h2kMap3.put("type", "prediction");
+            h2kMap3.put("spot", false);
+            h2kMap3.put("margin", false);
+            h2kMap3.put("swap", false);
+            h2kMap3.put("future", false);
+            h2kMap3.put("option", false);
+            h2kMap3.put("prediction", true);
+            h2kMap3.put("active", active);
+            h2kMap3.put("resolved", marketResolved);
+            h2kMap3.put("resolvedOutcome", marketResolvedOutcome);
+            h2kMap3.put("contract", false);
+            h2kMap3.put("linear", null);
+            h2kMap3.put("inverse", null);
+            h2kMap3.put("contractSize", null);
+            h2kMap3.put("expiry", this.parse8601(endDate));
+            h2kMap3.put("expiryDatetime", endDate);
+            h2kMap3.put("strike", null);
+            h2kMap3.put("optionType", null);
+            h2kMap3.put("taker", takerFee);
+            h2kMap3.put("maker", makerFee);
+            h2kMap3.put("percentage", true);
+            h2kMap3.put("tierBased", false);
+            h2kMap3.put("feeSide", "get");
+            h2kMap3.put("precision", new HashMap<String, Object>() {{
                 put( "amount", 0.01 );
                 put( "price", 0.001 );
-            }} );
-            put( "limits", new HashMap<String, Object>() {{
+            }});
+            h2kMap3.put("limits", new HashMap<String, Object>() {{
                 put( "leverage", new HashMap<String, Object>() {{
                     put( "min", 1 );
                     put( "max", 1 );
@@ -2802,17 +2753,18 @@ final Object finalNetworkId = networkId;
                     put( "min", null );
                     put( "max", null );
                 }} );
-            }} );
-            put( "outcomes", outcomes );
-            put( "info", Myriad.this.extend(raw, new HashMap<String, Object>() {{
-                put( "networkId", finalNetworkId );
-                put( "marketId", marketId );
-                put( "slug", slug );
-                put( "volume24h", volume24h );
-                put( "state", finalState );
-            }}) );
-            put( "created", null );
-        }};
+            }});
+            h2kMap3.put("outcomes", outcomes);
+            HashMap<String, Object> mapLiteral14 = new HashMap<String, Object>();
+            mapLiteral14.put("networkId", networkId);
+            mapLiteral14.put("marketId", marketId);
+            mapLiteral14.put("slug", slug);
+            mapLiteral14.put("volume24h", volume24h);
+            mapLiteral14.put("state", state);
+            h2kMap3.put("info", this.extend(raw, mapLiteral14));
+            h2kMap3.put("created", null);
+            return h2kMap3;
+        }
     }
 
     /**
@@ -2824,95 +2776,96 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Object... optionalArgs)
+    public CompletableFuture<PredictionTicker> fetchTicker(String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    }
+
+    private Object fetchTickerCore(String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            String networkId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "networkId");
-            String marketId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "marketId");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", marketId );
-                put( "network_id", networkId );
-            }};
-            Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "id": "756",
-            //         "networkId": "2741",
-            //         "slug": "will-trump-capture-another-president-before-his-birthday",
-            //         "title": "Will Trump capture another president before his birthday?",
-            //         "description": "string"
-            //         "publishedAt": "2026-01-16T18:05:36.000Z",
-            //         "expiresAt": "2026-06-14T04:59:00.000Z",
-            //         "resolvesAt": null,
-            //         "fees": {
-            //             "buy": { "fee": "0.01", "treasury_fee": "0.01", "distributor_fee": "0.01" },
-            //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" },
-            //             "treasury": "0x5E3EbEc100e2294C0EB2264FC96225dF067AAaa3",
-            //             "distributor": "0xE44984C586FeBB31605D23b6316cA11B6f4D86b2"
-            //         },
-            //         "state": "open",
-            //         "voided": false,
-            //         "resolvedOutcomeId": "-1",
-            //         "topics": [ "Politics" ],
-            //         "resolutionSource": "https://www.whitehouse.gov/",
-            //         "resolutionTitle": "White House",
-            //         "token": {
-            //             "name": "Bridged USDC (Stargate)",
-            //             "address": "0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1",
-            //             "symbol": "USDC.e",
-            //             "decimals": "6"
-            //         },
-            //         "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
-            //         "bannerImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/255d431f-1bb4-4d90-032b-d1f7032e8000/public",
-            //         "ogImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/cf1af79c-07b9-40f0-283b-ed59865b3c00/public",
-            //         "liquidity": "2000",
-            //         "liquidityPrice": "0.32532445",
-            //         "volume": "10891.236893",
-            //         "volume24h": "0.939",
-            //         "volumeNotional": "13570.426814",
-            //         "volumeNotional24h": "1.028382",
-            //         "users": "122",
-            //         "shares": "4098.474144",
-            //         "featured": false,
-            //         "featuredAt": null,
-            //         "inPlay": false,
-            //         "inPlayStartsAt": null,
-            //         "perpetual": false,
-            //         "moneyline": false,
-            //         "executionMode": "0",
-            //         "tradingModel": "amm",
-            //         "topHolders": [
-            //             "0x8A611AEE71b6448a6F99B6001D1234d020f7d546",
-            //             "0x2993249A3D107B759c886a4BD4e02B70d471eA9B",
-            //             "0x82a5b3BD2A9216369537583f63fa576a1D57c7E7"
-            //         ],
-            //         "outcomes": [
-            //             {
-            //                 "id": "0",
-            //                 "title": "Yes",
-            //                 "shares": "3742.174971",
-            //                 "sharesHeld": "138.741271",
-            //                 "price": "0.08693459",
-            //                 "closingPrice": null,
-            //                 "priceChange24h": "0.00045828",
-            //                 "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
-            //                 "holders": "7",
-            //                 "tokenId": "1512",
-            //                 "price_charts": [Array]
-            //             },
-            //         ],
-            //         "eventId": null,
-            //         "outcomeIndex": null,
-            //         "negRisk": false,
-            //         "externalSources": []
-            //     }
-            //
-            return this.parsePredictionTicker(response, outcomeObj);
-        }).thenApply(PredictionTicker::new);
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        String networkId = this.safeString(outcomeObj.get("info"), "networkId");
+        String marketId = this.safeString(outcomeObj.get("info"), "marketId");
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", marketId );
+            put( "network_id", networkId );
+        }};
+        Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "id": "756",
+        //         "networkId": "2741",
+        //         "slug": "will-trump-capture-another-president-before-his-birthday",
+        //         "title": "Will Trump capture another president before his birthday?",
+        //         "description": "string"
+        //         "publishedAt": "2026-01-16T18:05:36.000Z",
+        //         "expiresAt": "2026-06-14T04:59:00.000Z",
+        //         "resolvesAt": null,
+        //         "fees": {
+        //             "buy": { "fee": "0.01", "treasury_fee": "0.01", "distributor_fee": "0.01" },
+        //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" },
+        //             "treasury": "0x5E3EbEc100e2294C0EB2264FC96225dF067AAaa3",
+        //             "distributor": "0xE44984C586FeBB31605D23b6316cA11B6f4D86b2"
+        //         },
+        //         "state": "open",
+        //         "voided": false,
+        //         "resolvedOutcomeId": "-1",
+        //         "topics": [ "Politics" ],
+        //         "resolutionSource": "https://www.whitehouse.gov/",
+        //         "resolutionTitle": "White House",
+        //         "token": {
+        //             "name": "Bridged USDC (Stargate)",
+        //             "address": "0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1",
+        //             "symbol": "USDC.e",
+        //             "decimals": "6"
+        //         },
+        //         "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
+        //         "bannerImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/255d431f-1bb4-4d90-032b-d1f7032e8000/public",
+        //         "ogImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/cf1af79c-07b9-40f0-283b-ed59865b3c00/public",
+        //         "liquidity": "2000",
+        //         "liquidityPrice": "0.32532445",
+        //         "volume": "10891.236893",
+        //         "volume24h": "0.939",
+        //         "volumeNotional": "13570.426814",
+        //         "volumeNotional24h": "1.028382",
+        //         "users": "122",
+        //         "shares": "4098.474144",
+        //         "featured": false,
+        //         "featuredAt": null,
+        //         "inPlay": false,
+        //         "inPlayStartsAt": null,
+        //         "perpetual": false,
+        //         "moneyline": false,
+        //         "executionMode": "0",
+        //         "tradingModel": "amm",
+        //         "topHolders": [
+        //             "0x8A611AEE71b6448a6F99B6001D1234d020f7d546",
+        //             "0x2993249A3D107B759c886a4BD4e02B70d471eA9B",
+        //             "0x82a5b3BD2A9216369537583f63fa576a1D57c7E7"
+        //         ],
+        //         "outcomes": [
+        //             {
+        //                 "id": "0",
+        //                 "title": "Yes",
+        //                 "shares": "3742.174971",
+        //                 "sharesHeld": "138.741271",
+        //                 "price": "0.08693459",
+        //                 "closingPrice": null,
+        //                 "priceChange24h": "0.00045828",
+        //                 "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
+        //                 "holders": "7",
+        //                 "tokenId": "1512",
+        //                 "price_charts": [Array]
+        //             },
+        //         ],
+        //         "eventId": null,
+        //         "outcomeIndex": null,
+        //         "negRisk": false,
+        //         "externalSources": []
+        //     }
+        //
+        return this.parsePredictionTicker(response, outcomeObj);
 
     }
 
@@ -2925,40 +2878,41 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [fee structure](https://docs.ccxt.com/#/?id=fee-structure)
      */
-    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Object... optionalArgs)
+    public CompletableFuture<PredictionTradingFee> fetchTradingFee(String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeeCore(outcome, parameters)).thenApply(PredictionTradingFee::new);
+    }
+
+    private Object fetchTradingFeeCore(String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", Myriad.this.safeString(info, "marketId") );
-                put( "network_id", Myriad.this.safeString(info, "networkId") );
-            }};
-            Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "fees": {
-            //             "buy": { "fee": "0.02", "treasury_fee": "0.01", "distributor_fee": "0.01" },
-            //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" }
-            //         }
-            //     }
-            //
-            Map<String, Object> fees = (Map<String, Object>) this.safeDict(response, "fees", new HashMap<String, Object>() {{}});
-            Map<String, Object> buy = (Map<String, Object>) this.safeDict(fees, "buy", new HashMap<String, Object>() {{}});
-            Map<String, Object> sell = (Map<String, Object>) this.safeDict(fees, "sell", new HashMap<String, Object>() {{}});
-            return new HashMap<String, Object>() {{
-                put( "info", response );
-                put( "outcome", Myriad.this.safeOutcomeSymbol(null, ((Object)outcomeObj)) );
-                put( "outcomeId", Myriad.this.safeString(outcomeObj, "outcomeId") );
-                put( "maker", Myriad.this.safeNumber(sell, "fee") );
-                put( "taker", Myriad.this.safeNumber(buy, "fee") );
-                put( "percentage", true );
-                put( "tierBased", false );
-            }};
-        }).thenApply(PredictionTradingFee::new);
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", Myriad.this.safeString(info, "marketId") );
+            put( "network_id", Myriad.this.safeString(info, "networkId") );
+        }};
+        Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "fees": {
+        //             "buy": { "fee": "0.02", "treasury_fee": "0.01", "distributor_fee": "0.01" },
+        //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" }
+        //         }
+        //     }
+        //
+        Map<String, Object> fees = this.safeDict(response, "fees", new HashMap<String, Object>() {{}});
+        Map<String, Object> buy = this.safeDict(fees, "buy", new HashMap<String, Object>() {{}});
+        Map<String, Object> sell = this.safeDict(fees, "sell", new HashMap<String, Object>() {{}});
+        return new HashMap<String, Object>() {{
+            put( "info", response );
+            put( "outcome", Myriad.this.safeOutcomeSymbol(null, outcomeObj) );
+            put( "outcomeId", Myriad.this.safeString(outcomeObj, "outcomeId") );
+            put( "maker", Myriad.this.safeNumber(sell, "fee", null) );
+            put( "taker", Myriad.this.safeNumber(buy, "fee", null) );
+            put( "percentage", true );
+            put( "tierBased", false );
+        }};
 
     }
 
@@ -2971,7 +2925,7 @@ final Object finalNetworkId = networkId;
      * @param {object} [market] the outcome object the ticker belongs to
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public Object parsePredictionTicker(Object raw, Object... optionalArgs)
+    public Map<String, Object> parsePredictionTicker(Map<String, Object> raw, Map<String, Object> market)
     {
         //
         //     {
@@ -3046,67 +3000,60 @@ final Object finalNetworkId = networkId;
         //         "externalSources": []
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        String outcomeId = (((!java.util.Objects.equals(market, null) && !java.util.Objects.equals(market, null)))) ? this.safeString(((Map<String, Object>)market).get("info"), "outcomeId") : null;
-        Object outcomes = (List<Object>)(this.safeList(raw, "outcomes", new ArrayList<Object>(Arrays.asList())));
-        Object price = null;
-        Object change = null;
-        for (var i = 0; i < ((List<?>)outcomes).size(); i++)
+        String outcomeId = this.safeString(this.safeDict(market, "info", null), "outcomeId");
+        List<Object> outcomes = this.safeList(raw, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        Double price = null;
+        Double change = null;
+        // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE percentage from it
+        Double previousClose = null;
+        Double percentage = null;
+        for (var i = 0; i < outcomes.size(); i++)
         {
-            Object o = (outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i));
-            if (java.util.Objects.equals(this.safeString(o, "outcomeId", this.safeString(o, "id")), outcomeId))
+            Map<String, Object> o = this.safeDict(outcomes, i, null);
+            String entryOutcomeId = this.safeString(o, "outcomeId", this.safeString(o, "id"));
+            if (java.util.Objects.equals(entryOutcomeId, outcomeId))
             {
-                price = this.safeNumber(o, "price");
-                change = this.safeNumber(o, "priceChange24h");
+                Double priceValue = this.safeNumber(o, "price", null);
+                Double changeValue = this.safeNumber(o, "priceChange24h", null);
+                price = priceValue;
+                change = changeValue;
+                if ((!java.util.Objects.equals(priceValue, null)) && (!java.util.Objects.equals(changeValue, null)))
+                {
+                    Double previousCloseValue = (priceValue - changeValue);
+                    previousClose = previousCloseValue;
+                    if (!(priceValue == null ? changeValue == null : (changeValue != null && priceValue.doubleValue() == changeValue.doubleValue())))
+                    {
+                        percentage = (((double) (((double) changeValue) / ((double) previousCloseValue))) * ((double) 100));
+                    }
+                }
                 break;
             }
         }
-        // priceChange24h is an ABSOLUTE price delta; derive the previous close and the TRUE
-        // percentage from it — setting percentage = the absolute change (as before) was wrong
-        Object previousClose = null;
-        Object percentage = null;
-        if ((!java.util.Objects.equals(price, null)) && (!java.util.Objects.equals(change, null)))
-        {
-            previousClose = Helpers.subtract(price, change);
-            if (java.util.Objects.equals(previousClose, null))
-            {
-                throw new ExchangeError((this.id + " method() missing previousClose")) ;
-            }
-            if (!Helpers.isEqual(previousClose, 0))
-            {
-                percentage = Helpers.multiply(Helpers.divide(change, previousClose), 100);
-            }
-        }
-        final Object finalMarket = market;
-        final Object finalPrice = price;
-        final Object finalPreviousClose = previousClose;
-        final Object finalChange = change;
-        final Object finalPercentage = percentage;
-        return this.safePredictionTicker(new HashMap<String, Object>() {{
-            put( "outcome", Myriad.this.safeString(finalMarket, "outcome") );
-            put( "outcomeId", Myriad.this.safeString(finalMarket, "id") );
-            put( "label", Myriad.this.safeString(finalMarket, "label") );
-            put( "market", Myriad.this.safeString(finalMarket, "market") );
-            put( "timestamp", null );
-            put( "datetime", null );
-            put( "high", null );
-            put( "low", null );
-            put( "bid", finalPrice );
-            put( "bidVolume", null );
-            put( "ask", finalPrice );
-            put( "askVolume", null );
-            put( "vwap", null );
-            put( "open", finalPreviousClose );
-            put( "close", finalPrice );
-            put( "last", finalPrice );
-            put( "previousClose", finalPreviousClose );
-            put( "change", finalChange );
-            put( "percentage", finalPercentage );
-            put( "average", finalPrice );
-            put( "baseVolume", Myriad.this.safeNumber(raw, "volumeNotional24h") );
-            put( "quoteVolume", Myriad.this.safeNumber(raw, "volume24h") );
-            put( "info", raw );
-        }}, market);
+        HashMap<String, Object> j39v1 = new HashMap<String, Object>();
+        j39v1.put("outcome", this.safeString(market, "outcome"));
+        j39v1.put("outcomeId", this.safeString(market, "id"));
+        j39v1.put("label", this.safeString(market, "label"));
+        j39v1.put("market", this.safeString(market, "market"));
+        j39v1.put("timestamp", null);
+        j39v1.put("datetime", null);
+        j39v1.put("high", null);
+        j39v1.put("low", null);
+        j39v1.put("bid", price);
+        j39v1.put("bidVolume", null);
+        j39v1.put("ask", price);
+        j39v1.put("askVolume", null);
+        j39v1.put("vwap", null);
+        j39v1.put("open", previousClose);
+        j39v1.put("close", price);
+        j39v1.put("last", price);
+        j39v1.put("previousClose", previousClose);
+        j39v1.put("change", change);
+        j39v1.put("percentage", percentage);
+        j39v1.put("average", price);
+        j39v1.put("baseVolume", this.safeNumber(raw, "volumeNotional24h", null));
+        j39v1.put("quoteVolume", this.safeNumber(raw, "volume24h", null));
+        j39v1.put("info", raw);
+        return (Map<String, Object>) (this.safePredictionTicker(j39v1, market));
     }
 
     /**
@@ -3119,159 +3066,159 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> fetchOrderBook(Object outcome, Object... optionalArgs)
+    public CompletableFuture<PredictionOrderBook> fetchOrderBook(String outcome, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    }
+
+    private Object fetchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            String networkId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "networkId");
-            String marketId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "marketId");
-            String outcomeId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "outcomeId");
-            String tradingModel = this.safeString(Helpers.GetValue(outcomeObj, "info"), "tradingModel", "amm");
-            if (java.util.Objects.equals(tradingModel, "ob"))
-            {
-                Map<String, Object> obRequest = new HashMap<String, Object>() {{
-                    put( "id", marketId );
-                    put( "network_id", networkId );
-                    put( "outcome", outcomeId );
-                }};
-                Map<String, Object> obResponse = (this.myriadPublicGetMarketsIdOrderbook(this.extend(obRequest, parameters))).join();
-                //
-                //     {
-                //         "bids": [ [ "980000000000000000", "258412594752186597376" ] ],
-                //         "asks": [ [ "990000000000000000", "151975683890577539072" ] ]
-                //     }
-                //
-                return this.safePredictionOrderBook(this.parseWeiOrderBook((Map<String, Object>) (obResponse), (String) (this.safeOutcomeSymbol(outcome, outcomeObj))), outcomeObj);
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        String networkId = this.safeString(outcomeObj.get("info"), "networkId");
+        String marketId = this.safeString(outcomeObj.get("info"), "marketId");
+        String outcomeId = this.safeString(outcomeObj.get("info"), "outcomeId");
+        String tradingModel = this.safeString(outcomeObj.get("info"), "tradingModel", "amm");
+        if (java.util.Objects.equals(tradingModel, "ob"))
+        {
+            Map<String, Object> obRequest = new HashMap<String, Object>() {{
                 put( "id", marketId );
                 put( "network_id", networkId );
+                put( "outcome", outcomeId );
             }};
-            Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
+            Map<String, Object> obResponse = (this.myriadPublicGetMarketsIdOrderbook(this.extend(obRequest, parameters))).join();
             //
             //     {
-            //         "id": "756",
-            //         "networkId": "2741",
-            //         "slug": "will-trump-capture-another-president-before-his-birthday",
-            //         "title": "Will Trump capture another president before his birthday?",
-            //         "shortName": null,
-            //         "description": "### **Market Dates:**"
-            //         "publishedAt": "2026-01-16T18:05:36.000Z",
-            //         "expiresAt": "2026-06-14T04:59:00.000Z",
-            //         "resolvesAt": null,
-            //         "fees": {
-            //             "buy": { "fee": "0.01", "treasury_fee": "0.01", "distributor_fee": "0.01" },
-            //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" },
-            //             "treasury": "0x5E3EbEc100e2294C0EB2264FC96225dF067AAaa3",
-            //             "distributor": "0xE44984C586FeBB31605D23b6316cA11B6f4D86b2"
-            //         },
-            //         "state": "open",
-            //         "voided": false,
-            //         "resolvedOutcomeId": "-1",
-            //         "topics": [ "Politics" ],
-            //         "resolutionSource": "https://www.whitehouse.gov/",
-            //         "resolutionTitle": "White House",
-            //         "token": {
-            //             "name": "Bridged USDC (Stargate)",
-            //             "address": "0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1",
-            //             "symbol": "USDC.e",
-            //             "decimals": "6"
-            //         },
-            //         "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
-            //         "bannerImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/255d431f-1bb4-4d90-032b-d1f7032e8000/public",
-            //         "ogImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/d3d60089-3d08-45ac-aa9d-139156e3f900/public",
-            //         "liquidity": "2000",
-            //         "liquidityPrice": "0.29322839",
-            //         "volume": "11396.236893",
-            //         "volume24h": "500",
-            //         "volumeNotional": "14101.517862",
-            //         "volumeNotional24h": "525.779869",
-            //         "users": "124",
-            //         "shares": "4547.083096",
-            //         "featured": false,
-            //         "featuredAt": null,
-            //         "inPlay": false,
-            //         "inPlayStartsAt": null,
-            //         "perpetual": false,
-            //         "moneyline": false,
-            //         "executionMode": "0",
-            //         "tradingModel": "amm",
-            //         "topHolders": [
-            //             "0x8A611AEE71b6448a6F99B6001D1234d020f7d546",
-            //             "0x2993249A3D107B759c886a4BD4e02B70d471eA9B"
-            //         ],
-            //         "outcomes": [
-            //             {
-            //                 "id": "0",
-            //                 "title": "Yes",
-            //                 "shares": "4232.024971",
-            //                 "sharesHeld": "138.741271",
-            //                 "price": "0.06928796",
-            //                 "closingPrice": null,
-            //                 "priceChange24h": "-0.20109988",
-            //                 "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
-            //                 "holders": "7",
-            //                 "tokenId": "1512",
-            //                 "price_charts": [Array]
-            //             }
-            //         ],
-            //         "eventId": null,
-            //         "outcomeIndex": null,
-            //         "negRisk": false,
-            //         "externalSources": []
+            //         "bids": [ [ "980000000000000000", "258412594752186597376" ] ],
+            //         "asks": [ [ "990000000000000000", "151975683890577539072" ] ]
             //     }
             //
-            Object outcomes = (List<Object>)(this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList())));
-            Object price = null;
-            for (var i = 0; i < ((List<?>)outcomes).size(); i++)
+            return this.safePredictionOrderBook((Map<String, Object>) (this.parseWeiOrderBook(obResponse, (String) (this.safeOutcomeSymbol(outcome, outcomeObj)))), outcomeObj);
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", marketId );
+            put( "network_id", networkId );
+        }};
+        Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "id": "756",
+        //         "networkId": "2741",
+        //         "slug": "will-trump-capture-another-president-before-his-birthday",
+        //         "title": "Will Trump capture another president before his birthday?",
+        //         "shortName": null,
+        //         "description": "### **Market Dates:**"
+        //         "publishedAt": "2026-01-16T18:05:36.000Z",
+        //         "expiresAt": "2026-06-14T04:59:00.000Z",
+        //         "resolvesAt": null,
+        //         "fees": {
+        //             "buy": { "fee": "0.01", "treasury_fee": "0.01", "distributor_fee": "0.01" },
+        //             "sell": { "fee": "0", "treasury_fee": "0", "distributor_fee": "0" },
+        //             "treasury": "0x5E3EbEc100e2294C0EB2264FC96225dF067AAaa3",
+        //             "distributor": "0xE44984C586FeBB31605D23b6316cA11B6f4D86b2"
+        //         },
+        //         "state": "open",
+        //         "voided": false,
+        //         "resolvedOutcomeId": "-1",
+        //         "topics": [ "Politics" ],
+        //         "resolutionSource": "https://www.whitehouse.gov/",
+        //         "resolutionTitle": "White House",
+        //         "token": {
+        //             "name": "Bridged USDC (Stargate)",
+        //             "address": "0x84A71ccD554Cc1b02749b35d22F684CC8ec987e1",
+        //             "symbol": "USDC.e",
+        //             "decimals": "6"
+        //         },
+        //         "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
+        //         "bannerImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/255d431f-1bb4-4d90-032b-d1f7032e8000/public",
+        //         "ogImageUrl": "https://imagedelivery.net/YN1-rdnufJQJCgu3i1CbVw/d3d60089-3d08-45ac-aa9d-139156e3f900/public",
+        //         "liquidity": "2000",
+        //         "liquidityPrice": "0.29322839",
+        //         "volume": "11396.236893",
+        //         "volume24h": "500",
+        //         "volumeNotional": "14101.517862",
+        //         "volumeNotional24h": "525.779869",
+        //         "users": "124",
+        //         "shares": "4547.083096",
+        //         "featured": false,
+        //         "featuredAt": null,
+        //         "inPlay": false,
+        //         "inPlayStartsAt": null,
+        //         "perpetual": false,
+        //         "moneyline": false,
+        //         "executionMode": "0",
+        //         "tradingModel": "amm",
+        //         "topHolders": [
+        //             "0x8A611AEE71b6448a6F99B6001D1234d020f7d546",
+        //             "0x2993249A3D107B759c886a4BD4e02B70d471eA9B"
+        //         ],
+        //         "outcomes": [
+        //             {
+        //                 "id": "0",
+        //                 "title": "Yes",
+        //                 "shares": "4232.024971",
+        //                 "sharesHeld": "138.741271",
+        //                 "price": "0.06928796",
+        //                 "closingPrice": null,
+        //                 "priceChange24h": "-0.20109988",
+        //                 "imageUrl": "https://cdn.polkamarkets.com/Qma9FAX15kHewT8vm61vykGA9bqQhNdDLvEbQWSp72i3PQ",
+        //                 "holders": "7",
+        //                 "tokenId": "1512",
+        //                 "price_charts": [Array]
+        //             }
+        //         ],
+        //         "eventId": null,
+        //         "outcomeIndex": null,
+        //         "negRisk": false,
+        //         "externalSources": []
+        //     }
+        //
+        List<Object> outcomes = this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        // AMM: synthesize a single bid/ask pair around the current implied price, clamped into the valid (0, 1) range
+        Double bid = null;
+        Double ask = null;
+        for (var i = 0; i < outcomes.size(); i++)
+        {
+            Map<String, Object> o = this.safeDict(outcomes, i, null);
+            String entryOutcomeId = this.safeString(o, "outcomeId", this.safeString(o, "id"));
+            if (java.util.Objects.equals(entryOutcomeId, outcomeId))
             {
-                Object o = (outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i));
-                if (java.util.Objects.equals(this.safeString(o, "outcomeId", this.safeString(o, "id")), outcomeId))
+                Double price = this.safeNumber(o, "price", null);
+                if (!java.util.Objects.equals(price, null))
                 {
-                    price = this.safeNumber(o, "price");
-                    break;
+                    if ((price != null && price > 0.001))
+                    {
+                        bid = this.parseNumber(Precise.stringSub(this.numberToString(price), "0.001"));
+                    }
+                    if (((price == null || 0.999 > price)))
+                    {
+                        ask = this.parseNumber(Precise.stringAdd(this.numberToString(price), "0.001"));
+                    }
                 }
+                break;
             }
-            // AMM: synthesize a single bid/ask pair around the current implied price, clamped into the valid (0, 1) range
-            Object bid = null;
-            Object ask = null;
-            if (!java.util.Objects.equals(price, null))
-            {
-                if (Helpers.isGreaterThan(price, 0.001))
-                {
-                    bid = this.parseNumber(Precise.stringSub(this.numberToString(price), "0.001"));
-                }
-                if (Helpers.isLessThan(price, 0.999))
-                {
-                    ask = this.parseNumber(Precise.stringAdd(this.numberToString(price), "0.001"));
-                }
-            }
-            // the synthetic size must be a parsed float, an int literal breaks the typed go wrapper conversion
-            Object synthSize = this.parseNumber("9999");
-            List<Object> bids = new ArrayList<Object>(Arrays.asList());
-            if (!java.util.Objects.equals(bid, null))
-            {
-                ((List<Object>)bids).add(new ArrayList<Object>(Arrays.asList(bid, synthSize)));
-            }
-            List<Object> asks = new ArrayList<Object>(Arrays.asList());
-            if (!java.util.Objects.equals(ask, null))
-            {
-                ((List<Object>)asks).add(new ArrayList<Object>(Arrays.asList(ask, synthSize)));
-            }
-            Map<String, Object> orderbook = new HashMap<String, Object>() {{
-                put( "outcome", Myriad.this.safeOutcomeSymbol(outcome, outcomeObj) );
-                put( "bids", bids );
-                put( "asks", asks );
-                put( "timestamp", null );
-                put( "datetime", null );
-                put( "nonce", null );
-            }};
-            return this.safePredictionOrderBook(orderbook, outcomeObj);
-        }).thenApply(PredictionOrderBook::new);
+        }
+        // the synthetic size must be a parsed float, an int literal breaks the typed go wrapper conversion
+        Double synthSize = this.parseNumber("9999");
+        List<Object> bids = new ArrayList<Object>(Arrays.asList());
+        if (!java.util.Objects.equals(bid, null))
+        {
+            bids.add(new ArrayList<Object>(Arrays.asList(bid, synthSize)));
+        }
+        List<Object> asks = new ArrayList<Object>(Arrays.asList());
+        if (!java.util.Objects.equals(ask, null))
+        {
+            asks.add(new ArrayList<Object>(Arrays.asList(ask, synthSize)));
+        }
+        Map<String, Object> orderbook = new HashMap<String, Object>() {{
+            put( "outcome", Myriad.this.safeOutcomeSymbol(outcome, outcomeObj) );
+            put( "bids", bids );
+            put( "asks", asks );
+            put( "timestamp", null );
+            put( "datetime", null );
+            put( "nonce", null );
+        }};
+        return this.safePredictionOrderBook(orderbook, outcomeObj);
 
     }
 
@@ -3286,23 +3233,23 @@ final Object finalNetworkId = networkId;
      */
     public Map<String, Object> parseWeiOrderBook(Map<String, Object> response, String outcome)
     {
-        Object rawBids = (List<Object>)(this.safeList(response, "bids", new ArrayList<Object>(Arrays.asList())));
-        Object rawAsks = (List<Object>)(this.safeList(response, "asks", new ArrayList<Object>(Arrays.asList())));
+        List<Object> rawBids = (List<Object>)(this.safeList(response, "bids", new ArrayList<Object>(Arrays.asList())));
+        List<Object> rawAsks = (List<Object>)(this.safeList(response, "asks", new ArrayList<Object>(Arrays.asList())));
         List<Object> bids = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)rawBids).size(); i++)
+        for (var i = 0; i < rawBids.size(); i++)
         {
-            Object row = (rawBids == null || i < 0 || i >= ((List<?>)rawBids).size() ? null : ((List<?>)rawBids).get(i));
-            Object rowPrice = Precise.stringDiv(this.safeString(row, 0), "1000000000000000000");
-            Object rowAmount = Precise.stringDiv(this.safeString(row, 1), "1000000000000000000");
-            ((List<Object>)bids).add(new ArrayList<Object>(Arrays.asList(this.parseNumber(rowPrice), this.parseNumber(rowAmount))));
+            List<Object> row = this.safeList(rawBids, i, null);
+            String rowPrice = Precise.stringDiv(this.safeString(row, 0), "1000000000000000000");
+            String rowAmount = Precise.stringDiv(this.safeString(row, 1), "1000000000000000000");
+            bids.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(rowPrice), this.parseNumber(rowAmount))));
         }
         List<Object> asks = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)rawAsks).size(); i++)
+        for (var i = 0; i < rawAsks.size(); i++)
         {
-            Object row = (rawAsks == null || i < 0 || i >= ((List<?>)rawAsks).size() ? null : ((List<?>)rawAsks).get(i));
-            Object rowPrice = Precise.stringDiv(this.safeString(row, 0), "1000000000000000000");
-            Object rowAmount = Precise.stringDiv(this.safeString(row, 1), "1000000000000000000");
-            ((List<Object>)asks).add(new ArrayList<Object>(Arrays.asList(this.parseNumber(rowPrice), this.parseNumber(rowAmount))));
+            List<Object> row = this.safeList(rawAsks, i, null);
+            String rowPrice = Precise.stringDiv(this.safeString(row, 0), "1000000000000000000");
+            String rowAmount = Precise.stringDiv(this.safeString(row, 1), "1000000000000000000");
+            asks.add(new ArrayList<Object>(Arrays.asList(this.parseNumber(rowPrice), this.parseNumber(rowAmount))));
         }
         return new HashMap<String, Object>() {{
             put( "outcome", outcome );
@@ -3326,122 +3273,121 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} a list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(Object outcome, Object... optionalArgs)
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object timeframe = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "1d";
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> outcomeInfo = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "networkId");
-            String marketId = this.safeString(Helpers.GetValue(outcomeObj, "info"), "marketId");
-            String outcomeId = this.safeString(outcomeInfo, "outcomeId", this.safeString(outcomeInfo, "id"));
-            String outcomeTitle = this.safeString(outcomeInfo, "outcomeLabel", this.safeString(outcomeInfo, "label", this.safeString(outcomeInfo, "title")));
-            String bucketKey = this.safeString(this.timeframes, timeframe, "30d");
-            Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
-                put( "id", marketId );
-                put( "network_id", networkId );
-            }}, parameters))).join();
-            //
-            //     {
-            //         "id": "164",
-            //         "networkId": "2741",
-            //         "slug": "trump-out-as-president-2027",
-            //         "title": "Will Trump cease to be President before 2027?",
-            //         "state": "open",
-            //         "outcomes": [
-            //             {
-            //                 "id": "0",
-            //                 "outcomeId": "0",
-            //                 "title": "YES",
-            //                 "label": "YES",
-            //                 "price": 0.42,
-            //                 "priceChange24h": -0.02
-            //             }
-            //         ],
-            //         "price_charts": {
-            //             "24h": {
-            //                 "timeframe": "24h",
-            //                 "prices": [
-            //                     {
-            //                         "timestamp": 1705318200,
-            //                         "open": 0.40,
-            //                         "high": 0.45,
-            //                         "low": 0.39,
-            //                         "close": 0.42,
-            //                         "price": 0.42,
-            //                         "value": 0.42
-            //                     }
-            //                 ]
-            //             },
-            //             "7d": {...},
-            //             "30d": {...}
-            //         }
-            //     }
-            //
-            Object outcomes = (List<Object>)(this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList())));
-            Object selectedOutcome = null;
-            for (var i = 0; i < ((List<?>)outcomes).size(); i++)
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> outcomeInfo = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(outcomeInfo, "networkId");
+        String marketId = this.safeString(outcomeInfo, "marketId");
+        String outcomeId = this.safeString(outcomeInfo, "outcomeId", this.safeString(outcomeInfo, "id"));
+        String outcomeTitle = this.safeString(outcomeInfo, "outcomeLabel", this.safeString(outcomeInfo, "label", this.safeString(outcomeInfo, "title")));
+        String bucketKey = this.safeString(this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1d"), "30d");
+        Map<String, Object> response = (this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
+            put( "id", marketId );
+            put( "network_id", networkId );
+        }}, parameters))).join();
+        //
+        //     {
+        //         "id": "164",
+        //         "networkId": "2741",
+        //         "slug": "trump-out-as-president-2027",
+        //         "title": "Will Trump cease to be President before 2027?",
+        //         "state": "open",
+        //         "outcomes": [
+        //             {
+        //                 "id": "0",
+        //                 "outcomeId": "0",
+        //                 "title": "YES",
+        //                 "label": "YES",
+        //                 "price": 0.42,
+        //                 "priceChange24h": -0.02
+        //             }
+        //         ],
+        //         "price_charts": {
+        //             "24h": {
+        //                 "timeframe": "24h",
+        //                 "prices": [
+        //                     {
+        //                         "timestamp": 1705318200,
+        //                         "open": 0.40,
+        //                         "high": 0.45,
+        //                         "low": 0.39,
+        //                         "close": 0.42,
+        //                         "price": 0.42,
+        //                         "value": 0.42
+        //                     }
+        //                 ]
+        //             },
+        //             "7d": {...},
+        //             "30d": {...}
+        //         }
+        //     }
+        //
+        List<Map<String, Object>> outcomes = this.safeList(response, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> selectedOutcome = null;
+        Boolean outcomeSelected = false;
+        for (var i = 0; i < outcomes.size(); i++)
+        {
+            Map<String, Object> oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
+            String currentId = this.safeString(oc, "id", this.safeString(oc, "outcomeId"));
+            String currentTitle = this.safeString(oc, "title", this.safeString(oc, "label"));
+            if ((!java.util.Objects.equals(outcomeId, null)) && (java.util.Objects.equals(currentId, outcomeId)))
             {
-                Object oc = (outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i));
-                String currentId = this.safeString(oc, "id", this.safeString(oc, "outcomeId"));
-                String currentTitle = this.safeString(oc, "title", this.safeString(oc, "label"));
-                if ((!java.util.Objects.equals(outcomeId, null)) && (java.util.Objects.equals(currentId, outcomeId)))
+                selectedOutcome = oc;
+                break;
+            }
+            if ((!Boolean.TRUE.equals(outcomeSelected)) && (!java.util.Objects.equals(outcomeTitle, null)) && (java.util.Objects.equals(currentTitle, outcomeTitle)))
+            {
+                selectedOutcome = oc;
+                outcomeSelected = true;
+            }
+        }
+        // price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
+        Map<String, Object> chart = null;
+        List<Map<String, Object>> chartsList = this.safeList(selectedOutcome, "price_charts", null);
+        if (!java.util.Objects.equals(chartsList, null))
+        {
+            for (var i = 0; i < chartsList.size(); i++)
+            {
+                Map<String, Object> chartObj = (chartsList == null || i < 0 || i >= chartsList.size() ? null : chartsList.get(i));
+                if (java.util.Objects.equals(this.safeString(chartObj, "timeframe"), bucketKey))
                 {
-                    selectedOutcome = oc;
+                    chart = chartObj;
                     break;
                 }
-                if ((java.util.Objects.equals(selectedOutcome, null)) && (!java.util.Objects.equals(outcomeTitle, null)) && (java.util.Objects.equals(currentTitle, outcomeTitle)))
-                {
-                    selectedOutcome = oc;
-                }
             }
-            // price_charts is a list of { timeframe, prices } buckets, with a dict variant on some deployments
-            Object chart = null;
-            List<Object> chartsList = (List<Object>) this.safeList(selectedOutcome, "price_charts");
-            if (!java.util.Objects.equals(chartsList, null))
+        } else
+        {
+            Map<String, Object> chartsDict = this.safeDict(selectedOutcome, "price_charts", new HashMap<String, Object>() {{}});
+            chart = this.safeDict(chartsDict, bucketKey, null);
+        }
+        List<Object> points = (List<Object>) this.safeList(chart, "prices", this.safeList(chart, "data", new ArrayList<Object>(Arrays.asList())));
+        Integer pointsLength = points.size();
+        if (java.util.Objects.equals(pointsLength, 0))
+        {
+            Map<String, Object> priceCharts = this.safeDict(response, "price_charts", new HashMap<String, Object>() {{}});
+            Map<String, Object> bucket = this.safeDict(priceCharts, bucketKey, new HashMap<String, Object>() {{}});
+            points = (List<Object>)(this.safeList(bucket, outcomeId, this.safeList(bucket, "data", new ArrayList<Object>(Arrays.asList()))));
+        }
+        List<Object> usablePoints = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < points.size(); i++)
+        {
+            Object point = (points == null || i < 0 || i >= points.size() ? null : points.get(i));
+            Double pointOpen = this.safeNumber(point, "open", null);
+            Double pointPrice = this.safeNumber(point, "price", this.safeNumber(point, "value", null));
+            Long pointTs = this.safeInteger(point, "timestamp");
+            if (((!java.util.Objects.equals(pointOpen, null)) || (!java.util.Objects.equals(pointPrice, null))) && (!java.util.Objects.equals(pointTs, null)))
             {
-                for (var i = 0; i < ((List<?>)chartsList).size(); i++)
-                {
-                    Object chartObj = (chartsList == null || i < 0 || i >= chartsList.size() ? null : chartsList.get(i));
-                    if (java.util.Objects.equals(this.safeString(chartObj, "timeframe"), bucketKey))
-                    {
-                        chart = chartObj;
-                        break;
-                    }
-                }
-            } else
-            {
-                Map<String, Object> chartsDict = (Map<String, Object>) this.safeDict(selectedOutcome, "price_charts", new HashMap<String, Object>() {{}});
-                chart = this.safeValue(chartsDict, bucketKey);
+                usablePoints.add(point);
             }
-            Object pointsList = this.safeList(chart, "prices", this.safeList(chart, "data", ((Object)chart)));
-            Object points = (((!java.util.Objects.equals(pointsList, null)))) ? pointsList : new ArrayList<Object>(Arrays.asList());
-            Object pointsLength = ((List<?>)points).size();
-            if (java.util.Objects.equals(pointsLength, 0))
-            {
-                Map<String, Object> priceCharts = (Map<String, Object>) this.safeDict(response, "price_charts", new HashMap<String, Object>() {{}});
-                Object bucket = this.safeValue(priceCharts, bucketKey, new HashMap<String, Object>() {{}});
-                points = (List<Object>)(this.safeList(bucket, outcomeId, this.safeList(bucket, "data", new ArrayList<Object>(Arrays.asList()))));
-            }
-            List<Object> usablePoints = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)points).size(); i++)
-            {
-                Object point = (points == null || i < 0 || i >= ((List<?>)points).size() ? null : ((List<?>)points).get(i));
-                Double pointOpen = this.safeNumber(point, "open");
-                Double pointPrice = this.safeNumber(point, "price", this.safeNumber(point, "value"));
-                Long pointTs = this.safeInteger(point, "timestamp");
-                if (((!java.util.Objects.equals(pointOpen, null)) || (!java.util.Objects.equals(pointPrice, null))) && (!java.util.Objects.equals(pointTs, null)))
-                {
-                    ((List<Object>)usablePoints).add(point);
-                }
-            }
-            return this.parseOHLCVs(usablePoints, outcomeObj, timeframe, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        }
+        return this.parseOHLCVs(usablePoints, outcomeObj, java.util.Objects.requireNonNullElse(timeframe, "1d"), since, limit, false);
 
     }
 
@@ -3454,7 +3400,7 @@ final Object finalNetworkId = networkId;
      * @param {object} [market] the outcome object the candle belongs to
      * @returns {int[]} a candle ordered as timestamp, open, high, low, close, volume
      */
-    public Object parseOHLCV(Object ohlcv, Object... optionalArgs)
+    public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market)
     {
         //
         //     {
@@ -3467,12 +3413,11 @@ final Object finalNetworkId = networkId;
         //         "value": 0.42
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object open = this.safeNumber(ohlcv, "open");
-        Object high = this.safeNumber(ohlcv, "high");
-        Object low = this.safeNumber(ohlcv, "low");
-        Object close = this.safeNumber(ohlcv, "close");
-        Object price = this.safeNumber(ohlcv, "price", this.safeNumber(ohlcv, "value")); // fallback single-value tick
+        Double open = this.safeNumber(ohlcv, "open", null);
+        Double high = this.safeNumber(ohlcv, "high", null);
+        Double low = this.safeNumber(ohlcv, "low", null);
+        Double close = this.safeNumber(ohlcv, "close", null);
+        Double price = this.safeNumber(ohlcv, "price", this.safeNumber(ohlcv, "value", null)); // fallback single-value tick
         return new ArrayList<Object>(Arrays.asList(this.safeTimestamp(ohlcv, "timestamp"), (((!java.util.Objects.equals(open, null)))) ? open : price, (((!java.util.Objects.equals(high, null)))) ? high : price, (((!java.util.Objects.equals(low, null)))) ? low : price, (((!java.util.Objects.equals(close, null)))) ? close : price, 0));
     }
 
@@ -3485,70 +3430,70 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    public CompletableFuture<PredictionTickers> fetchTickers(Object... optionalArgs)
+    public CompletableFuture<PredictionTickers> fetchTickers(List<String> outcomes, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(outcomes, parameters)).thenApply(PredictionTickers::new);
+    }
+
+    private Object fetchTickersCore(List<String> outcomes, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcomes = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(outcomes, null))
+        if (java.util.Objects.equals(outcomes, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")) ;
+        }
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        // resolve the uncached outcomes first, then group by parent market to fetch each market only once
+        (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
+        Map<String, List<Map<String, Object>>> outcomesByMarket = new HashMap<String, List<Map<String, Object>>>();
+        List<String> marketKeys = new ArrayList<String>(Arrays.asList());
+        for (var i = 0; i < outcomes.size(); i++)
+        {
+            Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
+            Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+            String networkId = this.safeString(info, "networkId", "");
+            String marketId = this.safeString(info, "marketId", "");
+            String key = ((networkId + ":") + marketId);
+            if (!(outcomesByMarket.containsKey(key)))
             {
-                throw new ArgumentsRequired((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles to fetch (discover them via fetchEvents ())")) ;
+                outcomesByMarket.put(key, new ArrayList<Map<String, Object>>());
+                marketKeys.add(key);
             }
-            Map<String, Object> result = new HashMap<String, Object>() {{}};
-            // resolve the uncached outcomes first, then group by parent market to fetch each market only once
-            (this.loadOutcomes(outcomes)).join();
-            Map<String, Object> outcomesByMarket = new HashMap<String, Object>() {{}};
-            List<Object> marketKeys = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)outcomes).size(); i++)
+            // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
+            grouped.add(outcomeObj);
+            outcomesByMarket.put(key, grouped);
+        }
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
+        for (var i = 0; i < marketKeys.size(); i++)
+        {
+            String key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
+            Map<String, Object> firstOutcome = this.safeDict(grouped, 0, null);
+            Map<String, Object> info = this.safeDict(firstOutcome, "info", new HashMap<String, Object>() {{}});
+            promises.add(this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
+                put( "id", Myriad.this.safeString(info, "marketId") );
+                put( "network_id", Myriad.this.safeString(info, "networkId") );
+            }}, parameters)));
+        }
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        for (var i = 0; i < marketKeys.size(); i++)
+        {
+            String key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
+            Map<String, Object> response = this.safeDict(responses, i, new HashMap<String, Object>() {{}});
+            List<Map<String, Object>> grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
+            for (var j = 0; j < grouped.size(); j++)
             {
-                Object outcomeObj = this.outcome((outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i)));
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                String networkId = this.safeString(info, "networkId");
-                String marketId = this.safeString(info, "marketId");
-                Object key = Helpers.add((networkId + ":"), marketId);
-                if (!(outcomesByMarket.containsKey(key)))
+                Map<String, Object> outcomeObj = (grouped == null || j < 0 || j >= grouped.size() ? null : grouped.get(j));
+                Map<String, Object> ticker = this.parsePredictionTicker(response, outcomeObj);
+                String symbolKey = this.safeString(ticker, "outcome");
+                if (!java.util.Objects.equals(symbolKey, null))
                 {
-                    ((Map<String, Object>)outcomesByMarket).put((String)key, new ArrayList<Object>(Arrays.asList()));
-                    ((List<Object>)marketKeys).add(key);
-                }
-                // reassign after push, plain mutation through a local is lost in transpiled php (arrays are value types there)
-                Object grouped = (outcomesByMarket == null || key == null ? null : outcomesByMarket.get(key));
-                ((List<Object>)grouped).add(outcomeObj);
-                ((Map<String, Object>)outcomesByMarket).put((String)key, grouped);
-            }
-            List<Object> promises = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)marketKeys).size(); i++)
-            {
-                Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
-                Object grouped = (List<Object>)((outcomesByMarket == null || !(key instanceof String) ? null : outcomesByMarket.get(key)));
-                Object firstOutcome = (grouped == null || 0 >= ((List<?>)grouped).size() ? null : ((List<?>)grouped).get(0));
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(firstOutcome, "info", new HashMap<String, Object>() {{}});
-                ((List<Object>)promises).add(this.myriadPublicGetMarketsId(this.extend(new HashMap<String, Object>() {{
-                    put( "id", Myriad.this.safeString(info, "marketId") );
-                    put( "network_id", Myriad.this.safeString(info, "networkId") );
-                }}, parameters)));
-            }
-            Object responses = (Helpers.promiseAll(promises)).join();
-            for (var i = 0; i < ((List<?>)marketKeys).size(); i++)
-            {
-                Object key = (marketKeys == null || i < 0 || i >= marketKeys.size() ? null : marketKeys.get(i));
-                Object response = (responses == null || i < 0 || i >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(i));
-                Object grouped = (List<Object>)((outcomesByMarket == null || !(key instanceof String) ? null : outcomesByMarket.get(key)));
-                for (var j = 0; j < ((List<?>)grouped).size(); j++)
-                {
-                    Object outcomeObj = (grouped == null || j < 0 || j >= ((List<?>)grouped).size() ? null : ((List<?>)grouped).get(j));
-                    Object ticker = this.parsePredictionTicker(response, outcomeObj);
-                    String symbolKey = this.safeString(ticker, "outcome");
-                    if (!java.util.Objects.equals(symbolKey, null))
-                    {
-                        ((Map<String, Object>)result).put((String)symbolKey, ticker);
-                    }
+                    result.put(symbolKey, ticker);
                 }
             }
-            return result;
-        }).thenApply(PredictionTickers::new);
+        }
+        return result;
 
     }
 
@@ -3563,71 +3508,68 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Object... optionalArgs)
+    public CompletableFuture<List<PredictionTrade>> fetchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object since = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            String outcomeId = this.safeString(info, "outcomeId");
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "id", marketId );
-                put( "network_id", networkId );
-            }};
-            if (!java.util.Objects.equals(limit, null))
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId");
+        String marketId = this.safeString(info, "marketId");
+        String outcomeId = this.safeString(info, "outcomeId");
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "id", marketId );
+            put( "network_id", networkId );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> response = (this.myriadPublicGetMarketsIdEvents(this.extend(request, parameters))).join();
+        //
+        //     {
+        //         "data": [
+        //             {
+        //                 "user": "0xAE7Bfff784EeEe7812D6527B72c77A7Ed773Ed9D",
+        //                 "action": "buy",
+        //                 "marketTitle": "BNB candles from 10:00 to 10:05 UTC",
+        //                 "marketSlug": "bnb-candles-from-10-00-to-10-05-utc",
+        //                 "marketId": 218,
+        //                 "networkId": 56,
+        //                 "outcomeTitle": "More Green",
+        //                 "outcomeId": 0,
+        //                 "shares": 500,
+        //                 "value": 500,
+        //                 "timestamp": 1761645928,
+        //                 "blockNumber": 66193433,
+        //                 "token": "0x55d398326f99059fF775485246999027B3197955",
+        //                 "txId": "0x3c81447bd6e5c4c80a6e1425383c0b044ddcb1525d09027c2b371ff84f9b9fa0"
+        //             }
+        //         ]
+        //     }
+        //
+        List<Object> rows = this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
+        List<Object> trades = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < rows.size(); i++)
+        {
+            Map<String, Object> row = this.safeDict(rows, i, null);
+            String action = this.safeString(row, "action");
+            if ((!java.util.Objects.equals(action, "buy")) && (!java.util.Objects.equals(action, "sell")))
             {
-                ((Map<String, Object>)request).put("limit", limit);
+                continue;
             }
-            Map<String, Object> response = (this.myriadPublicGetMarketsIdEvents(this.extend(request, parameters))).join();
-            //
-            //     {
-            //         "data": [
-            //             {
-            //                 "user": "0xAE7Bfff784EeEe7812D6527B72c77A7Ed773Ed9D",
-            //                 "action": "buy",
-            //                 "marketTitle": "BNB candles from 10:00 to 10:05 UTC",
-            //                 "marketSlug": "bnb-candles-from-10-00-to-10-05-utc",
-            //                 "marketId": 218,
-            //                 "networkId": 56,
-            //                 "outcomeTitle": "More Green",
-            //                 "outcomeId": 0,
-            //                 "shares": 500,
-            //                 "value": 500,
-            //                 "timestamp": 1761645928,
-            //                 "blockNumber": 66193433,
-            //                 "token": "0x55d398326f99059fF775485246999027B3197955",
-            //                 "txId": "0x3c81447bd6e5c4c80a6e1425383c0b044ddcb1525d09027c2b371ff84f9b9fa0"
-            //             }
-            //         ]
-            //     }
-            //
-            Object responseIsArray = (response instanceof List);
-            Object rowsList = ((Boolean.TRUE.equals(responseIsArray))) ? response : this.safeList(response, "data", new ArrayList<Object>(Arrays.asList()));
-            Object rows = (((!java.util.Objects.equals(rowsList, null)))) ? rowsList : new ArrayList<Object>(Arrays.asList());
-            List<Object> trades = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)rows).size(); i++)
+            String rowOutcomeId = this.safeString(row, "outcomeId");
+            if ((!java.util.Objects.equals(outcomeId, null)) && (!java.util.Objects.equals(rowOutcomeId, outcomeId)))
             {
-                Object row = (rows == null || i < 0 || i >= ((List<?>)rows).size() ? null : ((List<?>)rows).get(i));
-                String action = this.safeString(row, "action");
-                if ((!java.util.Objects.equals(action, "buy")) && (!java.util.Objects.equals(action, "sell")))
-                {
-                    continue;
-                }
-                String rowOutcomeId = this.safeString(row, "outcomeId");
-                if ((!java.util.Objects.equals(outcomeId, null)) && (!java.util.Objects.equals(rowOutcomeId, outcomeId)))
-                {
-                    continue;
-                }
-                ((List<Object>)trades).add(row);
+                continue;
             }
-            return this.parsePredictionTrades(trades, outcomeObj, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+            trades.add(row);
+        }
+        return this.parsePredictionTrades(trades, outcomeObj, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -3640,10 +3582,9 @@ final Object finalNetworkId = networkId;
      * @param {object} [market] the outcome object the trade belongs to
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public Object parsePredictionTrade(Object trade, Object... optionalArgs)
+    public Map<String, Object> parsePredictionTrade(Map<String, Object> trade, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object timestamp = this.safeTimestamp(trade, "timestamp");
+        Long timestamp = this.safeTimestamp(trade, "timestamp");
         String amountStr = this.safeString(trade, "shares");
         String costStr = this.safeString(trade, "value");
         String priceStr = null;
@@ -3651,27 +3592,24 @@ final Object finalNetworkId = networkId;
         {
             priceStr = Precise.stringDiv(costStr, amountStr);
         }
-        final Object finalPriceStr = priceStr;
-        final Object finalAmountStr = amountStr;
-        final Object finalCostStr = costStr;
-        return this.safePredictionTrade(new HashMap<String, Object>() {{
-            put( "id", Myriad.this.safeString(trade, "txId") );
-            put( "info", trade );
-            put( "timestamp", timestamp );
-            put( "datetime", Myriad.this.iso8601(timestamp) );
-            put( "outcome", Myriad.this.safeString(market, "outcome") );
-            put( "outcomeId", Myriad.this.safeString(market, "id") );
-            put( "label", Myriad.this.safeString(market, "label") );
-            put( "market", Myriad.this.safeString(market, "market") );
-            put( "order", null );
-            put( "type", null );
-            put( "side", Myriad.this.safeString(trade, "action") );
-            put( "takerOrMaker", "taker" );
-            put( "price", Myriad.this.parseNumber(finalPriceStr) );
-            put( "amount", Myriad.this.parseNumber(finalAmountStr) );
-            put( "cost", Myriad.this.parseNumber(finalCostStr) );
-            put( "fee", null );
-        }}, market);
+        HashMap<String, Object> mapLiteral15 = new HashMap<String, Object>();
+        mapLiteral15.put("id", this.safeString(trade, "txId"));
+        mapLiteral15.put("info", trade);
+        mapLiteral15.put("timestamp", timestamp);
+        mapLiteral15.put("datetime", this.iso8601(timestamp));
+        mapLiteral15.put("outcome", this.safeString(market, "outcome"));
+        mapLiteral15.put("outcomeId", this.safeString(market, "id"));
+        mapLiteral15.put("label", this.safeString(market, "label"));
+        mapLiteral15.put("market", this.safeString(market, "market"));
+        mapLiteral15.put("order", null);
+        mapLiteral15.put("type", null);
+        mapLiteral15.put("side", this.safeString(trade, "action"));
+        mapLiteral15.put("takerOrMaker", "taker");
+        mapLiteral15.put("price", this.parseNumber(priceStr));
+        mapLiteral15.put("amount", this.parseNumber(amountStr));
+        mapLiteral15.put("cost", this.parseNumber(costStr));
+        mapLiteral15.put("fee", null);
+        return this.safePredictionTrade(mapLiteral15, market);
     }
 
     /**
@@ -3688,138 +3626,141 @@ final Object finalNetworkId = networkId;
      * @param {string} [params.state] 'open', 'closed' or 'resolved', defaults to 'open'
      * @returns {object[]} an array of event structures
      */
-    public CompletableFuture<List<PredictionEvent>> fetchEvents(Object... optionalArgs)
+    public CompletableFuture<List<PredictionEvent>> fetchEvents(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchEventsCore(parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchEventsCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Boolean allowUnscopedFetchEvents = (Boolean) this.safeBool(this.options, "allowUnscopedFetchEvents", false);
-            if (!java.util.Objects.equals(allowUnscopedFetchEvents, true))
+        Boolean allowUnscopedFetchEvents = this.safeBool(this.options, "allowUnscopedFetchEvents", false);
+        if (!Boolean.TRUE.equals(allowUnscopedFetchEvents))
+        {
+            this.requireEventQuery(parameters);
+        }
+        List<Object> queries = this.parseSearchQueries(parameters);
+        Map<String, Object> rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("query", "queries", "sort", "searchIn", "eventId", "slug", "status", "tags")));
+        if (java.util.Objects.equals(queries, null))
+        {
+            throw new ExchangeError((this.id + " fetchEvents() missing queries")) ;
+        }
+        Integer queriesLength = queries.size();
+        String eventId = this.safeString(parameters, "eventId");
+        // always fetch fresh from the API (never serve the possibly-cold cache): a query searches,
+        // an eventId does a direct lookup, and tags map to server-side keyword searches (the
+        // markets listing ignores tag filter params, but tag slugs match through keyword=)
+        List<Object> rawMarkets = new ArrayList<Object>(Arrays.asList());
+        List<Object> rawQuestions = new ArrayList<Object>(Arrays.asList());
+        if ((queriesLength != null && queriesLength > 0))
+        {
+            // some markets are only discoverable through the questions search endpoint
+            List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsBySearch(queries, rest), this.fetchRawQuestionsBySearch(queries, rest)));
+            List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+            rawMarkets = (List<Object>) this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+            rawQuestions = (List<Object>) this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
+        } else if (!java.util.Objects.equals(eventId, null))
+        {
+            if (((String)eventId).indexOf(":") > -1)
             {
-                this.requireEventQuery(parameters);
-            }
-            Object queries = this.parseSearchQueries(parameters);
-            Object rest = this.omit(parameters, new ArrayList<Object>(Arrays.asList("query", "queries", "sort", "searchIn", "eventId", "slug", "status", "tags")));
-            if (java.util.Objects.equals(queries, null))
-            {
-                throw new ExchangeError((this.id + " fetchEvents() missing queries")) ;
-            }
-            Object queriesLength = ((List<?>)queries).size();
-            String eventId = this.safeString(parameters, "eventId");
-            // always fetch fresh from the API (never serve the possibly-cold cache): a query searches,
-            // an eventId does a direct lookup, and tags map to server-side keyword searches (the
-            // markets listing ignores tag filter params, but tag slugs match through keyword=)
-            Object rawMarkets = new ArrayList<Object>(Arrays.asList());
-            Object rawQuestions = new ArrayList<Object>(Arrays.asList());
-            if (Helpers.isGreaterThan(queriesLength, 0))
-            {
-                // some markets are only discoverable through the questions search endpoint
-                Object responses = (Helpers.promiseAll(new ArrayList<Object>(Arrays.asList(this.fetchRawMarketsBySearch(queries, rest), this.fetchRawQuestionsBySearch(queries, rest))))).join();
-                rawMarkets = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
-                rawQuestions = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
-            } else if (!java.util.Objects.equals(eventId, null))
-            {
-                if (Helpers.isGreaterThan(((String)eventId).indexOf(":"), -1))
-                {
-                    Object rawMarket = (this.fetchRawMarketById(eventId, rest)).join();
-                    rawMarkets = new ArrayList<Object>(Arrays.asList(rawMarket));
-                } else
-                {
-                    Object rawQuestion = (this.fetchRawQuestionById(eventId, rest)).join();
-                    rawQuestions = new ArrayList<Object>(Arrays.asList(rawQuestion));
-                }
+                Map<String, Object> rawMarket = (this.fetchRawMarketById(eventId, rest)).join();
+                rawMarkets = new ArrayList<Object>(Arrays.asList(rawMarket));
             } else
             {
-                List<Object> requestedTags = (List<Object>) this.safeList(parameters, "tags", new ArrayList<Object>(Arrays.asList()));
-                Object requestedTagsLength = ((List<?>)requestedTags).size();
-                if (java.util.Objects.equals(requestedTagsLength, 0))
-                {
-                    // unscoped mode: fetch bounded open lists from both sources and merge
-                    Object listResponses = (Helpers.promiseAll(new ArrayList<Object>(Arrays.asList(this.fetchRawMarketsList(rest), this.fetchRawQuestionsList(rest))))).join();
-                    rawMarkets = this.safeList(listResponses, 0, new ArrayList<Object>(Arrays.asList()));
-                    rawQuestions = this.safeList(listResponses, 1, new ArrayList<Object>(Arrays.asList()));
-                } else
-                {
-                    List<Object> tagQueries = new ArrayList<Object>(Arrays.asList());
-                    for (var i = 0; Helpers.isLessThan(i, requestedTagsLength); i++)
-                    {
-                        // tag slugs are hyphenated ('world-cup'); search with spaces so titles match
-                        Object tagSlug = (requestedTags == null || i < 0 || i >= requestedTags.size() ? null : requestedTags.get(i));
-                        ((List<Object>)tagQueries).add((tagSlug == null ? null : ((String)tagSlug).replace("-", " ")));
-                    }
-                    // run both searches in parallel; some events are only discoverable from questions,
-                    // while market search is still the primary source for market-level data
-                    Object responses = (Helpers.promiseAll(new ArrayList<Object>(Arrays.asList(this.fetchRawMarketsBySearch(tagQueries, rest), this.fetchRawQuestionsBySearch(tagQueries, rest))))).join();
-                    rawMarkets = this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
-                    rawQuestions = this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
-                }
+                Map<String, Object> rawQuestion = (this.fetchRawQuestionById(eventId, rest)).join();
+                rawQuestions = new ArrayList<Object>(Arrays.asList(rawQuestion));
             }
-            if (java.util.Objects.equals(this.markets, null))
+        } else
+        {
+            List<Object> requestedTags = this.safeList(parameters, "tags", new ArrayList<Object>(Arrays.asList()));
+            Integer requestedTagsLength = requestedTags.size();
+            if (java.util.Objects.equals(requestedTagsLength, 0))
             {
-                this.markets = this.createSafeDictionary();
-            }
-            Map<String, Object> seenMarketHandles = new HashMap<String, Object>() {{}};
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            Object rawQuestionsLength = ((List<?>)rawQuestions).size();
-            for (var i = 0; Helpers.isLessThan(i, rawQuestionsLength); i++)
+                // unscoped mode: fetch bounded open lists from both sources and merge
+                List<CompletableFuture<?>> listResponsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsList(rest), this.fetchRawQuestionsList(rest)));
+                List<Object> listResponses = (CompletableFuture.allOf(listResponsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(listResponsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+                rawMarkets = (List<Object>) this.safeList(listResponses, 0, new ArrayList<Object>(Arrays.asList()));
+                rawQuestions = (List<Object>) this.safeList(listResponses, 1, new ArrayList<Object>(Arrays.asList()));
+            } else
             {
-                Object rawQuestion = (rawQuestions == null || i < 0 || i >= ((List<?>)rawQuestions).size() ? null : ((List<?>)rawQuestions).get(i));
-                Object ev = this.parseEvent((Map<String, Object>) (rawQuestion));
-                List<Object> evMarkets = (List<Object>) this.safeList(ev, "markets", new ArrayList<Object>(Arrays.asList()));
-                Object evMarketsLength = ((List<?>)evMarkets).size();
-                List<Object> filteredMarkets = new ArrayList<Object>(Arrays.asList());
-                for (var j = 0; Helpers.isLessThan(j, evMarketsLength); j++)
+                List<Object> tagQueries = new ArrayList<Object>(Arrays.asList());
+                for (var i = 0; (requestedTagsLength != null && i < requestedTagsLength); i++)
                 {
-                    Map<String, Object> m = (Map<String, Object>) this.safeDict(evMarkets, j, new HashMap<String, Object>() {{}});
-                    String marketHandle = this.safeString(m, "market");
-                    if (!java.util.Objects.equals(marketHandle, null))
-                    {
-                        if (seenMarketHandles.containsKey(marketHandle))
-                        {
-                            continue;
-                        }
-                        ((Map<String, Object>)seenMarketHandles).put((String)marketHandle, true);
-                        Helpers.addElementToObject(this.markets, marketHandle, m);
-                    }
-                    ((List<Object>)filteredMarkets).add(m);
+                    // tag slugs are hyphenated ('world-cup'); search with spaces so titles match
+                    String tagSlug = this.safeString(requestedTags, i, "");
+                    tagQueries.add((tagSlug == null ? null : ((String)tagSlug).replace("-", " ")));
                 }
-                // skip question events that contribute no new markets after de-duplicating by market handle
-                Object filteredMarketsLength = ((List<?>)filteredMarkets).size();
-                if ((Helpers.isGreaterThan(evMarketsLength, 0)) && (java.util.Objects.equals(filteredMarketsLength, 0)))
-                {
-                    continue;
-                }
-                Helpers.addElementToObject(ev, "markets", filteredMarkets);
-                ((List<Object>)result).add(ev);
+                // run both searches in parallel; some events are only discoverable from questions,
+                // while market search is still the primary source for market-level data
+                List<CompletableFuture<?>> responsesFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.fetchRawMarketsBySearch(tagQueries, rest), this.fetchRawQuestionsBySearch(tagQueries, rest)));
+                List<Object> responses = (CompletableFuture.allOf(responsesFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(responsesFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+                rawMarkets = (List<Object>) this.safeList(responses, 0, new ArrayList<Object>(Arrays.asList()));
+                rawQuestions = (List<Object>) this.safeList(responses, 1, new ArrayList<Object>(Arrays.asList()));
             }
-            Object rawMarketsLength = ((List<?>)rawMarkets).size();
-            for (var i = 0; Helpers.isLessThan(i, rawMarketsLength); i++)
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            this.markets = this.createSafeDictionary();
+        }
+        Map<String, Object> seenMarketHandles = new HashMap<String, Object>() {{}};
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        Integer rawQuestionsLength = rawQuestions.size();
+        for (var i = 0; (rawQuestionsLength != null && i < rawQuestionsLength); i++)
+        {
+            Map<String, Object> ev = this.parseEvent(this.extend(new HashMap<String, Object>() {{}}, (rawQuestions == null || i < 0 || i >= rawQuestions.size() ? null : rawQuestions.get(i))));
+            List<Object> evMarkets = this.safeList(ev, "markets", new ArrayList<Object>(Arrays.asList()));
+            Integer evMarketsLength = evMarkets.size();
+            List<Object> filteredMarkets = new ArrayList<Object>(Arrays.asList());
+            for (var j = 0; (evMarketsLength != null && j < evMarketsLength); j++)
             {
-                Object raw = (rawMarkets == null || i < 0 || i >= ((List<?>)rawMarkets).size() ? null : ((List<?>)rawMarkets).get(i));
-                Object m = this.parseMyriadMarket((Map<String, Object>) (raw));
+                Map<String, Object> m = this.safeDict(evMarkets, j, new HashMap<String, Object>() {{}});
                 String marketHandle = this.safeString(m, "market");
-                if ((!java.util.Objects.equals(marketHandle, null)) && (seenMarketHandles.containsKey(marketHandle)))
-                {
-                    Helpers.addElementToObject(this.markets, marketHandle, m);
-                    continue;
-                }
                 if (!java.util.Objects.equals(marketHandle, null))
                 {
-                    ((Map<String, Object>)seenMarketHandles).put((String)marketHandle, true);
-                    Helpers.addElementToObject(this.markets, marketHandle, m);
+                    if (seenMarketHandles.containsKey(marketHandle))
+                    {
+                        continue;
+                    }
+                    seenMarketHandles.put(marketHandle, true);
+                    this.markets.put(marketHandle, m);
                 }
-                Object ev = this.parseMarketToEvent((Map<String, Object>) (raw), m);
-                ((List<Object>)result).add(ev);
+                filteredMarkets.add(m);
             }
-            // setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
-            this.setEvents(result);
-            this.populateOutcomes();
-            // tags were already applied server-side (mapped to keyword searches); strip them before
-            // the client-side pass — raw markets don't carry a matching event-level tags field
-            Object postParams = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tags")));
-            return this.applyEventFetchParams(result, postParams, queries);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionEvent::new).collect(Collectors.toList()));
+            // skip question events that contribute no new markets after de-duplicating by market handle
+            Integer filteredMarketsLength = filteredMarkets.size();
+            if (((evMarketsLength != null && evMarketsLength > 0)) && (java.util.Objects.equals(filteredMarketsLength, 0)))
+            {
+                continue;
+            }
+            ev.put("markets", filteredMarkets);
+            result.add(ev);
+        }
+        Integer rawMarketsLength = rawMarkets.size();
+        for (var i = 0; (rawMarketsLength != null && i < rawMarketsLength); i++)
+        {
+            Map<String, Object> raw = (Map<String, Object>) (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            Map<String, Object> m = this.parseMyriadMarket(raw, null);
+            String marketHandle = this.safeString(m, "market");
+            if ((!java.util.Objects.equals(marketHandle, null)) && (seenMarketHandles.containsKey(marketHandle)))
+            {
+                ((Map<Object, Object>) (Map<?, ?>) this.markets).put(marketHandle, m);
+                continue;
+            }
+            if (!java.util.Objects.equals(marketHandle, null))
+            {
+                seenMarketHandles.put(marketHandle, true);
+                ((Map<Object, Object>) (Map<?, ?>) this.markets).put(marketHandle, m);
+            }
+            Map<String, Object> ev = this.parseMarketToEvent(raw, m);
+            result.add(ev);
+        }
+        // setEvents keys events by id/slug/handle; populateOutcomes rebuilds the outcome cache
+        this.setEvents(result);
+        this.populateOutcomes();
+        // tags were already applied server-side (mapped to keyword searches); strip them before
+        // the client-side pass — raw markets don't carry a matching event-level tags field
+        Map<String, Object> postParams = this.omit(parameters, new ArrayList<Object>(Arrays.asList("tags")));
+        return this.applyEventFetchParams(result, postParams, queries);
 
     }
 
@@ -3831,62 +3772,61 @@ final Object finalNetworkId = networkId;
      * @param {object} rawEvent the raw myriad question object
      * @returns {object} an event structure
      */
-    public Object parseEvent(Map<String, Object> rawEvent)
+    public Map<String, Object> parseEvent(Map<String, Object> rawEvent)
     {
         String questionSlug = this.safeString(rawEvent, "slug", this.safeString(rawEvent, "id"));
-        Object rawMarkets = (List<Object>)(this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList())));
+        List<Map<String, Object>> rawMarkets = this.safeList(rawEvent, "markets", new ArrayList<Object>(Arrays.asList()));
         List<Object> marketsList = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)rawMarkets).size(); i++)
+        for (var i = 0; i < rawMarkets.size(); i++)
         {
-            Object rawMarket = (rawMarkets == null || i < 0 || i >= ((List<?>)rawMarkets).size() ? null : ((List<?>)rawMarkets).get(i));
-            ((List<Object>)marketsList).add(this.parseMyriadMarket((Map<String, Object>) (rawMarket), questionSlug));
+            Map<String, Object> rawMarket = (Map<String, Object>) (rawMarkets == null || i < 0 || i >= rawMarkets.size() ? null : rawMarkets.get(i));
+            marketsList.add(this.parseMyriadMarket(rawMarket, questionSlug));
         }
         String endDate = this.safeString(rawEvent, "expiresAt", this.safeString(rawEvent, "endDate"));
-        final Object finalQuestionSlug = questionSlug;
-        final Object finalEndDate = endDate;
-        return this.extend(rawEvent, new HashMap<String, Object>() {{
-            put( "id", Myriad.this.safeString(rawEvent, "id") );
-            put( "slug", finalQuestionSlug );
-            put( "event", (((!java.util.Objects.equals(finalQuestionSlug, null) && !java.util.Objects.equals(finalQuestionSlug, "")))) ? Myriad.this.shortenSlug(finalQuestionSlug) : null );
-            put( "title", Myriad.this.safeString(rawEvent, "title") );
-            put( "description", Myriad.this.safeString(rawEvent, "description") );
-            put( "markets", marketsList );
-            put( "volume", Myriad.this.safeNumber2(rawEvent, "volumeNotional24h", "volume24h") );
-            put( "liquidity", Myriad.this.safeNumber(rawEvent, "liquidity") );
-            put( "url", Myriad.this.safeString(rawEvent, "url") );
-            put( "image", Myriad.this.safeString(rawEvent, "imageUrl", Myriad.this.safeString(rawEvent, "image")) );
-            put( "active", Myriad.this.safeBool(rawEvent, "active") );
-            put( "resolved", Myriad.this.safeBool(rawEvent, "resolved", false) );
-            put( "category", Myriad.this.safeString(rawEvent, "category") );
-            put( "tags", Myriad.this.safeList(rawEvent, "tags") );
-            put( "created", Myriad.this.parse8601(Myriad.this.safeString(rawEvent, "createdAt")) );
-            put( "createdDatetime", Myriad.this.safeString(rawEvent, "createdAt") );
-            put( "end", (((!java.util.Objects.equals(finalEndDate, null) && !java.util.Objects.equals(finalEndDate, "")))) ? Myriad.this.parse8601(finalEndDate) : null );
-            put( "endDatetime", finalEndDate );
-            put( "lastUpdatedAt", Myriad.this.parse8601(Myriad.this.safeString(rawEvent, "updatedAt")) );
-            put( "resolutionSource", Myriad.this.safeString(rawEvent, "resolutionSource") );
-            put( "info", rawEvent );
-        }});
+        HashMap<String, Object> j39v2 = new HashMap<String, Object>();
+        j39v2.put("id", this.safeString(rawEvent, "id"));
+        j39v2.put("slug", questionSlug);
+        j39v2.put("event", (((!java.util.Objects.equals(questionSlug, null) && !java.util.Objects.equals(questionSlug, "")))) ? this.shortenSlug(questionSlug) : null);
+        j39v2.put("title", this.safeString(rawEvent, "title"));
+        j39v2.put("description", this.safeString(rawEvent, "description"));
+        j39v2.put("markets", marketsList);
+        j39v2.put("volume", this.safeNumber2(rawEvent, "volumeNotional24h", "volume24h", null));
+        j39v2.put("liquidity", this.safeNumber(rawEvent, "liquidity", null));
+        j39v2.put("url", this.safeString(rawEvent, "url"));
+        j39v2.put("image", this.safeString(rawEvent, "imageUrl", this.safeString(rawEvent, "image")));
+        j39v2.put("active", this.safeBool(rawEvent, "active", null));
+        j39v2.put("resolved", this.safeBool(rawEvent, "resolved", false));
+        j39v2.put("category", this.safeString(rawEvent, "category"));
+        j39v2.put("tags", this.safeList(rawEvent, "tags", null));
+        j39v2.put("created", this.parse8601(this.safeString(rawEvent, "createdAt")));
+        j39v2.put("createdDatetime", this.safeString(rawEvent, "createdAt"));
+        j39v2.put("end", (((!java.util.Objects.equals(endDate, null) && !java.util.Objects.equals(endDate, "")))) ? this.parse8601(endDate) : null);
+        j39v2.put("endDatetime", endDate);
+        j39v2.put("lastUpdatedAt", this.parse8601(this.safeString(rawEvent, "updatedAt")));
+        j39v2.put("resolutionSource", this.safeString(rawEvent, "resolutionSource"));
+        j39v2.put("info", rawEvent);
+        return (Map<String, Object>) (this.extend(rawEvent, j39v2));
     }
 
-    public Object requestId(String url)
+    public Long requestId(String url)
     {
-        Object existing = this.safeValue(this.options, "requestId");
-        if (java.util.Objects.equals(existing, null))
+        boolean existing = (this.safeValue(this.options, "requestId")) != null;
+        if (!existing)
         {
-            Helpers.addElementToObject(this.options, "requestId", this.createSafeDictionary());
+            this.options.put("requestId", this.createSafeDictionary());
         }
-        Object options = ((Map<String, Object>)this.options).get("requestId");
+        Map<String, Object> options = this.safeDict(this.options, "requestId", new HashMap<String, Object>() {{}});
         Long previousValue = this.safeInteger(options, url, 0);
-        Object newValue = this.sum(previousValue, 1);
+        Long newValue = (Long) this.sum(previousValue, 1);
         if (!java.util.Objects.equals(url, null))
         {
-            Helpers.addElementToObject((this.options == null ? null : ((Map<?, ?>)this.options).get("requestId")), url, newValue);
+            options.put(url, newValue);
+            this.options.put("requestId", options);
         }
         return newValue;
     }
 
-    public Object fromWei(String wei)
+    public Double fromWei(String wei)
     {
         if (java.util.Objects.equals(wei, null))
         {
@@ -3903,119 +3843,121 @@ final Object finalNetworkId = networkId;
             return null;
         }
         String ocId = ((((networkId + ":") + marketId) + "/") + outcomeId);
-        Map<String, Object> outcomeObj = (Map<String, Object>) this.safeDict(this.outcomes_by_id, ocId);
+        Map<String, Object> outcomeObj = this.safeDict(this.outcomes_by_id, ocId, null);
         return this.safeString(outcomeObj, "outcome");
     }
 
     public CompletableFuture<Object> connectCentrifugo(String url)
     {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            // Centrifugo requires an anonymous connect command before any subscribe. This sends it once per
-            // connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
-            // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
-            Client client = this.client(url);
-            Object connectSent = this.safeValue(client.subscriptions, "connect");
-            if (java.util.Objects.equals(connectSent, null))
-            {
-                Helpers.addElementToObject(this.options, "wsConnected", false);
-                Object requestId = this.requestId((String) (url));
-                // give the anonymous connect a name so the params object is non-empty (PHP serialises an
-                // empty array as a JSON array, which Centrifugo rejects)
-                Map<String, Object> connectMsg = new HashMap<String, Object>() {{
-                    put( "connect", new HashMap<String, Object>() {{
-                        put( "name", "ccxt" );
-                    }} );
-                    put( "id", requestId );
-                }};
-                return (this.watch(url, "centrifugoConnected", connectMsg, "connect", null)).join();
-            }
-            if (Boolean.TRUE.equals(this.safeBool(this.options, "wsConnected", false)))
-            {
-                // the connect reply already arrived on this connection — safe to subscribe immediately
-                return null;
-            }
-            // connect is in flight (sent by a concurrent subscribe) — wait on the shared reply future
-            return client.future("centrifugoConnected").getFuture().join();
-        });
-
+        return BaseExchange.supplyAsync(() -> this.connectCentrifugoCore(url));
     }
 
-    public CompletableFuture<Object> pong(Client client, Object... optionalArgs)
+    private Object connectCentrifugoCore(String url)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
-            Object message = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            (client.send("{}")).join();
-            return null;
-        });
-
-    }
-
-    public CompletableFuture<Object> subscribeMyriadChannel(Object messageHash, Object channel, Object... optionalArgs)
-    {
-
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            String url = this.safeString(((Map<String, Object>)this.urls).get("api"), "ws");
-            // finish the connect handshake first so the subscribe frame is sent after the connect reply
-            (this.connectCentrifugo((String) (url))).join();
-            Object requestId = this.requestId((String) (url));
-            Map<String, Object> subscribeMsg = new HashMap<String, Object>() {{
-                put( "subscribe", new HashMap<String, Object>() {{
-                    put( "channel", channel );
+        // Centrifugo requires an anonymous connect command before any subscribe. This sends it once per
+        // connection and resolves when the connect reply arrives (see handleCentrifugoFrame). The base
+        // clears client.subscriptions on reconnect, so an absent 'connect' marker means a fresh handshake.
+        Client client = this.client(url);
+        if (!(client.subscriptions.containsKey("connect")))
+        {
+            this.options.put("wsConnected", false);
+            Long requestId = this.requestId(url);
+            // give the anonymous connect a name so the params object is non-empty (PHP serialises an
+            // empty array as a JSON array, which Centrifugo rejects)
+            Map<String, Object> connectMsg = new HashMap<String, Object>() {{
+                put( "connect", new HashMap<String, Object>() {{
+                    put( "name", "ccxt" );
                 }} );
                 put( "id", requestId );
             }};
-            return (this.watch(url, messageHash, subscribeMsg, channel, null)).join();
-        });
+            return (this.watch(url, "centrifugoConnected", connectMsg, "connect", null)).join();
+        }
+        if (Boolean.TRUE.equals(this.safeBool(this.options, "wsConnected", false)))
+        {
+            // the connect reply already arrived on this connection — safe to subscribe immediately
+            return null;
+        }
+        // connect is in flight (sent by a concurrent subscribe) — wait on the shared reply future
+        return client.future("centrifugoConnected").getFuture().join();
 
     }
 
-    public void handleMessage(Client client, Object message)
+    public CompletableFuture<Void> pong(Client client, Object message)
+    {
+        return BaseExchange.supplyAsync(() -> this.pongCore(client, message));
+    }
+
+    private Void pongCore(Client client, Object message)
+    {
+
+        // Centrifugo server pings are empty frames; reply with the same empty frame to keep the link alive
+        (client.send("{}")).join();
+        return null;
+
+    }
+
+    public CompletableFuture<Object> subscribeMyriadChannel(String messageHash, String channel, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.subscribeMyriadChannelCore(messageHash, channel, parameters));
+    }
+
+    private Object subscribeMyriadChannelCore(String messageHash, String channel, Map<String, Object> parameters)
+    {
+
+        String url = this.safeString(this.urls.get("api"), "ws");
+        // finish the connect handshake first so the subscribe frame is sent after the connect reply
+        (this.connectCentrifugo(url)).join();
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribeMsg = new HashMap<String, Object>() {{
+            put( "subscribe", new HashMap<String, Object>() {{
+                put( "channel", channel );
+            }} );
+            put( "id", requestId );
+        }};
+        return (this.watch(url, messageHash, subscribeMsg, channel, null)).join();
+
+    }
+
+    public void handleTextMessage(Client client, String message)
+    {
+        List<String> lines = new ArrayList<String>(Arrays.asList(message.split(java.util.regex.Pattern.quote("\n"))));
+        Integer linesLength = lines.size();
+        for (var i = 0; (linesLength != null && i < linesLength); i++)
+        {
+            String line = (String) (lines == null || i < 0 || i >= lines.size() ? null : lines.get(i));
+            if (!java.util.Objects.equals(line, ""))
+            {
+                this.handleCentrifugoFrame(client, this.extend(new HashMap<String, Object>() {{}}, io.github.ccxt.base.JsonHelper.deserialize(line)));
+            }
+        }
+    }
+
+    public void handleMessage(Client client, Map<String, Object> message)
     {
         // Centrifugo packs several commands per frame joined by \n; a multi-command frame fails the
         // base JSON.parse and arrives here as a raw string, a single command arrives already parsed
-        if ((message instanceof String))
-        {
-            Object lines = new ArrayList<Object>(Arrays.asList(((String)message).split(java.util.regex.Pattern.quote("\n"))));
-            Object linesLength = ((List<?>)lines).size();
-            for (var i = 0; Helpers.isLessThan(i, linesLength); i++)
-            {
-                String line = (String) Helpers.GetValue(lines, i);
-                if (line.length() > 0)
-                {
-                    Object parsed = Helpers.parseJson(line);
-                    this.handleCentrifugoFrame(client, parsed);
-                }
-            }
-            return;
-        }
         this.handleCentrifugoFrame(client, message);
     }
 
-    public void handleCentrifugoFrame(Client client, Object msg)
+    public void handleCentrifugoFrame(Client client, Map<String, Object> msg)
     {
-        List<Object> keys = Helpers.objectKeys(msg);
-        Object keysLength = ((List<?>)keys).size();
+        List<String> keys = new ArrayList<String>(msg.keySet());
+        Integer keysLength = keys.size();
         if (java.util.Objects.equals(keysLength, 0))
         {
-            this.spawn(() -> { try { this.pong(client, msg); } catch(Exception _e) { throw new RuntimeException(_e); } });
+            this.pong(client, (Object) null);
             return;
         }
-        Map<String, Object> connectReply = (Map<String, Object>) this.safeDict(msg, "connect");
+        Map<String, Object> connectReply = this.safeDict(msg, "connect", null);
         if (!java.util.Objects.equals(connectReply, null))
         {
             // connect acknowledged — unblock connectCentrifugo so channel subscribes can be sent
-            Helpers.addElementToObject(this.options, "wsConnected", true);
+            this.options.put("wsConnected", true);
             client.resolve(true, "centrifugoConnected");
             return;
         }
-        Map<String, Object> push = (Map<String, Object>) this.safeDict(msg, "push");
+        Map<String, Object> push = this.safeDict(msg, "push", null);
         if (java.util.Objects.equals(push, null))
         {
             return;
@@ -4025,9 +3967,9 @@ final Object finalNetworkId = networkId;
         {
             return;
         }
-        Map<String, Object> pub = (Map<String, Object>) this.safeDict(push, "pub", new HashMap<String, Object>() {{}});
-        Map<String, Object> data = (Map<String, Object>) this.safeDict(pub, "data", new HashMap<String, Object>() {{}});
-        Object parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote(":"))));
+        Map<String, Object> pub = this.safeDict(push, "pub", new HashMap<String, Object>() {{}});
+        Map<String, Object> data = this.safeDict(pub, "data", new HashMap<String, Object>() {{}});
+        List<Object> parts = new ArrayList<Object>(Arrays.asList(((String)channel).split(java.util.regex.Pattern.quote(":"))));
         String channelType = this.safeString(parts, 0);
         if (java.util.Objects.equals(channelType, "orderbook"))
         {
@@ -4057,79 +3999,79 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction order book structure](https://docs.ccxt.com/#/?id=prediction-order-book-structure)
      */
-    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Object... optionalArgs)
+    public CompletableFuture<PredictionOrderBook> watchOrderBook(String outcome, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchOrderBookCore(outcome, limit, parameters)).thenApply(PredictionOrderBook::new);
+    }
+
+    private Object watchOrderBookCore(String outcome, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            Object sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-            Object channel = ((("orderbook:" + networkId) + ":") + marketId);
-            String messageHash = ("orderbook::" + sym);
-            String url = this.safeString(((Map<String, Object>)this.urls).get("api"), "ws");
-            // finish the connect handshake first so the client exists and the subscribe follows the connect reply
-            (this.connectCentrifugo((String) (url))).join();
-            Client client = this.client(url);
-            Boolean isNewSubscription = java.util.Objects.equals(this.safeValue(client.subscriptions, channel), null);
-            if (Boolean.TRUE.equals(isNewSubscription))
-            {
-                // the channel only streams deltas, so (re)seed the live book from the REST snapshot on a
-                // fresh subscription (first call or after a reconnect that cleared client.subscriptions)
-                (this.seedOrderBook((String) (outcome), (String) (sym), limit)).join();
-            }
-            Object requestId = this.requestId((String) (url));
-            Map<String, Object> subscribeMsg = new HashMap<String, Object>() {{
-                put( "subscribe", new HashMap<String, Object>() {{
-                    put( "channel", channel );
-                }} );
-                put( "id", requestId );
-            }};
-            Object future = this.watch(url, messageHash, subscribeMsg, channel, null);
-            if (Boolean.TRUE.equals(isNewSubscription))
-            {
-                // return the freshly-seeded book immediately instead of blocking until the next delta
-                client.resolve(this.safeValue(this.orderbooks, sym), messageHash);
-            }
-            Object orderbook = ((io.github.ccxt.ws.Future)future).getFuture().join();
-            return Helpers.callDynamically(orderbook, "limit", new Object[]{});
-        }).thenApply(PredictionOrderBook::new);
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId", "");
+        String marketId = this.safeString(info, "marketId", "");
+        String sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        String channel = ((("orderbook:" + networkId) + ":") + marketId);
+        String messageHash = ("orderbook::" + sym);
+        String url = this.safeString(this.urls.get("api"), "ws");
+        // finish the connect handshake first so the client exists and the subscribe follows the connect reply
+        (this.connectCentrifugo(url)).join();
+        Client client = this.client(url);
+        Boolean isNewSubscription = !(client.subscriptions.containsKey(channel));
+        if (Boolean.TRUE.equals(isNewSubscription))
+        {
+            // the channel only streams deltas, so (re)seed the live book from the REST snapshot on a
+            // fresh subscription (first call or after a reconnect that cleared client.subscriptions)
+            (this.seedOrderBook(outcome, sym, limit)).join();
+        }
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribeMsg = new HashMap<String, Object>();
+        HashMap<String, Object> mapLiteral16 = new HashMap<String, Object>();
+        mapLiteral16.put("channel", channel);
+        subscribeMsg.put("subscribe", mapLiteral16);
+        subscribeMsg.put("id", requestId);
+        Object future = this.watch(url, messageHash, subscribeMsg, channel, null);
+        if (Boolean.TRUE.equals(isNewSubscription))
+        {
+            // return the freshly-seeded book immediately instead of blocking until the next delta
+            client.resolve(this.safeValue(this.orderbooks, sym), messageHash);
+        }
+        io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((io.github.ccxt.ws.Future)future).getFuture().join();
+        return orderbook.limit();
 
     }
 
-    public CompletableFuture<Object> seedOrderBook(String outcome, String sym, Object... optionalArgs)
+    public CompletableFuture<Void> seedOrderBook(String outcome, String sym, Long limit)
+    {
+        return BaseExchange.supplyAsync(() -> this.seedOrderBookCore(outcome, sym, limit));
+    }
+
+    private Void seedOrderBookCore(String outcome, String sym, Long limit)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // the order book channel streams deltas only, so seed the live book from the REST snapshot
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object snapshot = (this.fetchOrderBook((Object)(outcome), (Object)(limit))).join();
-            Object orderbook = this.orderBook(new HashMap<String, Object>() {{}});
-            Helpers.callDynamically(orderbook, "reset", new Object[]{snapshot});
-            Helpers.addElementToObject(this.orderbooks, ((String)sym), orderbook);
-            return null;
-        });
+        // the order book channel streams deltas only, so seed the live book from the REST snapshot
+        PredictionOrderBook snapshot = (this.fetchOrderBook(outcome, limit, new HashMap<String, Object>() {{}})).join();
+        io.github.ccxt.ws.WsOrderBook orderbook = this.orderBook(new HashMap<String, Object>() {{}});
+        orderbook.reset(snapshot);
+        this.orderbooks.put(sym, orderbook);
+        return null;
 
     }
 
-    public void handleOrderBook(Client client, Object data)
+    public void handleOrderBook(Client client, Map<String, Object> data)
     {
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         Long ts = this.safeInteger(data, "ts");
-        List<Object> changes = (List<Object>) this.safeList(data, "changes", new ArrayList<Object>(Arrays.asList()));
-        Object changesLength = ((List<?>)changes).size();
+        List<Object> changes = this.safeList(data, "changes", new ArrayList<Object>(Arrays.asList()));
+        Integer changesLength = changes.size();
         Map<String, Object> updated = new HashMap<String, Object>() {{}};
-        for (var i = 0; Helpers.isLessThan(i, changesLength); i++)
+        for (var i = 0; (changesLength != null && i < changesLength); i++)
         {
-            Object change = (changes == null || i < 0 || i >= changes.size() ? null : changes.get(i));
+            Map<String, Object> change = this.safeDict(changes, i, null);
             String outcomeId = this.safeString(change, "outcome");
-            String sym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), (String) (outcomeId));
+            String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
             if (java.util.Objects.equals(sym, null))
             {
                 continue;
@@ -4138,21 +4080,21 @@ final Object finalNetworkId = networkId;
             {
                 continue;
             }
-            Object orderbook = ((Map<?, ?>)this.orderbooks).get(sym);
-            Object price = this.fromWei(this.safeString(change, "price"));
-            Object amount = this.fromWei(this.safeString(change, "amount"));
+            io.github.ccxt.ws.WsOrderBook orderbook = (io.github.ccxt.ws.WsOrderBook) ((Map<?, ?>)this.orderbooks).get(sym);
+            Double price = this.fromWei(this.safeString(change, "price"));
+            Double amount = this.fromWei(this.safeString(change, "amount"));
             String sideStr = this.safeString(change, "side");
-            Object bookSide = (((java.util.Objects.equals(sideStr, "bid")))) ? Helpers.GetValue(orderbook, "bids") : Helpers.GetValue(orderbook, "asks");
-            Helpers.callDynamically(bookSide, "storeArray", new Object[]{new ArrayList<Object>(Arrays.asList(price, amount))});
-            Helpers.addElementToObject(orderbook, "timestamp", ts);
-            Helpers.addElementToObject(orderbook, "datetime", this.iso8601(ts));
-            ((Map<String, Object>)updated).put((String)sym, true);
+            io.github.ccxt.ws.OrderBookSide bookSide = (io.github.ccxt.ws.OrderBookSide) ((((java.util.Objects.equals(sideStr, "bid")))) ? (orderbook == null ? null : orderbook.get("bids")) : (orderbook == null ? null : orderbook.get("asks")));
+            bookSide.storeArray(new ArrayList<Object>(Arrays.asList(price, amount)));
+            orderbook.put("timestamp", ts);
+            orderbook.put("datetime", this.iso8601(ts));
+            updated.put(sym, true);
         }
-        List<Object> updatedSymbols = new ArrayList<Object>(updated.keySet());
-        Object updatedLength = ((List<?>)updatedSymbols).size();
-        for (var k = 0; Helpers.isLessThan(k, updatedLength); k++)
+        List<String> updatedSymbols = new ArrayList<String>(updated.keySet());
+        Integer updatedLength = updatedSymbols.size();
+        for (var k = 0; (updatedLength != null && k < updatedLength); k++)
         {
-            Object sym = (updatedSymbols == null || k < 0 || k >= updatedSymbols.size() ? null : updatedSymbols.get(k));
+            String sym = (updatedSymbols == null || k < 0 || k >= updatedSymbols.size() ? null : updatedSymbols.get(k));
             client.resolve(((Map<?, ?>)this.orderbooks).get(sym), ("orderbook::" + sym));
         }
     }
@@ -4168,24 +4110,23 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Object... optionalArgs)
+    public CompletableFuture<List<PredictionTrade>> watchTrades(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchTradesCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    }
+
+    private Object watchTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object since = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            Object sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-            Object channel = ((("trades:" + networkId) + ":") + marketId);
-            String messageHash = ("trades::" + sym);
-            Object trades = (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
-            return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId", "");
+        String marketId = this.safeString(info, "marketId", "");
+        String sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        String channel = ((("trades:" + networkId) + ":") + marketId);
+        String messageHash = ("trades::" + sym);
+        List<Object> trades = (List<Object>) (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
+        return this.filterBySinceLimit(trades, since, limit, "timestamp", true);
 
     }
 
@@ -4201,36 +4142,34 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public CompletableFuture<List<PredictionTrade>> watchMyTrades(Object... optionalArgs)
+    public CompletableFuture<List<PredictionTrade>> watchMyTrades(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchMyTradesCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+    }
+
+    private Object watchMyTradesCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(outcome, null))
-            {
-                throw new ArgumentsRequired((this.id + " watchMyTrades() requires a outcome (the trades channel is per-market)")) ;
-            }
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            Object sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-            Object channel = ((("trades:" + networkId) + ":") + marketId);
-            String messageHash = "myTrades";
-            Object trades = (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
-            return this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionTrade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(outcome, null))
+        {
+            throw new ArgumentsRequired((this.id + " watchMyTrades() requires a outcome (the trades channel is per-market)")) ;
+        }
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId", "");
+        String marketId = this.safeString(info, "marketId", "");
+        String sym = this.safeString(outcomeObj, "outcome");
+        String channel = ((("trades:" + networkId) + ":") + marketId);
+        String messageHash = "myTrades";
+        List<Object> trades = (List<Object>) (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
+        return this.filterByValueSinceLimit(trades, "outcome", sym, since, limit, "timestamp", true);
 
     }
 
     public String walletAddressOrUndefined()
     {
         // like walletAddressFromKeys but returns undefined instead of throwing when no wallet is configured
-        if ((!java.util.Objects.equals(this.walletAddress, null)) && (((String)this.walletAddress).length() > 0))
+        if ((!java.util.Objects.equals(this.walletAddress, null)) && (!java.util.Objects.equals(this.walletAddress, "")))
         {
             return ((String)this.walletAddress).toLowerCase();
         }
@@ -4241,46 +4180,45 @@ final Object finalNetworkId = networkId;
         return null;
     }
 
-    public void handleTrades(Client client, Object data)
+    public void handleTrades(Client client, Map<String, Object> data)
     {
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         Long ts = this.safeInteger(data, "ts");
         String txHash = this.safeString(data, "txHash");
-        Map<String, Object> taker = (Map<String, Object>) this.safeDict(data, "taker", new HashMap<String, Object>() {{}});
+        Map<String, Object> taker = this.safeDict(data, "taker", new HashMap<String, Object>() {{}});
         String outcomeId = this.safeString(taker, "outcome");
-        String sym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), (String) (outcomeId));
+        String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
         if (java.util.Objects.equals(sym, null))
         {
             return;
         }
-        Map<String, Object> market = (Map<String, Object>) this.safeMarket(sym);
-        Object outcomeObj = this.safeOutcome(sym);
+        Map<String, Object> market = this.safeMarket(sym, null, null, null);
+        Map<String, Object> outcomeObj = this.safeOutcome(sym, null);
         // the trades channel reports human-decimal values (averagePrice "0.14", totalAmount "1"),
         // unlike the orders channel which is 1e18-scaled — so read them directly without fromWei
-        Map<String, Object> fees = (Map<String, Object>) this.safeDict(taker, "totalFees", new HashMap<String, Object>() {{}});
-        final Object finalSym = sym;
-        Object trade = this.safePredictionTrade(new HashMap<String, Object>() {{
-            put( "id", txHash );
-            put( "info", data );
-            put( "timestamp", ts );
-            put( "datetime", Myriad.this.iso8601(ts) );
-            put( "outcome", finalSym );
-            put( "outcomeId", Myriad.this.safeString2(outcomeObj, "outcomeId", "id") );
-            put( "label", Myriad.this.safeString(outcomeObj, "label") );
-            put( "market", Myriad.this.safeString(outcomeObj, "market") );
-            put( "order", Myriad.this.safeString(taker, "orderHash") );
-            put( "type", null );
-            put( "side", Myriad.this.safeStringLower(taker, "side") );
-            put( "takerOrMaker", "taker" );
-            put( "price", Myriad.this.safeNumber(taker, "averagePrice") );
-            put( "amount", Myriad.this.safeNumber(taker, "totalAmount") );
-            put( "cost", null );
-            put( "fee", new HashMap<String, Object>() {{
-                put( "cost", Myriad.this.safeNumber(fees, "total") );
+        Map<String, Object> fees = this.safeDict(taker, "totalFees", new HashMap<String, Object>() {{}});
+        HashMap<String, Object> mapLiteral17 = new HashMap<String, Object>();
+        mapLiteral17.put("id", txHash);
+        mapLiteral17.put("info", data);
+        mapLiteral17.put("timestamp", ts);
+        mapLiteral17.put("datetime", this.iso8601(ts));
+        mapLiteral17.put("outcome", sym);
+        mapLiteral17.put("outcomeId", this.safeString2(outcomeObj, "outcomeId", "id"));
+        mapLiteral17.put("label", this.safeString(outcomeObj, "label"));
+        mapLiteral17.put("market", this.safeString(outcomeObj, "market"));
+        mapLiteral17.put("order", this.safeString(taker, "orderHash"));
+        mapLiteral17.put("type", null);
+        mapLiteral17.put("side", this.safeStringLower(taker, "side"));
+        mapLiteral17.put("takerOrMaker", "taker");
+        mapLiteral17.put("price", this.safeNumber(taker, "averagePrice", null));
+        mapLiteral17.put("amount", this.safeNumber(taker, "totalAmount", null));
+        mapLiteral17.put("cost", null);
+        mapLiteral17.put("fee", new HashMap<String, Object>() {{
+                put( "cost", Myriad.this.safeNumber(fees, "total", null) );
                 put( "currency", Myriad.this.safeString(market, "quote") );
-            }} );
-        }}, market);
+            }});
+        Map<String,Object> trade = this.safePredictionTrade(mapLiteral17, market);
         if (java.util.Objects.equals(this.trades, null))
         {
             this.trades = this.createSafeDictionary();
@@ -4288,34 +4226,34 @@ final Object finalNetworkId = networkId;
         if (java.util.Objects.equals(this.safeValue(this.trades, sym), null))
         {
             Long tradesLimit = this.safeInteger(this.options, "tradesLimit", 1000);
-            Helpers.addElementToObject(this.trades, sym, new ArrayCache(((Number)tradesLimit).intValue()));
+            this.trades.put(sym, new ArrayCache(((Number)tradesLimit).intValue()));
         }
-        Object stored = Helpers.GetValue(this.trades, sym);
-        Helpers.callDynamically(stored, "append", new Object[]{trade});
+        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) (sym == null || this.trades == null ? null : ((Map<?, ?>)this.trades).get(sym));
+        stored.append(trade);
         client.resolve(stored, ("trades::" + sym));
         // also surface the wallet's own fills (taker or maker leg) with their real execution prices
         String myWallet = this.walletAddressOrUndefined();
         if (!java.util.Objects.equals(myWallet, null))
         {
-            List<Object> myLegs = new ArrayList<Object>(Arrays.asList());
+            List<Map<String, Object>> myLegs = new ArrayList<Map<String, Object>>();
             String takerTrader = this.safeStringLower(taker, "trader");
             if (java.util.Objects.equals(takerTrader, myWallet))
             {
-                ((List<Object>)myLegs).add(trade);
+                myLegs.add(trade);
             }
-            List<Object> makers = (List<Object>) this.safeList(data, "makers", new ArrayList<Object>(Arrays.asList()));
-            Object makersLength = ((List<?>)makers).size();
-            for (var i = 0; Helpers.isLessThan(i, makersLength); i++)
+            List<Map<String, Object>> makers = this.safeList(data, "makers", new ArrayList<Object>(Arrays.asList()));
+            Integer makersLength = makers.size();
+            for (var i = 0; (makersLength != null && i < makersLength); i++)
             {
-                Object maker = (makers == null || i < 0 || i >= makers.size() ? null : makers.get(i));
+                Map<String, Object> maker = (makers == null || i < 0 || i >= makers.size() ? null : makers.get(i));
                 String makerTrader = this.safeStringLower(maker, "trader");
                 if (java.util.Objects.equals(makerTrader, myWallet))
                 {
-                    String makerSym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), this.safeString(maker, "outcome"));
-                    Map<String, Object> makerMarket = (Map<String, Object>) this.safeMarket(makerSym);
-                    Object makerOutcomeObj = this.safeOutcome(makerSym);
-                    Map<String, Object> makerFees = (Map<String, Object>) this.safeDict(maker, "fees", new HashMap<String, Object>() {{}});
-                    Object makerTrade = this.safePredictionTrade(new HashMap<String, Object>() {{
+                    String makerSym = this.marketOutcomeToSymbol(networkId, marketId, this.safeString(maker, "outcome"));
+                    Map<String, Object> makerMarket = this.safeMarket(makerSym, null, null, null);
+                    Map<String, Object> makerOutcomeObj = this.safeOutcome(makerSym, null);
+                    Map<String, Object> makerFees = this.safeDict(maker, "fees", new HashMap<String, Object>() {{}});
+                    Map<String,Object> makerTrade = this.safePredictionTrade(new HashMap<String, Object>() {{
                         put( "id", txHash );
                         put( "info", maker );
                         put( "timestamp", ts );
@@ -4328,29 +4266,29 @@ final Object finalNetworkId = networkId;
                         put( "type", null );
                         put( "side", Myriad.this.safeStringLower(maker, "side") );
                         put( "takerOrMaker", "maker" );
-                        put( "price", Myriad.this.safeNumber(maker, "price") );
-                        put( "amount", Myriad.this.safeNumber(maker, "amount") );
+                        put( "price", Myriad.this.safeNumber(maker, "price", null) );
+                        put( "amount", Myriad.this.safeNumber(maker, "amount", null) );
                         put( "cost", null );
                         put( "fee", new HashMap<String, Object>() {{
-                            put( "cost", Myriad.this.safeNumber(makerFees, "total") );
+                            put( "cost", Myriad.this.safeNumber(makerFees, "total", null) );
                             put( "currency", Myriad.this.safeString(makerMarket, "quote") );
                         }} );
                     }}, makerMarket);
-                    ((List<Object>)myLegs).add(makerTrade);
+                    myLegs.add(makerTrade);
                 }
             }
-            Object myLegsLength = ((List<?>)myLegs).size();
-            if (Helpers.isGreaterThan(myLegsLength, 0))
+            Integer myLegsLength = myLegs.size();
+            if ((myLegsLength != null && myLegsLength > 0))
             {
                 if (java.util.Objects.equals(this.myTrades, null))
                 {
                     Long myTradesLimit = this.safeInteger(this.options, "myTradesLimit", 1000);
                     this.myTrades = new ArrayCache.ArrayCacheByOutcomeById(((Number)myTradesLimit).intValue());
                 }
-                Object myStored = this.myTrades;
-                for (var k = 0; Helpers.isLessThan(k, myLegsLength); k++)
+                io.github.ccxt.ws.ArrayCache myStored = (io.github.ccxt.ws.ArrayCache) this.myTrades;
+                for (var k = 0; (myLegsLength != null && k < myLegsLength); k++)
                 {
-                    Helpers.callDynamically(myStored, "append", new Object[]{(myLegs == null || k < 0 || k >= myLegs.size() ? null : myLegs.get(k))});
+                    myStored.append((myLegs == null || k < 0 || k >= myLegs.size() ? null : myLegs.get(k)));
                 }
                 client.resolve(myStored, "myTrades");
             }
@@ -4366,21 +4304,22 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Object... optionalArgs)
+    public CompletableFuture<PredictionTicker> watchTicker(String outcome, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchTickerCore(outcome, parameters)).thenApply(PredictionTicker::new);
+    }
+
+    private Object watchTickerCore(String outcome, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object outcomeObj = (this.loadOutcome(outcome)).join();
-            Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-            String networkId = this.safeString(info, "networkId");
-            String marketId = this.safeString(info, "marketId");
-            Object sym = this.safeOutcomeSymbol(outcome, outcomeObj);
-            Object channel = ((("prices:" + networkId) + ":") + marketId);
-            String messageHash = ("ticker::" + sym);
-            return (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
-        }).thenApply(PredictionTicker::new);
+        Map<String, Object> outcomeObj = (this.loadOutcome(outcome, false)).join();
+        Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+        String networkId = this.safeString(info, "networkId", "");
+        String marketId = this.safeString(info, "marketId", "");
+        String sym = this.safeOutcomeSymbol(outcome, outcomeObj);
+        String channel = ((("prices:" + networkId) + ":") + marketId);
+        String messageHash = ("ticker::" + sym);
+        return (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
 
     }
 
@@ -4393,48 +4332,47 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dict of [prediction ticker structures](https://docs.ccxt.com/#/?id=prediction-ticker-structure) indexed by outcome
      */
-    public CompletableFuture<PredictionTickers> watchTickers(Object... optionalArgs)
+    public CompletableFuture<PredictionTickers> watchTickers(List<String> outcomes, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchTickersCore(outcomes, parameters)).thenApply(PredictionTickers::new);
+    }
+
+    private Object watchTickersCore(List<String> outcomes, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcomes = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(outcomes, null))
+        if (java.util.Objects.equals(outcomes, null))
+        {
+            throw new ArgumentsRequired((this.id + " watchTickers() requires a list of outcomes (the prices channel is per-market)")) ;
+        }
+        Integer symbolsLength = outcomes.size();
+        String url = this.safeString(this.urls.get("api"), "ws");
+        (this.connectCentrifugo(url)).join();
+        (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
+        Client client = this.client(url);
+        Map<String, Object> seenChannels = new HashMap<String, Object>() {{}};
+        List<Object> resolvedSymbols = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; (symbolsLength != null && i < symbolsLength); i++)
+        {
+            Map<String, Object> outcomeObj = this.outcome((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))));
+            Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+            String networkId = this.safeString(info, "networkId", "");
+            String marketId = this.safeString(info, "marketId", "");
+            String channel = ((("prices:" + networkId) + ":") + marketId);
+            resolvedSymbols.add(this.safeOutcomeSymbol((String) ((outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i))), outcomeObj));
+            if (!(seenChannels.containsKey(channel)))
             {
-                throw new ArgumentsRequired((this.id + " watchTickers() requires a list of outcomes (the prices channel is per-market)")) ;
+                seenChannels.put(channel, true);
+                Long requestId = this.requestId(url);
+                Map<String, Object> subscribeMsg = new HashMap<String, Object>();
+                HashMap<String, Object> mapLiteral18 = new HashMap<String, Object>();
+                mapLiteral18.put("channel", channel);
+                subscribeMsg.put("subscribe", mapLiteral18);
+                subscribeMsg.put("id", requestId);
+                this.watch(url, "tickers", subscribeMsg, channel, null);
             }
-            Object symbolsLength = ((List<?>)outcomes).size();
-            String url = this.safeString(((Map<String, Object>)this.urls).get("api"), "ws");
-            (this.connectCentrifugo((String) (url))).join();
-            (this.loadOutcomes(outcomes)).join();
-            Client client = this.client(url);
-            Map<String, Object> seenChannels = new HashMap<String, Object>() {{}};
-            List<Object> resolvedSymbols = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; Helpers.isLessThan(i, symbolsLength); i++)
-            {
-                Object outcomeObj = this.outcome((outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i)));
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                String networkId = this.safeString(info, "networkId");
-                String marketId = this.safeString(info, "marketId");
-                Object channel = ((("prices:" + networkId) + ":") + marketId);
-                ((List<Object>)resolvedSymbols).add(this.safeOutcomeSymbol((outcomes == null || i < 0 || i >= ((List<?>)outcomes).size() ? null : ((List<?>)outcomes).get(i)), outcomeObj));
-                if (java.util.Objects.equals(this.safeValue(seenChannels, channel), null))
-                {
-                    ((Map<String, Object>)seenChannels).put((String)channel, true);
-                    Object requestId = this.requestId((String) (url));
-                    Map<String, Object> subscribeMsg = new HashMap<String, Object>() {{
-                        put( "subscribe", new HashMap<String, Object>() {{
-                            put( "channel", channel );
-                        }} );
-                        put( "id", requestId );
-                    }};
-                    this.watch(url, "tickers", subscribeMsg, channel, null);
-                }
-            }
-            Object tickers = client.future("tickers").getFuture().join();
-            return this.filterByArray(tickers, "outcome", resolvedSymbols, true);
-        }).thenApply(PredictionTickers::new);
+        }
+        Map<String, Object> tickers = client.future("tickers").<Map<String, Object>>join();
+        return this.filterByArray(tickers, "outcome", resolvedSymbols, true);
 
     }
 
@@ -4450,83 +4388,78 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} a list of [timestamp, open, high, low, close, volume] candles
      */
-    public CompletableFuture<List<OHLCV>> watchOHLCV(String outcome, Object... optionalArgs)
+    public CompletableFuture<List<OHLCV>> watchOHLCV(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchOHLCVCore(outcome, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
+
+    private Object watchOHLCVCore(String outcome, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // Myriad has no OHLCV websocket channel, so build candles from the live trade stream
-            Object timeframe = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "1m";
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Object trades = (this.watchTrades(outcome, since, limit, parameters)).join();
-            Object ohlcvc = this.buildOHLCVC(((Object)trades), timeframe, 0, 2147483647);
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            Object ohlcvcLength = ((List<?>)ohlcvc).size();
-            for (var i = 0; Helpers.isLessThan(i, ohlcvcLength); i++)
-            {
-                Object candle = (ohlcvc == null || i < 0 || i >= ((List<?>)ohlcvc).size() ? null : ((List<?>)ohlcvc).get(i));
-                ((List<Object>)result).add(new ArrayList<Object>(Arrays.asList(((List<Object>)candle).get(0), ((List<Object>)candle).get(1), ((List<Object>)candle).get(2), ((List<Object>)candle).get(3), ((List<Object>)candle).get(4), ((List<Object>)candle).get(5))));
-            }
-            return this.filterBySinceLimit(result, since, limit, 0, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        // Myriad has no OHLCV websocket channel, so build candles from the live trade stream
+        List<PredictionTrade> trades = (this.watchTrades(outcome, since, limit, parameters)).join();
+        List<List<Object>> ohlcvc = this.buildOHLCVC(((Object)trades), java.util.Objects.requireNonNullElse(timeframe, "1m"), 0L, 2147483647L);
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        Integer ohlcvcLength = ohlcvc.size();
+        for (var i = 0; (ohlcvcLength != null && i < ohlcvcLength); i++)
+        {
+            List<Object> candle = (ohlcvc == null || i < 0 || i >= ohlcvc.size() ? null : ohlcvc.get(i));
+            result.add(new ArrayList<Object>(Arrays.asList(((List<Object>)candle).get(0), ((List<Object>)candle).get(1), ((List<Object>)candle).get(2), ((List<Object>)candle).get(3), ((List<Object>)candle).get(4), ((List<Object>)candle).get(5))));
+        }
+        return this.filterBySinceLimit(result, since, limit, 0, true);
 
     }
 
-    public void handleTicker(Client client, Object data)
+    public void handleTicker(Client client, Map<String, Object> data)
     {
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         Long ts = this.safeInteger(data, "ts");
-        List<Object> outcomes = (List<Object>) this.safeList(data, "outcomes", new ArrayList<Object>(Arrays.asList()));
-        Object outcomesLength = ((List<?>)outcomes).size();
-        if (java.util.Objects.equals(this.tickers, null))
+        List<Map<String, Object>> outcomes = this.safeList(data, "outcomes", new ArrayList<Object>(Arrays.asList()));
+        Integer outcomesLength = outcomes.size();
+        Map<String, Object> cachedTickers = this.safeDict(this.options, "wsTickers", new HashMap<String, Object>() {{}});
+        for (var i = 0; (outcomesLength != null && i < outcomesLength); i++)
         {
-            this.tickers = this.createSafeDictionary();
-        }
-        for (var i = 0; Helpers.isLessThan(i, outcomesLength); i++)
-        {
-            Object oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
+            Map<String, Object> oc = (outcomes == null || i < 0 || i >= outcomes.size() ? null : outcomes.get(i));
             String outcomeId = this.safeString(oc, "outcome");
-            String sym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), (String) (outcomeId));
+            String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
             if (java.util.Objects.equals(sym, null))
             {
                 continue;
             }
-            Map<String, Object> market = (Map<String, Object>) this.safeMarket(sym);
-            Object outcomeObj = this.safeOutcome(sym);
-            Object last = this.fromWei(this.safeString(oc, "last"));
-            final Object finalSym = sym;
-            Object ticker = this.safePredictionTicker(new HashMap<String, Object>() {{
-                put( "outcome", finalSym );
-                put( "outcomeId", Myriad.this.safeString2(outcomeObj, "outcomeId", "id") );
-                put( "label", Myriad.this.safeString(outcomeObj, "label") );
-                put( "market", Myriad.this.safeString(outcomeObj, "market") );
-                put( "timestamp", ts );
-                put( "datetime", Myriad.this.iso8601(ts) );
-                put( "high", null );
-                put( "low", null );
-                put( "bid", Myriad.this.fromWei(Myriad.this.safeString(oc, "bestBid")) );
-                put( "bidVolume", null );
-                put( "ask", Myriad.this.fromWei(Myriad.this.safeString(oc, "bestAsk")) );
-                put( "askVolume", null );
-                put( "vwap", null );
-                put( "open", null );
-                put( "close", last );
-                put( "last", last );
-                put( "previousClose", null );
-                put( "change", null );
-                put( "percentage", null );
-                put( "average", null );
-                put( "baseVolume", null );
-                put( "quoteVolume", null );
-                put( "info", oc );
-            }}, market);
-            Helpers.addElementToObject(this.tickers, sym, ((Object)ticker));
+            Map<String, Object> market = this.safeMarket(sym, null, null, null);
+            Map<String, Object> outcomeObj = this.safeOutcome(sym, null);
+            Double last = this.fromWei(this.safeString(oc, "last"));
+            HashMap<String, Object> mapLiteral19 = new HashMap<String, Object>();
+            mapLiteral19.put("outcome", sym);
+            mapLiteral19.put("outcomeId", this.safeString2(outcomeObj, "outcomeId", "id"));
+            mapLiteral19.put("label", this.safeString(outcomeObj, "label"));
+            mapLiteral19.put("market", this.safeString(outcomeObj, "market"));
+            mapLiteral19.put("timestamp", ts);
+            mapLiteral19.put("datetime", this.iso8601(ts));
+            mapLiteral19.put("high", null);
+            mapLiteral19.put("low", null);
+            mapLiteral19.put("bid", this.fromWei(this.safeString(oc, "bestBid")));
+            mapLiteral19.put("bidVolume", null);
+            mapLiteral19.put("ask", this.fromWei(this.safeString(oc, "bestAsk")));
+            mapLiteral19.put("askVolume", null);
+            mapLiteral19.put("vwap", null);
+            mapLiteral19.put("open", null);
+            mapLiteral19.put("close", last);
+            mapLiteral19.put("last", last);
+            mapLiteral19.put("previousClose", null);
+            mapLiteral19.put("change", null);
+            mapLiteral19.put("percentage", null);
+            mapLiteral19.put("average", null);
+            mapLiteral19.put("baseVolume", null);
+            mapLiteral19.put("quoteVolume", null);
+            mapLiteral19.put("info", oc);
+            Map<String,Object> ticker = this.safePredictionTicker(mapLiteral19, market);
+            cachedTickers.put(sym, ticker);
             client.resolve(ticker, ("ticker::" + sym));
         }
-        client.resolve(this.tickers, "tickers");
+        this.options.put("wsTickers", cachedTickers);
+        client.resolve(cachedTickers, "tickers");
     }
 
     /**
@@ -4540,33 +4473,32 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public CompletableFuture<List<PredictionOrder>> watchOrders(Object... optionalArgs)
+    public CompletableFuture<List<PredictionOrder>> watchOrders(String outcome, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchOrdersCore(outcome, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+    }
+
+    private Object watchOrdersCore(String outcome, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcome = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            String trader = this.walletAddressFromKeys();
-            String networkId = this.safeString(this.options, "defaultNetworkId", "56");
-            if (!java.util.Objects.equals(outcome, null))
-            {
-                Object outcomeObj = (this.loadOutcome(outcome)).join();
-                Map<String, Object> info = (Map<String, Object>) this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
-                networkId = this.safeString(info, "networkId", networkId);
-                outcome = this.safeOutcomeSymbol(outcome, outcomeObj);
-            }
-            String channel = ((("orders:" + networkId) + ":") + trader);
-            String messageHash = "orders";
-            Object orders = (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
-            return this.filterByValueSinceLimit(orders, "outcome", outcome, since, limit, "timestamp", true);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionOrder::new).collect(Collectors.toList()));
+        String trader = this.walletAddressFromKeys();
+        String networkId = this.safeString(this.options, "defaultNetworkId", "56");
+        String outcomeResolved = outcome;
+        if (!java.util.Objects.equals(outcomeResolved, null))
+        {
+            Map<String, Object> outcomeObj = (this.loadOutcome(outcomeResolved, false)).join();
+            Map<String, Object> info = this.safeDict(outcomeObj, "info", new HashMap<String, Object>() {{}});
+            networkId = this.safeString(info, "networkId", networkId);
+            outcomeResolved = this.safeString(outcomeObj, "outcome");
+        }
+        String channel = ((("orders:" + networkId) + ":") + trader);
+        String messageHash = "orders";
+        List<Object> orders = (List<Object>) (this.subscribeMyriadChannel(messageHash, channel, parameters)).join();
+        return this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limit, true);
 
     }
 
-    public void handleOrder(Client client, Object data)
+    public void handleOrder(Client client, Map<String, Object> data)
     {
         if (java.util.Objects.equals(this.orders, null))
         {
@@ -4576,42 +4508,40 @@ final Object finalNetworkId = networkId;
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         String outcomeId = this.safeString(data, "outcome");
-        String sym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), (String) (outcomeId));
-        Object outcomeObj = this.safeOutcome(sym);
-        Object price = this.fromWei(this.safeString(data, "price"));
-        Object amount = this.fromWei(this.safeString(data, "amount"));
-        Object filled = this.fromWei(this.safeString(data, "filledAmount"));
+        String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
+        Map<String, Object> outcomeObj = this.safeOutcome(sym, null);
+        Double price = this.fromWei(this.safeString(data, "price"));
+        Double amount = this.fromWei(this.safeString(data, "amount"));
+        Double filled = this.fromWei(this.safeString(data, "filledAmount"));
         String status = this.parseOrderStatus(this.safeStringLower(data, "status"));
         String tif = this.safeStringUpper(data, "timeInForce");
         Boolean isMarketTif = (java.util.Objects.equals(tif, "FOK")) || (java.util.Objects.equals(tif, "FAK"));
         Long timestamp = this.parse8601(this.safeString2(data, "updatedAt", "createdAt"));
-        final Object finalSym = sym;
-        final Object finalTif = tif;
-        Object parsed = this.safePredictionOrder(new HashMap<String, Object>() {{
-            put( "id", Myriad.this.safeString(data, "orderHash") );
-            put( "clientOrderId", null );
-            put( "info", data );
-            put( "timestamp", timestamp );
-            put( "datetime", Myriad.this.iso8601(timestamp) );
-            put( "outcome", finalSym );
-            put( "outcomeId", Myriad.this.safeString2(outcomeObj, "outcomeId", "id") );
-            put( "label", Myriad.this.safeString(outcomeObj, "label") );
-            put( "market", Myriad.this.safeString(outcomeObj, "market") );
-            put( "type", ((Boolean.TRUE.equals(isMarketTif))) ? "market" : "limit" );
-            put( "timeInForce", finalTif );
-            put( "side", Myriad.this.safeStringLower(data, "side") );
-            put( "price", price );
-            put( "amount", amount );
-            put( "filled", filled );
-            put( "remaining", null );
-            put( "average", null );
-            put( "cost", null );
-            put( "status", status );
-            put( "fee", null );
-            put( "trades", null );
-        }});
-        Object stored = this.orders;
-        Helpers.callDynamically(stored, "append", new Object[]{parsed});
+        HashMap<String, Object> mapLiteral20 = new HashMap<String, Object>();
+        mapLiteral20.put("id", this.safeString(data, "orderHash"));
+        mapLiteral20.put("clientOrderId", null);
+        mapLiteral20.put("info", data);
+        mapLiteral20.put("timestamp", timestamp);
+        mapLiteral20.put("datetime", this.iso8601(timestamp));
+        mapLiteral20.put("outcome", sym);
+        mapLiteral20.put("outcomeId", this.safeString2(outcomeObj, "outcomeId", "id"));
+        mapLiteral20.put("label", this.safeString(outcomeObj, "label"));
+        mapLiteral20.put("market", this.safeString(outcomeObj, "market"));
+        mapLiteral20.put("type", ((Boolean.TRUE.equals(isMarketTif))) ? "market" : "limit");
+        mapLiteral20.put("timeInForce", tif);
+        mapLiteral20.put("side", this.safeStringLower(data, "side"));
+        mapLiteral20.put("price", price);
+        mapLiteral20.put("amount", amount);
+        mapLiteral20.put("filled", filled);
+        mapLiteral20.put("remaining", null);
+        mapLiteral20.put("average", null);
+        mapLiteral20.put("cost", null);
+        mapLiteral20.put("status", status);
+        mapLiteral20.put("fee", null);
+        mapLiteral20.put("trades", null);
+        Map<String,Object> parsed = this.safePredictionOrder(mapLiteral20, null);
+        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.orders;
+        stored.append(parsed);
         client.resolve(stored, "orders");
         if (!java.util.Objects.equals(sym, null))
         {
@@ -4630,76 +4560,75 @@ final Object finalNetworkId = networkId;
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [prediction position structures](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public CompletableFuture<List<PredictionPosition>> watchPositions(Object... optionalArgs)
+    public CompletableFuture<List<PredictionPosition>> watchPositions(List<String> outcomes, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.watchPositionsCore(outcomes, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+    }
+
+    private Object watchPositionsCore(List<String> outcomes, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object outcomes = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(outcomes, null))
-            {
-                (this.loadOutcomes(outcomes)).join();
-            }
-            String trader = this.walletAddressFromKeys();
-            String networkId = this.safeString(this.options, "defaultNetworkId", "56");
-            String channel = ((("positions:" + networkId) + ":") + trader);
-            String messageHash = "positions";
-            String url = this.safeString(((Map<String, Object>)this.urls).get("api"), "ws");
-            (this.connectCentrifugo((String) (url))).join();
-            Client client = this.client(url);
-            Boolean isNewSubscription = java.util.Objects.equals(this.safeValue(client.subscriptions, channel), null);
-            if (Boolean.TRUE.equals(isNewSubscription))
-            {
-                // the channel pushes only signed deltas; seed absolute share balances from REST so
-                // handlePosition can maintain a running contracts figure
-                (this.seedPositionBalances(trader)).join();
-            }
-            Object requestId = this.requestId((String) (url));
-            Map<String, Object> subscribeMsg = new HashMap<String, Object>() {{
-                put( "subscribe", new HashMap<String, Object>() {{
-                    put( "channel", channel );
-                }} );
-                put( "id", requestId );
-            }};
-            Object positions = (this.watch(url, messageHash, subscribeMsg, channel, null)).join();
-            if (this.newUpdates)
-            {
-                return positions;
-            }
-            return this.filterByOutcomesSinceLimit(positions, outcomes, since, limit, true);
-        }).thenApply(res -> ((List<?>) res).stream().map(PredictionPosition::new).collect(Collectors.toList()));
+        if (!java.util.Objects.equals(outcomes, null))
+        {
+            (this.loadOutcomes(outcomes, false, new HashMap<String, Object>() {{}})).join();
+        }
+        String trader = this.walletAddressFromKeys();
+        String networkId = this.safeString(this.options, "defaultNetworkId", "56");
+        String channel = ((("positions:" + networkId) + ":") + trader);
+        String messageHash = "positions";
+        String url = this.safeString(this.urls.get("api"), "ws");
+        (this.connectCentrifugo(url)).join();
+        Client client = this.client(url);
+        Boolean isNewSubscription = !(client.subscriptions.containsKey(channel));
+        if (Boolean.TRUE.equals(isNewSubscription))
+        {
+            // the channel pushes only signed deltas; seed absolute share balances from REST so
+            // handlePosition can maintain a running contracts figure
+            (this.seedPositionBalances(trader)).join();
+        }
+        Long requestId = this.requestId(url);
+        Map<String, Object> subscribeMsg = new HashMap<String, Object>();
+        HashMap<String, Object> mapLiteral21 = new HashMap<String, Object>();
+        mapLiteral21.put("channel", channel);
+        subscribeMsg.put("subscribe", mapLiteral21);
+        subscribeMsg.put("id", requestId);
+        List<Object> positions = (List<Object>) (this.watch(url, messageHash, subscribeMsg, channel, null)).join();
+        if (this.newUpdates)
+        {
+            return positions;
+        }
+        return this.filterByOutcomesSinceLimit(positions, outcomes, since, limit, true);
 
     }
 
-    public CompletableFuture<Object> seedPositionBalances(Object trader)
+    public CompletableFuture<Void> seedPositionBalances(String trader)
+    {
+        return BaseExchange.supplyAsync(() -> this.seedPositionBalancesCore(trader));
+    }
+
+    private Void seedPositionBalancesCore(String trader)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object positions = (this.fetchPositions((Object)(null), (Object)((Object) new HashMap<String, Object>() {{
-                put( "address", trader );
-            }}))).join();
-            Map<String, Object> balances = new HashMap<String, Object>() {{}};
-            Object positionsLength = ((List<?>)positions).size();
-            for (var i = 0; Helpers.isLessThan(i, positionsLength); i++)
+        List<PredictionPosition> positions = (this.fetchPositions((List<String>) null, new HashMap<String, Object>() {{
+            put( "address", trader );
+        }})).join();
+        Map<String, Object> balances = new HashMap<String, Object>() {{}};
+        Integer positionsLength = positions.size();
+        for (var i = 0; (positionsLength != null && i < positionsLength); i++)
+        {
+            Map<String, Object> p = this.safeDict(positions, i, null);
+            String id = this.safeString(p, "id");
+            if (!java.util.Objects.equals(id, null))
             {
-                Object p = (positions == null || i < 0 || i >= ((List<?>)positions).size() ? null : ((List<?>)positions).get(i));
-                String id = this.safeString(p, "id");
-                if (!java.util.Objects.equals(id, null))
-                {
-                    ((Map<String, Object>)balances).put((String)id, this.numberToString(this.safeNumber(p, "contracts", 0)));
-                }
+                balances.put(id, this.numberToString(this.safeNumber(p, "contracts", 0)));
             }
-            Helpers.addElementToObject(this.options, "positionBalances", balances);
-            return null;
-        });
+        }
+        this.options.put("positionBalances", balances);
+        return null;
 
     }
 
-    public void handlePosition(Client client, Object data)
+    public void handlePosition(Client client, Map<String, Object> data)
     {
         if (java.util.Objects.equals(this.positions, null))
         {
@@ -4709,54 +4638,52 @@ final Object finalNetworkId = networkId;
         String networkId = this.safeString(data, "networkId");
         String marketId = this.safeString(data, "marketId");
         String outcomeId = this.safeString(data, "outcome");
-        String sym = this.marketOutcomeToSymbol((String) (networkId), (String) (marketId), (String) (outcomeId));
-        Object outcomeObj = this.safeOutcome(sym);
+        String sym = this.marketOutcomeToSymbol(networkId, marketId, outcomeId);
+        Map<String, Object> outcomeObj = this.safeOutcome(sym, null);
         Long ts = this.safeInteger(data, "ts");
         // the channel pushes a signed share delta per fill/redeem/split/merge (no absolute balance);
         // apply it to the REST-seeded balance keyed by outcome id to maintain a running contracts figure
         String deltaStr = this.safeString(data, "delta", "0");
-        Object firstChar = (deltaStr == null ? null : ((String)deltaStr).substring(0, Math.min(1, ((String)deltaStr).length())));
+        String firstChar = (deltaStr == null ? null : ((String)deltaStr).substring(0, Math.min(1, ((String)deltaStr).length())));
         if (java.util.Objects.equals(firstChar, "+"))
         {
             deltaStr = (deltaStr == null ? null : ((String)deltaStr).substring(Math.min(1, ((String)deltaStr).length())));
         }
         String deltaShares = Precise.stringDiv(deltaStr, "1000000000000000000");
-        Object contracts = null;
-        Object posId = null;
+        Double contracts = null;
+        String posId = null;
         if ((!java.util.Objects.equals(networkId, null)) && (!java.util.Objects.equals(marketId, null)) && (!java.util.Objects.equals(outcomeId, null)))
         {
             posId = ((((networkId + ":") + marketId) + "/") + outcomeId);
-            Map<String, Object> balances = (Map<String, Object>) this.safeDict(this.options, "positionBalances", new HashMap<String, Object>() {{}});
+            Map<String, Object> balances = this.safeDict(this.options, "positionBalances", new HashMap<String, Object>() {{}});
             String prior = this.safeString(balances, posId, "0");
             String updated = Precise.stringAdd(prior, deltaShares);
             if (!java.util.Objects.equals(posId, null))
             {
-                ((Map<String, Object>)balances).put((String)posId, updated);
+                balances.put(posId, updated);
             }
-            Helpers.addElementToObject(this.options, "positionBalances", balances);
+            this.options.put("positionBalances", balances);
             contracts = this.parseNumber(updated);
         }
-        final Object finalPosId = posId;
-        final Object finalContracts = contracts;
-        Object parsed = this.safePredictionPosition(new HashMap<String, Object>() {{
-            put( "info", data );
-            put( "id", finalPosId );
-            put( "outcome", sym );
-            put( "outcomeId", finalPosId );
-            put( "label", Myriad.this.safeString(outcomeObj, "label") );
-            put( "market", Myriad.this.safeString(outcomeObj, "market") );
-            put( "timestamp", ts );
-            put( "datetime", Myriad.this.iso8601(ts) );
-            put( "side", "long" );
-            put( "contracts", finalContracts );
-            put( "entryPrice", null );
-            put( "markPrice", null );
-            put( "notional", null );
-            put( "collateral", null );
-            put( "unrealizedPnl", null );
-        }});
-        Object stored = this.positions;
-        Helpers.callDynamically(stored, "append", new Object[]{parsed});
+        HashMap<String, Object> mapLiteral22 = new HashMap<String, Object>();
+        mapLiteral22.put("info", data);
+        mapLiteral22.put("id", posId);
+        mapLiteral22.put("outcome", sym);
+        mapLiteral22.put("outcomeId", posId);
+        mapLiteral22.put("label", this.safeString(outcomeObj, "label"));
+        mapLiteral22.put("market", this.safeString(outcomeObj, "market"));
+        mapLiteral22.put("timestamp", ts);
+        mapLiteral22.put("datetime", this.iso8601(ts));
+        mapLiteral22.put("side", "long");
+        mapLiteral22.put("contracts", contracts);
+        mapLiteral22.put("entryPrice", null);
+        mapLiteral22.put("markPrice", null);
+        mapLiteral22.put("notional", null);
+        mapLiteral22.put("collateral", null);
+        mapLiteral22.put("unrealizedPnl", null);
+        Map<String, Object> parsed = this.safePredictionPosition(mapLiteral22);
+        io.github.ccxt.ws.ArrayCache stored = (io.github.ccxt.ws.ArrayCache) this.positions;
+        stored.append(parsed);
         client.resolve(stored, "positions");
     }
 
@@ -4765,20 +4692,18 @@ final Object finalNetworkId = networkId;
         // the orders/positions channels are keyed by the lowercase trader address (Centrifugo channels
         // are case-sensitive); lowercase here so the channel matches regardless of the address checksum.
         // check length too: an unset walletAddress is an empty string (not undefined) in some languages
-        Object address = this.walletAddress;
-        Boolean hasWallet = (!java.util.Objects.equals(address, null)) && (((String)this.walletAddress).length() > 0);
-        if (!Boolean.TRUE.equals(hasWallet))
+        if ((!java.util.Objects.equals(this.walletAddress, null)) && (!java.util.Objects.equals(this.walletAddress, "")))
         {
-            if (java.util.Objects.equals(this.privateKey, null))
-            {
-                throw new ArgumentsRequired((this.id + " requires a walletAddress or privateKey to watch private channels")) ;
-            }
-            address = this.ethGetAddressFromPrivateKey(this.privateKey);
+            return ((String)this.walletAddress).toLowerCase();
         }
-        return ((String)address).toLowerCase();
+        if (java.util.Objects.equals(this.privateKey, null))
+        {
+            throw new ArgumentsRequired((this.id + " requires a walletAddress or privateKey to watch private channels")) ;
+        }
+        return ((String)this.ethGetAddressFromPrivateKey(this.privateKey)).toLowerCase();
     }
 
-    public Object handleErrors(Object code, Object reason, Object url, Object method, Object headers, Object body, Object response, Object requestHeaders, Object requestBody)
+    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody)
     {
         // Myriad error responses are { "error": "<message>", "details": [...] } with a 4xx status
         if (java.util.Objects.equals(response, null))
@@ -4791,8 +4716,8 @@ final Object finalNetworkId = networkId;
             return null;
         }
         String feedback = ((this.id + " ") + body);
-        this.throwExactlyMatchedException(((Map<String, Object>)this.exceptions).get("exact"), error, feedback);
-        this.throwBroadlyMatchedException(((Map<String, Object>)this.exceptions).get("broad"), error, feedback);
+        this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), error, feedback);
+        this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), error, feedback);
         throw new ExchangeError(feedback) ;
     }
 
@@ -4805,44 +4730,36 @@ final Object finalNetworkId = networkId;
      * @param {string|string[]} api the api group and access level
      * @param {string} method the http method
      * @param {object} params the request parameters
-     * @param {object} [headers] request headers
-     * @param {string} [body] the request body
      * @returns {object} a dict with url, method, body and headers
      */
-    public Object sign(Object path, Object... optionalArgs)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object api = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "myriad";
-        Object method = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "GET";
-        Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-        Object headers = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : null;
-        Object body = optionalArgs != null && optionalArgs.length > 4 ? optionalArgs[4] : null;
-        Object apiGroup = (((api instanceof String))) ? api : Helpers.GetValue(api, 0);
-        Object baseUrls = ((Map<String, Object>)this.urls).get("api");
-        String baseUrl = this.safeString(baseUrls, apiGroup, ((Map<String, Object>)baseUrls).get("myriad"));
+        String apiGroup = (api == null || 0 >= api.size() ? null : api.get(0));
+        Map<String, Object> baseUrls = (Map<String, Object>) this.urls.get("api");
+        String baseUrl = this.safeString(baseUrls, apiGroup, baseUrls.get("myriad"));
         String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
-        Object query = this.omit(parameters, this.extractParams(path));
-        if (java.util.Objects.equals(method, "GET"))
+        Map<String, Object> query = this.omit(parameters, this.extractParams(path));
+        if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            Object querystring = this.urlencode(query);
+            String querystring = this.urlencode(query);
             if (!java.util.Objects.equals(querystring, ""))
             {
                 url = (url + ("?" + querystring));
             }
         }
-        Object existingHeaders = (((!java.util.Objects.equals(headers, null)))) ? headers : new HashMap<String, Object>() {{}};
-        headers = this.extend(new HashMap<String, Object>() {{
+        Map<String, Object> existingHeaders = new HashMap<String, Object>() {{}};
+        Map<String, Object> headersValue = this.extend(new HashMap<String, Object>() {{
             put( "Accept", "application/json" );
             put( "Content-Type", "application/json" );
         }}, existingHeaders);
         // non-GET requests carry the params as a JSON body (public POSTs like markets/quote
         // included — the previous logic only sent a body for authenticated requests)
-        if (!java.util.Objects.equals(method, "GET"))
+        String bodyValue = null;
+        if (!java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
         {
-            List<Object> queryKeys = Helpers.objectKeys(query);
-            Object queryKeysLength = ((List<?>)queryKeys).size();
-            if (Helpers.isGreaterThan(queryKeysLength, 0))
+            if (query.size() > 0)
             {
-                body = this.json(query);
+                bodyValue = this.json(query);
             }
         }
         if ((!java.util.Objects.equals(this.apiKey, null)) && (!java.util.Objects.equals(this.apiKey, "")))
@@ -4856,18 +4773,16 @@ final Object finalNetworkId = networkId;
             // ts/src/test/static/request/prediction/myriad.json
             String headerKey = ("x-api" + "-key");
             Map<String, Object> headersKey = new HashMap<String, Object>() {{}};
-            ((Map<String, Object>)headersKey).put((String)headerKey, this.apiKey);
-            headers = this.extend(headers, headersKey);
+            headersKey.put(headerKey, this.apiKey);
+            headersValue = this.extend(headersValue, headersKey);
         }
-        final Object finalUrl = url;
-        final Object finalMethod = method;
-        final Object finalBody = body;
-        final Object finalHeaders = headers;
-        return new HashMap<String, Object>() {{
-            put( "url", finalUrl );
-            put( "method", finalMethod );
-            put( "body", finalBody );
-            put( "headers", finalHeaders );
-        }};
+        {
+            HashMap<String, Object> h2kMap4 = new HashMap<String, Object>();
+            h2kMap4.put("url", url);
+            h2kMap4.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
+            h2kMap4.put("body", bodyValue);
+            h2kMap4.put("headers", headersValue);
+            return h2kMap4;
+        }
     }
 }

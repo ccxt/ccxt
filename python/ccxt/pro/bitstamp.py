@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, FundingRate, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, FundingRate, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -14,7 +14,7 @@ from ccxt.base.precise import Precise
 
 class bitstamp(ccxt.async_support.bitstamp):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(bitstamp, self).describe(), {
             'has': {
                 'ws': True,
@@ -68,21 +68,20 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'orderbook:' + symbol
-        channel = 'diff_order_book_' + market['id']
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'orderbook:' + symbolValue
         url = self.urls['api']['ws']
         request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'diff_order_book_' + self.safe_string(market, 'id', ''),
             },
         }
         message = self.extend(request, params)
         orderbook = await self.watch(url, messageHash, message, messageHash)
         return orderbook.limit()
 
-    async def un_watch_order_book(self, symbol: str, params={}) -> object:
+    async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribe from the order book channel
 
@@ -95,12 +94,12 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        channel = 'diff_order_book_' + market['id']
-        subHash = 'orderbook:' + symbol
-        return await self.un_watch_channel(channel, subHash, 'orderbook', [symbol], params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        channel = 'diff_order_book_' + self.safe_string(market, 'id', '')
+        subHash = 'orderbook:' + symbolValue
+        return await self.un_watch_channel(channel, subHash, 'orderbook', [symbolValue], params)
 
-    async def un_watch_channel(self, channel: str, subHash: str, topic: str, symbols: list[str], params={}) -> object:
+    async def un_watch_channel(self, channel: str, subHash: str, topic: str, symbols: list[str], params: dict = {}) -> object:
         """
  @ignore
         sends an unsubscribe request for a channel and cleans the related caches on confirmation
@@ -164,39 +163,37 @@ class bitstamp(ccxt.async_support.bitstamp):
             return
         messageHash = 'orderbook:' + symbol
         if nonce is None:
-            cacheLength = len(storedOrderBook.cache)
+            cacheLength = self.parse_to_int(len(storedOrderBook.cache))
             # the rest API is very delayed
             # usually it takes at least 4-5 deltas to resolve
-            snapshotDelay = self.handle_option('watchOrderBook', 'snapshotDelay', 6)
+            snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 6))
             if cacheLength == snapshotDelay:
                 self.spawn(self.load_order_book, client, messageHash, symbol, None, {})
             storedOrderBook.cache.append(delta)
             return
         elif nonce >= deltaNonce:
             return
-        self.handle_delta(storedOrderBook, delta)
+        self.handle_book_delta(storedOrderBook, delta)
         client.resolve(storedOrderBook, messageHash)
 
-    def handle_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: object):
         timestamp = self.safe_timestamp(delta, 'timestamp')
         orderbook['timestamp'] = timestamp
         orderbook['datetime'] = self.iso8601(timestamp)
         orderbook['nonce'] = self.safe_integer(delta, 'microtimestamp')
         bids = self.safe_list(delta, 'bids', [])
         asks = self.safe_list(delta, 'asks', [])
-        storedBids = orderbook['bids']
-        storedAsks = orderbook['asks']
-        self.handle_bid_asks(storedBids, bids)
-        self.handle_bid_asks(storedAsks, asks)
+        self.handle_bid_asks(orderbook['bids'], bids)
+        self.handle_bid_asks(orderbook['asks'], asks)
 
     def handle_bid_asks(self, bookSide: object, bidAsks: list[object]):
         for i in range(0, len(bidAsks)):
             bidAsk = self.parse_order_book_bid_ask(bidAsks[i])
             bookSide.storeArray(bidAsk)
 
-    def get_cache_index(self, orderbook: object, deltas: object) -> float:
+    def get_cache_index(self, orderbook: dict, deltas: list[object]) -> float:
         # we will consider it a fail
-        firstElement = deltas[0]
+        firstElement = self.safe_dict(deltas, 0)
         firstElementNonce = self.safe_integer(firstElement, 'microtimestamp')
         if firstElementNonce is None:
             return -1
@@ -204,7 +201,7 @@ class bitstamp(ccxt.async_support.bitstamp):
         if (nonce is None) or (nonce < firstElementNonce):
             return -1
         for i in range(0, len(deltas)):
-            delta = deltas[i]
+            delta = self.safe_dict(deltas, i)
             deltaNonce = self.safe_integer(delta, 'microtimestamp')
             if deltaNonce == nonce:
                 return i + 1
@@ -222,23 +219,23 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'trades:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'trades:' + symbolValue
         url = self.urls['api']['ws']
-        channel = 'live_trades_' + market['id']
         request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'live_trades_' + self.safe_string(market, 'id', ''),
             },
         }
         message = self.extend(request, params)
         trades = await self.watch(url, messageHash, message, messageHash)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribe from the trades channel
 
@@ -251,10 +248,10 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        channel = 'live_trades_' + market['id']
-        subHash = 'trades:' + symbol
-        return await self.un_watch_channel(channel, subHash, 'trades', [symbol], params)
+        symbolValue = self.safe_string(market, 'symbol', '')
+        channel = 'live_trades_' + self.safe_string(market, 'id', '')
+        subHash = 'trades:' + symbolValue
+        return await self.un_watch_channel(channel, subHash, 'trades', [symbolValue], params)
 
     def parse_ws_trade(self, trade: dict, market: Market = None) -> Trade:
         #
@@ -276,11 +273,12 @@ class bitstamp(ccxt.async_support.bitstamp):
         timestamp = self.parse_to_int(microtimestamp / 1000)
         price = self.safe_string(trade, 'price')
         amount = self.safe_string(trade, 'amount')
-        if market is None:
-            market = self.safe_market(None, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(None, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         sideRaw = self.safe_integer(trade, 'type')
-        side = 'buy' if (sideRaw == 0) else 'sell'
+        side = 'sell'
+        if sideRaw == 0:
+            side = 'buy'
         return self.safe_trade({
             'info': trade,
             'timestamp': timestamp,
@@ -295,7 +293,7 @@ class bitstamp(ccxt.async_support.bitstamp):
             'amount': amount,
             'cost': None,
             'fee': None,
-        }, market)
+        }, marketResolved)
 
     def handle_trade(self, client: Client, message: dict):
         #
@@ -324,9 +322,9 @@ class bitstamp(ccxt.async_support.bitstamp):
         parts = channel.split('_')
         marketId = self.safe_string(parts, 2)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         messageHash = 'trades:' + symbol
-        data = self.safe_value(message, 'data')
+        data = self.safe_dict(message, 'data')
         trade = self.parse_ws_trade(data, market)
         tradesArray = self.safe_value(self.trades, symbol)
         if tradesArray is None:
@@ -336,7 +334,7 @@ class bitstamp(ccxt.async_support.bitstamp):
         tradesArray.append(trade)
         client.resolve(tradesArray, messageHash)
 
-    async def watch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         watch the current funding rate
 
@@ -349,14 +347,13 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'fundingRate:' + symbol
+        symbolValue = self.safe_string(market, 'symbol', '')
+        messageHash = 'fundingRate:' + symbolValue
         url = self.urls['api']['ws']
-        channel = 'funding_rate_' + market['id']
         request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': channel,
+                'channel': 'funding_rate_' + self.safe_string(market, 'id', ''),
             },
         }
         message = self.extend(request, params)
@@ -383,7 +380,7 @@ class bitstamp(ccxt.async_support.bitstamp):
         parts = channel.split('_')
         marketId = self.safe_string(parts, 2)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         data = self.safe_dict(message, 'data', {})
         fundingRate = self.parse_funding_rate(data, market)
         self.fundingRates[symbol] = fundingRate
@@ -403,21 +400,21 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         channel = 'private-my_orders'
-        messageHash = channel + '_' + market['id']
         subscription = {
-            'symbol': symbol,
+            'symbol': symbolValue,
             'limit': limit,
             'type': channel,
             'params': params,
         }
-        orders = await self.subscribe_private(subscription, messageHash, params)
+        orders = await self.subscribe_private(subscription, channel + '_' + self.safe_string(market, 'id', ''), params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_since_limit(orders, since, limit, 'timestamp', True)
+            limitResolved = orders.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(orders, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_orders(self, symbol: Str = None, params={}) -> object:
+    async def un_watch_orders(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unsubscribe from the orders channel
 
@@ -432,10 +429,13 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         await self.authenticate()
-        channel = 'private-my_orders_' + market['id'] + '-' + self.options['userId']
-        return await self.un_watch_channel(channel, channel, 'orders', [symbol], params)
+        userId = self.safe_string(self.options, 'userId')
+        if userId is None:
+            raise AuthenticationError(self.id + ' unWatchOrders() requires a userId from authenticate()')
+        channel = 'private-my_orders_' + self.safe_string(market, 'id', '') + '-' + userId
+        return await self.un_watch_channel(channel, channel, 'orders', [symbolValue], params)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -454,21 +454,22 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         channel = 'private-my_trades'
-        messageHash = channel + '_' + market['id']
+        messageHash = channel + '_' + self.safe_string(market, 'id', '')
         subscription = {
-            'symbol': symbol,
+            'symbol': symbolValue,
             'limit': limit,
             'type': channel,
             'params': params,
         }
         trades = await self.subscribe_private(subscription, messageHash, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolValue, since, limitResolved, True)
 
-    async def un_watch_my_trades(self, symbol: Str = None, params={}) -> object:
+    async def un_watch_my_trades(self, symbol: Str = None, params: dict = {}) -> object:
         """
         unsubscribe from the myTrades channel
 
@@ -483,10 +484,13 @@ class bitstamp(ccxt.async_support.bitstamp):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         await self.authenticate()
-        channel = 'private-my_trades_' + market['id'] + '-' + self.options['userId']
-        return await self.un_watch_channel(channel, channel, 'myTrades', [symbol], params)
+        userId = self.safe_string(self.options, 'userId')
+        if userId is None:
+            raise AuthenticationError(self.id + ' unWatchMyTrades() requires a userId from authenticate()')
+        channel = 'private-my_trades_' + self.safe_string(market, 'id', '') + '-' + userId
+        return await self.un_watch_channel(channel, channel, 'myTrades', [symbolValue], params)
 
     def handle_my_trades(self, client: Client, message: dict):
         #
@@ -524,7 +528,7 @@ class bitstamp(ccxt.async_support.bitstamp):
         stored.append(trade)
         client.resolve(stored, channel)
 
-    def parse_ws_my_trade(self, trade: object, market: Market = None) -> Trade:
+    def parse_ws_my_trade(self, trade: dict, market: Market = None) -> Trade:
         #
         #     {
         #         "id": 635698396,
@@ -543,14 +547,14 @@ class bitstamp(ccxt.async_support.bitstamp):
         #
         microtimestamp = self.safe_integer(trade, 'microtimestamp', 0)
         timestamp = self.parse_to_int(microtimestamp / 1000)
-        market = self.safe_market(None, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(None, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         feeCost = self.safe_string(trade, 'fee')
         fee = None
         if feeCost is not None:
             fee = {
                 'cost': feeCost,
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             }
         return self.safe_trade({
             'info': trade,
@@ -566,7 +570,7 @@ class bitstamp(ccxt.async_support.bitstamp):
             'amount': self.safe_string(trade, 'amount'),
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     def handle_orders(self, client: Client, message: dict):
         #
@@ -638,7 +642,9 @@ class bitstamp(ccxt.async_support.bitstamp):
         #
         id = self.safe_string(order, 'id_str')
         orderTypeRaw = self.safe_string_lower(order, 'order_type')
-        side = 'sell' if (orderTypeRaw == '1') else 'buy'
+        side = 'buy'
+        if orderTypeRaw == '1':
+            side = 'sell'
         orderSubTypeRaw = self.safe_string_lower(order, 'order_subtype')  # https://www.bitstamp.net/websocket/v2/#:~:text=order_subtype
         orderType = None
         timeInForce = None
@@ -675,8 +681,8 @@ class bitstamp(ccxt.async_support.bitstamp):
             status = 'canceled'
         triggerPrice = self.safe_string(order, 'stop_price')
         timestamp = self.safe_timestamp(order, 'datetime')
-        market = self.safe_market(None, market)
-        symbol = market['symbol']
+        marketResolved = self.safe_market(None, market)
+        symbol = self.safe_string(marketResolved, 'symbol', '')
         return self.safe_order({
             'info': order,
             'symbol': symbol,
@@ -700,7 +706,7 @@ class bitstamp(ccxt.async_support.bitstamp):
             'status': status,
             'fee': None,
             'trades': None,
-        }, market)
+        }, marketResolved)
 
     def handle_order_book_subscription(self, client: Client, message: dict):
         channel = self.safe_string(message, 'channel')
@@ -709,7 +715,11 @@ class bitstamp(ccxt.async_support.bitstamp):
         parts = channel.split('_')
         marketId = self.safe_string(parts, 3)
         symbol = self.safe_symbol(marketId)
-        self.orderbooks[symbol] = self.order_book()
+        if not (symbol in self.orderbooks):
+            self.orderbooks[symbol] = self.order_book()
+        orderbook = self.orderbooks[symbol]
+        orderbook['nonce'] = None
+        orderbook.cache = []
 
     def handle_subscription_status(self, client: Client, message: dict):
         #
@@ -755,16 +765,18 @@ class bitstamp(ccxt.async_support.bitstamp):
         if (topic == 'orders') and (self.orders is not None):
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             freshOrdersCache = ArrayCacheBySymbolById(limit)
-            self.orders = self.prune_cached_by_symbols(freshOrdersCache, self.orders, symbols)
+            self.prune_cached_by_symbols(freshOrdersCache, self.orders, symbols)
+            self.orders = freshOrdersCache
         elif (topic == 'myTrades') and (self.myTrades is not None):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             freshTradesCache = ArrayCacheBySymbolById(limit)
-            self.myTrades = self.prune_cached_by_symbols(freshTradesCache, self.myTrades, symbols)
+            self.prune_cached_by_symbols(freshTradesCache, self.myTrades, symbols)
+            self.myTrades = freshTradesCache
         else:
             self.clean_cache(subscription)
         self.clean_unsubscription(client, subHash, unsubHash)
 
-    def prune_cached_by_symbols(self, newCache: object, cache: object, symbols: list[str]):
+    def prune_cached_by_symbols(self, newCache: ArrayCacheBySymbolById, cache: ArrayCache, symbols: list[str]) -> ArrayCache:
         """
  @ignore
         refills a fresh ArrayCacheBySymbolById with the entries of the old cache except the given symbols, so unsubscribing one market keeps the cached entries of the others
@@ -836,7 +848,7 @@ class bitstamp(ccxt.async_support.bitstamp):
                 method = methods[key]
                 method(client, message)
 
-    def handle_error_message(self, client: Client, message: object) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         # {
         #     "event": "bts:error",
         #     "channel": '',
@@ -846,7 +858,7 @@ class bitstamp(ccxt.async_support.bitstamp):
         if event == 'bts:error':
             feedback = self.id + ' ' + self.json(message)
             data = self.safe_dict(message, 'data', {})
-            code = self.safe_number(data, 'code')
+            code = self.safe_string(data, 'code')
             self.throw_exactly_matched_exception(self.exceptions['exact'], code, feedback)
         return True
 
@@ -951,13 +963,16 @@ class bitstamp(ccxt.async_support.bitstamp):
     async def subscribe_private(self, subscription: dict, messageHash: str, params: dict = {}):
         url = self.urls['api']['ws']
         await self.authenticate()
-        messageHash += '-' + self.options['userId']
+        userId = self.safe_string(self.options, 'userId')
+        if userId is None:
+            raise AuthenticationError(self.id + ' subscribePrivate() requires a userId from authenticate()')
+        messageHashValue = messageHash + ('-' + userId)
         request = {
             'event': 'bts:subscribe',
             'data': {
-                'channel': messageHash,
-                'auth': self.options['wsSessionToken'],
+                'channel': messageHashValue,
+                'auth': self.safe_string(self.options, 'wsSessionToken'),
             },
         }
-        subscription['messageHash'] = messageHash
-        return await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
+        subscription['messageHash'] = messageHashValue
+        return await self.watch(url, messageHashValue, self.extend(request, params), messageHashValue, subscription)

@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\zebpay as Exchange;
 
 class zebpay extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'zebpay',
             'name' => 'Zebpay',
@@ -235,16 +235,15 @@ class zebpay extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-$status-structure $status structure~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchStatus', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchStatus', null, $params);
         $isSpot = ($type === 'spot');
         $response = null;
         $data = array();
         if ($isSpot) {
-            $response = $this->publicSpotGetV2SystemStatus($params);
+            $response = $this->publicSpotGetV2SystemStatus($paramsMarketType);
             $data = $response;
         } else {
-            $response = $this->publicSwapGetV1SystemStatus($params);
+            $response = $this->publicSwapGetV1SystemStatus($paramsMarketType);
             $data = $this->safe_dict($response, 'data', array());
         }
         //
@@ -278,16 +277,15 @@ class zebpay extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {int} the current integer timestamp in milliseconds from the poloniexfutures server
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTime', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTime', null, $params);
         $isSpot = ($type === 'spot');
         $response = null;
         $data = array();
         if ($isSpot) {
-            $response = $this->publicSpotGetV2SystemTime($params);
+            $response = $this->publicSpotGetV2SystemTime($paramsMarketType);
             $data = $response;
         } else {
-            $response = $this->publicSwapGetV1SystemTime($params);
+            $response = $this->publicSwapGetV1SystemTime($paramsMarketType);
             $data = $this->safe_dict($response, 'data', array());
         }
         //
@@ -320,7 +318,7 @@ class zebpay extends Exchange {
         $defaultMarkets = array( 'spot', 'swap' );
         $types = $this->safe_list($fetchMarketsOptions, 'types', $defaultMarkets);
         for ($i = 0; $i < count($types); $i++) {
-            $type = $types[$i];
+            $type = $this->safe_string($types, $i, '');
             if ($type === 'spot') {
                 $promisesUnresolved[] = $this->fetch_spot_markets($params);
             } elseif ($type === 'swap') {
@@ -396,21 +394,37 @@ class zebpay extends Exchange {
             $chain = $chains[$j];
             $networkId = $this->safe_string($chain, 'chainId');
             $networkCode = $this->network_id_to_code($networkId, $code);
-            $depositAllowed = $this->safe_bool($chain, 'isDepositEnabled') === true;
-            $deposit = ($depositAllowed) ? $depositAllowed : $deposit;
-            $withdrawAllowed = $this->safe_bool($chain, 'isWithdrawEnabled') === true;
-            $withdraw = ($withdrawAllowed) ? $withdrawAllowed : $withdraw;
+            $depositAllowed = $this->safe_bool($chain, 'isDepositEnabled', false);
+            if ($depositAllowed) {
+                $deposit = true;
+            }
+            $withdrawAllowed = $this->safe_bool($chain, 'isWithdrawEnabled', false);
+            if ($withdrawAllowed) {
+                $withdraw = true;
+            }
             $withdrawFeeString = $this->safe_string($chain, 'withdrawalFee');
             if ($withdrawFeeString !== null) {
-                $minWithdrawFeeString = ($minWithdrawFeeString === null) ? $withdrawFeeString : Precise::string_min($withdrawFeeString, $minWithdrawFeeString);
+                if ($minWithdrawFeeString === null) {
+                    $minWithdrawFeeString = $withdrawFeeString;
+                } else {
+                    $minWithdrawFeeString = Precise::string_min($withdrawFeeString, $minWithdrawFeeString);
+                }
             }
             $minNetworkWithdrawString = $this->safe_string($chain, 'withdrawalMinSize');
             if ($minNetworkWithdrawString !== null) {
-                $minWithdrawString = ($minWithdrawString === null) ? $minNetworkWithdrawString : Precise::string_min($minNetworkWithdrawString, $minWithdrawString);
+                if ($minWithdrawString === null) {
+                    $minWithdrawString = $minNetworkWithdrawString;
+                } else {
+                    $minWithdrawString = Precise::string_min($minNetworkWithdrawString, $minWithdrawString);
+                }
             }
             $minNetworkDepositString = $this->safe_string($chain, 'depositMinSize');
             if ($minNetworkDepositString !== null) {
-                $minDepositString = ($minDepositString === null) ? $minNetworkDepositString : Precise::string_min($minNetworkDepositString, $minDepositString);
+                if ($minDepositString === null) {
+                    $minDepositString = $minNetworkDepositString;
+                } else {
+                    $minDepositString = Precise::string_min($minNetworkDepositString, $minDepositString);
+                }
             }
             if ($networkCode !== null) {
                 $networks[$networkCode] = array(
@@ -484,7 +498,7 @@ class zebpay extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->privateSpotGetV2ExTradefee($this->extend($request, $params));
             //
             // {
@@ -531,13 +545,12 @@ class zebpay extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=exchange-status-structure status structure~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTradingFees', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTradingFees', null, $params);
         $response = null;
         if ($type === 'spot') {
-            $response = $this->publicSpotGetV2ExTradefees($params);
+            $response = $this->publicSpotGetV2ExTradefees($paramsMarketType);
         } else {
-            $response = $this->publicSwapGetV1ExchangeTradefees($params);
+            $response = $this->publicSwapGetV1ExchangeTradefees($paramsMarketType);
         }
         //
         // {
@@ -556,8 +569,9 @@ class zebpay extends Exchange {
         $fees = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+            $feeRow = $this->safe_dict($fees, $i, array());
+            $fee = $this->parse_trading_fee($feeRow);
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -573,7 +587,7 @@ class zebpay extends Exchange {
          * @see [Swap] https://github.com/zebpay/zebpay-api-references/blob/main/futures/api-reference/public-endpoints/market->md#get-order-book
          *
          * @param {string} $symbol unified $symbol of the $market to fetch the order book for
-         * @param {int} [$limit] the maximum amount of order book entries to return
+         * @param {int} [$limit] the maximum amount of order book entries to return.
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an ~@link https://docs.ccxt.com/?id=order-book-structure order book structure~
          */
@@ -584,11 +598,11 @@ class zebpay extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
+        if ($limit !== null) {
+            $request['limit'] = $limit;
+        }
         $response = null;
-        if ($market['spot'] === true) {
-            if ($limit !== null) {
-                $request['limit'] = $limit;
-            }
+        if ($this->safe_bool($market, 'spot', false)) {
             //
             //       {
             //         "asks": [
@@ -630,7 +644,7 @@ class zebpay extends Exchange {
             'symbol' => $market['id'],
         );
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicSpotGetV2MarketTicker($this->extend($request, $params));
             //
             //     [
@@ -667,16 +681,15 @@ class zebpay extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a dictionary of ~@link https://docs.ccxt.com/?id=ticker-structure ticker structures~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchTickers', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchTickers', null, $params);
         if ($type !== 'spot') {
             throw new NotSupported($this->id . ' fetchTickers() does not support ' . $type . ' markets');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbols = $this->market_symbols($symbols);
-        $response = $this->publicSpotGetV2MarketAllTickers($params);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        $response = $this->publicSpotGetV2MarketAllTickers($paramsMarketType);
         //
         //     [
         //        {
@@ -696,7 +709,7 @@ class zebpay extends Exchange {
         //     ]
         //
         $tickerList = $this->safe_list($response, 'data', array());
-        return $this->parse_tickers($tickerList, $symbols);
+        return $this->parse_tickers($tickerList, $symbolsNormalized);
     }
 
     public function fetch_ohlcv(string $symbol, $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -709,49 +722,55 @@ class zebpay extends Exchange {
          * @param {string} $symbol unified $symbol of the $market to fetch OHLCV $data for
          * @param {string} $timeframe the length of time each candle represents
          * @param {int} [$since] timestamp in ms of the earliest candle to fetch
-         * @param {int} [$limit] the maximum amount of candles to fetch
+         * @param {int} [$limit] the maximum amount of candles to fetch. Swap => 1–1000, omit for 1000
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {int} [$params->until] timestamp in ms of the latest candle to fetch (inclusive). Swap => requires $since
          * @param {int} [$params->endtime] the latest time in ms to fetch orders for
+         * @param {string} [$params->priceType] *swap only* LTP (default) or MARK_PRICE
          * @return {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
          */
         if ($this->markets === null) {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($limit === null) {
-            $limit = 100; // default is 200
-        }
         $request = array(
             'symbol' => $market['id'],
         );
-        if ($market['spot'] === true) {
+        $until = $this->safe_integer_2($params, 'until', 'endtime');
+        $paramsOmitted = $this->omit($params, array( 'until', 'endtime', 'endTime', 'interval', 'startTime' ));
+        $response = null;
+        $limitResolved = $limit;
+        if ($this->safe_bool($market, 'spot', false)) {
+            if ($limit === null) {
+                $limitResolved = 100;
+            }
             $request['interval'] = $this->safe_string($this->timeframes, $timeframe, $timeframe);
-        } else {
-            $request['interval'] = $timeframe;
-        }
-        if (($market['contract'] === true) && ($limit !== null)) {
-            $request['limit'] = $limit;
-        }
-        if ($since !== null) {
-            if ($market['spot'] === true) {
+            if ($since !== null) {
                 $request['startTime'] = $since;
-            } else {
+            }
+            if ($until !== null) {
+                $request['endTime'] = $until;
+            }
+            if ($until === null || $since === null) {
+                throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a both a since and until/endtime parameter for spot markets');
+            }
+            $paramsSpot = $this->omit($paramsOmitted, 'priceType');
+            $response = $this->publicSpotGetV2MarketKlines($this->extend($request, $paramsSpot));
+        } else {
+            $request['timeframe'] = $timeframe;
+            if ($limit !== null) {
+                $request['limit'] = $limit;
+            }
+            if ($since !== null) {
                 $request['since'] = $since;
             }
-        }
-        $until = $this->safe_integer_2($params, 'until', 'endtime');
-        if ($until !== null) {
-            $request['endTime'] = $until;
-            $params = $this->omit($params, array( 'endtime', 'until' ));
-        }
-        $response = null;
-        if ($market['spot'] === true) {
-            if ($until === null || $since === null) {
-                throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a both a $since and until/endtime parameter for spot markets');
+            if ($until !== null) {
+                if ($since === null) {
+                    throw new ArgumentsRequired($this->id . ' fetchOHLCV() requires a since argument when params["until"] is used');
+                }
+                $request['until'] = $until;
             }
-            $response = $this->publicSpotGetV2MarketKlines($this->extend($request, $params));
-        } else {
-            $response = $this->publicSwapPostV1MarketKlines($this->extend($request, $params));
+            $response = $this->publicSwapPostV1MarketKlines($this->extend($request, $paramsOmitted));
         }
         //
         //             [
@@ -785,7 +804,7 @@ class zebpay extends Exchange {
         //             ]
         //
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -808,11 +827,11 @@ class zebpay extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        if (($market['spot'] === true) && $limit !== null) {
+        if (($this->safe_bool($market, 'spot', false)) && $limit !== null) {
             $request['limit'] = $limit;
         }
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $response = $this->publicSpotGetV2MarketTrades($this->extend($request, $params));
         } else {
             $response = $this->publicSwapGetV1MarketAggTrade($this->extend($request, $params));
@@ -852,13 +871,12 @@ class zebpay extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
         $response = null;
         if ($type === 'spot') {
             throw new NotSupported($this->id . ' fetchMyTrades() does not support spot markets');
         } else {
-            $response = $this->privateSwapGetV1TradeHistory($params);
+            $response = $this->privateSwapGetV1TradeHistory($paramsMarketType);
         }
         $data = $this->safe_dict($response, 'data', array());
         $items = $this->safe_list($data, 'items', array());
@@ -878,8 +896,7 @@ class zebpay extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchOrderTrades', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrderTrades', null, $params);
         if ($type !== 'spot') {
             throw new NotSupported($this->id . ' fetchOrderTrades() does not support ' . $type . ' markets');
         }
@@ -889,7 +906,7 @@ class zebpay extends Exchange {
         $request = array(
             'orderId' => $id,
         );
-        $response = $this->privateSpotGetV2ExOrderFills($this->extend($request, $params));
+        $response = $this->privateSpotGetV2ExOrderFills($this->extend($request, $paramsMarketType));
         //
         //         {
         //             "orderId": "456789",
@@ -949,8 +966,8 @@ class zebpay extends Exchange {
         $orderId = $this->safe_string_2($trade, 'id', 'order');
         $timestamp = $this->safe_integer_2($trade, 'timestamp', 'tradeTime');
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market, '_');
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, '_');
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $side = $this->safe_string_lower($trade, 'side');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string_2($trade, 'amount', 'quantity');
@@ -968,7 +985,7 @@ class zebpay extends Exchange {
             'amount' => $amountString,
             'cost' => $this->safe_string($trade, 'cost'),
             'fee' => $this->safe_dict($trade, 'fee'),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_balance($params = array()): array {
@@ -984,14 +1001,13 @@ class zebpay extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchBalance', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchBalance', null, $params);
         $isSpot = ($type === 'spot');
         $response = null;
         if ($isSpot) {
-            $response = $this->privateSpotGetV2AccountBalance($params);
+            $response = $this->privateSpotGetV2AccountBalance($paramsMarketType);
         } else {
-            $response = $this->privateSwapGetV1WalletBalance($params);
+            $response = $this->privateSwapGetV1WalletBalance($paramsMarketType);
         }
         //
         //     {
@@ -1041,23 +1057,20 @@ class zebpay extends Exchange {
         $upperCaseType = strtoupper($type);
         $takeProfitPrice = $this->safe_string($params, 'takeProfitPrice');
         $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
-        $params = $this->omit($params, array( 'marginAsset', 'takeProfitPrice', 'takeProfitPrice' ));
-        if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' createOrder() requires a $side argument');
-        }
+        $query = $this->omit($params, array( 'marginAsset', 'takeProfitPrice', 'takeProfitPrice' ));
+        $this->check_required_argument('createOrder', $side, 'side');
         $request = array(
             'symbol' => $market['id'],
             'side' => strtoupper($side),
         );
         $response = null;
-        if ($market['spot'] === true) {
-            list($request, $params) = $this->order_request($symbol, $type, $amount, $request, $price, $params);
-            $response = $this->privateSpotPostV2ExOrders($this->extend($request, $params));
+        if ($this->safe_bool($market, 'spot', false)) {
+            $response = $this->privateSpotPostV2ExOrders($this->spot_order_body($symbol, $type, $amount, $request, $price, $query));
         } else {
-            $marginAsset = $this->safe_string($params, 'marginAsset', 'INR');
-            $formType = $this->safe_string_upper($params, 'formType', 'ORDER_FORM');
+            $marginAsset = $this->safe_string($query, 'marginAsset', 'INR');
+            $formType = $this->safe_string_upper($query, 'formType', 'ORDER_FORM');
             $request['formType'] = $formType;
-            $request['amount'] = $this->parse_to_numeric($this->amount_to_precision($market['id'], $amount));
+            $request['amount'] = $this->parse_to_numeric($this->amount_to_precision($this->safe_string($market, 'id'), $amount));
             $request['marginAsset'] = $marginAsset;
             $hasTP = $takeProfitPrice !== null;
             $hasSL = $stopLossPrice !== null;
@@ -1068,16 +1081,16 @@ class zebpay extends Exchange {
                 if ($hasSL) {
                     $request['stopLossPrice'] = $this->parse_to_numeric($this->price_to_precision($symbol, $stopLossPrice));
                 }
-                $response = $this->privateSwapPostV1TradeOrderAddTPSL($this->extend($request, $params));
+                $response = $this->privateSwapPostV1TradeOrderAddTPSL($this->extend($request, $query));
             } else {
                 $request['type'] = $upperCaseType;
                 if ($type === 'limit') {
                     if ($price === null) {
-                        throw new ArgumentsRequired($this->id . ' createOrder() requires a $price argument for limit orders');
+                        throw new ArgumentsRequired($this->id . ' createOrder() requires a price argument for limit orders');
                     }
                     $request['price'] = $this->parse_to_numeric($this->price_to_precision($symbol, $price));
                 }
-                $response = $this->privateSwapPostV1TradeOrder($this->extend($request, $params));
+                $response = $this->privateSwapPostV1TradeOrder($this->extend($request, $query));
             }
         }
         //
@@ -1091,13 +1104,13 @@ class zebpay extends Exchange {
         return $this->parse_order($data, $market);
     }
 
-    public function order_request(string $symbol, string $type, ?float $amount, array $request, ?float $price = null, $params = array()) {
+    public function spot_order_body(string $symbol, string $type, ?float $amount, array $request, ?float $price = null, $params = array()): array {
         $upperCaseType = strtoupper($type);
         $triggerPrice = $this->safe_string($params, 'stopLossPrice');
         $quoteOrderQty = $this->safe_string_2($params, 'quoteOrderQty', 'cost', null);
         $timeInForce = $this->safe_string($params, 'timeInForce', 'GTC');
         $clientOrderId = $this->safe_string($params, 'clientOrderId', $this->uuid());
-        $params = $this->omit($params, array( 'stopLossPrice', 'cost', 'timeInForce', 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'stopLossPrice', 'cost', 'timeInForce', 'clientOrderId' ));
         $request['type'] = $upperCaseType;
         $request['clientOrderId'] = $clientOrderId;
         $request['timeInForce'] = $timeInForce;
@@ -1113,7 +1126,7 @@ class zebpay extends Exchange {
             $request['amount'] = $this->amount_to_precision($symbol, $amount);
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        return array( $request, $params );
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1135,13 +1148,13 @@ class zebpay extends Exchange {
         $market = $this->market($symbol);
         $response = null;
         $request = array();
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $request['orderId'] = $id;
             $response = $this->privateSpotDeleteV2ExOrder($this->extend($request, $params));
         } else {
             $clientOrderId = $this->safe_string($params, 'clientOrderId');
             if ($clientOrderId === null) {
-                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a $clientOrderId parameter for swap orders');
+                throw new ArgumentsRequired($this->id . ' cancelOrder() requires a clientOrderId parameter for swap orders');
             }
             $request['clientOrderId'] = $clientOrderId;
             $request['symbol'] = $market['id'];
@@ -1169,15 +1182,14 @@ class zebpay extends Exchange {
          * @param {int} [$params->timestamp] the timestamp of the request in ms
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=order-structure order structures~
          */
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('cancelAllOrders', null, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', null, $params);
         if ($type !== 'spot') {
             throw new NotSupported($this->id . ' cancelAllOrders() does not support ' . $type . ' markets');
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $response = $this->privateSpotDeleteV2ExOrdersCancelAll($params);
+        $response = $this->privateSpotDeleteV2ExOrdersCancelAll($paramsMarketType);
         //
         //    {
         //        "data": {
@@ -1213,7 +1225,7 @@ class zebpay extends Exchange {
         );
         $response = null;
         $orders = array();
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $request['currentPage'] = 1;
             if ($limit !== null) {
                 $request['pageSize'] = $limit;
@@ -1280,7 +1292,7 @@ class zebpay extends Exchange {
         $market = $this->market($symbol);
         $request = array();
         $response = null;
-        if ($market['spot'] === true) {
+        if ($this->safe_bool($market, 'spot', false)) {
             $request['orderId'] = $id;
             $response = $this->privateSpotGetV2ExOrder($this->extend($request, $params));
         } else {
@@ -1335,8 +1347,8 @@ class zebpay extends Exchange {
         //      }
         //
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $type = $this->safe_string($order, 'type');
         $timestamp = $this->safe_number($order, 'timestamp');
         $datetime = $this->iso8601($timestamp);
@@ -1371,7 +1383,7 @@ class zebpay extends Exchange {
             'lastUpdateTimestamp' => null,
             'average' => null,
             'trades' => null,
-        ), $market);
+        ), $marketResolved);
         return $parsedOrder;
     }
 
@@ -1468,7 +1480,7 @@ class zebpay extends Exchange {
          * @return {array} $response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -1518,7 +1530,7 @@ class zebpay extends Exchange {
         //
         $positions = $this->safe_list($response, 'data', array());
         $result = $this->parse_positions($positions);
-        return $this->filter_by_array_positions($result, 'symbol', $symbols, false);
+        return $this->filter_by_array_positions($result, 'symbol', $symbols);
     }
 
     public function add_margin(string $symbol, float $amount, $params = array()): array {
@@ -1639,6 +1651,9 @@ class zebpay extends Exchange {
             $quoteId = $this->safe_string($market, 'quoteAsset');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $symbol = $base . '/' . $quote;
             $result[] = array(
                 'id' => $id,
@@ -1718,12 +1733,14 @@ class zebpay extends Exchange {
             $quoteId = $this->safe_string($market, 'quoteAsset');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
-            $settle = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $status = $this->safe_string($market, 'status');
             $symbol = $base . '/' . $quote;
             $result[] = $this->safe_market_structure(array(
                 'id' => $id,
-                'symbol' => $symbol . ':' . $settle,
+                'symbol' => $symbol . ':' . $quote,
                 'base' => $base,
                 'quote' => $quote,
                 'baseId' => $baseId,
@@ -1756,7 +1773,7 @@ class zebpay extends Exchange {
         return $result;
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array(
             'info' => $response,
             'timestamp' => null,
@@ -1764,7 +1781,7 @@ class zebpay extends Exchange {
         );
         $currencyList = $this->safe_list($response, 'data', array());
         for ($i = 0; $i < count($currencyList); $i++) {
-            $entry = $currencyList[$i];
+            $entry = $this->safe_dict($currencyList, $i);
             $account = $this->account();
             $account['total'] = $this->safe_string($entry, 'total');
             $account['free'] = $this->safe_string($entry, 'free');
@@ -1793,13 +1810,21 @@ class zebpay extends Exchange {
         $leverage = $this->safe_number($position, 'leverage');
         $datetime = $this->safe_string($position, 'datetime');
         $marketId = $this->safe_string($position, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        return array(
+        $marketResolved = $this->safe_market($marketId, $market);
+        $marginMode = $this->safe_string_lower($position, 'marginMode', 'isolated');
+        $initialMargin = $this->safe_number($position, 'initialMargin');
+        // isolated positions hold exactly the initial margin posted for them
+        $positionMargin = null;
+        if ($marginMode === 'isolated') {
+            $positionMargin = $initialMargin;
+        }
+        return $this->safe_position(array(
             'info' => $position,
-            'symbol' => $marketId,
+            'id' => $this->safe_string($position, 'id'),
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $this->parse8601($datetime),
             'datetime' => $datetime,
-            'initialMargin' => $this->safe_number($position, 'initialMargin'),
+            'initialMargin' => $initialMargin,
             'initialMarginPercentage' => null,
             'maintenanceMargin' => null,
             'maintenanceMarginPercentage' => null,
@@ -1808,15 +1833,16 @@ class zebpay extends Exchange {
             'leverage' => $leverage,
             'unrealizedPnl' => null,
             'contracts' => $this->safe_number($position, 'contracts'),
-            'contractSize' => $this->safe_number($market, 'contractSize'),
+            'contractSize' => $this->safe_number($marketResolved, 'contractSize'),
             'marginRatio' => null,
             'liquidationPrice' => $this->safe_number($position, 'liquidationPrice'),
             'markPrice' => null,
+            'positionMargin' => $positionMargin,
             'collateral' => null,
-            'marginType' => 'isolated',
-            'side' => $this->safe_string($position, 'side'),
+            'marginMode' => $marginMode,
+            'side' => $this->safe_string_lower($position, 'side'),
             'percentage' => null,
-        );
+        ));
     }
 
     public function parse_leverage(array $leverage, ?array $market = null): array {
@@ -1868,15 +1894,14 @@ class zebpay extends Exchange {
         //
         $timestamp = $this->safe_integer_2($ticker, 'timestamp', 'ts');
         $marketId = $this->safe_string($ticker, 'symbol');
-        $market = $this->safe_market($marketId);
+        $marketResolved = $this->safe_market($marketId);
         $close = $this->safe_string($ticker, 'close');
         $last = $this->safe_string($ticker, 'last');
         $percentage = $this->safe_string($ticker, 'percentage');
         $bidVolume = $this->safe_string($ticker, 'bidVolume');
         $askVolume = $this->safe_string($ticker, 'askVolume');
         return $this->safe_ticker(array(
-            'id' => $marketId,
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($ticker, 'high'),
@@ -1897,7 +1922,7 @@ class zebpay extends Exchange {
             'quoteVolume' => $this->safe_string($ticker, 'quoteVolume'),
             'markPrice' => null,
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_margin_modification(array $info, ?array $market = null): array {
@@ -1924,26 +1949,38 @@ class zebpay extends Exchange {
         );
     }
 
-    public function sign(mixed $path, mixed $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $params = $this->omit($params, 'defaultType');
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $bodySigned = null;
+        $headersSigned = null;
+        $paramsOmitted = $this->omit($params, 'defaultType');
         $isV1 = mb_strpos($path, 'v1/') > -1;
-        $marketType = $isV1 ? 'swap' : 'spot';
-        $url = $this->urls['api'][$marketType];
-        $tail = '/api/' . $this->implode_params($path, $params);
-        $url .= $tail;
+        $marketType = 'spot';
+        if ($isV1) {
+            $marketType = 'swap';
+        }
+        $baseApiUrl = $this->safe_string($this->urls['api'], $marketType);
+        if ($baseApiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $tail = '/api/' . $this->implode_params($path, $paramsOmitted);
+        $suffix = '';
         $timestamp = (string) $this->milliseconds();
         $signature = '';
-        $query = $this->omit($params, $this->extract_params($path));
-        $queryLength = count($query);
-        $access = $this->safe_string($api, 0, 'public');
+        $query = $this->omit($paramsOmitted, $this->extract_params($path));
+        $access = $api[0];
         if ($access === 'public') {
             if ($method === 'GET' || $method === 'DELETE') {
-                if (($queryLength !== null) && ($queryLength !== 0)) {
-                    $url .= '?' . $this->urlencode($query);
+                if (count($query) !== 0) {
+                    $suffix = '?' . $this->urlencode($query);
                 }
             } else {
-                $body = json_encode($params);
-                $headers = array(
+                $priceType = $this->safe_string($paramsOmitted, 'priceType');
+                $paramsBody = $this->omit($paramsOmitted, 'priceType');
+                if ($priceType !== null) {
+                    $suffix = '?' . $this->urlencode(array( 'priceType' => $priceType ));
+                }
+                $bodySigned = $this->json($paramsBody);
+                $headersSigned = array(
                     'Referrer' => 'ccxt',
                     'Content-Type' => 'application/json',
                 );
@@ -1951,28 +1988,31 @@ class zebpay extends Exchange {
         } else {
             $this->check_required_credentials();
             $isSpot = $marketType === 'spot';
-            $params['timestamp'] = $timestamp;
+            $paramsSigned = $this->extend($paramsOmitted, array( 'timestamp' => $timestamp ));
             if ($method === 'GET' || ($method === 'DELETE' && $isSpot)) {
                 // For GET/DELETE: Append params to URL and sign the query string
-                $queryString = $this->urlencode($params);
+                $queryString = $this->urlencode($paramsSigned);
                 $signature = $this->hmac($this->encode($queryString), $this->encode($this->secret), 'sha256', 'hex');
-                $url .= '?' . $queryString;
+                $suffix = '?' . $queryString;
             } else {
                 // For POST/PUT: Convert body to JSON and sign the stringified payload
-                $body = $this->json($params);
-                $signature = $this->hmac($this->encode($body), $this->encode($this->secret), 'sha256', 'hex');
+                $bodySigned = $this->json($paramsSigned);
+                $signature = $this->hmac($this->encode($bodySigned), $this->encode($this->secret), 'sha256', 'hex');
             }
-            $headers = array(
+            $headersSigned = array(
                 'Referrer' => 'ccxt',
                 'X-AUTH-APIKEY' => $this->apiKey,
                 'X-AUTH-SIGNATURE' => $signature,
+                'Content-Type' => 'application/json',
             );
-            $headers['Content-Type'] = 'application/json';
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $url = $baseApiUrl . $tail . $suffix;
+        $headersResolved = $headersSigned;
+        $bodyResolved = $bodySigned;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $body);
             return null;
@@ -1985,7 +2025,7 @@ class zebpay extends Exchange {
         // {"statusDescription":"Order quantity is out of range","data":{},"statusCode":400,"customMessage":["Order quantity is out of range"]}
         //
         $errorCode = $this->safe_string_2($response, 'code', 'statusCode');
-        $message = $this->safe_string_2($response, 'msg', 'statusDescription');
+        $message = $this->safe_string_2($response, 'msg', 'statusDescription', '');
         $feedback = $this->id . ' ' . $message;
         $this->throw_broadly_matched_exception($this->exceptions['broad'], $message, $feedback);
         $this->throw_exactly_matched_exception($this->exceptions['exact'], $message, $feedback);

@@ -10,101 +10,121 @@ package ccxtprediction
 import ccxt "github.com/ccxt/ccxt/go/v4"
 
 // SapiPrivateGetCategoryList returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetCategoryList(args ...any) <-chan any {
-	return this.Fetch2Async("category/list", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetCategoryList(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("category/list", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetMarketList returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetMarketList(args ...any) <-chan any {
-	return this.Fetch2Async("market/list", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetMarketList(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("market/list", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetMarketSearch returns a channel that yields a JSON array.
-func (this *Binance) SapiPrivateGetMarketSearch(args ...any) <-chan any {
-	return this.Fetch2Async("market/search", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetMarketSearch(args ...any) <-chan ccxt.EndpointResult[[]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[[]any](this.RequestAsync("market/search", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetMarketDetail returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetMarketDetail(args ...any) <-chan any {
-	return this.Fetch2Async("market/detail", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetMarketDetail(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("market/detail", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetOrderBook returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetOrderBook(args ...any) <-chan any {
-	return this.Fetch2Async("order-book", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetOrderBook(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("order-book", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetOrderBookLastTradePrice returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetOrderBookLastTradePrice(args ...any) <-chan any {
-	return this.Fetch2Async("order-book/last-trade-price", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetOrderBookLastTradePrice(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("order-book/last-trade-price", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetWalletList returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetWalletList(args ...any) <-chan any {
-	return this.Fetch2Async("wallet/list", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetWalletList(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("wallet/list", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetBalancePaymentOptions returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetBalancePaymentOptions(args ...any) <-chan any {
-	return this.Fetch2Async("balance/payment-options", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetBalancePaymentOptions(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("balance/payment-options", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetQuotaLimitStatus returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetQuotaLimitStatus(args ...any) <-chan any {
-	return this.Fetch2Async("quota/limit/status", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetQuotaLimitStatus(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("quota/limit/status", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPnlPortfolio returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPnlPortfolio(args ...any) <-chan any {
-	return this.Fetch2Async("pnl/portfolio", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPnlPortfolio(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("pnl/portfolio", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPnlQuery returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPnlQuery(args ...any) <-chan any {
-	return this.Fetch2Async("pnl/query", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPnlQuery(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("pnl/query", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPositionList returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPositionList(args ...any) <-chan any {
-	return this.Fetch2Async("position/list", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPositionList(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("position/list", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPositionFilter returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPositionFilter(args ...any) <-chan any {
-	return this.Fetch2Async("position/filter", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPositionFilter(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("position/filter", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPositionToken returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPositionToken(args ...any) <-chan any {
-	return this.Fetch2Async("position/token", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPositionToken(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("position/token", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetPositionSettledHistory returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetPositionSettledHistory(args ...any) <-chan any {
-	return this.Fetch2Async("position/settled-history", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetPositionSettledHistory(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("position/settled-history", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetOrderList returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetOrderList(args ...any) <-chan any {
-	return this.Fetch2Async("order/list", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetOrderList(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("order/list", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivateGetOrderHistory returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivateGetOrderHistory(args ...any) <-chan any {
-	return this.Fetch2Async("order/history", []string{"sapi", "private"}, "GET", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivateGetOrderHistory(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("order/history", []string{"sapi", "private"}, "GET", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivatePostTradeGetQuote returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivatePostTradeGetQuote(args ...any) <-chan any {
-	return this.Fetch2Async("trade/get-quote", []string{"sapi", "private"}, "POST", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivatePostTradeGetQuote(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("trade/get-quote", []string{"sapi", "private"}, "POST", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivatePostTradePlaceOrderBundle returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivatePostTradePlaceOrderBundle(args ...any) <-chan any {
-	return this.Fetch2Async("trade/place-order-bundle", []string{"sapi", "private"}, "POST", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivatePostTradePlaceOrderBundle(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("trade/place-order-bundle", []string{"sapi", "private"}, "POST", params, map[string]any{"cost": float64(200)}))
 }
 
 // SapiPrivatePostTradeBatchCancel returns a channel that yields a JSON object.
-func (this *Binance) SapiPrivatePostTradeBatchCancel(args ...any) <-chan any {
-	return this.Fetch2Async("trade/batch-cancel", []string{"sapi", "private"}, "POST", ccxt.GetArg(args, 0, nil), map[string]any{}, nil, map[string]any{"cost": float64(200)})
+func (this *Binance) SapiPrivatePostTradeBatchCancel(args ...any) <-chan ccxt.EndpointResult[map[string]any] {
+	var params map[string]any = ccxt.GetArgMap(args, 0, nil)
+	return ccxt.EndpointTyped[map[string]any](this.RequestAsync("trade/batch-cancel", []string{"sapi", "private"}, "POST", params, map[string]any{"cost": float64(200)}))
 }

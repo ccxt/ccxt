@@ -802,6 +802,13 @@ public partial class binanceus : binance
         return await this.callAsync<Dictionary<string, object>> ("sapiGetSubAccountTransactionStatistics",parameters);
     }
 
+    /// <summary>Calls the sapiGetSubAccountSubAccountApi endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> sapiGetSubAccountSubAccountApi (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("sapiGetSubAccountSubAccountApi",parameters);
+    }
+
     /// <summary>Calls the sapiGetSubAccountSubAccountApiIpRestriction endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> sapiGetSubAccountSubAccountApiIpRestriction (object parameters = null)
@@ -2286,6 +2293,20 @@ public partial class binanceus : binance
         return await this.callAsync<Dictionary<string, object>> ("sapiPostSubAccountVirtualSubAccount",parameters);
     }
 
+    /// <summary>Calls the sapiPostSubAccountSubAccountApi endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> sapiPostSubAccountSubAccountApi (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("sapiPostSubAccountSubAccountApi",parameters);
+    }
+
+    /// <summary>Calls the sapiPostSubAccountSubAccountApiPermission endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> sapiPostSubAccountSubAccountApiPermission (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("sapiPostSubAccountSubAccountApiPermission",parameters);
+    }
+
     /// <summary>Calls the sapiPostSubAccountMarginTransfer endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> sapiPostSubAccountMarginTransfer (object parameters = null)
@@ -3217,6 +3238,13 @@ public partial class binanceus : binance
         return await this.callAsync<Dictionary<string, object>> ("sapiDeleteAlgoFuturesOrder",parameters);
     }
 
+    /// <summary>Calls the sapiDeleteSubAccountSubAccountApi endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> sapiDeleteSubAccountSubAccountApi (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("sapiDeleteSubAccountSubAccountApi",parameters);
+    }
+
     /// <summary>Calls the sapiDeleteSubAccountSubAccountApiIpRestrictionIpList endpoint.</summary>
     /// <returns>a JSON object</returns>
     public async Task<Dictionary<string, object>> sapiDeleteSubAccountSubAccountApiIpRestrictionIpList (object parameters = null)
@@ -3341,6 +3369,13 @@ public partial class binanceus : binance
     public async Task<Dictionary<string, object>> sapiV2PostEthStakingEthStake (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("sapiV2PostEthStakingEthStake",parameters);
+    }
+
+    /// <summary>Calls the sapiV2PostSubAccountSubAccountApi endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> sapiV2PostSubAccountSubAccountApi (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("sapiV2PostSubAccountSubAccountApi",parameters);
     }
 
     /// <summary>Calls the sapiV2PostSubAccountSubAccountApiIpRestriction endpoint.</summary>
@@ -3526,10 +3561,10 @@ public partial class binanceus : binance
     }
 
     /// <summary>Calls the dapiPublicGetTicker24hr endpoint.</summary>
-    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
-    public async Task<object> dapiPublicGetTicker24hr (object parameters = null)
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> dapiPublicGetTicker24hr (object parameters = null)
     {
-        return await this.callAsync<object> ("dapiPublicGetTicker24hr",parameters);
+        return await this.callAsync<List<object>> ("dapiPublicGetTicker24hr",parameters);
     }
 
     /// <summary>Calls the dapiPublicGetTickerPrice endpoint.</summary>
@@ -3656,6 +3691,20 @@ public partial class binanceus : binance
     public async Task<List<object>> dapiPrivateGetOpenAlgoOrders (object parameters = null)
     {
         return await this.callAsync<List<object>> ("dapiPrivateGetOpenAlgoOrders",parameters);
+    }
+
+    /// <summary>Calls the dapiPrivateGetAlgoOrder endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> dapiPrivateGetAlgoOrder (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("dapiPrivateGetAlgoOrder",parameters);
+    }
+
+    /// <summary>Calls the dapiPrivateGetAllAlgoOrders endpoint.</summary>
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> dapiPrivateGetAllAlgoOrders (object parameters = null)
+    {
+        return await this.callAsync<List<object>> ("dapiPrivateGetAllAlgoOrders",parameters);
     }
 
     /// <summary>Calls the dapiPrivateGetAllOrders endpoint.</summary>
@@ -3887,6 +3936,13 @@ public partial class binanceus : binance
     public async Task<Dictionary<string, object>> dapiPrivateDeleteAlgoOrder (object parameters = null)
     {
         return await this.callAsync<Dictionary<string, object>> ("dapiPrivateDeleteAlgoOrder",parameters);
+    }
+
+    /// <summary>Calls the dapiPrivateDeleteAlgoOpenOrders endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> dapiPrivateDeleteAlgoOpenOrders (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("dapiPrivateDeleteAlgoOpenOrders",parameters);
     }
 
     /// <summary>Calls the dapiPrivateDeleteAllOpenOrders endpoint.</summary>
@@ -4765,10 +4821,10 @@ public partial class binanceus : binance
     }
 
     /// <summary>Calls the eapiPublicGetOpenInterest endpoint.</summary>
-    /// <returns>a JSON object</returns>
-    public async Task<Dictionary<string, object>> eapiPublicGetOpenInterest (object parameters = null)
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> eapiPublicGetOpenInterest (object parameters = null)
     {
-        return await this.callAsync<Dictionary<string, object>> ("eapiPublicGetOpenInterest",parameters);
+        return await this.callAsync<List<object>> ("eapiPublicGetOpenInterest",parameters);
     }
 
     /// <summary>Calls the eapiPrivateGetAccount endpoint.</summary>

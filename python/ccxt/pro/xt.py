@@ -7,13 +7,14 @@ import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Tickers, FundingRate, Trade
 from ccxt.async_support.base.ws.client import Client
+from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import NotSupported
 
 
 class xt(ccxt.async_support.xt):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(xt, self).describe(), {
             'has': {
                 'ws': True,
@@ -66,7 +67,7 @@ class xt(ccxt.async_support.xt):
             'token': None,
         })
 
-    async def get_listen_key(self, isContract: bool):
+    async def get_listen_key(self, isContract: bool) -> Str:
         """
  @ignore
         required for private endpoints
@@ -78,8 +79,12 @@ class xt(ccxt.async_support.xt):
         :returns str: listen key / access token
         """
         self.check_required_credentials()
-        tradeType = 'contract' if isContract else 'spot'
-        url = self.urls['api']['ws'][tradeType]
+        tradeType = 'spot'
+        if isContract:
+            tradeType = 'contract'
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        apiUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(apiUrls, tradeType)
         if not isContract:
             url = url + '/private'
         client = self.client(url)
@@ -140,7 +145,7 @@ class xt(ccxt.async_support.xt):
             await future
         return client.subscriptions['token']
 
-    def get_cache_index(self, orderbook: object, cache: object) -> float:
+    def get_cache_index(self, orderbook: dict, cache: list[object]) -> float:
         # return the first index of the cache that can be applied to the orderbook or -1 if not possible
         nonce = self.safe_integer(orderbook, 'nonce')
         firstDelta = self.safe_dict(cache, 0)
@@ -148,27 +153,25 @@ class xt(ccxt.async_support.xt):
         if (nonce is not None) and (firstDeltaNonce is not None) and (nonce < firstDeltaNonce - 1):
             return -1
         for i in range(0, len(cache)):
-            delta = cache[i]
+            delta = self.safe_dict(cache, i)
             deltaNonce = self.safe_integer_2(delta, 'i', 'u')
             if (deltaNonce is not None) and (nonce is not None) and (deltaNonce >= nonce):
                 return i
         return len(cache)
 
-    def handle_delta(self, orderbook: object, delta: object):
+    def handle_book_delta(self, orderbook: object, delta: object):
         orderbook['nonce'] = self.safe_integer_2(delta, 'i', 'u')
         obAsks = self.safe_list(delta, 'a', [])
         obBids = self.safe_list(delta, 'b', [])
         bids = orderbook['bids']
         asks = orderbook['asks']
         for i in range(0, len(obBids)):
-            bid = obBids[i]
-            price = self.safe_number(bid, 0)
-            quantity = self.safe_number(bid, 1)
+            price = self.safe_number(obBids[i], 0)
+            quantity = self.safe_number(obBids[i], 1)
             bids.store(price, quantity)
         for i in range(0, len(obAsks)):
-            ask = obAsks[i]
-            price = self.safe_number(ask, 0)
-            quantity = self.safe_number(ask, 1)
+            price = self.safe_number(obAsks[i], 0)
+            quantity = self.safe_number(obAsks[i], 1)
             asks.store(price, quantity)
         # this.handleBidAsks (storedBids, bids);
         # this.handleBidAsks (storedAsks, asks);
@@ -190,10 +193,9 @@ class xt(ccxt.async_support.xt):
         :returns dict: data from the websocket stream
         """
         privateAccess = access == 'private'
-        type = None
-        type, params = self.handle_market_type_and_params(methodName, market, params)
+        type, paramsMarketType = self.handle_market_type_and_params(methodName, market, params)
         isContract = (type != 'spot')
-        id = self.number_to_string(self.milliseconds()) + name  # call back ID
+        id = str(self.milliseconds()) + name  # call back ID
         subscribe = {
             'method': 'SUBSCRIBE' if isContract else 'subscribe',
             'id': id,
@@ -204,25 +206,31 @@ class xt(ccxt.async_support.xt):
                 subscribe['listenKey'] = await self.get_listen_key(isContract)
             else:
                 listenKey = await self.get_listen_key(isContract)
+                if listenKey is None:
+                    raise AuthenticationError(self.id + ' subscribe() requires a listen key')
                 param = name + '@' + listenKey
                 subscribe['params'] = [param]
         else:
             subscribe['params'] = [name]
-        tradeType = 'contract' if isContract else 'spot'
+        tradeType = 'spot'
+        if isContract:
+            tradeType = 'contract'
         messageHash = name + '::' + tradeType
         if symbols is not None:
             messageHash = messageHash + '::' + ','.join(symbols)
-        request = self.extend(subscribe, params)
+        request = self.extend(subscribe, paramsMarketType)
         tail = access
         if isContract:
             tail = 'user' if privateAccess else 'market'
         subscription = {
             'id': id,
         }
-        url = self.urls['api']['ws'][tradeType] + '/' + tail
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        apiUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(apiUrls, tradeType, '') + '/' + tail
         return await self.watch(url, messageHash, request, messageHash, subscription)
 
-    async def un_subscribe(self, messageHash: str, name: str, access: str, methodName: str, topic: str, market: Market = None, symbols: Strings = None, params={}, subscriptionParams={}) -> object:
+    async def un_subscribe(self, messageHash: str, name: str, access: str, methodName: str, topic: str, market: Market = None, symbols: Strings = None, params: dict = {}, subscriptionParams={}) -> object:
         """
  @ignore
         Connects to a websocket channel
@@ -242,10 +250,9 @@ class xt(ccxt.async_support.xt):
         :returns dict: data from the websocket stream
         """
         privateAccess = access == 'private'
-        type = None
-        type, params = self.handle_market_type_and_params(methodName, market, params)
+        type, paramsMarketType = self.handle_market_type_and_params(methodName, market, params)
         isContract = (type != 'spot')
-        id = self.number_to_string(self.milliseconds()) + name  # call back ID
+        id = str(self.milliseconds()) + name  # call back ID
         unsubscribe = {
             'method': 'UNSUBSCRIBE' if isContract else 'unsubscribe',
             'id': id,
@@ -256,17 +263,23 @@ class xt(ccxt.async_support.xt):
                 unsubscribe['listenKey'] = await self.get_listen_key(isContract)
             else:
                 listenKey = await self.get_listen_key(isContract)
+                if listenKey is None:
+                    raise AuthenticationError(self.id + ' unSubscribe() requires a listen key')
                 param = name + '@' + listenKey
                 unsubscribe['params'] = [param]
         else:
             unsubscribe['params'] = [name]
-        tradeType = 'contract' if isContract else 'spot'
+        tradeType = 'spot'
+        if isContract:
+            tradeType = 'contract'
         subMessageHash = name + '::' + tradeType
-        request = self.extend(unsubscribe, params)
+        request = self.extend(unsubscribe, paramsMarketType)
         tail = access
         if isContract:
             tail = 'user' if privateAccess else 'market'
-        url = self.urls['api']['ws'][tradeType] + '/' + tail
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        apiUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(apiUrls, tradeType, '') + '/' + tail
         subscription = {
             'unsubscribe': True,
             'id': id,
@@ -278,8 +291,8 @@ class xt(ccxt.async_support.xt):
         symbolsAndTimeframes = self.safe_list(subscriptionParams, 'symbolsAndTimeframes')
         if symbolsAndTimeframes is not None:
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes
-            subscriptionParams = self.omit(subscriptionParams, 'symbolsAndTimeframes')
-        return await self.watch(url, messageHash, self.extend(request, params), messageHash, self.extend(subscription, subscriptionParams))
+        subscriptionParamsOmitted = self.omit(subscriptionParams, 'symbolsAndTimeframes')
+        return await self.watch(url, messageHash, self.extend(request, paramsMarketType), messageHash, self.extend(subscription, subscriptionParamsOmitted))
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -299,8 +312,7 @@ class xt(ccxt.async_support.xt):
         options = self.safe_dict(self.options, 'watchTicker')
         defaultMethod = self.safe_string(options, 'method', 'ticker')
         method = self.safe_string(params, 'method', defaultMethod)
-        name = method + '@' + market['id']
-        return await self.subscribe(name, 'public', 'watchTicker', market, None, params)
+        return await self.subscribe(method + '@' + self.safe_string(market, 'id', ''), 'public', 'watchTicker', market, None, params)
 
     async def un_watch_ticker(self, symbol: str, params: dict = {}):
         """
@@ -320,7 +332,7 @@ class xt(ccxt.async_support.xt):
         options = self.safe_dict(self.options, 'unWatchTicker')
         defaultMethod = self.safe_string(options, 'method', 'ticker')
         method = self.safe_string(params, 'method', defaultMethod)
-        name = method + '@' + market['id']
+        name = method + '@' + self.safe_string(market, 'id', '')
         messageHash = 'unsubscribe::' + name
         return await self.un_subscribe(messageHash, name, 'public', 'unWatchTicker', defaultMethod, market, None, params)
 
@@ -341,12 +353,15 @@ class xt(ccxt.async_support.xt):
         options = self.safe_dict(self.options, 'watchTickers')
         defaultMethod = self.safe_string(options, 'method', 'tickers')
         name = self.safe_string(params, 'method', defaultMethod)
+        if name is None:
+            return self.filter_by_array(self.tickers, 'symbol', symbols)
         market = None
         if symbols is not None:
-            market = self.market(symbols[0])
-        tickers = await self.subscribe(name, 'public', 'watchTickers', market, symbols, params)
-        if self.newUpdates:
-            return tickers
+            market = self.market(self.safe_string(symbols, 0))
+        if name is not None:
+            tickers = await self.subscribe(name, 'public', 'watchTickers', market, symbols, params)
+            if self.newUpdates:
+                return tickers
         return self.filter_by_array(self.tickers, 'symbol', symbols)
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}):
@@ -366,13 +381,14 @@ class xt(ccxt.async_support.xt):
         options = self.safe_dict(self.options, 'unWatchTickers')
         defaultMethod = self.safe_string(options, 'method', 'tickers')
         name = self.safe_string(params, 'method', defaultMethod)
+        if name is None:
+            return None
         if symbols is not None:
             raise NotSupported(self.id + ' unWatchTickers() does not support symbols argument, unsubscribtion is for all tickers at once only')
-        messageHash = 'unsubscribe::' + name
-        tickers = await self.un_subscribe(messageHash, name, 'public', 'unWatchTickers', 'ticker', None, symbols, params)
-        if self.newUpdates:
-            return tickers
-        return self.filter_by_array(self.tickers, 'symbol', symbols)
+        if name is not None:
+            messageHash = 'unsubscribe::' + name
+            return await self.un_subscribe(messageHash, name, 'public', 'unWatchTickers', 'ticker', None, symbols, params)
+        return None
 
     async def watch_ohlcv(self, symbol: str, timeframe: str = '1m', since: Int = None, limit: Int = None, params: dict = {}) -> list[list]:
         """
@@ -391,11 +407,11 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        name = 'kline@' + market['id'] + ',' + timeframe
-        ohlcv = await self.subscribe(name, 'public', 'watchOHLCV', market, None, params)
+        ohlcv = await self.subscribe('kline@' + self.safe_string(market, 'id', '') + ',' + timeframe, 'public', 'watchOHLCV', market, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbol, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}):
         """
@@ -412,7 +428,7 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        name = 'kline@' + market['id'] + ',' + timeframe
+        name = 'kline@' + self.safe_string(market, 'id', '') + ',' + timeframe
         messageHash = 'unsubscribe::' + name
         symbolsAndTimeframes = [[market['symbol'], timeframe]]
         return await self.un_subscribe(messageHash, name, 'public', 'unWatchOHLCV', 'ohlcv', market, [symbol], params, {'symbolsAndTimeframes': symbolsAndTimeframes})
@@ -433,11 +449,11 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        name = 'trade@' + market['id']
-        trades = await self.subscribe(name, 'public', 'watchTrades', market, None, params)
+        trades = await self.subscribe('trade@' + self.safe_string(market, 'id', ''), 'public', 'watchTrades', market, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp')
+            limitResolved = trades.getLimit(symbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp')
 
     async def un_watch_trades(self, symbol: str, params: dict = {}):
         """
@@ -453,7 +469,7 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        name = 'trade@' + market['id']
+        name = 'trade@' + self.safe_string(market, 'id', '')
         messageHash = 'unsubscribe::' + name
         return await self.un_subscribe(messageHash, name, 'public', 'unWatchTrades', 'trades', market, [symbol], params)
 
@@ -476,11 +492,12 @@ class xt(ccxt.async_support.xt):
             await self.load_markets()
         market = self.market(symbol)
         levels = self.safe_string(params, 'levels')
-        params = self.omit(params, 'levels')
-        name = 'depth_update@' + market['id']
+        paramsOmitted = self.omit(params, 'levels')
+        marketId = self.safe_string(market, 'id', '')
+        name = 'depth_update@' + marketId
         if levels is not None:
-            name = 'depth@' + market['id'] + ',' + levels
-        orderbook = await self.subscribe(name, 'public', 'watchOrderBook', market, None, params)
+            name = 'depth@' + marketId + ',' + levels
+        orderbook = await self.subscribe(name, 'public', 'watchOrderBook', market, None, paramsOmitted)
         return orderbook.limit()
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}):
@@ -501,12 +518,13 @@ class xt(ccxt.async_support.xt):
             await self.load_markets()
         market = self.market(symbol)
         levels = self.safe_string(params, 'levels')
-        params = self.omit(params, 'levels')
-        name = 'depth_update@' + market['id']
+        paramsOmitted = self.omit(params, 'levels')
+        marketId = self.safe_string(market, 'id', '')
+        name = 'depth_update@' + marketId
         if levels is not None:
-            name = 'depth@' + market['id'] + ',' + levels
+            name = 'depth@' + marketId + ',' + levels
         messageHash = 'unsubscribe::' + name
-        return await self.un_subscribe(messageHash, name, 'public', 'unWatchOrderBook', 'orderbook', market, [symbol], params)
+        return await self.un_subscribe(messageHash, name, 'public', 'unWatchOrderBook', 'orderbook', market, [symbol], paramsOmitted)
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -528,9 +546,10 @@ class xt(ccxt.async_support.xt):
         if symbol is not None:
             market = self.market(symbol)
         orders = await self.subscribe(name, 'private', 'watchOrders', market, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_since_limit(orders, since, limit, 'timestamp')
+            limitResolved = orders.getLimit(symbol, limit)
+        return self.filter_by_since_limit(orders, since, limitResolved, 'timestamp')
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -552,9 +571,10 @@ class xt(ccxt.async_support.xt):
         if symbol is not None:
             market = self.market(symbol)
         trades = await self.subscribe(name, 'private', 'watchMyTrades', market, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp')
+            limitResolved = trades.getLimit(symbol, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp')
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -585,7 +605,9 @@ class xt(ccxt.async_support.xt):
         """
         if self.markets is None:
             await self.load_markets()
-        url = self.urls['api']['ws']['contract'] + '/' + 'user'
+        urlsApi = self.safe_dict(self.urls, 'api', {})
+        apiUrls = self.safe_dict(urlsApi, 'ws', {})
+        url = self.safe_string(apiUrls, 'contract', '') + '/' + 'user'
         client = self.client(url)
         self.set_positions_cache(client)
         fetchPositionsSnapshot = self.handle_option('watchPositions', 'fetchPositionsSnapshot', True)
@@ -613,12 +635,11 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' watchFundingRate() supports swap contracts only')
-        name = 'fund_rate@' + market['id']
-        return await self.subscribe(name, 'public', 'watchFundingRate', market, None, params)
+        return await self.subscribe('fund_rate@' + self.safe_string(market, 'id', ''), 'public', 'watchFundingRate', market, None, params)
 
-    async def un_watch_funding_rate(self, symbol: str, params={}) -> FundingRate:
+    async def un_watch_funding_rate(self, symbol: str, params: dict = {}) -> FundingRate:
         """
         stops watching the funding rate
 
@@ -631,13 +652,13 @@ class xt(ccxt.async_support.xt):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        if market['swap'] is not True:
+        if not self.safe_bool(market, 'swap', False):
             raise NotSupported(self.id + ' unWatchFundingRate() supports swap contracts only')
-        name = 'fund_rate@' + market['id']
+        name = 'fund_rate@' + self.safe_string(market, 'id', '')
         messageHash = 'unsubscribe::' + name
         return await self.un_subscribe(messageHash, name, 'public', 'unWatchFundingRate', 'fund_rate', market, None, params)
 
-    def handle_funding_rate(self, client: Client, message: dict):
+    def handle_funding_rate(self, client: Client, message: dict) -> dict:
         #
         #     {
         #         "topic": "fund_rate",
@@ -660,11 +681,12 @@ class xt(ccxt.async_support.xt):
             timestamp = self.safe_integer(data, 't')
             fundingRate['timestamp'] = timestamp
             fundingRate['datetime'] = self.iso8601(timestamp)
-            symbol = fundingRate['symbol']
+            symbol = self.safe_string(fundingRate, 'symbol', '')
             self.fundingRates[symbol] = fundingRate
             event = self.safe_string(message, 'event')
-            messageHash = event + '::contract'
-            client.resolve(fundingRate, messageHash)
+            if event is not None:
+                messageHash = event + '::contract'
+                client.resolve(fundingRate, messageHash)
         return message
 
     def set_positions_cache(self, client: Client):
@@ -677,7 +699,7 @@ class xt(ccxt.async_support.xt):
                 client.future(messageHash)
                 self.spawn(self.load_positions_snapshot, client, messageHash)
 
-    async def load_positions_snapshot(self, client: Client, messageHash: object):
+    async def load_positions_snapshot(self, client: Client, messageHash: str):
         positions = await self.fetch_positions()
         self.positions = ArrayCacheBySymbolBySide()
         cache = self.positions
@@ -692,7 +714,7 @@ class xt(ccxt.async_support.xt):
             future.resolve(cache)
             client.resolve(cache, 'position::contract')
 
-    def handle_position(self, client: object, message: dict):
+    def handle_position(self, client: Client, message: dict):
         #
         #    {
         #      topic: 'position',
@@ -740,7 +762,7 @@ class xt(ccxt.async_support.xt):
                 client.resolve(positions, messageHash)
         client.resolve([position], 'position::contract')
 
-    def handle_ticker(self, client: Client, message: dict):
+    def handle_ticker(self, client: Client, message: dict) -> dict:
         #
         # spot
         #
@@ -807,16 +829,19 @@ class xt(ccxt.async_support.xt):
             cv = self.safe_string(data, 'cv')
             isSpot = cv is not None
             ticker = self.parse_ticker(data)
-            symbol = ticker['symbol']
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 self.tickers[symbol] = ticker
             event = self.safe_string(message, 'event')
-            messageHashTail = 'spot' if isSpot else 'contract'
-            messageHash = event + '::' + messageHashTail
-            client.resolve(ticker, messageHash)
+            messageHashTail = 'contract'
+            if isSpot:
+                messageHashTail = 'spot'
+            if event is not None:
+                messageHash = event + '::' + messageHashTail
+                client.resolve(ticker, messageHash)
         return message
 
-    def handle_tickers(self, client: Client, message: dict):
+    def handle_tickers(self, client: Client, message: dict) -> dict:
         #
         # spot
         #
@@ -887,23 +912,25 @@ class xt(ccxt.async_support.xt):
         data = self.safe_list(message, 'data', [])
         firstTicker = self.safe_dict(data, 0)
         spotTest = self.safe_string_2(firstTicker, 'cv', 'aq')
-        tradeType = 'spot' if (spotTest is not None) else 'contract'
+        tradeType = 'contract'
+        if spotTest is not None:
+            tradeType = 'spot'
         newTickers = []
         for i in range(0, len(data)):
             tickerData = data[i]
             ticker = self.parse_ticker(tickerData)
-            symbol = ticker['symbol']
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 self.tickers[symbol] = ticker
             newTickers.append(ticker)
-        messageHashStart = self.safe_string(message, 'topic') + '::' + tradeType
+        messageHashStart = self.safe_string(message, 'topic', '') + '::' + tradeType
         messageHashes = self.find_message_hashes(client, messageHashStart + '::')
         for i in range(0, len(messageHashes)):
             messageHash = messageHashes[i]
             parts = messageHash.split('::')
             symbolsString = parts[2]
             symbols = symbolsString.split(',')
-            tickers = self.filter_by_array(newTickers, 'symbol', symbols)
+            tickers = self.index_by(self.filter_by_array(newTickers, 'symbol', symbols, False), 'symbol')
             tickersSymbols = list(tickers.keys())
             numTickers = len(tickersSymbols)
             if numTickers > 0:
@@ -911,7 +938,7 @@ class xt(ccxt.async_support.xt):
         client.resolve(self.tickers, messageHashStart)
         return message
 
-    def handle_ohlcv(self, client: Client, message: dict):
+    def handle_ohlcv(self, client: Client, message: dict) -> dict:
         #
         # spot
         #
@@ -953,9 +980,11 @@ class xt(ccxt.async_support.xt):
         marketId = self.safe_string(data, 's')
         if marketId is not None:
             timeframe = self.safe_string(data, 'i', '')
-            tradeType = 'spot' if ('q' in data) else 'contract'
+            tradeType = 'contract'
+            if 'q' in data:
+                tradeType = 'spot'
             market = self.safe_market(marketId, None, None, tradeType)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             parsed = self.parse_ohlcv(data, market)
             self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
             stored = self.safe_value(self.ohlcvs[symbol], timeframe)
@@ -965,11 +994,12 @@ class xt(ccxt.async_support.xt):
                 self.ohlcvs[symbol][timeframe] = stored
             stored.append(parsed)
             event = self.safe_string(message, 'event')
-            messageHash = event + '::' + tradeType
-            client.resolve(stored, messageHash)
+            if event is not None:
+                messageHash = event + '::' + tradeType
+                client.resolve(stored, messageHash)
         return message
 
-    def handle_trade(self, client: Client, message: dict):
+    def handle_trade(self, client: Client, message: dict) -> dict:
         #
         # spot
         #
@@ -1005,9 +1035,11 @@ class xt(ccxt.async_support.xt):
         if marketId is not None:
             trade = self.parse_trade(data)
             i = self.safe_string(data, 'i')
-            tradeType = 'spot' if (i is not None) else 'contract'
+            tradeType = 'contract'
+            if i is not None:
+                tradeType = 'spot'
             market = self.safe_market(marketId, None, None, tradeType)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             event = self.safe_string(message, 'event')
             tradesArray = self.safe_value(self.trades, symbol)
             if tradesArray is None:
@@ -1015,8 +1047,9 @@ class xt(ccxt.async_support.xt):
                 tradesArray = ArrayCache(tradesLimit)
                 self.trades[symbol] = tradesArray
             tradesArray.append(trade)
-            messageHash = event + '::' + tradeType
-            client.resolve(tradesArray, messageHash)
+            if event is not None:
+                messageHash = event + '::' + tradeType
+                client.resolve(tradesArray, messageHash)
         return message
 
     def handle_order_book(self, client: Client, message: dict):
@@ -1079,7 +1112,7 @@ class xt(ccxt.async_support.xt):
         #        }
         #    }
         #
-        data = self.safe_dict(message, 'data')
+        data = self.safe_dict(message, 'data', {})
         marketId = self.safe_string(data, 's')
         if marketId is not None:
             event = self.safe_string(message, 'event', '')
@@ -1089,7 +1122,7 @@ class xt(ccxt.async_support.xt):
             if (data is not None) and ('fu' in data):
                 tradeType = 'contract'
             market = self.safe_market(marketId, None, None, tradeType)
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             obAsks = self.safe_list(data, 'a')
             obBids = self.safe_list(data, 'b')
             messageHash = event + '::' + tradeType
@@ -1100,25 +1133,23 @@ class xt(ccxt.async_support.xt):
             orderbook = self.orderbooks[symbol]
             nonce = self.safe_integer(orderbook, 'nonce')
             if nonce is None:
-                cacheLength = len(orderbook.cache)
-                snapshotDelay = self.handle_option('watchOrderBook', 'snapshotDelay', 25)
+                cacheLength = self.parse_to_int(len(orderbook.cache))
+                snapshotDelay = self.parse_to_int(self.handle_option('watchOrderBook', 'snapshotDelay', 25))
                 if cacheLength == snapshotDelay:
-                    self.spawn(self.load_order_book, client, messageHash, symbol)
+                    self.spawn(self.load_order_book, client, messageHash, symbol, None, {})
                 orderbook.cache.append(data)
                 return
             if obAsks is not None:
                 asks = orderbook['asks']
                 for i in range(0, len(obAsks)):
-                    ask = obAsks[i]
-                    price = self.safe_number(ask, 0)
-                    quantity = self.safe_number(ask, 1)
+                    price = self.safe_number(obAsks[i], 0)
+                    quantity = self.safe_number(obAsks[i], 1)
                     asks.store(price, quantity)
             if obBids is not None:
                 bids = orderbook['bids']
                 for i in range(0, len(obBids)):
-                    bid = obBids[i]
-                    price = self.safe_number(bid, 0)
-                    quantity = self.safe_number(bid, 1)
+                    price = self.safe_number(obBids[i], 0)
+                    quantity = self.safe_number(obBids[i], 1)
                     bids.store(price, quantity)
             timestamp = self.safe_integer(data, 't')
             orderbook['nonce'] = self.safe_integer_2(data, 'i', 'u')
@@ -1161,15 +1192,17 @@ class xt(ccxt.async_support.xt):
         #    }
         #
         marketId = self.safe_string(trade, 's')
-        tradeType = 'contract' if ('symbol' in trade) else 'spot'
-        market = self.safe_market(marketId, market, None, tradeType)
+        tradeType = 'spot'
+        if self.safe_string(trade, 'symbol') is not None:
+            tradeType = 'contract'
+        marketResolved = self.safe_market(marketId, market, None, tradeType)
         timestamp = self.safe_string(trade, 't')
         return self.safe_trade({
             'info': trade,
             'id': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'order': self.safe_string(trade, 'i', 'orderId'),
             'type': self.parse_order_status(self.safe_string(trade, 'st', 'state')),
             'side': self.safe_string_lower(trade, 'sd', 'orderSide'),
@@ -1182,7 +1215,7 @@ class xt(ccxt.async_support.xt):
                 'cost': self.safe_number(trade, 'f'),
                 'rate': None,
             },
-        }, market)
+        }, marketResolved)
 
     def parse_ws_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1228,8 +1261,10 @@ class xt(ccxt.async_support.xt):
         #    }
         #
         marketId = self.safe_string_2(order, 's', 'symbol')
-        tradeType = 'contract' if ('symbol' in order) else 'spot'
-        market = self.safe_market(marketId, market, None, tradeType)
+        tradeType = 'spot'
+        if self.safe_string(order, 'symbol') is not None:
+            tradeType = 'contract'
+        marketResolved = self.safe_market(marketId, market, None, tradeType)
         timestamp = self.safe_integer_2(order, 'ct', 'createTime')
         return self.safe_order({
             'info': order,
@@ -1238,15 +1273,15 @@ class xt(ccxt.async_support.xt):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'lastTradeTimestamp': None,
-            'symbol': market['symbol'],
-            'type': market['type'],
+            'symbol': marketResolved['symbol'],
+            'type': marketResolved['type'],
             'timeInForce': None,
             'postOnly': None,
             'side': self.safe_string_lower_2(order, 'sd', 'orderSide'),
             'price': self.safe_number_2(order, 'p', 'price'),
             'stopPrice': None,
-            'stopLoss': None,
-            'takeProfit': None,
+            'stopLossPrice': None,
+            'takeProfitPrice': None,
             'amount': self.safe_string_2(order, 'oq', 'origQty'),
             'filled': self.safe_string_2(order, 'eq', 'executedQty'),
             'remaining': self.safe_string(order, 'lq'),
@@ -1258,9 +1293,9 @@ class xt(ccxt.async_support.xt):
                 'cost': self.safe_number(order, 'f'),
             },
             'trades': None,
-        }, market)
+        }, marketResolved)
 
-    def handle_order(self, client: Client, message: dict):
+    def handle_order(self, client: Client, message: dict) -> dict:
         #
         # spot
         #
@@ -1303,15 +1338,16 @@ class xt(ccxt.async_support.xt):
         #           }
         #    }
         #
-        orders = self.orders
-        if orders is None:
+        if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit')
-            orders = ArrayCacheBySymbolById(limit)
-            self.orders = orders
+            self.orders = ArrayCacheBySymbolById(limit)
+        orders = self.orders
         order = self.safe_dict(message, 'data', {})
         marketId = self.safe_string_2(order, 's', 'symbol')
         if marketId is not None:
-            tradeType = 'contract' if ('symbol' in order) else 'spot'
+            tradeType = 'spot'
+            if 'symbol' in order:
+                tradeType = 'contract'
             market = self.safe_market(marketId, None, None, tradeType)
             parsed = self.parse_ws_order(order, market)
             orders.append(parsed)
@@ -1363,7 +1399,9 @@ class xt(ccxt.async_support.xt):
         if code is not None:
             self.balance[code] = account
         self.balance = self.safe_balance(self.balance)
-        tradeType = 'contract' if ('coin' in data) else 'spot'
+        tradeType = 'spot'
+        if 'coin' in data:
+            tradeType = 'contract'
         client.resolve(self.balance, 'balance::' + tradeType)
 
     def handle_my_trades(self, client: Client, message: dict):
@@ -1402,19 +1440,24 @@ class xt(ccxt.async_support.xt):
         #    }
         #
         data = self.safe_dict(message, 'data', {})
-        stored = self.myTrades
-        if stored is None:
+        if self.myTrades is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
-            stored = ArrayCacheBySymbolById(limit)
-            self.myTrades = stored
+            self.myTrades = ArrayCacheBySymbolById(limit)
+        stored = self.myTrades
         parsedTrade = self.parse_trade(data)
-        tradeSymbol = parsedTrade['symbol']
+        tradeSymbol = self.safe_string(parsedTrade, 'symbol')
         if tradeSymbol is None:
             return
         market = self.market(tradeSymbol)
         stored.append(parsedTrade)
-        tradeType = 'contract' if (market['contract'] is True) else 'spot'
+        tradeType = 'spot'
+        if self.safe_bool(market, 'contract', False):
+            tradeType = 'contract'
         client.resolve(stored, 'trade::' + tradeType)
+
+    def handle_text_message(self, client: Client, message: str):
+        if message == 'pong':
+            client.lastPong = self.milliseconds()
 
     def handle_message(self, client: Client, message: dict):
         event = self.safe_string(message, 'event')
@@ -1469,24 +1512,24 @@ class xt(ccxt.async_support.xt):
         #
         id = self.safe_string(message, 'id')
         subscriptionsById = self.index_by(client.subscriptions, 'id')
-        unsubscribe = False
         if id is not None:
             subscription = self.safe_dict(subscriptionsById, id, {})
             unsubscribe = self.safe_bool(subscription, 'unsubscribe', False)
-            if unsubscribe is True:
+            if unsubscribe:
                 self.handle_un_subscription(client, subscription)
         return message
 
     def handle_un_subscription(self, client: Client, subscription: dict):
-        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        messageHashes = self.safe_string_list(subscription, ['messageHashes'])
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-        for j in range(0, len(messageHashes)):
-            unsubHash = messageHashes[j]
-            subHash = subMessageHashes[j]
-            self.clean_unsubscription(client, subHash, unsubHash)
+        if messageHashes is not None:
+            for j in range(0, len(messageHashes)):
+                unsubHash = messageHashes[j]
+                subHash = subMessageHashes[j]
+                self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "id": "123",
@@ -1496,7 +1539,10 @@ class xt(ccxt.async_support.xt):
         #
         msg = self.safe_string(message, 'msg')
         if (msg == 'invalid_listen_key') or (msg == 'token expire'):
-            client.subscriptions['token'] = None
+            if 'token' in client.subscriptions:
+                del client.subscriptions['token']
             self.get_listen_key(True)
-            return
-        client.reject(message)
+            return False
+        error = ExchangeError(self.id + ' ' + self.json(message))
+        client.reject(error)
+        return False

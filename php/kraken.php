@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\kraken as Exchange;
 
 class kraken extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'kraken',
             'name' => 'Kraken',
@@ -265,10 +265,7 @@ class kraken extends Exchange {
                 'delistedMarketsById' => array(),
                 // cannot withdraw/deposit these
                 'inactiveCurrencies' => array( 'CAD', 'USD', 'JPY', 'GBP' ),
-                'networks' => array(
-                    'ETH' => 'ERC20',
-                    'TRX' => 'TRC20',
-                ),
+                'networks' => array(),
                 'depositMethods' => array(
                     '1INCH' => '1inch' . ' ' . '(1INCH)',
                     'AAVE' => 'Aave',
@@ -566,13 +563,16 @@ class kraken extends Exchange {
                     ':IInsufficient funds' => '\\ccxt\\InsufficientFunds',
                     ':Cancel pending' => '\\ccxt\\CancelPending',
                     ':Rate limit exceeded' => '\\ccxt\\RateLimitExceeded',
+                    'trading restricted for' => '\\ccxt\\RestrictedLocation', // {"error":["EAccount:Invalid permissions:EUR/JPY trading restricted for AE."]}
                 ),
             ),
         ));
     }
 
     public function fee_to_precision(?string $symbol, mixed $fee): string {
-        return $this->decimal_to_precision($fee, TRUNCATE, $this->market($symbol)['precision']['amount'], $this->precisionMode);
+        $market = $this->market($symbol);
+        $marketPrecision = $this->safe_dict($market, 'precision', array());
+        return $this->decimal_to_precision($fee, TRUNCATE, $marketPrecision['amount'], $this->precisionMode);
     }
 
     public function fetch_markets($params = array()): array {
@@ -586,11 +586,11 @@ class kraken extends Exchange {
          */
         $promises = array();
         $promises[] = $this->publicGetAssetPairs($params);
-        if ($this->options['adjustForTimeDifference'] === true) {
+        if ($this->safe_bool($this->options, 'adjustForTimeDifference', false)) {
             $promises[] = $this->load_time_difference();
         }
         $responses = $promises;
-        $assetsResponse = $responses[0];
+        $assetsResponse = $this->safe_dict($responses, 0);
         //
         //     {
         //         "error": [],
@@ -655,6 +655,9 @@ class kraken extends Exchange {
             $quoteId = $this->safe_currency_code($quoteIdRaw);
             $base = $baseId;
             $quote = $quoteId;
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $makerFees = $this->safe_list($market, 'fees_maker', array());
             $firstMakerFee = $this->safe_list($makerFees, 0, array());
             $firstMakerFeeRate = $this->safe_string($firstMakerFee, 1);
@@ -675,9 +678,6 @@ class kraken extends Exchange {
             $precisionAmount = $this->parse_number($this->parse_precision($this->safe_string($market, 'lot_decimals')));
             $spot = true;
             // fix https://github.com/freqtrade/freqtrade/issues/11765#issuecomment-2894224103
-            if ($base === null) {
-                throw new ExchangeError($this->id . ' method() missing base');
-            }
             if ($spot && (is_array($cachedCurrencies) && array_key_exists($base ?? '', $cachedCurrencies))) {
                 $currency = $this->safe_dict($cachedCurrencies, $base);
                 $currencyPrecision = $this->safe_number($currency, 'precision');
@@ -691,7 +691,10 @@ class kraken extends Exchange {
             }
             $status = $this->safe_string($market, 'status');
             $isActive = $status === 'online';
-            $symbol = (!$isSynthetic) ? ($base . '/' . $quote) : $id;
+            $symbol = $id;
+            if (!$isSynthetic) {
+                $symbol = ($base . '/' . $quote);
+            }
             $result[] = array(
                 'id' => $id,
                 'wsId' => $this->safe_string($market, 'wsname'),
@@ -702,7 +705,7 @@ class kraken extends Exchange {
                 'baseId' => $baseId,
                 'quoteId' => $quoteId,
                 'settleId' => null,
-                'altname' => $market['altname'],
+                'altname' => $this->safe_string($market, 'altname'),
                 'type' => 'spot',
                 'spot' => $spot,
                 'margin' => ($leverageBuyLength > 0),
@@ -887,18 +890,18 @@ class kraken extends Exchange {
             throw new ExchangeError($this->id . ' parseCurrency() missing code');
         }
         $isFiat = mb_strpos($code, '.HOLD') !== false;
-        $rawCurrency = $this->omit($rawCurrency, '_coin_id');
+        $rawCurrencyOmitted = $this->omit($rawCurrency, '_coin_id');
         return $this->safe_currency_structure(array(
             'id' => $id,
             'code' => $code,
-            'info' => $rawCurrency,
-            'name' => $this->safe_string($rawCurrency, 'altname'),
-            'active' => $this->safe_string($rawCurrency, 'status') === 'enabled',
+            'info' => $rawCurrencyOmitted,
+            'name' => $this->safe_string($rawCurrencyOmitted, 'altname'),
+            'active' => $this->safe_string($rawCurrencyOmitted, 'status') === 'enabled',
             'type' => $isFiat ? 'fiat' : 'crypto',
             'deposit' => null,
             'withdraw' => null,
             'fee' => null,
-            'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrency, 'decimals'))),
+            'precision' => $this->parse_number($this->parse_precision($this->safe_string($rawCurrencyOmitted, 'decimals'))),
             'limits' => array(
                 'amount' => array(
                     'min' => null,
@@ -915,7 +918,7 @@ class kraken extends Exchange {
 
     public function safe_currency_code(?string $currencyId, ?array $currency = null): ?string {
         if ($currencyId === null) {
-            return $currencyId;
+            return null;
         }
         if (mb_strpos($currencyId, '.') > 0) {
             // if ID contains .M, .S or .F, then it can't contain X or Z prefix. in such case, ID equals to ALTNAME
@@ -979,13 +982,14 @@ class kraken extends Exchange {
         return $this->parse_trading_fee($result, $market);
     }
 
-    public function parse_trading_fee(array $response, mixed $market): array {
-        $makerFees = $this->safe_dict($response, 'fees_maker', array());
-        $takerFees = $this->safe_dict($response, 'fees', array());
-        $symbolMakerFee = $this->safe_dict($makerFees, $market['id'], array());
-        $symbolTakerFee = $this->safe_dict($takerFees, $market['id'], array());
+    public function parse_trading_fee(array $fee, array $market): array {
+        $makerFees = $this->safe_dict($fee, 'fees_maker', array());
+        $takerFees = $this->safe_dict($fee, 'fees', array());
+        $marketId = $this->safe_string($market, 'id', '');
+        $symbolMakerFee = $this->safe_dict($makerFees, $marketId, array());
+        $symbolTakerFee = $this->safe_dict($takerFees, $marketId, array());
         return array(
-            'info' => $response,
+            'info' => $fee,
             'symbol' => $market['symbol'],
             'maker' => $this->parse_number(Precise::string_div($this->safe_string($symbolMakerFee, 'fee'), '100')),
             'taker' => $this->parse_number(Precise::string_div($this->safe_string($symbolTakerFee, 'fee'), '100')),
@@ -1043,13 +1047,13 @@ class kraken extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        $orderbook = $this->safe_value($result, $market['id']);
+        $orderbook = $this->safe_dict($result, $market['id']);
         // sometimes kraken returns wsname instead of market id
         // https://github.com/ccxt/ccxt/issues/8662
         $marketInfo = $this->safe_dict($market, 'info', array());
         $wsName = $this->safe_string($marketInfo, 'wsname');
         if ($wsName !== null) {
-            $orderbook = $this->safe_value($result, $wsName, $orderbook);
+            $orderbook = $this->safe_dict($result, $wsName, $orderbook);
         }
         return $this->parse_order_book($orderbook, $symbol);
     }
@@ -1118,14 +1122,15 @@ class kraken extends Exchange {
             $this->load_markets();
         }
         $request = array();
-        if ($symbols !== null) {
-            $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($symbolsNormalized !== null) {
             $marketIds = array();
-            for ($i = 0; $i < count($symbols); $i++) {
-                $symbol = $symbols[$i];
+            for ($i = 0; $i < count($symbolsNormalized); $i++) {
+                $symbol = $symbolsNormalized[$i];
                 $market = $this->market($symbol);
-                if ($market['active'] === true) {
-                    $marketIds[] = $market['id'];
+                if ($this->safe_bool($market, 'active', false)) {
+                    $marketId = $this->safe_string($market, 'id', '');
+                    $marketIds[] = $marketId;
                 }
             }
             $request['pair'] = implode(',', $marketIds);
@@ -1137,22 +1142,22 @@ class kraken extends Exchange {
         for ($i = 0; $i < count($ids); $i++) {
             $id = $ids[$i];
             $market = $this->safe_market($id);
-            $symbol = $market['symbol'];
-            $ticker = $tickers[$id];
+            $symbol = $this->safe_string($market, 'symbol', '');
+            $ticker = $this->safe_dict($tickers, $id, array());
             $result[$symbol] = $this->parse_ticker($ticker, $market);
         }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): array {
         /**
-         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
+         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific $market
          *
-         * @see https://docs.kraken.com/api-reference/market-data/get-$ticker-information
+         * @see https://docs.kraken.com/api-reference/market-data/get-ticker-information
          *
-         * @param {string} $symbol unified $symbol of the $market to fetch the $ticker for
+         * @param {string} $symbol unified $symbol of the $market to fetch the ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
          */
         if ($this->markets === null) {
             $this->load_markets();
@@ -1163,8 +1168,8 @@ class kraken extends Exchange {
         );
         $response = $this->publicGetTicker($this->extend($request, $params));
         $tickerResult = $this->safe_dict($response, 'result', array());
-        $ticker = $this->safe_value($tickerResult, $market['id']);
-        return $this->parse_ticker($ticker, $market);
+        $marketId = $this->safe_string($market, 'id', '');
+        return $this->parse_ticker($this->safe_dict($tickerResult, $marketId, array()), $market);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -1207,10 +1212,9 @@ class kraken extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, 720);
+            return $this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 720);
         }
         $market = $this->market($symbol);
         $parsedTimeframe = $this->safe_integer($this->timeframes, $timeframe);
@@ -1230,7 +1234,7 @@ class kraken extends Exchange {
             $timeFrameInSeconds = $parsedTimeframe * 60;
             $request['since'] = $this->number_to_string($scaledSince - $timeFrameInSeconds); // expected to be in seconds
         }
-        $response = $this->publicGetOHLC($this->extend($request, $params));
+        $response = $this->publicGetOHLC($this->extend($request, $paramsPaginate));
         //
         //     {
         //         "error":[],
@@ -1278,13 +1282,11 @@ class kraken extends Exchange {
         //
         $id = $this->safe_string($item, 'id');
         $direction = null;
-        $account = null;
         $referenceId = $this->safe_string($item, 'refid');
-        $referenceAccount = null;
         $type = $this->parse_ledger_entry_type($this->safe_string($item, 'type'));
         $currencyId = $this->safe_string($item, 'asset');
         $code = $this->safe_currency_code($currencyId, $currency);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $amount = $this->safe_string($item, 'amount');
         if (Precise::string_lt($amount, '0')) {
             $direction = 'out';
@@ -1297,9 +1299,9 @@ class kraken extends Exchange {
             'info' => $item,
             'id' => $id,
             'direction' => $direction,
-            'account' => $account,
+            'account' => null,
             'referenceId' => $referenceId,
-            'referenceAccount' => $referenceAccount,
+            'referenceAccount' => null,
             'type' => $type,
             'currency' => $code,
             'amount' => $this->parse_number($amount),
@@ -1312,7 +1314,7 @@ class kraken extends Exchange {
                 'cost' => $this->safe_number($item, 'fee'),
                 'currency' => $code,
             ),
-        ), $currency);
+        ), $currencyResolved);
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1343,12 +1345,12 @@ class kraken extends Exchange {
             $request['start'] = $this->parse_to_int($since / 1000);
         }
         $until = $this->safe_string_2($params, 'until', 'till');
+        $paramsOmitted = ($until !== null) ? $this->omit($params, array( 'until', 'till' )) : $params;
         if ($until !== null) {
-            $params = $this->omit($params, array( 'until', 'till' ));
             $untilDivided = Precise::string_div($until, '1000');
             $request['end'] = $this->parse_to_int(Precise::string_add($untilDivided, '1'));
         }
-        $response = $this->privatePostLedgers($this->extend($request, $params));
+        $response = $this->privatePostLedgers($this->extend($request, $paramsOmitted));
         // {  error: [],
         //   "result": { ledger: { 'LPUAIB-TS774-UKHP7X': {   refid: "A2B4HBV-L4MDIE-JU4N3N",
         //                                                   "time":  1520103488.314,
@@ -1364,21 +1366,21 @@ class kraken extends Exchange {
         $items = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $value = $ledger[$key];
+            $value = $this->extend(array(), $ledger[$key]);
             $value['id'] = $key;
             $items[] = $value;
         }
         return $this->parse_ledger($items, $currency, $since, $limit);
     }
 
-    public function fetch_ledger_entries_by_ids(mixed $ids, ?string $code = null, $params = array()): array {
+    public function fetch_ledger_entries_by_ids(array $ids, ?string $code = null, $params = array()): array {
         // https://www.kraken.com/features/api#query-ledgers
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $ids = implode(',', $ids);
+        $idsValue = implode(',', $ids);
         $request = $this->extend(array(
-            'id' => $ids,
+            'id' => $idsValue,
         ), $params);
         $response = $this->privatePostQueryLedgers($request);
         // {  error: [],
@@ -1395,7 +1397,7 @@ class kraken extends Exchange {
         $items = array();
         for ($i = 0; $i < count($keys); $i++) {
             $key = $keys[$i];
-            $value = $result[$key];
+            $value = $this->extend(array(), $result[$key]);
             $value['id'] = $key;
             $items[] = $value;
         }
@@ -1404,10 +1406,11 @@ class kraken extends Exchange {
 
     public function fetch_ledger_entry(string $id, ?string $code = null, $params = array()): array {
         $items = $this->fetch_ledger_entries_by_ids(array( $id ), $code, $params);
-        return $items[0];
+        $entry = $this->safe_dict($items, 0);
+        return $entry;
     }
 
-    public function parse_trade(array $trade, ?array $market = null): array {
+    public function parse_trade(mixed $trade, ?array $market = null): array {
         //
         // fetchTrades (public)
         //
@@ -1480,27 +1483,26 @@ class kraken extends Exchange {
         $orderId = null;
         $fee = null;
         $symbol = null;
-        if ((gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)))) {
+        $tradeIsList = (gettype($trade) === 'array' && array_keys($trade) === array_keys(array_keys($trade)));
+        $tradeIsString = gettype($trade) === 'string';
+        $isOrderTrade = (!$tradeIsList) && (!$tradeIsString) && ($this->safe_string($trade, 'ordertxid') !== null);
+        $marketResolved = $market;
+        if ($isOrderTrade) {
+            $marketResolved = $this->resolve_market_by_altname_or_id($this->safe_string($trade, 'pair'), $market);
+        }
+        if ($tradeIsList) {
             $timestamp = $this->safe_timestamp($trade, 2);
-            $side = ($trade[3] === 's') ? 'sell' : 'buy';
-            $type = ($trade[4] === 'l') ? 'limit' : 'market';
+            $side = ($this->safe_string($trade, 3) === 's') ? 'sell' : 'buy';
+            $type = ($this->safe_string($trade, 4) === 'l') ? 'limit' : 'market';
             $price = $this->safe_string($trade, 0);
             $amount = $this->safe_string($trade, 1);
             $tradeLength = count($trade);
             if ($tradeLength > 6) {
                 $id = $this->safe_string($trade, 6); // artificially added as per #1794
             }
-        } elseif (gettype($trade) === 'string') {
+        } elseif ($tradeIsString) {
             $id = $trade;
-        } elseif (is_array($trade) && array_key_exists('ordertxid' ?? '', $trade)) {
-            $marketId = $this->safe_string($trade, 'pair');
-            $foundMarket = $this->find_market_by_altname_or_id($marketId);
-            if ($foundMarket !== null) {
-                $market = $foundMarket;
-            } elseif ($marketId !== null) {
-                // delisted market ids go here
-                $market = $this->get_delisted_market_by_id($marketId);
-            }
+        } elseif ($isOrderTrade) {
             $orderId = $this->safe_string($trade, 'ordertxid');
             $id = $this->safe_string_2($trade, 'id', 'postxid');
             $timestamp = $this->safe_timestamp($trade, 'time');
@@ -1508,13 +1510,11 @@ class kraken extends Exchange {
             $type = $this->safe_string($trade, 'ordertype');
             $price = $this->safe_string($trade, 'price');
             $amount = $this->safe_string($trade, 'vol');
-            if (is_array($trade) && array_key_exists('fee' ?? '', $trade)) {
-                $currency = null;
-                if ($market !== null) {
-                    $currency = $market['quote'];
-                }
+            $tradeFee = $this->safe_string($trade, 'fee');
+            if ($tradeFee !== null) {
+                $currency = $this->safe_string($marketResolved, 'quote');
                 $fee = array(
-                    'cost' => $this->safe_string($trade, 'fee'),
+                    'cost' => $tradeFee,
                     'currency' => $currency,
                 );
             }
@@ -1527,8 +1527,9 @@ class kraken extends Exchange {
             $price = $this->safe_string($trade, 'price');
             $amount = $this->safe_string($trade, 'qty');
         }
-        if ($market !== null) {
-            $symbol = $market['symbol'];
+        $resolvedSymbol = $this->safe_string($marketResolved, 'symbol');
+        if ($resolvedSymbol !== null) {
+            $symbol = $resolvedSymbol;
         }
         $cost = $this->safe_string($trade, 'cost');
         $maker = $this->safe_bool($trade, 'maker');
@@ -1555,7 +1556,7 @@ class kraken extends Exchange {
             'amount' => $amount,
             'cost' => $cost,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_trades(string $symbol, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -1574,7 +1575,7 @@ class kraken extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $id = $market['id'];
+        $id = $this->safe_string($market, 'id');
         $request = array(
             'pair' => $id,
         );
@@ -1599,20 +1600,18 @@ class kraken extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        $trades = $this->safe_value($result, $id);
+        $trades = $this->safe_list($result, $id, array());
         // trades is a sorted array: last (most recent trade) goes last
         $length = count($trades);
         if ($length <= 0) {
             return array();
         }
-        $lastTrade = $trades[$length - 1];
         $lastTradeId = $this->safe_string($result, 'last');
-        $lastTrade[] = $lastTradeId;
-        $trades[$length - 1] = $lastTrade;
+        $trades[$length - 1] = $this->array_concat($trades[$length - 1], array( $lastTradeId ));
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $balances = $this->safe_dict($response, 'result', array());
         $result = array(
             'info' => $response,
@@ -1756,7 +1755,7 @@ class kraken extends Exchange {
         // it's impossible to know if the order was created using cost or base currency
         // because kraken only returns something like this: { order: 'buy 10.00000000 LTCUSD @ market' }
         // this usingCost flag is used to help the parsing but omitted from the order
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function create_orders(array $orders, $params = array()): array {
@@ -1777,23 +1776,23 @@ class kraken extends Exchange {
         $symbol = null;
         $market = null;
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             if ($symbol === null) {
                 $symbol = $marketId;
             } else {
                 if ($symbol !== $marketId) {
-                    throw new BadRequest($this->id . ' createOrders() requires all $orders to have the same symbol');
+                    throw new BadRequest($this->id . ' createOrders() requires all orders to have the same symbol');
                 }
             }
             $market = $this->market($marketId);
             $orderSymbols[] = $marketId;
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
-            $parsedAmount = $this->amount_to_precision($market['symbol'], $amount);
+            $parsedAmount = $this->amount_to_precision($this->safe_string($market, 'symbol'), $amount);
             $req = array(
                 'type' => $side,
                 'ordertype' => $type,
@@ -1802,7 +1801,7 @@ class kraken extends Exchange {
             $orderRequest = $this->order_request('createOrders', $marketId, $type, $req, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest[0];
         }
-        $orderSymbols = $this->market_symbols($orderSymbols, null, false, true, true);
+        $this->market_symbols($orderSymbols, null, false, true, true);
         $response = null;
         $request = array(
             'orders' => $ordersRequests,
@@ -1835,32 +1834,48 @@ class kraken extends Exchange {
         return $this->parse_orders($this->safe_list($result, 'orders'));
     }
 
-    public function find_market_by_altname_or_id(mixed $id) {
+    public function find_market_by_altname_or_id(?string $id): array {
         $marketsByAltname = $this->safe_dict($this->options, 'marketsByAltname', array());
-        if (is_array($marketsByAltname) && array_key_exists($id ?? '', $marketsByAltname)) {
-            return $marketsByAltname[$id];
-        } else {
-            return $this->safe_market($id);
+        if (($id !== null) && (is_array($marketsByAltname) && array_key_exists($id ?? '', $marketsByAltname))) {
+            $found = $this->safe_dict($marketsByAltname, $id);
+            if ($found !== null) {
+                return $found;
+            }
         }
+        return $this->safe_market($id);
     }
 
-    public function get_delisted_market_by_id(mixed $id) {
-        if ($id === null) {
-            return $id;
+    public function resolve_market_by_altname_or_id(?string $marketId, ?array $market = null): array {
+        $foundMarket = $this->find_market_by_altname_or_id($marketId);
+        if ($foundMarket !== null) {
+            return $foundMarket;
         }
-        $market = $this->safe_value($this->options['delistedMarketsById'], $id);
-        if ($market !== null) {
-            return $market;
+        if ($marketId !== null) {
+            // delisted market ids go here
+            return $this->get_delisted_market_by_id($marketId);
+        }
+        return $market;
+    }
+
+    public function get_delisted_market_by_id(?string $id): array {
+        if ($id === null) {
+            return null;
+        }
+        $delistedMarketsByIdDict = $this->safe_dict($this->options, 'delistedMarketsById', array());
+        $cachedMarket = $this->safe_dict($delistedMarketsByIdDict, $id);
+        if ($cachedMarket !== null) {
+            return $cachedMarket;
         }
         $baseIdStart = 0;
         $baseIdEnd = 3;
         $quoteIdStart = 3;
         $quoteIdEnd = 6;
-        if (strlen($id) === 8) {
+        $idLength = strlen($id) - 0;
+        if ($idLength === 8) {
             $baseIdEnd = 4;
             $quoteIdStart = 4;
             $quoteIdEnd = 8;
-        } elseif (strlen($id) === 7) {
+        } elseif ($idLength === 7) {
             $baseIdEnd = 4;
             $quoteIdStart = 4;
             $quoteIdEnd = 7;
@@ -1869,19 +1884,23 @@ class kraken extends Exchange {
         $quoteId = mb_substr($id, $quoteIdStart, $quoteIdEnd - $quoteIdStart);
         $base = $this->safe_currency_code($baseId);
         $quote = $this->safe_currency_code($quoteId);
+        if (($base === null) || ($quote === null)) {
+            return null;
+        }
         $symbol = $base . '/' . $quote;
-        $market = array(
+        $delistedMarket = array(
             'symbol' => $symbol,
             'base' => $base,
             'quote' => $quote,
             'baseId' => $baseId,
             'quoteId' => $quoteId,
         );
-        $this->options['delistedMarketsById'][$id] = $market;
-        return $market;
+        $delistedMarketsByIdDict[$id] = $delistedMarket;
+        $this->options['delistedMarketsById'] = $delistedMarketsByIdDict;
+        return $delistedMarket;
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'pending' => 'open', // order pending book entry
             'open' => 'open',
@@ -2008,26 +2027,21 @@ class kraken extends Exchange {
         //     }
         //
         $isUsingCost = $this->safe_bool($order, 'usingCost', false);
-        $order = $this->omit($order, 'usingCost');
-        $description = $this->safe_dict($order, 'descr', array());
-        $orderDescriptionObj = $this->safe_dict($order, 'descr'); // can be null
-        $orderDescription = null;
-        if ($orderDescriptionObj !== null) {
-            $orderDescription = $this->safe_string($orderDescriptionObj, 'order');
-        } else {
-            $orderDescription = $this->safe_string($order, 'descr');
-        }
+        $orderOmitted = $this->omit($order, 'usingCost');
+        $description = $this->safe_dict($orderOmitted, 'descr', array());
+        $orderDescriptionObj = $this->safe_dict($orderOmitted, 'descr'); // can be null
+        $orderDescription = ($orderDescriptionObj !== null) ? $this->safe_string($orderDescriptionObj, 'order') : $this->safe_string($orderOmitted, 'descr');
         $side = null;
-        $rawType = null;
+        $descriptionType = null;
         $marketId = null;
-        $price = null;
+        $price = $this->safe_string($description, 'price');
         $amount = null;
         $cost = null;
         $triggerPrice = null;
         if ($orderDescription !== null) {
             $parts = explode(' ', $orderDescription);
             $side = $this->safe_string($parts, 0);
-            if ($isUsingCost !== true) {
+            if (!$isUsingCost) {
                 $amount = $this->safe_string($parts, 1);
             } else {
                 $cost = $this->safe_string($parts, 1);
@@ -2036,77 +2050,87 @@ class kraken extends Exchange {
             $part4 = $this->safe_string($parts, 4);
             $part5 = $this->safe_string($parts, 5);
             if ($part4 === 'limit' || $part4 === 'market') {
-                $rawType = $part4; // eg, limit, market
+                $descriptionType = $part4; // eg, limit, market
             } else {
-                $rawType = $part4 . ' ' . $part5; // eg. stop loss, take profit, trailing stop
+                $part4String = $this->safe_string($parts, 4, '');
+                $part5String = $this->safe_string($parts, 5, '');
+                $descriptionType = $part4String . ' ' . $part5String; // eg. stop loss, take profit, trailing stop
             }
-            if ($rawType === 'stop loss' || $rawType === 'take profit') {
+            // split parts carry no spaces, so the joined type is 'stop loss' / 'take profit' exactly when the two parts match
+            if (($part4 === 'stop' && $part5 === 'loss') || ($part4 === 'take' && $part5 === 'profit')) {
                 $triggerPrice = $this->safe_string($parts, 6);
                 $price = $this->safe_string($parts, 9);
-            } elseif ($rawType === 'limit') {
+            } elseif ($part4 === 'limit') {
                 $price = $this->safe_string($parts, 5);
             }
         }
-        $side = $this->safe_string($description, 'type', $side);
-        $rawType = $this->safe_string($description, 'ordertype', $rawType); // orderType has dash, e.g. trailing-stop
-        $marketId = $this->safe_string($description, 'pair', $marketId);
-        $foundMarket = $this->find_market_by_altname_or_id($marketId);
-        $symbol = null;
-        if ($foundMarket !== null) {
-            $market = $foundMarket;
-        } elseif ($marketId !== null) {
-            // delisted market ids go here
-            $market = $this->get_delisted_market_by_id($marketId);
+        $descriptionSide = $this->safe_string($description, 'type');
+        if ($descriptionSide !== null) {
+            $side = $descriptionSide;
         }
-        $timestamp = $this->safe_timestamp($order, 'opentm');
-        $amount = $this->safe_string($order, 'vol', $amount);
-        $filled = $this->safe_string($order, 'vol_exec');
+        $rawType = $this->safe_string($description, 'ordertype', $descriptionType); // orderType has dash, e.g. trailing-stop
+        if ($this->safe_string($description, 'pair') !== null) {
+            $marketId = $this->safe_string($description, 'pair');
+        }
+        $marketResolved = $this->resolve_market_by_altname_or_id($marketId, $market);
+        $symbol = null;
+        $timestamp = $this->safe_timestamp($orderOmitted, 'opentm');
+        $orderAmount = $this->safe_string($orderOmitted, 'vol');
+        if ($orderAmount !== null) {
+            $amount = $orderAmount;
+        }
+        $filled = $this->safe_string($orderOmitted, 'vol_exec');
         $fee = null;
         // kraken truncates the cost in the api response so we will ignore it and calculate it from average & filled
         // const cost = this.safeString (order, 'cost');
-        $price = $this->safe_string($description, 'price', $price);
+        // the guarded write keeps `price` a proven string local: a defaulted safeString returns `any`
+        if ($this->safe_string($description, 'price') !== null) {
+            $price = $this->safe_string($description, 'price');
+        }
         // when type = trailing stop returns price = '+50.0000%'
         if (($price !== null) && (str_ends_with($price, '%') || Precise::string_equals($price, '0.00000') || Precise::string_equals($price, '0'))) {
             $price = null; // this is not the price we want
         }
         if ($price === null) {
             $price = $this->safe_string($description, 'price2');
-            $price = $this->safe_string_2($order, 'limitprice', 'price', $price);
+            if ($this->safe_string_2($orderOmitted, 'limitprice', 'price') !== null) {
+                $price = $this->safe_string_2($orderOmitted, 'limitprice', 'price');
+            }
         }
-        $flags = $this->safe_string($order, 'oflags', '');
+        $flags = $this->safe_string($orderOmitted, 'oflags', '');
         $isPostOnly = mb_strpos($flags, 'post') > -1;
-        $average = $this->safe_number($order, 'price');
-        if ($market !== null) {
-            $symbol = $market['symbol'];
-            if (is_array($order) && array_key_exists('fee' ?? '', $order)) {
-                $feeCost = $this->safe_string($order, 'fee');
+        $average = $this->safe_number($orderOmitted, 'price');
+        if ($marketResolved !== null) {
+            $symbol = $this->safe_string($marketResolved, 'symbol');
+            $feeCost = $this->safe_string($orderOmitted, 'fee');
+            if ($feeCost !== null) {
                 $fee = array(
                     'cost' => $feeCost,
                     'rate' => null,
                 );
                 if (mb_strpos($flags, 'fciq') !== false) {
-                    $fee['currency'] = $market['quote'];
+                    $fee['currency'] = $this->safe_string($marketResolved, 'quote');
                 } elseif (mb_strpos($flags, 'fcib') !== false) {
-                    $fee['currency'] = $market['base'];
+                    $fee['currency'] = $this->safe_string($marketResolved, 'base');
                 }
             }
         }
-        $status = $this->parse_order_status($this->safe_string($order, 'status'));
-        $id = $this->safe_string_n($order, array( 'id', 'txid', 'order_id', 'amend_id' ));
+        $status = $this->parse_order_status($this->safe_string($orderOmitted, 'status'));
+        $id = $this->safe_string_n($orderOmitted, array( 'id', 'txid', 'order_id', 'amend_id' ));
         if (($id === null) || (str_starts_with($id, '['))) {
-            $txid = $this->safe_list($order, 'txid');
+            $txid = $this->safe_list($orderOmitted, 'txid');
             $id = $this->safe_string($txid, 0);
         }
-        $userref = $this->safe_string($order, 'userref');
-        $clientOrderId = $this->safe_string($order, 'cl_ord_id', $userref);
-        $rawTrades = $this->safe_list($order, 'trades', array());
+        $userref = $this->safe_string($orderOmitted, 'userref');
+        $clientOrderId = $this->safe_string($orderOmitted, 'cl_ord_id', $userref);
+        $rawTrades = $this->safe_list($orderOmitted, 'trades', array());
         $trades = array();
         for ($i = 0; $i < count($rawTrades); $i++) {
-            $rawTrade = $rawTrades[$i];
-            if (gettype($rawTrade) === 'string') {
-                $trades[] = $this->safe_trade(array( 'id' => $rawTrade, 'orderId' => $id, 'symbol' => $symbol, 'info' => array()));
+            $rawTradeId = $this->safe_string($rawTrades, $i);
+            if ($rawTradeId !== null) {
+                $trades[] = $this->safe_trade(array( 'id' => $rawTradeId, 'order' => $id, 'symbol' => $symbol, 'info' => array()));
             } else {
-                $trades[] = $rawTrade;
+                $trades[] = $rawTrades[$i];
             }
         }
         // as mentioned in #24192 PR, this field is not something consistent/actual
@@ -2118,10 +2142,16 @@ class kraken extends Exchange {
         if ($rawType !== null) {
             if (str_starts_with($rawType, 'take-profit')) {
                 $takeProfitPrice = $this->safe_string($description, 'price');
-                $price = $this->omit_zero($this->safe_string($description, 'price2'));
+                $price = $this->safe_string($description, 'price2');
+                if (($price !== null) && (($price === '') || Precise::string_equals($price, '0'))) {
+                    $price = null; // kraken pads an absent price with zeros, so the omit-zero rule applies
+                }
             } elseif (str_starts_with($rawType, 'stop-loss')) {
                 $stopLossPrice = $this->safe_string($description, 'price');
-                $price = $this->omit_zero($this->safe_string($description, 'price2'));
+                $price = $this->safe_string($description, 'price2');
+                if (($price !== null) && (($price === '') || Precise::string_equals($price, '0'))) {
+                    $price = null; // kraken pads an absent price with zeros, so the omit-zero rule applies
+                }
             } elseif ($rawType === 'take profit') {
                 $takeProfitPrice = $triggerPrice;
             } elseif ($rawType === 'stop loss') {
@@ -2135,18 +2165,18 @@ class kraken extends Exchange {
         if ($this->in_array($typeParsed, array( 'stop loss', 'take profit' ))) {
             $typeParsed = ($price === null) ? 'market' : 'limit';
         }
-        $amendId = $this->safe_string($order, 'amend_id');
+        $amendId = $this->safe_string($orderOmitted, 'amend_id');
         if ($amendId !== null) {
             $isPostOnly = null;
         }
         return $this->safe_order(array(
             'id' => $id,
             'clientOrderId' => $clientOrderId,
-            'info' => $order,
+            'info' => $orderOmitted,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'lastTradeTimestamp' => null,
-            'lastUpdateTimestamp' => $this->safe_timestamp($order, 'closetm'),
+            'lastUpdateTimestamp' => $this->safe_timestamp($orderOmitted, 'closetm'),
             'status' => $status,
             'symbol' => $symbol,
             'type' => $typeParsed,
@@ -2162,34 +2192,34 @@ class kraken extends Exchange {
             'filled' => $filled,
             'average' => $average,
             'remaining' => null,
-            'reduceOnly' => $this->safe_bool_2($order, 'reduceOnly', 'reduce_only'),
+            'reduceOnly' => $this->safe_bool_2($orderOmitted, 'reduceOnly', 'reduce_only'),
             'fee' => $fee,
             'trades' => $trades,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function order_request(string $method, ?string $symbol, ?string $type, array $request, ?float $amount, ?float $price = null, $params = array()): array {
         $clientOrderId = $this->safe_string($params, 'clientOrderId');
-        $params = $this->omit($params, array( 'clientOrderId' ));
+        $paramsOmitted = $this->omit($params, array( 'clientOrderId' ));
         if ($clientOrderId !== null) {
             $request['cl_ord_id'] = $clientOrderId;
         }
-        $stopLossTriggerPrice = $this->safe_string($params, 'stopLossPrice');
-        $takeProfitTriggerPrice = $this->safe_string($params, 'takeProfitPrice');
+        $stopLossTriggerPrice = $this->safe_string($paramsOmitted, 'stopLossPrice');
+        $takeProfitTriggerPrice = $this->safe_string($paramsOmitted, 'takeProfitPrice');
         $isStopLossTriggerOrder = $stopLossTriggerPrice !== null;
         $isTakeProfitTriggerOrder = $takeProfitTriggerPrice !== null;
         $isStopLossOrTakeProfitTrigger = $isStopLossTriggerOrder || $isTakeProfitTriggerOrder;
-        $trailingAmount = $this->safe_string($params, 'trailingAmount');
-        $trailingPercent = $this->safe_string($params, 'trailingPercent');
-        $trailingLimitAmount = $this->safe_string($params, 'trailingLimitAmount');
-        $trailingLimitPercent = $this->safe_string($params, 'trailingLimitPercent');
+        $trailingAmount = $this->safe_string($paramsOmitted, 'trailingAmount');
+        $trailingPercent = $this->safe_string($paramsOmitted, 'trailingPercent');
+        $trailingLimitAmount = $this->safe_string($paramsOmitted, 'trailingLimitAmount');
+        $trailingLimitPercent = $this->safe_string($paramsOmitted, 'trailingLimitPercent');
         $isTrailingAmountOrder = $trailingAmount !== null;
         $isTrailingPercentOrder = $trailingPercent !== null;
         $isLimitOrder = ($type !== null) && str_ends_with($type, 'limit'); // supporting limit, stop-loss-limit, take-profit-limit, etc
         $isMarketOrder = $type === 'market';
-        $cost = $this->safe_string($params, 'cost');
-        $flags = $this->safe_string($params, 'oflags');
-        $params = $this->omit($params, array( 'cost', 'oflags' ));
+        $cost = $this->safe_string($paramsOmitted, 'cost');
+        $flags = $this->safe_string($paramsOmitted, 'oflags');
+        $paramsOmitted2 = $this->omit($paramsOmitted, array( 'cost', 'oflags' ));
         $isViqcOrder = ($flags !== null) && (mb_strpos($flags, 'viqc') > -1); // volume in quote currency
         if ($isMarketOrder && ($cost !== null || $isViqcOrder)) {
             if ($cost === null && ($amount !== null)) {
@@ -2197,12 +2227,15 @@ class kraken extends Exchange {
             } else {
                 $request['volume'] = $this->cost_to_precision($symbol, $cost);
             }
-            $extendedOflags = ($flags !== null) ? $flags . ',viqc' : 'viqc';
+            $extendedOflags = 'viqc';
+            if ($flags !== null) {
+                $extendedOflags = $flags . ',viqc';
+            }
             $request['oflags'] = $extendedOflags;
         } elseif ($isLimitOrder && !$isTrailingAmountOrder && !$isTrailingPercentOrder) {
             $request['price'] = $this->price_to_precision($symbol, $price);
         }
-        $reduceOnly = $this->safe_bool_2($params, 'reduceOnly', 'reduce_only');
+        $reduceOnly = $this->safe_bool_2($paramsOmitted2, 'reduceOnly', 'reduce_only');
         if ($isStopLossOrTakeProfitTrigger) {
             if ($isStopLossTriggerOrder) {
                 $request['price'] = $this->price_to_precision($symbol, $stopLossTriggerPrice);
@@ -2228,9 +2261,13 @@ class kraken extends Exchange {
                 $trailingPercentString = (str_ends_with($trailingPercent, '%')) ? ('+' . $trailingPercent) : ('+' . $trailingPercent . '%');
             }
             $trailingAmountString = ($trailingAmount !== null) ? '+' . $trailingAmount : null; // must use + for this
-            $offset = $this->safe_string($params, 'offset', '-'); // can use + or - for this
-            $trailingLimitAmountString = ($trailingLimitAmount !== null) ? $offset . $this->number_to_string($trailingLimitAmount) : null;
-            $trailingActivationPriceType = $this->safe_string($params, 'trigger', 'last');
+            $offset = $this->safe_string($paramsOmitted2, 'offset', '-'); // can use + or - for this
+            $trailingLimitAmountString = null;
+            if ($trailingLimitAmount !== null) {
+                $limitAmountString = $this->number_to_string($trailingLimitAmount);
+                $trailingLimitAmountString = $offset . $limitAmountString;
+            }
+            $trailingActivationPriceType = $this->safe_string($paramsOmitted2, 'trigger', 'last');
             $request['trigger'] = $trailingActivationPriceType;
             if ($isLimitOrder || ($trailingLimitAmount !== null) || ($trailingLimitPercent !== null)) {
                 $request['ordertype'] = 'trailing-stop-limit';
@@ -2258,36 +2295,37 @@ class kraken extends Exchange {
                 $request['reduce_only'] = 'true'; // not using boolean in this case, because the urlencodedNested transforms it into 'True' string
             }
         }
-        $close = $this->safe_dict($params, 'close');
-        if ($close !== null) {
-            $close = $this->extend(array(), $close);
-            $close = ($close === null) ? array() : $close;
-            $closePrice = $this->safe_value($close, 'price');
+        $rawClose = $this->safe_dict($paramsOmitted2, 'close');
+        if ($rawClose !== null) {
+            $close = $this->extend(array(), $rawClose);
+            $closePrice = $this->safe_string($close, 'price');
             if ($closePrice !== null) {
                 $close['price'] = $this->price_to_precision($symbol, $closePrice);
             }
-            $closePrice2 = $this->safe_value($close, 'price2'); // stopPrice
+            $closePrice2 = $this->safe_string($close, 'price2'); // stopPrice
             if ($closePrice2 !== null) {
                 $close['price2'] = $this->price_to_precision($symbol, $closePrice2);
             }
             $request['close'] = $close;
         }
-        $timeInForce = $this->safe_string_2($params, 'timeInForce', 'timeinforce');
+        $timeInForce = $this->safe_string_2($paramsOmitted2, 'timeInForce', 'timeinforce');
         if ($timeInForce !== null) {
             $request['timeinforce'] = $timeInForce;
         }
         $isMarket = ($type === 'market');
-        $postOnly = null;
-        list($postOnly, $params) = $this->handle_post_only($isMarket, false, $params);
-        if ($postOnly === true) {
-            $extendedPostFlags = ($flags !== null) ? $flags . ',post' : 'post';
+        list($postOnly, $paramsPostOnly) = $this->handle_post_only($isMarket, false, $paramsOmitted2);
+        if ($postOnly) {
+            $extendedPostFlags = 'post';
+            if ($flags !== null) {
+                $extendedPostFlags = $flags . ',post';
+            }
             $request['oflags'] = $extendedPostFlags;
         }
         if (($flags !== null) && !(is_array($request) && array_key_exists('oflags' ?? '', $request))) {
             $request['oflags'] = $flags;
         }
-        $params = $this->omit($params, array( 'timeInForce', 'reduceOnly', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset' ));
-        return array( $request, $params );
+        $paramsOmitted3 = $this->omit($paramsPostOnly, array( 'timeInForce', 'reduceOnly', 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset' ));
+        return array( $request, $paramsOmitted3 );
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): array {
@@ -2318,22 +2356,22 @@ class kraken extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        if ($market['spot'] !== true) {
-            throw new NotSupported($this->id . ' editOrder() does not support ' . $market['type'] . ' orders, only spot orders are accepted');
+        if (!$this->safe_bool($market, 'spot', false)) {
+            throw new NotSupported($this->id . ' editOrder() does not support ' . $this->safe_string($market, 'type', '') . ' orders, only spot orders are accepted');
         }
         $request = array(
             'txid' => $id,
         );
         $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'cl_ord_id');
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($params, array( 'clientOrderId', 'cl_ord_id' )) : $params;
         if ($clientOrderId !== null) {
             $request['cl_ord_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOrderId', 'cl_ord_id' ));
             $request = $this->omit($request, 'txid');
         }
         $isMarket = ($type === 'market');
         $postOnly = null;
-        list($postOnly, $params) = $this->handle_post_only($isMarket, false, $params);
-        if ($postOnly === true) {
+        list($postOnly, $paramsOmitted) = $this->handle_post_only($isMarket, false, $paramsOmitted);
+        if ($postOnly) {
             $request['post_only'] = 'true'; // not using boolean in this case, because the urlencodedNested transforms it into 'True' string
         }
         if ($amount !== null) {
@@ -2342,18 +2380,17 @@ class kraken extends Exchange {
         if ($price !== null) {
             $request['limit_price'] = $this->price_to_precision($symbol, $price);
         }
-        $allTriggerPrices = $this->safe_string_n($params, array( 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ));
+        $allTriggerPrices = $this->safe_string_n($paramsOmitted, array( 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent' ));
         if ($allTriggerPrices !== null) {
-            $offset = $this->safe_string($params, 'offset');
-            $params = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset' ));
+            $offset = $this->safe_string($paramsOmitted, 'offset');
+            $paramsOmitted = $this->omit($paramsOmitted, array( 'stopLossPrice', 'takeProfitPrice', 'trailingAmount', 'trailingPercent', 'trailingLimitAmount', 'trailingLimitPercent', 'offset' ));
             if ($offset !== null) {
-                $allTriggerPrices = $offset . $allTriggerPrices;
-                $request['trigger_price'] = $allTriggerPrices;
+                $request['trigger_price'] = $offset . $allTriggerPrices;
             } else {
                 $request['trigger_price'] = $this->price_to_precision($symbol, $allTriggerPrices);
             }
         }
-        $response = $this->privatePostAmendOrder($this->extend($request, $params));
+        $response = $this->privatePostAmendOrder($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "error": [],
@@ -2363,7 +2400,7 @@ class kraken extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -2389,7 +2426,7 @@ class kraken extends Exchange {
         $query = $params;
         if ($clientOrderId !== null) {
             $request['userref'] = $clientOrderId;
-            $query = $this->omit($params, array( 'userref', 'clientOrderId' ));
+            $query = $this->omit($query, array( 'userref', 'clientOrderId' ));
         }
         $response = $this->privatePostQueryOrders($this->extend($request, $query));
         //
@@ -2431,7 +2468,7 @@ class kraken extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         if (!(is_array($result) && array_key_exists($id ?? '', $result))) {
-            throw new OrderNotFound($this->id . ' fetchOrder() could not find order $id ' . $id);
+            throw new OrderNotFound($this->id . ' fetchOrder() could not find order id ' . $id);
         }
         return $this->parse_order($this->extend(array( 'id' => $id ), $result[$id]));
     }
@@ -2449,42 +2486,46 @@ class kraken extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?$id=trade-structure trade structures~
          */
-        $orderTrades = $this->safe_value($params, 'trades');
+        $orderTrades = $this->safe_list($params, 'trades');
         $tradeIds = array();
         if ($orderTrades === null) {
-            throw new ArgumentsRequired($this->id . " fetchOrderTrades() requires a unified order structure in the $params argument or a 'trades' param (an array of trade $id strings)");
+            throw new ArgumentsRequired($this->id . " fetchOrderTrades() requires a unified order structure in the params argument or a 'trades' param (an array of trade id strings)");
         } else {
             for ($i = 0; $i < count($orderTrades); $i++) {
-                $orderTrade = $orderTrades[$i];
-                if (gettype($orderTrade) === 'string') {
-                    $tradeIds[] = $orderTrade;
+                $orderTradeId = $this->safe_string($orderTrades, $i);
+                if ($orderTradeId !== null) {
+                    $tradeIds[] = $orderTradeId;
                 } else {
-                    $tradeIds[] = $orderTrade['id'];
+                    $tradeIds[] = $this->safe_string($orderTrades[$i], 'id');
                 }
             }
         }
         if ($this->markets === null) {
             $this->load_markets();
         }
-        if ($symbol !== null) {
-            $symbol = $this->symbol($symbol);
-        }
+        $symbolResolved = ($symbol !== null) ? $this->symbol($symbol) : $symbol;
         $options = $this->safe_dict($this->options, 'fetchOrderTrades', array());
         $batchSize = $this->safe_integer($options, 'batchSize', 20);
         $numTradeIds = count($tradeIds);
-        $numBatches = $this->parse_to_int($numTradeIds / $batchSize);
-        $numBatches = $this->sum($numBatches, 1);
-        $result = array();
-        for ($j = 0; $j < $numBatches; $j++) {
-            $requestIds = array();
-            for ($k = 0; $k < $batchSize; $k++) {
-                $index = $this->sum($j * $batchSize, $k);
-                if ($index < $numTradeIds) {
-                    $requestIds[] = $tradeIds[$index];
-                }
+        // full batches of batchSize ids, then the remainder (an empty one when the ids divide evenly)
+        $batches = array();
+        $batch = array();
+        for ($i = 0; $i < $numTradeIds; $i++) {
+            $tradeId = $this->safe_string($tradeIds, $i, '');
+            $batch[] = $tradeId;
+            $batchLength = count($batch);
+            if ($batchLength >= $batchSize) {
+                $fullBatch = implode(',', $batch);
+                $batches[] = $fullBatch;
+                $batch = array();
             }
+        }
+        $lastBatch = implode(',', $batch);
+        $batches[] = $lastBatch;
+        $result = array();
+        for ($j = 0; $j < count($batches); $j++) {
             $request = array(
-                'txid' => implode(',', $requestIds),
+                'txid' => $batches[$j],
             );
             $response = $this->privatePostQueryTrades($request);
             //
@@ -2508,19 +2549,23 @@ class kraken extends Exchange {
             //         }
             //     }
             //
-            $rawTrades = $this->safe_value($response, 'result');
+            $rawTrades = $this->safe_dict($response, 'result', array());
             $ids = is_array($rawTrades) ? array_keys($rawTrades) : array();
+            $rawTradesWithIds = array();
             for ($i = 0; $i < count($ids); $i++) {
-                $rawTrades[$ids[$i]]['id'] = $ids[$i];
+                $rawTradeId = $ids[$i];
+                $rawTradeWithId = $this->extend(array(), $rawTrades[$rawTradeId]);
+                $rawTradeWithId['id'] = $rawTradeId;
+                $rawTradesWithIds[$rawTradeId] = $rawTradeWithId;
             }
-            $trades = $this->parse_trades($rawTrades, null, $since, $limit);
-            $tradesFilteredBySymbol = $this->filter_by_symbol($trades, $symbol);
+            $trades = $this->parse_trades($this->to_array($rawTradesWithIds), null, $since, $limit);
+            $tradesFilteredBySymbol = $this->filter_by_symbol($trades, $symbolResolved);
             $result = $this->array_concat($result, $tradesFilteredBySymbol);
         }
         return $result;
     }
 
-    public function fetch_orders_by_ids(mixed $ids, ?string $symbol = null, $params = array()): array {
+    public function fetch_orders_by_ids(array $ids, ?string $symbol = null, $params = array()): array {
         /**
          * fetch $orders by the list of $order $id
          *
@@ -2578,12 +2623,12 @@ class kraken extends Exchange {
             $request['start'] = $this->parse_to_int($since / 1000);
         }
         $until = $this->safe_string_2($params, 'until', 'till');
+        $paramsOmitted = ($until !== null) ? $this->omit($params, array( 'until', 'till' )) : $params;
         if ($until !== null) {
-            $params = $this->omit($params, array( 'until', 'till' ));
             $untilDivided = Precise::string_div($until, '1000');
             $request['end'] = $this->parse_to_int(Precise::string_add($untilDivided, '1'));
         }
-        $response = $this->privatePostTradesHistory($this->extend($request, $params));
+        $response = $this->privatePostTradesHistory($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "error": [],
@@ -2615,14 +2660,18 @@ class kraken extends Exchange {
         $tradesResult = $this->safe_dict($response, 'result', array());
         $trades = $this->safe_dict($tradesResult, 'trades', array());
         $ids = is_array($trades) ? array_keys($trades) : array();
+        $tradesWithIds = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $trades[$ids[$i]]['id'] = $ids[$i];
+            $tradeId = $ids[$i];
+            $tradeWithId = $this->extend(array(), $trades[$tradeId]);
+            $tradeWithId['id'] = $tradeId;
+            $tradesWithIds[$tradeId] = $tradeWithId;
         }
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $tradesList = $this->to_array($trades);
+        $tradesList = $this->to_array($tradesWithIds);
         return $this->parse_trades($tradesList, $market, $since, $limit);
     }
 
@@ -2644,18 +2693,18 @@ class kraken extends Exchange {
         }
         $response = null;
         $requestId = $this->safe_value($params, 'userref', $id); // string or integer
-        $params = $this->omit($params, 'userref');
+        $paramsUserref = $this->omit($params, 'userref');
         $request = array(
             'txid' => $requestId, // order id or userref
         );
-        $clientOrderId = $this->safe_string_2($params, 'clientOrderId', 'cl_ord_id');
+        $clientOrderId = $this->safe_string_2($paramsUserref, 'clientOrderId', 'cl_ord_id');
+        $paramsOmitted = ($clientOrderId !== null) ? $this->omit($paramsUserref, array( 'clientOrderId', 'cl_ord_id' )) : $paramsUserref;
         if ($clientOrderId !== null) {
             $request['cl_ord_id'] = $clientOrderId;
-            $params = $this->omit($params, array( 'clientOrderId', 'cl_ord_id' ));
             $request = $this->omit($request, 'txid');
         }
         try {
-            $response = $this->privatePostCancelOrder($this->extend($request, $params));
+            $response = $this->privatePostCancelOrder($this->extend($request, $paramsOmitted));
             //
             //    {
             //        error: [],
@@ -2750,7 +2799,7 @@ class kraken extends Exchange {
             throw new ExchangeError($this->id . ' cancelAllOrdersAfter() missing timeout');
         }
         if ($timeout > 86400000) {
-            throw new BadRequest($this->id . ' cancelAllOrdersAfter $timeout should be less than 86400000 milliseconds');
+            throw new BadRequest($this->id . ' cancelAllOrdersAfter timeout should be less than 86400000 milliseconds');
         }
         if ($this->markets === null) {
             $this->load_markets();
@@ -2796,16 +2845,16 @@ class kraken extends Exchange {
             $request['start'] = $this->parse_to_int($since / 1000);
         }
         $userref = $this->safe_integer($params, 'userref');
+        $paramsOmitted = ($userref !== null) ? $this->omit($params, 'userref') : $params;
         if ($userref !== null) {
             $request['userref'] = $userref;
-            $params = $this->omit($params, 'userref');
         }
-        $clientOrderId = $this->safe_string($params, 'clientOrderId');
+        $clientOrderId = $this->safe_string($paramsOmitted, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['cl_ord_id'] = $clientOrderId;
-            $params = $this->omit($params, 'clientOrderId');
+            $paramsOmitted = $this->omit($paramsOmitted, 'clientOrderId');
         }
-        $response = $this->privatePostOpenOrders($this->extend($request, $params));
+        $response = $this->privatePostOpenOrders($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "error": [],
@@ -2882,17 +2931,17 @@ class kraken extends Exchange {
             $request['start'] = $this->parse_to_int($since / 1000);
         }
         $userref = $this->safe_integer($params, 'userref');
+        $paramsOmitted = ($userref !== null) ? $this->omit($params, 'userref') : $params;
         if ($userref !== null) {
             $request['userref'] = $userref;
-            $params = $this->omit($params, 'userref');
         }
-        $clientOrderId = $this->safe_string($params, 'clientOrderId');
+        $clientOrderId = $this->safe_string($paramsOmitted, 'clientOrderId');
         if ($clientOrderId !== null) {
             $request['cl_ord_id'] = $clientOrderId;
-            $params = $this->omit($params, 'clientOrderId');
+            $paramsOmitted = $this->omit($paramsOmitted, 'clientOrderId');
         }
-        list($request, $params) = $this->handle_until_option('end', $request, $params);
-        $response = $this->privatePostClosedOrders($this->extend($request, $params));
+        list($request, $paramsOmitted) = $this->handle_until_option('end', $request, $paramsOmitted);
+        $response = $this->privatePostClosedOrders($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "error":[],
@@ -2948,7 +2997,7 @@ class kraken extends Exchange {
         return $this->parse_orders($orders, $market, $since, $limit);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         // IFEX transaction states
         $statuses = array(
             'Initial' => 'pending',
@@ -3076,7 +3125,7 @@ class kraken extends Exchange {
         );
     }
 
-    public function parse_transactions_by_type(mixed $type, mixed $transactions, ?string $code = null, ?int $since = null, ?int $limit = null) {
+    public function parse_transactions_by_type(string $type, array $transactions, ?string $code = null, ?int $since = null, ?int $limit = null): array {
         $result = array();
         for ($i = 0; $i < count($transactions); $i++) {
             $transaction = $this->parse_transaction($this->extend(array(
@@ -3115,12 +3164,12 @@ class kraken extends Exchange {
             $request['start'] = Precise::string_div($sinceString, '1000');
         }
         $until = $this->safe_string_2($params, 'until', 'till');
+        $paramsOmitted = ($until !== null) ? $this->omit($params, array( 'until', 'till' )) : $params;
         if ($until !== null) {
-            $params = $this->omit($params, array( 'until', 'till' ));
             $untilDivided = Precise::string_div($until, '1000');
             $request['end'] = Precise::string_add($untilDivided, '1');
         }
-        $response = $this->privatePostDepositStatus($this->extend($request, $params));
+        $response = $this->privatePostDepositStatus($this->extend($request, $paramsOmitted));
         //
         //     {  error: [],
         //       "result": [ { "method": "Ether (Hex)",
@@ -3180,11 +3229,10 @@ class kraken extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchWithdrawals', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchWithdrawals', 'paginate', false);
         if ($paginate) {
-            $params['cursor'] = true;
-            return $this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, $limit, $params, 'next_cursor', 'cursor');
+            $paramsPaginate['cursor'] = true;
+            return $this->fetch_paginated_call_cursor('fetchWithdrawals', $code, $since, $limit, $paramsPaginate, 'next_cursor', 'cursor');
         }
         $request = array();
         if ($code !== null) {
@@ -3195,13 +3243,13 @@ class kraken extends Exchange {
             $sinceString = $this->number_to_string($since);
             $request['start'] = Precise::string_div($sinceString, '1000');
         }
-        $until = $this->safe_string_2($params, 'until', 'till');
+        $until = $this->safe_string_2($paramsPaginate, 'until', 'till');
+        $paramsOmitted = ($until !== null) ? $this->omit($paramsPaginate, array( 'until', 'till' )) : $paramsPaginate;
         if ($until !== null) {
-            $params = $this->omit($params, array( 'until', 'till' ));
             $untilDivided = Precise::string_div($until, '1000');
             $request['end'] = Precise::string_add($untilDivided, '1');
         }
-        $response = $this->privatePostWithdrawStatus($this->extend($request, $params));
+        $response = $this->privatePostWithdrawStatus($this->extend($request, $paramsOmitted));
         //
         // with no pagination
         //     {  error: [],
@@ -3240,22 +3288,20 @@ class kraken extends Exchange {
         //        }
         //     }
         //
-        $rawWithdrawals = null;
-        $result = $this->safe_value($response, 'result');
-        if ((gettype($result) !== 'array' || array_keys($result) !== array_keys(array_keys($result)))) {
-            $rawWithdrawals = $this->add_pagination_cursor_to_result($result);
-        } else {
-            $rawWithdrawals = $result;
+        $resultList = $this->safe_list($response, 'result');
+        if ($resultList !== null) {
+            return $this->parse_transactions_by_type('withdrawal', $resultList, $code, $since, $limit);
         }
+        $rawWithdrawals = $this->add_pagination_cursor_to_result($this->safe_dict($response, 'result', array()));
         return $this->parse_transactions_by_type('withdrawal', $rawWithdrawals, $code, $since, $limit);
     }
 
-    public function add_pagination_cursor_to_result(mixed $result) {
+    public function add_pagination_cursor_to_result(array $result): array {
         $cursor = $this->safe_string($result, 'next_cursor');
-        $data = $this->safe_value($result, 'withdrawals');
+        $data = $this->safe_list($result, 'withdrawals', array());
         $dataLength = count($data);
         if ($cursor !== null && $dataLength > 0) {
-            $last = $data[$dataLength - 1];
+            $last = $this->extend(array(), $data[$dataLength - 1]);
             $last['next_cursor'] = $cursor;
             $data[$dataLength - 1] = $last;
         }
@@ -3319,7 +3365,8 @@ class kraken extends Exchange {
         //         ]
         //     }
         //
-        return $this->safe_value($response, 'result');
+        $result = $this->safe_list($response, 'result', array());
+        return $result;
     }
 
     public function fetch_deposit_address(string $code, $params = array()): array {
@@ -3337,19 +3384,21 @@ class kraken extends Exchange {
         }
         $currency = $this->currency($code);
         $network = $this->safe_string_upper($params, 'network');
-        $networks = $this->safe_dict($this->options, 'networks', array());
-        $network = $this->safe_string($networks, $network, $network); // support ETH > ERC20 aliases
-        $params = $this->omit($params, 'network');
+        if ($network !== null) {
+            $network = $this->safe_string($this->networkAliases, $network, $network);
+        }
+        $paramsOmitted = $this->omit($params, 'network');
+        $codeResolved = $code;
         if (($code === 'USDT') && ($network === 'TRC20')) {
-            $code = $code . '-' . $network;
+            $codeResolved = $code . '-' . $network;
         }
         $defaultDepositMethods = $this->safe_dict($this->options, 'depositMethods', array());
-        $defaultDepositMethod = $this->safe_string($defaultDepositMethods, $code);
-        $depositMethod = $this->safe_string($params, 'method', $defaultDepositMethod);
+        $defaultDepositMethod = $this->safe_string($defaultDepositMethods, $codeResolved);
+        $depositMethod = $this->safe_string($paramsOmitted, 'method', $defaultDepositMethod);
         // if the user has specified an exchange-specific method in params
         // we pass it as is, otherwise we take the 'network' unified param
         if ($depositMethod === null) {
-            $depositMethods = $this->fetch_deposit_methods($code);
+            $depositMethods = $this->fetch_deposit_methods($codeResolved);
             if ($network !== null) {
                 // find best matching deposit method, or fallback to the first one
                 for ($i = 0; $i < count($depositMethods); $i++) {
@@ -3373,7 +3422,7 @@ class kraken extends Exchange {
             'asset' => $currency['id'],
             'method' => $depositMethod,
         );
-        $response = $this->privatePostDepositAddresses($this->extend($request, $params));
+        $response = $this->privatePostDepositAddresses($this->extend($request, $paramsOmitted));
         //
         //     {
         //         "error":[],
@@ -3385,12 +3434,12 @@ class kraken extends Exchange {
         $result = $this->safe_list($response, 'result', array());
         $firstResult = $this->safe_dict($result, 0, array());
         if ($firstResult === null) {
-            throw new InvalidAddress($this->id . ' privatePostDepositAddresses() returned no addresses for ' . $code);
+            throw new InvalidAddress($this->id . ' privatePostDepositAddresses() returned no addresses for ' . $codeResolved);
         }
         return $this->parse_deposit_address($firstResult, $currency);
     }
 
-    public function parse_deposit_address(mixed $depositAddress, ?array $currency = null): array {
+    public function parse_deposit_address(array $depositAddress, ?array $currency = null): array {
         //
         //     {
         //         "address":"0x77b5051f97efa9cc52c9ad5b023a53fc15c200d3",
@@ -3399,8 +3448,8 @@ class kraken extends Exchange {
         //
         $address = $this->safe_string($depositAddress, 'address');
         $tag = $this->safe_string($depositAddress, 'tag');
-        $currency = $this->safe_currency(null, $currency);
-        $code = $currency['code'];
+        $currencyResolved = $this->safe_currency(null, $currency);
+        $code = $this->safe_string($currencyResolved, 'code');
         $this->check_address($address);
         return array(
             'info' => $depositAddress,
@@ -3411,7 +3460,7 @@ class kraken extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): array {
+    public function withdraw(string $code, float $amount, string $address, $params = array()): array {
         /**
          * make a withdrawal
          *
@@ -3420,12 +3469,14 @@ class kraken extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to, not required can be '' or null/none/null
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
-        if (is_array($params) && array_key_exists('key' ?? '', $params)) {
+        $tagAndParams = $this->handle_param_string($params, 'tag');
+        $tagWithdrawTag = $tagAndParams[0];
+        $paramsWithdrawTag = $tagAndParams[1];
+        if (is_array($paramsWithdrawTag) && array_key_exists('key' ?? '', $paramsWithdrawTag)) {
             $this->load_markets();
             $currency = $this->currency($code);
             $request = array(
@@ -3435,9 +3486,9 @@ class kraken extends Exchange {
             );
             if ($address !== null && $address !== '') {
                 $request['address'] = $address;
-                $this->check_address($address);
+                $this->check_address($address, $code, $tagWithdrawTag);
             }
-            $response = $this->privatePostWithdraw($this->extend($request, $params));
+            $response = $this->privatePostWithdraw($this->extend($request, $paramsWithdrawTag));
             //
             //     {
             //         "error": [],
@@ -3516,10 +3567,10 @@ class kraken extends Exchange {
         //         ]
         //     }
         //
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $result = $this->safe_list($response, 'result');
-        $results = $this->parse_positions($result, $symbols);
-        return $this->filter_by_array_positions($results, 'symbol', $symbols, false);
+        $results = $this->parse_positions($result, $symbolsNormalized);
+        return $this->filter_by_array_positions($results, 'symbol', $symbolsNormalized);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3538,7 +3589,10 @@ class kraken extends Exchange {
         //
         $marketId = $this->safe_string($position, 'pair');
         $rawSide = $this->safe_string($position, 'type');
-        $side = ($rawSide === 'buy') ? 'long' : 'short';
+        $side = 'short';
+        if ($rawSide === 'buy') {
+            $side = 'long';
+        }
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
@@ -3571,7 +3625,7 @@ class kraken extends Exchange {
         ));
     }
 
-    public function parse_account_type(mixed $account) {
+    public function parse_account_type(string $account): ?string {
         $accountByType = array(
             'spot' => 'Spot Wallet',
             'swap' => 'Futures Wallet',
@@ -3620,7 +3674,7 @@ class kraken extends Exchange {
             'asset' => $currency['id'],
         );
         if ($fromAccountParsed !== 'Spot Wallet') {
-            throw new BadRequest($this->id . ' $transfer cannot $transfer from ' . $fromAccountParsed . ' to ' . $toAccountParsed . '. Use krakenfutures instead to $transfer from the futures account.');
+            throw new BadRequest($this->id . ' transfer cannot transfer from ' . $fromAccountParsed . ' to ' . $toAccountParsed . '. Use krakenfutures instead to transfer from the futures account.');
         }
         $response = $this->privatePostWalletTransfer($this->extend($request, $params));
         //
@@ -3667,14 +3721,15 @@ class kraken extends Exchange {
         );
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $url = '/' . $this->version . '/' . $api . '/' . $path;
-        if ($api === 'public') {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $url = '/' . $this->version . '/' . $apiName . '/' . $path;
+        if ($apiName === 'public') {
             if (count($params) > 0) {
                 // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
                 $url .= '?' . $this->urlencode_nested($params);
             }
-        } elseif ($api === 'private') {
+        } elseif ($apiName === 'private') {
             $price = $this->safe_string($params, 'price');
             $isTriggerPercent = false;
             if ($price !== null) {
@@ -3683,73 +3738,84 @@ class kraken extends Exchange {
             $isCancelOrderBatch = ($path === 'CancelOrderBatch');
             $isBatchOrder = ($path === 'AddOrderBatch');
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
-            if ($isCancelOrderBatch || $isTriggerPercent || $isBatchOrder) {
-                $body = $this->json($this->extend(array( 'nonce' => $nonce ), $params));
+            // kraken rejects a nonce that is not greater than the previous one for the key (EAPI:Invalid nonce)
+            $nonce = (string) $this->incrementing_nonce();
+            $isJsonBody = $isCancelOrderBatch || $isTriggerPercent || $isBatchOrder;
+            // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
+            $bodySigned = null;
+            if ($isJsonBody) {
+                $bodySigned = $this->json($this->extend(array( 'nonce' => $nonce ), $params));
             } else {
-                // rawencode is used to address https://github.com/ccxt/ccxt/issues/12872
-                $body = $this->urlencode_nested($this->extend(array( 'nonce' => $nonce ), $params));
+                $bodySigned = $this->urlencode_nested($this->extend(array( 'nonce' => $nonce ), $params));
             }
-            $auth = $this->encode($nonce . $body);
+            $auth = $this->encode($nonce . $bodySigned);
             $hash = $this->hash($auth, 'sha256', 'binary');
             $binary = $this->encode($url);
             $binhash = $this->binary_concat($binary, $hash);
             $secret = base64_decode($this->secret);
             $signature = $this->hmac($binhash, $secret, 'sha512', 'base64');
-            $headers = array(
+            $headersSigned = array(
                 'API-Key' => $this->apiKey,
                 'API-Sign' => $signature,
             );
-            if ($isCancelOrderBatch || $isTriggerPercent || $isBatchOrder) {
-                $headers['Content-Type'] = 'application/json';
+            if ($isJsonBody) {
+                $headersSigned['Content-Type'] = 'application/json';
             } else {
-                $headers['Content-Type'] = 'application/x-www-form-urlencoded';
+                $headersSigned['Content-Type'] = 'application/x-www-form-urlencoded';
             }
+            $baseApiUrl = $this->safe_string($this->urls['api'], $apiName);
+            if ($baseApiUrl === null) {
+                throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+            }
+            $urlSigned = $baseApiUrl . $url;
+            return array( 'url' => $urlSigned, 'method' => $method, 'body' => $bodySigned, 'headers' => $headersSigned );
         } else {
             $url = '/' . $path;
         }
-        $url = $this->urls['api'][$api] . $url;
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        return array( 'url' => $apiUrl . $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function nonce(): float {
-        return $this->milliseconds() - $this->options['timeDifference'];
+    public function nonce(): int {
+        return $this->milliseconds() - $this->safe_integer($this->options, 'timeDifference', 0);
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($code === 520) {
             throw new ExchangeNotAvailable($this->id . ' ' . (string) $code . ' ' . $reason);
         }
         if ($response === null) {
             return null;
         }
-        if ($body[0] === '{') {
-            if (gettype($response) !== 'string') {
-                $message = $this->id . ' ' . $body;
-                if (is_array($response) && array_key_exists('error' ?? '', $response)) {
-                    $numErrors = count($response['error']);
-                    if ($numErrors > 0) {
-                        for ($i = 0; $i < count($response['error']); $i++) {
-                            $error = $response['error'][$i];
+        if ($this->safe_string($body, 0) === '{') {
+            $message = $this->id . ' ' . $body;
+            $errors = $this->safe_list($response, 'error');
+            if ($errors !== null) {
+                $numErrors = count($errors);
+                if ($numErrors > 0) {
+                    for ($i = 0; $i < $numErrors; $i++) {
+                        $error = $this->safe_string($errors, $i);
+                        $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $message);
+                        $this->throw_broadly_matched_exception($this->exceptions['broad'], $error, $message);
+                    }
+                    throw new ExchangeError($message);
+                }
+            }
+            // handleCreateOrdersErrors:
+            $result = $this->safe_dict($response, 'result');
+            if ($result !== null) {
+                if (is_array($result) && array_key_exists('orders' ?? '', $result)) {
+                    $orders = $this->safe_list($result, 'orders', array());
+                    for ($i = 0; $i < count($orders); $i++) {
+                        $order = $this->safe_dict($orders, $i);
+                        $error = $this->safe_string($order, 'error');
+                        if ($error !== null) {
                             $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $message);
                             $this->throw_broadly_matched_exception($this->exceptions['broad'], $error, $message);
-                        }
-                        throw new ExchangeError($message);
-                    }
-                }
-                // handleCreateOrdersErrors:
-                if (is_array($response) && array_key_exists('result' ?? '', $response)) {
-                    $result = $this->safe_dict($response, 'result', array());
-                    if (is_array($result) && array_key_exists('orders' ?? '', $result)) {
-                        $orders = $this->safe_list($result, 'orders', array());
-                        for ($i = 0; $i < count($orders); $i++) {
-                            $order = $orders[$i];
-                            $error = $this->safe_string($order, 'error');
-                            if ($error !== null) {
-                                $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $message);
-                                $this->throw_broadly_matched_exception($this->exceptions['broad'], $error, $message);
-                                throw new ExchangeError($message);
-                            }
+                            throw new ExchangeError($message);
                         }
                     }
                 }

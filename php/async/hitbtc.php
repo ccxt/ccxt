@@ -20,7 +20,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class hitbtc extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'hitbtc',
             'name' => 'HitBTC',
@@ -30,6 +30,7 @@ class hitbtc extends Exchange {
             // 20 requests per second => ( 1000ms / rateLimit ) / 20 = cost = 15 (All Other)
             'rateLimit' => 3.333, // TODO: optimize https://api.hitbtc.com/#rate-limiting
             'version' => '3',
+            'userAgent' => $this->userAgents['chrome'], // the public API rejects the default Python User-Agent
             'has' => array(
                 'CORS' => false,
                 'spot' => true,
@@ -491,14 +492,14 @@ class hitbtc extends Exchange {
             'options' => array(
                 'defaultNetwork' => 'ERC20',
                 'defaultNetworks' => array(
-                    'ETH' => 'ETH',
+                    'ETH' => 'ERC20',
                     'USDT' => 'TRC20',
                 ),
                 'networks' => array(
                     // mainnet network ids are in lowercase for BTC & ETH
                     'BTC' => 'btc',
                     'OMNI' => 'BTC',
-                    'ETH' => 'eth',
+                    // native ETH mainnet id is 'eth', ERC20 tokens use 'ETH'
                     'ERC20' => 'ETH',
                     'ETC' => 'ETC',
                     'BEP20' => 'BSC',
@@ -780,7 +781,7 @@ class hitbtc extends Exchange {
         ));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
@@ -835,7 +836,7 @@ class hitbtc extends Exchange {
             if (str_ends_with($id, '_BQX')) {
                 continue; // seems like an invalid symbol and if we try to access it individually we get: {"timestamp":"2023-09-02T14:38:20.351Z","error":{"description":"Try get /public/symbol, to get list of all available symbols.","code":2001,"message":"No such symbol: EOSUSD_BQX"},"path":"/api/3/public/symbol/EOSUSD_BQX","requestId":"e1e9fce6-16374591"}
             }
-            $market = $this->safe_value($response, $id);
+            $market = $this->safe_dict($response, $id);
             $marketType = $this->safe_string($market, 'type');
             $expiry = $this->safe_integer($market, 'expiry');
             $contract = ($marketType === 'futures');
@@ -850,6 +851,9 @@ class hitbtc extends Exchange {
             $feeCurrencyId = $this->safe_string($market, 'fee_currency');
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $feeCurrency = $this->safe_currency_code($feeCurrencyId);
             $settleId = null;
             $settle = null;
@@ -861,12 +865,13 @@ class hitbtc extends Exchange {
             if ($contract) {
                 $contractSize = $this->parse_number('1');
                 $settleId = $feeCurrencyId;
-                $settle = $this->safe_currency_code($settleId);
-                $linear = (($quote !== null) && ($quote === $settle));
+                $settleCode = $this->safe_currency_code($settleId);
+                $settle = $settleCode;
+                $linear = ($quote === $settleCode);
                 $inverse = !$linear;
-                $symbol = $symbol . ':' . $settle;
+                $symbol = $base . '/' . $quote . ':' . $settle;
                 if ($future) {
-                    $symbol = $symbol . '-' . $expiry;
+                    $symbol = $base . '/' . $quote . ':' . $settle . '-' . $this->safe_string($market, 'expiry', '');
                     $type = 'future';
                 } else {
                     $type = 'swap';
@@ -993,16 +998,21 @@ class hitbtc extends Exchange {
     }
 
     public function parse_currency(array $currency): array {
-        $currencyId = $currency['_coin_id'];
+        $currencyId = $this->safe_string($currency, '_coin_id');
         $code = $this->safe_currency_code($currencyId);
-        $entry = $currency;
-        $rawNetworks = $this->safe_list($entry, 'networks', array());
+        $rawNetworks = $this->safe_list($currency, 'networks', array());
         $networks = array();
         for ($j = 0; $j < count($rawNetworks); $j++) {
             $rawNetwork = $rawNetworks[$j];
             $networkId = $this->safe_string_2($rawNetwork, 'protocol', 'network');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            $networkCode = ($networkCode !== null) ? strtoupper($networkCode) : $code; // as hitbtc is white label, ensure we safeguard from possible bugs
+            $rawNetworkCode = $this->network_id_to_code($networkId, $code);
+            $networkCodeUpper = ($rawNetworkCode !== null) ? strtoupper($rawNetworkCode) : null;
+            $networkCode = null;
+            if ($networkCodeUpper !== null) {
+                $networkCode = $this->safe_string($this->networkAliases, $networkCodeUpper, $networkCodeUpper);
+            } else {
+                $networkCode = $code; // as hitbtc is white label, ensure we safeguard from possible bugs
+            }
             if ($networkCode !== null) {
                 $networks[$networkCode] = array(
                     'info' => $rawNetwork,
@@ -1023,14 +1033,14 @@ class hitbtc extends Exchange {
             }
         }
         return $this->safe_currency_structure(array(
-            'info' => $entry,
+            'info' => $currency,
             'code' => $code,
             'id' => $currencyId,
-            'precision' => $this->safe_number($entry, 'precision_transfer'),
-            'name' => $this->safe_string($entry, 'full_name'),
-            'active' => $this->safe_bool($entry, 'delisted') !== true,
-            'deposit' => $this->safe_bool($entry, 'payin_enabled'),
-            'withdraw' => $this->safe_bool($entry, 'payout_enabled'),
+            'precision' => $this->safe_number($currency, 'precision_transfer'),
+            'name' => $this->safe_string($currency, 'full_name'),
+            'active' => !$this->safe_bool($currency, 'delisted', false),
+            'deposit' => $this->safe_bool($currency, 'payin_enabled'),
+            'withdraw' => $this->safe_bool($currency, 'payout_enabled'),
             'networks' => $networks,
             'fee' => null,
             'limits' => array(
@@ -1064,16 +1074,20 @@ class hitbtc extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $network = $this->safe_string_upper($params, 'network');
+        $networkInput = $this->safe_string_upper($params, 'network');
+        $network = ($networkInput !== null) ? $this->safe_string($this->networkAliases, $networkInput, $networkInput) : null;
         if (($network !== null) && ($code === 'USDT')) {
             $networks = $this->safe_dict($this->options, 'networks');
             $parsedNetwork = $this->safe_string($networks, $network);
             if ($parsedNetwork !== null) {
                 $request['currency'] = $parsedNetwork;
             }
-            $params = $this->omit($params, 'network');
         }
-        $response = Async\await($this->privatePostWalletCryptoAddress($this->extend($request, $params)));
+        $paramsOmitted = $params;
+        if (($network !== null) && ($code === 'USDT')) {
+            $paramsOmitted = $this->omit($paramsOmitted, 'network');
+        }
+        $response = Async\await($this->privatePostWalletCryptoAddress($this->extend($request, $paramsOmitted)));
         //
         //  {"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}
         //
@@ -1108,16 +1122,20 @@ class hitbtc extends Exchange {
         $request = array(
             'currency' => $currency['id'],
         );
-        $network = $this->safe_string_upper($params, 'network');
+        $networkInput = $this->safe_string_upper($params, 'network');
+        $network = ($networkInput !== null) ? $this->safe_string($this->networkAliases, $networkInput, $networkInput) : null;
         if (($network !== null) && ($code === 'USDT')) {
             $networks = $this->safe_dict($this->options, 'networks');
             $parsedNetwork = $this->safe_string($networks, $network);
             if ($parsedNetwork !== null) {
                 $request['currency'] = $parsedNetwork;
             }
-            $params = $this->omit($params, 'network');
         }
-        $response = Async\await($this->privateGetWalletCryptoAddress($this->extend($request, $params)));
+        $paramsOmitted = $params;
+        if (($network !== null) && ($code === 'USDT')) {
+            $paramsOmitted = $this->omit($paramsOmitted, 'network');
+        }
+        $response = Async\await($this->privateGetWalletCryptoAddress($this->extend($request, $paramsOmitted)));
         //
         //  [{"currency":"ETH","address":"0xd0d9aea60c41988c3e68417e2616065617b7afd3"}]
         //
@@ -1135,10 +1153,10 @@ class hitbtc extends Exchange {
         );
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance_list(array $response): array {
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($response); $i++) {
-            $entry = $response[$i];
+            $entry = $this->safe_dict($response, $i);
             $currencyId = $this->safe_string($entry, 'currency');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1167,18 +1185,18 @@ class hitbtc extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=balance-structure balance structure~
          */
         $type = $this->safe_string_lower($params, 'type', 'spot');
-        $params = $this->omit($params, array( 'type' ));
+        $paramsOmitted = $this->omit($params, array( 'type' ));
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
         $account = ($type === null) ? null : $this->safe_string($accountsByType, $type, $type);
         if ($account === 'wallet') {
-            $response = Async\await($this->privateGetWalletBalance($params));
+            $response = Async\await($this->privateGetWalletBalance($paramsOmitted));
         } elseif ($account === 'spot') {
-            $response = Async\await($this->privateGetSpotBalance($params));
+            $response = Async\await($this->privateGetSpotBalance($paramsOmitted));
         } elseif ($account === 'derivatives') {
-            $response = Async\await($this->privateGetFuturesBalance($params));
+            $response = Async\await($this->privateGetFuturesBalance($paramsOmitted));
         } else {
             $keys = is_array($accountsByType) ? array_keys($accountsByType) : array();
-            throw new BadRequest($this->id . ' fetchBalance() $type parameter must be one of ' . implode(', ', $keys));
+            throw new BadRequest($this->id . ' fetchBalance() type parameter must be one of ' . implode(', ', $keys));
         }
         //
         //     [
@@ -1191,7 +1209,7 @@ class hitbtc extends Exchange {
         //       ...
         //     ]
         //
-        return $this->parse_balance($response);
+        return $this->parse_balance_list($response);
     }
 
     public function fetch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -1249,10 +1267,10 @@ class hitbtc extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array();
-        if ($symbols !== null) {
-            $marketIds = $this->market_ids($symbols);
+        if ($symbolsNormalized !== null) {
+            $marketIds = $this->market_ids($symbolsNormalized);
             $delimited = implode(',', $marketIds);
             $request['symbols'] = $delimited;
         }
@@ -1277,11 +1295,11 @@ class hitbtc extends Exchange {
         for ($i = 0; $i < count($keys); $i++) {
             $marketId = $keys[$i];
             $market = $this->safe_market($marketId);
-            $symbol = $market['symbol'];
+            $symbol = $this->safe_symbol($marketId, $market);
             $entry = $this->safe_dict($response, $marketId, array());
             $result[$symbol] = $this->parse_ticker($entry, $market);
         }
-        return $this->filter_by_array_tickers($result, 'symbol', $symbols);
+        return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
 
     public function parse_ticker(array $ticker, ?array $market = null): array {
@@ -1298,7 +1316,7 @@ class hitbtc extends Exchange {
         //       "timestamp": "2021-10-22T07:29:14.585Z"
         //     }
         //
-        $timestamp = $this->parse8601($ticker['timestamp']);
+        $timestamp = $this->parse8601($this->safe_string($ticker, 'timestamp'));
         $symbol = $this->safe_symbol(null, $market);
         $baseVolume = $this->safe_string($ticker, 'volume');
         $quoteVolume = $this->safe_string($ticker, 'volume_quote');
@@ -1409,23 +1427,21 @@ class hitbtc extends Exchange {
         if ($since !== null) {
             $request['from'] = $since;
         }
-        $marketType = null;
-        $marginMode = null;
         $response = array();
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchMyTrades', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMyTrades', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchMyTrades', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotHistoryTrade($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesHistoryTrade($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchMyTrades() not support this $market type');
+                throw new NotSupported($this->id . ' fetchMyTrades() not support this market type');
             }
         }
         return $this->parse_trades($response, $market, $since, $limit);
@@ -1488,20 +1504,21 @@ class hitbtc extends Exchange {
         //      "liquidation": false
         //  }
         //
-        $timestamp = $this->parse8601($trade['timestamp']);
+        $timestamp = $this->parse8601($this->safe_string($trade, 'timestamp'));
         $marketId = $this->safe_string($trade, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_symbol($marketId, $marketResolved);
         $fee = null;
         $feeCostString = $this->safe_string($trade, 'fee');
         $taker = $this->safe_bool($trade, 'taker');
+        $takerOrMaker = null;
         if ($taker !== null) {
-            $takerOrMaker = ($taker === true) ? 'taker' : 'maker';
+            $takerOrMaker = ($taker) ? 'taker' : 'maker';
         } else {
             $takerOrMaker = 'taker'; // the only case when `taker` field is missing, is public fetchTrades and it must be taker
         }
         if ($feeCostString !== null) {
-            $info = $this->safe_dict($market, 'info', array());
+            $info = $this->safe_dict($marketResolved, 'info', array());
             $feeCurrency = $this->safe_string($info, 'fee_currency');
             $feeCurrencyCode = $this->safe_currency_code($feeCurrency);
             $fee = array(
@@ -1531,14 +1548,14 @@ class hitbtc extends Exchange {
             'amount' => $amountString,
             'cost' => null,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function fetch_transactions_helper(?string $types, ?string $code, ?int $since, ?int $limit, array $params): PromiseInterface {
+    public function fetch_transactions_helper(?string $types, ?string $code, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_transactions_helper(...))($types, $code, $since, $limit, $params);
     }
 
-    private function do_fetch_transactions_helper(?string $types, ?string $code, ?int $since, ?int $limit, array $params) {
+    private function do_fetch_transactions_helper(?string $types, ?string $code, ?int $since = null, ?int $limit = null, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -1548,7 +1565,7 @@ class hitbtc extends Exchange {
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
-            $request['currencies'] = $currency['id'];
+            $request['currencies'] = $this->safe_string($currency, 'id');
         }
         if ($since !== null) {
             $request['from'] = $this->iso8601($since);
@@ -1584,7 +1601,7 @@ class hitbtc extends Exchange {
         return $this->parse_transactions($response, $currency, $since, $limit, $params);
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             'CREATED' => 'pending',
             'PENDING' => 'pending',
@@ -1652,8 +1669,7 @@ class hitbtc extends Exchange {
         $addressTo = $address;
         $tag = $this->safe_string($native, 'payment_id');
         $tagTo = $tag;
-        $sender = $this->safe_value($native, 'senders');
-        $addressFrom = $this->safe_string($sender, 0);
+        $addressFrom = $this->safe_string($this->safe_list($native, 'senders', array()), 0);
         $amount = $this->safe_number($native, 'amount');
         $subType = $this->safe_string($transaction, 'subtype');
         $internal = $subType === 'OFFCHAIN';
@@ -1700,7 +1716,7 @@ class hitbtc extends Exchange {
         /**
          * fetch history of deposits and withdrawals
          *
-         * @see https://api.hitbtc.com/#get-transactions-history
+         * @see https://api.hitbtc.com/#get-$transactions-history
          *
          * @param {string} [$code] unified currency $code for the currency of the deposit/withdrawals, default is null
          * @param {int} [$since] timestamp in ms of the earliest deposit/withdrawal, default is null
@@ -1708,7 +1724,8 @@ class hitbtc extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        return Async\await($this->fetch_transactions_helper('DEPOSIT,WITHDRAW', $code, $since, $limit, $params));
+        $transactions = Async\await($this->fetch_transactions_helper('DEPOSIT,WITHDRAW', $code, $since, $limit, $params));
+        return $this->to_array($transactions);
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1719,7 +1736,7 @@ class hitbtc extends Exchange {
         /**
          * fetch all deposits made to an account
          *
-         * @see https://api.hitbtc.com/#get-transactions-history
+         * @see https://api.hitbtc.com/#get-$transactions-history
          *
          * @param {string} $code unified currency $code
          * @param {int} [$since] the earliest time in ms to fetch deposits for
@@ -1727,7 +1744,8 @@ class hitbtc extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
-        return Async\await($this->fetch_transactions_helper('DEPOSIT', $code, $since, $limit, $params));
+        $transactions = Async\await($this->fetch_transactions_helper('DEPOSIT', $code, $since, $limit, $params));
+        return $this->to_array($transactions);
     }
 
     public function fetch_withdrawals(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1738,7 +1756,7 @@ class hitbtc extends Exchange {
         /**
          * fetch all withdrawals made from an account
          *
-         * @see https://api.hitbtc.com/#get-transactions-history
+         * @see https://api.hitbtc.com/#get-$transactions-history
          *
          * @param {string} $code unified currency $code
          * @param {int} [$since] the earliest time in ms to fetch withdrawals for
@@ -1746,7 +1764,8 @@ class hitbtc extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=transaction-structure transaction structures~
          */
-        return Async\await($this->fetch_transactions_helper('WITHDRAW', $code, $since, $limit, $params));
+        $transactions = Async\await($this->fetch_transactions_helper('WITHDRAW', $code, $since, $limit, $params));
+        return $this->to_array($transactions);
     }
 
     public function fetch_order_books(?array $symbols = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1867,7 +1886,7 @@ class hitbtc extends Exchange {
         } elseif ($market['type'] === 'swap') {
             $response = Async\await($this->privateGetFuturesFeeSymbol($this->extend($request, $params)));
         } else {
-            throw new NotSupported($this->id . ' fetchTradingFee() not support this $market type');
+            throw new NotSupported($this->id . ' fetchTradingFee() not support this market type');
         }
         //
         //     {
@@ -1914,8 +1933,8 @@ class hitbtc extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $fee = $this->parse_trading_fee($response[$i]);
-            $symbol = $fee['symbol'];
+            $fee = $this->parse_trading_fee($this->extend(array(), $this->safe_dict($response, $i, array())));
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -1948,10 +1967,9 @@ class hitbtc extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, 1000));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 1000));
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1961,21 +1979,21 @@ class hitbtc extends Exchange {
         if ($since !== null) {
             $request['from'] = $this->iso8601($since);
         }
-        list($request, $params) = $this->handle_until_option('until', $request, $params);
         if ($limit !== null) {
             $request['limit'] = min($limit, 1000);
         }
-        $price = $this->safe_string($params, 'price');
-        $params = $this->omit($params, 'price');
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('until', $request, $paramsPaginate);
+        $price = $this->safe_string($paramsUntil, 'price');
+        $paramsOmitted = $this->omit($paramsUntil, 'price');
         $response = array();
         if ($price === 'mark') {
-            $response = Async\await($this->publicGetPublicFuturesCandlesMarkPriceSymbol($this->extend($request, $params)));
+            $response = Async\await($this->publicGetPublicFuturesCandlesMarkPriceSymbol($this->extend($requestUntil, $paramsOmitted)));
         } elseif ($price === 'index') {
-            $response = Async\await($this->publicGetPublicFuturesCandlesIndexPriceSymbol($this->extend($request, $params)));
+            $response = Async\await($this->publicGetPublicFuturesCandlesIndexPriceSymbol($this->extend($requestUntil, $paramsOmitted)));
         } elseif ($price === 'premiumIndex') {
-            $response = Async\await($this->publicGetPublicFuturesCandlesPremiumIndexSymbol($this->extend($request, $params)));
+            $response = Async\await($this->publicGetPublicFuturesCandlesPremiumIndexSymbol($this->extend($requestUntil, $paramsOmitted)));
         } else {
-            $response = Async\await($this->publicGetPublicCandlesSymbol($this->extend($request, $params)));
+            $response = Async\await($this->publicGetPublicCandlesSymbol($this->extend($requestUntil, $paramsOmitted)));
         }
         //
         // Spot and Swap
@@ -2077,26 +2095,31 @@ class hitbtc extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchClosedOrders', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchClosedOrders', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchClosedOrders', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchClosedOrders', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotHistoryOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesHistoryOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchClosedOrders() not support this $market type');
+                throw new NotSupported($this->id . ' fetchClosedOrders() not support this market type');
             }
         }
         $parsed = $this->parse_orders($response, $market, $since, $limit);
-        return $this->filter_by_array($parsed, 'status', array( 'closed', 'canceled' ), false);
+        $result = array();
+        for ($i = 0; $i < count($parsed); $i++) {
+            $status = $this->safe_string($parsed[$i], 'status');
+            if (($status === 'closed') || ($status === 'canceled')) {
+                $result[] = $parsed[$i];
+            }
+        }
+        return $result;
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -2105,18 +2128,18 @@ class hitbtc extends Exchange {
 
     private function do_fetch_order(string $id, ?string $symbol = null, $params = array()) {
         /**
-         * fetches information on an $order made by the user
+         * fetches information on an order made by the user
          *
          * @see https://api.hitbtc.com/#spot-orders-history
          * @see https://api.hitbtc.com/#futures-orders-history
          * @see https://api.hitbtc.com/#margin-orders-history
          *
-         * @param {string} $id $order $id
-         * @param {string} $symbol unified $symbol of the $market the $order was made in
+         * @param {string} $id order $id
+         * @param {string} $symbol unified $symbol of the $market the order was made in
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported
-         * @param {bool} [$params->margin] true for fetching a margin $order
-         * @return {array} An ~@link https://docs.ccxt.com/?$id=$order-structure $order structure~
+         * @param {bool} [$params->margin] true for fetching a margin order
+         * @return {array} An ~@link https://docs.ccxt.com/?$id=order-structure order structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -2128,22 +2151,20 @@ class hitbtc extends Exchange {
         $request = array(
             'client_order_id' => $id,
         );
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOrder', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrder', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrder', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotHistoryOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesHistoryOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginHistoryOrder($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchOrder() not support this $market type');
+                throw new NotSupported($this->id . ' fetchOrder() not support this market type');
             }
         }
         //
@@ -2165,8 +2186,7 @@ class hitbtc extends Exchange {
         //       }
         //     ]
         //
-        $order = $this->safe_dict($response, 0, array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->safe_dict($response, 0, array()), $market);
     }
 
     public function fetch_order_trades(string $id, ?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2200,23 +2220,21 @@ class hitbtc extends Exchange {
         $request = array(
             'order_id' => $id, // exchange assigned order id as oppose to the client order id
         );
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOrderTrades', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOrderTrades', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOrderTrades', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOrderTrades', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         $response = array();
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotHistoryTrade($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesHistoryTrade($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginHistoryTrade($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchOrderTrades() not support this $market type');
+                throw new NotSupported($this->id . ' fetchOrderTrades() not support this market type');
             }
         }
         //
@@ -2289,22 +2307,20 @@ class hitbtc extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOpenOrders', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrders', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOpenOrders', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginOrder($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginOrder($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginOrder($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchOpenOrders() not support this $market type');
+                throw new NotSupported($this->id . ' fetchOpenOrders() not support this market type');
             }
         }
         //
@@ -2358,22 +2374,20 @@ class hitbtc extends Exchange {
         $request = array(
             'client_order_id' => $id,
         );
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchOpenOrder', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchOpenOrder', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchOpenOrder', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchOpenOrder', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginOrderClientOrderId($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateGetSpotOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetSpotOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchOpenOrder() not support this $market type');
+                throw new NotSupported($this->id . ' fetchOpenOrder() not support this market type');
             }
         }
         return $this->parse_order($response, $market);
@@ -2406,22 +2420,20 @@ class hitbtc extends Exchange {
             $market = $this->market($symbol);
             $request['symbol'] = $market['id'];
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('cancelAllOrders', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelAllOrders', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('cancelAllOrders', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateDeleteMarginOrder($this->extend($request, $params)));
+            $response = Async\await($this->privateDeleteMarginOrder($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateDeleteSpotOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteSpotOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateDeleteFuturesOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteFuturesOrder($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateDeleteMarginOrder($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteMarginOrder($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' cancelAllOrders() not support this $market type');
+                throw new NotSupported($this->id . ' cancelAllOrders() not support this market type');
             }
         }
         return $this->parse_orders($response, $market);
@@ -2456,22 +2468,20 @@ class hitbtc extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('cancelOrder', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('cancelOrder', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('cancelOrder', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateDeleteMarginOrderClientOrderId($this->extend($request, $params)));
+            $response = Async\await($this->privateDeleteMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privateDeleteSpotOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteSpotOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privateDeleteFuturesOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteFuturesOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateDeleteMarginOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privateDeleteMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' cancelOrder() not support this $market type');
+                throw new NotSupported($this->id . ' cancelOrder() not support this market type');
             }
         }
         return $this->parse_order($response, $market);
@@ -2499,22 +2509,20 @@ class hitbtc extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('editOrder', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('editOrder', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('editOrder', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('editOrder', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privatePatchMarginOrderClientOrderId($this->extend($request, $params)));
+            $response = Async\await($this->privatePatchMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'spot') {
-                $response = Async\await($this->privatePatchSpotOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privatePatchSpotOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'swap') {
-                $response = Async\await($this->privatePatchFuturesOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privatePatchFuturesOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privatePatchMarginOrderClientOrderId($this->extend($request, $params)));
+                $response = Async\await($this->privatePatchMarginOrderClientOrderId($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' editOrder() not support this $market type');
+                throw new NotSupported($this->id . ' editOrder() not support this market type');
             }
         }
         return $this->parse_order($response, $market);
@@ -2549,17 +2557,15 @@ class hitbtc extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('createOrder', $market, $params);
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('createOrder', $params);
-        list($request, $params) = $this->create_order_request($market, $marketType, $type, $side, $amount, $price, $marginMode, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('createOrder', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('createOrder', $paramsMarketType);
+        list($request, $paramsValue) = $this->create_order_request($market, $marketType, $type, $side, $amount, $price, $marginMode, $paramsMarginMode);
         if ($marketType === 'swap') {
-            $response = Async\await($this->privatePostFuturesOrder($this->extend($request, $params)));
+            $response = Async\await($this->privatePostFuturesOrder($this->extend($request, $paramsValue)));
         } elseif (($marketType === 'margin') || ($marginMode !== null)) {
-            $response = Async\await($this->privatePostMarginOrder($this->extend($request, $params)));
+            $response = Async\await($this->privatePostMarginOrder($this->extend($request, $paramsValue)));
         } else {
-            $response = Async\await($this->privatePostSpotOrder($this->extend($request, $params)));
+            $response = Async\await($this->privatePostSpotOrder($this->extend($request, $paramsValue)));
         }
         return $this->parse_order($response, $market);
     }
@@ -2569,12 +2575,14 @@ class hitbtc extends Exchange {
         $reduceOnly = $this->safe_bool($params, 'reduceOnly');
         $timeInForce = $this->safe_string($params, 'timeInForce');
         $triggerPrice = $this->safe_number_n($params, array( 'triggerPrice', 'stopPrice', 'stop_price' ));
-        $isPostOnly = $this->is_post_only($type === 'market', null, $params);
+        $isPostOnly = $this->is_post_only($type === 'market', false, $params);
+        $resolvedMarketType = $this->safe_string($market, 'type');
+        $marketSymbol = $this->safe_string($market, 'symbol');
         $request = array(
             'type' => $type,
             'side' => $side,
-            'quantity' => $this->amount_to_precision($market['symbol'], $amount),
-            'symbol' => $market['id'],
+            'quantity' => $this->amount_to_precision($marketSymbol, $amount),
+            'symbol' => $this->safe_string($market, 'id'),
             // 'client_order_id': 'r42gdPjNMZN-H_xs8RKl2wljg_dfgdg4', // Optional
             // 'time_in_force': 'GTC', // Optional GTC, IOC, FOK, Day, GTD
             // 'price': this.priceToPrecision (symbol, price), // Required if type is limit, stopLimit, or takeProfitLimit
@@ -2588,8 +2596,9 @@ class hitbtc extends Exchange {
             // 'make_rate': 0.001, // Optional
         );
         if ($reduceOnly !== null) {
-            if (($market['type'] !== 'swap') && ($market['type'] !== 'margin')) {
-                throw new InvalidOrder($this->id . ' createOrder() does not support reduce_only for ' . $market['type'] . ' orders, reduce_only orders are supported for swap and margin markets only');
+            if (($resolvedMarketType !== 'swap') && ($resolvedMarketType !== 'margin')) {
+                $marketTypeString = $this->safe_string($market, 'type', '');
+                throw new InvalidOrder($this->id . ' createOrder() does not support reduce_only for ' . $marketTypeString . ' orders, reduce_only orders are supported for swap and margin markets only');
             }
         }
         if ($reduceOnly === true) {
@@ -2603,9 +2612,9 @@ class hitbtc extends Exchange {
         }
         if ($isLimit || ($type === 'stopLimit') || ($type === 'takeProfitLimit')) {
             if ($price === null) {
-                throw new ExchangeError($this->id . ' createOrder() requires a $price argument for limit orders');
+                throw new ExchangeError($this->id . ' createOrder() requires a price argument for limit orders');
             }
-            $request['price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['price'] = $this->price_to_precision($marketSymbol, $price);
         }
         if (($timeInForce === 'GTD')) {
             $expireTime = $this->safe_string($params, 'expire_time');
@@ -2614,27 +2623,24 @@ class hitbtc extends Exchange {
             }
         }
         if ($triggerPrice !== null) {
-            $request['stop_price'] = $this->price_to_precision($market['symbol'], $triggerPrice);
+            $request['stop_price'] = $this->price_to_precision($marketSymbol, $triggerPrice);
             if ($isLimit) {
                 $request['type'] = 'stopLimit';
             } elseif ($type === 'market') {
                 $request['type'] = 'stopMarket';
             }
         } elseif (($type === 'stopLimit') || ($type === 'stopMarket') || ($type === 'takeProfitLimit') || ($type === 'takeProfitMarket')) {
-            throw new ExchangeError($this->id . ' createOrder() requires a $triggerPrice parameter for stop-loss and take-profit orders');
+            throw new ExchangeError($this->id . ' createOrder() requires a triggerPrice parameter for stop-loss and take-profit orders');
         }
-        $params = $this->omit($params, array( 'triggerPrice', 'timeInForce', 'stopPrice', 'stop_price', 'reduceOnly', 'postOnly' ));
+        $paramsOmitted = $this->omit($params, array( 'triggerPrice', 'timeInForce', 'stopPrice', 'stop_price', 'reduceOnly', 'postOnly' ));
         if ($marketType === 'swap') {
             // set default margin mode to cross
-            if ($marginMode === null) {
-                $marginMode = 'cross';
-            }
-            $request['margin_mode'] = $marginMode;
+            $request['margin_mode'] = ($marginMode === null) ? 'cross' : $marginMode;
         }
-        return array( $request, $params );
+        return array( $request, $paramsOmitted );
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'new' => 'open',
             'suspended' => 'open',
@@ -2734,11 +2740,11 @@ class hitbtc extends Exchange {
         $filled = $this->safe_string($order, 'quantity_cumulative');
         $status = $this->parse_order_status($this->safe_string($order, 'status'));
         $marketId = $this->safe_string($order, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
-        $postOnly = $this->safe_value($order, 'post_only');
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_symbol($marketId, $marketResolved);
+        $postOnly = $this->safe_bool($order, 'post_only');
         $timeInForce = $this->safe_string($order, 'time_in_force');
-        $rawTrades = $this->safe_value($order, 'trades');
+        $rawTrades = $this->safe_list($order, 'trades');
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
@@ -2754,7 +2760,7 @@ class hitbtc extends Exchange {
             'side' => $side,
             'timeInForce' => $timeInForce,
             'postOnly' => $postOnly,
-            'reduceOnly' => $this->safe_value($order, 'reduce_only'),
+            'reduceOnly' => $this->safe_bool($order, 'reduce_only'),
             'filled' => $filled,
             'remaining' => null,
             'cost' => null,
@@ -2765,7 +2771,7 @@ class hitbtc extends Exchange {
             'triggerPrice' => $this->safe_string($order, 'stop_price'),
             'takeProfitPrice' => null,
             'stopLossPrice' => null,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_margin_modes(?array $symbols = null, $params = array()): PromiseInterface {
@@ -2787,14 +2793,16 @@ class hitbtc extends Exchange {
             Async\await($this->load_markets());
         }
         $market = null;
-        if ($symbols !== null) {
-            $symbols = $this->market_symbols($symbols);
-            $market = $this->market($symbols[0]);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($symbolsNormalized !== null) {
+            $normalizedLength = count($symbolsNormalized);
+            if ($normalizedLength > 0) {
+                $market = $this->market($symbolsNormalized[0]);
+            }
         }
-        $marketType = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchMarginMode', $market, $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchMarginMode', $market, $params);
         if ($marketType === 'margin') {
-            $response = Async\await($this->privateGetMarginConfig($params));
+            $response = Async\await($this->privateGetMarginConfig($paramsMarketType));
             //
             //     {
             //         "config": [{
@@ -2813,7 +2821,7 @@ class hitbtc extends Exchange {
             //     }
             //
         } elseif ($marketType === 'swap') {
-            $response = Async\await($this->privateGetFuturesConfig($params));
+            $response = Async\await($this->privateGetFuturesConfig($paramsMarketType));
             //
             //     {
             //         "config": [{
@@ -2835,7 +2843,7 @@ class hitbtc extends Exchange {
             throw new BadSymbol($this->id . ' fetchMarginModes () supports swap contracts and margin only');
         }
         $config = $this->safe_list($response, 'config', array());
-        return $this->parse_margin_modes($config, $symbols, 'symbol');
+        return $this->parse_margin_modes($config, $symbolsNormalized, 'symbol');
     }
 
     public function parse_margin_mode(array $marginMode, ?array $market = null): array {
@@ -2871,12 +2879,12 @@ class hitbtc extends Exchange {
         $currency = $this->currency($code);
         $requestAmount = $this->currency_to_precision($code, $amount);
         $accountsByType = $this->safe_dict($this->options, 'accountsByType', array());
-        $fromAccount = strtolower($fromAccount);
-        $toAccount = strtolower($toAccount);
-        $fromId = $this->safe_string($accountsByType, $fromAccount, $fromAccount);
-        $toId = $this->safe_string($accountsByType, $toAccount, $toAccount);
+        $fromAccountValue = strtolower($fromAccount);
+        $toAccountValue = strtolower($toAccount);
+        $fromId = $this->safe_string($accountsByType, $fromAccountValue, $fromAccountValue);
+        $toId = $this->safe_string($accountsByType, $toAccountValue, $toAccountValue);
         if ($fromId === $toId) {
-            throw new BadRequest($this->id . ' transfer() $fromAccount and $toAccount arguments cannot be the same account');
+            throw new BadRequest($this->id . ' transfer() fromAccount and toAccount arguments cannot be the same account');
         }
         $request = array(
             'currency' => $currency['id'],
@@ -2887,10 +2895,13 @@ class hitbtc extends Exchange {
         $response = Async\await($this->privatePostWalletTransfer($this->extend($request, $params)));
         //
         //     [
-        //         "2db6ebab-fb26-4537-9ef8-1a689472d236"
+        //         "2db6ebab-fb26-4537-9ef8-1a689472d235"
         //     ]
         //
-        return $this->parse_transfer($response, $currency);
+        return $this->extend($this->parse_transfer(array(), $currency), array(
+            'id' => $this->safe_string($response, 0),
+            'info' => $response,
+        ));
     }
 
     public function parse_transfer(array $transfer, ?array $currency = null): array {
@@ -2914,11 +2925,11 @@ class hitbtc extends Exchange {
         );
     }
 
-    public function convert_currency_network(string $code, ?float $amount, mixed $fromNetwork, mixed $toNetwork, $params = array()): PromiseInterface {
+    public function convert_currency_network(string $code, ?float $amount, string $fromNetwork, string $toNetwork, $params = array()): PromiseInterface {
         return Async\async(self::do_convert_currency_network(...))($code, $amount, $fromNetwork, $toNetwork, $params);
     }
 
-    private function do_convert_currency_network(string $code, ?float $amount, mixed $fromNetwork, mixed $toNetwork, $params = array()) {
+    private function do_convert_currency_network(string $code, ?float $amount, string $fromNetwork, string $toNetwork, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2926,20 +2937,22 @@ class hitbtc extends Exchange {
             throw new ExchangeError($this->id . ' convertCurrencyNetwork() only supports USDT currently');
         }
         $networks = $this->safe_dict($this->options, 'networks', array());
-        $fromNetwork = strtoupper($fromNetwork);
-        $toNetwork = strtoupper($toNetwork);
-        $fromNetwork = $this->safe_string($networks, $fromNetwork); // handle ETH>ERC20 alias
-        $toNetwork = $this->safe_string($networks, $toNetwork); // handle ETH>ERC20 alias
-        if ($fromNetwork === $toNetwork) {
-            throw new BadRequest($this->id . ' convertCurrencyNetwork() $fromNetwork cannot be the same as toNetwork');
+        $fromNetworkUpper = strtoupper($fromNetwork);
+        $toNetworkUpper = strtoupper($toNetwork);
+        $fromNetworkValue = $this->safe_string($this->networkAliases, $fromNetworkUpper, $fromNetworkUpper);
+        $toNetworkValue = $this->safe_string($this->networkAliases, $toNetworkUpper, $toNetworkUpper);
+        $fromNetworkValue2 = $this->safe_string($networks, $fromNetworkValue); // unified code to exchange id
+        $toNetworkValue2 = $this->safe_string($networks, $toNetworkValue); // unified code to exchange id
+        if ($fromNetworkValue2 === $toNetworkValue2) {
+            throw new BadRequest($this->id . ' convertCurrencyNetwork() fromNetwork cannot be the same as toNetwork');
         }
-        if (($fromNetwork === null) || ($toNetwork === null)) {
+        if (($fromNetworkValue2 === null) || ($toNetworkValue2 === null)) {
             $keys = is_array($networks) ? array_keys($networks) : array();
-            throw new ArgumentsRequired($this->id . ' convertCurrencyNetwork() requires a $fromNetwork parameter and a $toNetwork parameter, supported $networks are ' . implode(', ', $keys));
+            throw new ArgumentsRequired($this->id . ' convertCurrencyNetwork() requires a fromNetwork parameter and a toNetwork parameter, supported networks are ' . implode(', ', $keys));
         }
         $request = array(
-            'from_currency' => $fromNetwork,
-            'to_currency' => $toNetwork,
+            'from_currency' => $fromNetworkValue2,
+            'to_currency' => $toNetworkValue2,
             'amount' => $this->currency_to_precision($code, $amount),
         );
         $response = Async\await($this->privatePostWalletConvert($this->extend($request, $params)));
@@ -2949,11 +2962,11 @@ class hitbtc extends Exchange {
         );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
          *
@@ -2962,39 +2975,43 @@ class hitbtc extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $this->check_address($address);
+        $this->check_address($address, $code, $tagWithdrawTag);
         $currency = $this->currency($code);
         $request = array(
             'currency' => $currency['id'],
             'amount' => $amount,
             'address' => $address,
         );
-        if ($tag !== null) {
-            $request['payment_id'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['payment_id'] = $tagWithdrawTag;
         }
         $networks = $this->safe_dict($this->options, 'networks', array());
-        $network = $this->safe_string_upper($params, 'network');
+        $networkInput = $this->safe_string_upper($paramsWithdrawTag, 'network');
+        $network = ($networkInput !== null) ? $this->safe_string($this->networkAliases, $networkInput, $networkInput) : null;
         if (($network !== null) && ($code === 'USDT')) {
             $parsedNetwork = $this->safe_string($networks, $network);
             if ($parsedNetwork !== null) {
                 $request['network_code'] = $parsedNetwork;
             }
-            $params = $this->omit($params, 'network');
+        }
+        $paramsOmitted = $paramsWithdrawTag;
+        if (($network !== null) && ($code === 'USDT')) {
+            $paramsOmitted = $this->omit($paramsWithdrawTag, 'network');
         }
         $withdrawOptions = $this->safe_dict($this->options, 'withdraw', array());
         $includeFee = $this->safe_bool($withdrawOptions, 'includeFee', false);
-        if ($includeFee === true) {
+        if ($includeFee) {
             $request['include_fee'] = true;
         }
-        $response = Async\await($this->privatePostWalletCryptoWithdraw($this->extend($request, $params)));
+        $response = Async\await($this->privatePostWalletCryptoWithdraw($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id":"084cfcd5-06b9-4826-882e-fdb75ec3625d"
@@ -3022,18 +3039,20 @@ class hitbtc extends Exchange {
         }
         $market = null;
         $request = array();
-        if ($symbols !== null) {
-            $symbols = $this->market_symbols($symbols);
-            $market = $this->market($symbols[0]);
-            $queryMarketIds = $this->market_ids($symbols);
-            $request['symbols'] = implode(',', $queryMarketIds);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if ($symbolsNormalized !== null) {
+            $normalizedLength = count($symbolsNormalized);
+            if ($normalizedLength > 0) {
+                $market = $this->market($symbolsNormalized[0]);
+                $queryMarketIds = $this->market_ids($symbolsNormalized);
+                $request['symbols'] = implode(',', $queryMarketIds);
+            }
         }
-        $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchFundingRates', $market, $params);
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchFundingRates', $market, $params);
         if ($type !== 'swap') {
             throw new NotSupported($this->id . ' fetchFundingRates() does not support ' . $type . ' markets');
         }
-        $response = Async\await($this->publicGetPublicFuturesInfo($this->extend($request, $params)));
+        $response = Async\await($this->publicGetPublicFuturesInfo($this->extend($request, $paramsMarketType)));
         //
         //     {
         //         "BTCUSDT_PERP": {
@@ -3058,13 +3077,13 @@ class hitbtc extends Exchange {
             if ($marketId === null) {
                 continue;
             }
-            $rawFundingRate = $this->safe_value($response, $marketId);
+            $rawFundingRate = $this->safe_dict($response, $marketId, array());
             $marketInner = $this->market($marketId);
-            $symbol = $marketInner['symbol'];
+            $symbol = $this->safe_symbol($marketId, $marketInner);
             $fundingRate = $this->parse_funding_rate($rawFundingRate, $marketInner);
             $fundingRates[$symbol] = $fundingRate;
         }
-        return $this->filter_by_array($fundingRates, 'symbol', $symbols);
+        return $this->index_by($this->filter_by_array($fundingRates, 'symbol', $symbolsNormalized, false), 'symbol');
     }
 
     public function fetch_funding_rate_history(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -3088,10 +3107,9 @@ class hitbtc extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingRateHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $params, 1000));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 1000));
         }
         $market = null;
         $request = array(
@@ -3099,23 +3117,22 @@ class hitbtc extends Exchange {
             // 'symbols': Comma separated list of symbol codes,
             // 'sort': 'DESC' or 'ASC'
             // 'from': 'Datetime or Number',
-            // 'until': 'Datetime or Number',
+            // 'till': 'Datetime or Number',
             // 'limit': 100,
             // 'offset': 0,
         );
-        list($request, $params) = $this->handle_until_option('until', $request, $params);
+        list($requestUntil, $paramsUntil) = $this->handle_until_option('till', $request, $paramsPaginate);
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
-            $request['symbols'] = $market['id'];
+            $requestUntil['symbols'] = $market['id'];
         }
         if ($since !== null) {
-            $request['from'] = $since;
+            $requestUntil['from'] = $since;
         }
         if ($limit !== null) {
-            $request['limit'] = $limit;
+            $requestUntil['limit'] = $limit;
         }
-        $response = Async\await($this->publicGetPublicFuturesHistoryFunding($this->extend($request, $params)));
+        $response = Async\await($this->publicGetPublicFuturesHistoryFunding($this->extend($requestUntil, $paramsUntil)));
         //
         //    {
         //        "BTCUSDT_PERP": [
@@ -3152,7 +3169,8 @@ class hitbtc extends Exchange {
             }
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $symbol, $since, $limit);
+        $symbolResolved = ($market === null) ? $symbol : $this->safe_string($market, 'symbol');
+        return $this->filter_by_symbol_since_limit($sorted, $symbolResolved, $since, $limit);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): PromiseInterface {
@@ -3170,27 +3188,27 @@ class hitbtc extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @param {string} [$params->marginMode] 'cross' or 'isolated' only 'isolated' is supported, defaults to spot-margin endpoint if this is set
          * @param {bool} [$params->margin] true for fetching spot-margin positions
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $request = array();
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchPositions', null, $params);
-        if ($marketType === 'spot') {
+        list($marketTypeRaw, $paramsMarketType) = $this->handle_market_type_and_params('fetchPositions', null, $params);
+        $marketType = $marketTypeRaw;
+        if ($marketTypeRaw === 'spot') {
             $marketType = 'swap';
         }
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchPositions', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchPositions', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
+        $response = array();
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginAccount($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginAccount($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesAccount($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesAccount($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginAccount($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginAccount($this->extend($request, $paramsOmitted)));
             } else {
                 throw new NotSupported($this->id . ' fetchPositions() not support this market type');
             }
@@ -3229,7 +3247,8 @@ class hitbtc extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($response); $i++) {
-            $result[] = $this->parse_position($response[$i]);
+            $position = $this->parse_position($this->safe_dict($response, $i, array()));
+            $result[] = $position;
         }
         return $result;
     }
@@ -3258,20 +3277,18 @@ class hitbtc extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('fetchPosition', null, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchPosition', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('fetchPosition', null, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchPosition', $paramsMarketType);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
         } else {
             if ($marketType === 'swap') {
-                $response = Async\await($this->privateGetFuturesAccountIsolatedSymbol($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
             } elseif ($marketType === 'margin') {
-                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchPosition() not support this $market type');
+                throw new NotSupported($this->id . ' fetchPosition() not support this market type');
             }
         }
         //
@@ -3350,7 +3367,7 @@ class hitbtc extends Exchange {
         $entryPrice = null;
         $contracts = null;
         for ($i = 0; $i < count($positions); $i++) {
-            $entry = $positions[$i];
+            $entry = $this->safe_dict($positions, $i);
             $liquidationPrice = $this->safe_number($entry, 'price_liquidation');
             $entryPrice = $this->safe_number($entry, 'price_entry');
             $contracts = $this->safe_number($entry, 'quantity');
@@ -3358,19 +3375,18 @@ class hitbtc extends Exchange {
         $currencies = $this->safe_list($position, 'currencies', array());
         $collateral = null;
         for ($i = 0; $i < count($currencies); $i++) {
-            $entry = $currencies[$i];
+            $entry = $this->safe_dict($currencies, $i);
             $collateral = $this->safe_number($entry, 'margin_balance');
         }
         $marketId = $this->safe_string($position, 'symbol');
-        $market = $this->safe_market($marketId, $market);
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market);
+        $symbol = $this->safe_symbol($marketId, $marketResolved);
         return $this->safe_position(array(
             'info' => $position,
             'id' => null,
             'symbol' => $symbol,
             'notional' => null,
             'marginMode' => $marginMode,
-            'marginType' => $marginMode,
             'liquidationPrice' => $liquidationPrice,
             'entryPrice' => $entryPrice,
             'unrealizedPnl' => null,
@@ -3396,7 +3412,7 @@ class hitbtc extends Exchange {
         ));
     }
 
-    public function parse_open_interest(mixed $interest, ?array $market = null): array {
+    public function parse_open_interest(?array $interest, ?array $market = null): array {
         //
         //     {
         //         "contract_type": "perpetual",
@@ -3442,10 +3458,10 @@ class hitbtc extends Exchange {
             Async\await($this->load_markets());
         }
         $request = array();
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $marketIds = null;
-        if ($symbols !== null) {
-            $marketIds = $this->market_ids($symbols);
+        if ($symbolsNormalized !== null) {
+            $marketIds = $this->market_ids($symbolsNormalized);
             $request['symbols'] = implode(',', $marketIds);
         }
         $response = Async\await($this->publicGetPublicFuturesInfo($this->extend($request, $params)));
@@ -3474,7 +3490,7 @@ class hitbtc extends Exchange {
             $openInterest = $this->safe_dict($response, $marketId, array());
             $results[] = $this->parse_open_interest($openInterest, $marketInner);
         }
-        return $this->filter_by_array($results, 'symbol', $symbols);
+        return $this->index_by($this->filter_by_array($results, 'symbol', $symbolsNormalized, false), 'symbol');
     }
 
     public function fetch_open_interest(string $symbol, $params = array()): PromiseInterface {
@@ -3495,7 +3511,7 @@ class hitbtc extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchOpenInterest() supports swap contracts only');
         }
         $request = array(
@@ -3538,7 +3554,7 @@ class hitbtc extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -3563,7 +3579,7 @@ class hitbtc extends Exchange {
         return $this->parse_funding_rate($response, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "contract_type": "perpetual",
@@ -3603,46 +3619,40 @@ class hitbtc extends Exchange {
         );
     }
 
-    public function modify_margin_helper(string $symbol, mixed $amount, ?string $type, $params = array()): PromiseInterface {
+    public function modify_margin_helper(string $symbol, float $amount, ?string $type, $params = array()): PromiseInterface {
         return Async\async(self::do_modify_margin_helper(...))($symbol, $amount, $type, $params);
     }
 
-    private function do_modify_margin_helper(string $symbol, mixed $amount, ?string $type, $params = array()) {
+    private function do_modify_margin_helper(string $symbol, float $amount, ?string $type, $params = array()) {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
         $leverage = $this->safe_string($params, 'leverage');
-        if ($market['swap'] === true) {
+        if ($this->safe_bool($market, 'swap', false)) {
             if ($leverage === null) {
-                throw new ArgumentsRequired($this->id . ' modifyMarginHelper() requires a $leverage parameter for swap markets');
+                throw new ArgumentsRequired($this->id . ' modifyMarginHelper() requires a leverage parameter for swap markets');
             }
         }
         $stringAmount = $this->number_to_string($amount);
-        if ($stringAmount !== '0') {
-            $amount = $this->amount_to_precision($symbol, $stringAmount);
-        } else {
-            $amount = '0';
-        }
+        $amountValue = ($stringAmount !== '0') ? $this->amount_to_precision($symbol, $stringAmount) : '0';
         $request = array(
             'symbol' => $market['id'], // swap and margin
-            'margin_balance' => $amount, // swap and margin
+            'margin_balance' => $amountValue, // swap and margin
             // "leverage": "10", // swap only required
             // "strict_validate": false, // swap and margin
         );
         if ($leverage !== null) {
             $request['leverage'] = $leverage;
         }
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('modifyMarginHelper', $market, $params);
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('modifyMarginHelper', $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('modifyMarginHelper', $market, $params);
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('modifyMarginHelper', $paramsMarketType);
         if ($marketType === 'swap') {
-            $response = Async\await($this->privatePutFuturesAccountIsolatedSymbol($this->extend($request, $params)));
+            $response = Async\await($this->privatePutFuturesAccountIsolatedSymbol($this->extend($request, $paramsMarginMode)));
         } elseif (($marketType === 'margin') || ($marketType === 'spot') || ($marginMode === 'isolated')) {
-            $response = Async\await($this->privatePutMarginAccountIsolatedSymbol($this->extend($request, $params)));
+            $response = Async\await($this->privatePutMarginAccountIsolatedSymbol($this->extend($request, $paramsMarginMode)));
         } else {
-            throw new NotSupported($this->id . ' modifyMarginHelper() not support this $market type');
+            throw new NotSupported($this->id . ' modifyMarginHelper() not support this market type');
         }
         //
         //     {
@@ -3662,7 +3672,7 @@ class hitbtc extends Exchange {
         //         "positions": null
         //     }
         //
-        $parsedAmount = $this->parse_number($amount);
+        $parsedAmount = $this->parse_number($amountValue);
         return $this->extend($this->parse_margin_modification($response, $market), array(
             'amount' => $parsedAmount,
             'type' => $type,
@@ -3726,7 +3736,7 @@ class hitbtc extends Exchange {
          * @return {array} a ~@link https://docs.ccxt.com/?id=margin-structure margin structure~
          */
         if ($this->number_to_string($amount) !== '0') {
-            throw new BadRequest($this->id . ' reduceMargin() on hitbtc requires the $amount to be 0 and that will remove the entire margin amount');
+            throw new BadRequest($this->id . ' reduceMargin() on hitbtc requires the amount to be 0 and that will remove the entire margin amount');
         }
         return Async\await($this->modify_margin_helper($symbol, $amount, 'reduce', $params));
     }
@@ -3776,20 +3786,19 @@ class hitbtc extends Exchange {
         $request = array(
             'symbol' => $market['id'],
         );
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('fetchLeverage', $params);
-        $params = $this->omit($params, array( 'marginMode', 'margin' ));
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('fetchLeverage', $params);
+        $paramsOmitted = $this->omit($paramsMarginMode, array( 'marginMode', 'margin' ));
         if ($marginMode !== null) {
-            $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $params)));
+            $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
         } else {
             if ($market['type'] === 'spot') {
-                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
             } elseif ($market['type'] === 'swap') {
-                $response = Async\await($this->privateGetFuturesAccountIsolatedSymbol($this->extend($request, $params)));
+                $response = Async\await($this->privateGetFuturesAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
             } elseif ($market['type'] === 'margin') {
-                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $params)));
+                $response = Async\await($this->privateGetMarginAccountIsolatedSymbol($this->extend($request, $paramsOmitted)));
             } else {
-                throw new NotSupported($this->id . ' fetchLeverage() not support this $market type');
+                throw new NotSupported($this->id . ' fetchLeverage() not support this market type');
             }
         }
         //
@@ -3853,22 +3862,24 @@ class hitbtc extends Exchange {
          * @return {array} response from the exchange
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' setLeverage() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' setLeverage() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        if ($params['margin_balance'] === null) {
+        $amount = $this->safe_number($params, 'margin_balance');
+        if ($amount === null) {
             throw new ArgumentsRequired($this->id . ' setLeverage() requires a margin_balance parameter that will transfer margin to the specified trading pair');
         }
         $market = $this->market($symbol);
-        $amount = $this->safe_number($params, 'margin_balance');
-        $maxLeverage = $this->safe_integer($market['limits']['leverage'], 'max', 50);
+        $limits = $this->safe_dict($market, 'limits', array());
+        $maxLeverage = $this->safe_integer($limits['leverage'], 'max', 50);
         if ($market['type'] !== 'swap') {
             throw new BadSymbol($this->id . ' setLeverage() supports swap contracts only');
         }
-        if (($leverage < 1) || ($leverage > $maxLeverage)) {
-            throw new BadRequest($this->id . ' setLeverage() $leverage should be between 1 and ' . (string) $maxLeverage . ' for ' . $symbol);
+        $leverageNum = $this->parse_number($leverage);
+        if (($leverageNum < 1) || ($leverageNum > $maxLeverage)) {
+            throw new BadRequest($this->id . ' setLeverage() leverage should be between 1 and ' . (string) $maxLeverage . ' for ' . $symbol);
         }
         $request = array(
             'symbol' => $market['id'],
@@ -3925,7 +3936,7 @@ class hitbtc extends Exchange {
         return $this->parse_deposit_withdraw_fees($response, $codes);
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
         //
         //    {
         //         "full_name": "ConnectWealth",
@@ -3951,23 +3962,28 @@ class hitbtc extends Exchange {
         //
         $networks = $this->safe_list($fee, 'networks', array());
         $result = $this->deposit_withdraw_fee($fee);
+        $networkFees = array();
         for ($j = 0; $j < count($networks); $j++) {
-            $networkEntry = $networks[$j];
+            $networkEntry = $this->safe_dict($networks, $j);
             $networkId = $this->safe_string($networkEntry, 'network');
             $code = $this->safe_string($currency, 'code');
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            $networkCode = ($networkCode !== null) ? strtoupper($networkCode) : null;
+            $rawNetworkCode = $this->network_id_to_code($networkId, $code);
+            $networkCodeUpper = ($rawNetworkCode !== null) ? strtoupper($rawNetworkCode) : null;
+            $networkCode = null;
+            if ($networkCodeUpper !== null) {
+                $networkCode = $this->safe_string($this->networkAliases, $networkCodeUpper, $networkCodeUpper);
+            }
             $withdrawFee = $this->safe_number($networkEntry, 'payout_fee');
-            $isDefault = $this->safe_bool($networkEntry, 'default');
+            $isDefault = $this->safe_bool($networkEntry, 'default', false);
             $withdrawResult = array(
                 'fee' => $withdrawFee,
                 'percentage' => ($withdrawFee !== null) ? false : null,
             );
-            if ($isDefault === true) {
+            if ($isDefault) {
                 $result['withdraw'] = $withdrawResult;
             }
             if ($networkCode !== null) {
-                $result['networks'][$networkCode] = array(
+                $networkFees[$networkCode] = array(
                     'withdraw' => $withdrawResult,
                     'deposit' => array(
                         'fee' => null,
@@ -3976,6 +3992,7 @@ class hitbtc extends Exchange {
                 );
             }
         }
+        $result['networks'] = $networkFees;
         return $result;
     }
 
@@ -3999,14 +4016,13 @@ class hitbtc extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params('closePosition', $params, 'cross');
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params('closePosition', $params, 'cross');
         $market = $this->market($symbol);
         $request = array(
             'symbol' => $market['id'],
             'margin_mode' => $marginMode,
         );
-        $response = Async\await($this->privateDeleteFuturesPositionMarginModeSymbol($this->extend($request, $params)));
+        $response = Async\await($this->privateDeleteFuturesPositionMarginModeSymbol($this->extend($request, $paramsMarginMode)));
         //
         // {
         //     "id":"202471640",
@@ -4025,7 +4041,7 @@ class hitbtc extends Exchange {
         return $this->parse_order($response, $market);
     }
 
-    public function handle_margin_mode_and_params(string $methodName, $params = array(), mixed $defaultValue = null): array {
+    public function handle_margin_mode_and_params(string $methodName, $params = array(), ?string $defaultValue = null): array {
         /**
          * @ignore
          * $marginMode specified by $params["marginMode"], $this->options["marginMode"], $this->options["defaultMarginMode"], $params["margin"] = true or $this->options["defaultType"] = 'margin'
@@ -4034,17 +4050,14 @@ class hitbtc extends Exchange {
          */
         $defaultType = $this->safe_string($this->options, 'defaultType');
         $isMargin = $this->safe_bool($params, 'margin', false);
-        $marginMode = null;
-        list($marginMode, $params) = parent::handle_margin_mode_and_params($methodName, $params, $defaultValue);
-        if ($marginMode === null) {
-            if (($defaultType === 'margin') || ($isMargin === true)) {
-                $marginMode = 'isolated';
-            }
+        list($marginMode, $paramsMarginMode) = parent::handle_margin_mode_and_params($methodName, $params, $defaultValue);
+        if (($marginMode === null) && (($defaultType === 'margin') || ($isMargin))) {
+            return array( 'isolated', $paramsMarginMode );
         }
-        return array( $marginMode, $params );
+        return array( $marginMode, $paramsMarginMode );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         //
         //     {
         //       "error": {
@@ -4073,44 +4086,38 @@ class hitbtc extends Exchange {
         return null;
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
         $query = $this->omit($params, $this->extract_params($path));
         $implodedPath = $this->implode_params($path, $params);
-        $url = $this->urls['api'][$api] . '/' . $implodedPath;
-        $getRequest = null;
-        $keys = is_array($query) ? array_keys($query) : array();
-        $queryLength = count($keys);
-        $headers = array(
+        $apiUrl = $this->safe_string($this->urls['api'], $apiName);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $baseUrl = $apiUrl . '/' . $implodedPath;
+        $getRequest = '';
+        $queryString = $this->urlencode($query);
+        $headersValue = array(
             'Content-Type' => 'application/json',
         );
         if ($method === 'GET') {
-            if (($queryLength !== null) && ($queryLength !== 0)) {
-                $getRequest = '?' . $this->urlencode($query);
-                $url = $url . $getRequest;
+            if (strlen($queryString) !== 0) {
+                $getRequest = '?' . $queryString;
             }
-        } else {
-            $body = $this->json($params);
         }
-        if ($api === 'private') {
+        $url = $baseUrl . $getRequest;
+        $bodyString = '';
+        if ($method !== 'GET') {
+            $bodyString = $this->json($params);
+        }
+        if ($apiName === 'private') {
             $this->check_required_credentials();
-            $timestamp = (string) $this->nonce();
-            $payload = array( $method, '/api/3/' . $implodedPath );
-            if ($method === 'GET') {
-                if ($getRequest !== null) {
-                    $payload[] = $getRequest;
-                }
-            } else {
-                if ($body !== null) {
-                    $payload[] = $body;
-                }
-            }
-            $payload[] = $timestamp;
-            $payloadString = implode('', $payload);
+            $timestamp = $this->number_to_string($this->nonce());
+            $payloadString = $method . '/api/3/' . $implodedPath . $getRequest . $bodyString . $timestamp;
             $signature = $this->hmac($this->encode($payloadString), $this->encode($this->secret), 'sha256', 'hex');
             $secondPayload = $this->apiKey . ':' . $signature . ':' . $timestamp;
-            $encoded = base64_encode($secondPayload);
-            $headers['Authorization'] = 'HS256 ' . $encoded;
+            $headersValue['Authorization'] = 'HS256 ' . base64_encode($secondPayload);
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => ($method === 'GET') ? null : $bodyString, 'headers' => $headersValue );
     }
 }

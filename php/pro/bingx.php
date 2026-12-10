@@ -19,7 +19,7 @@ use ccxt\pro\ArrayCacheBySymbolBySide;
 use ccxt\pro\ArrayCacheByTimestamp;
 
 class bingx extends \ccxt\async\bingx {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'has' => array(
                 'ws' => true,
@@ -117,8 +117,9 @@ class bingx extends \ccxt\async\bingx {
         $marketType = null;
         $subType = null;
         $url = null;
-        list($marketType, $params) = $this->handle_market_type_and_params($methodName, $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params($methodName, $market, $params, 'linear');
+        $query = null;
+        list($marketType, $query) = $this->handle_market_type_and_params($methodName, $market, $params);
+        list($subType, $query) = $this->handle_sub_type_and_params($methodName, $market, $query, 'linear');
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
         } else {
@@ -142,12 +143,12 @@ class bingx extends \ccxt\async\bingx {
             'symbols' => $symbols,
             'topic' => $topic,
         );
-        $symbolsAndTimeframes = $this->safe_list($params, 'symbolsAndTimeframes');
+        $symbolsAndTimeframes = $this->safe_list($query, 'symbolsAndTimeframes');
         if ($symbolsAndTimeframes !== null) {
             $subscription['symbolsAndTimeframes'] = $symbolsAndTimeframes;
-            $params = $this->omit($params, 'symbolsAndTimeframes');
+            $query = $this->omit($query, 'symbolsAndTimeframes');
         }
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $subscribeHash, $subscription));
+        return Async\await($this->watch($url, $messageHash, $this->extend($request, $query), $subscribeHash, $subscription));
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -170,22 +171,17 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketType = null;
-        $subType = null;
-        $url = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('watchTicker', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchTicker', $market, $params, 'linear');
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchTicker', $market, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchTicker', $market, $paramsMarketType, 'linear');
+        $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
-        } else {
-            $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         }
-        $dataType = $market['id'] . '@ticker';
-        $messageHash = $this->get_message_hash('ticker', $market['symbol']);
+        $messageHash = $this->get_message_hash('ticker', $this->safe_string($market, 'symbol'));
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
-            'dataType' => $dataType,
+            'dataType' => $this->safe_string($market, 'id', '') . '@ticker',
         );
         if ($marketType === 'swap') {
             $request['reqType'] = 'sub';
@@ -194,7 +190,7 @@ class bingx extends \ccxt\async\bingx {
             'unsubscribe' => false,
             'id' => $uuid,
         );
-        return Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
+        return Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsSubType), $messageHash, $subscription));
     }
 
     public function un_watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -217,8 +213,8 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $dataType = $market['id'] . '@ticker';
-        $subMessageHash = $this->get_message_hash('ticker', $market['symbol']);
+        $dataType = $this->safe_string($market, 'id', '') . '@ticker';
+        $subMessageHash = $this->get_message_hash('ticker', $this->safe_string($market, 'symbol'));
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'ticker';
         $methodName = 'unWatchTicker';
@@ -284,9 +280,12 @@ class bingx extends \ccxt\async\bingx {
         $marketId = $this->safe_string($data, 's');
         // const marketId = messageHash.split('@')[0];
         $isSwap = mb_strpos($client->url, 'swap') !== false;
-        $marketType = $isSwap ? 'swap' : 'spot';
+        $marketType = 'spot';
+        if ($isSwap) {
+            $marketType = 'swap';
+        }
         $market = $this->safe_market($marketId, null, null, $marketType);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         // the Coin-M stream is a distinct endpoint, so it identifies an inverse
         // ticker even when the market id could not be resolved
         $inverseUrl = $this->safe_string($this->urls['api']['ws'], 'inverse');
@@ -324,15 +323,15 @@ class bingx extends \ccxt\async\bingx {
         //
         $timestamp = $this->safe_integer($message, 'C');
         $marketId = $this->safe_string($message, 's');
-        $market = $this->safe_market($marketId, $market);
+        $marketResolved = $this->safe_market($marketId, $market);
         $close = $this->safe_string($message, 'c');
         // Coin-M m is coin volume; v is contracts and q is already USD turnover.
         // prefer the caller's stream-derived flag so an unresolved market id on
         // the Coin-M endpoint does not silently fall back to the contract count
-        $inverse = ($isInverse === null) ? ($market['inverse'] === true) : $isInverse;
+        $inverse = ($isInverse === true) || (($isInverse === null) && ($marketResolved['inverse'] === true));
         $baseVolumeKey = $inverse ? 'm' : 'v';
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_string($message, 'h'),
@@ -352,23 +351,22 @@ class bingx extends \ccxt\async\bingx {
             'baseVolume' => $this->safe_string($message, $baseVolumeKey),
             'quoteVolume' => $this->safe_string($message, 'q'),
             'info' => $message,
-        ), $market);
+        ), $marketResolved);
     }
 
-    public function get_order_book_limit_by_market_type(string $marketType, ?int $limit = null) {
+    public function get_order_book_limit_by_market_type(string $marketType, ?int $limit = null): float {
         if ($limit === null) {
-            $limit = 100;
-        } else {
-            if ($marketType === 'swap' || $marketType === 'future') {
-                $limit = $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100 ), $limit);
-            } elseif ($marketType === 'spot') {
-                $limit = $this->find_nearest_ceiling(array( 20, 100 ), $limit);
-            }
+            return 100;
+        }
+        if ($marketType === 'swap' || $marketType === 'future') {
+            return $this->find_nearest_ceiling(array( 5, 10, 20, 50, 100 ), $limit);
+        } elseif ($marketType === 'spot') {
+            return $this->find_nearest_ceiling(array( 20, 100 ), $limit);
         }
         return $limit;
     }
 
-    public function get_message_hash(string $unifiedChannel, ?string $symbol = null, ?string $extra = null) {
+    public function get_message_hash(string $unifiedChannel, ?string $symbol = null, ?string $extra = null): string {
         $hash = $unifiedChannel;
         if ($symbol !== null) {
             $hash .= '::' . $symbol;
@@ -403,23 +401,18 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $symbol = $market['symbol'];
-        $marketType = null;
-        $subType = null;
-        $url = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('watchTrades', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchTrades', $market, $params, 'linear');
+        $symbolValue = $this->safe_string($market, 'symbol', '');
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchTrades', $market, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchTrades', $market, $paramsMarketType, 'linear');
+        $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
-        } else {
-            $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         }
-        $rawHash = $market['id'] . '@trade';
-        $messageHash = 'trade::' . $symbol;
+        $messageHash = 'trade::' . $symbolValue;
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
-            'dataType' => $rawHash,
+            'dataType' => $this->safe_string($market, 'id', '') . '@trade',
         );
         if ($marketType === 'swap') {
             $request['reqType'] = 'sub';
@@ -428,12 +421,14 @@ class bingx extends \ccxt\async\bingx {
             'unsubscribe' => false,
             'id' => $uuid,
         );
-        $trades = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $messageHash, $subscription));
+        $trades = Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsSubType), $messageHash, $subscription));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolValue, $limit);
         }
-        $result = $this->filter_by_since_limit($trades, $since, $limit, 'timestamp', true);
-        if ($this->handle_option('watchTrades', 'ignoreDuplicates', true) === true) {
+        $result = $this->filter_by_since_limit($trades, $since, $limitResolved, 'timestamp', true);
+        list($ignoreDuplicates) = $this->handle_option_bool_and_params(array(), 'watchTrades', 'ignoreDuplicates', true);
+        if ($ignoreDuplicates) {
             $filtered = $this->remove_repeated_trades_from_array($result);
             $filtered = $this->sort_by($filtered, 'timestamp');
             return $filtered;
@@ -462,12 +457,11 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $dataType = $market['id'] . '@trade';
-        $subMessageHash = $this->get_message_hash('trade', $market['symbol']);
+        $subMessageHash = $this->get_message_hash('trade', $this->safe_string($market, 'symbol'));
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'trades';
         $methodName = 'unWatchTrades';
-        return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $dataType, $topic, $market, $methodName, $params));
+        return Async\await($this->un_watch($messageHash, $subMessageHash, $messageHash, $this->safe_string($market, 'id', '') . '@trade', $topic, $market, $methodName, $params));
     }
 
     public function handle_trades(Client $client, array $message) {
@@ -552,18 +546,22 @@ class bingx extends \ccxt\async\bingx {
         //         }
         //     }
         //
-        $data = $this->safe_value($message, 'data', array());
+        $dataList = $this->safe_list($message, 'data', array());
         $rawHash = $this->safe_string($message, 'dataType', '');
-        $marketId = explode('@', $rawHash)[0];
+        $hashParts = explode('@', $rawHash);
+        $marketId = $this->safe_string($hashParts, 0);
         $isSwap = mb_strpos($client->url, 'swap') !== false;
-        $marketType = $isSwap ? 'swap' : 'spot';
+        $marketType = 'spot';
+        if ($isSwap) {
+            $marketType = 'swap';
+        }
         $market = $this->safe_market($marketId, null, null, $marketType);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $messageHash = 'trade::' . $symbol;
-        if ((gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)))) {
-            $trades = $this->parse_trades($data, $market);
+        if ($this->safe_dict($message, 'data') === null) {
+            $trades = $this->parse_trades($dataList, $market);
         } else {
-            $trades = array( $this->parse_trade($data, $market) );
+            $trades = array( $this->parse_trade($this->safe_dict($message, 'data', array()), $market) );
         }
         $stored = $this->safe_value($this->trades, $symbol);
         if ($stored === null) {
@@ -598,20 +596,16 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketType = null;
-        $subType = null;
-        $url = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('watchOrderBook', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchOrderBook', $market, $params, 'linear');
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOrderBook', $market, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchOrderBook', $market, $paramsMarketType, 'linear');
+        $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
-        } else {
-            $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         }
         $options = $this->safe_dict($this->options, 'watchOrderBook', array());
-        $depth = $this->safe_integer($options, 'depth', 100);
-        $subscriptionHash = $market['id'] . '@' . 'depth' . $this->number_to_string($depth);
-        $messageHash = $this->get_message_hash('orderbook', $market['symbol']);
+        $depth = $this->safe_string($options, 'depth', '100');
+        $subscriptionHash = $this->safe_string($market, 'id', '') . '@depth' . $depth;
+        $messageHash = $this->get_message_hash('orderbook', $this->safe_string($market, 'symbol'));
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
@@ -620,23 +614,13 @@ class bingx extends \ccxt\async\bingx {
         if ($marketType === 'swap') {
             $request['reqType'] = 'sub';
         }
-        $subscriptionArgs = array();
-        if ($market['inverse'] === true) {
-            $subscriptionArgs = array(
-                'id' => $uuid,
-                'unsubscribe' => false,
-                'count' => $limit,
-                'params' => $params,
-            );
-        } else {
-            $subscriptionArgs = array(
-                'id' => $uuid,
-                'unsubscribe' => false,
-                'level' => $limit,
-                'params' => $params,
-            );
-        }
-        $orderbook = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $params), $subscriptionHash, $subscriptionArgs));
+        $subscriptionArgs = array(
+            'id' => $uuid,
+            'unsubscribe' => false,
+            'limit' => $limit,
+            'params' => $paramsSubType,
+        );
+        $orderbook = Async\await($this->watch($url, $messageHash, $this->deep_extend($request, $paramsSubType), $subscriptionHash, $subscriptionArgs));
         return $orderbook->limit();
     }
 
@@ -661,8 +645,8 @@ class bingx extends \ccxt\async\bingx {
         }
         $market = $this->market($symbol);
         $options = $this->safe_dict($this->options, 'watchOrderBook', array());
-        $depth = $this->safe_integer($options, 'depth', 100);
-        $subMessageHash = $market['id'] . '@' . 'depth' . $this->number_to_string($depth);
+        $depth = $this->safe_string($options, 'depth', '100');
+        $subMessageHash = $this->safe_string($market, 'id', '') . '@depth' . $depth;
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'orderbook';
         $methodName = 'unWatchOrderBook';
@@ -746,18 +730,21 @@ class bingx extends \ccxt\async\bingx {
         $data = $this->safe_dict($message, 'data', array());
         $dataType = $this->safe_string($message, 'dataType', '');
         $parts = explode('@', $dataType);
-        $firstPart = $parts[0];
+        $firstPart = $this->safe_string($parts, 0);
         $isAllEndpoint = ($firstPart === 'all');
         $marketId = $this->safe_string($data, 'symbol', $firstPart);
         $isSwap = mb_strpos($client->url, 'swap') !== false;
-        $marketType = $isSwap ? 'swap' : 'spot';
+        $marketType = 'spot';
+        if ($isSwap) {
+            $marketType = 'swap';
+        }
         $market = $this->safe_market($marketId, null, null, $marketType);
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $orderbook = $this->safe_value($this->orderbooks, $symbol);
         if ($orderbook === null) {
             // const limit = [ 5, 10, 20, 50, 100 ]
             $subscriptionHash = $dataType;
-            $subscription = $client->subscriptions[$subscriptionHash];
+            $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
             // see handleOHLCV — subscription.limit may be missing for non-orderbook callers;
             // default to a reasonable depth instead of throwing NPE in the Java port.
             $limit = $this->safe_integer($subscription, 'limit', 100);
@@ -766,7 +753,7 @@ class bingx extends \ccxt\async\bingx {
         $orderbook = $this->orderbooks[$symbol];
         $timestamp = $this->safe_integer_2($message, 'timestamp', 'ts');
         $timestamp = $this->safe_integer_2($data, 'timestamp', 'ts', $timestamp);
-        if ($market['inverse'] === true) {
+        if ($this->safe_bool($market, 'inverse', false)) {
             $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks', 'p', 'a');
         } else {
             $snapshot = $this->parse_order_book($data, $symbol, $timestamp, 'bids', 'asks', 0, 1);
@@ -797,10 +784,13 @@ class bingx extends \ccxt\async\bingx {
         //
         // for spot, opening-time (t) is used instead of closing-time (T), to be compatible with fetchOHLCV
         // for linear swap, (T) is the opening time
-        $isSpot = ($this->safe_bool($market, 'spot') === true);
-        $isInverse = ($this->safe_bool($market, 'inverse') === true);
-        $timestamp = $isSpot ? 't' : 'T';
-        if ($this->safe_bool($market, 'swap') === true) {
+        $isSpot = $this->safe_bool($market, 'spot', false);
+        $isInverse = $this->safe_bool($market, 'inverse', false);
+        $timestamp = 'T';
+        if ($isSpot) {
+            $timestamp = 't';
+        }
+        if ($this->safe_bool($market, 'swap', false)) {
             $timestamp = $isInverse ? 't' : 'T';
         }
         return array(
@@ -881,14 +871,17 @@ class bingx extends \ccxt\async\bingx {
         $isSwap = mb_strpos($client->url, 'swap') !== false;
         $dataType = $this->safe_string($message, 'dataType', '');
         $parts = explode('@', $dataType);
-        $firstPart = $parts[0];
+        $firstPart = $this->safe_string($parts, 0);
         $isAllEndpoint = ($firstPart === 'all');
         $marketId = $this->safe_string($message, 's', $firstPart);
-        $marketType = $isSwap ? 'swap' : 'spot';
+        $marketType = 'spot';
+        if ($isSwap) {
+            $marketType = 'swap';
+        }
         $market = $this->safe_market($marketId, null, null, $marketType);
         $candles = null;
         if ($isSwap) {
-            if ($market['inverse'] === true) {
+            if ($this->safe_bool($market, 'inverse', false)) {
                 $candles = array( $this->safe_dict($message, 'data', array()) );
             } else {
                 $candles = $this->safe_list($message, 'data', array());
@@ -897,15 +890,16 @@ class bingx extends \ccxt\async\bingx {
             $data = $this->safe_dict($message, 'data', array());
             $candles = array( $this->safe_dict($data, 'K', array()) );
         }
-        $symbol = $market['symbol'];
+        $symbol = $this->safe_string($market, 'symbol', '');
         $this->ohlcvs[$symbol] = $this->safe_dict($this->ohlcvs, $symbol, array());
-        $rawTimeframe = explode('_', $dataType)[1];
+        $timeframeParts = explode('_', $dataType);
+        $rawTimeframe = $this->safe_string($timeframeParts, 1);
         $marketOptions = $this->safe_dict($this->options, $marketType);
         $timeframes = $this->safe_dict($marketOptions, 'timeframes', array());
         $unifiedTimeframe = $this->find_timeframe($rawTimeframe, $timeframes);
-        if ($this->safe_value($this->ohlcvs[$symbol], $rawTimeframe) === null) {
+        if ($this->safe_value($this->ohlcvs[$symbol], $unifiedTimeframe) === null) {
             $subscriptionHash = $dataType;
-            $subscription = $client->subscriptions[$subscriptionHash];
+            $subscription = $this->safe_dict($client->subscriptions, $subscriptionHash);
             // subscription.limit is only set when watchOHLCV registers the subscription;
             // when handleMessage routes a non-OHLCV-originated subscription here (or the
             // subscription dict was reset on reconnect), fall back to the OHLCVLimit option.
@@ -951,15 +945,14 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $marketType = null;
-        $subType = null;
-        $url = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('watchOHLCV', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchOHLCV', $market, $params, 'linear');
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('watchOHLCV', $market, $params);
+        if ($marketType === null) {
+            throw new BadRequest($this->id . ' watchOHLCV could not resolve the market type');
+        }
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchOHLCV', $market, $paramsMarketType, 'linear');
+        $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         if ($marketType === 'swap') {
             $url = $this->safe_string($this->urls['api']['ws'], $subType);
-        } else {
-            $url = $this->safe_string($this->urls['api']['ws'], $marketType);
         }
         if ($url === null) {
             throw new BadRequest($this->id . ' watchOHLCV is not supported for ' . $marketType . ' markets.');
@@ -967,8 +960,8 @@ class bingx extends \ccxt\async\bingx {
         $options = $this->safe_dict($this->options, $marketType, array());
         $timeframes = $this->safe_dict($options, 'timeframes', array());
         $rawTimeframe = $this->safe_string($timeframes, $timeframe, $timeframe);
-        $messageHash = $this->get_message_hash('ohlcv', $market['symbol'], $timeframe);
-        $subscriptionHash = $market['id'] . '@kline_' . $rawTimeframe;
+        $messageHash = $this->get_message_hash('ohlcv', $this->safe_string($market, 'symbol'), $timeframe);
+        $subscriptionHash = $this->safe_string($market, 'id', '') . '@kline_' . $rawTimeframe;
         $uuid = $this->uuid();
         $request = array(
             'id' => $uuid,
@@ -981,14 +974,15 @@ class bingx extends \ccxt\async\bingx {
             'id' => $uuid,
             'unsubscribe' => false,
             'interval' => $rawTimeframe,
-            'params' => $params,
+            'params' => $paramsSubType,
         );
-        $result = Async\await($this->watch($url, $messageHash, $this->extend($request, $params), $subscriptionHash, $subscriptionArgs));
+        $result = Async\await($this->watch($url, $messageHash, $this->extend($request, $paramsSubType), $subscriptionHash, $subscriptionArgs));
         $ohlcv = $result[2];
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $ohlcv->getLimit($symbol, $limit);
+            $limitResolved = $ohlcv->getLimit($symbol, $limit);
         }
-        return $this->filter_by_since_limit($ohlcv, $since, $limit, 0, true);
+        return $this->filter_by_since_limit($ohlcv, $since, $limitResolved, 0, true);
     }
 
     public function un_watch_ohlcv(string $symbol, string $timeframe = '1m', $params = array()): PromiseInterface {
@@ -1015,7 +1009,7 @@ class bingx extends \ccxt\async\bingx {
         $options = $this->safe_dict($this->options, $market['type'], array());
         $timeframes = $this->safe_dict($options, 'timeframes', array());
         $rawTimeframe = $this->safe_string($timeframes, $timeframe, $timeframe);
-        $subMessageHash = $market['id'] . '@kline_' . $rawTimeframe;
+        $subMessageHash = $this->safe_string($market, 'id', '') . '@kline_' . $rawTimeframe;
         $messageHash = 'unsubscribe::' . $subMessageHash;
         $topic = 'ohlcv';
         $methodName = 'unWatchOHLCV';
@@ -1046,24 +1040,32 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $type = null;
-        $subType = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
         }
-        list($type, $params) = $this->handle_market_type_and_params('watchOrders', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchOrders', $market, $params, 'linear');
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchOrders', $market, $params);
+        list($subType) = $this->handle_sub_type_and_params('watchOrders', $market, $paramsMarketType, 'linear');
         $isSpot = ($type === 'spot');
         $spotHash = 'spot:private';
         $swapHash = 'swap:private';
-        $subscriptionHash = $isSpot ? $spotHash : $swapHash;
+        $subscriptionHash = $swapHash;
+        if ($isSpot) {
+            $subscriptionHash = $spotHash;
+        }
         $spotMessageHash = 'spot:order';
         $swapMessageHash = 'swap:order';
-        $messageHash = $isSpot ? $spotMessageHash : $swapMessageHash;
+        $messageHash = $swapMessageHash;
+        if ($isSpot) {
+            $messageHash = $spotMessageHash;
+        }
         if ($market !== null) {
-            $messageHash .= ':' . $symbol;
+            if ($isSpot) {
+                $messageHash = $spotMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+            } else {
+                $messageHash = $swapMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+            }
         }
         $uuid = $this->uuid();
         $baseUrl = null;
@@ -1081,16 +1083,21 @@ class bingx extends \ccxt\async\bingx {
                 'dataType' => 'spot.executionReport',
             );
         }
-        $url = $baseUrl . '?listenKey=' . $this->options['listenKey'];
+        $userStreamKey = $this->safe_string($this->options, 'listenKey');
+        if ($baseUrl === null || $userStreamKey === null) {
+            throw new AuthenticationError($this->id . ' watchOrders() requires a websocket URL and a listen key');
+        }
+        $url = $baseUrl . '?listenKey=' . $userStreamKey;
         $subscription = array(
             'unsubscribe' => false,
             'id' => $uuid,
         );
         $orders = Async\await($this->watch($url, $messageHash, $request, $subscriptionHash, $subscription));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $orders->getLimit($symbol, $limit);
+            $limitResolved = $orders->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($orders, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($orders, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function watch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1115,28 +1122,36 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $type = null;
-        $subType = null;
         $market = null;
         if ($symbol !== null) {
             $market = $this->market($symbol);
-            $symbol = $market['symbol'];
         }
-        list($type, $params) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchMyTrades', $market, $params, 'linear');
+        $symbolResolved = ($market !== null) ? $this->safe_string($market, 'symbol') : $symbol;
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchMyTrades', $market, $params);
+        list($subType) = $this->handle_sub_type_and_params('watchMyTrades', $market, $paramsMarketType, 'linear');
         $isSpot = ($type === 'spot');
         $spotHash = 'spot:private';
         $swapHash = 'swap:private';
-        $subscriptionHash = $isSpot ? $spotHash : $swapHash;
+        $subscriptionHash = $swapHash;
+        if ($isSpot) {
+            $subscriptionHash = $spotHash;
+        }
         $spotMessageHash = 'spot:mytrades';
         $swapMessageHash = 'swap:mytrades';
-        $messageHash = $isSpot ? $spotMessageHash : $swapMessageHash;
+        $messageHash = $swapMessageHash;
+        if ($isSpot) {
+            $messageHash = $spotMessageHash;
+        }
         if ($market !== null) {
-            $messageHash .= ':' . $symbol;
+            if ($isSpot) {
+                $messageHash = $spotMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+            } else {
+                $messageHash = $swapMessageHash . ':' . $this->safe_string($market, 'symbol', '');
+            }
         }
         $uuid = $this->uuid();
         $baseUrl = null;
-        $request = array();
+        $request = null;
         if ($type === 'swap') {
             if ($subType === 'inverse') {
                 throw new NotSupported($this->id . ' watchMyTrades is not supported for inverse swap markets yet');
@@ -1150,16 +1165,21 @@ class bingx extends \ccxt\async\bingx {
                 'dataType' => 'spot.executionReport',
             );
         }
-        $url = $baseUrl . '?listenKey=' . $this->options['listenKey'];
+        $userStreamKey = $this->safe_string($this->options, 'listenKey');
+        if ($baseUrl === null || $userStreamKey === null) {
+            throw new AuthenticationError($this->id . ' watchMyTrades() requires a websocket URL and a listen key');
+        }
+        $url = $baseUrl . '?listenKey=' . $userStreamKey;
         $subscription = array(
             'unsubscribe' => false,
             'id' => $uuid,
         );
         $trades = Async\await($this->watch($url, $messageHash, $request, $subscriptionHash, $subscription));
+        $limitResolved = $limit;
         if ($this->newUpdates) {
-            $limit = $trades->getLimit($symbol, $limit);
+            $limitResolved = $trades->getLimit($symbolResolved, $limit);
         }
-        return $this->filter_by_symbol_since_limit($trades, $symbol, $since, $limit, true);
+        return $this->filter_by_symbol_since_limit($trades, $symbolResolved, $since, $limitResolved, true);
     }
 
     public function watch_balance($params = array()): PromiseInterface {
@@ -1181,17 +1201,21 @@ class bingx extends \ccxt\async\bingx {
             Async\await($this->load_markets());
         }
         Async\await($this->authenticate());
-        $type = null;
-        $subType = null;
-        list($type, $params) = $this->handle_market_type_and_params('watchBalance', null, $params);
-        list($subType, $params) = $this->handle_sub_type_and_params('watchBalance', null, $params, 'linear');
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchBalance', null, $params);
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchBalance', null, $paramsMarketType, 'linear');
         $isSpot = ($type === 'spot');
         $spotSubHash = 'spot:balance';
         $swapSubHash = 'swap:private';
         $spotMessageHash = 'spot:balance';
         $swapMessageHash = 'swap:balance';
-        $messageHash = $isSpot ? $spotMessageHash : $swapMessageHash;
-        $subscriptionHash = $isSpot ? $spotSubHash : $swapSubHash;
+        $messageHash = $swapMessageHash;
+        if ($isSpot) {
+            $messageHash = $spotMessageHash;
+        }
+        $subscriptionHash = $swapSubHash;
+        if ($isSpot) {
+            $subscriptionHash = $spotSubHash;
+        }
         $request = null;
         $baseUrl = null;
         $uuid = $this->uuid();
@@ -1209,13 +1233,15 @@ class bingx extends \ccxt\async\bingx {
                 'dataType' => 'ACCOUNT_UPDATE',
             );
         }
-        $url = $baseUrl . '?listenKey=' . $this->options['listenKey'];
+        $userStreamKey = $this->safe_string($this->options, 'listenKey');
+        if ($type === null || $baseUrl === null || $userStreamKey === null) {
+            throw new AuthenticationError($this->id . ' watchBalance() requires a websocket URL and a listen key');
+        }
+        $url = $baseUrl . '?listenKey=' . $userStreamKey;
         $client = $this->client($url);
-        $this->set_balance_cache($client, $type, $subType, $subscriptionHash, $params);
-        $fetchBalanceSnapshot = null;
-        $awaitBalanceSnapshot = null;
-        list($fetchBalanceSnapshot, $params) = $this->handle_option_and_params($params, 'watchBalance', 'fetchBalanceSnapshot', true);
-        list($awaitBalanceSnapshot, $params) = $this->handle_option_and_params($params, 'watchBalance', 'awaitBalanceSnapshot', false);
+        $this->set_balance_cache($client, $type, $subType, $subscriptionHash, $paramsSubType);
+        list($fetchBalanceSnapshot, $paramsFetchBalanceSnapshot) = $this->handle_option_bool_and_params($paramsSubType, 'watchBalance', 'fetchBalanceSnapshot', true);
+        list($awaitBalanceSnapshot) = $this->handle_option_bool_and_params($paramsFetchBalanceSnapshot, 'watchBalance', 'awaitBalanceSnapshot', false);
         if ($fetchBalanceSnapshot && $awaitBalanceSnapshot) {
             Async\await($client->future($type . ':fetchBalanceSnapshot'));
         }
@@ -1226,12 +1252,11 @@ class bingx extends \ccxt\async\bingx {
         return Async\await($this->watch($url, $messageHash, $request, $subscriptionHash, $subscription));
     }
 
-    public function set_balance_cache(Client $client, mixed $type, ?string $subType, string $subscriptionHash, array $params) {
+    public function set_balance_cache(Client $client, string $type, ?string $subType, string $subscriptionHash, array $params) {
         if (is_array($client->subscriptions) && array_key_exists($subscriptionHash ?? '', $client->subscriptions)) {
             return;
         }
-        $fetchBalanceSnapshot = false;
-        list($fetchBalanceSnapshot, $params) = $this->handle_option_and_params($params, 'watchBalance', 'fetchBalanceSnapshot', true);
+        list($fetchBalanceSnapshot) = $this->handle_option_bool_and_params($params, 'watchBalance', 'fetchBalanceSnapshot', true);
         if ($fetchBalanceSnapshot) {
             $messageHash = $type . ':fetchBalanceSnapshot';
             if (!(is_array($client->futures) && array_key_exists($messageHash ?? '', $client->futures))) {
@@ -1243,11 +1268,11 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function load_balance_snapshot(Client $client, string $messageHash, mixed $type, ?string $subType) {
+    public function load_balance_snapshot(Client $client, string $messageHash, string $type, ?string $subType) {
         return Async\async(self::do_load_balance_snapshot(...))($client, $messageHash, $type, $subType);
     }
 
-    private function do_load_balance_snapshot(Client $client, string $messageHash, mixed $type, ?string $subType) {
+    private function do_load_balance_snapshot(Client $client, string $messageHash, string $type, ?string $subType) {
         $response = Async\await($this->fetch_balance(array( 'type' => $type, 'subType' => $subType )));
         $this->balance[$type] = $this->extend($response, $this->safe_dict($this->balance, $type, array()));
         // don't remove the future from the .futures cache
@@ -1280,15 +1305,16 @@ class bingx extends \ccxt\async\bingx {
         Async\await($this->authenticate());
         $market = null;
         $messageHash = '';
-        $symbols = $this->market_symbols($symbols);
-        if (($symbols !== null) && !$this->is_empty($symbols)) {
-            $market = $this->get_market_from_symbols($symbols);
-            $messageHash = '::' . implode(',', $symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
+        if (($symbolsNormalized !== null) && !$this->is_empty($symbolsNormalized)) {
+            $market = $this->get_market_from_symbols($symbolsNormalized);
+            $messageHash = '::' . implode(',', $symbolsNormalized);
         }
-        $type = null;
-        $subType = null;
-        list($type, $params) = $this->handle_market_type_and_params('watchPositions', $market, $params, 'swap');
-        list($subType, $params) = $this->handle_sub_type_and_params('watchPositions', $market, $params, 'linear');
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('watchPositions', $market, $params, 'swap');
+        list($subType, $paramsSubType) = $this->handle_sub_type_and_params('watchPositions', $market, $paramsMarketType, 'linear');
+        if ($type === null) {
+            throw new NotSupported($this->id . ' watchPositions could not resolve the market type');
+        }
         if ($type === 'spot') {
             throw new NotSupported($this->id . ' watchPositions is not supported for spot markets');
         }
@@ -1298,13 +1324,15 @@ class bingx extends \ccxt\async\bingx {
         $subscriptionHash = 'swap:private';
         $messageHash = 'swap:positions' . $messageHash;
         $baseUrl = $this->safe_string($this->urls['api']['ws'], $subType);
-        $url = $baseUrl . '?listenKey=' . $this->options['listenKey'];
+        $userStreamKey = $this->safe_string($this->options, 'listenKey');
+        if ($baseUrl === null || $userStreamKey === null) {
+            throw new AuthenticationError($this->id . ' watchPositions() requires a websocket URL and a listen key');
+        }
+        $url = $baseUrl . '?listenKey=' . $userStreamKey;
         $client = $this->client($url);
-        $this->set_positions_cache($client, $type, $symbols);
-        $fetchPositionsSnapshot = null;
-        $awaitPositionsSnapshot = null;
-        list($fetchPositionsSnapshot, $params) = $this->handle_option_and_params($params, 'watchPositions', 'fetchPositionsSnapshot', true);
-        list($awaitPositionsSnapshot, $params) = $this->handle_option_and_params($params, 'watchPositions', 'awaitPositionsSnapshot', false);
+        $this->set_positions_cache($client, $type, $symbolsNormalized);
+        list($fetchPositionsSnapshot, $paramsFetchPositionsSnapshot) = $this->handle_option_bool_and_params($paramsSubType, 'watchPositions', 'fetchPositionsSnapshot', true);
+        list($awaitPositionsSnapshot) = $this->handle_option_bool_and_params($paramsFetchPositionsSnapshot, 'watchPositions', 'awaitPositionsSnapshot', false);
         $uuid = $this->uuid();
         $subscription = array(
             'unsubscribe' => false,
@@ -1312,16 +1340,16 @@ class bingx extends \ccxt\async\bingx {
         );
         if ($fetchPositionsSnapshot && $awaitPositionsSnapshot && $this->positions === null) {
             $snapshot = Async\await($client->future($type . ':fetchPositionsSnapshot'));
-            return $this->filter_by_symbols_since_limit($snapshot, $symbols, $since, $limit, true);
+            return $this->filter_by_symbols_since_limit($snapshot, $symbolsNormalized, $since, $limit, true);
         }
         $newPositions = Async\await($this->watch($url, $messageHash, null, $subscriptionHash, $subscription));
         if ($this->newUpdates) {
             return $newPositions;
         }
-        return $this->filter_by_symbols_since_limit($this->positions, $symbols, $since, $limit, true);
+        return $this->filter_by_symbols_since_limit($this->positions, $symbolsNormalized, $since, $limit, true);
     }
 
-    public function set_positions_cache(Client $client, ?string $type, ?array $symbols = null) {
+    public function set_positions_cache(Client $client, string $type, ?array $symbols = null) {
         if ($this->positions !== null) {
             return;
         }
@@ -1337,18 +1365,18 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function load_positions_snapshot(Client $client, string $messageHash, ?string $type) {
+    public function load_positions_snapshot(Client $client, string $messageHash, string $type) {
         return Async\async(self::do_load_positions_snapshot(...))($client, $messageHash, $type);
     }
 
-    private function do_load_positions_snapshot(Client $client, string $messageHash, ?string $type) {
+    private function do_load_positions_snapshot(Client $client, string $messageHash, string $type) {
         $positions = Async\await($this->fetch_positions(null, array( 'type' => $type, 'subType' => 'linear' )));
         $this->positions = new ArrayCacheBySymbolBySide();
         $cache = $this->positions;
         for ($i = 0; $i < count($positions); $i++) {
             $position = $positions[$i];
             $contracts = $this->safe_number($position, 'contracts', 0);
-            if ($contracts > 0) {
+            if (($contracts !== null) && ($contracts > 0)) {
                 $cache->append($position);
             }
         }
@@ -1461,9 +1489,9 @@ class bingx extends \ccxt\async\bingx {
             $newPositions[] = $position;
             $cache->append($position);
         }
-        $messageHashes = $this->find_message_hashes($client, 'swap:$positions::');
+        $messageHashes = $this->find_message_hashes($client, 'swap:positions::');
         for ($i = 0; $i < count($messageHashes); $i++) {
-            $messageHash = $messageHashes[$i];
+            $messageHash = $this->safe_string($messageHashes, $i, '');
             $parts = explode('::', $messageHash);
             $symbolsString = $parts[1];
             $filteredSymbols = explode(',', $symbolsString);
@@ -1517,7 +1545,7 @@ class bingx extends \ccxt\async\bingx {
                 if ($baseUrl === null) {
                     continue;
                 }
-                $url = $baseUrl . '?$listenKey=' . $listenKey;
+                $url = $baseUrl . '?listenKey=' . $listenKey;
                 $client = $this->client($url);
                 $messageHashes = is_array($client->futures) ? array_keys($client->futures) : array();
                 for ($j = 0; $j < count($messageHashes); $j++) {
@@ -1542,7 +1570,7 @@ class bingx extends \ccxt\async\bingx {
         $time = $this->milliseconds();
         $lastAuthenticatedTime = $this->safe_integer($this->options, 'lastAuthenticatedTime', 0);
         $listenKeyRefreshRate = $this->safe_integer($this->options, 'listenKeyRefreshRate', 3600000); // 1 hour
-        if ($time - $lastAuthenticatedTime > $listenKeyRefreshRate) {
+        if (($listenKeyRefreshRate !== null) && ($time - $lastAuthenticatedTime > $listenKeyRefreshRate)) {
             // single-flight leader election on a never-dialed client, see
             // https://github.com/ccxt/ccxt/issues/29393: racing fetches mint
             // different keys and the key rides the private url, so losers
@@ -1586,11 +1614,11 @@ class bingx extends \ccxt\async\bingx {
         }
     }
 
-    public function pong(Client $client, mixed $message) {
+    public function pong(Client $client, array $message) {
         return Async\async(self::do_pong(...))($client, $message);
     }
 
-    private function do_pong(Client $client, mixed $message) {
+    private function do_pong(Client $client, array $message) {
         //
         // spot
         // {
@@ -1601,18 +1629,19 @@ class bingx extends \ccxt\async\bingx {
         // Ping
         //
         try {
-            if ($message === 'Ping') {
-                Async\await($client->send('Pong'));
-            } else {
+            if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
                 $ping = $this->safe_string($message, 'ping');
                 $time = $this->safe_string($message, 'time');
                 Async\await($client->send(array(
                     'pong' => $ping,
                     'time' => $time,
                 )));
+            } else {
+                // the swap text frame "Ping" carries no payload
+                Async\await($client->send('Pong'));
             }
         } catch (Exception $e) {
-            $error = new NetworkError($this->id . ' pong failed with $error ' . $this->exception_message($e));
+            $error = new NetworkError($this->id . ' pong failed with error ' . $this->exception_message($e));
             $client->reset($error);
         }
     }
@@ -1708,7 +1737,7 @@ class bingx extends \ccxt\async\bingx {
             $this->orders = new ArrayCacheBySymbolById($limit);
         }
         $stored = $this->orders;
-        $parsedOrder = $this->parse_order($data);
+        $parsedOrder = $this->parse_order($this->extend(array(), $data));
         if (!$isSpot) {
             // The envelope T is the order update time; o.T is the trade time.
             $updateTimestamp = $this->safe_integer($message, 'T');
@@ -1719,7 +1748,7 @@ class bingx extends \ccxt\async\bingx {
                     // Match both id and symbol: several cached orders can share a symbol.
                     for ($i = 0; $i < count($stored); $i++) {
                         $previousOrder = $stored[$i];
-                        if (($previousOrder['id'] === $orderId) && ($previousOrder['symbol'] === $parsedOrder['symbol'])) {
+                        if (($this->safe_string($previousOrder, 'id') === $orderId) && ($this->safe_string($previousOrder, 'symbol') === $this->safe_string($parsedOrder, 'symbol'))) {
                             $previousTimestamp = $this->safe_integer($previousOrder, 'lastUpdateTimestamp');
                             if (($previousTimestamp !== null) && ($updateTimestamp < $previousTimestamp)) {
                                 return;
@@ -1732,10 +1761,13 @@ class bingx extends \ccxt\async\bingx {
             }
         }
         $stored->append($parsedOrder);
-        $symbol = $parsedOrder['symbol'];
+        $symbol = $this->safe_string($parsedOrder, 'symbol', '');
         $spotHash = 'spot:order';
         $swapHash = 'swap:order';
-        $messageHash = ($isSpot) ? $spotHash : $swapHash;
+        $messageHash = $swapHash;
+        if ($isSpot) {
+            $messageHash = $spotHash;
+        }
         $client->resolve($stored, $messageHash);
         $client->resolve($stored, $messageHash . ':' . $symbol);
     }
@@ -1805,14 +1837,20 @@ class bingx extends \ccxt\async\bingx {
             $cachedTrades = new ArrayCacheBySymbolById($limit);
             $this->myTrades = $cachedTrades;
         }
-        $type = $isSpot ? 'spot' : 'swap';
+        $type = 'swap';
+        if ($isSpot) {
+            $type = 'spot';
+        }
         $marketId = $this->safe_string($result, 's');
         $market = $this->safe_market($marketId, null, '-', $type);
         $parsed = $this->parse_trade($result, $market);
-        $symbol = $parsed['symbol'];
+        $symbol = $this->safe_string($parsed, 'symbol', '');
         $spotHash = 'spot:mytrades';
         $swapHash = 'swap:mytrades';
-        $messageHash = $isSpot ? $spotHash : $swapHash;
+        $messageHash = $swapHash;
+        if ($isSpot) {
+            $messageHash = $spotHash;
+        }
         $cachedTrades->append($parsed);
         $client->resolve($cachedTrades, $messageHash);
         $client->resolve($cachedTrades, $messageHash . ':' . $symbol);
@@ -1860,13 +1898,17 @@ class bingx extends \ccxt\async\bingx {
         $timestamp = $this->safe_integer_2($message, 'T', 'E');
         $spotUrl = $this->safe_string($this->urls['api']['ws'], 'spot');
         $isSpot = ($spotUrl !== null) && (mb_strpos($client->url, $spotUrl) === 0);
-        $type = $isSpot ? 'spot' : 'swap';
+        $type = 'swap';
+        if ($isSpot) {
+            $type = 'spot';
+        }
         if (!(is_array($this->balance) && array_key_exists($type ?? '', $this->balance))) {
             $this->balance[$type] = array();
         }
-        $this->balance[$type]['info'] = $data;
-        $this->balance[$type]['timestamp'] = $timestamp;
-        $this->balance[$type]['datetime'] = $this->iso8601($timestamp);
+        $typeBalance = $this->safe_dict($this->balance, $type, array());
+        $typeBalance['info'] = $this->safe_list($a, 'B', array());
+        $typeBalance['timestamp'] = $timestamp;
+        $typeBalance['datetime'] = $this->iso8601($timestamp);
         for ($i = 0; $i < count($data); $i++) {
             $balance = $data[$i];
             $currencyId = $this->safe_string($balance, 'a');
@@ -1875,20 +1917,26 @@ class bingx extends \ccxt\async\bingx {
             $account['info'] = $balance;
             $account['used'] = $this->safe_string($balance, 'lk');
             $account['free'] = $this->safe_string($balance, 'wb');
-            if (($type !== null) && ($code !== null)) {
-                $this->balance[$type][$code] = $account;
+            if ($code !== null) {
+                $typeBalance[$code] = $account;
             }
         }
-        $this->balance[$type] = $this->safe_balance($this->balance[$type]);
+        $this->balance[$type] = $this->safe_balance($typeBalance);
         $client->resolve($this->balance[$type], $type . ':balance');
     }
 
-    public function handle_message(Client $client, mixed $message) {
+    public function handle_text_message(Client $client, string $message) {
+        if ($message === 'Ping') {
+            $this->spawn(array($this, 'pong'), $client, array());
+        }
+    }
+
+    public function handle_message(Client $client, array $message) {
         if (!$this->handle_error_message($client, $message)) {
             return;
         }
         // public subscriptions
-        if (($message === 'Ping') || (is_array($message) && array_key_exists('ping' ?? '', $message))) {
+        if (is_array($message) && array_key_exists('ping' ?? '', $message)) {
             $this->spawn(array($this, 'pong'), $client, $message);
             return;
         }
@@ -1928,7 +1976,16 @@ class bingx extends \ccxt\async\bingx {
             $data = $this->safe_dict($message, 'o', array());
             $type = $this->safe_string($data, 'x');
             $status = $this->safe_string($data, 'X');
-            if (($type === 'TRADE') && ($status === 'FILLED')) {
+            $isExecution = ($status === 'FILLED');
+            if (($type === 'TRADE') && ($status === 'PARTIALLY_FILLED')) {
+                $marketId = $this->safe_string($data, 's');
+                $market = $this->safe_market($marketId, null, '-', 'swap');
+                // parseTrade gates its `l`/`L` last-fill preference on the same
+                // `market['linear'] === true`, so an unresolved market id must be skipped here:
+                // delivering it would report the order aggregate `q`/`p` as a single fill.
+                $isExecution = ($market['linear'] === true) && ($this->safe_string($data, 'l') !== null) && ($this->safe_string($data, 'L') !== null);
+            }
+            if (($type === 'TRADE') && $isExecution) {
                 $this->handle_my_trades($client, $message);
             }
         }
@@ -1955,7 +2012,7 @@ class bingx extends \ccxt\async\bingx {
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $subscription = $this->safe_dict($subscriptionsById, $id, array());
         $isUnSubMessage = $this->safe_bool($subscription, 'unsubscribe', false);
-        if ($isUnSubMessage === true) {
+        if ($isUnSubMessage) {
             $this->handle_un_subscription($client, $subscription);
         }
         return $message;
@@ -1965,8 +2022,8 @@ class bingx extends \ccxt\async\bingx {
         $messageHashes = $this->safe_list($subscription, 'messageHashes', array());
         $subMessageHashes = $this->safe_list($subscription, 'subMessageHashes', array());
         for ($i = 0; $i < count($messageHashes); $i++) {
-            $unsubHash = $messageHashes[$i];
-            $subHash = $subMessageHashes[$i];
+            $unsubHash = $this->safe_string($messageHashes, $i, '');
+            $subHash = $this->safe_string($subMessageHashes, $i, '');
             $this->clean_unsubscription($client, $subHash, $unsubHash);
         }
         $this->clean_cache($subscription);

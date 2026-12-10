@@ -1,6 +1,6 @@
 import { Dict } from '../base/types.js';
 import _okx from '../okx.js';
-interface okx {
+declare abstract class okx extends _okx {
     publicGetMarketTickers(params?: {}): Promise<Dict>;
     publicGetMarketTicker(params?: {}): Promise<Dict>;
     publicGetMarketBooks(params?: {}): Promise<Dict>;
@@ -59,6 +59,7 @@ interface okx {
     publicGetPublicVipInterestRateLoanQuota(params?: {}): Promise<Dict>;
     publicGetPublicMmInstrumentTypes(params?: {}): Promise<Dict>;
     publicGetPublicDeltaHedgeCurrencies(params?: {}): Promise<Dict>;
+    publicGetPublicCorporateActions(params?: {}): Promise<Dict>;
     publicGetRubikStatTradingDataSupportCoin(params?: {}): Promise<Dict>;
     publicGetRubikStatContractsOpenInterestHistory(params?: {}): Promise<Dict>;
     publicGetRubikStatTakerVolume(params?: {}): Promise<Dict>;
@@ -146,6 +147,7 @@ interface okx {
     privateGetAssetDepositHistory(params?: {}): Promise<Dict>;
     privateGetAssetWithdrawalHistory(params?: {}): Promise<Dict>;
     privateGetAssetDepositWithdrawStatus(params?: {}): Promise<Dict>;
+    privateGetAssetTravelRuleGetLocked(params?: {}): Promise<Dict>;
     privateGetAssetMonthlyStatement(params?: {}): Promise<Dict>;
     privateGetAssetConvertCurrencies(params?: {}): Promise<Dict>;
     privateGetAssetConvertCurrencyPair(params?: {}): Promise<Dict>;
@@ -294,6 +296,7 @@ interface okx {
     privateGetAffiliateInviteeDetail(params?: {}): Promise<Dict>;
     privateGetAffiliatePerformanceSummary(params?: {}): Promise<Dict>;
     privateGetAffiliateInviteeList(params?: {}): Promise<Dict>;
+    privateGetAffiliateInviteeRelation(params?: {}): Promise<Dict>;
     privateGetAffiliateLinkList(params?: {}): Promise<Dict>;
     privateGetAffiliateCoInviterList(params?: {}): Promise<Dict>;
     privateGetAffiliateSubAffiliateList(params?: {}): Promise<Dict>;
@@ -339,6 +342,7 @@ interface okx {
     privatePostAssetWithdrawal(params?: {}): Promise<Dict>;
     privatePostAssetWithdrawalLightning(params?: {}): Promise<Dict>;
     privatePostAssetCancelWithdrawal(params?: {}): Promise<Dict>;
+    privatePostAssetTravelRuleUnlock(params?: {}): Promise<Dict>;
     privatePostAssetConvertDustAssets(params?: {}): Promise<Dict>;
     privatePostAssetMonthlyStatement(params?: {}): Promise<Dict>;
     privatePostAssetConvertEstimateQuote(params?: {}): Promise<Dict>;
@@ -471,7 +475,5 @@ interface okx {
     privatePostBrokerDmaSubaccountApikey(params?: {}): Promise<Dict>;
     privatePostBrokerDmaTrades(params?: {}): Promise<Dict>;
     privatePostBrokerFdRebatePerOrders(params?: {}): Promise<Dict>;
-}
-declare abstract class okx extends _okx {
 }
 export default okx;

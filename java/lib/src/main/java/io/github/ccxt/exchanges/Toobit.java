@@ -5,7 +5,6 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.ToobitApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.DepositAddress;
@@ -14,11 +13,14 @@ import io.github.ccxt.types.FundingRates;
 import io.github.ccxt.types.LastPrices;
 import io.github.ccxt.types.LedgerEntry;
 import io.github.ccxt.types.Leverage;
+import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Position;
 import io.github.ccxt.types.Status;
+import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Tickers;
 import io.github.ccxt.types.Trade;
 import io.github.ccxt.types.TradingFees;
@@ -42,7 +44,7 @@ public class Toobit extends ToobitApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         return this.deepExtend(super.describe(), new HashMap<String, Object>() {{
             put( "id", "toobit" );
@@ -205,22 +207,22 @@ public class Toobit extends ToobitApi
                             put( "cost", 1 );
                         }} );
                         put( "api/v1/spot/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/spot/openOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/futures/openOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/spot/tradeOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/futures/historyOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/account/trades", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/account/balanceFlow", new HashMap<String, Object>() {{
                             put( "cost", 5 );
@@ -247,10 +249,10 @@ public class Toobit extends ToobitApi
                             put( "cost", 1 );
                         }} );
                         put( "api/v1/futures/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/futures/positions", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/futures/historyPositions", new HashMap<String, Object>() {{
                             put( "cost", 5 );
@@ -259,7 +261,7 @@ public class Toobit extends ToobitApi
                             put( "cost", 5 );
                         }} );
                         put( "api/v1/futures/userTrades", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/futures/balanceFlow", new HashMap<String, Object>() {{
                             put( "cost", 5 );
@@ -316,25 +318,25 @@ public class Toobit extends ToobitApi
                             put( "cost", 5 );
                         }} );
                         put( "api/v2/futures/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v2/futures/open-orders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v2/futures/history-orders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v2/futures/user-trades", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v2/futures/algo-order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v2/futures/open-algo-orders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v2/futures/history-algo-orders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v2/futures/voucher/list", new HashMap<String, Object>() {{
                             put( "cost", 5 );
@@ -342,16 +344,16 @@ public class Toobit extends ToobitApi
                     }} );
                     put( "post", new HashMap<String, Object>() {{
                         put( "api/v1/spot/orderTest", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/spot/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/futures/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/spot/batchOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(2, 1.67) );
+                            put( "cost", (2 * 1.67) );
                         }} );
                         put( "api/v1/subAccount/transfer", new HashMap<String, Object>() {{
                             put( "cost", 1 );
@@ -366,16 +368,16 @@ public class Toobit extends ToobitApi
                             put( "cost", 1 );
                         }} );
                         put( "api/v1/futures/batchOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(2, 1.67) );
+                            put( "cost", (2 * 1.67) );
                         }} );
                         put( "api/v1/futures/position/trading-stop", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(3, 1.67) );
+                            put( "cost", (3 * 1.67) );
                         }} );
                         put( "api/v1/futures/positionMargin", new HashMap<String, Object>() {{
                             put( "cost", 1 );
                         }} );
                         put( "api/v1/futures/order/update", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(2, 1.67) );
+                            put( "cost", (2 * 1.67) );
                         }} );
                         put( "api/v1/futures/autoAddMargin", new HashMap<String, Object>() {{
                             put( "cost", 1 );
@@ -398,22 +400,22 @@ public class Toobit extends ToobitApi
                     }} );
                     put( "delete", new HashMap<String, Object>() {{
                         put( "api/v1/spot/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/futures/order", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(1, 1.67) );
+                            put( "cost", (1 * 1.67) );
                         }} );
                         put( "api/v1/spot/openOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/futures/batchOrders", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(3, 1.67) );
+                            put( "cost", (3 * 1.67) );
                         }} );
                         put( "api/v1/spot/cancelOrderByIds", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(5, 1.67) );
+                            put( "cost", (5 * 1.67) );
                         }} );
                         put( "api/v1/futures/cancelOrderByIds", new HashMap<String, Object>() {{
-                            put( "cost", Helpers.multiply(3, 1.67) );
+                            put( "cost", (3 * 1.67) );
                         }} );
                         put( "api/v1/userDataStream", new HashMap<String, Object>() {{
                             put( "cost", 1 );
@@ -664,7 +666,6 @@ public class Toobit extends ToobitApi
                 put( "networks", new HashMap<String, Object>() {{
                     put( "BTC", "BTC" );
                     put( "ERC20", "ETH" );
-                    put( "ETH", "ETH" );
                     put( "BEP20", "BSC" );
                     put( "TRC20", "TRX" );
                     put( "SOL", "SOL" );
@@ -700,7 +701,7 @@ public class Toobit extends ToobitApi
                     put( "sandbox", false );
                     put( "createOrder", new HashMap<String, Object>() {{
                         put( "marginMode", false );
-                        put( "triggerPrice", true );
+                        put( "triggerPrice", false );
                         put( "triggerPriceType", null );
                         put( "triggerDirection", false );
                         put( "stopLossPrice", false );
@@ -735,7 +736,7 @@ public class Toobit extends ToobitApi
                         put( "marginMode", false );
                         put( "trigger", false );
                         put( "trailing", false );
-                        put( "symbolRequired", false );
+                        put( "symbolRequired", true );
                     }} );
                     put( "fetchOpenOrders", new HashMap<String, Object>() {{
                         put( "marginMode", false );
@@ -756,10 +757,76 @@ public class Toobit extends ToobitApi
                     put( "fetchClosedOrders", null );
                 }} );
                 put( "forDerivatives", new HashMap<String, Object>() {{
+                    put( "sandbox", false );
+                    put( "createOrder", new HashMap<String, Object>() {{
+                        put( "marginMode", false );
+                        put( "triggerPrice", false );
+                        put( "triggerPriceType", null );
+                        put( "triggerDirection", false );
+                        put( "stopLossPrice", false );
+                        put( "takeProfitPrice", false );
+                        put( "attachedStopLossTakeProfit", new HashMap<String, Object>() {{
+                            put( "triggerPriceType", new HashMap<String, Object>() {{
+                                put( "last", true );
+                                put( "mark", true );
+                                put( "index", false );
+                            }} );
+                            put( "price", true );
+                        }} );
+                        put( "timeInForce", new HashMap<String, Object>() {{
+                            put( "IOC", true );
+                            put( "FOK", true );
+                            put( "PO", false );
+                            put( "GTD", false );
+                        }} );
+                        put( "hedged", false );
+                        put( "trailing", false );
+                        put( "leverage", false );
+                        put( "marketBuyRequiresPrice", false );
+                        put( "marketBuyByCost", false );
+                        put( "selfTradePrevention", false );
+                        put( "iceberg", false );
+                    }} );
                     put( "createOrders", null );
+                    put( "fetchOHLCV", new HashMap<String, Object>() {{
+                        put( "limit", 1000 );
+                    }} );
+                    put( "fetchMyTrades", new HashMap<String, Object>() {{
+                        put( "marginMode", false );
+                        put( "limit", null );
+                        put( "daysBack", null );
+                        put( "untilDays", null );
+                        put( "symbolRequired", true );
+                    }} );
+                    put( "fetchOrder", new HashMap<String, Object>() {{
+                        put( "marginMode", false );
+                        put( "trigger", false );
+                        put( "trailing", false );
+                        put( "symbolRequired", true );
+                    }} );
+                    put( "fetchOpenOrders", new HashMap<String, Object>() {{
+                        put( "marginMode", false );
+                        put( "limit", null );
+                        put( "trigger", false );
+                        put( "trailing", false );
+                        put( "symbolRequired", false );
+                    }} );
+                    put( "fetchOrders", null );
+                    put( "fetchClosedOrders", new HashMap<String, Object>() {{
+                        put( "marginMode", false );
+                        put( "limit", null );
+                        put( "daysBack", null );
+                        put( "daysBackCanceled", null );
+                        put( "untilDays", null );
+                        put( "trigger", false );
+                        put( "trailing", false );
+                        put( "symbolRequired", false );
+                    }} );
                 }} );
                 put( "swap", new HashMap<String, Object>() {{
-                    put( "linear", null );
+                    put( "linear", new HashMap<String, Object>() {{
+                        put( "extends", "forDerivatives" );
+                    }} );
                     put( "inverse", null );
                 }} );
                 put( "future", new HashMap<String, Object>() {{
@@ -774,25 +841,25 @@ public class Toobit extends ToobitApi
      * @method
      * @name toobit#fetchStatus
      * @description the latest known information on the availability of the exchange API
-     * @see https://toobit-docs.github.io/apidocs/spot/v1/en/#test-connectivity
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [status structure]{@link https://docs.ccxt.com/?id=exchange-status-structure}
      */
-    public CompletableFuture<Status> fetchStatus(Object... optionalArgs)
+    public CompletableFuture<Status> fetchStatus(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchStatusCore(parameters)).thenApply(Status::new);
+    }
+
+    private Object fetchStatusCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.commonGetApiV1Ping(parameters)).join();
-            return new HashMap<String, Object>() {{
-                put( "status", "ok" );
-                put( "updated", null );
-                put( "eta", null );
-                put( "url", null );
-                put( "info", response );
-            }};
-        }).thenApply(Status::new);
+        Map<String, Object> response = (this.commonGetApiV1Ping(parameters)).join();
+        return new HashMap<String, Object>() {{
+            put( "status", "ok" );
+            put( "updated", null );
+            put( "eta", null );
+            put( "url", null );
+            put( "info", response );
+        }};
 
     }
 
@@ -804,20 +871,21 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int} the current integer timestamp in milliseconds from the exchange server
      */
-    public CompletableFuture<Long> fetchTime(Object... optionalArgs)
+    public CompletableFuture<Long> fetchTime(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTimeCore(parameters));
+    }
+
+    private Long fetchTimeCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.commonGetApiV1Time(parameters)).join();
-            //
-            //     {
-            //         "serverTime": 1699827319559
-            //     }
-            //
-            return this.safeInteger(response, "serverTime");
-        }).thenApply(res -> (res instanceof Number n) ? n.longValue() : null);
+        Map<String, Object> response = (this.commonGetApiV1Time(parameters)).join();
+        //
+        //     {
+        //         "serverTime": 1699827319559
+        //     }
+        //
+        return this.safeInteger(response, "serverTime");
 
     }
 
@@ -829,204 +897,204 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Object> fetchCurrencies(Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    }
+
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (this.commonGetApiV1ExchangeInfo(parameters)).join();
-            Helpers.addElementToObject(this.options, "exchangeInfo", response); // we store it in options for later use in fetchMarkets
-            //
-            //    {
-            //        "timezone": "UTC",
-            //        "serverTime": "1755583099926",
-            //        "brokerFilters": [],
-            //        "symbols": [
-            //            {
-            //                "filters": [
-            //                    {
-            //                        "minPrice": "0.01",
-            //                        "maxPrice": "10000000.00000000",
-            //                        "tickSize": "0.01",
-            //                        "filterType": "PRICE_FILTER"
-            //                    },
-            //                    {
-            //                        "minQty": "0.0001",
-            //                        "maxQty": "4000",
-            //                        "stepSize": "0.0001",
-            //                        "filterType": "LOT_SIZE"
-            //                    },
-            //                    {
-            //                        "minNotional": "5",
-            //                        "filterType": "MIN_NOTIONAL"
-            //                    },
-            //                    {
-            //                        "minAmount": "5",
-            //                        "maxAmount": "6600000",
-            //                        "minBuyPrice": "0.01",
-            //                        "filterType": "TRADE_AMOUNT"
-            //                    },
-            //                    {
-            //                        "maxSellPrice": "99999999",
-            //                        "buyPriceUpRate": "0.1",
-            //                        "sellPriceDownRate": "0.1",
-            //                        "filterType": "LIMIT_TRADING"
-            //                    },
-            //                    {
-            //                        "buyPriceUpRate": "0.1",
-            //                        "sellPriceDownRate": "0.1",
-            //                        "filterType": "MARKET_TRADING"
-            //                    },
-            //                    {
-            //                        "noAllowMarketStartTime": "0",
-            //                        "noAllowMarketEndTime": "0",
-            //                        "limitOrderStartTime": "0",
-            //                        "limitOrderEndTime": "0",
-            //                        "limitMinPrice": "0",
-            //                        "limitMaxPrice": "0",
-            //                        "filterType": "OPEN_QUOTE"
-            //                    }
-            //                ],
-            //                "exchangeId": "301",
-            //                "symbol": "ETHUSDT",
-            //                "symbolName": "ETHUSDT",
-            //                "status": "TRADING",
-            //                "baseAsset": "ETH",
-            //                "baseAssetName": "ETH",
-            //                "baseAssetPrecision": "0.0001",
-            //                "quoteAsset": "USDT",
-            //                "quoteAssetName": "USDT",
-            //                "quotePrecision": "0.01",
-            //                "icebergAllowed": false,
-            //                "isAggregate": false,
-            //                "allowMargin": true,
-            //             }
-            //        ],
-            //        "options": [],
-            //        "contracts": [
-            //            {
-            //                 "filters": [ ... ],
-            //                 "exchangeId": "301",
-            //                 "symbol": "BTC-SWAP-USDT",
-            //                 "symbolName": "BTC-SWAP-USDTUSDT",
-            //                 "status": "TRADING",
-            //                 "baseAsset": "BTC-SWAP-USDT",
-            //                 "baseAssetPrecision": "0.001",
-            //                 "quoteAsset": "USDT",
-            //                 "quoteAssetPrecision": "0.1",
-            //                 "icebergAllowed": false,
-            //                 "inverse": false,
-            //                 "index": "BTC",
-            //                 "indexToken": "BTCUSDT",
-            //                 "marginToken": "USDT",
-            //                 "marginPrecision": "0.0001",
-            //                 "contractMultiplier": "0.001",
-            //                 "underlying": "BTC",
-            //                 "riskLimits": [
-            //                     {
-            //                         "riskLimitId": "200020911",
-            //                         "quantity": "42000.0",
-            //                         "initialMargin": "0.02",
-            //                         "maintMargin": "0.01",
-            //                         "isWhite": false
-            //                     },
-            //                     {
-            //                         "riskLimitId": "200020912",
-            //                         "quantity": "84000.0",
-            //                         "initialMargin": "0.04",
-            //                         "maintMargin": "0.02",
-            //                         "isWhite": false
-            //                     },
-            //                     ...
-            //                 ]
-            //            },
-            //        ],
-            //        "coins": [
-            //            {
-            //                "orgId": "9001",
-            //                "coinId": "TCOM",
-            //                "coinName": "TCOM",
-            //                "coinFullName": "TCOM",
-            //                "allowWithdraw": true,
-            //                "allowDeposit": true,
-            //                "chainTypes": [
-            //                    {
-            //                        "chainType": "BSC",
-            //                        "withdrawFee": "49.55478",
-            //                        "minWithdrawQuantity": "77",
-            //                        "maxWithdrawQuantity": "0",
-            //                        "minDepositQuantity": "48",
-            //                        "allowDeposit": true,
-            //                        "allowWithdraw": false
-            //                    }
-            //                ],
-            //                "isVirtual": false
-            //            },
-            //          ...
-            //
-            List<Object> coins = (List<Object>) this.safeList(response, "coins", new ArrayList<Object>(Arrays.asList()));
-            Map<String, Object> result = new HashMap<String, Object>() {{}};
-            for (var i = 0; i < ((List<?>)coins).size(); i++)
+        Map<String, Object> response = (this.commonGetApiV1ExchangeInfo(parameters)).join();
+        this.options.put("exchangeInfo", response); // we store it in options for later use in fetchMarkets
+        //
+        //    {
+        //        "timezone": "UTC",
+        //        "serverTime": "1755583099926",
+        //        "brokerFilters": [],
+        //        "symbols": [
+        //            {
+        //                "filters": [
+        //                    {
+        //                        "minPrice": "0.01",
+        //                        "maxPrice": "10000000.00000000",
+        //                        "tickSize": "0.01",
+        //                        "filterType": "PRICE_FILTER"
+        //                    },
+        //                    {
+        //                        "minQty": "0.0001",
+        //                        "maxQty": "4000",
+        //                        "stepSize": "0.0001",
+        //                        "filterType": "LOT_SIZE"
+        //                    },
+        //                    {
+        //                        "minNotional": "5",
+        //                        "filterType": "MIN_NOTIONAL"
+        //                    },
+        //                    {
+        //                        "minAmount": "5",
+        //                        "maxAmount": "6600000",
+        //                        "minBuyPrice": "0.01",
+        //                        "filterType": "TRADE_AMOUNT"
+        //                    },
+        //                    {
+        //                        "maxSellPrice": "99999999",
+        //                        "buyPriceUpRate": "0.1",
+        //                        "sellPriceDownRate": "0.1",
+        //                        "filterType": "LIMIT_TRADING"
+        //                    },
+        //                    {
+        //                        "buyPriceUpRate": "0.1",
+        //                        "sellPriceDownRate": "0.1",
+        //                        "filterType": "MARKET_TRADING"
+        //                    },
+        //                    {
+        //                        "noAllowMarketStartTime": "0",
+        //                        "noAllowMarketEndTime": "0",
+        //                        "limitOrderStartTime": "0",
+        //                        "limitOrderEndTime": "0",
+        //                        "limitMinPrice": "0",
+        //                        "limitMaxPrice": "0",
+        //                        "filterType": "OPEN_QUOTE"
+        //                    }
+        //                ],
+        //                "exchangeId": "301",
+        //                "symbol": "ETHUSDT",
+        //                "symbolName": "ETHUSDT",
+        //                "status": "TRADING",
+        //                "baseAsset": "ETH",
+        //                "baseAssetName": "ETH",
+        //                "baseAssetPrecision": "0.0001",
+        //                "quoteAsset": "USDT",
+        //                "quoteAssetName": "USDT",
+        //                "quotePrecision": "0.01",
+        //                "icebergAllowed": false,
+        //                "isAggregate": false,
+        //                "allowMargin": true,
+        //             }
+        //        ],
+        //        "options": [],
+        //        "contracts": [
+        //            {
+        //                 "filters": [ ... ],
+        //                 "exchangeId": "301",
+        //                 "symbol": "BTC-SWAP-USDT",
+        //                 "symbolName": "BTC-SWAP-USDTUSDT",
+        //                 "status": "TRADING",
+        //                 "baseAsset": "BTC-SWAP-USDT",
+        //                 "baseAssetPrecision": "0.001",
+        //                 "quoteAsset": "USDT",
+        //                 "quoteAssetPrecision": "0.1",
+        //                 "icebergAllowed": false,
+        //                 "inverse": false,
+        //                 "index": "BTC",
+        //                 "indexToken": "BTCUSDT",
+        //                 "marginToken": "USDT",
+        //                 "marginPrecision": "0.0001",
+        //                 "contractMultiplier": "0.001",
+        //                 "underlying": "BTC",
+        //                 "riskLimits": [
+        //                     {
+        //                         "riskLimitId": "200020911",
+        //                         "quantity": "42000.0",
+        //                         "initialMargin": "0.02",
+        //                         "maintMargin": "0.01",
+        //                         "isWhite": false
+        //                     },
+        //                     {
+        //                         "riskLimitId": "200020912",
+        //                         "quantity": "84000.0",
+        //                         "initialMargin": "0.04",
+        //                         "maintMargin": "0.02",
+        //                         "isWhite": false
+        //                     },
+        //                     ...
+        //                 ]
+        //            },
+        //        ],
+        //        "coins": [
+        //            {
+        //                "orgId": "9001",
+        //                "coinId": "TCOM",
+        //                "coinName": "TCOM",
+        //                "coinFullName": "TCOM",
+        //                "allowWithdraw": true,
+        //                "allowDeposit": true,
+        //                "chainTypes": [
+        //                    {
+        //                        "chainType": "BSC",
+        //                        "withdrawFee": "49.55478",
+        //                        "minWithdrawQuantity": "77",
+        //                        "maxWithdrawQuantity": "0",
+        //                        "minDepositQuantity": "48",
+        //                        "allowDeposit": true,
+        //                        "allowWithdraw": false
+        //                    }
+        //                ],
+        //                "isVirtual": false
+        //            },
+        //          ...
+        //
+        List<Map<String, Object>> coins = this.safeList(response, "coins", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        for (var i = 0; i < coins.size(); i++)
+        {
+            Map<String, Object> coin = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
+            Map<String, Object> parsed = (Map<String, Object>) this.parseCurrency(coin);
+            if (!java.util.Objects.equals(parsed, null))
             {
-                Object coin = (coins == null || i < 0 || i >= coins.size() ? null : coins.get(i));
-                Map<String, Object> parsed = (Map<String, Object>) this.parseCurrency(coin);
-                if (!java.util.Objects.equals(parsed, null))
-                {
-                    Object code = ((Map<String, Object>)parsed).get("code");
-                    ((Map<String, Object>)result).put((String)code, parsed);
-                }
+                String code = this.safeString(parsed, "code", "");
+                result.put(code, parsed);
             }
-            return result;
-        });
+        }
+        return result;
 
     }
 
-    public Object parseCurrency(Object rawCurrency)
+    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
     {
         String id = this.safeString(rawCurrency, "coinId");
-        String code = this.safeCurrencyCode(id);
+        String code = this.safeCurrencyCode(id, null);
         Map<String, Object> networks = new HashMap<String, Object>() {{}};
-        List<Object> rawNetworks = (List<Object>) this.safeList(rawCurrency, "chainTypes", new ArrayList<Object>(Arrays.asList()));
-        for (var j = 0; j < ((List<?>)rawNetworks).size(); j++)
+        List<Map<String, Object>> rawNetworks = this.safeList(rawCurrency, "chainTypes", new ArrayList<Object>(Arrays.asList()));
+        for (var j = 0; j < rawNetworks.size(); j++)
         {
-            Object rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
+            Map<String, Object> rawNetwork = (rawNetworks == null || j < 0 || j >= rawNetworks.size() ? null : rawNetworks.get(j));
             String networkId = this.safeString(rawNetwork, "chainType");
-            Object networkCode = this.networkIdToCode(networkId, code);
+            String networkCode = this.networkIdToCode(networkId, code);
             if (!java.util.Objects.equals(networkCode, null))
             {
-                final Object finalNetworkCode = networkCode;
-                ((Map<String, Object>)networks).put((String)networkCode, new HashMap<String, Object>() {{
-    put( "id", networkId );
-    put( "network", finalNetworkCode );
-    put( "margin", null );
-    put( "deposit", Toobit.this.safeBool(rawNetwork, "allowDeposit") );
-    put( "withdraw", Toobit.this.safeBool(rawNetwork, "allowWithdraw") );
-    put( "active", null );
-    put( "fee", Toobit.this.safeNumber(rawNetwork, "withdrawFee") );
-    put( "precision", null );
-    put( "limits", new HashMap<String, Object>() {{
+                HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+                mapLiteral1.put("id", networkId);
+                mapLiteral1.put("network", networkCode);
+                mapLiteral1.put("margin", null);
+                mapLiteral1.put("deposit", this.safeBool(rawNetwork, "allowDeposit", null));
+                mapLiteral1.put("withdraw", this.safeBool(rawNetwork, "allowWithdraw", null));
+                mapLiteral1.put("active", null);
+                mapLiteral1.put("fee", this.safeNumber(rawNetwork, "withdrawFee", null));
+                mapLiteral1.put("precision", null);
+                mapLiteral1.put("limits", new HashMap<String, Object>() {{
         put( "deposit", new HashMap<String, Object>() {{
-            put( "min", Toobit.this.safeNumber(rawNetwork, "minDepositQuantity") );
+            put( "min", Toobit.this.safeNumber(rawNetwork, "minDepositQuantity", null) );
             put( "max", null );
         }} );
         put( "withdraw", new HashMap<String, Object>() {{
-            put( "min", Toobit.this.safeNumber(rawNetwork, "minWithdrawQuantity") );
-            put( "max", Toobit.this.safeNumber(rawNetwork, "maxWithdrawQuantity") );
+            put( "min", Toobit.this.safeNumber(rawNetwork, "minWithdrawQuantity", null) );
+            put( "max", Toobit.this.safeNumber(rawNetwork, "maxWithdrawQuantity", null) );
         }} );
-    }} );
-    put( "info", rawNetwork );
-}});
+    }});
+                mapLiteral1.put("info", rawNetwork);
+                networks.put(networkCode, mapLiteral1);
             }
         }
-        return this.safeCurrencyStructure((Map<String, Object>) (new HashMap<String, Object>() {{
+        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
             put( "id", id );
             put( "code", code );
             put( "name", Toobit.this.safeString(rawCurrency, "coinFullName") );
             put( "type", null );
             put( "active", null );
-            put( "deposit", Toobit.this.safeBool(rawCurrency, "allowDeposit") );
-            put( "withdraw", Toobit.this.safeBool(rawCurrency, "allowWithdraw") );
+            put( "deposit", Toobit.this.safeBool(rawCurrency, "allowDeposit", null) );
+            put( "withdraw", Toobit.this.safeBool(rawCurrency, "allowWithdraw", null) );
             put( "fee", null );
             put( "precision", null );
             put( "limits", new HashMap<String, Object>() {{
@@ -1041,7 +1109,7 @@ public class Toobit extends ToobitApi
             }} );
             put( "networks", networks );
             put( "info", rawCurrency );
-        }}));
+        }});
     }
 
     /**
@@ -1053,243 +1121,250 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<Object> fetchMarkets(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    }
+
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> response = (Map<String, Object>) this.safeDict(this.options, "exchangeInfo");
-            if (!java.util.Objects.equals(response, null))
+        Map<String, Object> cachedInfo = this.safeDict(this.options, "exchangeInfo", null);
+        Map<String, Object> response = cachedInfo;
+        if (!java.util.Objects.equals(cachedInfo, null))
+        {
+            this.options.remove("exchangeInfo"); // reset it to avoid using old cached data
+        } else
+        {
+            response = (this.commonGetApiV1ExchangeInfo(parameters)).join();
+        }
+        //
+        //    {
+        //        "timezone": "UTC",
+        //        "serverTime": "1755583099926",
+        //        "brokerFilters": [],
+        //        "symbols": [
+        //            {
+        //                "filters": [
+        //                    {
+        //                        "minPrice": "0.01",
+        //                        "maxPrice": "10000000.00000000",
+        //                        "tickSize": "0.01",
+        //                        "filterType": "PRICE_FILTER"
+        //                    },
+        //                    {
+        //                        "minQty": "0.0001",
+        //                        "maxQty": "4000",
+        //                        "stepSize": "0.0001",
+        //                        "filterType": "LOT_SIZE"
+        //                    },
+        //                    {
+        //                        "minNotional": "5",
+        //                        "filterType": "MIN_NOTIONAL"
+        //                    },
+        //                    {
+        //                        "minAmount": "5",
+        //                        "maxAmount": "6600000",
+        //                        "minBuyPrice": "0.01",
+        //                        "filterType": "TRADE_AMOUNT"
+        //                    },
+        //                    {
+        //                        "maxSellPrice": "99999999",
+        //                        "buyPriceUpRate": "0.1",
+        //                        "sellPriceDownRate": "0.1",
+        //                        "filterType": "LIMIT_TRADING"
+        //                    },
+        //                    {
+        //                        "buyPriceUpRate": "0.1",
+        //                        "sellPriceDownRate": "0.1",
+        //                        "filterType": "MARKET_TRADING"
+        //                    },
+        //                    {
+        //                        "noAllowMarketStartTime": "0",
+        //                        "noAllowMarketEndTime": "0",
+        //                        "limitOrderStartTime": "0",
+        //                        "limitOrderEndTime": "0",
+        //                        "limitMinPrice": "0",
+        //                        "limitMaxPrice": "0",
+        //                        "filterType": "OPEN_QUOTE"
+        //                    }
+        //                ],
+        //                "exchangeId": "301",
+        //                "symbol": "ETHUSDT",
+        //                "symbolName": "ETHUSDT",
+        //                "status": "TRADING",
+        //                "baseAsset": "ETH",
+        //                "baseAssetName": "ETH",
+        //                "baseAssetPrecision": "0.0001",
+        //                "quoteAsset": "USDT",
+        //                "quoteAssetName": "USDT",
+        //                "quotePrecision": "0.01",
+        //                "icebergAllowed": false,
+        //                "isAggregate": false,
+        //                "allowMargin": true,
+        //             }
+        //        ],
+        //        "options": [],
+        //        "contracts": [
+        //            {
+        //                 "filters": [ ... ],
+        //                 "exchangeId": "301",
+        //                 "symbol": "BTC-SWAP-USDT",
+        //                 "symbolName": "BTC-SWAP-USDTUSDT",
+        //                 "status": "TRADING",
+        //                 "baseAsset": "BTC-SWAP-USDT",
+        //                 "baseAssetPrecision": "0.001",
+        //                 "quoteAsset": "USDT",
+        //                 "quoteAssetPrecision": "0.1",
+        //                 "icebergAllowed": false,
+        //                 "inverse": false,
+        //                 "index": "BTC",
+        //                 "indexToken": "BTCUSDT",
+        //                 "marginToken": "USDT",
+        //                 "marginPrecision": "0.0001",
+        //                 "contractMultiplier": "0.001",
+        //                 "underlying": "BTC",
+        //                 "riskLimits": [
+        //                     {
+        //                         "riskLimitId": "200020911",
+        //                         "quantity": "42000.0",
+        //                         "initialMargin": "0.02",
+        //                         "maintMargin": "0.01",
+        //                         "isWhite": false
+        //                     },
+        //                     {
+        //                         "riskLimitId": "200020912",
+        //                         "quantity": "84000.0",
+        //                         "initialMargin": "0.04",
+        //                         "maintMargin": "0.02",
+        //                         "isWhite": false
+        //                     },
+        //                     ...
+        //                 ]
+        //            },
+        //        ],
+        //        "coins": [
+        //            {
+        //                "orgId": "9001",
+        //                "coinId": "TCOM",
+        //                "coinName": "TCOM",
+        //                "coinFullName": "TCOM",
+        //                "allowWithdraw": true,
+        //                "allowDeposit": true,
+        //                "chainTypes": [
+        //                    {
+        //                        "chainType": "BSC",
+        //                        "withdrawFee": "49.55478",
+        //                        "minWithdrawQuantity": "77",
+        //                        "maxWithdrawQuantity": "0",
+        //                        "minDepositQuantity": "48",
+        //                        "allowDeposit": true,
+        //                        "allowWithdraw": false
+        //                    }
+        //                ],
+        //                "isVirtual": false
+        //            },
+        //          ...
+        //
+        List<Object> symbols = this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
+        List<Object> contracts = this.safeList(response, "contracts", new ArrayList<Object>(Arrays.asList()));
+        List<Object> all = this.arrayConcat(symbols, contracts);
+        List<Object> result = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < all.size(); i++)
+        {
+            MarketInterface parsed = this.parseMarket(this.safeDict(all, i, new HashMap<String, Object>() {{}}));
+            if (!java.util.Objects.equals(parsed, null))
             {
-                Helpers.addElementToObject(this.options, "exchangeInfo", null); // reset it to avoid using old cached data
-            } else
-            {
-                response = (this.commonGetApiV1ExchangeInfo(parameters)).join();
+                result.add(parsed);
             }
-            //
-            //    {
-            //        "timezone": "UTC",
-            //        "serverTime": "1755583099926",
-            //        "brokerFilters": [],
-            //        "symbols": [
-            //            {
-            //                "filters": [
-            //                    {
-            //                        "minPrice": "0.01",
-            //                        "maxPrice": "10000000.00000000",
-            //                        "tickSize": "0.01",
-            //                        "filterType": "PRICE_FILTER"
-            //                    },
-            //                    {
-            //                        "minQty": "0.0001",
-            //                        "maxQty": "4000",
-            //                        "stepSize": "0.0001",
-            //                        "filterType": "LOT_SIZE"
-            //                    },
-            //                    {
-            //                        "minNotional": "5",
-            //                        "filterType": "MIN_NOTIONAL"
-            //                    },
-            //                    {
-            //                        "minAmount": "5",
-            //                        "maxAmount": "6600000",
-            //                        "minBuyPrice": "0.01",
-            //                        "filterType": "TRADE_AMOUNT"
-            //                    },
-            //                    {
-            //                        "maxSellPrice": "99999999",
-            //                        "buyPriceUpRate": "0.1",
-            //                        "sellPriceDownRate": "0.1",
-            //                        "filterType": "LIMIT_TRADING"
-            //                    },
-            //                    {
-            //                        "buyPriceUpRate": "0.1",
-            //                        "sellPriceDownRate": "0.1",
-            //                        "filterType": "MARKET_TRADING"
-            //                    },
-            //                    {
-            //                        "noAllowMarketStartTime": "0",
-            //                        "noAllowMarketEndTime": "0",
-            //                        "limitOrderStartTime": "0",
-            //                        "limitOrderEndTime": "0",
-            //                        "limitMinPrice": "0",
-            //                        "limitMaxPrice": "0",
-            //                        "filterType": "OPEN_QUOTE"
-            //                    }
-            //                ],
-            //                "exchangeId": "301",
-            //                "symbol": "ETHUSDT",
-            //                "symbolName": "ETHUSDT",
-            //                "status": "TRADING",
-            //                "baseAsset": "ETH",
-            //                "baseAssetName": "ETH",
-            //                "baseAssetPrecision": "0.0001",
-            //                "quoteAsset": "USDT",
-            //                "quoteAssetName": "USDT",
-            //                "quotePrecision": "0.01",
-            //                "icebergAllowed": false,
-            //                "isAggregate": false,
-            //                "allowMargin": true,
-            //             }
-            //        ],
-            //        "options": [],
-            //        "contracts": [
-            //            {
-            //                 "filters": [ ... ],
-            //                 "exchangeId": "301",
-            //                 "symbol": "BTC-SWAP-USDT",
-            //                 "symbolName": "BTC-SWAP-USDTUSDT",
-            //                 "status": "TRADING",
-            //                 "baseAsset": "BTC-SWAP-USDT",
-            //                 "baseAssetPrecision": "0.001",
-            //                 "quoteAsset": "USDT",
-            //                 "quoteAssetPrecision": "0.1",
-            //                 "icebergAllowed": false,
-            //                 "inverse": false,
-            //                 "index": "BTC",
-            //                 "indexToken": "BTCUSDT",
-            //                 "marginToken": "USDT",
-            //                 "marginPrecision": "0.0001",
-            //                 "contractMultiplier": "0.001",
-            //                 "underlying": "BTC",
-            //                 "riskLimits": [
-            //                     {
-            //                         "riskLimitId": "200020911",
-            //                         "quantity": "42000.0",
-            //                         "initialMargin": "0.02",
-            //                         "maintMargin": "0.01",
-            //                         "isWhite": false
-            //                     },
-            //                     {
-            //                         "riskLimitId": "200020912",
-            //                         "quantity": "84000.0",
-            //                         "initialMargin": "0.04",
-            //                         "maintMargin": "0.02",
-            //                         "isWhite": false
-            //                     },
-            //                     ...
-            //                 ]
-            //            },
-            //        ],
-            //        "coins": [
-            //            {
-            //                "orgId": "9001",
-            //                "coinId": "TCOM",
-            //                "coinName": "TCOM",
-            //                "coinFullName": "TCOM",
-            //                "allowWithdraw": true,
-            //                "allowDeposit": true,
-            //                "chainTypes": [
-            //                    {
-            //                        "chainType": "BSC",
-            //                        "withdrawFee": "49.55478",
-            //                        "minWithdrawQuantity": "77",
-            //                        "maxWithdrawQuantity": "0",
-            //                        "minDepositQuantity": "48",
-            //                        "allowDeposit": true,
-            //                        "allowWithdraw": false
-            //                    }
-            //                ],
-            //                "isVirtual": false
-            //            },
-            //          ...
-            //
-            List<Object> symbols = (List<Object>) this.safeList(response, "symbols", new ArrayList<Object>(Arrays.asList()));
-            List<Object> contracts = (List<Object>) this.safeList(response, "contracts", new ArrayList<Object>(Arrays.asList()));
-            List<Object> all = (List<Object>) this.arrayConcat(symbols, contracts);
-            List<Object> result = new ArrayList<Object>(Arrays.asList());
-            for (var i = 0; i < ((List<?>)all).size(); i++)
-            {
-                Object market = (all == null || i < 0 || i >= all.size() ? null : all.get(i));
-                Object parsed = this.parseMarket(market);
-                if (!java.util.Objects.equals(parsed, null))
-                {
-                    ((List<Object>)result).add(parsed);
-                }
-            }
-            return result;
-        });
+        }
+        return result;
 
     }
 
-    public Object parseMarket(Object market)
+    public MarketInterface parseMarket(Object market)
     {
         String id = this.safeString(market, "symbol");
         String baseId = this.safeString(market, "baseAsset", "");
         String quoteId = this.safeString(market, "quoteAsset");
-        Object baseParts = new ArrayList<Object>(Arrays.asList(((String)baseId).split(java.util.regex.Pattern.quote("-"))));
-        String baseIdClean = (String) Helpers.GetValue(baseParts, 0);
-        String base = this.safeCurrencyCode(baseIdClean);
-        String quote = this.safeCurrencyCode(quoteId);
+        List<Object> baseParts = new ArrayList<Object>(Arrays.asList(((String)baseId).split(java.util.regex.Pattern.quote("-"))));
+        String baseIdClean = this.safeString(baseParts, 0);
+        String base = this.safeCurrencyCode(baseIdClean, null);
+        String quote = this.safeCurrencyCode(quoteId, null);
+        if ((java.util.Objects.equals(base, null)) || (java.util.Objects.equals(quote, null)))
+        {
+            return null;
+        }
         String settleId = this.safeString(market, "marginToken");
-        String settle = this.safeCurrencyCode(settleId);
+        String settle = this.safeCurrencyCode(settleId, null);
         String status = this.safeString(market, "status");
         Boolean active = (java.util.Objects.equals(status, "TRADING"));
-        List<Object> filters = (List<Object>) this.safeList(market, "filters", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> filtersByType = this.indexBy(filters, "filterType");
-        Map<String, Object> priceFilter = (Map<String, Object>) this.safeDict(filtersByType, "PRICE_FILTER", new HashMap<String, Object>() {{}});
-        Map<String, Object> lotSizeFilter = (Map<String, Object>) this.safeDict(filtersByType, "LOT_SIZE", new HashMap<String, Object>() {{}});
-        Map<String, Object> minNotionalFilter = (Map<String, Object>) this.safeDict(filtersByType, "MIN_NOTIONAL", new HashMap<String, Object>() {{}});
-        Object symbol = ((base + "/") + quote);
-        Boolean isContract = (((Map<?, ?>)market).containsKey("contractMultiplier"));
-        Object inverse = this.safeBool2(market, "isInverse", "inverse");
+        List<Object> filters = this.safeList(market, "filters", new ArrayList<Object>(Arrays.asList()));
+        Map<String,Object> filtersByType = this.indexBy(filters, "filterType");
+        Map<String, Object> priceFilter = this.safeDict(filtersByType, "PRICE_FILTER", new HashMap<String, Object>() {{}});
+        Map<String, Object> lotSizeFilter = this.safeDict(filtersByType, "LOT_SIZE", new HashMap<String, Object>() {{}});
+        Map<String, Object> minNotionalFilter = this.safeDict(filtersByType, "MIN_NOTIONAL", new HashMap<String, Object>() {{}});
+        String symbol = ((base + "/") + quote);
+        Boolean isContract = (!java.util.Objects.equals(this.safeString(market, "contractMultiplier"), null));
+        Boolean inverse = this.safeBool2(market, "isInverse", "inverse", null);
         if (Boolean.TRUE.equals(isContract))
         {
-            symbol = Helpers.add(symbol, (":" + settle));
+            symbol = ((((base + "/") + quote) + ":") + settle);
         }
-        final Object finalSymbol = symbol;
-        final Object finalBase = base;
-        final Object finalInverse = inverse;
-        return this.safeMarketStructure(new HashMap<String, Object>() {{
-            put( "id", id );
-            put( "symbol", finalSymbol );
-            put( "base", finalBase );
-            put( "quote", quote );
-            put( "settle", settle );
-            put( "baseId", baseId );
-            put( "quoteId", quoteId );
-            put( "settleId", settleId );
-            put( "type", ((Boolean.TRUE.equals(isContract))) ? "swap" : "spot" );
-            put( "spot", !Boolean.TRUE.equals(isContract) );
-            put( "margin", false );
-            put( "swap", isContract );
-            put( "future", false );
-            put( "option", false );
-            put( "active", active );
-            put( "contract", isContract );
-            put( "linear", ((Boolean.TRUE.equals(isContract))) ? (!java.util.Objects.equals(finalInverse, true)) : null );
-            put( "inverse", ((Boolean.TRUE.equals(isContract))) ? finalInverse : null );
-            put( "contractSize", Toobit.this.safeNumber(market, "contractMultiplier") );
-            put( "expiry", null );
-            put( "expiryDatetime", null );
-            put( "strike", null );
-            put( "optionType", null );
-            put( "precision", new HashMap<String, Object>() {{
-                put( "amount", Toobit.this.safeNumber(lotSizeFilter, "stepSize") );
-                put( "price", Toobit.this.safeNumber(priceFilter, "tickSize") );
-            }} );
-            put( "limits", new HashMap<String, Object>() {{
+        Map<String, Object> result = new HashMap<String, Object>();
+        result.put("id", id);
+        result.put("symbol", symbol);
+        result.put("base", base);
+        result.put("quote", quote);
+        result.put("settle", settle);
+        result.put("baseId", baseId);
+        result.put("quoteId", quoteId);
+        result.put("settleId", settleId);
+        result.put("type", ((Boolean.TRUE.equals(isContract))) ? "swap" : "spot");
+        result.put("spot", !Boolean.TRUE.equals(isContract));
+        result.put("margin", false);
+        result.put("swap", isContract);
+        result.put("future", false);
+        result.put("option", false);
+        result.put("active", active);
+        result.put("contract", isContract);
+        result.put("linear", null);
+        result.put("inverse", null);
+        result.put("contractSize", this.safeNumber(market, "contractMultiplier", null));
+        result.put("expiry", null);
+        result.put("expiryDatetime", null);
+        result.put("strike", null);
+        result.put("optionType", null);
+        result.put("precision", new HashMap<String, Object>() {{
+                put( "amount", Toobit.this.safeNumber(lotSizeFilter, "stepSize", null) );
+                put( "price", Toobit.this.safeNumber(priceFilter, "tickSize", null) );
+            }});
+        result.put("limits", new HashMap<String, Object>() {{
                 put( "leverage", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
                 }} );
                 put( "amount", new HashMap<String, Object>() {{
-                    put( "min", Toobit.this.safeNumber(lotSizeFilter, "minQty") );
-                    put( "max", Toobit.this.safeNumber(lotSizeFilter, "maxQty") );
+                    put( "min", Toobit.this.safeNumber(lotSizeFilter, "minQty", null) );
+                    put( "max", Toobit.this.safeNumber(lotSizeFilter, "maxQty", null) );
                 }} );
                 put( "price", new HashMap<String, Object>() {{
-                    put( "min", Toobit.this.safeNumber(priceFilter, "minPrice") );
-                    put( "max", Toobit.this.safeNumber(priceFilter, "maxPrice") );
+                    put( "min", Toobit.this.safeNumber(priceFilter, "minPrice", null) );
+                    put( "max", Toobit.this.safeNumber(priceFilter, "maxPrice", null) );
                 }} );
                 put( "cost", new HashMap<String, Object>() {{
-                    put( "min", Toobit.this.safeNumber(minNotionalFilter, "minNotional") );
+                    put( "min", Toobit.this.safeNumber(minNotionalFilter, "minNotional", null) );
                     put( "max", null );
                 }} );
-            }} );
-            put( "created", null );
-            put( "info", market );
-        }});
+            }});
+        result.put("created", null);
+        result.put("info", market);
+        if (Boolean.TRUE.equals(isContract))
+        {
+            result.put("linear", (!java.util.Objects.equals(inverse, true)));
+            result.put("inverse", inverse);
+        }
+        return this.safeMarketStructure(result);
     }
 
     /**
@@ -1303,56 +1378,56 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(Object symbol, Object... optionalArgs)
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
+
+    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-            }};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Map<String, Object> response = (this.commonGetQuoteV1Depth(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "t": "1755593995237",
-            //        "b": [
-            //            [
-            //                "115186.47",
-            //                "4.184864"
-            //            ],
-            //            [
-            //                "115186.46",
-            //                "0.002756"
-            //            ],
-            //            ...
-            //        ],
-            //        "a": [
-            //            [
-            //                "115186.48",
-            //                "6.137369"
-            //            ],
-            //            [
-            //                "115186.49",
-            //                "0.002914"
-            //            ],
-            //            ...
-            //        ]
-            //    }
-            //
-            Long timestamp = this.safeInteger(response, "t");
-            return this.parseOrderBook(response, ((Map<String, Object>)market).get("symbol"), timestamp, "b", "a");
-        }).thenApply(OrderBook::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> response = (this.commonGetQuoteV1Depth(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "t": "1755593995237",
+        //        "b": [
+        //            [
+        //                "115186.47",
+        //                "4.184864"
+        //            ],
+        //            [
+        //                "115186.46",
+        //                "0.002756"
+        //            ],
+        //            ...
+        //        ],
+        //        "a": [
+        //            [
+        //                "115186.48",
+        //                "6.137369"
+        //            ],
+        //            [
+        //                "115186.49",
+        //                "0.002914"
+        //            ],
+        //            ...
+        //        ]
+        //    }
+        //
+        Long timestamp = this.safeInteger(response, "t");
+        return this.parseOrderBook(response, market.get("symbol"), timestamp, "b", "a", 0, 1, 2);
 
     }
 
@@ -1368,43 +1443,42 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object since = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-            }};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            List<Object> response = (this.commonGetQuoteV1Trades(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "t": "1755594277287",
-            //            "p": "115276.99",
-            //            "q": "0.001508",
-            //            "ibm": true
-            //        },
-            //    ]
-            //
-            return this.parseTrades(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        List<Object> response = (this.commonGetQuoteV1Trades(this.extend(request, parameters))).join();
+        //
+        //    [
+        //        {
+        //            "t": "1755594277287",
+        //            "p": "115276.99",
+        //            "q": "0.001508",
+        //            "ibm": true
+        //        },
+        //    ]
+        //
+        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseTrade(Object trade, Object... optionalArgs)
+    public Trade parseTrade(Object trade, Map<String, Object> market)
     {
         //
         // fetchTrades
@@ -1447,33 +1521,22 @@ public class Toobit extends ToobitApi
         //            "realizedPnl": "0",                      // only in CONTRACT
         //        },
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Long timestamp = (Long) this.safeInteger2(trade, "t", "time");
         String priceString = this.safeString2(trade, "p", "price");
         String amountString = this.safeString2(trade, "q", "qty");
-        Boolean isBuyer = (Boolean) this.safeBool(trade, "isBuyer");
+        Boolean isBuyer = this.safeBool(trade, "isBuyer", false);
         String side = null;
-        Boolean isBuyerMaker = (Boolean) this.safeBool(trade, "ibm");
-        if (java.util.Objects.equals(isBuyerMaker, null))
-        {
-            Boolean isBuyerTaker = (Boolean) this.safeBool(trade, "m");
-            if (!java.util.Objects.equals(isBuyerTaker, null))
-            {
-                isBuyerMaker = !Boolean.TRUE.equals(isBuyerTaker);
-            }
-        }
+        Boolean isBuyerMaker = this.safeBool(trade, "ibm", null);
+        Boolean isBuyerTaker = this.safeBool(trade, "m", null);
         if (!java.util.Objects.equals(isBuyerMaker, null))
         {
-            if (Boolean.TRUE.equals(isBuyerMaker))
-            {
-                side = "sell";
-            } else
-            {
-                side = "buy";
-            }
+            side = ((Boolean.TRUE.equals(isBuyerMaker))) ? "sell" : "buy";
+        } else if (!java.util.Objects.equals(isBuyerTaker, null))
+        {
+            side = ((Boolean.TRUE.equals(isBuyerTaker))) ? "buy" : "sell";
         } else
         {
-            if (java.util.Objects.equals(isBuyer, true))
+            if (Boolean.TRUE.equals(isBuyer))
             {
                 side = "buy";
             } else
@@ -1483,41 +1546,39 @@ public class Toobit extends ToobitApi
         }
         String feeCurrencyId = this.safeString(trade, "feeCoinId");
         String feeAmount = this.safeString(trade, "feeAmount");
-        Object fee = null;
+        Map<String, Object> fee = null;
         if (!java.util.Objects.equals(feeAmount, null))
         {
-            final Object finalFeeAmount = feeAmount;
-            fee = new HashMap<String, Object>() {{
-                put( "currency", Toobit.this.safeCurrencyCode(feeCurrencyId) );
-                put( "cost", finalFeeAmount );
-            }};
+            {
+                HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
+                hx4NewMap0.put("currency", this.safeCurrencyCode(feeCurrencyId, null));
+                hx4NewMap0.put("cost", feeAmount);
+                fee = hx4NewMap0;
+            }
         }
-        Boolean isMaker = (Boolean) this.safeBool(trade, "isMaker");
+        Boolean isMaker = this.safeBool(trade, "isMaker", null);
         String takerOrMaker = null;
         if (!java.util.Objects.equals(isMaker, null))
         {
             takerOrMaker = ((Boolean.TRUE.equals(isMaker))) ? "maker" : "taker";
         }
-        market = this.safeMarket(null, market);
-        Object symbol = ((Map<String, Object>)market).get("symbol");
-        final Object finalSide = side;
-        final Object finalTakerOrMaker = takerOrMaker;
-        final Object finalFee = fee;
-        return this.safeTrade((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "info", trade );
-            put( "timestamp", timestamp );
-            put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "symbol", symbol );
-            put( "id", Toobit.this.safeString2(trade, "id", "v") );
-            put( "order", Toobit.this.safeString(trade, "orderId") );
-            put( "type", null );
-            put( "side", finalSide );
-            put( "amount", amountString );
-            put( "price", priceString );
-            put( "cost", null );
-            put( "takerOrMaker", finalTakerOrMaker );
-            put( "fee", finalFee );
-        }}), market);
+        Map<String, Object> marketResolved = this.safeMarket(null, market, null, null);
+        String symbol = this.safeString(marketResolved, "symbol");
+        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+        mapLiteral2.put("info", trade);
+        mapLiteral2.put("timestamp", timestamp);
+        mapLiteral2.put("datetime", this.iso8601(timestamp));
+        mapLiteral2.put("symbol", symbol);
+        mapLiteral2.put("id", this.safeString2(trade, "id", "v"));
+        mapLiteral2.put("order", this.safeString(trade, "orderId"));
+        mapLiteral2.put("type", null);
+        mapLiteral2.put("side", side);
+        mapLiteral2.put("amount", amountString);
+        mapLiteral2.put("price", priceString);
+        mapLiteral2.put("cost", null);
+        mapLiteral2.put("takerOrMaker", takerOrMaker);
+        mapLiteral2.put("fee", fee);
+        return this.safeTrade(mapLiteral2, marketResolved);
     }
 
     /**
@@ -1533,69 +1594,92 @@ public class Toobit extends ToobitApi
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.price] "mark" or "index" for mark price and index price candles
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(Object symbol, Object... optionalArgs)
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object timeframe = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "1m";
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+            put( "interval", Toobit.this.safeString(Toobit.this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m")) );
+        }};
+        Long until = this.safeInteger(parameters, "until");
+        Map<String, Object> paramsOmitted = (((!java.util.Objects.equals(until, null)))) ? this.omit(parameters, "until") : parameters;
+        Pair<String, Map<String, Object>> endpointparamsPriceVariable = this.handleOptionStringAndParams(paramsOmitted, "fetchOHLCV", "price", null);
+        String endpoint = endpointparamsPriceVariable.first();
+        Map<String, Object> paramsPrice = endpointparamsPriceVariable.second();
+        Boolean isPriceKlines = (java.util.Objects.equals(endpoint, "index")) || (java.util.Objects.equals(endpoint, "mark"));
+        String startKey = "startTime";
+        String endKey = "endTime";
+        if (Boolean.TRUE.equals(isPriceKlines))
+        {
+            startKey = "from";
+            endKey = "to";
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put(startKey, since);
+        }
+        if (!java.util.Objects.equals(until, null))
+        {
+            request.put(endKey, until);
+        } else if (Boolean.TRUE.equals(isPriceKlines) && (!java.util.Objects.equals(since, null)))
+        {
+            // mark and index klines walk backwards from `to` and ignore a lone `from`
+            int duration = this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"));
+            if (java.util.Objects.equals(limit, null))
             {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-                put( "interval", Toobit.this.safeString(Toobit.this.timeframes, timeframe, timeframe) );
-            }};
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            Long until = this.safeInteger(parameters, "until");
-            if (!java.util.Objects.equals(until, null))
-            {
-                parameters = this.omit(parameters, "until");
-                ((Map<String, Object>)request).put("endTime", until);
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Object response = new ArrayList<Object>(Arrays.asList());
-            Object endpoint = null;
-            List<Object> endpointparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchOHLCV", "price");
-            endpoint = ((List<Object>) endpointparametersVariable).get(0);
-            parameters = ((List<Object>) endpointparametersVariable).get(1);
-            if (java.util.Objects.equals(endpoint, "index"))
-            {
-                response = (this.commonGetQuoteV1IndexKlines(this.extend(request, parameters))).join();
-            } else if (java.util.Objects.equals(endpoint, "mark"))
-            {
-                response = (this.commonGetQuoteV1MarkPriceKlines(this.extend(request, parameters))).join();
+                request.put("to", this.sum(since, ((((long) duration) * 2000L) * 1000L))); // exchange default limit
             } else
             {
-                response = (this.commonGetQuoteV1Klines(this.extend(request, parameters))).join();
+                request.put("to", this.sum(since, ((((long) duration) * limit) * 1000L)));
             }
-            Object candles = new ArrayList<Object>(Arrays.asList());
-            if ((response instanceof List))
-            {
-                candles = response;
-            }
-            return this.parseOHLCVs(candles, market, timeframe, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        } else if ((!java.util.Objects.equals(since, null)) && (!java.util.Objects.equals(limit, null)))
+        {
+            // without an end time the exchange returns the latest candles, not the ones starting at since
+            Long durationMs = (((long) this.parseTimeframe(java.util.Objects.requireNonNullElse(timeframe, "1m"))) * 1000L);
+            // last ms of the window: since + durationMs * limit - 1 (no `+`: PHP would print string concat)
+            request.put("endTime", Math.min((since - ((1L - (durationMs * limit)))), this.milliseconds()));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        List<Object> candles = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(endpoint, "index"))
+        {
+            request.put("symbol", this.safeString(market.get("info"), "indexToken")); // index klines take the index id instead of the market id
+            Map<String, Object> indexResponse = (this.commonGetQuoteV1IndexKlines(this.extend(request, paramsPrice))).join();
+            candles = (List<Object>) this.safeList(indexResponse, "data", new ArrayList<Object>(Arrays.asList()));
+        } else if (java.util.Objects.equals(endpoint, "mark"))
+        {
+            Map<String, Object> markResponse = (this.commonGetQuoteV1MarkPriceKlines(this.extend(request, paramsPrice))).join();
+            candles = (List<Object>) this.safeList(markResponse, "data", new ArrayList<Object>(Arrays.asList()));
+        } else
+        {
+            candles = (this.commonGetQuoteV1Klines(this.extend(request, paramsPrice))).join();
+        }
+        return this.parseOHLCVs(candles, market, java.util.Objects.requireNonNullElse(timeframe, "1m"), since, limit, false);
 
     }
 
-    public Object parseOHLCV(Object ohlcv, Object... optionalArgs)
+    public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        return new ArrayList<Object>(Arrays.asList(this.safeIntegerN(ohlcv, new ArrayList<Object>(Arrays.asList(0, "time", "t"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(1, "open", "o"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(2, "high", "h"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(3, "low", "l"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(4, "close", "c"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(5, "volume", "v")))));
+        return new ArrayList<Object>(Arrays.asList(this.safeIntegerN(ohlcv, new ArrayList<Object>(Arrays.asList(0, "time", "t"))), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(1, "open", "o")), null),
+            this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(2, "high", "h")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(3, "low", "l")), null),
+            this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(4, "close", "c")), null), this.safeNumberN(ohlcv, new ArrayList<Object>(Arrays.asList(5, "volume", "v")), null)));
     }
 
     /**
@@ -1608,103 +1692,110 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchTickers(Object... optionalArgs)
+    public CompletableFuture<Tickers> fetchTickers(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickersCore(symbols, parameters)).thenApply(Tickers::new);
+    }
+
+    private Object fetchTickersCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        Map<String, Object> market = null;
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            String symbol = this.safeString(symbolsNormalized, 0);
+            if (!java.util.Objects.equals(symbol, null))
             {
-                (this.loadMarkets()).join();
+                market = this.market(symbol);
             }
-            symbols = this.marketSymbols(symbols);
-            Object type = null;
-            Object market = null;
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(symbols, null))
+            Integer length = symbolsNormalized.size();
+            if ((java.util.Objects.equals(length, 1)) && (!java.util.Objects.equals(market, null)))
             {
-                String symbol = this.safeString(symbols, 0);
-                if (!java.util.Objects.equals(symbol, null))
-                {
-                    market = this.market(symbol);
-                }
-                Object length = ((List<?>)symbols).size();
-                if ((java.util.Objects.equals(length, 1)) && (!java.util.Objects.equals(market, null)))
-                {
-                    ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-                }
+                request.put("symbol", market.get("id"));
             }
-            List<Object> typeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchTickers", market, parameters);
-            type = ((List<Object>) typeparametersVariable).get(0);
-            parameters = ((List<Object>) typeparametersVariable).get(1);
-            Object response = null;
-            if (java.util.Objects.equals(type, "spot"))
+        }
+        Pair<String, Map<String, Object>> typeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchTickers", market, parameters, null);
+        String type = typeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = typeparamsMarketTypeVariable.second();
+        List<Object> response = null;
+        if (java.util.Objects.equals(type, "spot"))
+        {
+            response = (this.commonGetQuoteV1Ticker24hr(this.extend(request, paramsMarketType))).join();
+        } else
+        {
+            response = (this.commonGetQuoteV1ContractTicker24hr(this.extend(request, paramsMarketType))).join();
+        }
+        //
+        //    [
+        //        {
+        //            "t": "1755601440162",
+        //            "s": "GRDRUSDT",
+        //            "o": "0.38",
+        //            "h": "0.38",
+        //            "l": "0.38",
+        //            "c": "0.38",
+        //            "v": "0",
+        //            "qv": "0",
+        //            "pc": "0",
+        //            "pcp": "0"
+        //        },
+        //        ...
+        //
+        List<Object> rows = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < response.size(); i++)
+        {
+            Object ticker = (response == null || i < 0 || i >= response.size() ? null : response.get(i));
+            String marketId = this.safeString(ticker, "s");
+            if ((!java.util.Objects.equals(marketId, null)) && (!java.util.Objects.equals(this.markets_by_id, null)) && (((Map<?, ?>)this.markets_by_id).containsKey(marketId)))
             {
-                response = (this.commonGetQuoteV1Ticker24hr(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.commonGetQuoteV1ContractTicker24hr(this.extend(request, parameters))).join();
+                rows.add(ticker);
             }
-            //
-            //    [
-            //        {
-            //            "t": "1755601440162",
-            //            "s": "GRDRUSDT",
-            //            "o": "0.38",
-            //            "h": "0.38",
-            //            "l": "0.38",
-            //            "c": "0.38",
-            //            "v": "0",
-            //            "qv": "0",
-            //            "pc": "0",
-            //            "pcp": "0"
-            //        },
-            //        ...
-            //
-            return this.parseTickers(response, symbols, parameters);
-        }).thenApply(Tickers::new);
+        }
+        return this.parseTickers(rows, symbolsNormalized, paramsMarketType);
 
     }
 
-    public Object parseTicker(Object ticker, Object... optionalArgs)
+    public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(ticker, "s");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeInteger(ticker, "t");
         String last = this.safeString(ticker, "c");
         String baseVolume = this.safeString(ticker, "v");
-        if ((java.util.Objects.equals(((Map<String, Object>)market).get("contract"), true)) && (!java.util.Objects.equals(((Map<String, Object>)market).get("contractSize"), null)))
+        Double contractSize = this.safeNumber(marketResolved, "contractSize", null);
+        if (Boolean.TRUE.equals((this.safeBool(marketResolved, "contract", false))) && (!java.util.Objects.equals(contractSize, null)))
         {
             // 'v' counts contracts, and a ticker reports base volume
-            baseVolume = Precise.stringMul(baseVolume, this.numberToString(((Map<String, Object>)market).get("contractSize")));
+            baseVolume = Precise.stringMul(baseVolume, this.numberToString(contractSize));
         }
-        final Object finalMarket = market;
-        final Object finalBaseVolume = baseVolume;
-        return this.safeTicker(new HashMap<String, Object>() {{
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
-            put( "timestamp", timestamp );
-            put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "high", Toobit.this.safeString(ticker, "h") );
-            put( "low", Toobit.this.safeString(ticker, "l") );
-            put( "bid", null );
-            put( "bidVolume", null );
-            put( "ask", null );
-            put( "askVolume", null );
-            put( "vwap", null );
-            put( "open", Toobit.this.safeString(ticker, "o") );
-            put( "close", last );
-            put( "last", last );
-            put( "previousClose", null );
-            put( "change", Toobit.this.safeString(ticker, "pc") );
-            put( "percentage", Precise.stringMul(Toobit.this.safeString(ticker, "pcp"), "100") );
-            put( "average", null );
-            put( "baseVolume", finalBaseVolume );
-            put( "quoteVolume", Toobit.this.safeString(ticker, "qv") );
-            put( "info", ticker );
-        }}, market);
+        HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+        mapLiteral3.put("symbol", marketResolved.get("symbol"));
+        mapLiteral3.put("timestamp", timestamp);
+        mapLiteral3.put("datetime", this.iso8601(timestamp));
+        mapLiteral3.put("high", this.safeString(ticker, "h"));
+        mapLiteral3.put("low", this.safeString(ticker, "l"));
+        mapLiteral3.put("bid", this.safeString(ticker, "b"));
+        mapLiteral3.put("bidVolume", null);
+        mapLiteral3.put("ask", this.safeString(ticker, "a"));
+        mapLiteral3.put("askVolume", null);
+        mapLiteral3.put("vwap", null);
+        mapLiteral3.put("open", this.safeString(ticker, "o"));
+        mapLiteral3.put("close", last);
+        mapLiteral3.put("last", last);
+        mapLiteral3.put("previousClose", null);
+        mapLiteral3.put("change", this.safeString(ticker, "pc"));
+        mapLiteral3.put("percentage", Precise.stringMul(this.safeString(ticker, "pcp"), "100"));
+        mapLiteral3.put("average", null);
+        mapLiteral3.put("baseVolume", baseVolume);
+        mapLiteral3.put("quoteVolume", this.safeString(ticker, "qv"));
+        mapLiteral3.put("info", ticker);
+        return this.safeTicker(mapLiteral3, marketResolved);
     }
 
     /**
@@ -1712,58 +1803,56 @@ public class Toobit extends ToobitApi
      * @name toobit#fetchLastPrices
      * @description fetches the last price for multiple markets
      * @see https://api-docs.toobit.com/api/spot-market-data.html#symbol-price-ticker
-     * @see https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-price-ticker
+     * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-price-ticker
      * @param {string[]|undefined} symbols unified symbols of the markets to fetch the last prices
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of lastprices structures
      */
-    public CompletableFuture<LastPrices> fetchLastPrices(Object... optionalArgs)
+    public CompletableFuture<LastPrices> fetchLastPrices(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchLastPricesCore(symbols, parameters)).thenApply(LastPrices::new);
+    }
+
+    private Object fetchLastPricesCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            Integer length = symbolsNormalized.size();
+            if (java.util.Objects.equals(length, 1))
             {
-                (this.loadMarkets()).join();
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
+                request.put("symbol", market.get("id"));
             }
-            symbols = this.marketSymbols(symbols);
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(symbols, null))
-            {
-                Object length = ((List<?>)symbols).size();
-                if (java.util.Objects.equals(length, 1))
-                {
-                    Map<String, Object> market = (Map<String, Object>) this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
-                    ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-                }
-            }
-            List<Object> response = (this.commonGetQuoteV1TickerPrice(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "s": "BNTUSDT",
-            //            "si": "BNTUSDT",
-            //            "p": "0.823"
-            //        },
-            //
-            return this.parseLastPrices(response, symbols);
-        }).thenApply(LastPrices::new);
+        }
+        List<Object> response = (this.commonGetQuoteV1TickerPrice(this.extend(request, parameters))).join();
+        //
+        //    [
+        //        {
+        //            "s": "BNTUSDT",
+        //            "si": "BNTUSDT",
+        //            "p": "0.823"
+        //        },
+        //
+        return this.parseLastPrices(response, symbolsNormalized, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseLastPrice(Object entry, Object... optionalArgs)
+    public Map<String, Object> parseLastPrice(Map<String, Object> entry, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(entry, "s");
-        market = this.safeMarket(marketId, market);
-        final Object finalMarket = market;
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         return new HashMap<String, Object>() {{
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
+            put( "symbol", marketResolved.get("symbol") );
             put( "timestamp", null );
             put( "datetime", null );
-            put( "price", Toobit.this.safeNumberOmitZero(entry, "price") );
+            put( "price", Toobit.this.safeNumberOmitZero(entry, "p", null) );
             put( "side", null );
             put( "info", entry );
         }};
@@ -1774,63 +1863,61 @@ public class Toobit extends ToobitApi
      * @name toobit#fetchBidsAsks
      * @description fetches the bid and ask price and volume for multiple markets
      * @see https://api-docs.toobit.com/api/spot-market-data.html#symbol-order-book-ticker
-     * @see https://toobit-docs.github.io/apidocs/usdt_swap/v1/en/#symbol-order-book-ticker
+     * @see https://api-docs.toobit.com/api/usdt-m-market-data.html#symbol-order-book-ticker
      * @param {string[]} [symbols] unified symbols of the markets to fetch the bids and asks for, all markets are returned if not assigned
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Tickers> fetchBidsAsks(Object... optionalArgs)
+    public CompletableFuture<Tickers> fetchBidsAsks(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchBidsAsksCore(symbols, parameters)).thenApply(Tickers::new);
+    }
+
+    private Object fetchBidsAsksCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            Integer length = symbolsNormalized.size();
+            if (java.util.Objects.equals(length, 1))
             {
-                (this.loadMarkets()).join();
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
+                request.put("symbol", market.get("id"));
             }
-            symbols = this.marketSymbols(symbols);
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(symbols, null))
-            {
-                Object length = ((List<?>)symbols).size();
-                if (java.util.Objects.equals(length, 1))
-                {
-                    Map<String, Object> market = (Map<String, Object>) this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
-                    ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-                }
-            }
-            List<Object> response = (this.commonGetQuoteV1TickerBookTicker(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "s": "GRDRUSDT",
-            //            "b": "0",
-            //            "bq": "0",
-            //            "a": "0",
-            //            "aq": "0",
-            //            "t": "1755936610506"
-            //        }, ...
-            //
-            return this.parseBidsAsksCustom(response, symbols);
-        }).thenApply(Tickers::new);
+        }
+        List<Object> response = (this.commonGetQuoteV1TickerBookTicker(this.extend(request, parameters))).join();
+        //
+        //    [
+        //        {
+        //            "s": "GRDRUSDT",
+        //            "b": "0",
+        //            "bq": "0",
+        //            "a": "0",
+        //            "aq": "0",
+        //            "t": "1755936610506"
+        //        }, ...
+        //
+        return this.parseBidsAsksCustom(response, symbolsNormalized, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseBidsAsksCustom(Object tickers, Object... optionalArgs)
+    public Map<String, Object> parseBidsAsksCustom(List<Object> tickers, Object symbols, Map<String, Object> parameters)
     {
-        Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
         List<Object> results = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < Helpers.getArrayLength(tickers); i++)
+        for (var i = 0; i < tickers.size(); i++)
         {
-            Map<String, Object> parsedTicker = this.parseBidAskCustom((Map<String, Object>) (Helpers.GetValue(tickers, i)));
+            Map<String, Object> parsedTicker = this.parseBidAskCustom((Map<String, Object>) ((tickers == null || i < 0 || i >= tickers.size() ? null : tickers.get(i))));
             Map<String, Object> ticker = this.extend(parsedTicker, parameters);
-            ((List<Object>)results).add(ticker);
+            results.add(ticker);
         }
-        symbols = this.marketSymbols(symbols);
-        return this.filterByArray(results, "symbol", symbols);
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        return this.filterByArrayTickers(results, "symbol", symbolsNormalized);
     }
 
     public Map<String, Object> parseBidAskCustom(Map<String, Object> ticker)
@@ -1838,16 +1925,16 @@ public class Toobit extends ToobitApi
         // 's' is the exchange id and 't' a millisecond integer, the pair parseTicker
         // reads through safeMarket and safeInteger. The caller filters on a unified symbol.
         String marketId = this.safeString(ticker, "s");
-        Map<String, Object> market = (Map<String, Object>) this.safeMarket(marketId);
+        Map<String, Object> market = this.safeMarket(marketId, null, null, null);
         Long timestamp = this.safeInteger(ticker, "t");
         return new HashMap<String, Object>() {{
             put( "timestamp", timestamp );
             put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "symbol", ((Map<String, Object>)market).get("symbol") );
-            put( "bid", Toobit.this.safeNumber(ticker, "b") );
-            put( "bidVolume", Toobit.this.safeNumber(ticker, "bq") );
-            put( "ask", Toobit.this.safeNumber(ticker, "a") );
-            put( "askVolume", Toobit.this.safeNumber(ticker, "aq") );
+            put( "symbol", market.get("symbol") );
+            put( "bid", Toobit.this.safeNumber(ticker, "b", null) );
+            put( "bidVolume", Toobit.this.safeNumber(ticker, "bq", null) );
+            put( "ask", Toobit.this.safeNumber(ticker, "a", null) );
+            put( "askVolume", Toobit.this.safeNumber(ticker, "aq", null) );
             put( "info", ticker );
         }};
     }
@@ -1861,48 +1948,47 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [funding rates structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexed by market symbols
      */
-    public CompletableFuture<FundingRates> fetchFundingRates(Object... optionalArgs)
+    public CompletableFuture<FundingRates> fetchFundingRates(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRatesCore(symbols, parameters)).thenApply(FundingRates::new);
+    }
+
+    private Object fetchFundingRatesCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            Integer length = symbolsNormalized.size();
+            if (java.util.Objects.equals(length, 1))
             {
-                (this.loadMarkets()).join();
+                Map<String, Object> market = this.market((symbolsNormalized == null || 0 >= symbolsNormalized.size() ? null : symbolsNormalized.get(0)));
+                request.put("symbol", market.get("id"));
             }
-            symbols = this.marketSymbols(symbols);
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(symbols, null))
-            {
-                Object length = ((List<?>)symbols).size();
-                if (java.util.Objects.equals(length, 1))
-                {
-                    Map<String, Object> market = (Map<String, Object>) this.market((symbols == null || 0 >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(0)));
-                    ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-                }
-            }
-            List<Object> response = (this.commonGetApiV1FuturesFundingRate(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "symbol": "BTC-SWAP-USDT",
-            //            "rate": "0.0001071148112848",
-            //            "nextFundingTime": "1755964800000"
-            //        },...
-            //
-            return this.parseFundingRates(response, symbols);
-        }).thenApply(FundingRates::new);
+        }
+        List<Object> response = (this.commonGetApiV1FuturesFundingRate(this.extend(request, parameters))).join();
+        //
+        //    [
+        //        {
+        //            "symbol": "BTC-SWAP-USDT",
+        //            "rate": "0.0001071148112848",
+        //            "nextFundingTime": "1755964800000"
+        //        },...
+        //
+        return this.parseFundingRates(response, symbolsNormalized);
 
     }
 
-    public Object parseFundingRate(Object contract, Object... optionalArgs)
+    public Map<String, Object> parseFundingRate(Map<String, Object> contract, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(contract, "symbol");
-        String symbol = this.safeSymbol(marketId, market);
-        Double nextFundingRate = this.safeNumber(contract, "rate");
+        String symbol = this.safeSymbol(marketId, market, null, null);
+        Double nextFundingRate = this.safeNumber(contract, "rate", null);
         Long nextFundingRateTimestamp = this.safeInteger(contract, "nextFundingTime");
         return new HashMap<String, Object>() {{
             put( "info", contract );
@@ -1939,63 +2025,59 @@ public class Toobit extends ToobitApi
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(Object... optionalArgs)
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchFundingRateHistory", "paginate");
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", parameters)).join();
-            }
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-            }};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            List<Object> response = (this.commonGetApiV1FuturesHistoryFundingRate(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "id": "869931",
-            //            "symbol": "BTC-SWAP-USDT",
-            //            "settleTime": "1755936000000",
-            //            "settleRate": "0.0001"
-            //        }, ...
-            //
-            return this.parseFundingRateHistories(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join();
+        }
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        List<Object> response = (this.commonGetApiV1FuturesHistoryFundingRate(this.extend(request, paramsPaginate))).join();
+        //
+        //    [
+        //        {
+        //            "id": "869931",
+        //            "symbol": "BTC-SWAP-USDT",
+        //            "settleTime": "1755936000000",
+        //            "settleRate": "0.0001"
+        //        }, ...
+        //
+        return this.parseFundingRateHistories(response, market, since, limit);
 
     }
 
-    public Object parseFundingRateHistory(Object contract, Object... optionalArgs)
+    public Map<String, Object> parseFundingRateHistory(Map<String, Object> contract, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Long timestamp = this.safeInteger(contract, "settleTime");
         String marketId = this.safeString(contract, "symbol");
         return new HashMap<String, Object>() {{
             put( "info", contract );
-            put( "symbol", Toobit.this.safeSymbol(marketId, market) );
-            put( "fundingRate", Toobit.this.safeNumber(contract, "settleRate") );
+            put( "symbol", Toobit.this.safeSymbol(marketId, market, null, null) );
+            put( "fundingRate", Toobit.this.safeNumber(contract, "settleRate", null) );
             put( "timestamp", timestamp );
             put( "datetime", Toobit.this.iso8601(timestamp) );
         }};
@@ -2010,34 +2092,32 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Object... optionalArgs)
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    }
+
+    private Object fetchBalanceCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object response = null;
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchBalance", null, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            if (this.inArray(marketType, new ArrayList<Object>(Arrays.asList("swap", "future"))))
-            {
-                response = (this.privateGetApiV1FuturesBalance()).join();
-            } else
-            {
-                response = (this.privateGetApiV1Account()).join();
-            }
-            return this.parseBalance(response);
-        }).thenApply(Balances::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Object response = null;
+        String marketType = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchBalance", null, parameters, null)).get(0);
+        if (this.inArray(marketType, new ArrayList<Object>(Arrays.asList("swap", "future"))))
+        {
+            response = (this.privateGetApiV1FuturesBalance(new HashMap<String, Object>() {{}})).join();
+        } else
+        {
+            response = (this.privateGetApiV1Account(new HashMap<String, Object>() {{}})).join();
+        }
+        return this.parseBalanceList(response);
 
     }
 
-    public Object parseBalance(Object response)
+    public Balances parseBalanceList(Object response)
     {
         Map<String, Object> result = new HashMap<String, Object>() {{
             put( "info", response );
@@ -2047,15 +2127,15 @@ public class Toobit extends ToobitApi
         Object balances = this.safeList(response, "balances", response);
         for (var i = 0; i < ((List<?>)balances).size(); i++)
         {
-            Object balance = (balances == null || i < 0 || i >= ((List<?>)balances).size() ? null : ((List<?>)balances).get(i));
-            String code = this.safeCurrencyCode(this.safeString(balance, "asset"));
-            Object account = this.account();
-            ((Map<String, Object>)account).put("free", this.safeString2(balance, "free", "availableBalance"));
-            ((Map<String, Object>)account).put("total", this.safeString2(balance, "total", "balance"));
-            ((Map<String, Object>)account).put("used", this.safeString(balance, "locked"));
+            Map<String, Object> balance = this.safeDict(balances, i, null);
+            String code = this.safeCurrencyCode(this.safeString(balance, "asset"), null);
+            Map<String, Object> account = this.account();
+            account.put("free", this.safeString2(balance, "free", "availableBalance"));
+            account.put("total", this.safeString2(balance, "total", "balance"));
+            account.put("used", this.safeString(balance, "locked"));
             if (!java.util.Objects.equals(code, null))
             {
-                ((Map<String, Object>)result).put((String)code, account);
+                result.put(code, account);
             }
         }
         return this.safeBalance(result);
@@ -2076,117 +2156,108 @@ public class Toobit extends ToobitApi
      * @param {float} [params.cost] *spot market buy only* the quote quantity that can be used as an alternative for the amount
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(Object symbol, Object type, Object side, Object amount, Object... optionalArgs)
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    }
+
+    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Object request = new HashMap<String, Object>() {{}};
-            Map<String, Object> response = new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(((Map<String, Object>)market).get("spot"), true))
-            {
-                var requestparametersVariable = this.createOrderRequest((String) (symbol), (String) (type), (String) (side), amount, price, parameters);
-                request = ((List<Object>) requestparametersVariable).get(0);
-                parameters = ((List<Object>) requestparametersVariable).get(1);
-                response = (this.privatePostApiV1SpotOrder(this.extend(request, parameters))).join();
-            } else
-            {
-                var requestparametersVariable = this.createContractOrderRequest((String) (symbol), (String) (type), (String) (side), amount, price, parameters);
-                request = ((List<Object>) requestparametersVariable).get(0);
-                parameters = ((List<Object>) requestparametersVariable).get(1);
-                response = (this.privatePostApiV1FuturesOrder(this.extend(request, parameters))).join();
-            }
-            //
-            //     {
-            //         "symbol": "ETHUSDT",
-            //         "price": "0",
-            //         "origQty": "0.001",
-            //         "orderId": "2024837825254460160",
-            //         "clientOrderId": "1756115478113679",
-            //         "executedQty": "0",
-            //         "status": "PENDING_NEW",
-            //         "timeInForce": "GTC",
-            //         "type": "MARKET",
-            //         "side": "SELL"
-            //         "accountId": "1783404067076253952",    // only in spot
-            //         "symbolName": "ETHUSDT",               // only in spot
-            //         "transactTime": "1756115478604",       // only in spot
-            //         "time": "1668418485058",               // only in contract
-            //         "updateTime": "1668418485058",         // only in contract
-            //         "leverage": "2",                       // only in contract
-            //         "avgPrice": "0",                       // only in contract
-            //         "marginLocked": "9.5",                 // only in contract
-            //         "priceType": "INPUT"                   // only in contract
-            //     }
-            //
-            return this.parseOrder(response, market);
-        }).thenApply(Order::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> response = new HashMap<String, Object>() {{}};
+        if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
+        {
+            Pair<Map<String, Object>, Map<String, Object>> requestparamsRequestVariable = this.createOrderRequest(symbol, type, side, amount, price, parameters);
+            Map<String, Object> request = requestparamsRequestVariable.first();
+            Map<String, Object> paramsRequest = requestparamsRequestVariable.second();
+            response = (this.privatePostApiV1SpotOrder(this.extend(request, paramsRequest))).join();
+        } else
+        {
+            var requestparamsRequestVariable = this.createContractOrderRequest(symbol, type, side, amount, price, parameters);
+            var request = ((List<Object>) requestparamsRequestVariable).get(0);
+            var paramsRequest = ((List<Object>) requestparamsRequestVariable).get(1);
+            response = (this.privatePostApiV1FuturesOrder(this.extend(request, paramsRequest))).join();
+        }
+        //
+        //     {
+        //         "symbol": "ETHUSDT",
+        //         "price": "0",
+        //         "origQty": "0.001",
+        //         "orderId": "2024837825254460160",
+        //         "clientOrderId": "1756115478113679",
+        //         "executedQty": "0",
+        //         "status": "PENDING_NEW",
+        //         "timeInForce": "GTC",
+        //         "type": "MARKET",
+        //         "side": "SELL"
+        //         "accountId": "1783404067076253952",    // only in spot
+        //         "symbolName": "ETHUSDT",               // only in spot
+        //         "transactTime": "1756115478604",       // only in spot
+        //         "time": "1668418485058",               // only in contract
+        //         "updateTime": "1668418485058",         // only in contract
+        //         "leverage": "2",                       // only in contract
+        //         "avgPrice": "0",                       // only in contract
+        //         "marginLocked": "9.5",                 // only in contract
+        //         "priceType": "INPUT"                   // only in contract
+        //     }
+        //
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
 
-    public Object createOrderRequest(String symbol, String type, String side, Object amount, Object... optionalArgs)
+    public Pair<Map<String, Object>, Map<String, Object>> createOrderRequest(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
-        Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(type, null))
         {
             throw new ArgumentsRequired((this.id + " requires a type argument")) ;
         }
-        Map<String, Object> market = (Map<String, Object>) this.market(symbol);
+        Map<String, Object> market = this.market(symbol);
         if (java.util.Objects.equals(side, null))
         {
             throw new ArgumentsRequired((this.id + " createOrder() requires a side argument")) ;
         }
-        Object id = ((Map<String, Object>)market).get("id");
-        final Object finalSide = side;
-        Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "symbol", id );
-            put( "side", ((String)finalSide).toUpperCase() );
-        }};
+        String id = (String) market.get("id");
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("symbol", id);
+        request.put("side", side.toUpperCase());
         if (!java.util.Objects.equals(price, null))
         {
-            ((Map<String, Object>)request).put("price", this.priceToPrecision(symbol, price));
+            request.put("price", this.priceToPrecision(symbol, price));
         }
-        String cost = null;
-        List<Object> costparametersVariable = (List<Object>) this.handleParamString(parameters, "cost");
-        cost = (String) ((List<Object>) costparametersVariable).get(0);
-        parameters = ((List<Object>) costparametersVariable).get(1);
+        List<Object> costparamsCostVariable = (List<Object>) this.handleParamString(parameters, "cost", null);
+        String cost = (String) ((List<Object>) costparamsCostVariable).get(0);
+        Map<String, Object> paramsCost = (Map<String, Object>) ((List<Object>) costparamsCostVariable).get(1);
         if (java.util.Objects.equals(type, "market") && java.util.Objects.equals(side, "buy"))
         {
             if (java.util.Objects.equals(cost, null))
             {
                 throw new ArgumentsRequired((this.id + " createOrder() requires params[\"cost\"] for market buy order")) ;
             }
-            ((Map<String, Object>)request).put("quantity", this.costToPrecision(symbol, cost));
+            request.put("quantity", this.costToPrecision(symbol, cost));
         } else
         {
-            ((Map<String, Object>)request).put("quantity", this.amountToPrecision(symbol, amount));
+            request.put("quantity", this.amountToPrecision(symbol, amount));
         }
-        Boolean isPostOnly = null;
-        List<Object> isPostOnlyparametersVariable = (List<Object>) this.handlePostOnly(java.util.Objects.equals(type, "market"), false, parameters);
-        isPostOnly = (Boolean) ((List<Object>) isPostOnlyparametersVariable).get(0);
-        parameters = ((List<Object>) isPostOnlyparametersVariable).get(1);
-        if (java.util.Objects.equals(isPostOnly, true))
+        Pair<Boolean, Map<String, Object>> isPostOnlyparamsPostOnlyVariable = this.handlePostOnly(java.util.Objects.equals(type, "market"), false, paramsCost);
+        Boolean isPostOnly = isPostOnlyparamsPostOnlyVariable.first();
+        Map<String, Object> paramsPostOnly = isPostOnlyparamsPostOnlyVariable.second();
+        if (Boolean.TRUE.equals(isPostOnly))
         {
-            ((Map<String, Object>)request).put("type", "LIMIT_MAKER");
+            request.put("type", "LIMIT_MAKER");
         } else
         {
-            ((Map<String, Object>)request).put("type", ((String)type).toUpperCase());
+            request.put("type", type.toUpperCase());
         }
-        return new ArrayList<Object>(Arrays.asList(request, parameters));
+        return new Pair<>(request, paramsPostOnly);
     }
 
-    public Object createContractOrderRequest(String symbol, String type, String side, Object amount, Object... optionalArgs)
+    public Object createContractOrderRequest(String symbol, String type, String side, Double amount, Object price, Map<String, Object> parameters)
     {
-        Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
         if (java.util.Objects.equals(type, null))
         {
             throw new ArgumentsRequired((this.id + " requires a type argument")) ;
@@ -2195,53 +2266,53 @@ public class Toobit extends ToobitApi
         {
             throw new ArgumentsRequired((this.id + " requires a side argument")) ;
         }
-        Map<String, Object> market = (Map<String, Object>) this.market(symbol);
+        Map<String, Object> market = this.market(symbol);
         Map<String, Object> request = new HashMap<String, Object>() {{
-            put( "symbol", ((Map<String, Object>)market).get("id") );
+            put( "symbol", market.get("id") );
             put( "quantity", Toobit.this.amountToPrecision(symbol, amount) );
         }};
-        Boolean reduceOnly = null;
-        List<Object> reduceOnlyparametersVariable = (List<Object>) this.handleParamBool(parameters, "reduceOnly");
-        reduceOnly = (Boolean) ((List<Object>) reduceOnlyparametersVariable).get(0);
-        parameters = ((List<Object>) reduceOnlyparametersVariable).get(1);
+        List<Object> reduceOnlyparamsReduceOnlyVariable = (List<Object>) this.handleParamBool(parameters, "reduceOnly", null);
+        Boolean reduceOnly = (Boolean) ((List<Object>) reduceOnlyparamsReduceOnlyVariable).get(0);
+        Map<String, Object> paramsReduceOnly = (Map<String, Object>) ((List<Object>) reduceOnlyparamsReduceOnlyVariable).get(1);
         if (java.util.Objects.equals(side, "buy"))
         {
-            side = (String) ((((java.util.Objects.equals(reduceOnly, true)))) ? "BUY_CLOSE" : "BUY_OPEN");
+            request.put("side", (((java.util.Objects.equals(reduceOnly, true)))) ? "BUY_CLOSE" : "BUY_OPEN");
         } else if (java.util.Objects.equals(side, "sell"))
         {
-            side = (String) ((((java.util.Objects.equals(reduceOnly, true)))) ? "SELL_CLOSE" : "SELL_OPEN");
+            request.put("side", (((java.util.Objects.equals(reduceOnly, true)))) ? "SELL_CLOSE" : "SELL_OPEN");
+        } else
+        {
+            request.put("side", side);
         }
-        ((Map<String, Object>)request).put("side", side);
         if (!java.util.Objects.equals(price, null))
         {
-            ((Map<String, Object>)request).put("price", this.priceToPrecision(symbol, price));
+            request.put("price", this.priceToPrecision(symbol, price));
         }
         if (this.inArray(type, new ArrayList<Object>(Arrays.asList("limit", "LIMIT"))))
         {
-            ((Map<String, Object>)request).put("type", ((String)type).toUpperCase());
-            ((Map<String, Object>)request).put("price", this.priceToPrecision(symbol, price));
+            request.put("type", type.toUpperCase());
+            request.put("price", this.priceToPrecision(symbol, price));
         } else if (java.util.Objects.equals(type, "market"))
         {
-            ((Map<String, Object>)request).put("type", "LIMIT"); // weird, but exchange works this way
-            ((Map<String, Object>)request).put("priceType", "MARKET");
+            request.put("type", "LIMIT"); // weird, but exchange works this way
+            request.put("priceType", "MARKET");
         }
-        Boolean isPostOnly = null;
-        List<Object> isPostOnlyparametersVariable = (List<Object>) this.handlePostOnly(java.util.Objects.equals(type, "market"), false, parameters);
-        isPostOnly = (Boolean) ((List<Object>) isPostOnlyparametersVariable).get(0);
-        parameters = ((List<Object>) isPostOnlyparametersVariable).get(1);
-        if (java.util.Objects.equals(isPostOnly, true))
+        Pair<Boolean, Map<String, Object>> isPostOnlyparamsPostOnlyVariable = this.handlePostOnly(java.util.Objects.equals(type, "market"), false, paramsReduceOnly);
+        Boolean isPostOnly = isPostOnlyparamsPostOnlyVariable.first();
+        Map<String, Object> paramsPostOnly = isPostOnlyparamsPostOnlyVariable.second();
+        if (Boolean.TRUE.equals(isPostOnly))
         {
-            ((Map<String, Object>)request).put("timeInForce", "LIMIT_MAKER");
+            request.put("timeInForce", "LIMIT_MAKER");
         }
-        Object values = this.handleTriggerPricesAndParams(symbol, parameters);
-        Object triggerPrice = (values == null || 0 >= ((List<?>)values).size() ? null : ((List<?>)values).get(0));
-        parameters = (values == null || 3 >= ((List<?>)values).size() ? null : ((List<?>)values).get(3));
+        List<Object> values = (List<Object>) this.handleTriggerPricesAndParams(symbol, paramsPostOnly, true);
+        String triggerPrice = (String) ((List<Object>)values).get(0);
+        Object paramsTrigger = ((List<Object>)values).get(3);
         if (!java.util.Objects.equals(triggerPrice, null))
         {
-            ((Map<String, Object>)request).put("stopPrice", triggerPrice);
+            request.put("stopPrice", triggerPrice);
         }
-        Map<String, Object> stopLoss = (Map<String, Object>) this.safeDict(parameters, "stopLoss");
-        Map<String, Object> takeProfit = (Map<String, Object>) this.safeDict(parameters, "takeProfit");
+        Map<String, Object> stopLoss = this.safeDict(paramsTrigger, "stopLoss", null);
+        Map<String, Object> takeProfit = this.safeDict(paramsTrigger, "takeProfit", null);
         Boolean hasStopLoss = (!java.util.Objects.equals(stopLoss, null));
         Boolean hasTakeProfit = (!java.util.Objects.equals(takeProfit, null));
         Map<String, Object> triggerPriceTypes = new HashMap<String, Object>() {{
@@ -2250,44 +2321,43 @@ public class Toobit extends ToobitApi
         }};
         if (Boolean.TRUE.equals(hasStopLoss))
         {
-            ((Map<String, Object>)request).put("stopLoss", this.safeValue(stopLoss, "triggerPrice"));
-            Object limitPrice = this.safeValue(stopLoss, "price");
+            request.put("stopLoss", this.safeValue(stopLoss, "triggerPrice"));
+            String limitPrice = this.safeString(stopLoss, "price");
             if (!java.util.Objects.equals(limitPrice, null))
             {
-                ((Map<String, Object>)request).put("slOrderType", "LIMIT");
-                ((Map<String, Object>)request).put("slLimitPrice", this.priceToPrecision(symbol, limitPrice));
+                request.put("slOrderType", "LIMIT");
+                request.put("slLimitPrice", this.priceToPrecision(symbol, limitPrice));
             }
             String triggerPriceType = this.safeString(stopLoss, "triggerPriceType");
             if (!java.util.Objects.equals(triggerPriceType, null))
             {
-                ((Map<String, Object>)request).put("slTriggerBy", this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType));
+                request.put("slTriggerBy", this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType));
             }
-            parameters = this.omit(parameters, "stopLoss");
         }
         if (Boolean.TRUE.equals(hasTakeProfit))
         {
-            ((Map<String, Object>)request).put("takeProfit", this.safeValue(takeProfit, "triggerPrice"));
-            Object limitPrice = this.safeValue(takeProfit, "price");
+            request.put("takeProfit", this.safeValue(takeProfit, "triggerPrice"));
+            String limitPrice = this.safeString(takeProfit, "price");
             if (!java.util.Objects.equals(limitPrice, null))
             {
-                ((Map<String, Object>)request).put("tpOrderType", "LIMIT");
-                ((Map<String, Object>)request).put("tpLimitPrice", this.priceToPrecision(symbol, limitPrice));
+                request.put("tpOrderType", "LIMIT");
+                request.put("tpLimitPrice", this.priceToPrecision(symbol, limitPrice));
             }
             String triggerPriceType = this.safeString(takeProfit, "triggerPriceType");
             if (!java.util.Objects.equals(triggerPriceType, null))
             {
-                ((Map<String, Object>)request).put("tpTriggerBy", this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType));
+                request.put("tpTriggerBy", this.safeString(triggerPriceTypes, triggerPriceType, triggerPriceType));
             }
-            parameters = this.omit(parameters, "takeProfit");
         }
-        if (!(((Map<?, ?>)parameters).containsKey("newClientOrderId")))
+        Object paramsOmitted = this.omit(paramsTrigger, new ArrayList<Object>(Arrays.asList("stopLoss", "takeProfit")));
+        if (java.util.Objects.equals(this.safeString(paramsOmitted, "newClientOrderId"), null))
         {
-            ((Map<String, Object>)request).put("newClientOrderId", this.uuid());
+            request.put("newClientOrderId", this.uuid());
         }
-        return new ArrayList<Object>(Arrays.asList(request, parameters));
+        return new ArrayList<Object>(Arrays.asList(request, paramsOmitted));
     }
 
-    public Object parseOrder(Object order, Object... optionalArgs)
+    public Order parseOrder(Map<String, Object> order, Map<String, Object> market)
     {
         //
         // createOrder, cancelOrder
@@ -2347,19 +2417,18 @@ public class Toobit extends ToobitApi
         //        "activeStatus": "0"                  // only in CONTRACT fetchClosedOrders
         //    }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Long timestamp = (Long) this.safeInteger2(order, "transactTime", "time");
         String marketId = this.safeString(order, "symbol");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String rawType = this.safeString(order, "type");
         String rawSideLower = this.safeStringLower(order, "side");
-        Object reduceOnly = null;
+        Boolean reduceOnly = null;
         if (!java.util.Objects.equals(rawSideLower, null))
         {
             // contract orders arrive as BUY_OPEN, SELL_CLOSE and the like -
             // the suffix is the only signal that carries reduceOnly, so read
             // it before discarding it (spot sides have no suffix: undefined)
-            Object sideParts = new ArrayList<Object>(Arrays.asList(((String)rawSideLower).split(java.util.regex.Pattern.quote("_"))));
+            List<Object> sideParts = new ArrayList<Object>(Arrays.asList(((String)rawSideLower).split(java.util.regex.Pattern.quote("_"))));
             String sideSuffix = this.safeString(sideParts, 1);
             if (!java.util.Objects.equals(sideSuffix, null))
             {
@@ -2367,44 +2436,36 @@ public class Toobit extends ToobitApi
             }
             rawSideLower = this.safeString(sideParts, 0);
         }
-        Object triggerPrice = this.omitZero(this.safeString(order, "stopPrice"));
-        if (java.util.Objects.equals(triggerPrice, "0.0"))
-        {
-            triggerPrice = null;
-        }
-        final Object finalMarket = market;
-        final Object finalRawType = rawType;
-        final Object finalRawSideLower = rawSideLower;
-        final Object finalTriggerPrice = triggerPrice;
-        final Object finalReduceOnly = reduceOnly;
-        return this.safeOrder((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "info", order );
-            put( "id", Toobit.this.safeString(order, "orderId") );
-            put( "clientOrderId", Toobit.this.safeString(order, "clientOrderId") );
-            put( "timestamp", timestamp );
-            put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "lastTradeTimestamp", null );
-            put( "lastUpdateTimestamp", Toobit.this.safeInteger(order, "updateTime") );
-            put( "status", Toobit.this.parseOrderStatus(Toobit.this.safeString(order, "status")) );
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
-            put( "type", Toobit.this.parseOrderType((String) (finalRawType)) );
-            put( "timeInForce", Toobit.this.safeString(order, "timeInForce") );
-            put( "postOnly", (java.util.Objects.equals(finalRawType, "LIMIT_MAKER")) );
-            put( "side", finalRawSideLower );
-            put( "price", Toobit.this.omitZero(Toobit.this.safeString(order, "price")) );
-            put( "triggerPrice", finalTriggerPrice );
-            put( "cost", Toobit.this.omitZero(Toobit.this.safeString(order, "cumulativeQuoteQty")) );
-            put( "average", Toobit.this.safeString(order, "avgPrice") );
-            put( "amount", Toobit.this.safeString(order, "origQty") );
-            put( "filled", Toobit.this.safeString(order, "executedQty") );
-            put( "remaining", null );
-            put( "trades", null );
-            put( "fee", null );
-            put( "marginMode", null );
-            put( "reduceOnly", finalReduceOnly );
-            put( "leverage", null );
-            put( "hedged", null );
-        }}), market);
+        // omitZero already maps '0.0' to undefined
+        String triggerPrice = this.omitZero(this.safeString(order, "stopPrice"));
+        HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+        mapLiteral4.put("info", order);
+        mapLiteral4.put("id", this.safeString(order, "orderId"));
+        mapLiteral4.put("clientOrderId", this.safeString(order, "clientOrderId"));
+        mapLiteral4.put("timestamp", timestamp);
+        mapLiteral4.put("datetime", this.iso8601(timestamp));
+        mapLiteral4.put("lastTradeTimestamp", null);
+        mapLiteral4.put("lastUpdateTimestamp", this.safeInteger(order, "updateTime"));
+        mapLiteral4.put("status", this.parseOrderStatus(this.safeString(order, "status")));
+        mapLiteral4.put("symbol", marketResolved.get("symbol"));
+        mapLiteral4.put("type", this.parseOrderType(rawType));
+        mapLiteral4.put("timeInForce", this.safeString(order, "timeInForce"));
+        mapLiteral4.put("postOnly", (java.util.Objects.equals(rawType, "LIMIT_MAKER")));
+        mapLiteral4.put("side", rawSideLower);
+        mapLiteral4.put("price", this.omitZero(this.safeString(order, "price")));
+        mapLiteral4.put("triggerPrice", triggerPrice);
+        mapLiteral4.put("cost", this.omitZero(this.safeString(order, "cumulativeQuoteQty")));
+        mapLiteral4.put("average", this.safeString(order, "avgPrice"));
+        mapLiteral4.put("amount", this.safeString(order, "origQty"));
+        mapLiteral4.put("filled", this.safeString(order, "executedQty"));
+        mapLiteral4.put("remaining", null);
+        mapLiteral4.put("trades", null);
+        mapLiteral4.put("fee", null);
+        mapLiteral4.put("marginMode", null);
+        mapLiteral4.put("reduceOnly", reduceOnly);
+        mapLiteral4.put("leverage", null);
+        mapLiteral4.put("hedged", null);
+        return this.safeOrder(mapLiteral4, marketResolved);
     }
 
     public String parseOrderStatus(String status)
@@ -2450,48 +2511,51 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.safeString(parameters, "clientOrderId"), null))
-            {
-                ((Map<String, Object>)request).put("orderId", id);
-            }
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("cancelOrder", market, parameters, "none");
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            if (java.util.Objects.equals(marketType, "none"))
-            {
-                throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
-            }
-            Map<String, Object> response = new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateDeleteApiV1SpotOrder(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateDeleteApiV1FuturesOrder(this.extend(request, parameters))).join();
-            }
-            // response same as in `createOrder`
-            String status = this.parseOrderStatus(this.safeString(response, "status"));
-            if (!java.util.Objects.equals(status, "open"))
-            {
-                throw new OrderNotFound(((((this.id + " order ") + id) + " can not be canceled, ") + this.json(response))) ;
-            }
-            return this.parseOrder(response, market);
-        }).thenApply(Order::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (java.util.Objects.equals(this.safeString(parameters, "clientOrderId"), null))
+        {
+            request.put("orderId", id);
+        }
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("symbol", market.get("id"));
+        }
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("cancelOrder", market, parameters, "none");
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, "none"))
+        {
+            throw new ArgumentsRequired((this.id + " cancelOrder() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
+        }
+        Map<String, Object> response = new HashMap<String, Object>() {{}};
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateDeleteApiV1SpotOrder(this.extend(request, paramsMarketType))).join();
+        } else
+        {
+            response = (this.privateDeleteApiV1FuturesOrder(this.extend(request, paramsMarketType))).join();
+        }
+        // response same as in `createOrder`
+        String status = this.parseOrderStatus(this.safeString(response, "status"));
+        if (!java.util.Objects.equals(status, "open"))
+        {
+            throw new OrderNotFound(((((this.id + " order ") + id) + " can not be canceled, ") + this.json(response))) ;
+        }
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
 
@@ -2505,45 +2569,43 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, "none");
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            if (java.util.Objects.equals(marketType, "none"))
-            {
-                throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
-            }
-            Object response = null;
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateDeleteApiV1SpotOpenOrders(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateDeleteApiV1FuturesBatchOrders(this.extend(request, parameters))).join();
-            }
-            final Object finalResponse = response;
-            return new ArrayList<Object>(Arrays.asList(this.safeOrder((Map<String, Object>) (new HashMap<String, Object>() {{
-        put( "info", finalResponse );
-    }}))));
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("symbol", market.get("id"));
+        }
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("cancelAllOrders", market, parameters, "none");
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, "none"))
+        {
+            throw new ArgumentsRequired((this.id + " cancelAllOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
+        }
+        Map<String, Object> response = null;
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateDeleteApiV1SpotOpenOrders(this.extend(request, paramsMarketType))).join();
+        } else
+        {
+            response = (this.privateDeleteApiV1FuturesBatchOrders(this.extend(request, paramsMarketType))).join();
+        }
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("info", response);
+        return new ArrayList<Object>(Arrays.asList(this.safeOrder(mapLiteral5, null)));
 
     }
 
@@ -2558,45 +2620,43 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelOrders(Object ids, Object... optionalArgs)
+    public CompletableFuture<List<Order>> cancelOrders(List<String> ids, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrdersCore(ids, symbol, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelOrdersCore(List<String> ids, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object idsString = String.join(",", (List<String>)ids);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "ids", idsString );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("cancelOrders", market, parameters, "none");
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            if (java.util.Objects.equals(marketType, "none"))
-            {
-                throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
-            }
-            Object response = null;
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateDeleteApiV1SpotCancelOrderByIds(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateDeleteApiV1FuturesCancelOrderByIds(this.extend(request, parameters))).join();
-            }
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOrders(result, market);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "ids", String.join(",", (List<String>)ids) );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+        }
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("cancelOrders", market, parameters, "none");
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, "none"))
+        {
+            throw new ArgumentsRequired((this.id + " cancelOrders() requires a symbol argument or the \"defaultType\" parameter to be set to \"spot\" or \"swap\"")) ;
+        }
+        Map<String, Object> response = null;
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateDeleteApiV1SpotCancelOrderByIds(this.extend(request, paramsMarketType))).join();
+        } else
+        {
+            response = (this.privateDeleteApiV1FuturesCancelOrderByIds(this.extend(request, paramsMarketType))).join();
+        }
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOrders(result, market, null, null, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2611,63 +2671,63 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "orderId", id );
-            }};
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> response = new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(((Map<String, Object>)market).get("spot"), true))
-            {
-                response = (this.privateGetApiV1SpotOrder(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateGetApiV1FuturesOrder(this.extend(request, parameters))).join();
-            }
-            //
-            //    {
-            //        "time": "1756140208069",
-            //        "updateTime": "1756140208078",
-            //        "orderId": "2025045271033977089",
-            //        "clientOrderId": "17561402075722006",
-            //        "symbol": "ETHUSDT",
-            //        "price": "3000",
-            //        "origQty": "0.002",
-            //        "executedQty": "0",
-            //        "avgPrice": "0",
-            //        "type": "LIMIT",
-            //        "side": "BUY",
-            //        "timeInForce": "GTC",
-            //        "status": "NEW",
-            //        "accountId": "1783404067076253952",  // only in SPOT
-            //        "exchangeId": "301",                 // only in SPOT
-            //        "symbolName": "ETHUSDT",             // only in SPOT
-            //        "cummulativeQuoteQty": "0",          // only in SPOT
-            //        "cumulativeQuoteQty": "0",           // only in SPOT
-            //        "stopPrice": "0.0",                  // only in SPOT
-            //        "icebergQty": "0.0",                 // only in SPOT
-            //        "isWorking": true                    // only in SPOT
-            //        "leverage": "2",                     // only in CONTRACT
-            //        "marginLocked": "9.5",               // only in CONTRACT
-            //        "priceType": "INPUT"                 // only in CONTRACT
-            //    }
-            //
-            return this.parseOrder(response, market);
-        }).thenApply(Order::new);
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchOrder() requires a symbol argument")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "orderId", id );
+        }};
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> response = new HashMap<String, Object>() {{}};
+        if (Boolean.TRUE.equals(this.safeBool(market, "spot", false)))
+        {
+            response = (this.privateGetApiV1SpotOrder(this.extend(request, parameters))).join();
+        } else
+        {
+            response = (this.privateGetApiV1FuturesOrder(this.extend(request, parameters))).join();
+        }
+        //
+        //    {
+        //        "time": "1756140208069",
+        //        "updateTime": "1756140208078",
+        //        "orderId": "2025045271033977089",
+        //        "clientOrderId": "17561402075722006",
+        //        "symbol": "ETHUSDT",
+        //        "price": "3000",
+        //        "origQty": "0.002",
+        //        "executedQty": "0",
+        //        "avgPrice": "0",
+        //        "type": "LIMIT",
+        //        "side": "BUY",
+        //        "timeInForce": "GTC",
+        //        "status": "NEW",
+        //        "accountId": "1783404067076253952",  // only in SPOT
+        //        "exchangeId": "301",                 // only in SPOT
+        //        "symbolName": "ETHUSDT",             // only in SPOT
+        //        "cummulativeQuoteQty": "0",          // only in SPOT
+        //        "cumulativeQuoteQty": "0",           // only in SPOT
+        //        "stopPrice": "0.0",                  // only in SPOT
+        //        "icebergQty": "0.0",                 // only in SPOT
+        //        "isWorking": true                    // only in SPOT
+        //        "leverage": "2",                     // only in CONTRACT
+        //        "marginLocked": "9.5",               // only in CONTRACT
+        //        "priceType": "INPUT"                 // only in CONTRACT
+        //    }
+        //
+        return this.parseOrder(this.extend(new HashMap<String, Object>() {{}}, response), market);
 
     }
 
@@ -2683,44 +2743,41 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            Object response = new ArrayList<Object>(Arrays.asList());
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateGetApiV1SpotOpenOrders(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateGetApiV1FuturesOpenOrders(this.extend(request, parameters))).join();
-            }
-            return this.parseOrders(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("symbol", market.get("id"));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchOpenOrders", market, parameters, null);
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateGetApiV1SpotOpenOrders(this.extend(request, paramsMarketType))).join();
+        } else
+        {
+            response = (this.privateGetApiV1FuturesOpenOrders(this.extend(request, paramsMarketType))).join();
+        }
+        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2735,51 +2792,46 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOption("endTime", request, parameters);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchOrders", market, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            Object response = new ArrayList<Object>(Arrays.asList());
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateGetApiV1SpotTradeOrders(request)).join();
-            } else
-            {
-                throw new NotSupported((((this.id + " fetchOrders() is not supported for ") + marketType) + " markets")) ;
-            }
-            return this.parseOrders(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("startTime", since);
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("endTime", request, parameters, 1);
+        Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
+        Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            requestUntil.put("symbol", market.get("id"));
+        }
+        String marketType = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchOrders", market, paramsUntil, null)).get(0);
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateGetApiV1SpotTradeOrders(requestUntil)).join();
+        } else
+        {
+            throw new NotSupported((((this.id + " fetchOrders() is not supported for ") + marketType) + " markets")) ;
+        }
+        return this.parseOrders(response, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2794,62 +2846,55 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchClosedOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchClosedOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchClosedOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchClosedOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // returns the most recent closed or canceled orders up to circa two weeks ago
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object request = new HashMap<String, Object>() {{}};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            }
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOption("endTime", request, parameters);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchClosedOrders", market, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            Object response = new ArrayList<Object>(Arrays.asList());
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                throw new NotSupported((((this.id + " fetchOrders() is not supported for ") + marketType) + " markets")) ;
-            } else
-            {
-                response = (this.privateGetApiV1FuturesHistoryOrders(request)).join();
-            }
-            List<Object> ordersList = new ArrayList<Object>(Arrays.asList());
-            Object responseList = new ArrayList<Object>(Arrays.asList());
-            if ((response instanceof List))
-            {
-                responseList = response;
-            }
-            for (var i = 0; i < ((List<?>)responseList).size(); i++)
-            {
-    final Object finalResponseList = responseList;
-                final Object finalI = i;
-                            ((List<Object>)ordersList).add(new HashMap<String, Object>() {{
-                    put( "result", Helpers.GetValue(finalResponseList, finalI) );
-                }});
-            }
-            return this.parseOrders(ordersList, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        // returns the most recent closed or canceled orders up to circa two weeks ago
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("symbol", market.get("id"));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("startTime", since);
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("endTime", request, parameters, 1);
+        Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
+        Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
+        String marketType = (String) ((List<Object>)this.handleMarketTypeAndParams("fetchClosedOrders", market, paramsUntil, null)).get(0);
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            throw new NotSupported((((this.id + " fetchClosedOrders() is not supported for ") + marketType) + " markets")) ;
+        } else
+        {
+            response = (this.privateGetApiV1FuturesHistoryOrders(requestUntil)).join();
+        }
+        List<Object> ordersList = new ArrayList<Object>(Arrays.asList());
+        List<Object> responseList = new ArrayList<Object>(Arrays.asList());
+        if ((response instanceof List))
+        {
+            responseList = response;
+        }
+        for (var i = 0; i < responseList.size(); i++)
+        {
+            HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+            mapLiteral6.put("result", (responseList == null || i < 0 || i >= responseList.size() ? null : responseList.get(i)));
+            ordersList.add(mapLiteral6);
+        }
+        return this.parseOrders(ordersList, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2866,51 +2911,48 @@ public class Toobit extends ToobitApi
      * @param {int} [params.until] the latest time in ms to fetch trades for
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchMyTrades", market, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOption("endTime", request, parameters);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            Object response = new ArrayList<Object>(Arrays.asList());
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateGetApiV1AccountTrades(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateGetApiV1FuturesUserTrades(request)).join();
-            }
-            return this.parseTrades(response, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchMyTrades() requires a symbol argument")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("startTime", since);
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Map<String, Object> market = this.market(symbol);
+        request.put("symbol", market.get("id"));
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchMyTrades", market, parameters, null);
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("endTime", request, paramsMarketType, 1);
+        Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
+        Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateGetApiV1AccountTrades(this.extend(requestUntil, paramsUntil))).join();
+        } else
+        {
+            response = (this.privateGetApiV1FuturesUserTrades(requestUntil)).join();
+        }
+        return this.parseTrades(response, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2926,39 +2968,40 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Object amount, Object fromAccount, Object toAccount, Object... optionalArgs)
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    }
+
+    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            Map<String, Object> accountsByType = (Map<String, Object>) this.safeDict(this.options, "accountsByType", new HashMap<String, Object>() {{}});
-            String fromId = this.safeString(accountsByType, fromAccount, fromAccount);
-            String toId = this.safeString(accountsByType, toAccount, toAccount);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "asset", ((Map<String, Object>)currency).get("id") );
-                put( "quantity", Toobit.this.currencyToPrecision((String) (code), amount) );
-                put( "fromAccountType", fromId );
-                put( "toAccountType", toId );
-            }};
-            Map<String, Object> response = (this.privatePostApiV1SubAccountTransfer(this.extend(request, parameters))).join();
-            //
-            //    {
-            //     "code": 200, // 200 = success
-            //     "msg": "success" // response message
-            //    }
-            //
-            return this.parseTransfer(response, currency);
-        }).thenApply(TransferEntry::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = this.currency(code);
+        Map<String, Object> accountsByType = this.safeDict(this.options, "accountsByType", new HashMap<String, Object>() {{}});
+        String fromId = this.safeString(accountsByType, fromAccount, fromAccount);
+        String toId = this.safeString(accountsByType, toAccount, toAccount);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "asset", currency.get("id") );
+            put( "quantity", Toobit.this.currencyToPrecision(code, amount, null) );
+            put( "fromAccountType", fromId );
+            put( "toAccountType", toId );
+        }};
+        Map<String, Object> response = (this.privatePostApiV1SubAccountTransfer(this.extend(request, parameters))).join();
+        //
+        //    {
+        //     "code": 200, // 200 = success
+        //     "msg": "success" // response message
+        //    }
+        //
+        return this.parseTransfer(response, currency);
 
     }
 
-    public Object parseTransfer(Object transfer, Object... optionalArgs)
+    public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency)
     {
         //
         //    {
@@ -2966,7 +3009,6 @@ public class Toobit extends ToobitApi
         //     "msg": "success" // response message
         //    }
         //
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         return new HashMap<String, Object>() {{
             put( "info", transfer );
             put( "id", null );
@@ -2993,105 +3035,99 @@ public class Toobit extends ToobitApi
      * @param {int} [params.until] end time in ms
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public CompletableFuture<List<LedgerEntry>> fetchLedger(Object... optionalArgs)
+    public CompletableFuture<List<LedgerEntry>> fetchLedger(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchLedgerCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchLedgerCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object currency = null;
-            Object request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(code, null))
-            {
-                currency = this.currency((String) (code));
-                ((Map<String, Object>)request).put("coin", ((Map<String, Object>)currency).get("id"));
-            }
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOption("endTime", request, parameters);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Object marketType = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchLedger", null, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            Object response = null;
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                response = (this.privateGetApiV1AccountBalanceFlow(this.extend(request, parameters))).join();
-            } else
-            {
-                response = (this.privateGetApiV1FuturesBalanceFlow(this.extend(request, parameters))).join();
-            }
-            //
-            // both answers are same format
-            //
-            // [
-            //     {
-            //         "id": "539870570957903104",
-            //         "accountId": "122216245228131",
-            //         "coin": "BTC",
-            //         "coinId": "BTC",
-            //         "coinName": "BTC",
-            //         "flowTypeValue": 51,
-            //         "flowType": "USER_ACCOUNT_TRANSFER",
-            //         "flowName": "Transfer",
-            //         "change": "-12.5",
-            //         "total": "379.624059937852365",
-            //         "created": "1579093587214"
-            //     },
-            //
-            return this.parseLedger(response, currency, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(LedgerEntry::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = null;
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(code, null))
+        {
+            currency = this.currency(code);
+            request.put("coin", currency.get("id"));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("startTime", since);
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("endTime", request, parameters, 1);
+        Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
+        Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
+        if (!java.util.Objects.equals(limit, null))
+        {
+            ((Map<String, Object>)requestUntil).put("limit", limit);
+        }
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchLedger", null, paramsUntil, null);
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        List<Object> response = null;
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            response = (this.privateGetApiV1AccountBalanceFlow(this.extend(requestUntil, paramsMarketType))).join();
+        } else
+        {
+            response = (this.privateGetApiV1FuturesBalanceFlow(this.extend(requestUntil, paramsMarketType))).join();
+        }
+        //
+        // both answers are same format
+        //
+        // [
+        //     {
+        //         "id": "539870570957903104",
+        //         "accountId": "122216245228131",
+        //         "coin": "BTC",
+        //         "coinId": "BTC",
+        //         "coinName": "BTC",
+        //         "flowTypeValue": 51,
+        //         "flowType": "USER_ACCOUNT_TRANSFER",
+        //         "flowName": "Transfer",
+        //         "change": "-12.5",
+        //         "total": "379.624059937852365",
+        //         "created": "1579093587214"
+        //     },
+        //
+        return this.parseLedger(response, currency, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseLedgerEntry(Map<String, Object> item, Object... optionalArgs)
+    public Map<String, Object> parseLedgerEntry(Map<String, Object> item, Map<String, Object> currency)
     {
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String currencyId = this.safeString(item, "coinId");
-        currency = this.safeCurrency(currencyId, currency);
+        Map<String, Object> currencyResolved = this.safeCurrency(currencyId, currency);
         Long timestamp = this.safeInteger(item, "created");
-        Double after = this.safeNumber(item, "total");
+        Double after = this.safeNumber(item, "total", null);
         String amountRaw = this.safeString(item, "change", "");
-        Object amount = this.parseNumber(Precise.stringAbs(amountRaw));
+        Double amount = this.parseNumber(Precise.stringAbs(amountRaw));
         String direction = "in";
-        if (Helpers.isTrue(amountRaw.startsWith(((String)"-"))))
+        if (amountRaw.startsWith("-"))
         {
             direction = "out";
         }
-        final Object finalDirection = direction;
-        final Object finalCurrency = currency;
-        return this.safeLedgerEntry(new HashMap<String, Object>() {{
-            put( "info", item );
-            put( "id", Toobit.this.safeString(item, "id") );
-            put( "timestamp", timestamp );
-            put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "direction", finalDirection );
-            put( "account", null );
-            put( "referenceId", null );
-            put( "referenceAccount", null );
-            put( "type", Toobit.this.parseLedgerType(Toobit.this.safeString(item, "flowType")) );
-            put( "currency", ((Map<String, Object>)finalCurrency).get("code") );
-            put( "amount", amount );
-            put( "before", null );
-            put( "after", after );
-            put( "status", null );
-            put( "fee", null );
-        }}, currency);
+        HashMap<String, Object> mapLiteral7 = new HashMap<String, Object>();
+        mapLiteral7.put("info", item);
+        mapLiteral7.put("id", this.safeString(item, "id"));
+        mapLiteral7.put("timestamp", timestamp);
+        mapLiteral7.put("datetime", this.iso8601(timestamp));
+        mapLiteral7.put("direction", direction);
+        mapLiteral7.put("account", null);
+        mapLiteral7.put("referenceId", null);
+        mapLiteral7.put("referenceAccount", null);
+        mapLiteral7.put("type", this.parseLedgerType(this.safeString(item, "flowType")));
+        mapLiteral7.put("currency", currencyResolved.get("code"));
+        mapLiteral7.put("amount", amount);
+        mapLiteral7.put("before", null);
+        mapLiteral7.put("after", after);
+        mapLiteral7.put("status", null);
+        mapLiteral7.put("fee", null);
+        return this.safeLedgerEntry(mapLiteral7, currencyResolved);
     }
 
     public String parseLedgerType(String type)
@@ -3111,70 +3147,67 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public CompletableFuture<TradingFees> fetchTradingFees(Object... optionalArgs)
+    public CompletableFuture<TradingFees> fetchTradingFees(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradingFeesCore(parameters)).thenApply(TradingFees::new);
+    }
+
+    private Object fetchTradingFeesCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> response = null;
+        Map<String, Object> market = null;
+        Pair<String, Map<String, Object>> marketTypeparamsMarketTypeVariable = this.handleMarketTypeAndParams("fetchTradingFees", null, parameters, null);
+        String marketType = marketTypeparamsMarketTypeVariable.first();
+        Map<String, Object> paramsMarketType = marketTypeparamsMarketTypeVariable.second();
+        if (java.util.Objects.equals(marketType, "spot"))
+        {
+            throw new NotSupported((((this.id + " fetchTradingFees(): does not support ") + marketType) + " markets")) ;
+        } else if (this.inArray(marketType, new ArrayList<Object>(Arrays.asList("swap", "future"))))
+        {
+            List<Object> symbolparamsSymbolVariable = (List<Object>) this.handleParamString(paramsMarketType, "symbol", null);
+            String symbol = (String) ((List<Object>) symbolparamsSymbolVariable).get(0);
+            Map<String, Object> paramsSymbol = (Map<String, Object>) ((List<Object>) symbolparamsSymbolVariable).get(1);
+            if (java.util.Objects.equals(symbol, null))
             {
-                (this.loadMarkets()).join();
+                throw new BadRequest((this.id + " fetchTradingFees requires a params[\"symbol\"]")) ;
             }
-            Object response = null;
-            Object marketType = null;
-            Object market = null;
-            List<Object> marketTypeparametersVariable = (List<Object>) this.handleMarketTypeAndParams("fetchTradingFees", null, parameters);
-            marketType = ((List<Object>) marketTypeparametersVariable).get(0);
-            parameters = ((List<Object>) marketTypeparametersVariable).get(1);
-            if (java.util.Objects.equals(marketType, "spot"))
-            {
-                throw new NotSupported((((this.id + " fetchTradingFees(): does not support ") + marketType) + " markets")) ;
-            } else if (this.inArray(marketType, new ArrayList<Object>(Arrays.asList("swap", "future"))))
-            {
-                String symbol = null;
-                List<Object> symbolparametersVariable = (List<Object>) this.handleParamString(parameters, "symbol");
-                symbol = (String) ((List<Object>) symbolparametersVariable).get(0);
-                parameters = ((List<Object>) symbolparametersVariable).get(1);
-                if (java.util.Objects.equals(symbol, null))
-                {
-                    throw new BadRequest((this.id + " fetchTradingFees requires a params[\"symbol\"]")) ;
-                }
-                market = this.market(symbol);
-                final Object finalMarket = market;
-                Map<String, Object> request = new HashMap<String, Object>() {{
-                    put( "symbol", ((Map<String, Object>)finalMarket).get("id") );
-                }};
-                response = (this.privateGetApiV1FuturesCommissionRate(this.extend(request, parameters))).join();
-            }
-            //
-            // {
-            //     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
-            //     "openTakerFee": "0.0001", // The trade fee rate for open position taker
-            //     "closeMakerFee": "0.0002", // The trade fee rate for closing pending orders
-            //     "closeTakerFee": "0.0004" // The trade fee rate for closing a taker order
-            // }
-            //
-            Map<String, Object> result = new HashMap<String, Object>() {{}};
-            Object entry = response;
-            String marketId = this.safeString(entry, "symbol");
-            market = this.safeMarket(marketId, market);
-            Map<String, Object> fee = this.parseTradingFee(entry, market);
-            ((Map<String, Object>)result).put((String)((Map<String, Object>)market).get("symbol"), fee);
-            return result;
-        }).thenApply(TradingFees::new);
+            Map<String, Object> symbolMarket = this.market(symbol);
+            market = symbolMarket;
+            Map<String, Object> request = new HashMap<String, Object>() {{
+                put( "symbol", symbolMarket.get("id") );
+            }};
+            response = (this.privateGetApiV1FuturesCommissionRate(this.extend(request, paramsSymbol))).join();
+        }
+        //
+        // {
+        //     "openMakerFee": "0.000006", // The trade fee rate for opening pending orders
+        //     "openTakerFee": "0.0001", // The trade fee rate for open position taker
+        //     "closeMakerFee": "0.0002", // The trade fee rate for closing pending orders
+        //     "closeTakerFee": "0.0004" // The trade fee rate for closing a taker order
+        // }
+        //
+        Map<String, Object> result = new HashMap<String, Object>() {{}};
+        Map<String, Object> marketResolved = this.safeMarket(this.safeString(response, "symbol"), market, null, null);
+        Map<String, Object> fee = this.parseTradingFee(response, marketResolved);
+        String feeSymbol = this.safeString(marketResolved, "symbol", "");
+        result.put(feeSymbol, fee);
+        return result;
 
     }
 
-    public Map<String, Object> parseTradingFee(Object data, Object... optionalArgs)
+    public Map<String, Object> parseTradingFee(Map<String, Object> data, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(data, "symbol");
         return new HashMap<String, Object>() {{
             put( "info", data );
-            put( "symbol", Toobit.this.safeSymbol(marketId, market) );
-            put( "maker", Toobit.this.safeNumber(data, "closeMakerFee") );
-            put( "taker", Toobit.this.safeNumber(data, "closeTakerFee") );
+            put( "symbol", Toobit.this.safeSymbol(marketId, market, null, null) );
+            put( "maker", Toobit.this.safeNumber(data, "closeMakerFee", null) );
+            put( "taker", Toobit.this.safeNumber(data, "closeTakerFee", null) );
             put( "percentage", null );
             put( "tierBased", null );
         }};
@@ -3191,17 +3224,15 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(Object... optionalArgs)
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            return (this.fetchDepositsOrWithdrawalsHelper("deposits", (String) (code), since, limit, parameters)).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return (this.fetchDepositsOrWithdrawalsHelper("deposits", code, since, limit, parameters)).join();
 
     }
 
@@ -3216,68 +3247,80 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(Object... optionalArgs)
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            return (this.fetchDepositsOrWithdrawalsHelper("withdrawals", (String) (code), since, limit, parameters)).join();
-        }).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        return (this.fetchDepositsOrWithdrawalsHelper("withdrawals", code, since, limit, parameters)).join();
 
     }
 
-    public CompletableFuture<Object> fetchDepositsOrWithdrawalsHelper(String type2, String code2, Object since2, Object limit2, Object... optionalArgs)
+    public CompletableFuture<Object> fetchDepositsOrWithdrawalsHelper(String type, String code, Long since, Long limit, Map<String, Object> parameters)
     {
-        final Object type3 = type2;
-        final Object code3 = code2;
-        final Object since3 = since2;
-        final Object limit3 = limit2;
-        return BaseExchange.supplyAsync(() -> {
-            Object type = type3;
-            Object code = code3;
-            Object since = since3;
-            Object limit = limit3;
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object currency = null;
-            Object request = new HashMap<String, Object>() {{}};
-            if (!java.util.Objects.equals(code, null))
-            {
-                currency = this.currency((String) (code));
-                ((Map<String, Object>)request).put("coin", ((Map<String, Object>)currency).get("id"));
-            }
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("startTime", since);
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOption("endTime", request, parameters);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", limit);
-            }
-            Object response = new ArrayList<Object>(Arrays.asList());
-            if (java.util.Objects.equals(type, "deposits"))
-            {
-                response = (this.privateGetApiV1AccountDepositOrders(this.extend(request, parameters))).join();
-            } else if (java.util.Objects.equals(type, "withdrawals"))
-            {
-                response = (this.privateGetApiV1AccountWithdrawOrders(this.extend(request, parameters))).join();
-            }
-            return this.parseTransactions(response, currency, since, limit, parameters);
-        });
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsOrWithdrawalsHelperCore(type, code, since, limit, parameters));
+    }
+
+    private Object fetchDepositsOrWithdrawalsHelperCore(String type, String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = null;
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        if (!java.util.Objects.equals(code, null))
+        {
+            currency = this.currency(code);
+            request.put("coin", currency.get("id"));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("startTime", since);
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", limit);
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilparamsUntilVariable = this.handleUntilOption("endTime", request, parameters, 1);
+        Map<String, Object> requestUntil = requestUntilparamsUntilVariable.first();
+        Map<String, Object> paramsUntil = requestUntilparamsUntilVariable.second();
+        List<Object> response = new ArrayList<Object>(Arrays.asList());
+        if (java.util.Objects.equals(type, "deposits"))
+        {
+            response = (this.privateGetApiV1AccountDepositOrders(this.extend(requestUntil, paramsUntil))).join();
+        } else if (java.util.Objects.equals(type, "withdrawals"))
+        {
+            response = (this.privateGetApiV1AccountWithdrawOrders(this.extend(requestUntil, paramsUntil))).join();
+        }
+        String transactType = (((java.util.Objects.equals(type, "deposits")))) ? "deposit" : "withdrawal";
+        List<Object> results = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < response.size(); i++)
+        {
+            results.add(this.extend(this.parseTransactionWithType(this.safeDict(response, i, new HashMap<String, Object>() {{}}), currency, transactType), paramsUntil));
+        }
+        List<Object> sorted = this.sortBy(results, "timestamp");
+        String currencyCode = (((!java.util.Objects.equals(currency, null)))) ? this.safeString(currency, "code") : null;
+        return this.filterByCurrencySinceLimit(sorted, currencyCode, since, limit, false);
 
     }
 
-    public Object parseTransaction(Map<String, Object> transaction, Object... optionalArgs)
+    public Map<String, Object> parseTransactionWithType(Map<String, Object> transaction, Map<String, Object> currency, String transactType)
+    {
+        Map<String, Object> result = (Map<String, Object>) this.parseTransaction(transaction, currency);
+        if (!java.util.Objects.equals(transactType, null))
+        {
+            result.put("type", transactType);
+            result.put("status", this.parseTransactionStatus(this.safeString(transaction, "status"), transactType));
+        }
+        return result;
+    }
+
+    public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency)
     {
         //
         // fetchDeposits & fetchWithdrawals
@@ -3319,64 +3362,80 @@ public class Toobit extends ToobitApi
         //         "refuseReason":"" // failure rejection reason
         //     }
         //
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         Long timestamp = this.safeInteger(transaction, "time");
         String currencyId = this.safeString2(transaction, "coin", "coinId");
         String code = this.safeCurrencyCode(currencyId, currency);
         String feeString = this.safeString(transaction, "fee");
         String feeCoin = this.safeString(transaction, "feeCoinName");
-        Object fee = null;
+        Map<String, Object> fee = null;
         if (!java.util.Objects.equals(feeString, null))
         {
-            final Object finalFeeString = feeString;
-            fee = new HashMap<String, Object>() {{
-                put( "cost", Toobit.this.parseNumber(finalFeeString) );
-                put( "currency", Toobit.this.safeCurrencyCode(feeCoin) );
-            }};
+            {
+                HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
+                hx4NewMap1.put("cost", this.parseNumber(feeString));
+                hx4NewMap1.put("currency", this.safeCurrencyCode(feeCoin, null));
+                fee = hx4NewMap1;
+            }
         }
         String tagTo = this.safeString2(transaction, "addressTag", "addressExt");
         String tagFrom = this.safeString(transaction, "fromAddressTag");
         String addressTo = this.safeString(transaction, "address");
         String addressFrom = this.safeString(transaction, "fromAddress");
-        Boolean isWithdraw = (transaction.containsKey("arriveQuantity"));
+        String arriveQuantity = this.safeString(transaction, "arriveQuantity");
+        Boolean success = this.safeBool(transaction, "success", null);
+        Boolean isWithdraw = (!java.util.Objects.equals(arriveQuantity, null)) || (!java.util.Objects.equals(success, null));
         String type = ((Boolean.TRUE.equals(isWithdraw))) ? "withdrawal" : "deposit";
-        final Object finalFee = fee;
-        return new HashMap<String, Object>() {{
-            put( "info", transaction );
-            put( "id", Toobit.this.safeString(transaction, "id") );
-            put( "txid", Toobit.this.safeString(transaction, "txId") );
-            put( "timestamp", timestamp );
-            put( "datetime", Toobit.this.iso8601(timestamp) );
-            put( "network", null );
-            put( "address", null );
-            put( "addressTo", addressTo );
-            put( "addressFrom", addressFrom );
-            put( "tag", null );
-            put( "tagTo", tagTo );
-            put( "tagFrom", tagFrom );
-            put( "type", type );
-            put( "amount", Toobit.this.safeNumber(transaction, "quantity") );
-            put( "currency", code );
-            put( "status", Toobit.this.parseTransactionStatus(Toobit.this.safeString(transaction, "status")) );
-            put( "updated", null );
-            put( "fee", finalFee );
-            put( "comment", null );
-            put( "internal", null );
-        }};
+        {
+            HashMap<String, Object> h2kMap0 = new HashMap<String, Object>();
+            h2kMap0.put("info", transaction);
+            h2kMap0.put("id", this.safeString(transaction, "id"));
+            h2kMap0.put("txid", this.safeString(transaction, "txId"));
+            h2kMap0.put("timestamp", timestamp);
+            h2kMap0.put("datetime", this.iso8601(timestamp));
+            h2kMap0.put("network", null);
+            h2kMap0.put("address", null);
+            h2kMap0.put("addressTo", addressTo);
+            h2kMap0.put("addressFrom", addressFrom);
+            h2kMap0.put("tag", null);
+            h2kMap0.put("tagTo", tagTo);
+            h2kMap0.put("tagFrom", tagFrom);
+            h2kMap0.put("type", type);
+            h2kMap0.put("amount", this.safeNumber(transaction, "quantity", null));
+            h2kMap0.put("currency", code);
+            h2kMap0.put("status", this.parseTransactionStatus(this.safeString(transaction, "status"), type));
+            h2kMap0.put("updated", null);
+            h2kMap0.put("fee", fee);
+            h2kMap0.put("comment", null);
+            h2kMap0.put("internal", null);
+            return h2kMap0;
+        }
     }
 
-    public String parseTransactionStatus(String status)
+    public String parseTransactionStatus(String status, String type)
     {
-        Map<String, Object> statuses = new HashMap<String, Object>() {{
-            put( "2", "pending" );
-            put( "12", "pending" );
-            put( "11", "failed" );
-            put( "3", "ok" );
+        Map<String, Object> statusesByType = new HashMap<String, Object>() {{
+            put( "deposit", new HashMap<String, Object>() {{
+                put( "2", "ok" );
+                put( "11", "failed" );
+                put( "12", "pending" );
+            }} );
+            put( "withdrawal", new HashMap<String, Object>() {{
+                put( "0", "pending" );
+                put( "1", "pending" );
+                put( "2", "failed" );
+                put( "3", "pending" );
+                put( "6", "ok" );
+                put( "7", "failed" );
+                put( "9", "canceled" );
+                put( "10", "pending" );
+                put( "11", "pending" );
+            }} );
         }};
         if (java.util.Objects.equals(status, null))
         {
             return null;
         }
+        Map<String, Object> statuses = this.safeDict(statusesByType, type, new HashMap<String, Object>() {{}});
         return this.safeString(statuses, status, status);
     }
 
@@ -3389,50 +3448,50 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [address structure]{@link https://docs.ccxt.com/?id=address-structure}
      */
-    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Object... optionalArgs)
+    public CompletableFuture<DepositAddress> fetchDepositAddress(String code, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositAddressCore(code, parameters)).thenApply(DepositAddress::new);
+    }
+
+    private Object fetchDepositAddressCore(String code, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "coin", ((Map<String, Object>)currency).get("id") );
-            }};
-            List<Object> networkCodeparamsOmittedVariable = (List<Object>) this.handleNetworkCodeAndParams(this.extend(request, parameters));
-            String networkCode = (String) ((List<Object>) networkCodeparamsOmittedVariable).get(0);
-            var paramsOmitted = ((List<Object>) networkCodeparamsOmittedVariable).get(1);
-            if (java.util.Objects.equals(networkCode, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchDepositAddress() : param[\"network\"] is required")) ;
-            }
-            ((Map<String, Object>)request).put("chainType", this.networkCodeToId((String) (networkCode), code));
-            Map<String, Object> response = (this.privateGetApiV1AccountDepositAddress(this.extend(request, paramsOmitted))).join();
-            //
-            //     {
-            //         "canDeposit":false,//Is it possible to recharge
-            //         "address":"0x815bF1c3cc0f49b8FC66B21A7e48fCb476051209",
-            //         "addressExt":"address tag",
-            //         "minQuantity":"100",//minimum amount
-            //         "requiredConfirmTimes ":1,//Arrival confirmation number
-            //         "canWithdrawConfirmNum ":12,//Withdrawal confirmation number
-            //         "coinType":"ERC20_TOKEN"
-            //     }
-            //
-            return this.parseDepositAddress(response, currency);
-        }).thenApply(DepositAddress::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = this.currency(code);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "coin", currency.get("id") );
+        }};
+        List<Object> networkCodeparamsOmittedVariable = (List<Object>) this.handleNetworkCodeAndParams(this.extend(request, parameters));
+        String networkCode = (String) ((List<Object>) networkCodeparamsOmittedVariable).get(0);
+        var paramsOmitted = ((List<Object>) networkCodeparamsOmittedVariable).get(1);
+        if (java.util.Objects.equals(networkCode, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchDepositAddress() : param[\"network\"] is required")) ;
+        }
+        request.put("chainType", this.networkCodeToId(networkCode, code));
+        Map<String, Object> response = (this.privateGetApiV1AccountDepositAddress(this.extend(request, paramsOmitted))).join();
+        //
+        //     {
+        //         "canDeposit":false,//Is it possible to recharge
+        //         "address":"0x815bF1c3cc0f49b8FC66B21A7e48fCb476051209",
+        //         "addressExt":"address tag",
+        //         "minQuantity":"100",//minimum amount
+        //         "requiredConfirmTimes ":1,//Arrival confirmation number
+        //         "canWithdrawConfirmNum ":12,//Withdrawal confirmation number
+        //         "coinType":"ERC20_TOKEN"
+        //     }
+        //
+        return this.parseDepositAddress(response, currency);
 
     }
 
-    public Object parseDepositAddress(Object depositAddress, Object... optionalArgs)
+    public Map<String, Object> parseDepositAddress(Map<String, Object> depositAddress, Map<String, Object> currency)
     {
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String address = this.safeString(depositAddress, "address");
-        this.checkAddress(address);
+        this.checkAddress(address, null, null);
         return new HashMap<String, Object>() {{
             put( "info", depositAddress );
             put( "currency", Toobit.this.safeString(currency, "code") );
@@ -3450,56 +3509,56 @@ public class Toobit extends ToobitApi
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag a memo for the transaction
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} [params.addressType] recipient identifier type, one of BLOCK_CHAIN, PHONE_NUMBER, EMAIL, or UID
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Object amount, Object address, Object... optionalArgs)
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    }
+
+    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object tag = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            this.checkAddress(address);
-            String networkCode = null;
-            List<Object> networkCodeparametersVariable = (List<Object>) this.handleNetworkCodeAndParams(parameters);
-            networkCode = (String) ((List<Object>) networkCodeparametersVariable).get(0);
-            parameters = ((List<Object>) networkCodeparametersVariable).get(1);
-            if (java.util.Objects.equals(networkCode, null))
-            {
-                throw new ArgumentsRequired((this.id + " withdraw() : param[\"network\"] is required")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            final Object finalNetworkCode = networkCode;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "coin", ((Map<String, Object>)currency).get("id") );
-                put( "address", address );
-                put( "quantity", Toobit.this.currencyToPrecision((String) (((Map<String, Object>)currency).get("code")), amount) );
-                put( "chainType", Toobit.this.networkCodeToId((String) (finalNetworkCode), code) );
-                put( "clientOrderId", Toobit.this.milliseconds() );
-            }};
-            if (!java.util.Objects.equals(tag, null))
-            {
-                ((Map<String, Object>)request).put("addressExt", tag);
-            }
-            Map<String, Object> response = (this.privatePostApiV1AccountWithdraw(this.extend(request, parameters))).join();
-            //
-            // {
-            //     "status": 0,
-            //     "success": true,
-            //     "needBrokerAudit": false, // Do you need a brokerage review?
-            //     "id": "423885103582776064", // Withdrawal successful order id
-            //     "refuseReason":"" // failure rejection reason
-            // }
-            //
-            return this.parseTransaction((Map<String, Object>) (response), currency);
-        }).thenApply(Transaction::new);
+        List<Object> tagparamsWithdrawTagVariable = (List<Object>) this.handleParamString(parameters, "tag", null);
+        String tag = (String) ((List<Object>) tagparamsWithdrawTagVariable).get(0);
+        Map<String, Object> paramsWithdrawTag = (Map<String, Object>) ((List<Object>) tagparamsWithdrawTagVariable).get(1);
+        this.checkAddress(address, null, null);
+        List<Object> networkCodeparamsNetworkCodeVariable = (List<Object>) this.handleNetworkCodeAndParams((Map<String, Object>) (paramsWithdrawTag));
+        String networkCode = (String) ((List<Object>) networkCodeparamsNetworkCodeVariable).get(0);
+        Map<String, Object> paramsNetworkCode = (Map<String, Object>) ((List<Object>) networkCodeparamsNetworkCodeVariable).get(1);
+        if (java.util.Objects.equals(networkCode, null))
+        {
+            throw new ArgumentsRequired((this.id + " withdraw() : param[\"network\"] is required")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> currency = this.currency(code);
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("coin", currency.get("id"));
+        request.put("address", address);
+        request.put("quantity", this.currencyToPrecision(this.safeString(currency, "code"), amount, null));
+        request.put("chainType", this.networkCodeToId(networkCode, code));
+        request.put("clientOrderId", this.milliseconds());
+        if (!java.util.Objects.equals(tag, null))
+        {
+            request.put("addressExt", tag);
+        }
+        Map<String, Object> response = (this.privatePostApiV1AccountWithdraw(this.extend(request, paramsNetworkCode))).join();
+        //
+        // {
+        //     "status": 0,
+        //     "success": true,
+        //     "needBrokerAudit": false, // Do you need a brokerage review?
+        //     "id": "423885103582776064", // Withdrawal successful order id
+        //     "refuseReason":"" // failure rejection reason
+        // }
+        //
+        return this.parseTransaction(response, currency);
 
     }
 
@@ -3513,38 +3572,37 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public CompletableFuture<Object> setMarginMode(Object marginMode2, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> setMarginMode(String marginMode, String symbol, Map<String, Object> parameters)
     {
-        final Object marginMode3 = marginMode2;
-        return BaseExchange.supplyAsync(() -> {
-            Object marginMode = marginMode3;
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            if (!java.util.Objects.equals(((Map<String, Object>)market).get("type"), "swap"))
-            {
-                throw new BadSymbol((this.id + " setMarginMode() supports swap contracts only")) ;
-            }
-            marginMode = ((String)marginMode).toUpperCase();
-            final Object finalMarginMode = marginMode;
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-                put( "marginType", finalMarginMode );
-            }};
-            Map<String, Object> response = (this.privatePostApiV1FuturesMarginType(this.extend(request, parameters))).join();
-            //
-            // {"code":200,"symbolId":"BTC-SWAP-USDT","marginType":"ISOLATED"}
-            //
-            return response;
-        });
+        return BaseExchange.supplyAsync(() -> this.setMarginModeCore(marginMode, symbol, parameters));
+    }
+
+    private Map<String, Object> setMarginModeCore(String marginMode, String symbol, Map<String, Object> parameters)
+    {
+
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " setMarginMode() requires a symbol argument")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        if (!java.util.Objects.equals(market.get("type"), "swap"))
+        {
+            throw new BadSymbol((this.id + " setMarginMode() supports swap contracts only")) ;
+        }
+        String marginModeValue = marginMode.toUpperCase();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+            put( "marginType", marginModeValue );
+        }};
+        Map<String, Object> response = (this.privatePostApiV1FuturesMarginType(this.extend(request, parameters))).join();
+        //
+        // {"code":200,"symbolId":"BTC-SWAP-USDT","marginType":"ISOLATED"}
+        //
+        return response;
 
     }
 
@@ -3558,32 +3616,32 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public CompletableFuture<Object> setLeverage(Object leverage, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    }
+
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-                put( "leverage", leverage );
-            }};
-            Map<String, Object> response = (this.privatePostApiV1FuturesLeverage(this.extend(request, parameters))).join();
-            //
-            // {"code":200,"symbolId":"BTC-SWAP-USDT","leverage":"19"}
-            //
-            return response;
-        });
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+            put( "leverage", leverage );
+        }};
+        Map<String, Object> response = (this.privatePostApiV1FuturesLeverage(this.extend(request, parameters))).join();
+        //
+        // {"code":200,"symbolId":"BTC-SWAP-USDT","leverage":"19"}
+        //
+        return response;
 
     }
 
@@ -3596,46 +3654,46 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverage> fetchLeverage(String symbol, Object... optionalArgs)
+    public CompletableFuture<Leverage> fetchLeverage(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchLeverageCore(symbol, parameters)).thenApply(Leverage::new);
+    }
+
+    private Object fetchLeverageCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "symbol", ((Map<String, Object>)market).get("id") );
-            }};
-            List<Object> response = (this.privateGetApiV1FuturesAccountLeverage(this.extend(request, parameters))).join();
-            //
-            // [
-            //     {
-            //         "symbolId":"ETH-SWAP-USDT",
-            //         "leverage":"50",
-            //         "marginType":"CROSS" // CROSS;ISOLATED
-            //     }
-            // ]
-            //
-            Map<String, Object> data = (Map<String, Object>) this.safeDict(response, 0, new HashMap<String, Object>() {{}});
-            return this.parseLeverage((Map<String, Object>) (data), market);
-        }).thenApply(Leverage::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "symbol", market.get("id") );
+        }};
+        List<Object> response = (this.privateGetApiV1FuturesAccountLeverage(this.extend(request, parameters))).join();
+        //
+        // [
+        //     {
+        //         "symbolId":"ETH-SWAP-USDT",
+        //         "leverage":"50",
+        //         "marginType":"CROSS" // CROSS;ISOLATED
+        //     }
+        // ]
+        //
+        Map<String, Object> data = this.safeDict(response, 0, new HashMap<String, Object>() {{}});
+        return this.parseLeverage(data, market);
 
     }
 
-    public Object parseLeverage(Map<String, Object> leverage, Object... optionalArgs)
+    public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString2(leverage, "symbolId", "symbol");
         Long leverageValue = this.safeInteger(leverage, "leverage");
         String marginType = this.safeStringLower(leverage, "marginType");
         String marginMode = (((java.util.Objects.equals(marginType, "cross")))) ? "cross" : "isolated";
         return new HashMap<String, Object>() {{
             put( "info", leverage );
-            put( "symbol", Toobit.this.safeSymbol(marketId, market) );
+            put( "symbol", Toobit.this.safeSymbol(marketId, market, null, null) );
             put( "marginMode", marginMode );
             put( "longLeverage", leverageValue );
             put( "shortLeverage", leverageValue );
@@ -3651,179 +3709,191 @@ public class Toobit extends ToobitApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(Object... optionalArgs)
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbols, null))
+        {
+            Integer length = symbols.size();
+            if ((length != null && length > 1))
             {
-                (this.loadMarkets()).join();
+                throw new BadRequest((this.id + " fetchPositions() only accepts an array with a single symbol or without symbols argument")) ;
             }
-            Map<String, Object> request = new HashMap<String, Object>() {{}};
-            Object market = null;
-            if (!java.util.Objects.equals(symbols, null))
+            String firstSymbol = this.safeString(symbols, 0);
+            if (!java.util.Objects.equals(firstSymbol, null))
             {
-                Object length = ((List<?>)symbols).size();
-                if (Helpers.isGreaterThan(length, 1))
-                {
-                    throw new BadRequest((this.id + " fetchPositions() only accepts an array with a single symbol or without symbols argument")) ;
-                }
-                String firstSymbol = this.safeString(symbols, 0);
-                if (!java.util.Objects.equals(firstSymbol, null))
-                {
-                    market = this.market(firstSymbol);
-                    ((Map<String, Object>)request).put("symbol", ((Map<String, Object>)market).get("id"));
-                }
+                market = this.market(firstSymbol);
+                request.put("symbol", market.get("id"));
             }
-            List<Object> response = (this.privateGetApiV1FuturesPositions(this.extend(request, parameters))).join();
-            //
-            //    [
-            //        {
-            //            "symbol": "DOGE-SWAP-USDT",
-            //            "side": "LONG",
-            //            "avgPrice": "0.21191",
-            //            "position": "63",
-            //            "available": "63",
-            //            "leverage": "25",
-            //            "lastPrice": "0.20932",
-            //            "positionValue": "13.3503",
-            //            "flp": "0.05471",
-            //            "margin": "0.5262",
-            //            "marginRate": "",
-            //            "unrealizedPnL": "-0.1701",
-            //            "profitRate": "-0.3185",
-            //            "realizedPnL": "-0.008",
-            //            "minMargin": "0",
-            //            "maxNotionalValue": "10000000",
-            //            "markPrice": "0.20921"
-            //        }
-            //    ]
-            //
-            return this.parsePositions(response, symbols);
-        }).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+        }
+        List<Object> response = (this.privateGetApiV1FuturesPositions(this.extend(request, parameters))).join();
+        //
+        //    [
+        //        {
+        //            "symbol": "DOGE-SWAP-USDT",
+        //            "side": "LONG",
+        //            "avgPrice": "0.21191",
+        //            "position": "63",
+        //            "available": "63",
+        //            "leverage": "25",
+        //            "lastPrice": "0.20932",
+        //            "positionValue": "13.3503",
+        //            "flp": "0.05471",
+        //            "margin": "0.5262",
+        //            "marginRate": "",
+        //            "unrealizedPnL": "-0.1701",
+        //            "profitRate": "-0.3185",
+        //            "realizedPnL": "-0.008",
+        //            "minMargin": "0",
+        //            "maxNotionalValue": "10000000",
+        //            "markPrice": "0.20921"
+        //        }
+        //    ]
+        //
+        return this.parsePositions(response, symbols, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parsePosition(Map<String, Object> position, Object... optionalArgs)
+    public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market)
     {
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(position, "symbol");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         String side = this.safeStringLower(position, "side");
         String quantity = this.safeString(position, "position");
         Long leverage = this.safeInteger(position, "leverage");
-        final Object finalMarket = market;
-        return this.safePosition((Map<String, Object>) (new HashMap<String, Object>() {{
+        return this.safePosition(new HashMap<String, Object>() {{
             put( "info", position );
             put( "id", Toobit.this.safeString(position, "id") );
-            put( "symbol", ((Map<String, Object>)finalMarket).get("symbol") );
-            put( "entryPrice", Toobit.this.safeNumber(position, "avgPrice") );
-            put( "markPrice", Toobit.this.safeNumber(position, "markPrice") );
-            put( "lastPrice", Toobit.this.safeNumber(position, "lastPrice") );
-            put( "notional", Toobit.this.safeNumber(position, "positionValue") );
+            put( "symbol", marketResolved.get("symbol") );
+            put( "entryPrice", Toobit.this.safeNumber(position, "avgPrice", null) );
+            put( "markPrice", Toobit.this.safeNumber(position, "markPrice", null) );
+            put( "lastPrice", Toobit.this.safeNumber(position, "lastPrice", null) );
+            put( "notional", Toobit.this.safeNumber(position, "positionValue", null) );
             put( "collateral", null );
-            put( "unrealizedPnl", Toobit.this.safeNumber(position, "unrealizedPnL") );
+            put( "unrealizedPnl", Toobit.this.safeNumber(position, "unrealizedPnL", null) );
             put( "side", side );
             put( "contracts", Toobit.this.parseNumber(quantity) );
-            put( "contractSize", null );
+            put( "contractSize", Toobit.this.safeNumber(marketResolved, "contractSize", null) );
             put( "timestamp", null );
             put( "datetime", null );
             put( "hedged", null );
             put( "maintenanceMargin", null );
             put( "maintenanceMarginPercentage", null );
-            put( "initialMargin", Toobit.this.safeNumber(position, "margin") );
+            put( "initialMargin", Toobit.this.safeNumber(position, "margin", null) );
             put( "initialMarginPercentage", null );
             put( "leverage", leverage );
             put( "liquidationPrice", null );
             put( "marginRatio", null );
             put( "marginMode", null );
             put( "percentage", null );
-        }}));
+        }});
     }
 
-    public Object sign(Object path, Object... optionalArgs)
+    public Map<String, Object> sign(String path, List<String> api, String method, Object parameters)
     {
-        Object api = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "public";
-        Object method = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "GET";
-        Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-        Object headers = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : null;
-        Object body = optionalArgs != null && optionalArgs.length > 4 ? optionalArgs[4] : null;
-        Object url = Helpers.add(Helpers.add(Helpers.GetValue(((Map<String, Object>)this.urls).get("api"), api), "/"), this.implodeParams(path, parameters));
-        Boolean isPost = java.util.Objects.equals(method, "POST");
-        Boolean isDelete = java.util.Objects.equals(method, "DELETE");
+        String apiName = (api == null || 0 >= api.size() ? null : api.get(0));
+        String baseApiUrl = this.safeString(this.urls.get("api"), apiName);
+        if (java.util.Objects.equals(baseApiUrl, null))
+        {
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        String baseUrl = baseApiUrl;
+        String url = ((baseUrl + "/") + this.implodeParams(path, parameters));
+        Boolean isPost = java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST");
+        Boolean isDelete = java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "DELETE");
         Map<String, Object> extraQuery = new HashMap<String, Object>() {{}};
         Object query = this.omit(parameters, this.extractParams(path));
-        if (!java.util.Objects.equals(api, "private"))
+        if (!java.util.Objects.equals(apiName, "private"))
         {
             // Public endpoints
             if (!Boolean.TRUE.equals(isPost))
             {
-                if (((List<?>)Helpers.objectKeys(query)).size() > 0)
+                if (!this.isEmpty(query))
                 {
                     url = (url + ("?" + this.urlencode(query)));
                 }
             }
         } else
         {
-            this.checkRequiredCredentials();
+            this.checkRequiredCredentials(true);
             Long timestamp = this.milliseconds();
             // Add timestamp to parameters for signed endpoints
-            ((Map<String, Object>)extraQuery).put("recvWindow", this.safeString(this.options, "recvWindow", "5000"));
-            ((Map<String, Object>)extraQuery).put("timestamp", String.valueOf(timestamp));
+            extraQuery.put("recvWindow", this.safeString(this.options, "recvWindow", "5000"));
+            extraQuery.put("timestamp", String.valueOf(timestamp));
             Map<String, Object> queryExtended = this.extend(query, extraQuery);
-            Object queryString = "";
+            String queryString = "";
+            String privateBody = "";
             if (Boolean.TRUE.equals(isPost) || Boolean.TRUE.equals(isDelete))
             {
                 // everything else except Batch-Orders
                 if (!(parameters instanceof List))
                 {
-                    body = this.urlencode(queryExtended);
+                    privateBody = this.urlencode(queryExtended);
                 } else
                 {
                     queryString = this.urlencode(extraQuery);
-                    body = this.json(query);
+                    privateBody = this.json(query);
                 }
             } else
             {
                 queryString = this.urlencode(queryExtended);
             }
-            Object payload = queryString;
-            if (!java.util.Objects.equals(body, null))
+            String payload = queryString;
+            if (Boolean.TRUE.equals(isPost) || Boolean.TRUE.equals(isDelete))
             {
-                payload = Helpers.add(body, payload);
+                payload = (privateBody + queryString);
             }
-            Object signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256(), "hex");
+            String signature = this.hmac(this.encode(payload), this.encode(this.secret), sha256(), "hex");
             if (!java.util.Objects.equals(queryString, ""))
             {
-                queryString = Helpers.add(queryString, Helpers.add("&signature=", signature));
+                queryString = (queryString + ("&signature=" + signature));
                 url = (url + ("?" + queryString));
             } else
             {
-                body = Helpers.add(body, Helpers.add("&signature=", signature));
+                privateBody = (privateBody + ("&signature=" + signature));
             }
-            headers = new HashMap<String, Object>() {{
+            Map<String, Object> privateHeaders = new HashMap<String, Object>() {{
                 put( "Referrer", "CCXT" );
                 put( "X-BB-APIKEY", Toobit.this.apiKey );
                 put( "X-BB-API-PLATFORM", Toobit.this.safeString(Toobit.this.options, "brokerId", "177321641268789") );
                 put( "Content-Type", "application/x-www-form-urlencoded" );
             }};
+            String requestBody = null;
+            if (Boolean.TRUE.equals(isPost) || Boolean.TRUE.equals(isDelete))
+            {
+                requestBody = privateBody;
+            }
+            {
+                HashMap<String, Object> h2kMap1 = new HashMap<String, Object>();
+                h2kMap1.put("url", url);
+                h2kMap1.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
+                h2kMap1.put("body", requestBody);
+                h2kMap1.put("headers", privateHeaders);
+                return h2kMap1;
+            }
         }
-        final Object finalUrl = url;
-        final Object finalMethod = method;
-        final Object finalBody = body;
-        final Object finalHeaders = headers;
-        return new HashMap<String, Object>() {{
-            put( "url", finalUrl );
-            put( "method", finalMethod );
-            put( "body", finalBody );
-            put( "headers", finalHeaders );
-        }};
+        {
+            HashMap<String, Object> h2kMap2 = new HashMap<String, Object>();
+            h2kMap2.put("url", url);
+            h2kMap2.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
+            h2kMap2.put("body", null);
+            h2kMap2.put("headers", null);
+            return h2kMap2;
+        }
     }
 
-    public Object handleErrors(Object code, Object reason, Object url, Object method, Object headers, Object body, Object response, Object requestHeaders, Object requestBody)
+    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody)
     {
         if (java.util.Objects.equals(response, null))
         {
@@ -3834,8 +3904,8 @@ public class Toobit extends ToobitApi
         if ((!java.util.Objects.equals(errorCode, null) && !java.util.Objects.equals(errorCode, "")) && !java.util.Objects.equals(errorCode, "200") && !java.util.Objects.equals(errorCode, "0"))
         {
             String feedback = ((this.id + " ") + body);
-            this.throwExactlyMatchedException(((Map<String, Object>)this.exceptions).get("exact"), errorCode, feedback);
-            this.throwBroadlyMatchedException(((Map<String, Object>)this.exceptions).get("broad"), message, feedback);
+            this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errorCode, feedback);
+            this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), message, feedback);
             throw new ExchangeError(feedback) ;
         }
         return null;

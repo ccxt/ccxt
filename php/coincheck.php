@@ -9,7 +9,7 @@ use Exception; // a common import
 use ccxt\abstract\coincheck as Exchange;
 
 class coincheck extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'coincheck',
             'name' => 'Coincheck',
@@ -261,17 +261,18 @@ class coincheck extends Exchange {
         ));
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $result = array( 'info' => $response );
         $codes = is_array($this->currencies) ? array_keys($this->currencies) : array();
         for ($i = 0; $i < count($codes); $i++) {
             $code = $codes[$i];
             $currency = $this->currency($code);
             $currencyId = $currency['id'];
-            if (is_array($response) && array_key_exists($currencyId ?? '', $response)) {
+            $free = $this->safe_string($response, $currencyId);
+            if ($free !== null) {
                 $account = $this->account();
                 $reserved = $currencyId . '_reserved';
-                $account['free'] = $this->safe_string($response, $currencyId);
+                $account['free'] = $free;
                 $account['used'] = $this->safe_string($response, $reserved);
                 $result[$code] = $account;
             }
@@ -309,7 +310,7 @@ class coincheck extends Exchange {
         $status = 'ok';
         $updated = null;
         for ($i = 0; $i < count($exchangeStatuses); $i++) {
-            $exchangeStatus = $exchangeStatuses[$i];
+            $exchangeStatus = $this->safe_dict($exchangeStatuses, $i);
             $rawStatus = $this->safe_string($exchangeStatus, 'status');
             if ($updated === null) {
                 $updated = $this->safe_timestamp($exchangeStatus, 'timestamp');
@@ -394,7 +395,6 @@ class coincheck extends Exchange {
         $amount = $this->safe_string($order, 'pending_amount');
         $remaining = $this->safe_string($order, 'pending_amount');
         $price = $this->safe_string($order, 'rate');
-        $status = null;
         $marketId = $this->safe_string($order, 'pair');
         $symbol = $this->safe_symbol($marketId, $market, '_');
         return $this->safe_order(array(
@@ -410,7 +410,7 @@ class coincheck extends Exchange {
             'type' => null,
             'timeInForce' => null,
             'postOnly' => null,
-            'status' => $status,
+            'status' => null,
             'symbol' => $symbol,
             'price' => $price,
             'triggerPrice' => null,
@@ -553,20 +553,21 @@ class coincheck extends Exchange {
         $id = $this->safe_string($trade, 'id');
         $priceString = $this->safe_string($trade, 'rate');
         $marketId = $this->safe_string($trade, 'pair');
-        $market = $this->safe_market($marketId, $market, '_');
-        $baseId = $market['baseId'];
-        $quoteId = $market['quoteId'];
-        $symbol = $market['symbol'];
+        $marketResolved = $this->safe_market($marketId, $market, '_');
+        $baseId = $this->safe_string($marketResolved, 'baseId');
+        $quoteId = $this->safe_string($marketResolved, 'quoteId');
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $takerOrMaker = null;
         $amountString = null;
         $costString = null;
         $side = null;
         $fee = null;
         $orderId = null;
-        if (is_array($trade) && array_key_exists('liquidity' ?? '', $trade)) {
-            if ($this->safe_string($trade, 'liquidity') === 'T') {
+        $liquidity = $this->safe_string($trade, 'liquidity');
+        if ($liquidity !== null) {
+            if ($liquidity === 'T') {
                 $takerOrMaker = 'taker';
-            } elseif ($this->safe_string($trade, 'liquidity') === 'M') {
+            } elseif ($liquidity === 'M') {
                 $takerOrMaker = 'maker';
             }
             $funds = $this->safe_dict($trade, 'funds', array());
@@ -596,7 +597,7 @@ class coincheck extends Exchange {
             'amount' => $amountString,
             'cost' => $costString,
             'fee' => $fee,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -764,9 +765,8 @@ class coincheck extends Exchange {
                 $request['amount'] = $amount;
             } else {
                 $cost = $this->safe_number($params, 'cost');
-                $params = $this->omit($params, 'cost');
                 if ($cost !== null) {
-                    throw new ArgumentsRequired($this->id . ' createOrder() : you should use "cost" parameter instead of "amount" argument to create $market buy orders');
+                    throw new ArgumentsRequired($this->id . ' createOrder() : you should use "cost" parameter instead of "amount" argument to create market buy orders');
                 }
                 $request['market_buy_amount'] = $cost;
             }
@@ -775,7 +775,7 @@ class coincheck extends Exchange {
             $request['rate'] = $price;
             $request['amount'] = $amount;
         }
-        $response = $this->privatePostExchangeOrders($this->extend($request, $params));
+        $response = $this->privatePostExchangeOrders($this->extend($request, $this->omit($params, 'cost')));
         $id = $this->safe_string($response, 'id');
         return $this->safe_order(array(
             'id' => $id,
@@ -908,7 +908,7 @@ class coincheck extends Exchange {
         return $this->parse_transactions($data, $currency, $since, $limit, array( 'type' => 'withdrawal' ));
     }
 
-    public function parse_transaction_status(?string $status) {
+    public function parse_transaction_status(?string $status): ?string {
         $statuses = array(
             // withdrawals
             'pending' => 'pending',
@@ -989,15 +989,23 @@ class coincheck extends Exchange {
         );
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $url = $this->urls['api']['rest'] . '/' . $this->implode_params($path, $params);
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $apiName = $api[0];
+        $bodySigned = null;
+        $headersSigned = null;
+        $apiUrl = $this->safe_string($this->urls['api'], 'rest');
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . '/' . $this->implode_params($path, $params);
         $query = $this->omit($params, $this->extract_params($path));
-        if ($api === 'public') {
-            if (count($query) > 0) {
+        $hasQuery = count($query) > 0;
+        if ($apiName === 'public') {
+            if ($hasQuery) {
                 $url .= '?' . $this->urlencode($query);
             }
         } else {
@@ -1005,27 +1013,29 @@ class coincheck extends Exchange {
             $nonce = (string) $this->nonce();
             $queryString = '';
             if ($method === 'GET') {
-                if (count($query) > 0) {
+                if ($hasQuery) {
                     $url .= '?' . $this->urlencode($this->keysort($query));
                 }
             } else {
-                if (count($query) > 0) {
-                    $body = $this->urlencode($this->keysort($query));
-                    $queryString = $body;
+                if ($hasQuery) {
+                    $queryString = $this->urlencode($this->keysort($query));
+                    $bodySigned = $queryString;
                 }
             }
             $auth = $nonce . $url . $queryString;
-            $headers = array(
+            $headersSigned = array(
                 'Content-Type' => 'application/x-www-form-urlencoded',
                 'ACCESS-KEY' => $this->apiKey,
                 'ACCESS-NONCE' => $nonce,
                 'ACCESS-SIGNATURE' => $this->hmac($this->encode($auth), $this->encode($this->secret), 'sha256'),
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        $headersResolved = $headersSigned;
+        $bodyResolved = $bodySigned;
+        return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $httpCode, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1034,12 +1044,12 @@ class coincheck extends Exchange {
         //     {"success":false,"error":"invalid authentication"}
         //
         $success = $this->safe_bool($response, 'success', true);
-        if ($success !== true) {
+        if (!$success) {
             $error = $this->safe_string($response, 'error');
             $feedback = $this->id . ' ' . $this->json($response);
             $this->throw_exactly_matched_exception($this->exceptions['exact'], $error, $feedback);
             $this->throw_broadly_matched_exception($this->exceptions['broad'], $body, $feedback);
-            throw new ExchangeError($this->id . ' ' . $this->json($response));
+            throw new ExchangeError($feedback);
         }
         return null;
     }

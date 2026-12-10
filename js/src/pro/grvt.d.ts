@@ -1,11 +1,11 @@
 import grvtRest from '../grvt.js';
-import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Market, Position, Bool, Tickers } from '../base/types.js';
+import type { Int, OHLCV, Str, Strings, OrderBook, Order, Trade, Ticker, Dict, Market, Position, Tickers, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class grvt extends grvtRest {
-    describe(): any;
+    describe(): Dict;
     handleMessage(client: Client, message: Dict): void;
     subscribeMultiple(messageHashes: string[], request: Dict, rawHashes: string[], publicOrPrivate?: boolean): Promise<any>;
-    requestId(): number;
+    requestId(): int;
     /**
      * @method
      * @name grvt#watchTicker
@@ -136,7 +136,6 @@ export default class grvt extends grvtRest {
      */
     watchPositions(symbols?: Strings, since?: Int, limit?: Int, params?: Dict): Promise<Position[]>;
     handlePosition(client: Client, message: Dict): void;
-    parseWsPosition(position: any, market?: Market): Position;
     /**
      * @method
      * @name grvt#watchOrders
@@ -148,8 +147,8 @@ export default class grvt extends grvtRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: {}): Promise<Order[]>;
+    watchOrders(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Order[]>;
     handleOrder(client: Client, message: Dict): void;
-    parseWsOrder(order: any, market?: Market): Order;
-    handleErrorMessage(client: Client, response: any): Bool;
+    parseWsOrder(order: Dict, market?: Market): Order;
+    handleErrorMessage(client: Client, response: Dict): boolean;
 }

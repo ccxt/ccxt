@@ -6,7 +6,7 @@
 from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.hollaex import ImplicitAPI
 import hashlib
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Conversion, Currencies, Currency, CurrencyInterface, DepositAddress, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Status, Str, Strings, Ticker, Tickers, OrderBooks, Trade, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -22,7 +22,7 @@ from ccxt.base.precise import Precise
 
 class hollaex(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(hollaex, self).describe(), {
             'id': 'hollaex',
             'name': 'HollaEx',
@@ -55,6 +55,7 @@ class hollaex(Exchange, ImplicitAPI):
                 'fetchBorrowRateHistories': False,
                 'fetchBorrowRateHistory': False,
                 'fetchClosedOrders': True,
+                'fetchConvertQuote': True,
                 'fetchCrossBorrowRate': False,
                 'fetchCrossBorrowRates': False,
                 'fetchCurrencies': True,
@@ -88,6 +89,7 @@ class hollaex(Exchange, ImplicitAPI):
                 'fetchPositions': False,
                 'fetchPositionsRisk': False,
                 'fetchPremiumIndexOHLCV': False,
+                'fetchStatus': True,
                 'fetchTicker': True,
                 'fetchTickers': True,
                 'fetchTrades': True,
@@ -285,12 +287,10 @@ class hollaex(Exchange, ImplicitAPI):
             },
             'options': {
                 # how many seconds before the authenticated request expires
-                'api-expires': self.parse_to_int(self.timeout / 1000),
+                'api-expires': self.parse_to_int(self.parse_to_int(self.timeout) / 1000),
                 'networks': {
                     'BTC': 'btc',
-                    'ETH': 'eth',
                     'ERC20': 'eth',
-                    'TRX': 'trx',
                     'TRC20': 'trx',
                     'XRP': 'xrp',
                     'XLM': 'xlm',
@@ -307,6 +307,34 @@ class hollaex(Exchange, ImplicitAPI):
                 },
             },
         })
+
+    async def fetch_status(self, params: dict = {}) -> Status:
+        """
+        the latest known information on the availability of the exchange API
+
+        https://apidocs.hollaex.com/#health
+
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :returns dict: a `status structure <https://docs.ccxt.com/?id=exchange-status-structure>`
+        """
+        response = await self.publicGetHealth(params)
+        #
+        #     {
+        #         "name": "HollaEx",
+        #         "version": "2.21.6",
+        #         "host": "https://api.hollaex.com",
+        #         "domain": "https://pro.hollaex.com",
+        #         "basePath": "/v2",
+        #         "uptime": 245160
+        #     }
+        #
+        return {
+            'status': 'ok',
+            'updated': None,
+            'eta': None,
+            'url': None,
+            'info': response,
+        }
 
     async def fetch_markets(self, params: dict = {}) -> list[Market]:
         """
@@ -367,16 +395,18 @@ class hollaex(Exchange, ImplicitAPI):
         result = []
         for i in range(0, len(keys)):
             key = keys[i]
-            market = pairs[key]
+            market = self.safe_dict(pairs, key)
             baseId = self.safe_string(market, 'pair_base')
             quoteId = self.safe_string(market, 'pair_2')
-            base = self.common_currency_code(baseId.upper())
-            quote = self.common_currency_code(quoteId.upper())
+            upperBaseId = baseId.upper()
+            upperQuoteId = quoteId.upper()
+            baseCode = self.common_currency_code(upperBaseId)
+            quoteCode = self.common_currency_code(upperQuoteId)
             result.append({
                 'id': self.safe_string(market, 'name'),
-                'symbol': base + '/' + quote,
-                'base': base,
-                'quote': quote,
+                'symbol': baseCode + '/' + quoteCode,
+                'base': baseCode,
+                'quote': quoteCode,
                 'settle': None,
                 'baseId': baseId,
                 'quoteId': quoteId,
@@ -508,7 +538,9 @@ class hollaex(Exchange, ImplicitAPI):
         code = self.safe_currency_code(id)
         withdrawalLimits = self.safe_list(rawCurrency, 'withdrawal_limits', [])
         rawType = self.safe_string(rawCurrency, 'type')
-        type = 'crypto' if (rawType == 'blockchain') else 'other'
+        type = 'other'
+        if rawType == 'blockchain':
+            type = 'crypto'
         rawNetworks = self.safe_dict(rawCurrency, 'withdrawal_fees', {})
         networks = {}
         networkIds = list(rawNetworks.keys())
@@ -665,7 +697,7 @@ class hollaex(Exchange, ImplicitAPI):
         """
         if self.markets is None:
             await self.load_markets()
-        symbols = self.market_symbols(symbols)
+        symbolsNormalized = self.market_symbols(symbols)
         response = await self.publicGetTickers(params)
         #
         #     {
@@ -682,17 +714,18 @@ class hollaex(Exchange, ImplicitAPI):
         #         // ...
         #     }
         #
-        return self.parse_tickers(response, symbols)
+        return self.parse_tickers(response, symbolsNormalized)
 
     def parse_tickers(self, tickers: object, symbols: Strings = None, params: dict = {}) -> Tickers:
         result = {}
-        keys = list(tickers.keys())
+        tickersDict = self.extend({}, tickers)
+        keys = list(tickersDict.keys())
         for i in range(0, len(keys)):
             key = keys[i]
-            ticker = tickers[key]
+            ticker = self.safe_dict(tickers, key, {})
             marketId = self.safe_string(ticker, 'symbol', key)
             market = self.safe_market(marketId, None, '-')
-            symbol = market['symbol']
+            symbol = self.safe_string(market, 'symbol', '')
             result[symbol] = self.extend(self.parse_ticker(ticker, market), params)
         return self.filter_by_array_tickers(result, 'symbol', symbols)
 
@@ -724,8 +757,8 @@ class hollaex(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(ticker, 'symbol')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.parse8601(self.safe_string_2(ticker, 'time', 'timestamp'))
         close = self.safe_string(ticker, 'close')
         return self.safe_ticker({
@@ -749,7 +782,7 @@ class hollaex(Exchange, ImplicitAPI):
             'average': None,
             'baseVolume': self.safe_string(ticker, 'volume'),
             'quoteVolume': None,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -810,8 +843,8 @@ class hollaex(Exchange, ImplicitAPI):
         #  }
         #
         marketId = self.safe_string(trade, 'symbol')
-        market = self.safe_market(marketId, market, '-')
-        symbol = market['symbol']
+        marketResolved = self.safe_market(marketId, market, '-')
+        symbol = self.safe_string(marketResolved, 'symbol')
         datetime = self.safe_string(trade, 'timestamp')
         timestamp = self.parse8601(datetime)
         side = self.safe_string(trade, 'side')
@@ -840,7 +873,7 @@ class hollaex(Exchange, ImplicitAPI):
             'amount': amountString,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trading_fees(self, params: dict = {}) -> TradingFees:
         """
@@ -887,8 +920,9 @@ class hollaex(Exchange, ImplicitAPI):
         makerFees = self.safe_dict(fees, 'maker', {})
         takerFees = self.safe_dict(fees, 'taker', {})
         result = {}
-        for i in range(0, len(self.symbols)):
-            symbol = self.symbols[i]
+        symbols = self.symbols
+        for i in range(0, len(symbols)):
+            symbol = symbols[i]
             market = self.market(symbol)
             makerString = self.safe_string(makerFees, market['id'])
             takerString = self.safe_string(takerFees, market['id'])
@@ -925,21 +959,20 @@ class hollaex(Exchange, ImplicitAPI):
         }
         paginate = False
         maxLimit = 500
-        paginate, params = self.handle_option_and_params(params, 'fetchOHLCV', 'paginate', paginate)
-        if paginate:
-            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, params, maxLimit)
-        until = self.safe_integer(params, 'until')
-        timeDelta = self.parse_timeframe(timeframe) * maxLimit * 1000
-        start = since
+        paginateOption, paramsPaginate = self.handle_option_bool_and_params(params, 'fetchOHLCV', 'paginate', paginate)
+        if paginateOption:
+            return await self.fetch_paginated_call_deterministic('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, maxLimit)
         now = self.milliseconds()
-        if until is None:
-            until = now  # the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
-        if start is None:
-            start = until - timeDelta
-        request['from'] = self.parse_to_int(start / 1000)  # convert to seconds
+        # the exchange has not a lot of trades, so if we count until by limit and limit is small, it may return empty result
+        until = self.safe_integer(paramsPaginate, 'until', now)
+        timeDelta = self.parse_timeframe(timeframe) * maxLimit * 1000
+        if since is None:
+            request['from'] = self.parse_to_int((until - timeDelta) / 1000)  # convert to seconds
+        else:
+            request['from'] = self.parse_to_int(since / 1000)  # convert to seconds
         request['to'] = self.parse_to_int(until / 1000)  # convert to seconds
-        params = self.omit(params, 'until')
-        response = await self.publicGetChart(self.extend(request, params))
+        paramsOmitted = self.omit(paramsPaginate, 'until')
+        response = await self.publicGetChart(self.extend(request, paramsOmitted))
         #
         #     [
         #         {
@@ -976,19 +1009,19 @@ class hollaex(Exchange, ImplicitAPI):
             self.safe_number(ohlcv, 'volume'),
         ]
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         timestamp = self.parse8601(self.safe_string(response, 'updated_at'))
         result = {
             'info': response,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
         }
-        currenciesById = self.currencies_by_id
-        if currenciesById is None:
+        if self.currencies_by_id is None:
             raise ExchangeError(self.id + ' currencies not loaded')
+        currenciesById = self.currencies_by_id
         currencyIds = list(currenciesById.keys())
         for i in range(0, len(currencyIds)):
-            currencyId = currencyIds[i]
+            currencyId = self.safe_string(currencyIds, i, '')
             code = self.safe_currency_code(currencyId)
             account = self.account()
             account['free'] = self.safe_string(response, currencyId + '_available')
@@ -996,6 +1029,59 @@ class hollaex(Exchange, ImplicitAPI):
             if code is not None:
                 result[code] = account
         return self.safe_balance(result)
+
+    async def fetch_convert_quote(self, fromCode: str, toCode: str, amount: Num = None, params: dict = {}) -> Conversion:
+        """
+        fetch a quote for converting from one currency to another
+
+        https://apidocs.hollaex.com/#convert-quote
+
+        :param str fromCode: the currency that you want to sell and convert from
+        :param str toCode: the currency that you want to buy and convert into
+        :param float [amount]: how much you want to trade in units of the from currency
+        :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param float [params.receiving_amount]: the amount to receive in units of the to currency, instead of amount
+        :returns dict: a `conversion structure <https://docs.ccxt.com/?id=conversion-structure>`
+        """
+        await self.load_markets()
+        fromCurrency = self.currency(fromCode)
+        toCurrency = self.currency(toCode)
+        request = {
+            'spending_currency': fromCurrency['id'],
+            'receiving_currency': toCurrency['id'],
+        }
+        if amount is not None:
+            request['spending_amount'] = self.number_to_string(amount)
+        response = await self.publicGetQuickTrade(self.extend(request, params))
+        #
+        #     {
+        #         "spending_currency": "eth",
+        #         "receiving_currency": "xrp",
+        #         "spending_amount": 0.1,
+        #         "receiving_amount": 175.82,
+        #         "quote_amount": 175.82,
+        #         "expiry": "2026-12-02T12:40:35.873Z",
+        #         "source": "chain"
+        #     }
+        #
+        return self.parse_conversion(response, fromCurrency, toCurrency)
+
+    def parse_conversion(self, conversion: dict, fromCurrency: Currency = None, toCurrency: Currency = None) -> Conversion:
+        timestamp = self.parse8601(self.safe_string(conversion, 'expiry'))
+        fromCoin = self.safe_string(conversion, 'spending_currency')
+        toCoin = self.safe_string(conversion, 'receiving_currency')
+        return {
+            'info': conversion,
+            'timestamp': timestamp,
+            'datetime': self.iso8601(timestamp),
+            'id': None,
+            'fromCurrency': self.safe_currency_code(fromCoin, fromCurrency),
+            'fromAmount': self.safe_number(conversion, 'spending_amount'),
+            'toCurrency': self.safe_currency_code(toCoin, toCurrency),
+            'toAmount': self.safe_number(conversion, 'receiving_amount'),
+            'price': None,
+            'fee': None,
+        }
 
     async def fetch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1023,7 +1109,7 @@ class hollaex(Exchange, ImplicitAPI):
         #
         return self.parse_balance(response)
 
-    async def fetch_open_order(self, id: str, symbol: Str = None, params={}) -> Order:
+    async def fetch_open_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
         fetch an open order by it's id
 
@@ -1139,10 +1225,9 @@ class hollaex(Exchange, ImplicitAPI):
         #                     "exchange_id": 176
         #                 }
         #             }
-        order = response
-        if order is None:
+        if response is None:
             raise OrderNotFound(self.id + ' fetchOrder() could not find order id ' + id)
-        return self.parse_order(order)
+        return self.parse_order(self.extend({}, response))
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1211,7 +1296,7 @@ class hollaex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_orders(data, market, since, limit)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             'new': 'open',
             'pfilled': 'open',
@@ -1316,15 +1401,15 @@ class hollaex(Exchange, ImplicitAPI):
         meta = self.safe_dict(params, 'meta', {})
         exchangeSpecificParam = self.safe_bool(meta, 'post_only', False)
         isMarketOrder = type == 'market'
-        postOnly = self.is_post_only(isMarketOrder, exchangeSpecificParam, params)
+        postOnly = self.is_post_only(isMarketOrder, exchangeSpecificParam is True, params)
         if not isMarketOrder:
             request['price'] = self.price_to_precision(symbol, price)
         if triggerPrice is not None:
             request['stop'] = self.price_to_precision(symbol, triggerPrice)
         if postOnly:
             request['meta'] = {'post_only': True}
-        params = self.omit(params, ['postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stop'])
-        response = await self.privatePostOrder(self.extend(request, params))
+        paramsOmitted = self.omit(params, ['postOnly', 'timeInForce', 'stopPrice', 'triggerPrice', 'stop'])
+        response = await self.privatePostOrder(self.extend(request, paramsOmitted))
         #
         #     {
         #         "fee": 0,
@@ -1468,7 +1553,7 @@ class hollaex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_trades(data, market, since, limit)
 
-    def parse_deposit_address(self, depositAddress: object, currency: Currency = None) -> DepositAddress:
+    def parse_deposit_address(self, depositAddress: dict, currency: Currency = None) -> DepositAddress:
         #
         #     {
         #         "currency":"usdt",
@@ -1487,12 +1572,12 @@ class hollaex(Exchange, ImplicitAPI):
             tag = self.safe_string(parts, 1)
         self.check_address(address)
         currencyId = self.safe_string(depositAddress, 'currency')
-        currency = self.safe_currency(currencyId, currency)
-        network = self.safe_string(depositAddress, 'network')
+        currencyResolved = self.safe_currency(currencyId, currency)
+        networkId = self.safe_string(depositAddress, 'network')
         return {
             'info': depositAddress,
-            'currency': currency['code'],
-            'network': network,
+            'currency': currencyResolved['code'],
+            'network': self.network_id_to_code(networkId, currencyResolved['code']),
             'address': address,
             'tag': tag,
         }
@@ -1510,8 +1595,8 @@ class hollaex(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         network = self.safe_string(params, 'network')
-        params = self.omit(params, 'network')
-        response = await self.privateGetUser(params)
+        paramsOmitted = self.omit(params, 'network')
+        response = await self.privateGetUser(paramsOmitted)
         #
         #     {
         #         "id":620,
@@ -1558,7 +1643,9 @@ class hollaex(Exchange, ImplicitAPI):
         #     }
         #
         wallet = self.safe_list(response, 'wallet', [])
-        addresses = wallet if (network is None) else self.filter_by(wallet, 'network', network)
+        if network is None:
+            return self.parse_deposit_addresses(wallet, codes, False)
+        addresses = self.filter_by(wallet, 'network', self.network_code_to_id(network))
         return self.parse_deposit_addresses(addresses, codes, False)
 
     async def fetch_deposits(self, code: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Transaction]:
@@ -1619,7 +1706,7 @@ class hollaex(Exchange, ImplicitAPI):
         data = self.safe_list(response, 'data', [])
         return self.parse_transactions(data, currency, since, limit)
 
-    async def fetch_withdrawal(self, id: str, code: Str = None, params={}) -> Transaction:
+    async def fetch_withdrawal(self, id: str, code: Str = None, params: dict = {}) -> Transaction:
         """
         fetch data on a currency withdrawal via the withdrawal id
 
@@ -1765,10 +1852,8 @@ class hollaex(Exchange, ImplicitAPI):
         amount = self.safe_number(transaction, 'amount')
         address = self.safe_string(transaction, 'address')
         addressTo = None
-        addressFrom = None
         tag = None
         tagTo = None
-        tagFrom = None
         if address is not None:
             parts = address.split(':')
             address = self.safe_string(parts, 0)
@@ -1776,20 +1861,21 @@ class hollaex(Exchange, ImplicitAPI):
             addressTo = address
             tagTo = tag
         currencyId = self.safe_string(transaction, 'currency')
-        currency = self.safe_currency(currencyId, currency)
-        status = self.safe_value(transaction, 'status')
-        dismissed = self.safe_bool(transaction, 'dismissed')
-        rejected = self.safe_bool(transaction, 'rejected')
-        if status is True:
+        currencyResolved = self.safe_currency(currencyId, currency)
+        completed = self.safe_bool(transaction, 'status', False)
+        dismissed = self.safe_bool(transaction, 'dismissed', False)
+        rejected = self.safe_bool(transaction, 'rejected', False)
+        status = None
+        if completed:
             status = 'ok'
-        elif dismissed is True:
+        elif dismissed:
             status = 'canceled'
-        elif rejected is True:
+        elif rejected:
             status = 'failed'
         else:
             status = 'pending'
         feeCurrencyId = self.safe_string(transaction, 'fee_coin')
-        feeCurrencyCode = self.safe_currency_code(feeCurrencyId, currency)
+        feeCurrencyCode = self.safe_currency_code(feeCurrencyId, currencyResolved)
         feeCost = self.safe_number(transaction, 'fee')
         fee = None
         if feeCost is not None:
@@ -1804,15 +1890,15 @@ class hollaex(Exchange, ImplicitAPI):
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
             'network': None,
-            'addressFrom': addressFrom,
+            'addressFrom': None,
             'address': address,
             'addressTo': addressTo,
-            'tagFrom': tagFrom,
+            'tagFrom': None,
             'tag': tag,
             'tagTo': tagTo,
             'type': type,
             'amount': amount,
-            'currency': currency['code'],
+            'currency': currencyResolved['code'],
             'status': status,
             'updated': updated,
             'comment': self.safe_string(transaction, 'message'),
@@ -1820,7 +1906,7 @@ class hollaex(Exchange, ImplicitAPI):
             'fee': fee,
         }
 
-    async def withdraw(self, code: str, amount: float, address: str, tag: Str = None, params: dict = {}) -> Transaction:
+    async def withdraw(self, code: str, amount: float, address: str, params: dict = {}) -> Transaction:
         """
         make a withdrawal
 
@@ -1829,28 +1915,28 @@ class hollaex(Exchange, ImplicitAPI):
         :param str code: unified currency code
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
-        :param str tag:
         :param dict [params]: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/?id=transaction-structure>`
         """
-        tag, params = self.handle_withdraw_tag_and_params(tag, params)
-        self.check_address(address)
+        tagWithdrawTag, paramsWithdrawTag = self.handle_param_string(params, 'tag')
+        self.check_address(address, code, tagWithdrawTag)
         if self.markets is None:
             await self.load_markets()
         currency = self.currency(code)
-        if tag is not None:
-            address += ':' + tag
-        network = self.safe_string(params, 'network')
+        addressWithTag = address
+        if tagWithdrawTag is not None:
+            addressWithTag = address + ':' + tagWithdrawTag
+        network = self.safe_string(paramsWithdrawTag, 'network')
         if network is None:
             raise ArgumentsRequired(self.id + ' withdraw() requires a network parameter')
-        params = self.omit(params, 'network')
         request = {
             'currency': currency['id'],
             'amount': amount,
-            'address': address,
+            'address': addressWithTag,
             'network': self.network_code_to_id(network, code),
         }
-        response = await self.privatePostUserWithdrawal(self.extend(request, params))
+        response = await self.privatePostUserWithdrawal(self.extend(request, self.omit(paramsWithdrawTag, 'network')))
         #
         #     {
         #         "message": "Withdrawal request is in the queue and will be processed.",
@@ -1863,7 +1949,7 @@ class hollaex(Exchange, ImplicitAPI):
         #
         return self.parse_transaction(response, currency)
 
-    def parse_deposit_withdraw_fee(self, fee: object, currency: Currency = None) -> object:
+    def parse_deposit_withdraw_fee(self, fee: dict, currency: Currency = None) -> object:
         #
         #    "bch":{
         #        "id":4,
@@ -1904,10 +1990,10 @@ class hollaex(Exchange, ImplicitAPI):
                 'fee': None,
                 'percentage': None,
             },
-            'networks': {},
         }
-        allowWithdrawal = self.safe_bool(fee, 'allow_withdrawal')
-        if allowWithdrawal is True:
+        networks = {}
+        allowWithdrawal = self.safe_bool(fee, 'allow_withdrawal', False)
+        if allowWithdrawal:
             result['withdraw'] = {'fee': self.safe_number(fee, 'withdrawal_fee'), 'percentage': False}
         withdrawalFees = self.safe_dict(fee, 'withdrawal_fees')
         if withdrawalFees is not None:
@@ -1915,7 +2001,7 @@ class hollaex(Exchange, ImplicitAPI):
             keysLength = len(keys)
             for i in range(0, keysLength):
                 key = keys[i]
-                value = withdrawalFees[key]
+                value = self.safe_dict(withdrawalFees, key)
                 currencyId = self.safe_string(value, 'symbol')
                 currencyCode = self.safe_currency_code(currencyId)
                 networkCode = self.network_id_to_code(key, currencyCode)
@@ -1923,10 +2009,11 @@ class hollaex(Exchange, ImplicitAPI):
                     raise ArgumentsRequired(self.id + ' requires a networkCode argument')
                 networkCodeUpper = networkCode.upper()  # default to the upper case network code
                 withdrawalFee = self.safe_number(value, 'value')
-                result['networks'][networkCodeUpper] = {
+                networks[networkCodeUpper] = {
                     'deposit': None,
                     'withdraw': withdrawalFee,
                 }
+        result['networks'] = networks
         return result
 
     async def fetch_deposit_withdraw_fees(self, codes: Strings = None, params: dict = {}) -> DepositWithdrawFees:
@@ -1978,37 +2065,46 @@ class hollaex(Exchange, ImplicitAPI):
         coins = self.safe_dict(response, 'coins', {})
         return self.parse_deposit_withdraw_fees(coins, codes, 'symbol')
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
         query = self.omit(params, self.extract_params(path))
-        path = '/' + self.version + '/' + self.implode_params(path, params)
+        requestPath = '/' + self.version + '/' + self.implode_params(path, params)
         if (method == 'GET') or (method == 'DELETE'):
             if len(query) > 0:
-                path += '?' + self.urlencode(query)
-        url = self.urls['api']['rest'] + path
-        if api == 'private':
+                requestPath += '?' + self.urlencode(query)
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + requestPath
+        requestBody = None
+        requestHeaders = None
+        if api[0] == 'private':
             self.check_required_credentials()
-            defaultExpires = self.safe_integer_2(self.options, 'api-expires', 'expires', self.parse_to_int(self.timeout / 1000))
+            timeoutMs = self.parse_to_int(self.timeout)
+            defaultExpires = self.safe_integer_2(self.options, 'api-expires', 'expires', self.parse_to_int(timeoutMs / 1000))
             expires = self.sum(self.seconds(), defaultExpires)
-            expiresString = str(expires)
-            auth = method + path + expiresString
-            headers = {
+            expiresString = self.number_to_string(expires)
+            auth = method + requestPath + expiresString
+            requestHeaders = {
                 'api-key': self.apiKey,
                 'api-expires': expiresString,
             }
             if method == 'POST':
-                headers['Content-type'] = 'application/json'
+                requestHeaders['Content-type'] = 'application/json'
                 if len(query) > 0:
-                    body = self.json(query)
-                    auth += body
+                    requestBody = self.json(query)
+                    auth += requestBody
             signature = self.hmac(self.encode(auth), self.encode(self.secret), hashlib.sha256)
-            headers['api-signature'] = signature
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            requestHeaders['api-signature'] = signature
+        bodyResult = requestBody
+        headersResult = requestHeaders
+        return {'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         # { "message": "Invalid token" }
         if response is None:
             return None
-        if (code >= 400) and (code <= 503):
+        statusCode = self.parse_to_int(code)
+        if (statusCode >= 400) and (statusCode <= 503):
             #
             #  { "message": "Invalid token" }
             #

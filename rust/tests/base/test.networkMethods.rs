@@ -3,226 +3,148 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
 
 fn helperTestNetworkCodeToId(mut networksMap: Value) {
-    // we should conduct tests with such example configuration
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
             m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("networks".to_string(), networksMap.clone());
+        m.insert("networks".to_string(), networksMap);
     m
 }));
         m
     }));
-    { let __sv_tmp = exchange.map_to_safe_map(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+    exchange.currencies = std::sync::Arc::new({
+        let m = indexmap::IndexMap::new();
         m
-    })); exchange.currencies = __sv_tmp; } // go fix + c# uninitialized prop fix
-    //
-    //
-    // CASE #1 : with mainnet key
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ETH".to_string()), &[]), &Value::Str("Ether".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ERC20".to_string()), &[]), &Value::Str("Ether".to_string())))))); // inexistent secondary networkCode should match
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ETH".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Ether".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ETH".to_string()), &[Value::Str("ETH".to_string())]), &Value::Str("Ether".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ERC20".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Ether".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("ERC20".to_string()), &[Value::Str("ETH".to_string())]), &Value::Str("Ether".to_string()))))));
-    //
-    //
-    // CASE #2 : with mainnet key
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRX".to_string()), &[]), &Value::Str("Tron".to_string())))))); // inexistent primary networkCode should match
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRC20".to_string()), &[]), &Value::Str("Tron".to_string()))))));
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRX".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Tron".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRX".to_string()), &[Value::Str("TRX".to_string())]), &Value::Str("Tron".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRC20".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Tron".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("TRC20".to_string()), &[Value::Str("TRX".to_string())]), &Value::Str("Tron".to_string()))))));
-    //
-    //
-    // Case #3
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BTC".to_string()), &[]), &Value::Str("Bitcoin".to_string())))))); // exclusive match
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BRC20".to_string()), &[]), &Value::Str("Brc_20".to_string())))))); // exclusive match
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BTC".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Brc_20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BTC".to_string()), &[Value::Str("BTC".to_string())]), &Value::Str("Bitcoin".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BRC20".to_string()), &[Value::Str("USDC".to_string())]), &Value::Str("Brc_20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("BRC20".to_string()), &[Value::Str("BTC".to_string())]), &Value::Str("Bitcoin".to_string()))))));
-    //
-    //
-    // Case #4: unknown networkCode
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("Xyz".to_string()), &[]), &Value::Str("Xyz".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_code_to_id(Value::Str("Xyz".to_string()), &[Value::Str("SAMPLECOIN".to_string())]), &Value::Str("Xyz".to_string()))))));
+    }); // go fix + c# uninitialized prop fix
+    // unified code and its alias resolve to the same id, regardless of which one options.networks uses
+    assert!((exchange.network_code_to_id(Some("ERC20"), None).as_str() == Some("Ether")));
+    assert!((exchange.network_code_to_id(Some("ETH"), None).as_str() == Some("Ether")));
+    assert!((exchange.network_code_to_id(Some("ERC20"), Some("ETH")).as_str() == Some("Ether")));
+    assert!((exchange.network_code_to_id(Some("ETH"), Some("USDC")).as_str() == Some("Ether")));
+    assert!((exchange.network_code_to_id(Some("TRC20"), None).as_str() == Some("Tron")));
+    assert!((exchange.network_code_to_id(Some("TRX"), None).as_str() == Some("Tron")));
+    assert!((exchange.network_code_to_id(Some("TRX"), Some("TRX")).as_str() == Some("Tron")));
+    assert!((exchange.network_code_to_id(Some("BEP20"), None).as_str() == Some("Bsc")));
+    assert!((exchange.network_code_to_id(Some("BSC"), None).as_str() == Some("Bsc")));
+    // BTC and BRC20 are distinct networks, not aliases
+    assert!((exchange.network_code_to_id(Some("BTC"), None).as_str() == Some("Bitcoin")));
+    assert!((exchange.network_code_to_id(Some("BRC20"), None).as_str() == Some("Brc_20")));
+    assert!((exchange.network_code_to_id(Some("BTC"), Some("USDC")).as_str() == Some("Bitcoin")));
+    // backward-supported aliases
+    assert!((exchange.network_code_to_id(Some("ARB"), None).as_str() == Some("Arb")));
+    assert!((exchange.network_code_to_id(Some("ARBONE"), None).as_str() == Some("Arb")));
+    // unknown network code passes through
+    assert!((exchange.network_code_to_id(Some("Xyz"), None).as_str() == Some("Xyz")));
+    assert!((exchange.network_code_to_id(Some("Xyz"), Some("SAMPLECOIN")).as_str() == Some("Xyz")));
 }
 fn helperTestNetworkIdToCode(mut networksMap: Value) {
-    // we should conduct tests with such example configuration
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
             m.insert("options".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("networks".to_string(), networksMap.clone());
+        m.insert("networks".to_string(), networksMap);
     m
 }));
         m
     }));
-    { let __sv_tmp = exchange.map_to_safe_map(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+    exchange.currencies = std::sync::Arc::new({
+        let m = indexmap::IndexMap::new();
         m
-    })); exchange.currencies = __sv_tmp; } // go fix + c# uninitialized prop fix
-    //
-    //
-    // CASE #1 : with mainnet key
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Ether".to_string())]), &Value::Str("ERC20".to_string()))))));
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Ether".to_string()), Value::Str("USDC".to_string())]), &Value::Str("ERC20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Ether".to_string()), Value::Str("ETH".to_string())]), &Value::Str("ETH".to_string()))))));
-    //
-    //
-    // CASE #2 : with mainnet key
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Tron".to_string())]), &Value::Str("TRC20".to_string()))))));
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Tron".to_string()), Value::Str("USDC".to_string())]), &Value::Str("TRC20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Tron".to_string()), Value::Str("TRX".to_string())]), &Value::Str("TRX".to_string()))))));
-    //
-    //
-    // Case #3
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Bitcoin".to_string())]), &Value::Str("BTC".to_string())))))); // exclusive match
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Brc_20".to_string())]), &Value::Str("BRC20".to_string())))))); // exclusive match
-    // with currencyCode
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Bitcoin".to_string()), Value::Str("USDC".to_string())]), &Value::Str("BRC20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Bitcoin".to_string()), Value::Str("BTC".to_string())]), &Value::Str("BTC".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Brc_20".to_string()), Value::Str("USDC".to_string())]), &Value::Str("BRC20".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Brc_20".to_string()), Value::Str("BTC".to_string())]), &Value::Str("BTC".to_string()))))));
-    //
-    //
-    // Case #4: unknown networkCode
-    //
-    //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Xyz".to_string())]), &Value::Str("Xyz".to_string()))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.network_id_to_code(&[Value::Str("Xyz".to_string()), Value::Str("SAMPLECOIN".to_string())]), &Value::Str("Xyz".to_string()))))));
+    }); // go fix + c# uninitialized prop fix
+    // always the unified code, never an alias, regardless of currency
+    assert!((Value::from(exchange.network_id_to_code(Some("Ether"), None)).as_str() == Some("ERC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Ether"), Some("USDC"))).as_str() == Some("ERC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Ether"), Some("ETH"))).as_str() == Some("ERC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Tron"), None)).as_str() == Some("TRC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Tron"), Some("TRX"))).as_str() == Some("TRC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Bsc"), None)).as_str() == Some("BEP20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Bsc"), Some("BNB"))).as_str() == Some("BEP20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Arb"), None)).as_str() == Some("ARBITRUM")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Bitcoin"), None)).as_str() == Some("BTC")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Bitcoin"), Some("BTC"))).as_str() == Some("BTC")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Brc_20"), None)).as_str() == Some("BRC20")));
+    // ids missing from options.networks still get unified when they spell an alias
+    assert!((Value::from(exchange.network_id_to_code(Some("ETH"), None)).as_str() == Some("ERC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("CRONOS"), None)).as_str() == Some("CRC20")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Xyz"), None)).as_str() == Some("Xyz")));
+    assert!((Value::from(exchange.network_id_to_code(Some("Xyz"), Some("SAMPLECOIN"))).as_str() == Some("Xyz")));
 }
-fn helperBatchNetworkTests() {
+fn helperTestNetworkAliases() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("id".to_string(), Value::Str("sampleexchange".to_string()));
+            m.insert("id".to_string(), Value::Str("sampleexchange".into()));
+            m.insert("options".to_string(), Value::Map({
+    let mut m = indexmap::IndexMap::new();
+        m.insert("networks".to_string(), Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}));
+    m
+}));
         m
     }));
-    //
-    // check batch
-    //
-    let mut defaultNetworkCodeReplacements: Value = get_value(&exchange.prop(&&Value::Str("options".to_string())), &Value::Str("defaultNetworkCodeReplacements".to_string()));
-    let mut allNetworkCodes: Value = Value::List(vec![Value::Str("ETH".to_string()), Value::Str("ERC20".to_string()), Value::Str("TRON".to_string()), Value::Str("TRX".to_string()), Value::Str("TRC20".to_string()), Value::Str("SOL".to_string()), Value::Str("BSC".to_string()), Value::Str("BEP20".to_string()), Value::Str("ARBITRUM".to_string()), Value::Str("AVAXC".to_string()), Value::Str("POL".to_string()), Value::Str("BASE".to_string()), Value::Str("SUI".to_string()), Value::Str("OPTIMISM".to_string()), Value::Str("OP".to_string()), Value::Str("NEAR".to_string()), Value::Str("CRO".to_string()), Value::Str("CRONOS".to_string()), Value::Str("BTC".to_string()), Value::Str("APT".to_string()), Value::Str("SCR".to_string()), Value::Str("KAVA".to_string()), Value::Str("TON".to_string()), Value::Str("Cardano".to_string()), Value::Str("ADA".to_string()), Value::Str("HECO".to_string()), Value::Str("HT".to_string()), Value::Str("MNT".to_string()), Value::Str("ALGO".to_string()), Value::Str("RUNE".to_string()), Value::Str("OSMO".to_string()), Value::Str("CELO".to_string()), Value::Str("HBAR".to_string()), Value::Str("FTM".to_string()), Value::Str("zkSync".to_string()), Value::Str("EraZK".to_string()), Value::Str("KLAY".to_string()), Value::Str("ACA".to_string()), Value::Str("STX".to_string()), Value::Str("XTZ".to_string()), Value::Str("NEO".to_string()), Value::Str("METIS".to_string())]);
-    let mut allCurrencyCodes: Value = Value::List(vec![Value::Str("Bitcoin".to_string()), Value::Str("BTC".to_string()), Value::Str("Ethereum".to_string()), Value::Str("ETH".to_string()), Value::Str("Tether".to_string()), Value::Str("USDT".to_string()), Value::Str("BNB".to_string()), Value::Str("BNB".to_string()), Value::Str("XRP".to_string()), Value::Str("XRP".to_string()), Value::Str("USDC".to_string()), Value::Str("USDC".to_string()), Value::Str("Solana".to_string()), Value::Str("SOL".to_string()), Value::Str("TRON".to_string()), Value::Str("TRX".to_string()), Value::Str("Dogecoin".to_string()), Value::Str("DOGE".to_string()), Value::Str("Hyperliquid".to_string()), Value::Str("HYPE".to_string()), Value::Str("Bitcoin Cash".to_string()), Value::Str("BCH".to_string()), Value::Str("Cardano".to_string()), Value::Str("ADA".to_string()), Value::Str("LEO".to_string()), Value::Str("Chainlink".to_string()), Value::Str("LINK".to_string()), Value::Str("Ethena".to_string()), Value::Str("USDe".to_string()), Value::Str("USDe".to_string()), Value::Str("Monero".to_string()), Value::Str("XMR".to_string()), Value::Str("Stellar".to_string()), Value::Str("XLM".to_string()), Value::Str("Dai".to_string()), Value::Str("DAI".to_string()), Value::Str("Litecoin".to_string()), Value::Str("LTC".to_string()), Value::Str("PayPal".to_string()), Value::Str("USD".to_string()), Value::Str("PYUSD".to_string()), Value::Str("Hedera".to_string()), Value::Str("HBAR".to_string()), Value::Str("Avalanche".to_string()), Value::Str("AVAX".to_string()), Value::Str("Zcash".to_string()), Value::Str("ZEC".to_string()), Value::Str("Bittensor".to_string()), Value::Str("TAO".to_string()), Value::Str("Sui".to_string()), Value::Str("SUI".to_string()), Value::Str("Shiba Inu".to_string()), Value::Str("SHIB".to_string()), Value::Str("Cronos".to_string()), Value::Str("CRO".to_string()), Value::Str("Toncoin".to_string()), Value::Str("TON".to_string()), Value::Str("WLFI".to_string()), Value::Str("Tether".to_string()), Value::Str("Gold".to_string()), Value::Str("XAUt".to_string()), Value::Str("".to_string()), Value::Str("PAX".to_string()), Value::Str("Gold".to_string()), Value::Str("PAXG".to_string()), Value::Str("Mantle".to_string()), Value::Str("MNT".to_string()), Value::Str("Uniswap".to_string()), Value::Str("UNI".to_string()), Value::Str("Polkadot".to_string()), Value::Str("DOT".to_string()), Value::Str("USDG".to_string()), Value::Str("OKB".to_string()), Value::Str("OKB".to_string()), Value::Str("Aster".to_string()), Value::Str("ASTER".to_string()), Value::Str("Aave".to_string()), Value::Str("AAVE".to_string()), Value::Str("NEAR".to_string()), Value::Str("NEAR".to_string()), Value::Str("Ripple".to_string()), Value::Str("USD".to_string()), Value::Str("RLUSD".to_string()), Value::Str("Polygon".to_string()), Value::Str("POL".to_string())]);
+    exchange.currencies = std::sync::Arc::new({
+        let m = indexmap::IndexMap::new();
+        m
+    }); // go fix + c# uninitialized prop fix
+    let aliases: Value = Value::Map({
+        let mut m = indexmap::IndexMap::new();
+            m.insert("ETH".to_string(), Value::Str("ERC20".into()));
+            m.insert("TRX".to_string(), Value::Str("TRC20".into()));
+            m.insert("BSC".to_string(), Value::Str("BEP20".into()));
+            m.insert("BSC20".to_string(), Value::Str("BEP20".into()));
+            m.insert("CRONOS".to_string(), Value::Str("CRC20".into()));
+            m.insert("ARB".to_string(), Value::Str("ARBITRUM".into()));
+            m.insert("ARBONE".to_string(), Value::Str("ARBITRUM".into()));
+            m.insert("ARBNOVA".to_string(), Value::Str("ARBITRUM_NOVA".into()));
+        m
+    });
+    let keys: Value = Value::Array(aliases.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1452: bool = true;
-        while { if !__for_first_1452 { i = add(&i, &Value::Int(1)); } __for_first_1452 = false; is_less_than(&i, &get_array_length(&allNetworkCodes)) } {
-        let mut randomNetworkCode: Value = get_value(&allNetworkCodes, &i);
-        {
-                        let mut j: Value = Value::Int(0);
-            let mut __for_first_1451: bool = true;
-            while { if !__for_first_1451 { j = add(&j, &Value::Int(1)); } __for_first_1451 = false; is_less_than(&j, &get_array_length(&allCurrencyCodes)) } {
-            let mut randomCurrencyCode: Value = get_value(&allCurrencyCodes, &j);
-            let mut result: Value = exchange.network_id_to_code(&[randomNetworkCode.clone(), randomCurrencyCode.clone()]);
-            let mut keys: Value = object_keys(&defaultNetworkCodeReplacements);
-            {
-                                let mut k: Value = Value::Int(0);
-                let mut __for_first_1450: bool = true;
-                while { if !__for_first_1450 { k = add(&k, &Value::Int(1)); } __for_first_1450 = false; is_less_than(&k, &get_array_length(&keys)) } {
-                let mut chainBaseCoin: Value = get_value(&keys, &k);
-                let mut chainMapping: Value = get_value(&defaultNetworkCodeReplacements, &chainBaseCoin);
-                let mut primaryNetworkCode: Value = get_value(&chainMapping, &Value::Str("primary".to_string()));
-                let mut secondaryNetworkCode: Value = get_value(&chainMapping, &Value::Str("secondary".to_string()));
-                let mut msg: Value = add(&add(&add(&add(&add(&add(&Value::Str("network protocol test failed for networkCode:".to_string()), &randomNetworkCode), &Value::Str(" & currencyCode: ".to_string())), &randomCurrencyCode), &Value::Str(", result: ".to_string())), &result), &Value::Str(", expected: ".to_string()));
-                if is_equal(&randomNetworkCode, &primaryNetworkCode) {
-                    if is_equal(&randomCurrencyCode, &chainBaseCoin) {
-                        assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result, &primaryNetworkCode)))));
-                    }  else {
-                        assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result, &secondaryNetworkCode)))));
-                    }
-                }  else if is_equal(&randomNetworkCode, &secondaryNetworkCode) {
-                    if is_equal(&randomCurrencyCode, &chainBaseCoin) {
-                        assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result, &primaryNetworkCode)))));
-                    }  else {
-                        assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&result, &secondaryNetworkCode)))));
-                    }
-                }
-            }
-            }
-        }
-        }
+                let mut i: i64 = 0;
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (keys.len() as i64) } {
+        assert!((exchange.safe_string(exchange.prop(&Value::Str("networkAliases".into())), keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null),
+            &[]) == aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null)));
+        // unified codes are never aliases themselves
+        assert!(!(matches!((&exchange.prop(&Value::Str("networkAliases".into())), &aliases.as_map().and_then(|__m| keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null).as_str().and_then(|__k| __m.get(__k))).cloned().unwrap_or(Value::Null)), (Value::Dict(__d), Value::Str(__k)) if __d.contains_key(__k.as_ref()))));
     }
     }
+    assert!(!(matches!(&exchange.prop(&Value::Str("networkAliases".into())), Value::Dict(__d) if __d.contains_key("BTC"))));
+    assert!((Value::from(exchange.network_id_to_code(Some("ETH"), None)).as_str() == Some("ERC20")));
 }
-// function helperTestNetworkProtocolCorrector () {
-//     return;
-//     const exchange = new ccxt::Exchange ({
-//         'id': 'sampleexchange',
-//     });
-//     // for ethereum
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('ERC20', 'MYTOKEN') === 'ERC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('ETH', 'MYTOKEN') === 'ERC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('ERC20', 'ETH') === 'ETH')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('ETH', 'ETH') === 'ETH')));
-//     // for tron
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('TRC20', 'MYTOKEN') === 'TRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('TRX', 'MYTOKEN') === 'TRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('TRC20', 'TRX') === 'TRX')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('TRX', 'TRX') === 'TRX')));
-//     // for cronos
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('CRC20', 'MYTOKEN') === 'CRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('CRONOS', 'MYTOKEN') === 'CRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('CRC20', 'CRO') === 'CRONOS')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('CRONOS', 'CRO') === 'CRONOS')));
-//     // for bitcoin
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('BRC20', 'MYTOKEN') === 'BRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('BTC', 'MYTOKEN') === 'BRC20')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('BRC20', 'BTC') === 'BTC')));
-//     assert!(ccxt::runtime::is_true(&(exchange.prioritizedNetworkAliases ('BTC', 'BTC') === 'BTC')));
-// }
 pub fn testNetworkMethods() {
-    // both below dicts should end with "same" results
-    let mut dict1: Value = Value::Map({
+    // keyed by alias vs keyed by unified code: both must behave identically
+    let dict1: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("BTC".to_string(), Value::Str("Bitcoin".to_string()));
-            m.insert("BRC20".to_string(), Value::Str("Brc_20".to_string()));
-            m.insert("TRC20".to_string(), Value::Str("Tron".to_string()));
-            m.insert("ETH".to_string(), Value::Str("Ether".to_string()));
+            m.insert("BTC".to_string(), Value::Str("Bitcoin".into()));
+            m.insert("BRC20".to_string(), Value::Str("Brc_20".into()));
+            m.insert("ETH".to_string(), Value::Str("Ether".into()));
+            m.insert("TRX".to_string(), Value::Str("Tron".into()));
+            m.insert("BSC".to_string(), Value::Str("Bsc".into()));
+            m.insert("ARB".to_string(), Value::Str("Arb".into()));
         m
     });
-    let mut dict2: Value = Value::Map({
+    let dict2: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
-            m.insert("BTC".to_string(), Value::Str("Bitcoin".to_string()));
-            m.insert("BRC20".to_string(), Value::Str("Brc_20".to_string()));
-            m.insert("TRC20".to_string(), Value::Str("Tron".to_string()));
-            m.insert("ERC20".to_string(), Value::Str("Ether".to_string()));
+            m.insert("BTC".to_string(), Value::Str("Bitcoin".into()));
+            m.insert("BRC20".to_string(), Value::Str("Brc_20".into()));
+            m.insert("ERC20".to_string(), Value::Str("Ether".into()));
+            m.insert("TRC20".to_string(), Value::Str("Tron".into()));
+            m.insert("BEP20".to_string(), Value::Str("Bsc".into()));
+            m.insert("ARBITRUM".to_string(), Value::Str("Arb".into()));
         m
     });
-    // helperTestNetworkProtocolCorrector ();
     helperTestNetworkCodeToId(dict1.clone());
     helperTestNetworkCodeToId(dict2.clone());
-    helperTestNetworkIdToCode(dict1.clone());
-    helperTestNetworkIdToCode(dict2.clone());
-    helperBatchNetworkTests();
+    helperTestNetworkIdToCode(dict1);
+    helperTestNetworkIdToCode(dict2);
+    helperTestNetworkAliases();
 }

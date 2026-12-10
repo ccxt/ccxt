@@ -3,14 +3,15 @@
 
 import coinoneRest from '../coinone.js';
 import { AuthenticationError } from '../base/errors.js';
-import type { Bool, Dict, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
+import type { Dict, Int, Market, OrderBook, Str, Ticker, Trade } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { ArrayCache } from '../base/ws/Cache.js';
+import type { WsOrderBook } from '../base/ws/OrderBook.js';
 
 //  ---------------------------------------------------------------------------
 
 export default class coinone extends coinoneRest {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'has': {
                 'ws': true,
@@ -76,7 +77,7 @@ export default class coinone extends coinoneRest {
             },
         };
         const message = this.extend (request, params);
-        const orderbook = await this.watch (url, messageHash, message, messageHash);
+        const orderbook: WsOrderBook = await this.watch (url, messageHash, message, messageHash);
         return orderbook.limit ();
     }
 
@@ -110,7 +111,11 @@ export default class coinone extends coinoneRest {
         const quoteId = this.safeStringUpper (data, 'quote_currency');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
-        const symbol = this.symbol (base + '/' + quote);
+        if ((base === undefined) || (quote === undefined)) {
+            return;
+        }
+        const marketSymbol = base + '/' + quote;
+        const symbol = this.symbol (marketSymbol);
         const timestamp = this.safeInteger (data, 'timestamp');
         let orderbook = this.safeValue (this.orderbooks, symbol);
         if (orderbook === undefined) {
@@ -196,9 +201,12 @@ export default class coinone extends coinoneRest {
         const data = this.safeDict (message, 'data', {});
         const ticker = this.parseWsTicker (data);
         const symbol = ticker['symbol'];
-        this.tickers[(symbol as string)] = ticker;
+        if (symbol === undefined) {
+            return;
+        }
+        this.tickers[symbol] = ticker;
         const messageHash = 'ticker:' + symbol;
-        client.resolve (this.tickers[(symbol as string)], messageHash);
+        client.resolve (this.tickers[symbol], messageHash);
     }
 
     parseWsTicker (ticker: Dict, market: Market = undefined): Ticker {
@@ -233,7 +241,11 @@ export default class coinone extends coinoneRest {
         const quoteId = this.safeString (ticker, 'quote_currency');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
-        const symbol = this.symbol (base + '/' + quote);
+        let symbol: Str = undefined;
+        if ((base !== undefined) && (quote !== undefined)) {
+            const marketSymbol = base + '/' + quote;
+            symbol = this.symbol (marketSymbol);
+        }
         return this.safeTicker ({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -285,11 +297,12 @@ export default class coinone extends coinoneRest {
             },
         };
         const message = this.extend (request, params);
-        const trades = await this.watch (url, messageHash, message, messageHash);
+        const trades: ArrayCache = await this.watch (url, messageHash, message, messageHash);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = trades.getLimit (market['symbol'], limit);
+            limitResolved = trades.getLimit (market['symbol'], limit);
         }
-        return this.filterBySinceLimit (trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit (trades, since, limitResolved, 'timestamp', true);
     }
 
     handleTrades (client: Client, message: Dict) {
@@ -310,7 +323,7 @@ export default class coinone extends coinoneRest {
         //
         const data = this.safeDict (message, 'data', {});
         const trade = this.parseWsTrade (data);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString (trade, 'symbol', '');
         let stored = this.safeValue (this.trades, symbol);
         if (stored === undefined) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
@@ -338,13 +351,16 @@ export default class coinone extends coinoneRest {
         const quoteId = this.safeStringUpper (trade, 'quote_currency');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
-        const symbol = base + '/' + quote;
+        let symbol: Str = undefined;
+        if ((base !== undefined) && (quote !== undefined)) {
+            symbol = base + '/' + quote;
+        }
         const timestamp = this.safeInteger (trade, 'timestamp');
-        market = this.safeMarket (symbol, market);
+        const marketResolved: Market = this.safeMarket (symbol, market);
         const isSellerMaker = this.safeBool (trade, 'is_seller_maker');
         let side: Str = undefined;
         if (isSellerMaker !== undefined) {
-            side = (isSellerMaker === true) ? 'sell' : 'buy';
+            side = (isSellerMaker) ? 'sell' : 'buy';
         }
         const priceString = this.safeString (trade, 'price');
         const amountString = this.safeString (trade, 'qty');
@@ -354,7 +370,7 @@ export default class coinone extends coinoneRest {
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'order': undefined,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': undefined,
             'side': side,
             'takerOrMaker': undefined,
@@ -362,10 +378,10 @@ export default class coinone extends coinoneRest {
             'amount': amountString,
             'cost': undefined,
             'fee': undefined,
-        }, market);
+        }, marketResolved);
     }
 
-    handleErrorMessage (client: Client, message: any): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         //
         //     {
         //         "response_type": "ERROR",
@@ -404,7 +420,7 @@ export default class coinone extends coinoneRest {
             const keys = Object.keys (methods);
             for (let i = 0; i < keys.length; i++) {
                 const key = keys[i];
-                if (topic.indexOf (keys[i]) >= 0) {
+                if (topic.indexOf (key) >= 0) {
                     const method = methods[key];
                     method.call (this, client, message);
                     return;

@@ -6,7 +6,7 @@ import Exchange from './abstract/whitebit.js';
 import { ExchangeNotAvailable, ExchangeError, DDoSProtection, BadSymbol, InvalidOrder, ArgumentsRequired, AuthenticationError, OrderNotFound, PermissionDenied, InsufficientFunds, BadRequest, NotSupported } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type{ Account, Balances, Bool, BorrowInterest, Conversion, Currency, CurrencyInterface, Currencies, DepositAddress, Dict, int, Int, FundingHistory, FundingRate, FundingRateHistory, FundingRates, List, Market, MarketType, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry, Fee, FeeString, DepositWithdrawFees, Status, Endpoint } from './base/types.js';
+import type{ Account, Balances, Bool, BorrowInterest, Conversion, Currency, CurrencyInterface, Currencies, DepositAddress, Dict, int, Int, FundingHistory, FundingRate, FundingRateHistory, FundingRates, List, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFees, Transaction, TransferEntry, Fee, FeeString, DepositWithdrawFees, Status, Endpoint } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type{ Account, Balances, Bool, BorrowInterest, Conversion, Currency, Curr
  * @augments Exchange
  */
 export default class whitebit extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'whitebit',
             'name': 'WhiteBit',
@@ -458,6 +458,7 @@ export default class whitebit extends Exchange {
                     'limit must be less than or equal to': BadRequest,
                     'The Price should be less than or equal to': InvalidOrder, // {"code":250,"errors":{"price":["The Price should be less than or equal to 1.277"]},"message":"Validation failed"}
                     'The Price should be greater than or equal to': InvalidOrder, // {"code":250,"errors":{"price":["The Price should be greater than or equal to 0.0029"]},"message":"Validation failed"}
+                    'Price must be a multiple of': InvalidOrder, // {"code":1,"errors":{"price":["Price must be a multiple of 0.00001."]},"message":"Validation failed"}
                     'This action is unauthorized': PermissionDenied, // {"code":2,"message":"This action is unauthorized. Enable your key in API settings"}
                     'Given amount is less than min amount': InvalidOrder, // {"code":0,"message":"Validation failed","errors":{"amount":["Given amount is less than min amount 200000"],"total":["Total is less than 5.05"]}}
                     'Min amount step': InvalidOrder, // {"code":32,"errors":{"amount":["Min amount step = 0.01"]},"message":"Validation failed"}
@@ -479,7 +480,7 @@ export default class whitebit extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        if (this.options['adjustForTimeDifference'] === true) {
+        if (this.safeBool (this.options, 'adjustForTimeDifference', false)) {
             await this.loadTimeDifference ();
         }
         const markets = await this.v4PublicGetMarkets ();
@@ -496,10 +497,14 @@ export default class whitebit extends Exchange {
         //          "takerFee": "0.1",         // Default taker fee ratio
         //          "minAmount": "0.001",      // Minimal amount of stock to trade
         //          "minTotal": "0.001",       // Minimal amount of money to trade
+        //          "maxTotal": "1000000000",  // Maximum total(amount * price) of money to trade
         //          "tradesEnabled": true,     // Is trading enabled
         //          "isCollateral": true,      // Is margin trading enabled
         //          "type": "spot",            // Market type. Possible values: "spot", "futures"
-        //          "maxTotal": "1000000000"   // Maximum total(amount * price) of money to trade
+        //          "isTradFiFutures": false,  // Indicates whether the market is a traditional-finance (TradFi) futures market
+        //          "delistedAt": 1786752000,  // Announced delisting date as a Unix timestamp in seconds
+        //          "tickSize": "0.01",        // Minimal price step a limit order price must be a multiple of
+        //          "stepSize": "0.001"        // Minimal quantity step an order amount must be a multiple of
         //        },
         //        {
         //          ...
@@ -513,26 +518,30 @@ export default class whitebit extends Exchange {
         const id = this.safeString (market, 'name');
         const baseId = this.safeString (market, 'stock');
         let quoteId = this.safeString (market, 'money');
-        quoteId = (quoteId === 'PERP') ? 'USDT' : quoteId;
+        if (quoteId === 'PERP') {
+            quoteId = 'USDT';
+        }
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const active = this.safeBool (market, 'tradesEnabled');
-        const isCollateral = this.safeBool (market, 'isCollateral');
+        const isCollateral = this.safeBool (market, 'isCollateral', false);
         const typeId = this.safeString (market, 'type');
-        let type: MarketType;
+        let type: Str = undefined;
         let settle: Str = undefined;
         let settleId: Str = undefined;
         let symbol = base + '/' + quote;
         const swap = (typeId === 'futures') || (typeId === 'tradfiFutures');
-        const margin = (isCollateral === true) && !swap;
+        const margin = isCollateral && !swap;
         let contract = false;
-        const amountPrecision = this.parseNumber (this.parsePrecision (this.safeString (market, 'stockPrec')));
         let linear: Bool = undefined;
         let inverse: Bool = undefined;
         if (swap) {
             settleId = quoteId;
             settle = this.safeCurrencyCode (settleId);
-            symbol = symbol + ':' + settle;
+            symbol = base + '/' + quote + ':' + quote;
             type = 'swap';
             contract = true;
             linear = true;
@@ -545,6 +554,10 @@ export default class whitebit extends Exchange {
         const makerFeeRate = this.safeString (market, 'makerFee');
         const maker = Precise.stringDiv (makerFeeRate, '100');
         const isSpot = !swap;
+        let contractSize: Num = this.parseNumber ('1');
+        if (isSpot) {
+            contractSize = undefined;
+        }
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -566,14 +579,14 @@ export default class whitebit extends Exchange {
             'inverse': inverse,
             'taker': this.parseNumber (taker),
             'maker': this.parseNumber (maker),
-            'contractSize': isSpot ? undefined : this.parseNumber ('1'), // perpetual amounts are denominated in base currency units
+            'contractSize': contractSize, // perpetual amounts are denominated in base currency units
             'expiry': undefined,
             'expiryDatetime': undefined,
             'strike': undefined,
             'optionType': undefined,
             'precision': {
-                'amount': amountPrecision,
-                'price': this.parseNumber (this.parsePrecision (this.safeString (market, 'moneyPrec'))),
+                'amount': this.safeNumber (market, 'stepSize'),
+                'price': this.safeNumber (market, 'tickSize'),
             },
             'limits': {
                 'leverage': {
@@ -683,15 +696,15 @@ export default class whitebit extends Exchange {
         const code = this.safeCurrencyCode (id);
         const hasProvider = ('providers' in rawCurrency);
         const networks: Dict = {};
-        const rawNetworks = this.safeDict (rawCurrency, 'networks', {});
+        const rawNetworks: Dict = this.safeDict (rawCurrency, 'networks', {});
         const depositsNetworks = this.safeList (rawNetworks, 'deposits', []);
         const withdrawsNetworks = this.safeList (rawNetworks, 'withdraws', []);
-        const networkLimits = this.safeDict (rawCurrency, 'limits', {});
+        const networkLimits: Dict = this.safeDict (rawCurrency, 'limits', {});
         const depositLimits = this.safeDict (networkLimits, 'deposit', {});
         const withdrawLimits = this.safeDict (networkLimits, 'withdraw', {});
         const allNetworks = this.arrayConcat (depositsNetworks, withdrawsNetworks);
         for (let j = 0; j < allNetworks.length; j++) {
-            const networkId = allNetworks[j];
+            const networkId = this.safeString (allNetworks, j, '');
             const networkCode = this.networkIdToCode (networkId, code);
             const networkDepositLimits = this.safeDict (depositLimits, networkId, {});
             const networkWithdrawLimits = this.safeDict (withdrawLimits, networkId, {});
@@ -756,7 +769,7 @@ export default class whitebit extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure}
      */
-    override async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}) {
+    override async fetchTransactionFees (codes: Strings = undefined, params: Dict = {}): Promise<Dict> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -912,21 +925,25 @@ export default class whitebit extends Exchange {
         //    }
         //
         const depositWithdrawFees: Dict = {};
-        codes = this.marketCodes (codes);
-        const currencyIds = Object.keys (response);
+        const codesValue: Strings = this.marketCodes (codes);
+        const feesById: Dict = this.extend ({}, response);
+        const currencyIds = Object.keys (feesById);
         for (let i = 0; i < currencyIds.length; i++) {
             const entry = currencyIds[i];
             const splitEntry = entry.split (' ');
             const currencyId = splitEntry[0];
-            const feeInfo = response[entry];
+            const feeInfo = this.safeDict (feesById, entry);
             const code = this.safeCurrencyCode (currencyId);
-            if ((code !== undefined) && ((codes === undefined) || (this.inArray (code, codes)))) {
+            if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
                 const depositWithdrawFee = this.safeDict (depositWithdrawFees, code);
                 if (depositWithdrawFee === undefined) {
                     depositWithdrawFees[code] = this.depositWithdrawFee ({});
                 }
-                depositWithdrawFees[code]['info'][entry] = feeInfo;
-                let networkId = this.safeString (splitEntry, 1);
+                const feeEntry: Dict = this.safeDict (depositWithdrawFees, code, {});
+                const feeEntryInfo: Dict = this.safeDict (feeEntry, 'info', {});
+                feeEntryInfo[entry] = feeInfo;
+                feeEntry['info'] = feeEntryInfo;
+                const networkId = this.safeString (splitEntry, 1);
                 const withdraw = this.safeDict (feeInfo, 'withdraw');
                 const deposit = this.safeDict (feeInfo, 'deposit');
                 const withdrawFee = this.safeNumber (withdraw, 'fixed');
@@ -940,19 +957,20 @@ export default class whitebit extends Exchange {
                     'percentage': (depositFee !== undefined) ? false : undefined,
                 };
                 if (networkId !== undefined) {
-                    const networkLength = networkId.length;
-                    networkId = networkId.slice (1, networkLength - 1);
-                    const networkCode = this.networkIdToCode (networkId, code);
+                    const networkCode = this.networkIdToCode (networkId.slice (1, -1), code);
                     if (networkCode !== undefined) {
-                        depositWithdrawFees[code]['networks'][networkCode] = {
+                        const feeEntryNetworks: Dict = this.safeDict (feeEntry, 'networks', {});
+                        feeEntryNetworks[networkCode] = {
                             'withdraw': withdrawResult,
                             'deposit': depositResult,
                         };
+                        feeEntry['networks'] = feeEntryNetworks;
                     }
                 } else {
-                    depositWithdrawFees[code]['withdraw'] = withdrawResult;
-                    depositWithdrawFees[code]['deposit'] = depositResult;
+                    feeEntry['withdraw'] = withdrawResult;
+                    feeEntry['deposit'] = depositResult;
                 }
+                depositWithdrawFees[code] = feeEntry;
             }
         }
         const depositWithdrawCodes = Object.keys (depositWithdrawFees);
@@ -1075,29 +1093,21 @@ export default class whitebit extends Exchange {
         //
         const result: Dict = {};
         // Process all markets from the loaded markets cache
-        const markets = this.markets;
-        if (markets === undefined) {
+        if (this.markets === undefined) {
             throw new ExchangeError (this.id + ' markets not loaded');
         }
-        const marketIds = Object.keys (markets);
+        const marketIds = Object.keys (this.markets);
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
-            const market = markets[marketId];
-            const marketSymbol = this.safeString (market, 'symbol');
+            const market: NullableDict = this.safeDict (this.markets, marketId);
+            const marketSymbol: Str = this.safeString (market, 'symbol');
             if ((market === undefined) || (market === null) || (marketSymbol === undefined) || (marketSymbol === '')) {
                 continue; // Skip invalid markets silently
             }
-            const symbol = market['symbol'];
+            const symbol = marketSymbol;
             // Filter by symbols if specified
             if (symbols !== undefined) {
-                let symbolFound = false;
-                for (let j = 0; j < symbols.length; j++) {
-                    if (symbols[j] === symbol) {
-                        symbolFound = true;
-                        break;
-                    }
-                }
-                if (!symbolFound) {
+                if (!this.inArray (symbol, symbols)) {
                     continue; // Skip symbols not in requested list
                 }
             }
@@ -1110,7 +1120,7 @@ export default class whitebit extends Exchange {
             const hasAmountLimits = (amountLimits !== undefined) && (amountLimits !== null) && this.safeNumber (amountLimits, 'min') !== undefined && this.safeNumber (amountLimits, 'max') !== undefined;
             const hasPriceLimits = (priceLimits !== undefined) && (priceLimits !== null) && this.safeNumber (priceLimits, 'min') !== undefined && this.safeNumber (priceLimits, 'max') !== undefined;
             const hasCostLimits = (costLimits !== undefined) && (costLimits !== null) && this.safeNumber (costLimits, 'min') !== undefined && this.safeNumber (costLimits, 'max') !== undefined;
-            if ((hasAmountLimits === true) && (hasPriceLimits === true) && (hasCostLimits === true)) {
+            if ((hasAmountLimits) && (hasPriceLimits) && (hasCostLimits)) {
                 result[symbol] = {
                     'info': market,
                     'limits': {
@@ -1148,10 +1158,10 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         // Fetch both currencies and fees data for comprehensive funding limits
-        const [ currenciesData, feesData ] = await Promise.all ([
-            this.fetchCurrencies (),
-            this.v4PublicGetFee (params),
-        ]);
+        const promises = [ this.fetchCurrencies (), this.v4PublicGetFee (params) ];
+        const responses = await Promise.all (promises);
+        const currenciesData = this.safeDict (responses, 0, {});
+        const feesData = this.safeDict (responses, 1, {});
         //
         // Currencies response structure (from fetchCurrencies):
         //     {
@@ -1212,7 +1222,7 @@ export default class whitebit extends Exchange {
         const currencyKeys = Object.keys (currenciesData);
         for (let i = 0; i < currencyKeys.length; i++) {
             const code = currencyKeys[i];
-            const currency = currenciesData[code];
+            const currency = this.safeDict (currenciesData, code);
             if (currency === undefined) {
                 // Skip invalid currency silently
                 continue;
@@ -1227,57 +1237,64 @@ export default class whitebit extends Exchange {
             for (let j = 0; j < feeKeys.length; j++) {
                 const feeKey = feeKeys[j];
                 const fee = this.safeDict (feesData, feeKey);
-                if ((fee !== undefined && fee !== null) && fee['ticker'] === code) {
+                if ((fee !== undefined && fee !== null) && this.safeString (fee, 'ticker') === code) {
                     feeData = fee;
                     break;
                 }
             }
             // Build comprehensive funding limits
             const currencyLimits = this.safeDict (currency, 'limits', {});
-            const limits: Dict = {
-                'deposit': {
-                    'min': currencyLimits['deposit']['min'],
-                    'max': currencyLimits['deposit']['max'],
-                },
-                'withdraw': {
-                    'min': currencyLimits['withdraw']['min'],
-                    'max': currencyLimits['withdraw']['max'],
-                },
+            const depositLimits = this.safeDict (currencyLimits, 'deposit', {});
+            const withdrawLimits = this.safeDict (currencyLimits, 'withdraw', {});
+            const depositLimitsResult: Dict = {
+                'min': depositLimits['min'],
+                'max': depositLimits['max'],
+            };
+            const withdrawLimitsResult: Dict = {
+                'min': withdrawLimits['min'],
+                'max': withdrawLimits['max'],
             };
             // Add fee information if available
             if (feeData !== undefined) {
-                const depositFee = feeData['deposit'];
-                const withdrawFee = feeData['withdraw'];
+                const depositFee = this.safeDict (feeData, 'deposit');
+                const withdrawFee = this.safeDict (feeData, 'withdraw');
                 if ((depositFee !== undefined) && (depositFee !== null)) {
                     const depositFeeData: Dict = {
                         'fixed': this.safeNumber (depositFee, 'fixed'),
                     };
-                    if ((depositFee['flex'] !== undefined) && (depositFee['flex'] !== null)) {
+                    const depositFlex = this.safeDict (depositFee, 'flex');
+                    if (depositFlex !== undefined) {
                         depositFeeData['flex'] = {
-                            'min': this.safeNumber (depositFee['flex'], 'min_fee'),
-                            'max': this.safeNumber (depositFee['flex'], 'max_fee'),
-                            'percent': this.safeNumber (depositFee['flex'], 'percent'),
+                            'min': this.safeNumber (depositFlex, 'min_fee'),
+                            'max': this.safeNumber (depositFlex, 'max_fee'),
+                            'percent': this.safeNumber (depositFlex, 'percent'),
                         };
                     }
-                    limits['deposit']['fee'] = depositFeeData;
+                    depositLimitsResult['fee'] = depositFeeData;
                 }
                 if ((withdrawFee !== undefined) && (withdrawFee !== null)) {
                     const withdrawFeeData: Dict = {
                         'fixed': this.safeNumber (withdrawFee, 'fixed'),
                     };
-                    if ((withdrawFee['flex'] !== undefined) && (withdrawFee['flex'] !== null)) {
+                    const withdrawFlex = this.safeDict (withdrawFee, 'flex');
+                    if (withdrawFlex !== undefined) {
                         withdrawFeeData['flex'] = {
-                            'min': this.safeNumber (withdrawFee['flex'], 'min_fee'),
-                            'max': this.safeNumber (withdrawFee['flex'], 'max_fee'),
-                            'percent': this.safeNumber (withdrawFee['flex'], 'percent'),
+                            'min': this.safeNumber (withdrawFlex, 'min_fee'),
+                            'max': this.safeNumber (withdrawFlex, 'max_fee'),
+                            'percent': this.safeNumber (withdrawFlex, 'percent'),
                         };
                     }
-                    limits['withdraw']['fee'] = withdrawFeeData;
+                    withdrawLimitsResult['fee'] = withdrawFeeData;
                 }
             }
             // Add network-specific limits if available
-            if (currency['networks'] !== undefined) {
-                limits['networks'] = currency['networks'];
+            const limits: Dict = {
+                'deposit': depositLimitsResult,
+                'withdraw': withdrawLimitsResult,
+            };
+            const currencyNetworks = this.safeDict (currency, 'networks');
+            if (currencyNetworks !== undefined) {
+                limits['networks'] = currencyNetworks;
             }
             result[code] = {
                 'info': currency,
@@ -1412,13 +1429,13 @@ export default class whitebit extends Exchange {
         //     }
         //
         const marketId = this.safeString2 (ticker, 'tradingPairs', 'ticker_id');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         // last price is provided as "last" or "last_price"
         const last = this.safeStringN (ticker, [ 'last', 'last_price', 'lastPrice' ]);
         // if "close" is provided, use it, otherwise use <last>
         const close = this.safeString (ticker, 'close', last);
         return this.safeTicker ({
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': undefined,
             'datetime': undefined,
             'high': this.safeString (ticker, 'high'),
@@ -1439,7 +1456,7 @@ export default class whitebit extends Exchange {
             'quoteVolume': this.safeStringN (ticker, [ 'quote_volume', 'deal', 'quoteVolume24h', 'money_volume' ]),
             'indexPrice': this.safeString (ticker, 'index_price'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1462,7 +1479,7 @@ export default class whitebit extends Exchange {
         // Extract control parameters from params
         const checkActive = this.safeBool (params, 'checkActive', true);
         const checkExecuted = this.safeBool (params, 'checkExecuted', true);
-        params = this.omit (params, [ 'checkActive', 'checkExecuted' ]);
+        const paramsOmitted: Dict = this.omit (params, [ 'checkActive', 'checkExecuted' ]);
         const request: Dict = {
             'orderId': id,
         };
@@ -1472,18 +1489,18 @@ export default class whitebit extends Exchange {
             request['market'] = market['id'];
         }
         // Try active orders first (if enabled)
-        if (checkActive === true) {
+        if (checkActive) {
             try {
-                const response = await this.v4PrivatePostOrders (this.extend (request, params));
+                const response = await this.v4PrivatePostOrders (this.extend (request, paramsOmitted));
                 // Search for order in active orders response (array format)
-                const orders = this.toArray (response);
+                const orders: Dict[] = this.toArray (response);
                 for (let i = 0; i < orders.length; i++) {
                     const order = orders[i];
-                    const orderId = this.safeString (order, 'orderId');
+                    const orderId = this.safeString (order, 'orderId', '');
                     if (orderId === id) {
                         const marketId = this.safeString (order, 'market');
                         const marketNew = this.safeMarket (marketId, undefined, '_');
-                        return this.parseOrder (order, marketNew);
+                        return this.parseOrder (this.safeDict (orders, i, {}), marketNew);
                     }
                 }
             } catch (error) {
@@ -1493,20 +1510,21 @@ export default class whitebit extends Exchange {
             }
         }
         // Try executed orders (if enabled)
-        if (checkExecuted === true) {
+        if (checkExecuted) {
             try {
-                const response = await this.v4PrivatePostTradeAccountOrderHistory (this.extend (request, params));
+                const response = await this.v4PrivatePostTradeAccountOrderHistory (this.extend (request, paramsOmitted));
                 // Search for order in executed orders response (object format)
-                const marketIds = Object.keys (response);
+                const executedById: Dict = this.extend ({}, response);
+                const marketIds = Object.keys (executedById);
                 for (let i = 0; i < marketIds.length; i++) {
                     const marketId = marketIds[i];
                     const marketNew = this.safeMarket (marketId, undefined, '_');
-                    const marketOrders = this.safeList (response, marketId, []);
+                    const marketOrders: Dict[] = this.safeList (response, marketId, []);
                     for (let j = 0; j < marketOrders.length; j++) {
                         const order = marketOrders[j];
-                        const orderId = this.safeString (order, 'id');
+                        const orderId = this.safeString (order, 'id', '');
                         if (orderId === id) {
-                            return this.parseOrder (order, marketNew);
+                            return this.parseOrder (this.safeDict (marketOrders, j, {}), marketNew);
                         }
                     }
                 }
@@ -1535,13 +1553,13 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         let onlyContractSymbols = true;
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                const symbol = symbols[i];
+        if (symbolsNormalized !== undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                const symbol = symbolsNormalized[i];
                 const market = this.market (symbol);
-                if (market['contract'] !== true) {
+                if (!this.safeBool (market, 'contract', false)) {
                     onlyContractSymbols = false;
                     break;
                 }
@@ -1549,10 +1567,9 @@ export default class whitebit extends Exchange {
         } else {
             onlyContractSymbols = false;
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchTickers', undefined, params);
-        let method: Str = undefined;
-        [ method, params ] = this.handleOptionAndParams (params, 'fetchTickers', 'method', method);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', undefined, params);
+        const [ methodOption, paramsMethod ] = this.handleOptionStringAndParams (paramsMarketType, 'fetchTickers', 'method');
+        let method: Str = methodOption;
         if (method === undefined) {
             // if the user did not specify a method, choose it based on market type and symbols
             if (onlyContractSymbols || (marketType === 'swap')) {
@@ -1574,7 +1591,7 @@ export default class whitebit extends Exchange {
             //          "change":"2.12"
             //      },
             //
-            response = await this.v4PublicGetTicker (params);
+            response = await this.v4PublicGetTicker (paramsMethod);
         } else if (method === 'v4PublicGetFutures') {
             //
             //     {
@@ -1615,24 +1632,24 @@ export default class whitebit extends Exchange {
             //         ]
             //     }
             //
-            response = await this.v4PublicGetFutures (params);
+            response = await this.v4PublicGetFutures (paramsMethod);
         } else {
-            response = await this.v2PublicGetTicker (params);
+            response = await this.v2PublicGetTicker (paramsMethod);
         }
         const resultList = this.safeList (response, 'result');
         if (resultList !== undefined) {
-            return this.parseTickers (resultList, symbols);
+            return this.parseTickers (resultList, symbolsNormalized);
         }
         const marketIds = Object.keys (response);
         const result: Dict = {};
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const market = this.safeMarket (marketId);
-            const ticker = this.parseTicker (response[marketId], market);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker (this.safeDict (response, marketId, {}), market);
+            const symbol: Str = this.safeString (ticker, 'symbol');
             result[(symbol as string)] = ticker;
         }
-        return this.filterByArrayTickers (result, 'symbol', symbols);
+        return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
 
     /**
@@ -1778,11 +1795,12 @@ export default class whitebit extends Exchange {
             return this.parseTrades (response, market, since, limit);
         } else {
             let results: List = [];
-            const keys = Object.keys (response);
+            const tradesById: Dict = this.extend ({}, response);
+            const keys = Object.keys (tradesById);
             for (let i = 0; i < keys.length; i++) {
                 const marketId = keys[i];
                 const marketNew = this.safeMarket (marketId, undefined, '_');
-                const rawTrades = this.safeList (response, marketId, []);
+                const rawTrades: Dict[] = this.safeList (response, marketId, []);
                 const parsed = this.parseTrades (rawTrades, marketNew, since, limit);
                 results = this.arrayConcat (results, parsed);
             }
@@ -1835,7 +1853,7 @@ export default class whitebit extends Exchange {
         //          "feeAsset": "USDT"
         //      }
         //
-        market = this.safeMarket (undefined, market);
+        const marketResolved: Market = this.safeMarket (undefined, market);
         const timestamp = this.safeTimestamp2 (trade, 'time', 'trade_timestamp');
         const orderId = this.safeString2 (trade, 'dealOrderId', 'orderId');
         const cost = this.safeString (trade, 'deal');
@@ -1843,7 +1861,7 @@ export default class whitebit extends Exchange {
         const amount = this.safeString2 (trade, 'amount', 'quote_volume');
         const id = this.safeString2 (trade, 'id', 'tradeID');
         const side = this.safeString2 (trade, 'type', 'side');
-        const symbol = market['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const role = this.safeInteger (trade, 'role');
         let takerOrMaker: Str = undefined;
         if (role !== undefined) {
@@ -1871,7 +1889,7 @@ export default class whitebit extends Exchange {
             'amount': amount,
             'cost': cost,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1884,6 +1902,7 @@ export default class whitebit extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -1895,19 +1914,41 @@ export default class whitebit extends Exchange {
             'market': market['id'],
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
         };
+        let cappedLimit: number = 1440;
+        if ((limit !== undefined) && (limit < 1440)) {
+            cappedLimit = limit;
+        }
+        let limitResolved: Int = limit;
         if (since !== undefined) {
-            const maxLimit = 1440;
-            if (limit === undefined) {
-                limit = maxLimit;
+            limitResolved = cappedLimit;
+        }
+        const until = this.safeInteger (params, 'until');
+        const paramsOmitted = this.omit (params, 'until');
+        if ((since !== undefined) || (until !== undefined)) {
+            // the exchange ignores a start alone: it returns the last candles that closed by the end.
+            // It refuses an end past its own clock, which may be behind this one, so an end within a
+            // timeframe of now is left out, and the latest candles it then returns cover the range
+            const duration = this.parseTimeframe (timeframe);
+            let endTime: Int = undefined;
+            if (until !== undefined) {
+                endTime = this.parseToInt (this.sum (this.parseToInt (until / 1000), duration));
             }
-            limit = Math.min (limit, maxLimit);
-            const start = this.parseToInt (since / 1000);
-            request['start'] = start;
+            if (since !== undefined) {
+                const start = this.parseToInt (since / 1000);
+                request['start'] = start;
+                const rangeEnd = this.parseToInt (this.sum (start, duration * cappedLimit));
+                if ((endTime === undefined) || (rangeEnd < endTime)) {
+                    endTime = rangeEnd;
+                }
+            }
+            if ((endTime !== undefined) && (this.sum (endTime, duration) < this.seconds ())) {
+                request['end'] = endTime;
+            }
         }
-        if (limit !== undefined) {
-            request['limit'] = Math.min (limit, 1440);
+        if ((since !== undefined) || (until !== undefined) || (limit !== undefined)) {
+            request['limit'] = cappedLimit;
         }
-        const response = await this.v1PublicGetKline (this.extend (request, params));
+        const response = await this.v1PublicGetKline (this.extend (request, paramsOmitted));
         //
         //     {
         //         "success":true,
@@ -1920,7 +1961,7 @@ export default class whitebit extends Exchange {
         //     }
         //
         const result = this.safeList (response, 'result', []);
-        return this.parseOHLCVs (result, market, timeframe, since, limit);
+        return this.parseOHLCVs (result, market, timeframe, since, limitResolved);
     }
 
     override parseOHLCV (ohlcv: any, market: Market = undefined): OHLCV {
@@ -2051,8 +2092,7 @@ export default class whitebit extends Exchange {
             'market': market['id'],
             'side': side,
         };
-        let cost: Str = undefined;
-        [ cost, params ] = this.handleParamString (params, 'cost');
+        const [ cost, paramsCost ] = this.handleParamString (params, 'cost');
         if (cost !== undefined) {
             if ((side !== 'buy') || (type !== 'market')) {
                 throw new InvalidOrder (this.id + ' createOrder() cost is only supported for market buy orders');
@@ -2061,7 +2101,7 @@ export default class whitebit extends Exchange {
         } else {
             request['amount'] = this.amountToPrecision (symbol, amount);
         }
-        const clientOrderId = this.safeString2 (params, 'clOrdId', 'clientOrderId');
+        const clientOrderId = this.safeString2 (paramsCost, 'clOrdId', 'clientOrderId');
         if (clientOrderId === undefined) {
             const brokerId = this.safeString (this.options, 'brokerId');
             if (brokerId !== undefined) {
@@ -2069,18 +2109,18 @@ export default class whitebit extends Exchange {
             }
         } else {
             request['clientOrderId'] = clientOrderId;
-            params = this.omit (params, [ 'clientOrderId' ]);
         }
+        const paramsOmitted: Dict = (clientOrderId !== undefined) ? this.omit (paramsCost, [ 'clientOrderId' ]) : paramsCost;
         const marketType = this.safeString (market, 'type');
         const isLimitOrder = type === 'limit';
         const isMarketOrder = type === 'market';
-        const triggerPrice = this.safeNumberN (params, [ 'triggerPrice', 'stopPrice', 'activation_price' ]);
+        const triggerPrice = this.safeNumberN (paramsOmitted, [ 'triggerPrice', 'stopPrice', 'activation_price' ]);
         const isStopOrder = (triggerPrice !== undefined);
-        const timeInForce = this.safeStringUpper (params, 'timeInForce');
+        const timeInForce = this.safeStringUpper (paramsOmitted, 'timeInForce');
         if ((timeInForce !== undefined) && (timeInForce !== 'GTC') && (timeInForce !== 'IOC') && (timeInForce !== 'PO')) {
             throw new NotSupported (this.id + ' createOrder() does not support timeInForce ' + timeInForce + ', only GTC, IOC and PO are allowed');
         }
-        const postOnly = this.isPostOnly (isMarketOrder, false, params);
+        const postOnly = this.isPostOnly (isMarketOrder, false, paramsOmitted);
         const ioc = (timeInForce === 'IOC');
         if (isStopOrder && (postOnly || ioc)) {
             throw new NotSupported (this.id + ' createOrder() does not support postOnly or timeInForce IOC for stop orders');
@@ -2088,7 +2128,7 @@ export default class whitebit extends Exchange {
         if (ioc && !isLimitOrder) {
             throw new NotSupported (this.id + ' createOrder() timeInForce IOC is only supported for limit orders');
         }
-        const [ marginMode, query ] = this.handleMarginModeAndParams ('createOrder', params);
+        const [ marginMode, query ] = this.handleMarginModeAndParams ('createOrder', paramsOmitted);
         if (postOnly) {
             request['postOnly'] = true;
         }
@@ -2098,7 +2138,7 @@ export default class whitebit extends Exchange {
         if (marginMode !== undefined && marginMode !== 'cross') {
             throw new NotSupported (this.id + ' createOrder() is only available for cross margin');
         }
-        params = this.omit (query, [ 'postOnly', 'triggerPrice', 'stopPrice', 'timeInForce' ]);
+        const orderParams: Dict = this.omit (query, [ 'postOnly', 'triggerPrice', 'stopPrice', 'timeInForce' ]);
         const useCollateralEndpoint = marginMode !== undefined || marketType === 'swap';
         let response: Dict;
         if (isStopOrder) {
@@ -2106,13 +2146,13 @@ export default class whitebit extends Exchange {
             if (isLimitOrder) {
                 // stop limit order
                 request['price'] = this.priceToPrecision (symbol, price);
-                response = await this.v4PrivatePostOrderStopLimit (this.extend (request, params));
+                response = await this.v4PrivatePostOrderStopLimit (this.extend (request, orderParams));
             } else {
                 // stop market order
                 if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralTriggerMarket (this.extend (request, params));
+                    response = await this.v4PrivatePostOrderCollateralTriggerMarket (this.extend (request, orderParams));
                 } else {
-                    response = await this.v4PrivatePostOrderStopMarket (this.extend (request, params));
+                    response = await this.v4PrivatePostOrderStopMarket (this.extend (request, orderParams));
                 }
             }
         } else {
@@ -2120,19 +2160,19 @@ export default class whitebit extends Exchange {
                 // limit order
                 request['price'] = this.priceToPrecision (symbol, price);
                 if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralLimit (this.extend (request, params));
+                    response = await this.v4PrivatePostOrderCollateralLimit (this.extend (request, orderParams));
                 } else {
-                    response = await this.v4PrivatePostOrderNew (this.extend (request, params));
+                    response = await this.v4PrivatePostOrderNew (this.extend (request, orderParams));
                 }
             } else {
                 // market order
                 if (useCollateralEndpoint) {
-                    response = await this.v4PrivatePostOrderCollateralMarket (this.extend (request, params));
+                    response = await this.v4PrivatePostOrderCollateralMarket (this.extend (request, orderParams));
                 } else {
                     if (cost !== undefined) {
-                        response = await this.v4PrivatePostOrderMarket (this.extend (request, params));
+                        response = await this.v4PrivatePostOrderMarket (this.extend (request, orderParams));
                     } else {
-                        response = await this.v4PrivatePostOrderStockMarket (this.extend (request, params));
+                        response = await this.v4PrivatePostOrderStockMarket (this.extend (request, orderParams));
                     }
                 }
             }
@@ -2201,8 +2241,8 @@ export default class whitebit extends Exchange {
         if (!hasModifiableParam) {
             throw new ArgumentsRequired (this.id + ' editOrder() requires at least one of: amount, price, activationPrice, or total parameters');
         }
-        params = this.omit (params, [ 'clientOrderId', 'triggerPrice', 'stopPrice', 'activationPrice', 'total' ]);
-        const response = await this.v4PrivatePostOrderModify (this.extend (request, params));
+        const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'triggerPrice', 'stopPrice', 'activationPrice', 'total' ]);
+        const response = await this.v4PrivatePostOrderModify (this.extend (request, paramsOmitted));
         return this.parseOrder (response);
     }
 
@@ -2226,7 +2266,7 @@ export default class whitebit extends Exchange {
         const market = this.market (symbol);
         const request: Dict = {
             'market': market['id'],
-            'orderId': parseInt (id),
+            'orderId': this.parseToInt (id),
         };
         const response = await this.v4PrivatePostOrderCancel (this.extend (request, params));
         //
@@ -2272,24 +2312,24 @@ export default class whitebit extends Exchange {
             market = this.market (symbol);
             request['market'] = market['id'];
         }
-        let type: Str = undefined;
-        [ type, params ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
         const requestType: List = [];
-        if (type === 'spot') {
-            let isMargin: Bool = undefined;
-            [ isMargin, params ] = this.handleOptionAndParams (params, 'cancelAllOrders', 'isMargin', false);
+        let requestParams: Dict = paramsMarketType;
+        if (marketType === 'spot') {
+            const [ isMargin, paramsIsMargin ] = this.handleOptionBoolAndParams (paramsMarketType, 'cancelAllOrders', 'isMargin', false);
+            requestParams = paramsIsMargin;
             if (isMargin) {
                 requestType.push ('margin');
             } else {
                 requestType.push ('spot');
             }
-        } else if (type === 'swap') {
+        } else if (marketType === 'swap') {
             requestType.push ('futures');
         } else {
-            throw new NotSupported (this.id + ' cancelAllOrders() does not support ' + type + ' type');
+            throw new NotSupported (this.id + ' cancelAllOrders() does not support ' + marketType + ' type');
         }
         request['type'] = requestType;
-        const response = await this.v4PrivatePostOrderCancelAll (this.extend (request, params));
+        const response = await this.v4PrivatePostOrderCancelAll (this.extend (request, requestParams));
         //
         // []
         //
@@ -2313,16 +2353,15 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         // Fetch both open and closed orders in parallel
-        const [ openOrders, closedOrders ] = await Promise.all ([
-            this.fetchOpenOrders (symbol, since, limit, params),
-            this.fetchClosedOrders (symbol, since, limit, params),
-        ]);
+        const promises = [ this.fetchOpenOrders (symbol, since, limit, params), this.fetchClosedOrders (symbol, since, limit, params) ];
+        const [ openOrders, closedOrders ] = await Promise.all (promises);
         const allOrders = this.arrayConcat (openOrders, closedOrders);
         // Sort by timestamp (most recent first)
         const sortedOrders = this.sortBy (allOrders, 'timestamp', true);
         // Apply limit if specified (since and symbol filtering already handled by individual methods)
-        if (limit !== undefined && sortedOrders.length > limit) {
-            return sortedOrders.slice (0, limit);
+        const sortedOrdersLength = sortedOrders.length;
+        if (limit !== undefined && sortedOrdersLength > limit) {
+            return this.arraySlice (sortedOrders, 0, limit);
         }
         return sortedOrders;
     }
@@ -2347,7 +2386,7 @@ export default class whitebit extends Exchange {
             throw new ArgumentsRequired (this.id + ' cancelAllOrdersAfter() requires a symbol argument in params');
         }
         const market = this.market (symbol);
-        params = this.omit (params, 'symbol');
+        const paramsOmitted: Dict = this.omit (params, 'symbol');
         if (timeout === undefined) {
             throw new ExchangeError (this.id + ' cancelAllOrdersAfter() missing timeout');
         }
@@ -2360,7 +2399,7 @@ export default class whitebit extends Exchange {
         } else {
             request['timeout'] = 'null';
         }
-        const response = await this.v4PrivatePostOrderKillSwitch (this.extend (request, params));
+        const response = await this.v4PrivatePostOrderKillSwitch (this.extend (request, paramsOmitted));
         //
         //     {
         //         "market": "BTC_USDT", // currency market,
@@ -2372,13 +2411,13 @@ export default class whitebit extends Exchange {
         return response;
     }
 
-    override parseBalance (response: any): Balances {
+    override parseBalance (response: Dict): Balances {
         const balanceKeys = Object.keys (response);
         const result: Dict = {};
         for (let i = 0; i < balanceKeys.length; i++) {
             const id = balanceKeys[i];
             const code = this.safeCurrencyCode (id);
-            const balance = response[id];
+            const balance = this.safeValue (response, id);
             if (balance !== undefined && this.isDictionary (balance)) {
                 const account = this.account ();
                 account['free'] = this.safeString2 (balance, 'available', 'main_balance');
@@ -2411,20 +2450,18 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         let response: Dict;
         if (marketType === 'swap') {
-            response = await this.v4PrivatePostCollateralAccountBalance (params);
+            response = await this.v4PrivatePostCollateralAccountBalance (paramsMarketType);
         } else {
-            const options = this.safeDict (this.options, 'fetchBalance', {});
-            const defaultAccount = this.safeString (options, 'account');
-            const account = this.safeString2 (params, 'account', 'type', defaultAccount);
-            params = this.omit (params, [ 'account', 'type' ]);
+            const defaultAccount = this.safeString (this.options['fetchBalance'], 'account');
+            const account = this.safeString2 (paramsMarketType, 'account', 'type', defaultAccount);
+            const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'account', 'type' ]);
             if (account === 'main' || account === 'funding') {
-                response = await this.v4PrivatePostMainAccountBalance (params);
+                response = await this.v4PrivatePostMainAccountBalance (paramsOmitted);
             } else {
-                response = await this.v4PrivatePostTradeAccountBalance (params);
+                response = await this.v4PrivatePostTradeAccountBalance (paramsOmitted);
             }
         }
         //
@@ -2519,9 +2556,9 @@ export default class whitebit extends Exchange {
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
-            symbol = market['symbol'];
             request['market'] = market['id'];
         }
+        const symbolResolved: Str = (market !== undefined) ? this.safeString (market, 'symbol') : symbol;
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 100); // default 50 max 100
         }
@@ -2544,22 +2581,21 @@ export default class whitebit extends Exchange {
         //     }
         //
         const marketIds = Object.keys (response);
-        let results: List = [];
+        const results: List = [];
         for (let i = 0; i < marketIds.length; i++) {
             const marketId = marketIds[i];
             const marketNew = this.safeMarket (marketId, undefined, '_');
             const orders = this.safeList (response, marketId, []);
             for (let j = 0; j < orders.length; j++) {
-                const order = this.parseOrder (orders[j], marketNew);
+                const order = this.parseOrder (this.safeDict (orders, j, {}), marketNew);
                 results.push (this.extend (order, { 'status': 'closed' }));
             }
         }
-        results = this.sortBy (results, 'timestamp');
-        results = this.filterBySymbolSinceLimit (results, symbol, since, limit);
-        return results as Order[];
+        const sorted = this.sortBy (results, 'timestamp');
+        return this.filterBySymbolSinceLimit (sorted, symbolResolved, since, limit) as Order[];
     }
 
-    parseOrderType (type: Str) {
+    parseOrderType (type: Str): Str {
         const types: Dict = {
             'limit': 'limit',
             'market': 'market',
@@ -2613,8 +2649,8 @@ export default class whitebit extends Exchange {
         //      }
         //
         const marketId = this.safeString (order, 'market');
-        market = this.safeMarket (marketId, market, '_');
-        const symbol = market['symbol'];
+        const marketResolved: Market = this.safeMarket (marketId, market, '_');
+        const symbol = this.safeString (marketResolved, 'symbol');
         const side = this.safeString (order, 'side');
         const filled = this.safeString (order, 'dealStock');
         let remaining = this.safeString (order, 'left');
@@ -2640,15 +2676,15 @@ export default class whitebit extends Exchange {
         if (dealFee !== undefined) {
             fee = {
                 'cost': this.parseNumber (dealFee),
-                'currency': market['quote'],
+                'currency': marketResolved['quote'],
             };
         }
         const timestamp = this.safeTimestamp2 (order, 'ctime', 'timestamp');
         const lastTradeTimestamp = this.safeTimestamp (order, 'ftime');
         const postOnly = this.safeBool (order, 'postOnly');
-        const ioc = this.safeBool (order, 'ioc');
+        const ioc = this.safeBool (order, 'ioc', false);
         let timeInForce: Str = undefined;
-        if (ioc === true) {
+        if (ioc) {
             timeInForce = 'IOC';
         } else if (postOnly === true) {
             timeInForce = 'PO';
@@ -2675,10 +2711,10 @@ export default class whitebit extends Exchange {
             'cost': cost,
             'fee': fee,
             'trades': undefined,
-        }, market);
+        }, marketResolved);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'CANCELED': 'canceled',
             'OPEN': 'open',
@@ -2705,7 +2741,7 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         const request: Dict = {
-            'orderId': parseInt (id),
+            'orderId': this.parseToInt (id),
         };
         let market: Market = undefined;
         if (symbol !== undefined) {
@@ -2735,7 +2771,7 @@ export default class whitebit extends Exchange {
         //         "limit": 100
         //     }
         //
-        const data = this.safeList (response, 'records', []);
+        const data: Dict[] = this.safeList (response, 'records', []);
         return this.parseTrades (data, market);
     }
 
@@ -2764,12 +2800,11 @@ export default class whitebit extends Exchange {
         if (since !== undefined) {
             request['startDate'] = this.parseToInt (since / 1000);
         }
+        let limitResolved = limit;
         if (limit === undefined || limit > 100) {
-            limit = 100;
+            limitResolved = 100;
         }
-        if (limit !== undefined) {
-            request['limit'] = limit;
-        }
+        request['limit'] = limitResolved;
         // Use transactionMethod parameter to filter withdrawals server-side (method = 2)
         request['transactionMethod'] = '2';
         const response = await this.v4PrivatePostMainAccountHistory (this.extend (request, params));
@@ -2791,7 +2826,7 @@ export default class whitebit extends Exchange {
         //         { ... }                                 // More withdrawal transactions
         //     ]
         //
-        return this.parseTransactions (this.safeList (response, 'records', []), currency, since, limit);
+        return this.parseTransactions (this.safeList (response, 'records', []), currency, since, limitResolved);
     }
 
     /**
@@ -2819,12 +2854,11 @@ export default class whitebit extends Exchange {
         if (since !== undefined) {
             request['startDate'] = this.parseToInt (since / 1000);
         }
+        let limitResolved = limit;
         if (limit === undefined || limit > 100) {
-            limit = 100;
+            limitResolved = 100;
         }
-        if (limit !== undefined) {
-            request['limit'] = limit;
-        }
+        request['limit'] = limitResolved;
         // Do not filter by transactionMethod to get all transactions (deposits and withdrawals)
         const response = await this.v4PrivatePostMainAccountHistory (this.extend (request, params));
         //
@@ -2854,8 +2888,8 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const records = this.safeList (response, 'records', []);
-        return this.parseTransactions (records, currency, since, limit);
+        const records: Dict[] = this.safeList (response, 'records', []);
+        return this.parseTransactions (records, currency, since, limitResolved);
     }
 
     /**
@@ -2888,7 +2922,7 @@ export default class whitebit extends Exchange {
                 throw new ArgumentsRequired (this.id + ' fetchDepositAddress() requires an amount when the ticker is fiat');
             }
             request['amount'] = amount;
-            const uniqueId = this.safeValue (params, 'uniqueId');
+            const uniqueId = this.safeString (params, 'uniqueId');
             if (uniqueId === undefined) {
                 throw new ArgumentsRequired (this.id + ' fetchDepositAddress() requires an uniqueId when the ticker is fiat');
             }
@@ -2978,7 +3012,7 @@ export default class whitebit extends Exchange {
         return this.parseDepositAddress (data, currency);
     }
 
-    override parseDepositAddress (depositAddress: any, currency: Currency = undefined): DepositAddress {
+    override parseDepositAddress (depositAddress: Dict, currency: Currency = undefined): DepositAddress {
         //
         //     {
         //         "address": "GDTSOI56XNVAKJNJBLJGRNZIVOCIZJRBIDKTWSCYEYNFAZEMBLN75RMN",
@@ -3026,7 +3060,7 @@ export default class whitebit extends Exchange {
         //         ]
         //     }
         //
-        const subAccounts = this.safeList (response, 'data', []);
+        const subAccounts: Dict[] = this.safeList (response, 'data', []);
         for (let i = 0; i < subAccounts.length; i++) {
             const subAccount = this.safeDict (subAccounts, i, {});
             const accountId = this.safeString (subAccount, 'id');
@@ -3088,9 +3122,8 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        const accountsByType = this.safeDict (this.options, 'accountsByType');
-        const fromAccountId = this.safeString (accountsByType, fromAccount, fromAccount);
-        const toAccountId = this.safeString (accountsByType, toAccount, toAccount);
+        const fromAccountId = this.safeString (this.options['accountsByType'], fromAccount, fromAccount);
+        const toAccountId = this.safeString (this.options['accountsByType'], toAccount, toAccount);
         const amountString = this.currencyToPrecision (code, amount);
         const request: Dict = {
             'ticker': currency['id'],
@@ -3102,7 +3135,9 @@ export default class whitebit extends Exchange {
         //
         //    []
         //
-        return this.parseTransfer (response, currency);
+        return this.extend (this.parseTransfer ({}, currency), {
+            'info': response,
+        });
     }
 
     override parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {
@@ -3130,11 +3165,12 @@ export default class whitebit extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    override async withdraw (code: string, amount: number, address: string, tag: Str = undefined, params: Dict = {}): Promise<Transaction> {
+    override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
+        const [ tag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -3144,22 +3180,20 @@ export default class whitebit extends Exchange {
             'amount': this.currencyToPrecision (code, amount),
             'address': address,
         };
-        let uniqueId = this.safeValue (params, 'uniqueId');
-        if (uniqueId === undefined) {
-            uniqueId = this.uuid22 ();
-        }
+        const uniqueIdParam = this.safeValue (paramsWithdrawTag, 'uniqueId');
+        const uniqueId = (uniqueIdParam === undefined) ? this.uuid22 () : uniqueIdParam;
         request['uniqueId'] = uniqueId;
         if (tag !== undefined) {
             request['memo'] = tag;
         }
         if (this.isFiat (code)) {
-            const provider = this.safeValue (params, 'provider');
+            const provider = this.safeString (paramsWithdrawTag, 'provider');
             if (provider === undefined) {
                 throw new ArgumentsRequired (this.id + ' withdraw() requires a provider when the ticker is fiat');
             }
             request['provider'] = provider;
         }
-        const response = await this.v4PrivatePostMainAccountWithdraw (this.extend (request, params));
+        const response = await this.v4PrivatePostMainAccountWithdraw (this.extend (request, paramsWithdrawTag));
         //
         // empty array with a success status
         // go to deposit/withdraw history and check you request status by uniqueId
@@ -3201,24 +3235,31 @@ export default class whitebit extends Exchange {
         //         "centralized": false,
         //     }
         //
-        currency = this.safeCurrency (undefined, currency);
+        const currencyResolved: Currency = this.safeCurrency (undefined, currency);
         const address = this.safeString (transaction, 'address');
         const timestamp = this.safeTimestamp (transaction, 'createdAt');
         const currencyId = this.safeString (transaction, 'ticker');
         const status = this.safeString (transaction, 'status');
         const method = this.safeString (transaction, 'method');
+        let addressFrom: Str = undefined;
+        let addressTo: Str = undefined;
+        if (method === '1') {
+            addressFrom = address;
+        } else if (method === '2') {
+            addressTo = address;
+        }
         return {
             'id': this.safeString (transaction, 'uniqueId'),
             'txid': this.safeString (transaction, 'transactionId'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
-            'network': this.safeString (transaction, 'network'),
-            'addressFrom': (method === '1') ? address : undefined,
+            'network': this.networkIdToCode (this.safeString (transaction, 'network'), this.safeCurrencyCode (currencyId, currencyResolved)),
+            'addressFrom': addressFrom,
             'address': address,
-            'addressTo': (method === '2') ? address : undefined,
+            'addressTo': addressTo,
             'amount': this.safeNumber (transaction, 'amount'),
             'type': (method === '1') ? 'deposit' : 'withdrawal',
-            'currency': this.safeCurrencyCode (currencyId, currency),
+            'currency': this.safeCurrencyCode (currencyId, currencyResolved),
             'status': this.parseTransactionStatus (status),
             'updated': undefined,
             'tagFrom': undefined,
@@ -3228,13 +3269,13 @@ export default class whitebit extends Exchange {
             'internal': undefined,
             'fee': {
                 'cost': this.safeNumber (transaction, 'fee'),
-                'currency': this.safeCurrencyCode (currencyId, currency),
+                'currency': this.safeCurrencyCode (currencyId, currencyResolved),
             },
             'info': transaction,
         } as Transaction;
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             '1': 'pending',
             '2': 'pending',
@@ -3319,7 +3360,7 @@ export default class whitebit extends Exchange {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        const records = this.safeList (response, 'records', []);
+        const records: Dict[] = this.safeList (response, 'records', []);
         const first = this.safeDict (records, 0, {});
         return this.parseTransaction (first, currency);
     }
@@ -3390,7 +3431,7 @@ export default class whitebit extends Exchange {
         //         "total": 300                                                                                             // total number of  transactions, use this for calculating ‘limit’ and ‘offset'
         //     }
         //
-        const records = this.safeList (response, 'records', []);
+        const records: Dict[] = this.safeList (response, 'records', []);
         let recordsList: Dict[] = [];
         if (records !== undefined) {
             recordsList = records;
@@ -3495,9 +3536,10 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbol = this.symbol (symbol);
-        const response = await this.fetchFundingRates ([ symbol ], params);
-        return this.safeValue (response, symbol);
+        const symbolValue: string = this.symbol (symbol);
+        const response = await this.fetchFundingRates ([ symbolValue ], params);
+        const fundingRate = this.safeDict (response, symbolValue);
+        return fundingRate as FundingRate;
     }
 
     /**
@@ -3513,7 +3555,7 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.v4PublicGetFutures (params);
         //
         //    [
@@ -3559,11 +3601,11 @@ export default class whitebit extends Exchange {
         //        }
         //    ]
         //
-        const data = this.safeList (response, 'result', []);
-        return this.parseFundingRates (data, symbols);
+        const data: Dict[] = this.safeList (response, 'result', []);
+        return this.parseFundingRates (data, symbolsNormalized);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         // {
         //     "ticker_id":"ADA_PERP",
@@ -3644,7 +3686,7 @@ export default class whitebit extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchFundingHistory() requires a symbol argument');
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'market': market['id'],
         };
         if (since !== undefined) {
@@ -3653,8 +3695,8 @@ export default class whitebit extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        [ request, params ] = this.handleUntilOption ('endDate', request, params);
-        const response = await this.v4PrivatePostCollateralAccountFundingHistory (this.extend (request, params));
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endDate', request, params);
+        const response = await this.v4PrivatePostCollateralAccountFundingHistory (this.extend (requestUntil, paramsUntil));
         //
         //     {
         //         "records": [
@@ -3672,11 +3714,11 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const data = this.safeList (response, 'records', []);
+        const data: Dict[] = this.safeList (response, 'records', []);
         return this.parseFundingHistories (data, market, since, limit);
     }
 
-    parseFundingHistory (contract: any, market: Market = undefined) {
+    parseFundingHistory (contract: NullableDict, market: Market = undefined): Dict {
         //
         //     {
         //         "market": "BTC_PERP",
@@ -3701,10 +3743,10 @@ export default class whitebit extends Exchange {
         };
     }
 
-    parseFundingHistories (contracts: any, market: Market = undefined, since: Int = undefined, limit: Int = undefined): FundingHistory[] {
+    parseFundingHistories (contracts: Dict[], market: Market = undefined, since: Int = undefined, limit: Int = undefined): FundingHistory[] {
         const result: List = [];
         for (let i = 0; i < contracts.length; i++) {
-            const contract = contracts[i];
+            const contract = this.safeDict (contracts, i);
             result.push (this.parseFundingHistory (contract, market));
         }
         const sorted = this.sortBy (result, 'timestamp');
@@ -3878,7 +3920,7 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        let request: Dict = {};
+        const request: Dict = {};
         if (code !== undefined) {
             request['fromTicker'] = code;
         }
@@ -3889,8 +3931,8 @@ export default class whitebit extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit;
         }
-        [ request, params ] = this.handleUntilOption ('to', request, params, 0.001);
-        const response = await this.v4PrivatePostConvertHistory (this.extend (request, params));
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('to', request, params, 0.001);
+        const response = await this.v4PrivatePostConvertHistory (this.extend (requestUntil, paramsUntil));
         //
         //     {
         //         "records": [
@@ -3914,7 +3956,7 @@ export default class whitebit extends Exchange {
         //         "offset": 0
         //     }
         //
-        const rows = this.safeList (response, 'records', []);
+        const rows: Dict[] = this.safeList (response, 'records', []);
         return this.parseConversions (rows, code, 'fromCurrency', 'toCurrency', since, limit);
     }
 
@@ -3956,7 +3998,7 @@ export default class whitebit extends Exchange {
         //         "rate": "0.00001193"
         //     }
         //
-        const path = this.safeList (conversion, 'path', []);
+        const path: Dict[] = this.safeList (conversion, 'path', []);
         const first = this.safeDict (path, 0, {});
         const fromPath = this.safeString (first, 'from');
         const toPath = this.safeString (first, 'to');
@@ -3996,7 +4038,7 @@ export default class whitebit extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'market': market['id'],
         };
         if (since !== undefined) {
@@ -4005,8 +4047,8 @@ export default class whitebit extends Exchange {
         if (limit !== undefined) {
             request['limit'] = since;
         }
-        [ request, params ] = this.handleUntilOption ('endDate', request, params);
-        const response = await this.v4PrivatePostCollateralAccountPositionsHistory (this.extend (request, params));
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endDate', request, params);
+        const response = await this.v4PrivatePostCollateralAccountPositionsHistory (this.extend (requestUntil, paramsUntil));
         //
         //     [
         //         {
@@ -4047,7 +4089,7 @@ export default class whitebit extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.v4PrivatePostCollateralAccountPositionsOpen (params);
         //
         //     [
@@ -4070,7 +4112,7 @@ export default class whitebit extends Exchange {
         //         }
         //     ]
         //
-        return this.parsePositions (response, symbols);
+        return this.parsePositions (response, symbolsNormalized);
     }
 
     /**
@@ -4218,26 +4260,25 @@ export default class whitebit extends Exchange {
             throw new ArgumentsRequired (this.id + ' fetchFundingRateHistory() requires a symbol argument');
         }
         const maxLimit = 100;
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchFundingRateHistory', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchFundingRateHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchFundingRateHistory', symbol, since, limit, '8h', params, maxLimit) as FundingRateHistory[];
+            return await this.fetchPaginatedCallDynamic ('fetchFundingRateHistory', symbol, since, limit, paramsPaginate, maxLimit) as FundingRateHistory[];
         }
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'market': market['id'],
         };
         if (since !== undefined) {
             request['startDate'] = Math.round (since / 1000);
         }
-        [ request, params ] = this.handleUntilOption ('until_timestamp', request, params, 0.001);
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endDate', request, paramsPaginate, 0.001);
         if (limit !== undefined) {
-            request['limit'] = limit;
+            requestUntil['limit'] = limit;
         }
-        const response = await this.v4PublicGetFundingHistoryMarket (this.extend (request, params));
+        const response = await this.v4PublicGetFundingHistoryMarket (this.extend (requestUntil, paramsUntil));
         //
         //     [
         //         {
@@ -4252,58 +4293,68 @@ export default class whitebit extends Exchange {
         return this.parseFundingRateHistories (response, market, since, limit) as FundingRateHistory[];
     }
 
-    override parseFundingRateHistory (info: any, market: Market = undefined): FundingRateHistory {
+    override parseFundingRateHistory (info: Dict, market: Market = undefined): FundingRateHistory {
         const marketId = this.safeString (info, 'market');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeTimestamp (info, 'fundingTime');
         return {
             'info': info,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'fundingRate': this.safeNumber (info, 'fundingRate'),
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
         };
     }
 
-    override nonce (): number {
-        return this.milliseconds () - this.options['timeDifference'];
+    override nonce (): int {
+        return this.milliseconds () - this.safeInteger (this.options, 'timeDifference', 0);
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
         const query = this.omit (params, this.extractParams (path));
-        const version = this.safeValue (api, 0);
-        const accessibility = this.safeValue (api, 1);
-        if (headers === undefined) {
-            headers = {};
-        }
-        headers['User-Agent'] = 'ccxt/' + this.id + '-' + this.version;
+        const version = api[0];
+        const accessibility = api[1];
+        const publicHeaders: Dict = {};
+        publicHeaders['User-Agent'] = 'ccxt/' + this.id + '-' + this.version;
         const pathWithParams = '/' + this.implodeParams (path, params);
-        let url = (this.urls['api'] as Dict)[version][accessibility] + pathWithParams;
+        const apiUrl = this.safeString (this.safeDict (this.urls['api'], version), accessibility);
+        if (apiUrl === undefined) {
+            throw new ExchangeError (this.id + ' sign() has no API URL for this endpoint');
+        }
+        let url = apiUrl + pathWithParams;
         if (accessibility === 'public') {
             if (Object.keys (query).length > 0) {
                 url += '?' + this.urlencode (query);
             }
         }
+        let privateBody: Str = undefined;
+        let privateHeaders: Dict = {};
         if (accessibility === 'private') {
             this.checkRequiredCredentials ();
-            const nonce = this.nonce ().toString ();
+            // whitebit requires each nonce to be greater than the previous one unless nonceWindow is enabled
+            const nonce = this.incrementingNonce ().toString ();
             const secret = this.encode (this.secret);
             const request = '/' + 'api' + '/' + version + pathWithParams;
-            const [ nonceWindow, requestParams ] = this.handleOptionAndParams (params, 'sign', 'nonceWindow', false);
-            body = this.json (this.extend ({ 'request': request, 'nonce': nonce, 'nonceWindow': nonceWindow }, requestParams));
-            const payload = this.stringToBase64 (body);
+            const [ nonceWindow, requestParams ] = this.handleOptionBoolAndParams (params, 'sign', 'nonceWindow', false);
+            privateBody = this.json (this.extend ({ 'request': request, 'nonce': nonce, 'nonceWindow': nonceWindow }, requestParams));
+            const payload = this.stringToBase64 (privateBody);
             const signature = this.hmac (this.encode (payload), secret, sha512);
-            headers = {
+            privateHeaders = {
                 'Content-Type': 'application/json',
                 'X-TXC-APIKEY': this.apiKey,
                 'X-TXC-PAYLOAD': payload,
                 'X-TXC-SIGNATURE': signature,
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const isPrivate = (accessibility === 'private');
+        let requestBody: Str = undefined;
+        if (isPrivate) {
+            requestBody = privateBody;
+        }
+        return { 'url': url, 'method': method, 'body': requestBody, 'headers': (isPrivate) ? privateHeaders : publicHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 418) || (code === 429)) {
             throw new DDoSProtection (this.id + ' ' + code.toString () + ' ' + reason + ' ' + body);
         }
@@ -4331,10 +4382,9 @@ export default class whitebit extends Exchange {
                     const errorKeys = Object.keys (errorObject);
                     const errorsLength = errorKeys.length;
                     if (errorsLength > 0) {
-                        const errorKey = errorKeys[0];
+                        const errorKey = this.safeString (errorKeys, 0, '');
                         const errorMessageArray = this.safeList (errorObject, errorKey, []);
-                        const errorMessageLength = errorMessageArray.length;
-                        errorInfo = (errorMessageLength > 0) ? errorMessageArray[0] : body;
+                        errorInfo = this.safeString (errorMessageArray, 0, body);
                     }
                 }
                 this.throwExactlyMatchedException (this.exceptions['exact'], errorInfo, feedback);
@@ -4343,19 +4393,22 @@ export default class whitebit extends Exchange {
             }
             // {"success":false,"message":{"limit":["limit must be less than or equal to 100"]},"result":null}
             const success = this.safeBool (response, 'success', true);
-            if (success !== true) {
+            if (!success) {
                 const errMsg = this.safeDict (response, 'message', {});
                 const errKeys = Object.keys (errMsg);
                 const errKeysLength = errKeys.length;
-                let errorInfo = body;
+                let errorInfo: Str = undefined;
                 if (errKeysLength > 0) {
-                    const errorKey = errKeys[0];
+                    const errorKey = this.safeString (errKeys, 0, '');
                     const errorMessageArray = this.safeList (errMsg, errorKey, []);
-                    const errorMessageLength = errorMessageArray.length;
-                    errorInfo = (errorMessageLength > 0) ? errorMessageArray[0] : body;
+                    errorInfo = this.safeString (errorMessageArray, 0, body);
                 }
                 const feedback = this.id + ' ' + body;
-                this.throwExactlyMatchedException (this.exceptions['exact'], errorInfo, feedback);
+                if (errorInfo !== undefined) {
+                    this.throwExactlyMatchedException (this.exceptions['exact'], errorInfo, feedback);
+                } else {
+                    this.throwExactlyMatchedException (this.exceptions['exact'], body, feedback);
+                }
                 this.throwBroadlyMatchedException (this.exceptions['broad'], body, feedback);
                 throw new ExchangeError (feedback);
             }

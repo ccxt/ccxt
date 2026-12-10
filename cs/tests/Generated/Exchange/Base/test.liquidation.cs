@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testLiquidation(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol)
+    public static void testLiquidation(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol)
     {
         Dictionary<string, object> format = new Dictionary<string, object>() {
             { "info", new Dictionary<string, object>() {} },
@@ -24,26 +24,26 @@ public partial class testMainClass : BaseTest
         List<object> emptyAllowedFor = new List<object>() {"timestamp", "datetime", "quoteValue", "baseValue", "previousClose", "price", "contractSize", "contracts"};
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry);
-        object logText = testSharedMethods.logTemplate(exchange, method, entry);
+        string logText = testSharedMethods.logTemplate(exchange, method, entry);
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "contracts", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "contractSize", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "price", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "baseValue", "0");
         testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "quoteValue", "0");
-        object contracts = exchange.safeString(entry, "contracts");
-        object contractSize = exchange.safeString(entry, "contractSize");
-        object price = exchange.safeString(entry, "price");
-        object baseValue = exchange.safeString(entry, "baseValue");
-        if (((contracts != null)) && (!isEqual(contracts, "")) && ((contractSize != null)) && (!isEqual(contractSize, "")))
+        string? contracts = exchange.safeString(entry, "contracts");
+        string? contractSize = exchange.safeString(entry, "contractSize");
+        string? price = exchange.safeString(entry, "price");
+        string? baseValue = exchange.safeString(entry, "baseValue");
+        if (((contracts != null)) && ((contracts != "")) && ((contractSize != null)) && ((contractSize != "")))
         {
             assert(Precise.stringEq(baseValue, Precise.stringMul(contracts, contractSize)), ("baseValue == contracts * contractSize" + (logText)));
-            if (((price != null)) && (!isEqual(price, "")))
+            if (((price != null)) && ((price != "")))
             {
                 assert(Precise.stringEq(baseValue, Precise.stringMul(Precise.stringMul(contracts, contractSize), price)), ("quoteValue == contracts * contractSize * price" + (logText)));
             }
         }
         // if singular was called, then symbol needs to be asserted
-        if (isEqual(method, "watchLiquidations") || isEqual(method, "fetchLiquidations"))
+        if ((method is "watchLiquidations") || (method is "fetchLiquidations"))
         {
             testSharedMethods.assertSymbol(exchange, skippedProperties, method, entry, "symbol", symbol);
         }

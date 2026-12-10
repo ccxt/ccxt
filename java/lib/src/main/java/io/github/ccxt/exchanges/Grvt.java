@@ -5,16 +5,17 @@ package io.github.ccxt.exchanges;
 import io.github.ccxt.api.GrvtApi;
 import io.github.ccxt.base.Precise;
 import io.github.ccxt.errors.*;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.types.Balances;
 import io.github.ccxt.types.FundingHistory;
 import io.github.ccxt.types.FundingRateHistory;
 import io.github.ccxt.types.Leverages;
 import io.github.ccxt.types.MarginModes;
+import io.github.ccxt.types.MarketInterface;
 import io.github.ccxt.types.OHLCV;
 import io.github.ccxt.types.Order;
 import io.github.ccxt.types.OrderBook;
+import io.github.ccxt.types.Pair;
 import io.github.ccxt.types.Position;
 import io.github.ccxt.types.Ticker;
 import io.github.ccxt.types.Trade;
@@ -38,7 +39,7 @@ public class Grvt extends GrvtApi
        super(options);
    }
 
-    public Object describe()
+    public Map<String, Object> describe()
     {
         Integer rlOthers = 40;
         Integer rlOrders = 20;
@@ -363,12 +364,11 @@ public class Grvt extends GrvtApi
                     put( "ARBITRUM", "42161" );
                     put( "AVAXC", "43114" );
                     put( "BASE", "8453" );
-                    put( "BSC", "56" );
-                    put( "ETH", "1" );
+                    put( "BEP20", "56" );
                     put( "ERC20", "1" );
                     put( "OP", "10" );
                     put( "SOL", "900" );
-                    put( "TRX", "728126428" );
+                    put( "TRC20", "728126428" );
                     put( "ZKSYNCERA", "324" );
                     put( "KAIA", "8217" );
                 }} );
@@ -578,7 +578,7 @@ public class Grvt extends GrvtApi
         }});
     }
 
-    public Object eipDefinitions()
+    public Map<String, Object> eipDefinitions()
     {
         return new HashMap<String, Object>() {{
             put( "EIP712_ORDER_TYPE", new HashMap<String, Object>() {{
@@ -751,7 +751,7 @@ public class Grvt extends GrvtApi
         }};
     }
 
-    public Object usesPrivateKey()
+    public Boolean usesPrivateKey()
     {
         Boolean privateKeyDefined = !java.util.Objects.equals(this.privateKey, null) && !java.util.Objects.equals(this.privateKey, "");
         Boolean apiKeyDefined = !java.util.Objects.equals(this.apiKey, null) && !java.util.Objects.equals(this.apiKey, "");
@@ -770,173 +770,178 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns response from exchange
      */
-    public CompletableFuture<Object> signIn(Object... optionalArgs)
+    public CompletableFuture<Object> signIn(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.signInCore(parameters));
+    }
+
+    private Object signInCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            // if (this.usesPrivateKey ()) {
-            //     await this.signInWithPrivateKey (params);
-            //     await this.initializeClient (params);
-            // } else {
-            //     await this.signInWithApiKey (params);
-            // }
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.privateKey, null) || java.util.Objects.equals(this.privateKey, ""))
-            {
-                throw new PermissionDenied("Private key is required for this operation. If you used joined GRVT through email registration instead of Web3 wallet, then read: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-grvt-exchange-in-ccxt") ;
-            }
-            (this.signInWithPrivateKey(parameters)).join();
-            (this.initializeClient(parameters)).join();
-            (this.loadAccountInfos()).join();
-            return true;
-        });
+        // if (this.usesPrivateKey ()) {
+        //     await this.signInWithPrivateKey (params);
+        //     await this.initializeClient (params);
+        // } else {
+        //     await this.signInWithApiKey (params);
+        // }
+        if (java.util.Objects.equals(this.privateKey, null) || java.util.Objects.equals(this.privateKey, ""))
+        {
+            throw new PermissionDenied("Private key is required for this operation. If you used joined GRVT through email registration instead of Web3 wallet, then read: https://github.com/ccxt/ccxt/wiki/FAQ#how-to-use-the-grvt-exchange-in-ccxt") ;
+        }
+        (this.signInWithPrivateKey(parameters)).join();
+        (this.initializeClient(parameters)).join();
+        (this.loadAccountInfos()).join();
+        return true;
 
     }
 
-    public CompletableFuture<Object> signInWithApiKey(Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> signInWithApiKey(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.signInWithApiKeyCore(parameters));
+    }
+
+    private Map<String, Object> signInWithApiKeyCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Long now = this.milliseconds();
-            // expires in 24 hours as CS suggested
-            Long expires = this.safeInteger(this.options, "signInExpiration", 0);
-            // if previous sign-in not expired (give 10 seconds margin)
-            if (!java.util.Objects.equals(expires, null) && Helpers.isGreaterThan(expires, (now + 10000L)))
-            {
-                return new HashMap<String, Object>() {{}};
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "api_key", Grvt.this.apiKey );
-            }};
-            Map<String, Object> response = (this.privateEdgePostAuthApiKeyLogin(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "location": "",
-            //        "status": "success"
-            //    }
-            //
-            Helpers.addElementToObject(this.options, "signInExpiration", (now + 86400000L)); // 24 hours
-            return response;
-        });
+        Long now = this.milliseconds();
+        // expires in 24 hours as CS suggested
+        Long expires = this.safeInteger(this.options, "signInExpiration", 0);
+        // if previous sign-in not expired (give 10 seconds margin)
+        if (!java.util.Objects.equals(expires, null) && (expires != null && expires > (now + 10000L)))
+        {
+            return new HashMap<String, Object>() {{}};
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "api_key", Grvt.this.apiKey );
+        }};
+        Map<String, Object> response = (this.privateEdgePostAuthApiKeyLogin(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "location": "",
+        //        "status": "success"
+        //    }
+        //
+        this.options.put("signInExpiration", (now + 86400000L)); // 24 hours
+        return response;
 
     }
 
-    public CompletableFuture<Object> signInWithPrivateKey(Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> signInWithPrivateKey(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.signInWithPrivateKeyCore(parameters));
+    }
+
+    private Map<String, Object> signInWithPrivateKeyCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            this.checkRequiredCredentials();
-            Long now = this.milliseconds();
-            // expires in 24 hours as CS suggested
-            Long expires = this.safeInteger(this.options, "signInExpiration", 0);
-            // if previous sign-in not expired (give 10 seconds margin)
-            if (!java.util.Objects.equals(expires, null) && Helpers.isGreaterThan(expires, (now + 10000L)))
-            {
-                return new HashMap<String, Object>() {{}};
-            }
-            Object walletAddress = this.ethGetAddressFromPrivateKey(this.privateKey);
-            Object request = new HashMap<String, Object>() {{
-                put( "address", walletAddress );
-                put( "signature", Grvt.this.defaultSignature() );
-            }};
-            request = this.createSignedRequest(request, "EIP712_WALLETLOGIN_TYPE");
-            Map<String, Object> response = (this.privateEdgePostAuthWalletLogin(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "location": "",
-            //        "status": "success"
-            //    }
-            //
-            Helpers.addElementToObject(this.options, "signInExpiration", (now + 86400000L)); // 24 hours
-            return response;
-        });
+        this.checkRequiredCredentials(true);
+        Long now = this.milliseconds();
+        // expires in 24 hours as CS suggested
+        Long expires = this.safeInteger(this.options, "signInExpiration", 0);
+        // if previous sign-in not expired (give 10 seconds margin)
+        if (!java.util.Objects.equals(expires, null) && (expires != null && expires > (now + 10000L)))
+        {
+            return new HashMap<String, Object>() {{}};
+        }
+        String walletAddress = this.ethGetAddressFromPrivateKey(this.privateKey);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "address", walletAddress );
+            put( "signature", Grvt.this.defaultSignature() );
+        }};
+        Map<String, Object> response = (this.privateEdgePostAuthWalletLogin(this.extend(this.createSignedRequest(request, "EIP712_WALLETLOGIN_TYPE", null, null), parameters))).join();
+        //
+        //    {
+        //        "location": "",
+        //        "status": "success"
+        //    }
+        //
+        this.options.put("signInExpiration", (now + 86400000L)); // 24 hours
+        return response;
 
     }
 
-    public CompletableFuture<Object> initializeClient(Object... optionalArgs)
+    public CompletableFuture<Boolean> initializeClient(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.initializeClientCore(parameters));
+    }
+
+    private Boolean initializeClientCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object builderFee = this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true)); // we shouldn't omit here
-            if (!java.util.Objects.equals(builderFee, true))
+        Boolean builderFee = (Boolean) this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true)); // we shouldn't omit here
+        if (!Boolean.TRUE.equals(builderFee))
+        {
+            return false;  // skip if builder fee is not enabled
+        }
+        Boolean approvedBuilderFee = this.safeBool(this.options, "approvedBuilderFee", false);
+        if (Boolean.TRUE.equals(approvedBuilderFee))
+        {
+            return true;  // skip if builder fee is already approved
+        }
+        (this.loadAccountInfos()).join();
+        List<CompletableFuture<?>> resultsFutures = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(this.privateTradingPostFullV1GetAuthorizedBuilders(new HashMap<String, Object>() {{}})));
+        List<Object> results = (CompletableFuture.allOf(resultsFutures.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(resultsFutures.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        //
+        // {
+        //     "results": [{
+        //         "builder_account_id": "GRVT_MAIN_ACCOUNT_ID_HERE",
+        //         "max_futures_fee_rate": 0.001,
+        //         "max_spot_fee_rate": 0.0001
+        //     }]
+        // }
+        //
+        Map<String, Object> currentBuilders = this.safeDict(results, 0, null);
+        List<Object> approvedBuilder = this.safeList(currentBuilders, "results", new ArrayList<Object>(Arrays.asList()));
+        Integer length = approvedBuilder.size();
+        Boolean found = false;
+        String builderId = this.safeString(this.options, "builder");
+        for (var i = 0; (length != null && i < length); i++)
+        {
+            Map<String, Object> builderInfo = this.safeDict(approvedBuilder, i, new HashMap<String, Object>() {{}});
+            String builderAccountId = this.safeString(builderInfo, "builder_account_id");
+            if (java.util.Objects.equals(builderAccountId, builderId))
             {
-                return false;  // skip if builder fee is not enabled
+                found = true;
+                break;
             }
-            Boolean approvedBuilderFee = (Boolean) this.safeBool(this.options, "approvedBuilderFee", false);
-            if (java.util.Objects.equals(approvedBuilderFee, true))
+        }
+        if (Boolean.TRUE.equals(found))
+        {
+            this.options.put("approvedBuilderFee", true);
+        } else
+        {
+            try
             {
-                return true;  // skip if builder fee is already approved
-            }
-            Object results = (Helpers.promiseAll(new ArrayList<Object>(Arrays.asList(this.privateTradingPostFullV1GetAuthorizedBuilders(), this.loadAccountInfos())))).join();
-            //
-            // {
-            //     "results": [{
-            //         "builder_account_id": "GRVT_MAIN_ACCOUNT_ID_HERE",
-            //         "max_futures_fee_rate": 0.001,
-            //         "max_spot_fee_rate": 0.0001
-            //     }]
-            // }
-            //
-            Object currentBuilders = ((List<Object>)results).get(0);
-            List<Object> approvedBuilder = (List<Object>) this.safeList(currentBuilders, "results", new ArrayList<Object>(Arrays.asList()));
-            Object length = ((List<?>)approvedBuilder).size();
-            Boolean found = false;
-            for (var i = 0; Helpers.isLessThan(i, length); i++)
-            {
-                Map<String, Object> builderInfo = (Map<String, Object>) this.safeDict(approvedBuilder, i, new HashMap<String, Object>() {{}});
-                String builderAccountId = this.safeString(builderInfo, "builder_account_id");
-                if (java.util.Objects.equals(builderAccountId, this.safeString(this.options, "builder")))
+                String defaultFromAccountId = this.safeString(this.options, "userMainAccountId"); // this.ethGetAddressFromPrivateKey (this.secret); // this.safeString (this.options, 'userMainAccountId');
+                Map<String, Object> request = new HashMap<String, Object>() {{
+                    put( "main_account_id", defaultFromAccountId );
+                    put( "builder_account_id", Grvt.this.safeString(Grvt.this.options, "builder") );
+                    put( "max_futures_fee_rate", Grvt.this.safeString(Grvt.this.options, "builderRate") );
+                    put( "max_spot_fee_rate", Grvt.this.safeString(Grvt.this.options, "builderRate") );
+                    put( "signature", Grvt.this.defaultSignature() );
+                }};
+                Map<String, Object> authResponse = (this.privateTradingPostFullV1AuthorizeBuilder(this.extend(this.createSignedRequest(request, "EIP712_BUILDER_APPROVAL_TYPE", null, null), parameters))).join();
+                //
+                // {
+                //     "result": {
+                //         "ack": "true",
+                //         "tx_id":"0"
+                //     }
+                // }
+                //
+                Map<String, Object> authResult = this.safeDict(authResponse, "result", null);
+                Boolean ack = this.safeBool(authResult, "ack", false);
+                if (!Boolean.TRUE.equals(ack))
                 {
-                    found = true;
-                    break;
+                    throw new ExchangeError(("Builder authorization failed, " + this.json(authResponse))) ;
                 }
-            }
-            if (Boolean.TRUE.equals(found))
+                this.options.put("approvedBuilderFee", true);
+            } catch(Exception e)
             {
-                Helpers.addElementToObject(this.options, "approvedBuilderFee", true);
-            } else
-            {
-                try
-                {
-                    String defaultFromAccountId = this.safeString(this.options, "userMainAccountId"); // this.ethGetAddressFromPrivateKey (this.secret); // this.safeString (this.options, 'userMainAccountId');
-                    Object request = new HashMap<String, Object>() {{
-                        put( "main_account_id", defaultFromAccountId );
-                        put( "builder_account_id", Grvt.this.safeString(Grvt.this.options, "builder") );
-                        put( "max_futures_fee_rate", Grvt.this.safeString(Grvt.this.options, "builderRate") );
-                        put( "max_spot_fee_rate", Grvt.this.safeString(Grvt.this.options, "builderRate") );
-                        put( "signature", Grvt.this.defaultSignature() );
-                    }};
-                    request = this.createSignedRequest(request, "EIP712_BUILDER_APPROVAL_TYPE");
-                    Map<String, Object> authResponse = (this.privateTradingPostFullV1AuthorizeBuilder(this.extend(request, parameters))).join();
-                    //
-                    // {
-                    //     "result": {
-                    //         "ack": "true",
-                    //         "tx_id":"0"
-                    //     }
-                    // }
-                    //
-                    Map<String, Object> authResult = (Map<String, Object>) this.safeDict(authResponse, "result");
-                    Boolean ack = (Boolean) this.safeBool(authResult, "ack");
-                    if (!java.util.Objects.equals(ack, true))
-                    {
-                        throw new ExchangeError(("Builder authorization failed, " + this.json(authResponse))) ;
-                    }
-                    Helpers.addElementToObject(this.options, "approvedBuilderFee", true);
-                } catch(Exception e)
-                {
-                    Helpers.addElementToObject(this.options, "builderFee", false); // disable builder fee if an error occurs
-                }
+                this.options.put("builderFee", false); // disable builder fee if an error occurs
             }
-            return null;  // just c#
-        });
+        }
+        return null;  // just c#
 
     }
 
@@ -948,53 +953,54 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
-    public CompletableFuture<Object> fetchMarkets(Object... optionalArgs)
+    public CompletableFuture<List<Object>> fetchMarkets(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMarketsCore(parameters));
+    }
+
+    private List<Object> fetchMarketsCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Object marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "instrument": "AAVE_USDT_Perp",
-            //                "instrument_hash": "0x032201",
-            //                "base": "AAVE",
-            //                "quote": "USDT",
-            //                "kind": "PERPETUAL",
-            //                "venues": [
-            //                    "ORDERBOOK",
-            //                    "RFQ"
-            //                ],
-            //                "settlement_period": "PERPETUAL",
-            //                "base_decimals": "9",
-            //                "quote_decimals": "6",
-            //                "tick_size": "0.01",
-            //                "min_size": "0.1",
-            //                "create_time": "1764303867576216941",
-            //                "max_position_size": "3000.0",
-            //                "funding_interval_hours": "8",
-            //                "adjusted_funding_rate_cap": "0.75",
-            //                "adjusted_funding_rate_floor": "-0.75"
-            //            },
-            //            ...
-            //
-            List<Object> promises = new ArrayList<Object>(Arrays.asList(marketsPromise));
-            if (!Boolean.TRUE.equals(this.isEmptyString(this.apiKey)) || !Boolean.TRUE.equals(this.isEmptyString(this.privateKey)))
-            {
-                ((List<Object>)promises).add(this.signIn());
-            }
-            Object results = (Helpers.promiseAll(promises)).join();
-            Object response = (results == null || 0 >= ((List<?>)results).size() ? null : ((List<?>)results).get(0));
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseMarkets(result);
-        });
+        CompletableFuture<?> marketsPromise = this.publicMarketPostFullV1AllInstruments(parameters);
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "instrument": "AAVE_USDT_Perp",
+        //                "instrument_hash": "0x032201",
+        //                "base": "AAVE",
+        //                "quote": "USDT",
+        //                "kind": "PERPETUAL",
+        //                "venues": [
+        //                    "ORDERBOOK",
+        //                    "RFQ"
+        //                ],
+        //                "settlement_period": "PERPETUAL",
+        //                "base_decimals": "9",
+        //                "quote_decimals": "6",
+        //                "tick_size": "0.01",
+        //                "min_size": "0.1",
+        //                "create_time": "1764303867576216941",
+        //                "max_position_size": "3000.0",
+        //                "funding_interval_hours": "8",
+        //                "adjusted_funding_rate_cap": "0.75",
+        //                "adjusted_funding_rate_floor": "-0.75"
+        //            },
+        //            ...
+        //
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>(Arrays.<CompletableFuture<?>>asList(marketsPromise));
+        if (!this.isEmptyString(this.apiKey) || !this.isEmptyString(this.privateKey))
+        {
+            promises.add(this.signIn(new HashMap<String, Object>() {{}}));
+        }
+        List<Object> results = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        Map<String, Object> response = this.safeDict(results, 0, null);
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseMarkets(result);
 
     }
 
-    public Object parseMarket(Object market)
+    public MarketInterface parseMarket(Object market)
     {
         //
         //    {
@@ -1024,10 +1030,14 @@ public class Grvt extends GrvtApi
         String baseId = this.safeString(market, "base");
         String quoteId = this.safeString(market, "quote");
         String settleId = quoteId;
-        String base = this.safeCurrencyCode(baseId);
-        String quote = this.safeCurrencyCode(quoteId);
-        String settle = this.safeCurrencyCode(settleId);
-        Object symbol = ((((base + "/") + quote) + ":") + settle);
+        String base = this.safeCurrencyCode(baseId, null);
+        String quote = this.safeCurrencyCode(quoteId, null);
+        if ((java.util.Objects.equals(base, null)) || (java.util.Objects.equals(quote, null)))
+        {
+            return null;
+        }
+        String settle = this.safeCurrencyCode(settleId, null);
+        String symbol = ((((base + "/") + quote) + ":") + quote);
         String type = null;
         String typeRaw = this.safeString(market, "kind");
         if (java.util.Objects.equals(typeRaw, "PERPETUAL"))
@@ -1038,60 +1048,57 @@ public class Grvt extends GrvtApi
         Boolean isSwap = (java.util.Objects.equals(type, "swap"));
         Boolean isFuture = (java.util.Objects.equals(type, "future"));
         Boolean isContract = Boolean.TRUE.equals(isSwap) || Boolean.TRUE.equals(isFuture);
-        final Object finalBase = base;
-        final Object finalType = type;
-        final Object finalIsSwap = isSwap;
-        return new HashMap<String, Object>() {{
-            put( "id", marketId );
-            put( "symbol", symbol );
-            put( "base", finalBase );
-            put( "quote", quote );
-            put( "settle", settle );
-            put( "baseId", baseId );
-            put( "quoteId", quoteId );
-            put( "settleId", settleId );
-            put( "type", finalType );
-            put( "spot", isSpot );
-            put( "margin", false );
-            put( "swap", finalIsSwap );
-            put( "future", isFuture );
-            put( "option", false );
-            put( "active", null );
-            put( "contract", isContract );
-            put( "linear", ((Boolean.TRUE.equals(finalIsSwap))) ? true : null );
-            put( "inverse", ((Boolean.TRUE.equals(finalIsSwap))) ? false : null );
-            put( "contractSize", Grvt.this.parseNumber("1") );
-            put( "expiry", null );
-            put( "expiryDatetime", null );
-            put( "strike", null );
-            put( "optionType", null );
-            put( "precision", new HashMap<String, Object>() {{
-                put( "amount", Grvt.this.safeNumber(market, "min_size") );
-                put( "price", Grvt.this.safeNumber(market, "tick_size") );
+        HashMap<String, Object> mapLiteral1 = new HashMap<String, Object>();
+        mapLiteral1.put("id", marketId);
+        mapLiteral1.put("symbol", symbol);
+        mapLiteral1.put("base", base);
+        mapLiteral1.put("quote", quote);
+        mapLiteral1.put("settle", settle);
+        mapLiteral1.put("baseId", baseId);
+        mapLiteral1.put("quoteId", quoteId);
+        mapLiteral1.put("settleId", settleId);
+        mapLiteral1.put("type", type);
+        mapLiteral1.put("spot", isSpot);
+        mapLiteral1.put("margin", false);
+        mapLiteral1.put("swap", isSwap);
+        mapLiteral1.put("future", isFuture);
+        mapLiteral1.put("option", false);
+        mapLiteral1.put("active", null);
+        mapLiteral1.put("contract", isContract);
+        mapLiteral1.put("linear", ((Boolean.TRUE.equals(isSwap))) ? true : null);
+        mapLiteral1.put("inverse", ((Boolean.TRUE.equals(isSwap))) ? false : null);
+        mapLiteral1.put("contractSize", this.parseNumber("1"));
+        mapLiteral1.put("expiry", null);
+        mapLiteral1.put("expiryDatetime", null);
+        mapLiteral1.put("strike", null);
+        mapLiteral1.put("optionType", null);
+        mapLiteral1.put("precision", new HashMap<String, Object>() {{
+                put( "amount", Grvt.this.safeNumber(market, "min_size", null) );
+                put( "price", Grvt.this.safeNumber(market, "tick_size", null) );
                 put( "base", Grvt.this.parseNumber(Grvt.this.parsePrecision(Grvt.this.safeString(market, "base_decimals"))) );
                 put( "quote", Grvt.this.parseNumber(Grvt.this.parsePrecision(Grvt.this.safeString(market, "quote_decimals"))) );
-            }} );
-            put( "limits", new HashMap<String, Object>() {{
+            }});
+        mapLiteral1.put("limits", new HashMap<String, Object>() {{
                 put( "leverage", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
                 }} );
                 put( "amount", new HashMap<String, Object>() {{
-                    put( "min", Grvt.this.safeNumber(market, "min_size") );
-                    put( "max", Grvt.this.safeNumber(market, "max_position_size") );
+                    put( "min", Grvt.this.safeNumber(market, "min_size", null) );
+                    put( "max", Grvt.this.safeNumber(market, "max_position_size", null) );
                 }} );
                 put( "price", new HashMap<String, Object>() {{
                     put( "min", null );
                     put( "max", null );
                 }} );
                 put( "cost", new HashMap<String, Object>() {{
-                    put( "min", Grvt.this.safeNumber(market, "min_notional") );
+                    put( "min", Grvt.this.safeNumber(market, "min_notional", null) );
                     put( "max", null );
                 }} );
-            }} );
-            put( "created", Grvt.this.safeIntegerProduct(market, "create_time", 0.000001) );
-            put( "info", market );
-        }};
+            }});
+        mapLiteral1.put("created", this.safeIntegerProduct(market, "create_time", 0.000001));
+        mapLiteral1.put("info", market);
+        return new MarketInterface(mapLiteral1);
     }
 
     /**
@@ -1102,34 +1109,35 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an associative dictionary of currencies
      */
-    public CompletableFuture<Object> fetchCurrencies(Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> fetchCurrencies(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchCurrenciesCore(parameters));
+    }
+
+    private Map<String, Object> fetchCurrenciesCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "", "" );
-            }}; // workaround for php [] empty arr
-            Map<String, Object> response = (this.publicMarketPostFullV1Currency(request)).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "id": "4",
-            //                "symbol": "ETH",
-            //                "balance_decimals": "9",
-            //                "quantity_multiplier": "1000000000"
-            //            },
-            //            ..
-            //
-            List<Object> responseResult = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseCurrencies(responseResult);
-        });
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "", "" );
+        }}; // workaround for php [] empty arr
+        Map<String, Object> response = (this.publicMarketPostFullV1Currency(request)).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "id": "4",
+        //                "symbol": "ETH",
+        //                "balance_decimals": "9",
+        //                "quantity_multiplier": "1000000000"
+        //            },
+        //            ..
+        //
+        List<Object> responseResult = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseCurrencies(responseResult);
 
     }
 
-    public Object parseCurrency(Object rawCurrency)
+    public io.github.ccxt.types.CurrencyInterface parseCurrency(Object rawCurrency)
     {
         //
         //            {
@@ -1140,8 +1148,8 @@ public class Grvt extends GrvtApi
         //            },
         //
         String id = this.safeString(rawCurrency, "symbol");
-        String code = this.safeCurrencyCode(id);
-        return this.safeCurrencyStructure((Map<String, Object>) (new HashMap<String, Object>() {{
+        String code = this.safeCurrencyCode(id, null);
+        return this.safeCurrencyStructure(new HashMap<String, Object>() {{
             put( "info", rawCurrency );
             put( "id", id );
             put( "code", code );
@@ -1168,7 +1176,7 @@ public class Grvt extends GrvtApi
             put( "type", "crypto" );
             put( "networks", null );
             put( "numericId", Grvt.this.safeInteger(rawCurrency, "id") );
-        }}));
+        }});
     }
 
     /**
@@ -1180,60 +1188,61 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public CompletableFuture<Ticker> fetchTicker(String symbol, Object... optionalArgs)
+    public CompletableFuture<Ticker> fetchTicker(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTickerCore(symbol, parameters)).thenApply(Ticker::new);
+    }
+
+    private Object fetchTickerCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "instrument", Grvt.this.marketId((String) (symbol)) );
-            }};
-            Map<String, Object> response = (this.publicMarketPostFullV1Ticker(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "event_time": "1764774730025055205",
-            //            "instrument": "BTC_USDT_Perp",
-            //            "mark_price": "92697.300078773",
-            //            "index_price": "92727.818122278",
-            //            "last_price": "92683.0",
-            //            "last_size": "0.001",
-            //            "mid_price": "92682.95",
-            //            "best_bid_price": "92682.9",
-            //            "best_bid_size": "5.332",
-            //            "best_ask_price": "92683.0",
-            //            "best_ask_size": "0.009",
-            //            "funding_rate_8h_curr": "0.0037",
-            //            "funding_rate_8h_avg": "0.0037",
-            //            "interest_rate": "0.0",
-            //            "forward_price": "0.0",
-            //            "buy_volume_24h_b": "2893.898",
-            //            "sell_volume_24h_b": "2907.847",
-            //            "buy_volume_24h_q": "266955739.1606",
-            //            "sell_volume_24h_q": "268170211.7109",
-            //            "high_price": "93908.3",
-            //            "low_price": "89900.1",
-            //            "open_price": "90129.2",
-            //            "open_interest": "1523.218935908",
-            //            "long_short_ratio": "1.472543",
-            //            "funding_rate": "0.0037",
-            //            "next_funding_time": "1764777600000000000"
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseTicker(result, market);
-        }).thenApply(Ticker::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "instrument", Grvt.this.marketId(symbol) );
+        }};
+        Map<String, Object> response = (this.publicMarketPostFullV1Ticker(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": {
+        //            "event_time": "1764774730025055205",
+        //            "instrument": "BTC_USDT_Perp",
+        //            "mark_price": "92697.300078773",
+        //            "index_price": "92727.818122278",
+        //            "last_price": "92683.0",
+        //            "last_size": "0.001",
+        //            "mid_price": "92682.95",
+        //            "best_bid_price": "92682.9",
+        //            "best_bid_size": "5.332",
+        //            "best_ask_price": "92683.0",
+        //            "best_ask_size": "0.009",
+        //            "funding_rate_8h_curr": "0.0037",
+        //            "funding_rate_8h_avg": "0.0037",
+        //            "interest_rate": "0.0",
+        //            "forward_price": "0.0",
+        //            "buy_volume_24h_b": "2893.898",
+        //            "sell_volume_24h_b": "2907.847",
+        //            "buy_volume_24h_q": "266955739.1606",
+        //            "sell_volume_24h_q": "268170211.7109",
+        //            "high_price": "93908.3",
+        //            "low_price": "89900.1",
+        //            "open_price": "90129.2",
+        //            "open_interest": "1523.218935908",
+        //            "long_short_ratio": "1.472543",
+        //            "funding_rate": "0.0037",
+        //            "next_funding_time": "1764777600000000000"
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseTicker(result, market);
 
     }
 
-    public Object parseTicker(Object ticker, Object... optionalArgs)
+    public Ticker parseTicker(Map<String, Object> ticker, Map<String, Object> market)
     {
         //
         //  {
@@ -1265,12 +1274,13 @@ public class Grvt extends GrvtApi
         //            "next_funding_time": "1764777600000000000"
         //        }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(ticker, "instrument");
         Long timestamp = this.safeIntegerProduct(ticker, "event_time", 0.000001);
+        String baseVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_b"), this.safeString(ticker, "sell_volume_24h_b"));
+        String quoteVolume = Precise.stringAdd(this.safeString(ticker, "buy_volume_24h_q"), this.safeString(ticker, "sell_volume_24h_q"));
         return this.safeTicker(new HashMap<String, Object>() {{
             put( "info", ticker );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
+            put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
             put( "timestamp", timestamp );
             put( "datetime", Grvt.this.iso8601(timestamp) );
             put( "open", Grvt.this.safeString(ticker, "open_price") );
@@ -1283,14 +1293,14 @@ public class Grvt extends GrvtApi
             put( "askVolume", Grvt.this.safeString(ticker, "best_ask_size") );
             put( "change", null );
             put( "percentage", null );
-            put( "baseVolume", Grvt.this.safeString(ticker, "buy_volume_24h_b") );
-            put( "quoteVolume", Grvt.this.safeString(ticker, "buy_volume_24h_q") );
+            put( "baseVolume", baseVolume );
+            put( "quoteVolume", quoteVolume );
             put( "markPrice", Grvt.this.safeString(ticker, "mark_price") );
             put( "indexPrice", Grvt.this.safeString(ticker, "index_price") );
             put( "vwap", null );
             put( "average", null );
             put( "previousClose", null );
-        }});
+        }}, null);
     }
 
     /**
@@ -1304,50 +1314,51 @@ public class Grvt extends GrvtApi
      * @param {string} [params.loc] crypto location, default: us
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public CompletableFuture<OrderBook> fetchOrderBook(Object symbol, Object... optionalArgs)
+    public CompletableFuture<OrderBook> fetchOrderBook(String symbol, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderBookCore(symbol, limit, parameters)).thenApply(OrderBook::new);
+    }
+
+    private Object fetchOrderBookCore(String symbol, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object limit = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "instrument", Grvt.this.marketId((String) (symbol)) );
-            }};
-            if (java.util.Objects.equals(limit, null))
-            {
-                limit = 100;
-            }
-            if (Helpers.isLessThanOrEqual(limit, 500))
-            {
-                ((Map<String, Object>)request).put("depth", this.findNearestCeiling(new ArrayList<Object>(Arrays.asList(10, 50, 100, 500)), limit));
-            }
-            Map<String, Object> response = (this.publicMarketPostFullV1Book(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "event_time": "1764777396650000000",
-            //            "instrument": "BTC_USDT_Perp",
-            //            "bids": [
-            //                { "price": "92336.0", "size": "0.005", "num_orders": "1" },
-            //                ...
-            //            ],
-            //            "asks": [
-            //                { "price": "92336.1", "size": "5.711", "num_orders": "37" },
-            //                ...
-            //            ]
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            Long timestamp = this.parse8601(this.safeString(result, "event_time"));
-            String marketId = this.safeString(result, "instrument");
-            return this.parseOrderBook(result, this.safeSymbol(marketId), timestamp, "bids", "asks", "price", "size");
-        }).thenApply(OrderBook::new);
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "instrument", Grvt.this.marketId(symbol) );
+        }};
+        Object limitResolved = 100;
+        if (!java.util.Objects.equals(limit, null))
+        {
+            limitResolved = limit;
+        }
+        if (java.util.Objects.equals(limit, null) || (limit <= 500))
+        {
+            request.put("depth", this.findNearestCeiling(new ArrayList<Object>(Arrays.asList(10, 50, 100, 500)), limitResolved));
+        }
+        Map<String, Object> response = (this.publicMarketPostFullV1Book(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": {
+        //            "event_time": "1764777396650000000",
+        //            "instrument": "BTC_USDT_Perp",
+        //            "bids": [
+        //                { "price": "92336.0", "size": "0.005", "num_orders": "1" },
+        //                ...
+        //            ],
+        //            "asks": [
+        //                { "price": "92336.1", "size": "5.711", "num_orders": "37" },
+        //                ...
+        //            ]
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        Long timestamp = this.parse8601(this.safeString(result, "event_time"));
+        String marketId = this.safeString(result, "instrument");
+        return this.parseOrderBook(result, this.safeSymbol(marketId, null, null, null), timestamp, "bids", "asks", "price", "size", 2);
 
     }
 
@@ -1363,61 +1374,60 @@ public class Grvt extends GrvtApi
      * @param {int} [params.until] timestamp in ms for the ending date filter, default is the current time
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object since = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Object request = new HashMap<String, Object>() {{
-                put( "instrument", ((Map<String, Object>)market).get("id") );
-            }};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.publicMarketPostFullV1TradeHistory(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "next": "eyJ0cmFkZUlkIjo2NDc5MTAyMywidHJhZGVJbmRleCI6MX0",
-            //        "result": [
-            //            {
-            //                "event_time": "1764779531332118705",
-            //                "instrument": "ETH_USDT_Perp",
-            //                "is_taker_buyer": false,
-            //                "size": "23.73",
-            //                "price": "3089.88",
-            //                "mark_price": "3089.360002315",
-            //                "index_price": "3090.443723246",
-            //                "interest_rate": "0.0",
-            //                "forward_price": "0.0",
-            //                "trade_id": "64796657-1",
-            //                "venue": "ORDERBOOK",
-            //                "is_rpi": false
-            //            },
-            //            ...
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseTrades(result, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "instrument", market.get("id") );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.publicMarketPostFullV1TradeHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "next": "eyJ0cmFkZUlkIjo2NDc5MTAyMywidHJhZGVJbmRleCI6MX0",
+        //        "result": [
+        //            {
+        //                "event_time": "1764779531332118705",
+        //                "instrument": "ETH_USDT_Perp",
+        //                "is_taker_buyer": false,
+        //                "size": "23.73",
+        //                "price": "3089.88",
+        //                "mark_price": "3089.360002315",
+        //                "index_price": "3090.443723246",
+        //                "interest_rate": "0.0",
+        //                "forward_price": "0.0",
+        //                "trade_id": "64796657-1",
+        //                "venue": "ORDERBOOK",
+        //                "is_rpi": false
+        //            },
+        //            ...
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseTrades(result, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parseTrade(Object trade, Object... optionalArgs)
+    public Trade parseTrade(Object trade, Map<String, Object> market)
     {
         //
         // fetchTrades
@@ -1463,12 +1473,11 @@ public class Grvt extends GrvtApi
         //                "sub_account_id": "2147050003876484",
         //            }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(trade, "instrument");
-        market = this.safeMarket(marketId, market);
+        Map<String, Object> marketResolved = this.safeMarket(marketId, market, null, null);
         Long timestamp = this.safeIntegerProduct(trade, "event_time", 0.000001);
         String takerOrMaker = null;
-        Boolean isTakerBuyer = (Boolean) this.safeBool(trade, "is_taker_buyer");
+        Boolean isTakerBuyer = this.safeBool(trade, "is_taker_buyer", null);
         String side = null;
         if (!java.util.Objects.equals(isTakerBuyer, null))
         {
@@ -1476,41 +1485,37 @@ public class Grvt extends GrvtApi
             takerOrMaker = "taker";
         } else
         {
-            Boolean isTaker = (java.util.Objects.equals(this.safeBool(trade, "is_taker"), true));
-            Boolean isBuyer = (java.util.Objects.equals(this.safeBool(trade, "is_buyer"), true));
+            Boolean isTaker = this.safeBool(trade, "is_taker", false);
+            Boolean isBuyer = this.safeBool(trade, "is_buyer", false);
             takerOrMaker = ((Boolean.TRUE.equals(isTaker))) ? "taker" : "maker";
             side = ((Boolean.TRUE.equals(isBuyer))) ? "buy" : "sell";
         }
-        Object fee = null;
+        Map<String, Object> fee = null;
         String feeString = this.safeString(trade, "fee");
         if (!java.util.Objects.equals(feeString, null))
         {
-            final Object finalFeeString = feeString;
-            final Object finalMarket = market;
-            fee = new HashMap<String, Object>() {{
-                put( "cost", Grvt.this.parseNumber(finalFeeString) );
-                put( "currency", ((Map<String, Object>)finalMarket).get("quote") );
-                put( "rate", Grvt.this.safeNumber(trade, "fee_rate") );
-            }};
+            {
+                HashMap<String, Object> hx4NewMap0 = new HashMap<String, Object>();
+                hx4NewMap0.put("cost", this.parseNumber(feeString));
+                hx4NewMap0.put("currency", marketResolved.get("quote"));
+                hx4NewMap0.put("rate", this.safeNumber(trade, "fee_rate", null));
+                fee = hx4NewMap0;
+            }
         }
-        final Object finalMarket_2 = market;
-        final Object finalSide = side;
-        final Object finalTakerOrMaker = takerOrMaker;
-        final Object finalFee = fee;
-        return this.safeTrade((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "info", trade );
-            put( "id", Grvt.this.safeString(trade, "trade_id") );
-            put( "timestamp", timestamp );
-            put( "datetime", Grvt.this.iso8601(timestamp) );
-            put( "symbol", ((Map<String, Object>)finalMarket_2).get("symbol") );
-            put( "side", finalSide );
-            put( "takerOrMaker", finalTakerOrMaker );
-            put( "price", Grvt.this.safeString(trade, "price") );
-            put( "amount", Grvt.this.safeString(trade, "size") );
-            put( "cost", null );
-            put( "fee", finalFee );
-            put( "order", Grvt.this.safeString(trade, "order_id") );
-        }}), market);
+        HashMap<String, Object> mapLiteral2 = new HashMap<String, Object>();
+        mapLiteral2.put("info", trade);
+        mapLiteral2.put("id", this.safeString(trade, "trade_id"));
+        mapLiteral2.put("timestamp", timestamp);
+        mapLiteral2.put("datetime", this.iso8601(timestamp));
+        mapLiteral2.put("symbol", marketResolved.get("symbol"));
+        mapLiteral2.put("side", side);
+        mapLiteral2.put("takerOrMaker", takerOrMaker);
+        mapLiteral2.put("price", this.safeString(trade, "price"));
+        mapLiteral2.put("amount", this.safeString(trade, "size"));
+        mapLiteral2.put("cost", null);
+        mapLiteral2.put("fee", fee);
+        mapLiteral2.put("order", this.safeString(trade, "order_id"));
+        return this.safeTrade(mapLiteral2, marketResolved);
     }
 
     /**
@@ -1527,78 +1532,75 @@ public class Grvt extends GrvtApi
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public CompletableFuture<List<OHLCV>> fetchOHLCV(Object symbol, Object... optionalArgs)
+    public CompletableFuture<List<OHLCV>> fetchOHLCV(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOHLCVCore(symbol, timeframe, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOHLCVCore(String symbol, String timeframe, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object timeframe = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "1m";
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            Integer maxLimit = 1000;
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchOHLCV", "paginate", false);
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit, timeframe, parameters, maxLimit)).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Object request = new HashMap<String, Object>() {{
-                put( "instrument", ((Map<String, Object>)market).get("id") );
-                put( "interval", Grvt.this.safeString(Grvt.this.timeframes, timeframe, timeframe) );
-            }};
-            Map<String, Object> priceTypeMap = new HashMap<String, Object>() {{
-                put( "last", "TRADE" );
-                put( "mark", "MARK" );
-                put( "index", "INDEX" );
-            }};
-            String selectedPriceType = this.safeString(parameters, "priceType", "last");
-            ((Map<String, Object>)request).put("type", this.safeString(priceTypeMap, selectedPriceType));
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.publicMarketPostFullV1Kline(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "open_time": "1767288240000000000",
-            //                "close_time": "1767288300000000000",
-            //                "open": "88178.8",
-            //                "close": "88176.7",
-            //                "high": "88192.7",
-            //                "low": "88176.6",
-            //                "volume_b": "15.32",
-            //                "volume_q": "1350962.4782",
-            //                "trades": 38,
-            //                "instrument": "BTC_USDT_Perp"
-            //            },
-            //        ],
-            //        "next": "eyJvcGVuVGltZSI6MTc2NzI1ODMwMDAwMDAwMDAwMH0"
-            //    }
-            //
-            List<Object> candles = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOHLCVs(candles, market, timeframe, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(OHLCV::new).collect(Collectors.toList()));
+        Long maxLimit = 1000L;
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDeterministic("fetchOHLCV", null, this::fetchOHLCV, symbol, since, limit, java.util.Objects.requireNonNullElse(timeframe, "1m"), paramsPaginate, maxLimit)).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "instrument", market.get("id") );
+            put( "interval", Grvt.this.safeString(Grvt.this.timeframes, java.util.Objects.requireNonNullElse(timeframe, "1m"), java.util.Objects.requireNonNullElse(timeframe, "1m")) );
+        }};
+        Map<String, Object> priceTypeMap = new HashMap<String, Object>() {{
+            put( "last", "TRADE" );
+            put( "mark", "MARK" );
+            put( "index", "INDEX" );
+        }};
+        String selectedPriceType = this.safeString(paramsPaginate, "priceType", "last");
+        request.put("type", this.safeString(priceTypeMap, selectedPriceType));
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.publicMarketPostFullV1Kline(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "open_time": "1767288240000000000",
+        //                "close_time": "1767288300000000000",
+        //                "open": "88178.8",
+        //                "close": "88176.7",
+        //                "high": "88192.7",
+        //                "low": "88176.6",
+        //                "volume_b": "15.32",
+        //                "volume_q": "1350962.4782",
+        //                "trades": 38,
+        //                "instrument": "BTC_USDT_Perp"
+        //            },
+        //        ],
+        //        "next": "eyJvcGVuVGltZSI6MTc2NzI1ODMwMDAwMDAwMDAwMH0"
+        //    }
+        //
+        List<Object> candles = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOHLCVs(candles, market, java.util.Objects.requireNonNullElse(timeframe, "1m"), since, limit, false);
 
     }
 
-    public Object parseOHLCV(Object ohlcv, Object... optionalArgs)
+    public List<Object> parseOHLCV(Object ohlcv, Map<String, Object> market)
     {
         //
         //            {
@@ -1614,8 +1616,7 @@ public class Grvt extends GrvtApi
         //                "instrument": "BTC_USDT_Perp"
         //            }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        return new ArrayList<Object>(Arrays.asList(this.safeIntegerProduct(ohlcv, "open_time", 0.000001), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume_b")));
+        return new ArrayList<Object>(Arrays.asList(this.safeIntegerProduct(ohlcv, "open_time", 0.000001), this.safeNumber(ohlcv, "open", null), this.safeNumber(ohlcv, "high", null), this.safeNumber(ohlcv, "low", null), this.safeNumber(ohlcv, "close", null), this.safeNumber(ohlcv, "volume_b", null)));
     }
 
     /**
@@ -1631,70 +1632,67 @@ public class Grvt extends GrvtApi
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(Object... optionalArgs)
+    public CompletableFuture<List<FundingRateHistory>> fetchFundingRateHistory(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingRateHistoryCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchFundingRateHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
-            }
-            if (java.util.Objects.equals(this.markets, null))
-            {
-                (this.loadMarkets()).join();
-            }
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchFundingRateHistory", "paginate");
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "8h", parameters)).join();
-            }
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Object request = new HashMap<String, Object>() {{
-                put( "instrument", ((Map<String, Object>)market).get("id") );
-            }};
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.publicMarketPostFullV1Funding(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "instrument": "BTC_USDT_Perp",
-            //                "funding_rate": "-0.0034",
-            //                "funding_time": "1760494260000000000",
-            //                "mark_price": "112721.159060304",
-            //                "funding_rate_8_h_avg": "-0.0038",
-            //                "funding_interval_hours": "0"
-            //            },
-            //            ...
-            //        ],
-            //        "next": "eyJmdW5kaW5nVGltZSI6MTc2MDQ5NDI2MDAwMDAwMDAwMH0"
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseFundingRateHistories(result, market);
-        }).thenApply(res -> ((List<?>) res).stream().map(FundingRateHistory::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
+        }
+        if (java.util.Objects.equals(this.markets, null))
+        {
+            (this.loadMarkets(false, new HashMap<String, Object>() {{}})).join();
+        }
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingRateHistory", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this::fetchFundingRateHistory, null, symbol, since, limit, "8h", paramsPaginate, null)).join();
+        }
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "instrument", market.get("id") );
+        }};
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.publicMarketPostFullV1Funding(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "instrument": "BTC_USDT_Perp",
+        //                "funding_rate": "-0.0034",
+        //                "funding_time": "1760494260000000000",
+        //                "mark_price": "112721.159060304",
+        //                "funding_rate_8_h_avg": "-0.0038",
+        //                "funding_interval_hours": "0"
+        //            },
+        //            ...
+        //        ],
+        //        "next": "eyJmdW5kaW5nVGltZSI6MTc2MDQ5NDI2MDAwMDAwMDAwMH0"
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseFundingRateHistories(result, market, null, null);
 
     }
 
-    public Object parseFundingRateHistory(Object rawItem, Object... optionalArgs)
+    public Map<String, Object> parseFundingRateHistory(Map<String, Object> rawItem, Map<String, Object> market)
     {
         //
         //            {
@@ -1706,7 +1704,6 @@ public class Grvt extends GrvtApi
         //                "funding_interval_hours": "0"
         //            },
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(rawItem, "instrument");
         Long ts = this.safeIntegerProduct(rawItem, "funding_time", 0.000001);
         // the api documents funding_rate in percentage points, and a unified
@@ -1714,7 +1711,7 @@ public class Grvt extends GrvtApi
         String rate = this.safeString(rawItem, "funding_rate");
         return new HashMap<String, Object>() {{
             put( "info", rawItem );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
+            put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
             put( "fundingRate", Grvt.this.parseNumber(Precise.stringDiv(rate, "100")) );
             put( "timestamp", ts );
             put( "datetime", Grvt.this.iso8601(ts) );
@@ -1723,10 +1720,7 @@ public class Grvt extends GrvtApi
 
     public String getSubAccountId(Map<String, Object> parameters)
     {
-        Object subAccountId = null;
-        List<Object> subAccountIdparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "getSubAccountId", "accountId");
-        subAccountId = ((List<Object>) subAccountIdparametersVariable).get(0);
-        parameters = (Map<String, Object>) ((List<Object>) subAccountIdparametersVariable).get(1);
+        String subAccountId = this.safeString(this.handleOptionAndParams(parameters, "getSubAccountId", "accountId", null), 0);
         if (java.util.Objects.equals(subAccountId, null))
         {
             throw new ArgumentsRequired((this.id + " you should set \"accountId\" in options or params, which can be found in the grvt dashboard, under Api-Keys page")) ;
@@ -1742,52 +1736,53 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public CompletableFuture<Balances> fetchBalance(Object... optionalArgs)
+    public CompletableFuture<Balances> fetchBalance(Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchBalanceCore(parameters)).thenApply(Balances::new);
+    }
+
+    private Object fetchBalanceCore(Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1AccountSummary(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "event_time": "1764863116142428457",
-            //            "sub_account_id": "2147050003876484",
-            //            "margin_type": "SIMPLE_CROSS_MARGIN",
-            //            "settle_currency": "USDT",
-            //            "unrealized_pnl": "0.0",
-            //            "total_equity": "15.0",
-            //            "initial_margin": "0.0",
-            //            "maintenance_margin": "0.0",
-            //            "available_balance": "15.0",
-            //            "spot_balances": [
-            //                {
-            //                    "currency": "USDT",
-            //                    "balance": "15.0",
-            //                    "index_price": "1.000289735"
-            //                }
-            //            ],
-            //            "positions": [],
-            //            "settle_index_price": "1.000289735",
-            //            "derisk_margin": "0.0",
-            //            "derisk_to_maintenance_margin_ratio": "1.0",
-            //            "total_cross_equity": "15.0",
-            //            "cross_unrealized_pnl": "0.0"
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseBalance(result);
-        }).thenApply(Balances::new);
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1AccountSummary(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": {
+        //            "event_time": "1764863116142428457",
+        //            "sub_account_id": "2147050003876484",
+        //            "margin_type": "SIMPLE_CROSS_MARGIN",
+        //            "settle_currency": "USDT",
+        //            "unrealized_pnl": "0.0",
+        //            "total_equity": "15.0",
+        //            "initial_margin": "0.0",
+        //            "maintenance_margin": "0.0",
+        //            "available_balance": "15.0",
+        //            "spot_balances": [
+        //                {
+        //                    "currency": "USDT",
+        //                    "balance": "15.0",
+        //                    "index_price": "1.000289735"
+        //                }
+        //            ],
+        //            "positions": [],
+        //            "settle_index_price": "1.000289735",
+        //            "derisk_margin": "0.0",
+        //            "derisk_to_maintenance_margin_ratio": "1.0",
+        //            "total_cross_equity": "15.0",
+        //            "cross_unrealized_pnl": "0.0"
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseBalance(result);
 
     }
 
-    public Object parseBalance(Object response)
+    public Balances parseBalance(Map<String, Object> response)
     {
         //
         //        {
@@ -1821,19 +1816,19 @@ public class Grvt extends GrvtApi
             put( "timestamp", timestamp );
             put( "datetime", Grvt.this.iso8601(timestamp) );
         }};
-        List<Object> spotBalances = (List<Object>) this.safeList(response, "spot_balances", new ArrayList<Object>(Arrays.asList()));
+        List<Object> spotBalances = this.safeList(response, "spot_balances", new ArrayList<Object>(Arrays.asList()));
         String availableBalance = this.safeString(response, "available_balance");
-        for (var i = 0; i < ((List<?>)spotBalances).size(); i++)
+        for (var i = 0; i < spotBalances.size(); i++)
         {
-            Object balance = (spotBalances == null || i < 0 || i >= spotBalances.size() ? null : spotBalances.get(i));
+            Map<String, Object> balance = this.safeDict(spotBalances, i, null);
             String currencyId = this.safeString(balance, "currency");
-            String code = this.safeCurrencyCode(currencyId);
-            Object account = this.account();
-            ((Map<String, Object>)account).put("total", this.safeString(balance, "balance"));
-            ((Map<String, Object>)account).put("free", availableBalance); // todo: revise after API team clarification
+            String code = this.safeCurrencyCode(currencyId, null);
+            Map<String, Object> account = this.account();
+            account.put("total", this.safeString(balance, "balance"));
+            account.put("free", availableBalance); // todo: revise after API team clarification
             if (!java.util.Objects.equals(code, null))
             {
-                ((Map<String, Object>)result).put((String)code, account);
+                result.put(code, account);
             }
         }
         return this.safeBalance(result);
@@ -1851,63 +1846,60 @@ public class Grvt extends GrvtApi
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchDeposits(Object... optionalArgs)
+    public CompletableFuture<List<Transaction>> fetchDeposits(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchDepositsCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchDepositsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Object request = new HashMap<String, Object>() {{}};
-            Object currency = null;
-            if (!java.util.Objects.equals(code, null))
-            {
-                currency = this.currency((String) (code));
-                ((Map<String, Object>)request).put("currency", new ArrayList<Object>(Arrays.asList(((Map<String, Object>)currency).get("code"))));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Boolean useTransfersEndpoint = (Boolean) this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
-            if (java.util.Objects.equals(useTransfersEndpoint, true))
-            {
-                Object transfers = (this.internalFetchTransfers((Map<String, Object>) (this.extend(request, parameters)), currency, since, limit)).join();
-                Object filteredResults = this.filterTransfersByType(transfers, "deposit", true);
-                Object transactions = this.getListFromObjectValues(Helpers.GetValue(filteredResults, 0), "info");
-                return this.parseTransactions(transactions, currency, since, limit);
-            } else
-            {
-                Map<String, Object> response = (this.privateTradingPostFullV1DepositHistory(this.extend(request, parameters))).join();
-                //
-                // {
-                //     "result": [{
-                //         "l_1_hash": "0x10000101000203040506",
-                //         "l_2_hash": "0x10000101000203040506",
-                //         "to_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
-                //         "currency": "USDT",
-                //         "num_tokens": "1500.0",
-                //         "initiated_time": "1697788800000000000",
-                //         "confirmed_time": "1697788800000000000",
-                //         "from_address": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0"
-                //     }],
-                //     "next": "Qw0918="
-                // }
-                //
-                List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-                return this.parseTransactions(result, currency, since, limit);
-            }
-        }).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> currency = null;
+        if (!java.util.Objects.equals(code, null))
+        {
+            currency = this.currency(code);
+            request.put("currency", new ArrayList<Object>(Arrays.asList(currency.get("code"))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
+        if (Boolean.TRUE.equals(useTransfersEndpoint))
+        {
+            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "deposit", true), 0, new ArrayList<Object>(Arrays.asList())), "info");
+            return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>() {{}});
+        } else
+        {
+            Map<String, Object> response = (this.privateTradingPostFullV1DepositHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+            //
+            // {
+            //     "result": [{
+            //         "l_1_hash": "0x10000101000203040506",
+            //         "l_2_hash": "0x10000101000203040506",
+            //         "to_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
+            //         "currency": "USDT",
+            //         "num_tokens": "1500.0",
+            //         "initiated_time": "1697788800000000000",
+            //         "confirmed_time": "1697788800000000000",
+            //         "from_address": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0"
+            //     }],
+            //     "next": "Qw0918="
+            // }
+            //
+            List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+            return this.parseTransactions(result, currency, since, limit, new HashMap<String, Object>() {{}});
+        }
 
     }
 
@@ -1923,124 +1915,120 @@ public class Grvt extends GrvtApi
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {object[]} a list of [transaction structures]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<List<Transaction>> fetchWithdrawals(Object... optionalArgs)
+    public CompletableFuture<List<Transaction>> fetchWithdrawals(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchWithdrawalsCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchWithdrawalsCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Object request = new HashMap<String, Object>() {{}};
-            Object currency = null;
-            if (java.util.Objects.equals(code, null))
-            {
-                ((Map<String, Object>)request).put("currency", null);
-            } else
-            {
-                currency = this.currency((String) (code));
-                ((Map<String, Object>)request).put("currency", new ArrayList<Object>(Arrays.asList(((Map<String, Object>)currency).get("code"))));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Boolean useTransfersEndpoint = (Boolean) this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
-            if (java.util.Objects.equals(useTransfersEndpoint, true))
-            {
-                Object transfers = (this.internalFetchTransfers((Map<String, Object>) (this.extend(request, parameters)), currency, since, limit)).join();
-                Object filteredResults = this.filterTransfersByType(transfers, "withdrawal", true);
-                Object transactions = this.getListFromObjectValues(Helpers.GetValue(filteredResults, 0), "info");
-                return this.parseTransactions(transactions, currency, since, limit);
-            } else
-            {
-                Map<String, Object> response = (this.privateTradingPostFullV1WithdrawalHistory(this.extend(request, parameters))).join();
-                //
-                // {
-                //     "result": [{
-                //         "tx_id": "1028403",
-                //         "from_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
-                //         "to_eth_address": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
-                //         "currency": "USDT",
-                //         "num_tokens": "1500.0",
-                //         "signature": {
-                //             "signer": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
-                //             "r": "0xb788d96fee91c7cdc35918e0441b756d4000ec1d07d900c73347d9abbc20acc8",
-                //             "s": "0x3d786193125f7c29c958647da64d0e2875ece2c3f845a591bdd7dae8c475e26d",
-                //             "v": 28,
-                //             "expiration": "1697788800000000000",
-                //             "nonce": 1234567890,
-                //             "chain_id": "325"
-                //         },
-                //         "event_time": "1697788800000000000",
-                //         "l_1_hash": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
-                //         "l_2_hash": "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
-                //     }],
-                //     "next": "Qw0918="
-                // }
-                //
-                List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-                return this.parseTransactions(result, currency, since, limit);
-            }
-        }).thenApply(res -> ((List<?>) res).stream().map(Transaction::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> currency = null;
+        if (java.util.Objects.equals(code, null))
+        {
+            request.put("currency", null);
+        } else
+        {
+            currency = this.currency(code);
+            request.put("currency", new ArrayList<Object>(Arrays.asList(currency.get("code"))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Boolean useTransfersEndpoint = this.safeBool(this.options, "useTransfersEndpointForDepositsWithdrawals", true);
+        if (Boolean.TRUE.equals(useTransfersEndpoint))
+        {
+            List<Object> transfers = (this.internalFetchTransfers(this.extend(requestUntilOptionString, paramsUntilOptionString), currency, since, limit)).join();
+            List<Object> transactions = this.getListFromObjectValues(this.safeList(this.filterTransfersByType(transfers, "withdrawal", true), 0, new ArrayList<Object>(Arrays.asList())), "info");
+            return this.parseTransactions(transactions, currency, since, limit, new HashMap<String, Object>() {{}});
+        } else
+        {
+            Map<String, Object> response = (this.privateTradingPostFullV1WithdrawalHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+            //
+            // {
+            //     "result": [{
+            //         "tx_id": "1028403",
+            //         "from_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
+            //         "to_eth_address": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
+            //         "currency": "USDT",
+            //         "num_tokens": "1500.0",
+            //         "signature": {
+            //             "signer": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
+            //             "r": "0xb788d96fee91c7cdc35918e0441b756d4000ec1d07d900c73347d9abbc20acc8",
+            //             "s": "0x3d786193125f7c29c958647da64d0e2875ece2c3f845a591bdd7dae8c475e26d",
+            //             "v": 28,
+            //             "expiration": "1697788800000000000",
+            //             "nonce": 1234567890,
+            //             "chain_id": "325"
+            //         },
+            //         "event_time": "1697788800000000000",
+            //         "l_1_hash": "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef",
+            //         "l_2_hash": "0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890"
+            //     }],
+            //     "next": "Qw0918="
+            // }
+            //
+            List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+            return this.parseTransactions(result, currency, since, limit, new HashMap<String, Object>() {{}});
+        }
 
     }
 
-    public CompletableFuture<Object> internalFetchTransfers(Map<String, Object> req, Object... optionalArgs)
+    public CompletableFuture<List<Object>> internalFetchTransfers(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
+    {
+        return BaseExchange.supplyAsync(() -> this.internalFetchTransfersCore(req, currency, since, limit));
+    }
+
+    private List<Object> internalFetchTransfersCore(Map<String, Object> req, Map<String, Object> currency, Long since, Long limit)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(req)).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "tx_id": "65119836",
-            //                "from_account_id": "0xc451b0191351ce308fdfd779d73814c910fc5ecb",
-            //                "from_sub_account_id": "0",
-            //                "to_account_id": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
-            //                "to_sub_account_id": "0",
-            //                "currency": "USDT",
-            //                "num_tokens": "4.998",
-            //                "signature": {
-            //                    "signer": "0xf4fdbaf9655bfd607098f4f887aaca58c9667203",
-            //                    "r": "0x5f780b99e5e8516f85e66af49b469eeeeeee724290d7f49f1e84b25ad038fa81",
-            //                    "s": "0x66c76fdb37a25db8c6b368625d96ee91ab1ffca1786d84dc806b08d1460e97bc",
-            //                    "v": "27",
-            //                    "expiration": "1767455807929000000",
-            //                    "nonce": "45905",
-            //                    "chain_id": "0"
-            //                },
-            //                "event_time": "1764863808817370541",
-            //                "transfer_type": "NON_NATIVE_BRIDGE_DEPOSIT",
-            //                "transfer_metadata": "{\\"provider\\":\\"rhino\\",\\"direction\\":\\"deposit\\",\\"chainid\\":\\"8453\\",\\"endpoint\\":\\"0x01b89ac919ead1bd513b548962075137c683b9ab\\",\\"provider_tx_id\\":\\"0x1dff8c839f8e21b5af7e121a1ae926017e734aafe8c4ae9942756b3091793b4f\\",\\"provider_ref_id\\":\\"6931aefa5f1ab6fcf0d2f856\\"}"
-            //            },
-            //            ...
-            //        ],
-            //        "next": ""
-            //    }
-            //
-            List<Object> rows = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            Object transfers = this.parseTransfers(rows, currency, since, limit);
-            return transfers;
-        });
+        Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(req)).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "tx_id": "65119836",
+        //                "from_account_id": "0xc451b0191351ce308fdfd779d73814c910fc5ecb",
+        //                "from_sub_account_id": "0",
+        //                "to_account_id": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
+        //                "to_sub_account_id": "0",
+        //                "currency": "USDT",
+        //                "num_tokens": "4.998",
+        //                "signature": {
+        //                    "signer": "0xf4fdbaf9655bfd607098f4f887aaca58c9667203",
+        //                    "r": "0x5f780b99e5e8516f85e66af49b469eeeeeee724290d7f49f1e84b25ad038fa81",
+        //                    "s": "0x66c76fdb37a25db8c6b368625d96ee91ab1ffca1786d84dc806b08d1460e97bc",
+        //                    "v": "27",
+        //                    "expiration": "1767455807929000000",
+        //                    "nonce": "45905",
+        //                    "chain_id": "0"
+        //                },
+        //                "event_time": "1764863808817370541",
+        //                "transfer_type": "NON_NATIVE_BRIDGE_DEPOSIT",
+        //                "transfer_metadata": "{\\"provider\\":\\"rhino\\",\\"direction\\":\\"deposit\\",\\"chainid\\":\\"8453\\",\\"endpoint\\":\\"0x01b89ac919ead1bd513b548962075137c683b9ab\\",\\"provider_tx_id\\":\\"0x1dff8c839f8e21b5af7e121a1ae926017e734aafe8c4ae9942756b3091793b4f\\",\\"provider_ref_id\\":\\"6931aefa5f1ab6fcf0d2f856\\"}"
+        //            },
+        //            ...
+        //        ],
+        //        "next": ""
+        //    }
+        //
+        List<Object> rows = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Object> transfers = this.parseTransfers(rows, currency, since, limit, new HashMap<String, Object>() {{}});
+        return transfers;
 
     }
 
-    public Object parseTransaction(Map<String, Object> transaction, Object... optionalArgs)
+    public Map<String, Object> parseTransaction(Map<String, Object> transaction, Map<String, Object> currency)
     {
         //
         // fetchDeposits
@@ -2110,59 +2098,52 @@ public class Grvt extends GrvtApi
         //        }
         //    }
         //
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object direction = null;
+        String direction = null;
         String txId = null;
-        Object networkCode = null;
+        String networkCode = null;
         String addressFrom = this.safeString(transaction, "from_account_id");
         String addressTo = this.safeString(transaction, "to_account_id");
         String currencyId = this.safeString(transaction, "currency");
         String code = this.safeCurrencyCode(currencyId, currency);
-        if (transaction.containsKey("transfer_metadata"))
+        String metaData = this.omitZero(this.safeString(transaction, "transfer_metadata"));
+        if (!java.util.Objects.equals(metaData, null))
         {
-            Object metaData = this.omitZero(this.safeString(transaction, "transfer_metadata"));
-            if (!java.util.Objects.equals(metaData, null))
+            Map<String, Object> parsedMeta = this.parseJsonDict(metaData);
+            direction = this.safeStringLower(parsedMeta, "direction");
+            txId = this.safeString(parsedMeta, "provider_tx_id");
+            networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
+            if (java.util.Objects.equals(direction, "withdrawal"))
             {
-                Object parsedMeta = this.parseJson(metaData);
-                direction = this.safeStringLower(parsedMeta, "direction");
-                txId = this.safeString(parsedMeta, "provider_tx_id");
-                networkCode = this.networkIdToCode(this.safeString(parsedMeta, "chainid"), code);
-                if (java.util.Objects.equals(direction, "withdrawal"))
-                {
-                    addressTo = this.safeString(parsedMeta, "endpoint");
-                } else if (java.util.Objects.equals(direction, "deposit"))
-                {
-                    addressFrom = this.safeString(parsedMeta, "endpoint");
-                }
+                addressTo = this.safeString(parsedMeta, "endpoint");
+            } else if (java.util.Objects.equals(direction, "deposit"))
+            {
+                addressFrom = this.safeString(parsedMeta, "endpoint");
             }
         }
-        Object timestamp = this.safeIntegerProduct2(transaction, "event_time", "initiated_time", 0.000001);
-        final Object finalTxId = txId;
-        final Object finalDirection = direction;
-        final Object finalNetworkCode = networkCode;
-        final Object finalAddressFrom = addressFrom;
-        final Object finalAddressTo = addressTo;
-        return new HashMap<String, Object>() {{
-            put( "info", transaction );
-            put( "id", null );
-            put( "txid", finalTxId );
-            put( "type", finalDirection );
-            put( "currency", code );
-            put( "network", finalNetworkCode );
-            put( "amount", Grvt.this.safeNumber(transaction, "num_tokens") );
-            put( "status", null );
-            put( "timestamp", timestamp );
-            put( "datetime", Grvt.this.iso8601(timestamp) );
-            put( "address", null );
-            put( "addressFrom", finalAddressFrom );
-            put( "addressTo", finalAddressTo );
-            put( "tag", null );
-            put( "tagFrom", null );
-            put( "tagTo", null );
-            put( "updated", null );
-            put( "comment", null );
-            put( "fee", null );
-        }};
+        Long timestamp = this.safeIntegerProduct2(transaction, "event_time", "initiated_time", 0.000001);
+        {
+            HashMap<String, Object> h2kMap0 = new HashMap<String, Object>();
+            h2kMap0.put("info", transaction);
+            h2kMap0.put("id", null);
+            h2kMap0.put("txid", txId);
+            h2kMap0.put("type", direction);
+            h2kMap0.put("currency", code);
+            h2kMap0.put("network", networkCode);
+            h2kMap0.put("amount", this.safeNumber(transaction, "num_tokens", null));
+            h2kMap0.put("status", null);
+            h2kMap0.put("timestamp", timestamp);
+            h2kMap0.put("datetime", this.iso8601(timestamp));
+            h2kMap0.put("address", null);
+            h2kMap0.put("addressFrom", addressFrom);
+            h2kMap0.put("addressTo", addressTo);
+            h2kMap0.put("tag", null);
+            h2kMap0.put("tagFrom", null);
+            h2kMap0.put("tagTo", null);
+            h2kMap0.put("updated", null);
+            h2kMap0.put("comment", null);
+            h2kMap0.put("fee", null);
+            return h2kMap0;
+        }
     }
 
     /**
@@ -2177,99 +2158,96 @@ public class Grvt extends GrvtApi
      * @param {boolean} [params.paginate] whether to paginate the results (default false)
      * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<List<TransferEntry>> fetchTransfers(Object... optionalArgs)
+    public CompletableFuture<List<TransferEntry>> fetchTransfers(String code, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchTransfersCore(code, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchTransfersCore(String code, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object code = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(code, null))
-            {
-                throw new ArgumentsRequired((this.id + " fetchTransfers() requires a code argument")) ;
-            }
-            (this.loadMarketsAndSignIn()).join();
-            Object request = new HashMap<String, Object>() {{}};
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            Integer maxLimit = 1000;
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchTransfers", "paginate", false);
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDynamic("fetchTransfers", null, since, limit, parameters, maxLimit)).join();
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "tx_id": "65119836",
-            //                "from_account_id": "0xc451b0191351ce308fdfd779d73814c910fc5ecb",
-            //                "from_sub_account_id": "0",
-            //                "to_account_id": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
-            //                "to_sub_account_id": "0",
-            //                "currency": "USDT",
-            //                "num_tokens": "4.998",
-            //                "signature": {
-            //                    "signer": "0xf4fdbaf9655bfd607098f4f887aaca58c9667203",
-            //                    "r": "0x5f780b99e5e8516f85e66af49b469eeeeeee724290d7f49f1e84b25ad038fa81",
-            //                    "s": "0x66c76fdb37a25db8c6b368625d96ee91ab1ffca1786d84dc806b08d1460e97bc",
-            //                    "v": "27",
-            //                    "expiration": "1767455807929000000",
-            //                    "nonce": "45905",
-            //                    "chain_id": "0"
-            //                },
-            //                "event_time": "1764863808817370541",
-            //                "transfer_type": "NON_NATIVE_BRIDGE_DEPOSIT",
-            //                "transfer_metadata": "{\\"provider\\":\\"rhino\\",\\"direction\\":\\"deposit\\",\\"chainid\\":\\"8453\\",\\"endpoint\\":\\"0x01b89ac919ead1bd513b548962075137c683b9ab\\",\\"provider_tx_id\\":\\"0x1dff8c839f8e21b5af7e121a1ae926017e734aafe8c4ae9942756b3091793b4f\\",\\"provider_ref_id\\":\\"6931aefa5f1ab6fcf0d2f856\\"}"
-            //            },
-            //            ...
-            //        ],
-            //        "next": ""
-            //    }
-            //
-            List<Object> rows = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            Object transfers = this.parseTransfers(rows, currency, since, limit);
-            Object filteredResults = this.filterTransfersByType(transfers, "internal", false);
-            return Helpers.GetValue(filteredResults, 1);
-        }).thenApply(res -> ((List<?>) res).stream().map(TransferEntry::new).collect(Collectors.toList()));
+        if (java.util.Objects.equals(code, null))
+        {
+            throw new ArgumentsRequired((this.id + " fetchTransfers() requires a code argument")) ;
+        }
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{}};
+        Map<String, Object> currency = this.currency(code);
+        Long maxLimit = 1000L;
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTransfers", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDynamic("fetchTransfers", this::fetchTransfers, null, since, limit, paramsPaginate, maxLimit, true)).join();
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.privateTradingPostFullV1TransferHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "tx_id": "65119836",
+        //                "from_account_id": "0xc451b0191351ce308fdfd779d73814c910fc5ecb",
+        //                "from_sub_account_id": "0",
+        //                "to_account_id": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
+        //                "to_sub_account_id": "0",
+        //                "currency": "USDT",
+        //                "num_tokens": "4.998",
+        //                "signature": {
+        //                    "signer": "0xf4fdbaf9655bfd607098f4f887aaca58c9667203",
+        //                    "r": "0x5f780b99e5e8516f85e66af49b469eeeeeee724290d7f49f1e84b25ad038fa81",
+        //                    "s": "0x66c76fdb37a25db8c6b368625d96ee91ab1ffca1786d84dc806b08d1460e97bc",
+        //                    "v": "27",
+        //                    "expiration": "1767455807929000000",
+        //                    "nonce": "45905",
+        //                    "chain_id": "0"
+        //                },
+        //                "event_time": "1764863808817370541",
+        //                "transfer_type": "NON_NATIVE_BRIDGE_DEPOSIT",
+        //                "transfer_metadata": "{\\"provider\\":\\"rhino\\",\\"direction\\":\\"deposit\\",\\"chainid\\":\\"8453\\",\\"endpoint\\":\\"0x01b89ac919ead1bd513b548962075137c683b9ab\\",\\"provider_tx_id\\":\\"0x1dff8c839f8e21b5af7e121a1ae926017e734aafe8c4ae9942756b3091793b4f\\",\\"provider_ref_id\\":\\"6931aefa5f1ab6fcf0d2f856\\"}"
+        //            },
+        //            ...
+        //        ],
+        //        "next": ""
+        //    }
+        //
+        List<Object> rows = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        List<Object> transfers = this.parseTransfers(rows, currency, since, limit, new HashMap<String, Object>() {{}});
+        return this.toArray(this.safeList(this.filterTransfersByType(transfers, "internal", false), 1, new ArrayList<Object>(Arrays.asList())));
 
     }
 
-    public Object filterTransfersByType(Object transfers, Object transferType, Object... optionalArgs)
+    public List<Object> filterTransfersByType(List<Object> transfers, String transferType, Boolean onlyMainAccount)
     {
-        Object onlyMainAccount = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : true;
         List<Object> matchedResults = new ArrayList<Object>(Arrays.asList());
         List<Object> nonMatchedResults = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < Helpers.getArrayLength(transfers); i++)
+        for (var i = 0; i < transfers.size(); i++)
         {
-            Object transfer = Helpers.GetValue(transfers, i);
-            if ((Helpers.isTrue(onlyMainAccount) && java.util.Objects.equals(Helpers.GetValue(transfer, "fromAccount"), "0") && java.util.Objects.equals(Helpers.GetValue(transfer, "toAccount"), "0")) || (!Helpers.isTrue(onlyMainAccount) && (!java.util.Objects.equals(Helpers.GetValue(transfer, "fromAccount"), "0") || !java.util.Objects.equals(Helpers.GetValue(transfer, "toAccount"), "0"))))
+            Object transfer = (transfers == null || i < 0 || i >= transfers.size() ? null : transfers.get(i));
+            String fromAccount = this.safeString(transfer, "fromAccount", "");
+            String toAccount = this.safeString(transfer, "toAccount", "");
+            if ((java.util.Objects.requireNonNullElse(onlyMainAccount, true) && java.util.Objects.equals(fromAccount, "0") && java.util.Objects.equals(toAccount, "0")) || (!java.util.Objects.requireNonNullElse(onlyMainAccount, true) && (!java.util.Objects.equals(fromAccount, "0") || !java.util.Objects.equals(toAccount, "0"))))
             {
-                String metadata = this.safeString(Helpers.GetValue(transfer, "info"), "transfer_metadata");
-                Object parsedMetadata = this.parseJson(metadata);
+                String metadata = this.safeString(this.safeDict(transfer, "info", new HashMap<String, Object>() {{}}), "transfer_metadata");
+                Map<String, Object> parsedMetadata = this.parseJsonDict(metadata);
                 String direction = this.safeString(parsedMetadata, "direction");
                 if (java.util.Objects.equals(direction, transferType))
                 {
-                    ((List<Object>)matchedResults).add(transfer);
+                    matchedResults.add(transfer);
                 } else
                 {
-                    ((List<Object>)nonMatchedResults).add(transfer);
+                    nonMatchedResults.add(transfer);
                 }
             }
         }
@@ -2288,78 +2266,95 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public CompletableFuture<TransferEntry> transfer(String code, Object amount, Object fromAccount2, Object toAccount2, Object... optionalArgs)
+    public CompletableFuture<TransferEntry> transfer(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
     {
-        final Object fromAccount3 = fromAccount2;
-        final Object toAccount3 = toAccount2;
-        return BaseExchange.supplyAsync(() -> {
-            Object fromAccount = fromAccount3;
-            Object toAccount = toAccount3;
-            Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            String defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
-            if (this.inArray(fromAccount, new ArrayList<Object>(Arrays.asList("trading", "funding"))) && this.inArray(toAccount, new ArrayList<Object>(Arrays.asList("trading", "funding"))))
+        return BaseExchange.supplyAsync(() -> this.transferCore(code, amount, fromAccount, toAccount, parameters)).thenApply(TransferEntry::new);
+    }
+
+    private Object transferCore(String code, Double amount, String fromAccount, String toAccount, Map<String, Object> parameters)
+    {
+
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> currency = this.currency(code);
+        String defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
+        Boolean isInternal = this.inArray(fromAccount, new ArrayList<Object>(Arrays.asList("trading", "funding"))) && this.inArray(toAccount, new ArrayList<Object>(Arrays.asList("trading", "funding")));
+        String fromSubAccount = null;
+        String toSubAccount = null;
+        Map<String, Object> paramsFundingAccountId = parameters;
+        if (Boolean.TRUE.equals(isInternal))
+        {
+            Pair<String, Map<String, Object>> tradingAccountIdparamsTradingAccountIdVariable = this.handleOptionStringAndParams(parameters, "transfer", "tradingAccountId", null);
+            String tradingAccountId = tradingAccountIdparamsTradingAccountIdVariable.first();
+            Map<String, Object> paramsTradingAccountId = tradingAccountIdparamsTradingAccountIdVariable.second();
+            Pair<String, Map<String, Object>> fundingAccountIdparamsFundingVariable = this.handleOptionStringAndParams(paramsTradingAccountId, "transfer", "fundingAccountId", null);
+            String fundingAccountId = fundingAccountIdparamsFundingVariable.first();
+            Map<String, Object> paramsFunding = fundingAccountIdparamsFundingVariable.second();
+            if (java.util.Objects.equals(tradingAccountId, null) || java.util.Objects.equals(fundingAccountId, null))
             {
-                Object tradingAccountId = null;
-                List<Object> tradingAccountIdparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "transfer", "tradingAccountId");
-                tradingAccountId = ((List<Object>) tradingAccountIdparametersVariable).get(0);
-                parameters = ((List<Object>) tradingAccountIdparametersVariable).get(1);
-                Object fundingAccountId = null;
-                List<Object> fundingAccountIdparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "transfer", "fundingAccountId");
-                fundingAccountId = ((List<Object>) fundingAccountIdparametersVariable).get(0);
-                parameters = ((List<Object>) fundingAccountIdparametersVariable).get(1);
-                if (java.util.Objects.equals(tradingAccountId, null) || java.util.Objects.equals(fundingAccountId, null))
-                {
-                    throw new ArgumentsRequired((this.id + " transfer(): you should set (in the options or params) \"tradingAccountId\" and \"fundingAccountId\" (you can use \"0\" as a main funding account id)")) ;
-                }
-                fromAccount = (((java.util.Objects.equals(fromAccount, "trading")))) ? tradingAccountId : fundingAccountId;
-                toAccount = (((java.util.Objects.equals(toAccount, "trading")))) ? tradingAccountId : fundingAccountId;
+                throw new ArgumentsRequired((this.id + " transfer(): you should set (in the options or params) \"tradingAccountId\" and \"fundingAccountId\" (you can use \"0\" as a main funding account id)")) ;
             }
-            final Object finalParameters = parameters;
-            final Object finalFromAccount = fromAccount;
-            final Object finalToAccount = toAccount;
-            Object request = new HashMap<String, Object>() {{
-                put( "from_account_id", Grvt.this.safeString(finalParameters, "from_account_id", defaultFromAccountId) );
-                put( "from_sub_account_id", Grvt.this.safeString(finalParameters, "from_sub_account_id", finalFromAccount) );
-                put( "to_account_id", Grvt.this.safeString(finalParameters, "to_account_id", defaultFromAccountId) );
-                put( "to_sub_account_id", Grvt.this.safeString(finalParameters, "to_sub_account_id", finalToAccount) );
-                put( "currency", ((Map<String, Object>)currency).get("id") );
-                put( "num_tokens", Grvt.this.currencyToPrecision((String) (code), amount) );
-                put( "signature", Grvt.this.defaultSignature() );
-                put( "transfer_type", "STANDARD" );
-                put( "transfer_metadata", null );
-            }};
-            request = this.createSignedRequest(request, "EIP712_TRANSFER_TYPE", currency);
-            Object response = null;
-            try
+            if (java.util.Objects.equals(fromAccount, "trading"))
             {
-                response = (this.privateTradingPostFullV1Transfer(this.extend(request, parameters))).join();
-            } catch(Exception error)
+                fromSubAccount = tradingAccountId;
+            } else
             {
-                Object msg = this.exceptionMessage(error);
-                Boolean isFromFundingAccount = java.util.Objects.equals(fromAccount, "funding");
-                if (Boolean.TRUE.equals(isFromFundingAccount) && (((String)msg).indexOf("You are not authorized") >= 0))
-                {
-                    throw new PermissionDenied(((this.id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ") + msg)) ;
-                }
-                throw (error instanceof RuntimeException ? (RuntimeException)error : new RuntimeException(error));
+                fromSubAccount = fundingAccountId;
             }
-            //
-            // {
-            //     "result": {
-            //         "ack": "true",
-            //         "tx_id": "1028403"
-            //     }
-            // }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseTransfer(result, currency);
-        }).thenApply(TransferEntry::new);
+            if (java.util.Objects.equals(toAccount, "trading"))
+            {
+                toSubAccount = tradingAccountId;
+            } else
+            {
+                toSubAccount = fundingAccountId;
+            }
+            paramsFundingAccountId = paramsFunding;
+        }
+        Boolean isFromFundingAccount = (java.util.Objects.equals(fromSubAccount, "funding")) || ((java.util.Objects.equals(fromSubAccount, null)) && (java.util.Objects.equals(fromAccount, "funding")));
+        Map<String, Object> request = new HashMap<String, Object>();
+        request.put("from_account_id", this.safeString(paramsFundingAccountId, "from_account_id", defaultFromAccountId));
+        request.put("from_sub_account_id", this.safeString(paramsFundingAccountId, "from_sub_account_id", fromAccount));
+        request.put("to_account_id", this.safeString(paramsFundingAccountId, "to_account_id", defaultFromAccountId));
+        request.put("to_sub_account_id", this.safeString(paramsFundingAccountId, "to_sub_account_id", toAccount));
+        request.put("currency", currency.get("id"));
+        request.put("num_tokens", this.currencyToPrecision(code, amount, null));
+        request.put("signature", this.defaultSignature());
+        request.put("transfer_type", "STANDARD");
+        request.put("transfer_metadata", null);
+        if ((!java.util.Objects.equals(fromSubAccount, null)) && (java.util.Objects.equals(this.safeString(paramsFundingAccountId, "from_sub_account_id"), null)))
+        {
+            request.put("from_sub_account_id", fromSubAccount);
+        }
+        if ((!java.util.Objects.equals(toSubAccount, null)) && (java.util.Objects.equals(this.safeString(paramsFundingAccountId, "to_sub_account_id"), null)))
+        {
+            request.put("to_sub_account_id", toSubAccount);
+        }
+        Map<String, Object> response = null;
+        try
+        {
+            response = (this.privateTradingPostFullV1Transfer(this.extend(this.createSignedRequest(request, "EIP712_TRANSFER_TYPE", currency, null), paramsFundingAccountId))).join();
+        } catch(Exception error)
+        {
+            String msg = this.exceptionMessage(error, true);
+            if (Boolean.TRUE.equals(isFromFundingAccount) && (((String)msg).indexOf("You are not authorized") >= 0))
+            {
+                throw new PermissionDenied(((this.id + " transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ") + msg)) ;
+            }
+            throw (error instanceof RuntimeException ? (RuntimeException)error : new RuntimeException(error));
+        }
+        //
+        // {
+        //     "result": {
+        //         "ack": "true",
+        //         "tx_id": "1028403"
+        //     }
+        // }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseTransfer(result, currency);
 
     }
 
-    public Object parseTransfer(Object transfer, Object... optionalArgs)
+    public Map<String, Object> parseTransfer(Map<String, Object> transfer, Map<String, Object> currency)
     {
         //
         // transfer
@@ -2393,7 +2388,6 @@ public class Grvt extends GrvtApi
         //                "transfer_metadata": "{\\"provider\\":\\"rhino\\",\\"direction\\":\\"deposit\\",\\"chainid\\":\\"8453\\",\\"endpoint\\":\\"0x01b89ac919ead1bd513b548962075137c683b9ab\\",\\"provider_tx_id\\":\\"0x1dff8c839f8e21b5af7e121a1ae926017e734aafe8c4ae9942756b3091793b4f\\",\\"provider_ref_id\\":\\"6931aefa5f1ab6fcf0d2f856\\"}"
         //            }
         //
-        Object currency = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String currencyId = this.safeString(transfer, "currency");
         String code = this.safeCurrencyCode(currencyId, currency);
         Long timestamp = this.safeIntegerProduct(transfer, "event_time", 0.000001);
@@ -2403,79 +2397,81 @@ public class Grvt extends GrvtApi
             put( "timestamp", timestamp );
             put( "datetime", Grvt.this.iso8601(timestamp) );
             put( "currency", code );
-            put( "amount", Grvt.this.safeNumber(transfer, "amount") );
+            put( "amount", Grvt.this.safeNumber(transfer, "amount", null) );
             put( "fromAccount", Grvt.this.safeString(transfer, "from_sub_account_id") );
             put( "toAccount", Grvt.this.safeString(transfer, "to_sub_account_id") );
             put( "status", null );
         }};
     }
 
-    public CompletableFuture<Object> loadAccountInfos()
+    public CompletableFuture<Boolean> loadAccountInfos()
+    {
+        return BaseExchange.supplyAsync(() -> this.loadAccountInfosCore());
+    }
+
+    private Boolean loadAccountInfosCore()
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            if (!java.util.Objects.equals(this.safeString(this.options, "userMainAccountId"), null))
+        if (!java.util.Objects.equals(this.safeString(this.options, "userMainAccountId"), null))
+        {
+            return false;
+        }
+        List<CompletableFuture<?>> promises = new ArrayList<CompletableFuture<?>>();
+        promises.add(this.privateTradingPostFullV1AggregatedAccountSummary(new HashMap<String, Object>() {{}}));
+        //
+        //     {
+        //         "result": {
+        //             "main_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
+        //             "total_equity": "3945034.23",
+        //             "spot_balances": [{
+        //                 "currency": "USDT",
+        //                 "balance": "123456.78",
+        //                 "index_price": "1.0000102"
+        //             }],
+        //             "vault_investments": [{
+        //                 "vault_id": 123456789,
+        //                 "num_lp_tokens": 1000000,
+        //                 "share_price": 1000000,
+        //                 "usd_notional_invested": 1000000
+        //             }],
+        //             "total_sub_account_balance": "3945034.23",
+        //             "total_sub_account_equity": "3945034.23",
+        //             "total_vault_investments_balance": "3945034.23",
+        //             "total_sub_account_available_balance": "3945034.23",
+        //             "total_usd_notional_invested": "3945034.23"
+        //         }
+        //     }
+        //
+        Boolean accountIsUndefined = java.util.Objects.equals(this.safeString(this.options, "accountId"), null);
+        if (Boolean.TRUE.equals(accountIsUndefined))
+        {
+            promises.add(this.privateTradingPostFullV1GetSubAccounts(new HashMap<String, Object>() {{}}));
+        }
+        //
+        //     {
+        //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
+        //     }
+        //
+        List<Object> responses = (CompletableFuture.allOf(promises.toArray(new CompletableFuture<?>[0])).thenApply((promiseAllDone) -> new ArrayList<Object>(promises.stream().<Object>map(CompletableFuture::join).toList()))).join();
+        Map<String, Object> result1 = this.safeDict((responses == null || 0 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(0)), "result", new HashMap<String, Object>() {{}});
+        String mainAccountId = this.safeString(result1, "main_account_id");
+        this.options.put("userMainAccountId", mainAccountId);
+        if (Boolean.TRUE.equals(accountIsUndefined))
+        {
+            List<Object> subAccountIds = this.safeList((responses == null || 1 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(1)), "sub_account_ids", new ArrayList<Object>(Arrays.asList()));
+            Integer length = subAccountIds.size();
+            if (((length == null || length < 1)))
             {
-                return false;
+                throw new ArgumentsRequired((this.id + " loadAccountInfos(): no sub accounts found, you might need to create an api-key in GRVT website")) ;
             }
-            List<Object> promises = new ArrayList<Object>(Arrays.asList());
-            ((List<Object>)promises).add(this.privateTradingPostFullV1AggregatedAccountSummary());
-            //
-            //     {
-            //         "result": {
-            //             "main_account_id": "0xc73c0c2538fd9b833d20933ccc88fdaa74fcb0d0",
-            //             "total_equity": "3945034.23",
-            //             "spot_balances": [{
-            //                 "currency": "USDT",
-            //                 "balance": "123456.78",
-            //                 "index_price": "1.0000102"
-            //             }],
-            //             "vault_investments": [{
-            //                 "vault_id": 123456789,
-            //                 "num_lp_tokens": 1000000,
-            //                 "share_price": 1000000,
-            //                 "usd_notional_invested": 1000000
-            //             }],
-            //             "total_sub_account_balance": "3945034.23",
-            //             "total_sub_account_equity": "3945034.23",
-            //             "total_vault_investments_balance": "3945034.23",
-            //             "total_sub_account_available_balance": "3945034.23",
-            //             "total_usd_notional_invested": "3945034.23"
-            //         }
-            //     }
-            //
-            Boolean accountIsUndefined = java.util.Objects.equals(this.safeString(this.options, "accountId"), null);
-            if (Boolean.TRUE.equals(accountIsUndefined))
+            if ((length != null && length > 1))
             {
-                ((List<Object>)promises).add(this.privateTradingPostFullV1GetSubAccounts());
+                throw new ArgumentsRequired(((this.id + " loadAccountInfos(): multiple sub accounts found, please set the exchange.options[\"accountId\"] to your preferred sub_account_id from this list: ") + this.json(subAccountIds))) ;
             }
-            //
-            //     {
-            //         "sub_account_ids": ["4724219064482495","2095919380","1170592370"]
-            //     }
-            //
-            Object responses = (Helpers.promiseAll(promises)).join();
-            Map<String, Object> result1 = (Map<String, Object>) this.safeDict((responses == null || 0 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(0)), "result", new HashMap<String, Object>() {{}});
-            String mainAccountId = this.safeString(result1, "main_account_id");
-            Helpers.addElementToObject(this.options, "userMainAccountId", mainAccountId);
-            if (Boolean.TRUE.equals(accountIsUndefined))
-            {
-                List<Object> subAccountIds = (List<Object>) this.safeList((responses == null || 1 >= ((List<?>)responses).size() ? null : ((List<?>)responses).get(1)), "sub_account_ids", new ArrayList<Object>(Arrays.asList()));
-                Object length = ((List<?>)subAccountIds).size();
-                if (Helpers.isLessThan(length, 1))
-                {
-                    throw new ArgumentsRequired((this.id + " loadAccountInfos(): no sub accounts found, you might need to create an api-key in GRVT website")) ;
-                }
-                if (Helpers.isGreaterThan(length, 1))
-                {
-                    throw new ArgumentsRequired(((this.id + " loadAccountInfos(): multiple sub accounts found, please set the exchange.options[\"accountId\"] to your preferred sub_account_id from this list: ") + this.json(subAccountIds))) ;
-                }
-                String subAccountId = this.safeString(subAccountIds, 0);
-                Helpers.addElementToObject(this.options, "accountId", subAccountId);
-            }
-            return true;
-        });
+            String subAccountId = this.safeString(subAccountIds, 0);
+            this.options.put("accountId", subAccountId);
+        }
+        return true;
 
     }
 
@@ -2487,50 +2483,50 @@ public class Grvt extends GrvtApi
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @param {string} params.network the network to withdraw on (mandatory)
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    public CompletableFuture<Transaction> withdraw(String code, Object amount, Object address, Object... optionalArgs)
+    public CompletableFuture<Transaction> withdraw(String code, Double amount, String address, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.withdrawCore(code, amount, address, parameters)).thenApply(Transaction::new);
+    }
+
+    private Object withdrawCore(String code, Double amount, String address, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object tag = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            this.checkAddress(address);
-            (this.loadMarketsAndSignIn()).join();
-            String defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
-            Map<String, Object> currency = (Map<String, Object>) this.currency((String) (code));
-            Object request = new HashMap<String, Object>() {{
-                put( "to_eth_address", address );
-                put( "from_account_id", defaultFromAccountId );
-                put( "currency", ((Map<String, Object>)currency).get("id") );
-                put( "num_tokens", Grvt.this.currencyToPrecision((String) (code), amount) );
-                put( "signature", Grvt.this.defaultSignature() );
-            }};
-            List<Object> networkCodequeryVariable = (List<Object>) this.handleNetworkCodeAndParams(parameters);
-            String networkCode = (String) ((List<Object>) networkCodequeryVariable).get(0);
-            var query = ((List<Object>) networkCodequeryVariable).get(1);
-            Object networkId = this.networkCodeToId((String) (networkCode), code);
-            if (java.util.Objects.equals(networkId, null))
-            {
-                throw new BadRequest((this.id + " withdraw() requires a network parameter")) ;
-            }
-            Helpers.addElementToObject(Helpers.GetValue(request, "signature"), "chain_id", networkId);
-            request = this.createSignedRequest(request, "EIP712_WITHDRAWAL_TYPE", currency);
-            Map<String, Object> response = (this.privateTradingPostFullV1Withdrawal(this.extend(request, query))).join();
-            //
-            // {
-            //     "result": {
-            //         "ack": "true"
-            //     }
-            // }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseTransaction((Map<String, Object>) (result), currency);
-        }).thenApply(Transaction::new);
+        this.checkAddress(address, null, null);
+        (this.loadMarketsAndSignIn()).join();
+        String defaultFromAccountId = this.safeString(this.options, "userMainAccountId");
+        Map<String, Object> currency = this.currency(code);
+        List<Object> networkCodequeryVariable = (List<Object>) this.handleNetworkCodeAndParams(parameters);
+        String networkCode = (String) ((List<Object>) networkCodequeryVariable).get(0);
+        Map<String, Object> query = (Map<String, Object>) ((List<Object>) networkCodequeryVariable).get(1);
+        String networkId = this.networkCodeToId(networkCode, code);
+        if (java.util.Objects.equals(networkId, null))
+        {
+            throw new BadRequest((this.id + " withdraw() requires a network parameter")) ;
+        }
+        Map<String, Object> withdrawSignature = this.defaultSignature();
+        withdrawSignature.put("chain_id", networkId);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "to_eth_address", address );
+            put( "from_account_id", defaultFromAccountId );
+            put( "currency", currency.get("id") );
+            put( "num_tokens", Grvt.this.currencyToPrecision(code, amount, null) );
+            put( "signature", withdrawSignature );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1Withdrawal(this.extend(this.createSignedRequest(request, "EIP712_WITHDRAWAL_TYPE", currency, null), query))).join();
+        //
+        // {
+        //     "result": {
+        //         "ack": "true"
+        //     }
+        // }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseTransaction(result, currency);
 
     }
 
@@ -2554,295 +2550,297 @@ public class Grvt extends GrvtApi
      * @param {string} [params.clientOrderId] a unique id for the order
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> createOrder(Object symbol, Object type2, Object side2, Object amount, Object... optionalArgs)
+    public CompletableFuture<Order> createOrder(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
     {
-        final Object type3 = type2;
-        final Object side3 = side2;
-        return BaseExchange.supplyAsync(() -> {
-            Object type = type3;
-            Object side = side3;
-            Object price = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> orderLeg = new HashMap<String, Object>() {{
-                put( "instrument", ((Map<String, Object>)market).get("id") );
-                put( "size", Grvt.this.amountToPrecision(symbol, amount) );
+        return BaseExchange.supplyAsync(() -> this.createOrderCore(symbol, type, side, amount, price, parameters)).thenApply(Order::new);
+    }
+
+    private Object createOrderCore(String symbol, String type, String side, Double amount, Double price, Map<String, Object> parameters)
+    {
+
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> orderLeg = new HashMap<String, Object>() {{
+            put( "instrument", market.get("id") );
+            put( "size", Grvt.this.amountToPrecision(symbol, amount) );
+        }};
+        if (!java.util.Objects.equals(price, null))
+        {
+            orderLeg.put("limit_price", this.priceToPrecision(symbol, price));
+        } else
+        {
+            orderLeg.put("limit_price", null);
+        }
+        if (java.util.Objects.equals(side, "sell"))
+        {
+            orderLeg.put("is_buying_asset", false);
+        } else if (java.util.Objects.equals(side, "buy"))
+        {
+            orderLeg.put("is_buying_asset", true);
+        } else
+        {
+            throw new InvalidOrder((this.id + " createOrder(): order side must be either \"buy\" or \"sell\"")) ;
+        }
+        String clientOrderId = this.safeString(parameters, "clientOrderId");
+        if (java.util.Objects.equals(clientOrderId, null))
+        {
+            clientOrderId = ((String.valueOf(this.nonce()) + "000") + String.valueOf(this.requestId()));
+        }
+        Map<String, Object> paramsOmitted3 = this.omit(parameters, new ArrayList<Object>(Arrays.asList("clientOrderId")));
+        Boolean isMarketOrder = (java.util.Objects.equals(type, "market"));
+        String subAccountId = this.getSubAccountId(paramsOmitted3);
+        Boolean isReduceOnly = this.safeBool(paramsOmitted3, "reduceOnly", false);
+        Map<String, Object> orderMetadata = new HashMap<String, Object>();
+        orderMetadata.put("client_order_id", clientOrderId);
+        Map<String, Object> orderRequest = new HashMap<String, Object>() {{
+            put( "sub_account_id", subAccountId );
+            put( "time_in_force", null );
+            put( "legs", new ArrayList<Object>(Arrays.asList(orderLeg)) );
+            put( "signature", Grvt.this.defaultSignature() );
+            put( "metadata", orderMetadata );
+            put( "is_market", isMarketOrder );
+            put( "post_only", false );
+            put( "reduce_only", isReduceOnly );
+        }};
+        String timeInForce = this.safeStringUpper(paramsOmitted3, "timeInForce", "GOOD_TILL_TIME");
+        Boolean postOnly = this.isPostOnly(isMarketOrder, false, paramsOmitted3);
+        if (Boolean.TRUE.equals(postOnly))
+        {
+            orderRequest.put("post_only", true);
+        }
+        if (java.util.Objects.equals(timeInForce, null))
+        {
+            timeInForce = "GOOD_TILL_TIME";
+        } else
+        {
+            Map<String, Object> tifMap = new HashMap<String, Object>() {{
+                put( "GTC", "GOOD_TILL_TIME" );
+                put( "FOK", "FILL_OR_KILL" );
+                put( "IOC", "IMMEDIATE_OR_CANCEL" );
             }};
-            if (!java.util.Objects.equals(price, null))
-            {
-                ((Map<String, Object>)orderLeg).put("limit_price", this.priceToPrecision(symbol, price));
-            } else
-            {
-                ((Map<String, Object>)orderLeg).put("limit_price", null);
-            }
-            if (java.util.Objects.equals(side, "sell"))
-            {
-                ((Map<String, Object>)orderLeg).put("is_buying_asset", false);
-            } else if (java.util.Objects.equals(side, "buy"))
-            {
-                ((Map<String, Object>)orderLeg).put("is_buying_asset", true);
-            } else
-            {
-                throw new InvalidOrder((this.id + " createOrder(): order side must be either \"buy\" or \"sell\"")) ;
-            }
-            Object clientOrderId = this.safeString(parameters, "clientOrderId");
-            if (java.util.Objects.equals(clientOrderId, null))
-            {
-                clientOrderId = Helpers.add((String.valueOf(this.nonce()) + "000"), String.valueOf(this.requestId()));
-            }
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("clientOrderId")));
-            Boolean isMarketOrder = (java.util.Objects.equals(type, "market"));
-            String subAccountId = this.getSubAccountId((Map<String, Object>) (parameters));
-            Boolean isReduceOnly = (Boolean) this.safeBool(parameters, "reduceOnly", false);
-            final Object finalClientOrderId = clientOrderId;
-            Map<String, Object> orderRequest = new HashMap<String, Object>() {{
-                put( "sub_account_id", subAccountId );
-                put( "time_in_force", null );
-                put( "legs", new ArrayList<Object>(Arrays.asList(orderLeg)) );
-                put( "signature", Grvt.this.defaultSignature() );
-                put( "metadata", new HashMap<String, Object>() {{
-                    put( "client_order_id", finalClientOrderId );
-                }} );
-                put( "is_market", isMarketOrder );
-                put( "post_only", false );
-                put( "reduce_only", isReduceOnly );
-            }};
-            String timeInForce = this.safeStringUpper(parameters, "timeInForce", "GOOD_TILL_TIME");
-            Object postOnly = this.isPostOnly(isMarketOrder, null, parameters);
+            timeInForce = this.safeString(tifMap, timeInForce, timeInForce);
+        }
+        orderRequest.put("time_in_force", timeInForce);
+        if (!Boolean.TRUE.equals(isMarketOrder))
+        {
             if (Boolean.TRUE.equals(postOnly))
             {
-                ((Map<String, Object>)orderRequest).put("post_only", true);
-            }
-            if (java.util.Objects.equals(timeInForce, null))
+                timeInForce = "POST_ONLY";
+            } else if (java.util.Objects.equals(timeInForce, "ioc"))
             {
-                timeInForce = "GOOD_TILL_TIME";
+                timeInForce = "IMMEDIATE_OR_CANCEL";
+            }
+        }
+        Map<String, Object> paramsOmitted2 = this.omit(paramsOmitted3, new ArrayList<Object>(Arrays.asList("reduceOnly", "postOnly", "timeInForce")));
+        // Trigger & SL & TP
+        List<Object> triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable = (List<Object>) this.handleTriggerPricesAndParams(symbol, paramsOmitted2, true);
+        String triggerPrice = (String) ((List<Object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable).get(0);
+        var stopLossPrice = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable).get(1);
+        var takeProfitPrice = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable).get(2);
+        var paramsTriggerPrices = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparamsTriggerPricesVariable).get(3);
+        Boolean isTriggerOrder = (!java.util.Objects.equals(triggerPrice, null) || !java.util.Objects.equals(stopLossPrice, null) || !java.util.Objects.equals(takeProfitPrice, null));
+        if (Boolean.TRUE.equals(isTriggerOrder))
+        {
+            // trigger price
+            Object selectedPrice = null;
+            if (!java.util.Objects.equals(triggerPrice, null))
+            {
+                selectedPrice = triggerPrice;
+            } else if (!java.util.Objects.equals(stopLossPrice, null))
+            {
+                selectedPrice = stopLossPrice;
+            } else if (!java.util.Objects.equals(takeProfitPrice, null))
+            {
+                selectedPrice = takeProfitPrice;
+            }
+            // trigger type
+            String selectedType = null;
+            Boolean isBuy = (java.util.Objects.equals(side, "buy"));
+            if (!java.util.Objects.equals(stopLossPrice, null))
+            {
+                selectedType = ((Boolean.TRUE.equals(isBuy))) ? "STOP_LOSS" : "TAKE_PROFIT";
+            } else if (!java.util.Objects.equals(takeProfitPrice, null))
+            {
+                selectedType = ((Boolean.TRUE.equals(isBuy))) ? "TAKE_PROFIT" : "STOP_LOSS";
             } else
             {
-                Map<String, Object> tifMap = new HashMap<String, Object>() {{
-                    put( "GTC", "GOOD_TILL_TIME" );
-                    put( "FOK", "FILL_OR_KILL" );
-                    put( "IOC", "IMMEDIATE_OR_CANCEL" );
-                }};
-                timeInForce = this.safeString(tifMap, timeInForce, timeInForce);
-            }
-            ((Map<String, Object>)orderRequest).put("time_in_force", timeInForce);
-            if (!Boolean.TRUE.equals(isMarketOrder))
-            {
-                if (Boolean.TRUE.equals(postOnly))
+                String triggerDirection = this.safeString(paramsTriggerPrices, "triggerDirection");
+                if (java.util.Objects.equals(triggerDirection, null))
                 {
-                    timeInForce = "POST_ONLY";
-                } else if (java.util.Objects.equals(timeInForce, "ioc"))
-                {
-                    timeInForce = "IMMEDIATE_OR_CANCEL";
+                    throw new ArgumentsRequired((this.id + " createOrder() requires a triggerDirection parameter when triggerPrice is specified, must be \"ascending\" or \"descending\"")) ;
                 }
-            }
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("reduceOnly", "postOnly", "timeInForce")));
-            // Trigger & SL & TP
-            Object triggerPrice = null;
-            Object stopLossPrice = null;
-            Object takeProfitPrice = null;
-            List<Object> triggerPricestopLossPricetakeProfitPriceparametersVariable = (List<Object>) this.handleTriggerPricesAndParams(symbol, parameters);
-            triggerPrice = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparametersVariable).get(0);
-            stopLossPrice = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparametersVariable).get(1);
-            takeProfitPrice = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparametersVariable).get(2);
-            parameters = ((List<Object>) triggerPricestopLossPricetakeProfitPriceparametersVariable).get(3);
-            if (!java.util.Objects.equals(triggerPrice, null) || !java.util.Objects.equals(stopLossPrice, null) || !java.util.Objects.equals(takeProfitPrice, null))
-            {
-                // trigger price
-                Object selectedPrice = null;
-                if (!java.util.Objects.equals(triggerPrice, null))
+                if (!java.util.Objects.equals(triggerDirection, null))
                 {
-                    selectedPrice = triggerPrice;
-                } else if (!java.util.Objects.equals(stopLossPrice, null))
-                {
-                    selectedPrice = stopLossPrice;
-                } else if (!java.util.Objects.equals(takeProfitPrice, null))
-                {
-                    selectedPrice = takeProfitPrice;
-                }
-                // trigger type
-                String selectedType = null;
-                Boolean isBuy = (java.util.Objects.equals(side, "buy"));
-                if (!java.util.Objects.equals(stopLossPrice, null))
-                {
-                    selectedType = ((Boolean.TRUE.equals(isBuy))) ? "STOP_LOSS" : "TAKE_PROFIT";
-                } else if (!java.util.Objects.equals(takeProfitPrice, null))
-                {
-                    selectedType = ((Boolean.TRUE.equals(isBuy))) ? "TAKE_PROFIT" : "STOP_LOSS";
-                } else
-                {
-                    String triggerDirection = this.safeString(parameters, "triggerDirection");
-                    if (java.util.Objects.equals(triggerDirection, null))
+                    if (java.util.Objects.equals(triggerDirection, "ascending"))
                     {
-                        throw new ArgumentsRequired((this.id + " createOrder() requires a triggerDirection parameter when triggerPrice is specified, must be \"ascending\" or \"descending\"")) ;
-                    }
-                    if (!java.util.Objects.equals(triggerDirection, null))
+                        selectedType = ((Boolean.TRUE.equals(isBuy))) ? "STOP_LOSS" : "TAKE_PROFIT";
+                    } else if (java.util.Objects.equals(triggerDirection, "descending"))
                     {
-                        if (java.util.Objects.equals(triggerDirection, "ascending"))
-                        {
-                            selectedType = ((Boolean.TRUE.equals(isBuy))) ? "STOP_LOSS" : "TAKE_PROFIT";
-                        } else if (java.util.Objects.equals(triggerDirection, "descending"))
-                        {
-                            selectedType = ((Boolean.TRUE.equals(isBuy))) ? "TAKE_PROFIT" : "STOP_LOSS";
-                        }
+                        selectedType = ((Boolean.TRUE.equals(isBuy))) ? "TAKE_PROFIT" : "STOP_LOSS";
                     }
                 }
-                // trigger by
-                String triggerPriceType = this.safeStringUpper(parameters, "triggerPriceType", "LAST");
-                final Object finalSelectedType = selectedType;
-                final Object finalSelectedPrice = selectedPrice;
-                final Object finalParameters = parameters;
-                Helpers.addElementToObject(orderRequest.get("metadata"), "trigger", new HashMap<String, Object>() {{
-        put( "trigger_type", finalSelectedType );
-        put( "tpsl", new HashMap<String, Object>() {{
-            put( "trigger_by", triggerPriceType );
-            put( "trigger_price", finalSelectedPrice );
-            put( "close_position", Grvt.this.safeBool(finalParameters, "closePosition", false) );
-        }} );
-    }});
-                parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("triggerDirection", "triggerPriceType", "closePosition")));
             }
-            String eipType = "EIP712_ORDER_TYPE";
-            Object builderFee = this.safeBool(parameters, "builderFee", this.safeBool(this.options, "builderFee", true));
-            if (java.util.Objects.equals(builderFee, true))
-            {
-                eipType = "EIP712_ORDER_WITH_BUILDER_TYPE";
-                ((Map<String, Object>)orderRequest).put("builder", this.safeString(this.options, "builder"));
-                ((Map<String, Object>)orderRequest).put("builder_fee", this.safeString(this.options, "builderRate"));
-            }
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("builderFee")));
-            Object signedOrderRequest = this.createSignedRequest(orderRequest, eipType);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "order", signedOrderRequest );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1CreateOrder(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "order_id": "0x00",
-            //            "sub_account_id": "2147050003876484",
-            //            "is_market": false,
-            //            "time_in_force": "GOOD_TILL_TIME",
-            //            "post_only": false,
-            //            "reduce_only": false,
-            //            "legs": [
-            //                {
-            //                    "instrument": "BTC_USDT_Perp",
-            //                    "size": "0.001",
-            //                    "limit_price": "50000.0",
-            //                    "is_buying_asset": true
-            //                }
-            //            ],
-            //            "signature": {
-            //                "signer": "0xbf465e6083a43b170791ea29393f60...",
-            //                "r": "0x161826bc2fc43e07b4c1e4aeb01b3e58901f936af10b399e...",
-            //                "s": "0x1b6d09609430ef73cb53dd87dbe73939824409296b3673719...",
-            //                "v": 27,
-            //                "expiration": "1766076771082000000",
-            //                "nonce": 1766076671,
-            //                "chain_id": "0"
-            //            },
-            //            "metadata": {
-            //                "client_order_id": "1766076671",
-            //                "create_time": "1766076671243762741",
-            //                "trigger": {
-            //                    "trigger_type": "UNSPECIFIED",
-            //                    "tpsl": {
-            //                        "trigger_by": "UNSPECIFIED",
-            //                        "trigger_price": "0.0",
-            //                        "close_position": false
-            //                    }
-            //                },
-            //                "broker": "UNSPECIFIED",
-            //                "is_position_transfer": false,
-            //                "allow_crossing": false
-            //            },
-            //            "state": {
-            //                "status": "PENDING",
-            //                "reject_reason": "UNSPECIFIED",
-            //                "book_size": [
-            //                    "0.001"
-            //                ],
-            //                "traded_size": [
-            //                    "0.0"
-            //                ],
-            //                "update_time": "1766076671243762741",
-            //                "avg_fill_price": [
-            //                    "0.0"
-            //                ]
-            //            },
-            //            "builder": "0x00",
-            //            "builder_fee": "0.0"
-            //        }
-            //    }
-            //
-            Map<String, Object> data = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(data, market);
-        }).thenApply(Order::new);
-
-    }
-
-    public Object convertToBigIntCustom(Object x)
-    {
-        return Helpers.parseInt(x);
-    }
-
-    public Object eipMessageForOrder(Map<String, Object> order, String structureType)
-    {
-        String priceMultiplier = "1000000000";
-        List<Object> orderLegs = (List<Object>) this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
-        List<Object> legs = new ArrayList<Object>(Arrays.asList());
-        for (var i = 0; i < ((List<?>)orderLegs).size(); i++)
+            // trigger by
+            String triggerPriceType = this.safeStringUpper(paramsTriggerPrices, "triggerPriceType", "LAST");
+            HashMap<String, Object> mapLiteral3 = new HashMap<String, Object>();
+            mapLiteral3.put("trigger_type", selectedType);
+            HashMap<String, Object> mapLiteral4 = new HashMap<String, Object>();
+            mapLiteral4.put("trigger_by", triggerPriceType);
+            mapLiteral4.put("trigger_price", selectedPrice);
+            mapLiteral4.put("close_position", this.safeBool(paramsTriggerPrices, "closePosition", false));
+            mapLiteral3.put("tpsl", mapLiteral4);
+            orderMetadata.put("trigger", mapLiteral3);
+            orderRequest.put("metadata", orderMetadata);
+        }
+        Object paramsTrigger = paramsTriggerPrices;
+        if (Boolean.TRUE.equals(isTriggerOrder))
         {
-            Object leg = (orderLegs == null || i < 0 || i >= orderLegs.size() ? null : orderLegs.get(i));
-            Map<String, Object> market = (Map<String, Object>) this.market(Helpers.GetValue(leg, "instrument"));
-            Object bigInt10 = this.convertToBigIntCustom("10");
-            Object precisionValue = this.precisionFromString(this.safeString(((Map<String, Object>)market).get("precision"), "base"));
-            Object precisionValueStr = String.valueOf(precisionValue);
-            Object sizeMultiplier = Math.pow(Double.parseDouble(Helpers.toString(bigInt10)), Double.parseDouble(Helpers.toString(this.convertToBigIntCustom(precisionValueStr))));
-            Object size = Helpers.GetValue(leg, "size");
-            List<Object> sizeParts = (List<Object>) Helpers.split(size, ".");
+            paramsTrigger = this.omit(paramsTriggerPrices, new ArrayList<Object>(Arrays.asList("triggerDirection", "triggerPriceType", "closePosition")));
+        }
+        String eipType = "EIP712_ORDER_TYPE";
+        Boolean builderFee = (Boolean) this.safeBool(paramsTrigger, "builderFee", this.safeBool(this.options, "builderFee", true));
+        if (Boolean.TRUE.equals(builderFee))
+        {
+            eipType = "EIP712_ORDER_WITH_BUILDER_TYPE";
+            orderRequest.put("builder", this.safeString(this.options, "builder"));
+            orderRequest.put("builder_fee", this.safeString(this.options, "builderRate"));
+        }
+        Object paramsOmitted = this.omit(paramsTrigger, new ArrayList<Object>(Arrays.asList("builderFee")));
+        Map<String, Object> signedOrderRequest = this.createSignedRequest(orderRequest, eipType, null, null);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "order", signedOrderRequest );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1CreateOrder(this.extend(request, paramsOmitted))).join();
+        //
+        //    {
+        //        "result": {
+        //            "order_id": "0x00",
+        //            "sub_account_id": "2147050003876484",
+        //            "is_market": false,
+        //            "time_in_force": "GOOD_TILL_TIME",
+        //            "post_only": false,
+        //            "reduce_only": false,
+        //            "legs": [
+        //                {
+        //                    "instrument": "BTC_USDT_Perp",
+        //                    "size": "0.001",
+        //                    "limit_price": "50000.0",
+        //                    "is_buying_asset": true
+        //                }
+        //            ],
+        //            "signature": {
+        //                "signer": "0xbf465e6083a43b170791ea29393f60...",
+        //                "r": "0x161826bc2fc43e07b4c1e4aeb01b3e58901f936af10b399e...",
+        //                "s": "0x1b6d09609430ef73cb53dd87dbe73939824409296b3673719...",
+        //                "v": 27,
+        //                "expiration": "1766076771082000000",
+        //                "nonce": 1766076671,
+        //                "chain_id": "0"
+        //            },
+        //            "metadata": {
+        //                "client_order_id": "1766076671",
+        //                "create_time": "1766076671243762741",
+        //                "trigger": {
+        //                    "trigger_type": "UNSPECIFIED",
+        //                    "tpsl": {
+        //                        "trigger_by": "UNSPECIFIED",
+        //                        "trigger_price": "0.0",
+        //                        "close_position": false
+        //                    }
+        //                },
+        //                "broker": "UNSPECIFIED",
+        //                "is_position_transfer": false,
+        //                "allow_crossing": false
+        //            },
+        //            "state": {
+        //                "status": "PENDING",
+        //                "reject_reason": "UNSPECIFIED",
+        //                "book_size": [
+        //                    "0.001"
+        //                ],
+        //                "traded_size": [
+        //                    "0.0"
+        //                ],
+        //                "update_time": "1766076671243762741",
+        //                "avg_fill_price": [
+        //                    "0.0"
+        //                ]
+        //            },
+        //            "builder": "0x00",
+        //            "builder_fee": "0.0"
+        //        }
+        //    }
+        //
+        Map<String, Object> data = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(data, market);
+
+    }
+
+    public Long convertToBigIntCustom(Object x)
+    {
+        return this.parseToInt(x);
+    }
+
+    public Map<String, Object> eipMessageForOrder(Map<String, Object> order, String structureType)
+    {
+        Integer priceMultiplier = 1000000000;
+        List<Map<String, Object>> orderLegs = this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
+        List<Object> legs = new ArrayList<Object>(Arrays.asList());
+        for (var i = 0; i < orderLegs.size(); i++)
+        {
+            Map<String, Object> leg = (Map<String, Object>) (orderLegs == null || i < 0 || i >= orderLegs.size() ? null : orderLegs.get(i));
+            String instrument = this.safeString(leg, "instrument");
+            Map<String, Object> market = this.market(instrument);
+            Integer precisionValue = this.precisionFromString(this.safeString(market.get("precision"), "base"));
+            Double sizeMultiplier = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(precisionValue)));
+            String size = this.safeString(leg, "size");
+            if (java.util.Objects.equals(size, null))
+            {
+                throw new ArgumentsRequired((this.id + " order leg requires a size")) ;
+            }
+            List<Object> sizeParts = new ArrayList<Object>(Arrays.asList(((String)size).split(java.util.regex.Pattern.quote("."))));
             String sizeDec = this.safeString(sizeParts, 1, "");
-            Object sizeDecLength = (((long) sizeDec.length()) + 0L); // php tr
-            Object sizeDecLengthStr = String.valueOf(sizeDecLength);
-            Object sizeInteger = Helpers.divide(Helpers.multiply(this.convertToBigIntCustom(Helpers.replace(((String)size), ".", "")), sizeMultiplier), (Math.pow(Double.parseDouble(Helpers.toString(bigInt10)), Double.parseDouble(Helpers.toString(this.convertToBigIntCustom(sizeDecLengthStr))))));
+            Long sizeDecLength = (((long) sizeDec.length()) + 0L); // php tr
+            Long sizeDigits = this.parseToInt((size == null ? null : ((String)size).replaceFirst(java.util.regex.Pattern.quote("."), "")));
+            Double sizeDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(sizeDecLength)));
+            Double sizeInteger = (((double) (((double) sizeDigits) * ((double) sizeMultiplier))) / ((double) sizeDenominator));
             Map<String, Object> legOrder = new HashMap<String, Object>() {{
-                put( "assetID", Helpers.GetValue(((Map<String, Object>)market).get("info"), "instrument_hash") );
+                put( "assetID", Grvt.this.safeString(market.get("info"), "instrument_hash") );
                 put( "contractSize", Grvt.this.parseToInt(sizeInteger) );
-                put( "isBuyingContract", Helpers.GetValue(leg, "is_buying_asset") );
+                put( "isBuyingContract", leg.get("is_buying_asset") );
             }};
             String limitPrice = this.safeString(leg, "limit_price");
-            if (!java.util.Objects.equals(this.omitZero(limitPrice), null))
+            if ((!java.util.Objects.equals(limitPrice, null)) && (!java.util.Objects.equals(this.omitZero(limitPrice), null)))
             {
-                Object price = Helpers.GetValue(leg, "limit_price");
-                List<Object> limitParts = (List<Object>) Helpers.split(price, ".");
+                String price = limitPrice;
+                List<Object> limitParts = new ArrayList<Object>(Arrays.asList(((String)price).split(java.util.regex.Pattern.quote("."))));
                 String limitDec = this.safeString(limitParts, 1, "");
-                Object limitDecLength = (((long) limitDec.length()) + 0L); // php tr
-                Object limitDecLengthStr = String.valueOf(limitDecLength);
-                Object powerNum = (((java.util.Objects.equals(limitDecLengthStr, "0")))) ? 0 : this.convertToBigIntCustom(limitDecLengthStr);
-                Object priceInteger = (Helpers.divide(Helpers.multiply(this.convertToBigIntCustom(Helpers.replace(((String)price), ".", "")), this.convertToBigIntCustom(priceMultiplier)), (Math.pow(Double.parseDouble(Helpers.toString(bigInt10)), Double.parseDouble(Helpers.toString(powerNum))))));
-                ((Map<String, Object>)legOrder).put("limitPrice", this.parseToInt(priceInteger));
+                Long limitDecLength = (((long) limitDec.length()) + 0L); // php tr
+                Long priceDigits = this.parseToInt((price == null ? null : ((String)price).replaceFirst(java.util.regex.Pattern.quote("."), "")));
+                Double priceDenominator = Math.pow(Double.parseDouble(String.valueOf(10)), Double.parseDouble(String.valueOf(limitDecLength)));
+                Double priceInteger = (((double) (priceDigits * ((long) priceMultiplier))) / ((double) priceDenominator));
+                legOrder.put("limitPrice", this.parseToInt(priceInteger));
             } else
             {
-                ((Map<String, Object>)legOrder).put("limitPrice", 0); // should be zero to validate type-check
+                legOrder.put("limitPrice", 0); // should be zero to validate type-check
             }
-            ((List<Object>)legs).add(legOrder);
+            legs.add(legOrder);
         }
+        Map<String, Object> orderSignature = this.safeDict(order, "signature", new HashMap<String, Object>() {{}});
         Map<String, Object> returnValue = new HashMap<String, Object>() {{
-            put( "subAccountID", ((Map<String, Object>)order).get("sub_account_id") );
-            put( "isMarket", ((Map<String, Object>)order).get("is_market") );
-            put( "timeInForce", Grvt.this.timeInForceToInt((String) (((Map<String, Object>)order).get("time_in_force"))) );
-            put( "postOnly", ((Map<String, Object>)order).get("post_only") );
-            put( "reduceOnly", ((Map<String, Object>)order).get("reduce_only") );
+            put( "subAccountID", order.get("sub_account_id") );
+            put( "isMarket", order.get("is_market") );
+            put( "timeInForce", Grvt.this.timeInForceToInt((String) (order.get("time_in_force"))) );
+            put( "postOnly", order.get("post_only") );
+            put( "reduceOnly", order.get("reduce_only") );
             put( "legs", legs );
-            put( "nonce", Helpers.GetValue(((Map<String, Object>)order).get("signature"), "nonce") );
-            put( "expiration", Helpers.GetValue(((Map<String, Object>)order).get("signature"), "expiration") );
+            put( "nonce", orderSignature.get("nonce") );
+            put( "expiration", orderSignature.get("expiration") );
         }};
         if (java.util.Objects.equals(structureType, "EIP712_ORDER_WITH_BUILDER_TYPE") && Boolean.TRUE.equals(this.safeBool(this.options, "builderFee", true)))
         {
-            ((Map<String, Object>)returnValue).put("builder", ((Map<String, Object>)order).get("builder"));
-            ((Map<String, Object>)returnValue).put("builderFee", this.parseToInt(Helpers.multiply(this.convertToBigIntCustom(this.feeAmountMultiplier()), Helpers.parseFloat(((Map<String, Object>)order).get("builder_fee"))))); // the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            returnValue.put("builder", order.get("builder"));
+            returnValue.put("builderFee", this.parseToInt(Precise.stringMul(this.numberToString(this.feeAmountMultiplier()), this.safeString(order, "builder_fee", "0"))));
         }
         return returnValue;
     }
@@ -2860,83 +2858,77 @@ public class Grvt extends GrvtApi
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public CompletableFuture<List<Trade>> fetchMyTrades(Object... optionalArgs)
+    public CompletableFuture<List<Trade>> fetchMyTrades(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMyTradesCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchMyTradesCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchMyTrades", "paginate");
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDynamic("fetchMyTrades", symbol, since, limit, parameters)).join();
-            }
-            final Object finalParameters = parameters;
-            Object request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (finalParameters)) );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("base", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("base")).add(((Map<String, Object>)market).get("baseId"));
-                ((Map<String, Object>)request).put("quote", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("quote")).add(((Map<String, Object>)market).get("quoteId"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1FillHistory(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "event_time": "1764945709702747558",
-            //                "sub_account_id": "2147050003876484",
-            //                "instrument": "BTC_USDT_Perp",
-            //                "is_buyer": true,
-            //                "is_taker": false,
-            //                "size": "0.001",
-            //                "price": "90000.0",
-            //                "mark_price": "90050.164063298",
-            //                "index_price": "90089.803654938",
-            //                "interest_rate": "0.0",
-            //                "forward_price": "0.0",
-            //                "realized_pnl": "0.0",
-            //                "fee": "-0.00009",
-            //                "fee_rate": "0.0",
-            //                "trade_id": "65424692-2",
-            //                "order_id": "0x01010105034cddc7000000006621285c",
-            //                "venue": "ORDERBOOK",
-            //                "client_order_id": "1375879248",
-            //                "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
-            //                "broker": "UNSPECIFIED",
-            //                "is_rpi": false
-            //            },
-            //            ...
-            //        ],
-            //        "next": ""
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseTrades(result, null, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Trade::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchMyTrades", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDynamic("fetchMyTrades", this::fetchMyTrades, symbol, since, limit, paramsPaginate, null, true)).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(paramsPaginate) );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("base", new ArrayList<Object>(Arrays.asList(market.get("baseId"))));
+            request.put("quote", new ArrayList<Object>(Arrays.asList(market.get("quoteId"))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.privateTradingPostFullV1FillHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "event_time": "1764945709702747558",
+        //                "sub_account_id": "2147050003876484",
+        //                "instrument": "BTC_USDT_Perp",
+        //                "is_buyer": true,
+        //                "is_taker": false,
+        //                "size": "0.001",
+        //                "price": "90000.0",
+        //                "mark_price": "90050.164063298",
+        //                "index_price": "90089.803654938",
+        //                "interest_rate": "0.0",
+        //                "forward_price": "0.0",
+        //                "realized_pnl": "0.0",
+        //                "fee": "-0.00009",
+        //                "fee_rate": "0.0",
+        //                "trade_id": "65424692-2",
+        //                "order_id": "0x01010105034cddc7000000006621285c",
+        //                "venue": "ORDERBOOK",
+        //                "client_order_id": "1375879248",
+        //                "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
+        //                "broker": "UNSPECIFIED",
+        //                "is_rpi": false
+        //            },
+        //            ...
+        //        ],
+        //        "next": ""
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseTrades(result, null, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -2949,67 +2941,69 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public CompletableFuture<List<Position>> fetchPositions(Object... optionalArgs)
+    public CompletableFuture<List<Position>> fetchPositions(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchPositionsCore(symbols, parameters)).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchPositionsCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            if (!java.util.Objects.equals(symbols, null))
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        List<String> symbolsNormalized = this.marketSymbols(symbols, null, true, false, false);
+        if (!java.util.Objects.equals(symbolsNormalized, null))
+        {
+            List<Object> baseIds = new ArrayList<Object>(Arrays.asList());
+            List<Object> quoteIds = new ArrayList<Object>(Arrays.asList());
+            for (var i = 0; i < symbolsNormalized.size(); i++)
             {
-                symbols = this.marketSymbols(symbols);
-                ((Map<String, Object>)request).put("base", new ArrayList<Object>(Arrays.asList()));
-                ((Map<String, Object>)request).put("quote", new ArrayList<Object>(Arrays.asList()));
-                for (var i = 0; i < ((List<?>)symbols).size(); i++)
+                String symbol = (symbolsNormalized == null || i < 0 || i >= symbolsNormalized.size() ? null : symbolsNormalized.get(i));
+                Map<String, Object> market = this.market(symbol);
+                if (!Boolean.TRUE.equals(this.safeBool(market, "contract", false)))
                 {
-                    Object symbol = (symbols == null || i < 0 || i >= ((List<?>)symbols).size() ? null : ((List<?>)symbols).get(i));
-                    Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-                    if (!java.util.Objects.equals(((Map<String, Object>)market).get("contract"), true))
-                    {
-                        throw new BadRequest((this.id + " fetchPositions() supports contract markets only")) ;
-                    }
-                    ((List<Object>)((Map<String, Object>)request).get("base")).add(((Map<String, Object>)market).get("baseId"));
-                    ((List<Object>)((Map<String, Object>)request).get("quote")).add(((Map<String, Object>)market).get("quoteId"));
+                    throw new BadRequest((this.id + " fetchPositions() supports contract markets only")) ;
                 }
+                baseIds.add(market.get("baseId"));
+                quoteIds.add(market.get("quoteId"));
             }
-            Map<String, Object> response = (this.privateTradingPostFullV1Positions(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "event_time": "1765258069092857642",
-            //                "sub_account_id": "2147050003876484",
-            //                "instrument": "BTC_USDT_Perp",
-            //                "size": "0.001",
-            //                "notional": "89.8169",
-            //                "entry_price": "90000.0",
-            //                "exit_price": "0.0",
-            //                "mark_price": "89816.900008979",
-            //                "unrealized_pnl": "-0.183099",
-            //                "realized_pnl": "0.0",
-            //                "total_pnl": "-0.183099",
-            //                "roi": "-0.2034",
-            //                "quote_index_price": "1.00017885",
-            //                "est_liquidation_price": "77951.450008979",
-            //                "leverage": "28.0",
-            //                "cumulative_fee": "-0.00009",
-            //                "cumulative_realized_funding_payment": "0.033862"
-            //            }
-            //        ]
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parsePositions(result, symbols);
-        }).thenApply(res -> ((List<?>) res).stream().map(Position::new).collect(Collectors.toList()));
+            request.put("base", baseIds);
+            request.put("quote", quoteIds);
+        }
+        Map<String, Object> response = (this.privateTradingPostFullV1Positions(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "event_time": "1765258069092857642",
+        //                "sub_account_id": "2147050003876484",
+        //                "instrument": "BTC_USDT_Perp",
+        //                "size": "0.001",
+        //                "notional": "89.8169",
+        //                "entry_price": "90000.0",
+        //                "exit_price": "0.0",
+        //                "mark_price": "89816.900008979",
+        //                "unrealized_pnl": "-0.183099",
+        //                "realized_pnl": "0.0",
+        //                "total_pnl": "-0.183099",
+        //                "roi": "-0.2034",
+        //                "quote_index_price": "1.00017885",
+        //                "est_liquidation_price": "77951.450008979",
+        //                "leverage": "28.0",
+        //                "cumulative_fee": "-0.00009",
+        //                "cumulative_realized_funding_payment": "0.033862"
+        //            }
+        //        ]
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parsePositions(result, symbolsNormalized, new HashMap<String, Object>() {{}});
 
     }
 
-    public Object parsePosition(Map<String, Object> position, Object... optionalArgs)
+    public Map<String, Object> parsePosition(Map<String, Object> position, Map<String, Object> market)
     {
         //
         //            {
@@ -3032,41 +3026,52 @@ public class Grvt extends GrvtApi
         //                "cumulative_realized_funding_payment": "0.033862"
         //            }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(position, "instrument");
         Long timestamp = this.safeIntegerProduct(position, "event_time", 0.000001);
         String sizeRaw = this.safeString(position, "size");
-        Object isLong = (Precise.stringGe(sizeRaw, "0"));
-        String side = ((Boolean.TRUE.equals(isLong))) ? "long" : "short";
-        return this.safePosition((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "info", position );
-            put( "id", null );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
-            put( "notional", Grvt.this.parseNumber(Precise.stringAbs(Grvt.this.safeString(position, "notional"))) );
-            put( "marginMode", null );
-            put( "liquidationPrice", Grvt.this.safeNumber(position, "est_liquidation_price") );
-            put( "entryPrice", Grvt.this.safeNumber(position, "entry_price") );
-            put( "unrealizedPnl", Grvt.this.safeNumber(position, "unrealized_pnl") );
-            put( "realizedPnl", Grvt.this.safeNumber(position, "realized_pnl") );
-            put( "percentage", null );
-            put( "contracts", Grvt.this.parseNumber(Precise.stringAbs(sizeRaw)) );
-            put( "markPrice", Grvt.this.safeNumber(position, "mark_price") );
-            put( "lastPrice", null );
-            put( "side", side );
-            put( "hedged", null );
-            put( "timestamp", timestamp );
-            put( "datetime", Grvt.this.iso8601(timestamp) );
-            put( "lastUpdateTimestamp", Grvt.this.safeInteger(position, "lastUpdateTime") );
-            put( "maintenanceMargin", Grvt.this.safeNumber(position, "maintenanceMargin") );
-            put( "maintenanceMarginPercentage", null );
-            put( "collateral", null );
-            put( "initialMargin", Grvt.this.safeNumber(position, "initialMargin") );
-            put( "initialMarginPercentage", null );
-            put( "leverage", Grvt.this.safeNumber(position, "leverage") );
-            put( "marginRatio", null );
-            put( "stopLossPrice", null );
-            put( "takeProfitPrice", null );
-        }}));
+        Boolean isLong = (Precise.stringGe(sizeRaw, "0"));
+        String side = "short";
+        if (Boolean.TRUE.equals(isLong))
+        {
+            side = "long";
+        }
+        // isolated_balance is the wallet balance reserved for the isolated position
+        String marginMode = this.safeStringLower(position, "margin_type");
+        Double positionMargin = null;
+        if (java.util.Objects.equals(marginMode, "isolated"))
+        {
+            positionMargin = this.safeNumber(position, "isolated_balance", null);
+        }
+        HashMap<String, Object> mapLiteral5 = new HashMap<String, Object>();
+        mapLiteral5.put("info", position);
+        mapLiteral5.put("id", null);
+        mapLiteral5.put("symbol", this.safeSymbol(marketId, market, null, null));
+        mapLiteral5.put("notional", this.parseNumber(Precise.stringAbs(this.safeString(position, "notional"))));
+        mapLiteral5.put("marginMode", marginMode);
+        mapLiteral5.put("liquidationPrice", this.safeNumber(position, "est_liquidation_price", null));
+        mapLiteral5.put("entryPrice", this.safeNumber(position, "entry_price", null));
+        mapLiteral5.put("unrealizedPnl", this.safeNumber(position, "unrealized_pnl", null));
+        mapLiteral5.put("realizedPnl", this.safeNumber(position, "realized_pnl", null));
+        mapLiteral5.put("percentage", null);
+        mapLiteral5.put("contracts", this.parseNumber(Precise.stringAbs(sizeRaw)));
+        mapLiteral5.put("markPrice", this.safeNumber(position, "mark_price", null));
+        mapLiteral5.put("lastPrice", null);
+        mapLiteral5.put("side", side);
+        mapLiteral5.put("hedged", null);
+        mapLiteral5.put("timestamp", timestamp);
+        mapLiteral5.put("datetime", this.iso8601(timestamp));
+        mapLiteral5.put("lastUpdateTimestamp", this.safeInteger(position, "lastUpdateTime"));
+        mapLiteral5.put("maintenanceMargin", this.safeNumber2(position, "isolated_mm", "maintenanceMargin", null));
+        mapLiteral5.put("maintenanceMarginPercentage", null);
+        mapLiteral5.put("positionMargin", positionMargin);
+        mapLiteral5.put("collateral", null);
+        mapLiteral5.put("initialMargin", this.safeNumber2(position, "isolated_im", "initialMargin", null));
+        mapLiteral5.put("initialMarginPercentage", null);
+        mapLiteral5.put("leverage", this.safeNumber(position, "leverage", null));
+        mapLiteral5.put("marginRatio", null);
+        mapLiteral5.put("stopLossPrice", null);
+        mapLiteral5.put("takeProfitPrice", null);
+        return this.safePosition(mapLiteral5);
     }
 
     /**
@@ -3078,32 +3083,32 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public CompletableFuture<Leverages> fetchLeverages(Object... optionalArgs)
+    public CompletableFuture<Leverages> fetchLeverages(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchLeveragesCore(symbols, parameters)).thenApply(Leverages::new);
+    }
+
+    private Object fetchLeveragesCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1GetAllInitialLeverage(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "results": [
-            //            {
-            //                "instrument": "AAVE_USDT_Perp",
-            //                "leverage": "10.0",
-            //                "min_leverage": "1.0",
-            //                "max_leverage": "50.0",
-            //                "margin_type": "CROSS"
-            //            },
-            //
-            List<Object> results = (List<Object>) this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
-            return this.parseLeverages(results, symbols);
-        }).thenApply(Leverages::new);
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1GetAllInitialLeverage(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "results": [
+        //            {
+        //                "instrument": "AAVE_USDT_Perp",
+        //                "leverage": "10.0",
+        //                "min_leverage": "1.0",
+        //                "max_leverage": "50.0",
+        //                "margin_type": "CROSS"
+        //            },
+        //
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
+        return this.parseLeverages(results, symbols, null, null);
 
     }
 
@@ -3117,36 +3122,36 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public CompletableFuture<Object> setLeverage(Object leverage, Object... optionalArgs)
+    public CompletableFuture<Map<String, Object>> setLeverage(Long leverage, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.setLeverageCore(leverage, symbol, parameters));
+    }
+
+    private Map<String, Object> setLeverageCore(Long leverage, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            if (java.util.Objects.equals(symbol, null))
-            {
-                throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument")) ;
-            }
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-                put( "instrument", ((Map<String, Object>)market).get("id") );
-                put( "leverage", Grvt.this.numberToString(leverage) );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1SetInitialLeverage(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "success": true
-            //    }
-            //
-            return this.parseLeverage((Map<String, Object>) (response), market);
-        });
+        if (java.util.Objects.equals(symbol, null))
+        {
+            throw new ArgumentsRequired((this.id + " setLeverage() requires a symbol argument")) ;
+        }
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> market = this.market(symbol);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+            put( "instrument", market.get("id") );
+            put( "leverage", Grvt.this.numberToString(leverage) );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1SetInitialLeverage(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "success": true
+        //    }
+        //
+        return this.parseLeverage(response, market);
 
     }
 
-    public Object parseLeverage(Map<String, Object> leverage, Object... optionalArgs)
+    public Map<String, Object> parseLeverage(Map<String, Object> leverage, Map<String, Object> market)
     {
         //
         // setLeverage
@@ -3165,13 +3170,12 @@ public class Grvt extends GrvtApi
         //         "margin_type": "CROSS"
         //     }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(leverage, "instrument");
-        Double leverageValue = this.safeNumber(leverage, "leverage");
+        Double leverageValue = this.safeNumber(leverage, "leverage", null);
         String marginType = this.safeStringLower(leverage, "margin_type");
         return new HashMap<String, Object>() {{
             put( "info", leverage );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
+            put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
             put( "marginMode", marginType );
             put( "longLeverage", leverageValue );
             put( "shortLeverage", leverageValue );
@@ -3187,36 +3191,36 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [margin mode structures]{@link https://docs.ccxt.com/?id=margin-mode-structure}
      */
-    public CompletableFuture<MarginModes> fetchMarginModes(Object... optionalArgs)
+    public CompletableFuture<MarginModes> fetchMarginModes(List<String> symbols, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchMarginModesCore(symbols, parameters)).thenApply(MarginModes::new);
+    }
+
+    private Object fetchMarginModesCore(List<String> symbols, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbols = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1GetAllInitialLeverage(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "results": [
-            //            {
-            //                "instrument": "AAVE_USDT_Perp",
-            //                "leverage": "10.0",
-            //                "min_leverage": "1.0",
-            //                "max_leverage": "50.0",
-            //                "margin_type": "CROSS"
-            //            },
-            //
-            List<Object> results = (List<Object>) this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
-            return this.parseLeverages(results, symbols);
-        }).thenApply(MarginModes::new);
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1GetAllInitialLeverage(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "results": [
+        //            {
+        //                "instrument": "AAVE_USDT_Perp",
+        //                "leverage": "10.0",
+        //                "min_leverage": "1.0",
+        //                "max_leverage": "50.0",
+        //                "margin_type": "CROSS"
+        //            },
+        //
+        List<Object> results = this.safeList(response, "results", new ArrayList<Object>(Arrays.asList()));
+        return this.parseLeverages(results, symbols, null, null);
 
     }
 
-    public Object parseMarginMode(Map<String, Object> marginMode, Object... optionalArgs)
+    public Map<String, Object> parseMarginMode(Map<String, Object> marginMode, Map<String, Object> market)
     {
         //
         // fetchMarginModes
@@ -3229,11 +3233,10 @@ public class Grvt extends GrvtApi
         //                "margin_type": "CROSS"
         //            },
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(marginMode, "symbol");
         return new HashMap<String, Object>() {{
             put( "info", marginMode );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
+            put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
             put( "marginMode", Grvt.this.safeStringLower(marginMode, "margin_type") );
         }};
     }
@@ -3251,72 +3254,66 @@ public class Grvt extends GrvtApi
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} a [funding history structure]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(Object... optionalArgs)
+    public CompletableFuture<List<FundingHistory>> fetchFundingHistory(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchFundingHistoryCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchFundingHistoryCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Object paginate = false;
-            List<Object> paginateparametersVariable = (List<Object>) this.handleOptionAndParams(parameters, "fetchFundingHistory", "paginate");
-            paginate = ((List<Object>) paginateparametersVariable).get(0);
-            parameters = ((List<Object>) paginateparametersVariable).get(1);
-            if (Boolean.TRUE.equals(paginate))
-            {
-                return (this.fetchPaginatedCallDynamic("fetchFundingHistory", symbol, since, limit, parameters, 1000)).join();
-            }
-            final Object finalParameters = parameters;
-            Object request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (finalParameters)) );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("base", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("base")).add(((Map<String, Object>)market).get("baseId"));
-                ((Map<String, Object>)request).put("quote", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("quote")).add(((Map<String, Object>)market).get("quoteId"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1FundingPaymentHistory(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "event_time": "1765267200004987902",
-            //                "sub_account_id": "2147050003876484",
-            //                "instrument": "BTC_USDT_Perp",
-            //                "currency": "USDT",
-            //                "amount": "-0.004522",
-            //                "tx_id": "66625184"
-            //            },
-            //            ..
-            //        ],
-            //        "next": ""
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseIncomes(result, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(FundingHistory::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Pair<Boolean, Map<String, Object>> paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchFundingHistory", "paginate", false);
+        Boolean paginate = paginateparamsPaginateVariable.first();
+        Map<String, Object> paramsPaginate = paginateparamsPaginateVariable.second();
+        if (Boolean.TRUE.equals(paginate))
+        {
+            return (this.fetchPaginatedCallDynamic("fetchFundingHistory", this::fetchFundingHistory, symbol, since, limit, paramsPaginate, 1000L, true)).join();
+        }
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(paramsPaginate) );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("base", new ArrayList<Object>(Arrays.asList(market.get("baseId"))));
+            request.put("quote", new ArrayList<Object>(Arrays.asList(market.get("quoteId"))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, paramsPaginate, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.privateTradingPostFullV1FundingPaymentHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "event_time": "1765267200004987902",
+        //                "sub_account_id": "2147050003876484",
+        //                "instrument": "BTC_USDT_Perp",
+        //                "currency": "USDT",
+        //                "amount": "-0.004522",
+        //                "tx_id": "66625184"
+        //            },
+        //            ..
+        //        ],
+        //        "next": ""
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseIncomes(result, market, since, limit);
 
     }
 
-    public Object parseIncome(Object income, Object... optionalArgs)
+    public Map<String, Object> parseIncome(Map<String, Object> income, Map<String, Object> market)
     {
         //
         //            {
@@ -3328,18 +3325,17 @@ public class Grvt extends GrvtApi
         //                "tx_id": "66625184"
         //            }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
         String marketId = this.safeString(income, "instrument");
         String currencyId = this.safeString(income, "currency");
         Long timestamp = this.safeIntegerProduct(income, "event_time", 0.000001);
         return new HashMap<String, Object>() {{
             put( "info", income );
-            put( "symbol", Grvt.this.safeSymbol(marketId, market) );
-            put( "code", Grvt.this.safeCurrencyCode(currencyId) );
+            put( "symbol", Grvt.this.safeSymbol(marketId, market, null, null) );
+            put( "code", Grvt.this.safeCurrencyCode(currencyId, null) );
             put( "timestamp", timestamp );
             put( "datetime", Grvt.this.iso8601(timestamp) );
             put( "id", Grvt.this.safeString(income, "tx_id") );
-            put( "amount", Grvt.this.safeNumber(income, "amount") );
+            put( "amount", Grvt.this.safeNumber(income, "amount", null) );
         }};
     }
 
@@ -3355,106 +3351,102 @@ public class Grvt extends GrvtApi
      * @param {int} [params.until] timestamp in ms of the latest item
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            String subAccountId = this.getSubAccountId((Map<String, Object>) (parameters));
-            Object request = new HashMap<String, Object>() {{
-                put( "sub_account_id", subAccountId );
-            }};
-            Object market = null;
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                market = this.market(symbol);
-                ((Map<String, Object>)request).put("base", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("base")).add(((Map<String, Object>)market).get("baseId"));
-                ((Map<String, Object>)request).put("quote", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("quote")).add(((Map<String, Object>)market).get("quoteId"));
-            }
-            if (!java.util.Objects.equals(limit, null))
-            {
-                ((Map<String, Object>)request).put("limit", Helpers.mathMin(limit, 1000));
-            }
-            List<Object> requestparametersVariable = (List<Object>) this.handleUntilOptionString("end_time", (Map<String, Object>) (request), parameters, 1000000);
-            request = ((List<Object>) requestparametersVariable).get(0);
-            parameters = ((List<Object>) requestparametersVariable).get(1);
-            if (!java.util.Objects.equals(since, null))
-            {
-                ((Map<String, Object>)request).put("start_time", this.numberToString(Helpers.multiply(since, 1000000)));
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1OrderHistory(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "order_id": "0x01010105034cddc7000000006621285c",
-            //                "sub_account_id": "2147050003876484",
-            //                "is_market": false,
-            //                "time_in_force": "GOOD_TILL_TIME",
-            //                "post_only": false,
-            //                "reduce_only": false,
-            //                "legs": [
-            //                    {
-            //                        "instrument": "BTC_USDT_Perp",
-            //                        "size": "0.001",
-            //                        "limit_price": "90000.0",
-            //                        "is_buying_asset": true
-            //                    }
-            //                ],
-            //                "signature": {
-            //                    "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
-            //                    "r": "0x2d567b0a04525baf0bbd792db3bb3a28c1bcc5e95936f6dc2515a28ad8529313",
-            //                    "s": "0x0bc2468d96c819c8de005aa7bebfb58eecb34dd7a1bae1e81e74c7b8bc4cddc7",
-            //                    "v": "27",
-            //                    "expiration": "1767455222801000000",
-            //                    "nonce": "1375879248",
-            //                    "chain_id": "0"
-            //                },
-            //                "metadata": {
-            //                    "client_order_id": "1375879248",
-            //                    "create_time": "1764863234474424590",
-            //                    "trigger": {
-            //                        "trigger_type": "UNSPECIFIED",
-            //                        "tpsl": {
-            //                            "trigger_by": "UNSPECIFIED",
-            //                            "trigger_price": "0.0",
-            //                            "close_position": false
-            //                        }
-            //                    },
-            //                    "broker": "UNSPECIFIED",
-            //                    "is_position_transfer": false,
-            //                    "allow_crossing": false
-            //                },
-            //                "state": {
-            //                    "status": "FILLED",
-            //                    "reject_reason": "UNSPECIFIED",
-            //                    "book_size": [
-            //                        "0.0"
-            //                    ],
-            //                    "traded_size": [
-            //                        "0.001"
-            //                    ],
-            //                    "update_time": "1764945709704912003",
-            //                    "avg_fill_price": [
-            //                        "90000.0"
-            //                    ]
-            //                }
-            //            },
-            //            ...
-            //        ],
-            //        "next": ""
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOrders(result, market, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        String subAccountId = this.getSubAccountId(parameters);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", subAccountId );
+        }};
+        Map<String, Object> market = null;
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            market = this.market(symbol);
+            request.put("base", new ArrayList<Object>(Arrays.asList(market.get("baseId"))));
+            request.put("quote", new ArrayList<Object>(Arrays.asList(market.get("quoteId"))));
+        }
+        if (!java.util.Objects.equals(limit, null))
+        {
+            request.put("limit", Math.min(limit, 1000));
+        }
+        if (!java.util.Objects.equals(since, null))
+        {
+            request.put("start_time", this.numberToString((since * 1000000L)));
+        }
+        Pair<Map<String, Object>, Map<String, Object>> requestUntilOptionStringparamsUntilOptionStringVariable = this.handleUntilOptionString("end_time", request, parameters, 1000000L);
+        Map<String, Object> requestUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.first();
+        Map<String, Object> paramsUntilOptionString = requestUntilOptionStringparamsUntilOptionStringVariable.second();
+        Map<String, Object> response = (this.privateTradingPostFullV1OrderHistory(this.extend(requestUntilOptionString, paramsUntilOptionString))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "order_id": "0x01010105034cddc7000000006621285c",
+        //                "sub_account_id": "2147050003876484",
+        //                "is_market": false,
+        //                "time_in_force": "GOOD_TILL_TIME",
+        //                "post_only": false,
+        //                "reduce_only": false,
+        //                "legs": [
+        //                    {
+        //                        "instrument": "BTC_USDT_Perp",
+        //                        "size": "0.001",
+        //                        "limit_price": "90000.0",
+        //                        "is_buying_asset": true
+        //                    }
+        //                ],
+        //                "signature": {
+        //                    "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
+        //                    "r": "0x2d567b0a04525baf0bbd792db3bb3a28c1bcc5e95936f6dc2515a28ad8529313",
+        //                    "s": "0x0bc2468d96c819c8de005aa7bebfb58eecb34dd7a1bae1e81e74c7b8bc4cddc7",
+        //                    "v": "27",
+        //                    "expiration": "1767455222801000000",
+        //                    "nonce": "1375879248",
+        //                    "chain_id": "0"
+        //                },
+        //                "metadata": {
+        //                    "client_order_id": "1375879248",
+        //                    "create_time": "1764863234474424590",
+        //                    "trigger": {
+        //                        "trigger_type": "UNSPECIFIED",
+        //                        "tpsl": {
+        //                            "trigger_by": "UNSPECIFIED",
+        //                            "trigger_price": "0.0",
+        //                            "close_position": false
+        //                        }
+        //                    },
+        //                    "broker": "UNSPECIFIED",
+        //                    "is_position_transfer": false,
+        //                    "allow_crossing": false
+        //                },
+        //                "state": {
+        //                    "status": "FILLED",
+        //                    "reject_reason": "UNSPECIFIED",
+        //                    "book_size": [
+        //                        "0.0"
+        //                    ],
+        //                    "traded_size": [
+        //                        "0.001"
+        //                    ],
+        //                    "update_time": "1764945709704912003",
+        //                    "avg_fill_price": [
+        //                        "90000.0"
+        //                    ]
+        //                }
+        //            },
+        //            ...
+        //        ],
+        //        "next": ""
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOrders(result, market, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -3469,83 +3461,81 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> fetchOpenOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> fetchOpenOrders(String symbol, Long since, Long limit, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOpenOrdersCore(symbol, since, limit, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object fetchOpenOrdersCore(String symbol, Long since, Long limit, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object since = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-            Object limit = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            Map<String, Object> response = (this.privateTradingPostFullV1OpenOrders(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": [
-            //            {
-            //                "order_id": "0x0101010503e693410000000069530a7d",
-            //                "sub_account_id": "2147050003876484",
-            //                "is_market": false,
-            //                "time_in_force": "GOOD_TILL_TIME",
-            //                "post_only": false,
-            //                "reduce_only": false,
-            //                "legs": [
-            //                    {
-            //                        "instrument": "BTC_USDT_Perp",
-            //                        "size": "0.002",
-            //                        "limit_price": "88123.0",
-            //                        "is_buying_asset": true
-            //                    }
-            //                ],
-            //                "signature": {
-            //                    "signer": "0x0982ebb82523fd20d1347d59f5a989ed84caa4b5",
-            //                    "r": "0x22b13e5bc7c8d6793db9d0adf6a51340437292baf83aa4f89a01a3c0c1fef4a8",
-            //                    "s": "0x46ecd483126c388cc933022979a9636670f64af3773d04a84ecbeac423e69341",
-            //                    "v": "28",
-            //                    "expiration": "1767871961406000000",
-            //                    "nonce": "588129369",
-            //                    "chain_id": "0"
-            //                },
-            //                "metadata": {
-            //                    "client_order_id": "588129369",
-            //                    "create_time": "1765279966899943792",
-            //                    "trigger": {
-            //                        "trigger_type": "UNSPECIFIED",
-            //                        "tpsl": {
-            //                            "trigger_by": "UNSPECIFIED",
-            //                            "trigger_price": "0.0",
-            //                            "close_position": false
-            //                        }
-            //                    },
-            //                    "broker": "UNSPECIFIED",
-            //                    "is_position_transfer": false,
-            //                    "allow_crossing": false
-            //                },
-            //                "state": {
-            //                    "status": "OPEN",
-            //                    "reject_reason": "UNSPECIFIED",
-            //                    "book_size": [
-            //                        "0.002"
-            //                    ],
-            //                    "traded_size": [
-            //                        "0.0"
-            //                    ],
-            //                    "update_time": "1765279966899943792",
-            //                    "avg_fill_price": [
-            //                        "0.0"
-            //                    ]
-            //                }
-            //            }
-            //        ]
-            //    }
-            //
-            List<Object> result = (List<Object>) this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
-            return this.parseOrders(result, null, since, limit);
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        Map<String, Object> response = (this.privateTradingPostFullV1OpenOrders(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": [
+        //            {
+        //                "order_id": "0x0101010503e693410000000069530a7d",
+        //                "sub_account_id": "2147050003876484",
+        //                "is_market": false,
+        //                "time_in_force": "GOOD_TILL_TIME",
+        //                "post_only": false,
+        //                "reduce_only": false,
+        //                "legs": [
+        //                    {
+        //                        "instrument": "BTC_USDT_Perp",
+        //                        "size": "0.002",
+        //                        "limit_price": "88123.0",
+        //                        "is_buying_asset": true
+        //                    }
+        //                ],
+        //                "signature": {
+        //                    "signer": "0x0982ebb82523fd20d1347d59f5a989ed84caa4b5",
+        //                    "r": "0x22b13e5bc7c8d6793db9d0adf6a51340437292baf83aa4f89a01a3c0c1fef4a8",
+        //                    "s": "0x46ecd483126c388cc933022979a9636670f64af3773d04a84ecbeac423e69341",
+        //                    "v": "28",
+        //                    "expiration": "1767871961406000000",
+        //                    "nonce": "588129369",
+        //                    "chain_id": "0"
+        //                },
+        //                "metadata": {
+        //                    "client_order_id": "588129369",
+        //                    "create_time": "1765279966899943792",
+        //                    "trigger": {
+        //                        "trigger_type": "UNSPECIFIED",
+        //                        "tpsl": {
+        //                            "trigger_by": "UNSPECIFIED",
+        //                            "trigger_price": "0.0",
+        //                            "close_position": false
+        //                        }
+        //                    },
+        //                    "broker": "UNSPECIFIED",
+        //                    "is_position_transfer": false,
+        //                    "allow_crossing": false
+        //                },
+        //                "state": {
+        //                    "status": "OPEN",
+        //                    "reject_reason": "UNSPECIFIED",
+        //                    "book_size": [
+        //                        "0.002"
+        //                    ],
+        //                    "traded_size": [
+        //                        "0.0"
+        //                    ],
+        //                    "update_time": "1765279966899943792",
+        //                    "avg_fill_price": [
+        //                        "0.0"
+        //                    ]
+        //                }
+        //            }
+        //        ]
+        //    }
+        //
+        List<Object> result = this.safeList(response, "result", new ArrayList<Object>(Arrays.asList()));
+        return this.parseOrders(result, null, since, limit, new HashMap<String, Object>() {{}});
 
     }
 
@@ -3560,93 +3550,93 @@ public class Grvt extends GrvtApi
      * @param {string} [params.clientOrderId] client order id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> fetchOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> fetchOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.fetchOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object fetchOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            String subAccountId = this.getSubAccountId((Map<String, Object>) (parameters));
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", subAccountId );
-            }};
-            String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
-            if (!java.util.Objects.equals(clientOrderId, null))
-            {
-                parameters = this.omit(parameters, "clientOrderId", "client_order_id");
-                ((Map<String, Object>)request).put("client_order_id", clientOrderId);
-            } else
-            {
-                ((Map<String, Object>)request).put("order_id", id);
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1Order(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "order_id": "0x01010105034cddc7000000006621285c",
-            //            "sub_account_id": "2147050003876484",
-            //            "is_market": false,
-            //            "time_in_force": "GOOD_TILL_TIME",
-            //            "post_only": false,
-            //            "reduce_only": false,
-            //            "legs": [
-            //                {
-            //                    "instrument": "BTC_USDT_Perp",
-            //                    "size": "0.001",
-            //                    "limit_price": "90000.0",
-            //                    "is_buying_asset": true
-            //                }
-            //            ],
-            //            "signature": {
-            //                "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
-            //                "r": "0x2d567b0a04525baf0bbd792db3bb3a28c1bcc5e95936f6dc2515a28ad8529313",
-            //                "s": "0x0bc2468d96c819c8de005aa7bebfb58eecb34dd7a1bae1e81e74c7b8bc4cddc7",
-            //                "v": "27",
-            //                "expiration": "1767455222801000000",
-            //                "nonce": "1375879248",
-            //                "chain_id": "0"
-            //            },
-            //            "metadata": {
-            //                "client_order_id": "1375879248",
-            //                "create_time": "1764863234474424590",
-            //                "trigger": {
-            //                    "trigger_type": "UNSPECIFIED",
-            //                    "tpsl": {
-            //                        "trigger_by": "UNSPECIFIED",
-            //                        "trigger_price": "0.0",
-            //                        "close_position": false
-            //                    }
-            //                },
-            //                "broker": "UNSPECIFIED",
-            //                "is_position_transfer": false,
-            //                "allow_crossing": false
-            //            },
-            //            "state": {
-            //                "status": "FILLED",
-            //                "reject_reason": "UNSPECIFIED",
-            //                "book_size": [
-            //                    "0.0"
-            //                ],
-            //                "traded_size": [
-            //                    "0.001"
-            //                ],
-            //                "update_time": "1764945709704912003",
-            //                "avg_fill_price": [
-            //                    "90000.0"
-            //                ]
-            //            }
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(result);
-        }).thenApply(Order::new);
+        (this.loadMarketsAndSignIn()).join();
+        String subAccountId = this.getSubAccountId(parameters);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", subAccountId );
+        }};
+        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
+        if (!java.util.Objects.equals(clientOrderId, null))
+        {
+            request.put("client_order_id", clientOrderId);
+        } else
+        {
+            request.put("order_id", id);
+        }
+        Map<String, Object> paramsOmitted = (((!java.util.Objects.equals(clientOrderId, null)))) ? this.omit(parameters, "clientOrderId", "client_order_id") : parameters;
+        Map<String, Object> response = (this.privateTradingPostFullV1Order(this.extend(request, paramsOmitted))).join();
+        //
+        //    {
+        //        "result": {
+        //            "order_id": "0x01010105034cddc7000000006621285c",
+        //            "sub_account_id": "2147050003876484",
+        //            "is_market": false,
+        //            "time_in_force": "GOOD_TILL_TIME",
+        //            "post_only": false,
+        //            "reduce_only": false,
+        //            "legs": [
+        //                {
+        //                    "instrument": "BTC_USDT_Perp",
+        //                    "size": "0.001",
+        //                    "limit_price": "90000.0",
+        //                    "is_buying_asset": true
+        //                }
+        //            ],
+        //            "signature": {
+        //                "signer": "0x42c9f56f2c9da534f64b8806d64813b29c62a01d",
+        //                "r": "0x2d567b0a04525baf0bbd792db3bb3a28c1bcc5e95936f6dc2515a28ad8529313",
+        //                "s": "0x0bc2468d96c819c8de005aa7bebfb58eecb34dd7a1bae1e81e74c7b8bc4cddc7",
+        //                "v": "27",
+        //                "expiration": "1767455222801000000",
+        //                "nonce": "1375879248",
+        //                "chain_id": "0"
+        //            },
+        //            "metadata": {
+        //                "client_order_id": "1375879248",
+        //                "create_time": "1764863234474424590",
+        //                "trigger": {
+        //                    "trigger_type": "UNSPECIFIED",
+        //                    "tpsl": {
+        //                        "trigger_by": "UNSPECIFIED",
+        //                        "trigger_price": "0.0",
+        //                        "close_position": false
+        //                    }
+        //                },
+        //                "broker": "UNSPECIFIED",
+        //                "is_position_transfer": false,
+        //                "allow_crossing": false
+        //            },
+        //            "state": {
+        //                "status": "FILLED",
+        //                "reject_reason": "UNSPECIFIED",
+        //                "book_size": [
+        //                    "0.0"
+        //                ],
+        //                "traded_size": [
+        //                    "0.001"
+        //                ],
+        //                "update_time": "1764945709704912003",
+        //                "avg_fill_price": [
+        //                    "90000.0"
+        //                ]
+        //            }
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(result, null);
 
     }
 
-    public Object parseOrder(Object order, Object... optionalArgs)
+    public Order parseOrder(Map<String, Object> order, Map<String, Object> market)
     {
         //
         // fetchOrders, fetchOpenOrders, fetchOrder, createOrder
@@ -3714,18 +3704,21 @@ public class Grvt extends GrvtApi
         //        "ack": true
         //    }
         //
-        Object market = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        if (((Map<?, ?>)order).containsKey("ack"))
+        if (!java.util.Objects.equals(this.safeBool(order, "ack", null), null))
         {
-            return this.safeOrder((Map<String, Object>) (new HashMap<String, Object>() {{
+            return this.safeOrder(new HashMap<String, Object>() {{
                 put( "info", order );
                 put( "id", null );
-            }}));
+            }}, null);
         }
-        Boolean isMarket = (Boolean) this.safeBool(order, "is_market");
-        String orderType = (((java.util.Objects.equals(isMarket, true)))) ? "market" : "limit";
-        Boolean isPostOnly = (Boolean) this.safeBool(order, "post_only");
-        Boolean isReduceOnly = (Boolean) this.safeBool(order, "reduce_only");
+        Boolean isMarket = this.safeBool(order, "is_market", false);
+        String orderType = "limit";
+        if (Boolean.TRUE.equals(isMarket))
+        {
+            orderType = "market";
+        }
+        Boolean isPostOnly = this.safeBool(order, "post_only", null);
+        Boolean isReduceOnly = this.safeBool(order, "reduce_only", null);
         String timeInForceRaw = this.safeString(order, "time_in_force");
         String timeInForce = (((java.util.Objects.equals(isPostOnly, true)))) ? "PO" : this.parseTimeInForce(timeInForceRaw);
         String size = null;
@@ -3733,19 +3726,21 @@ public class Grvt extends GrvtApi
         String price = null;
         String filled = null;
         String avgPrice = null;
-        List<Object> legs = (List<Object>) this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
-        Map<String, Object> metadata = (Map<String, Object>) this.safeDict(order, "metadata", new HashMap<String, Object>() {{}});
-        Map<String, Object> stateObj = (Map<String, Object>) this.safeDict(order, "state", new HashMap<String, Object>() {{}});
-        List<Object> filledAmounts = (List<Object>) this.safeList(stateObj, "traded_size", new ArrayList<Object>(Arrays.asList()));
-        List<Object> avgPrices = (List<Object>) this.safeList(stateObj, "avg_fill_price", new ArrayList<Object>(Arrays.asList()));
+        List<Object> legs = this.safeList(order, "legs", new ArrayList<Object>(Arrays.asList()));
+        Map<String, Object> metadata = this.safeDict(order, "metadata", new HashMap<String, Object>() {{}});
+        Map<String, Object> stateObj = this.safeDict(order, "state", new HashMap<String, Object>() {{}});
+        List<Object> filledAmounts = this.safeList(stateObj, "traded_size", new ArrayList<Object>(Arrays.asList()));
+        List<Object> avgPrices = this.safeList(stateObj, "avg_fill_price", new ArrayList<Object>(Arrays.asList()));
         Integer primaryOrderIndex = 0;
-        Map<String, Object> firstLeg = (Map<String, Object>) this.safeDict(legs, primaryOrderIndex);
-        if (!java.util.Objects.equals(firstLeg, null))
+        Map<String, Object> firstLeg = this.safeDict(legs, 0, new HashMap<String, Object>() {{}});
+        Integer numLegs = legs.size();
+        Boolean hasLeg = (numLegs != null && numLegs > 0);
+        String legMarketId = this.safeString(firstLeg, "instrument");
+        Map<String, Object> marketResolved = ((Boolean.TRUE.equals(hasLeg))) ? this.safeMarket(legMarketId, market, null, null) : market;
+        if (Boolean.TRUE.equals(hasLeg))
         {
-            String marketId = this.safeString(firstLeg, "instrument");
-            market = this.safeMarket(marketId, market);
             size = this.safeString(firstLeg, "size");
-            Boolean isBuyingAsset = (java.util.Objects.equals(this.safeBool(firstLeg, "is_buying_asset"), true));
+            Boolean isBuyingAsset = this.safeBool(firstLeg, "is_buying_asset", false);
             side = ((Boolean.TRUE.equals(isBuyingAsset))) ? "buy" : "sell";
             price = this.safeString(firstLeg, "limit_price");
             filled = this.safeString(filledAmounts, primaryOrderIndex);
@@ -3753,41 +3748,31 @@ public class Grvt extends GrvtApi
         }
         Long timestamp = this.safeIntegerProduct(metadata, "create_time", 0.000001);
         // const triggerDetails = this.safeDict (metadata, 'trigger', {});
-        Object legsLength = ((List<?>)legs).size();
-        final Object finalLegsLength = legsLength;
-        final Object finalMarket = market;
-        final Object finalIsPostOnly = isPostOnly;
-        final Object finalSide = side;
-        final Object finalPrice = price;
-        final Object finalAvgPrice = avgPrice;
-        final Object finalSize = size;
-        final Object finalFilled = filled;
-        return this.safeOrder((Map<String, Object>) (new HashMap<String, Object>() {{
-            put( "isMultiLeg", (Helpers.isGreaterThan(finalLegsLength, 1)) );
-            put( "id", Grvt.this.safeString(order, "order_id") );
-            put( "clientOrderId", Grvt.this.safeString(metadata, "client_order_id") );
-            put( "timestamp", timestamp );
-            put( "datetime", Grvt.this.iso8601(timestamp) );
-            put( "lastTradeTimestamp", null );
-            put( "lastUpdateTimestamp", Grvt.this.safeIntegerProduct(stateObj, "update_time", 0.000001) );
-            put( "status", Grvt.this.parseOrderStatus(Grvt.this.safeString(stateObj, "status")) );
-            put( "symbol", Grvt.this.safeString(finalMarket, "symbol") );
-            put( "type", orderType );
-            put( "timeInForce", timeInForce );
-            put( "postOnly", finalIsPostOnly );
-            put( "side", finalSide );
-            put( "price", finalPrice );
-            put( "triggerPrice", null );
-            put( "cost", null );
-            put( "average", finalAvgPrice );
-            put( "amount", finalSize );
-            put( "filled", finalFilled );
-            put( "remaining", null );
-            put( "trades", null );
-            put( "fees", null );
-            put( "reduceOnly", isReduceOnly );
-            put( "info", order );
-        }}), market);
+        HashMap<String, Object> mapLiteral6 = new HashMap<String, Object>();
+        mapLiteral6.put("id", this.safeString(order, "order_id"));
+        mapLiteral6.put("clientOrderId", this.safeString(metadata, "client_order_id"));
+        mapLiteral6.put("timestamp", timestamp);
+        mapLiteral6.put("datetime", this.iso8601(timestamp));
+        mapLiteral6.put("lastTradeTimestamp", null);
+        mapLiteral6.put("lastUpdateTimestamp", this.safeIntegerProduct(stateObj, "update_time", 0.000001));
+        mapLiteral6.put("status", this.parseOrderStatus(this.safeString(stateObj, "status")));
+        mapLiteral6.put("symbol", this.safeString(marketResolved, "symbol"));
+        mapLiteral6.put("type", orderType);
+        mapLiteral6.put("timeInForce", timeInForce);
+        mapLiteral6.put("postOnly", isPostOnly);
+        mapLiteral6.put("side", side);
+        mapLiteral6.put("price", price);
+        mapLiteral6.put("triggerPrice", null);
+        mapLiteral6.put("cost", null);
+        mapLiteral6.put("average", avgPrice);
+        mapLiteral6.put("amount", size);
+        mapLiteral6.put("filled", filled);
+        mapLiteral6.put("remaining", null);
+        mapLiteral6.put("trades", null);
+        mapLiteral6.put("fees", null);
+        mapLiteral6.put("reduceOnly", isReduceOnly);
+        mapLiteral6.put("info", order);
+        return this.safeOrder(mapLiteral6, marketResolved);
     }
 
     public String parseTimeInForce(String type)
@@ -3802,7 +3787,7 @@ public class Grvt extends GrvtApi
         return this.safeStringUpper(types, type, type);
     }
 
-    public Object timeInForceToInt(String timeInForce)
+    public Long timeInForceToInt(String timeInForce)
     {
         Map<String, Object> timeInForces = new HashMap<String, Object>() {{
             put( "GOOD_TILL_TIME", 1 );
@@ -3835,36 +3820,34 @@ public class Grvt extends GrvtApi
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<List<Order>> cancelAllOrders(Object... optionalArgs)
+    public CompletableFuture<List<Order>> cancelAllOrders(String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelAllOrdersCore(symbol, parameters)).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+    }
+
+    private Object cancelAllOrdersCore(String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", Grvt.this.getSubAccountId((Map<String, Object>) (parameters)) );
-            }};
-            if (!java.util.Objects.equals(symbol, null))
-            {
-                Map<String, Object> market = (Map<String, Object>) this.market(symbol);
-                ((Map<String, Object>)request).put("base", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("base")).add(((Map<String, Object>)market).get("baseId"));
-                ((Map<String, Object>)request).put("quote", new ArrayList<Object>(Arrays.asList()));
-                ((List<Object>)((Map<String, Object>)request).get("quote")).add(((Map<String, Object>)market).get("quoteId"));
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1CancelAllOrders(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "ack": true
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrders(new ArrayList<Object>(Arrays.asList(result)));
-        }).thenApply(res -> ((List<?>) res).stream().map(Order::new).collect(Collectors.toList()));
+        (this.loadMarketsAndSignIn()).join();
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", Grvt.this.getSubAccountId(parameters) );
+        }};
+        if (!java.util.Objects.equals(symbol, null))
+        {
+            Map<String, Object> market = this.market(symbol);
+            request.put("base", new ArrayList<Object>(Arrays.asList(market.get("baseId"))));
+            request.put("quote", new ArrayList<Object>(Arrays.asList(market.get("quoteId"))));
+        }
+        Map<String, Object> response = (this.privateTradingPostFullV1CancelAllOrders(this.extend(request, parameters))).join();
+        //
+        //    {
+        //        "result": {
+        //            "ack": true
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrders(new ArrayList<Object>(Arrays.asList(result)), null, null, null, new HashMap<String, Object>() {{}});
 
     }
 
@@ -3879,42 +3862,42 @@ public class Grvt extends GrvtApi
      * @param {string} [params.clientOrderId] client order id
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public CompletableFuture<Order> cancelOrder(Object id, Object... optionalArgs)
+    public CompletableFuture<Order> cancelOrder(String id, String symbol, Map<String, Object> parameters)
+    {
+        return BaseExchange.supplyAsync(() -> this.cancelOrderCore(id, symbol, parameters)).thenApply(Order::new);
+    }
+
+    private Object cancelOrderCore(String id, String symbol, Map<String, Object> parameters)
     {
 
-        return BaseExchange.supplyAsync(() -> {
-
-            Object symbol = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-            Object parameters = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : new HashMap<String, Object>() {{}};
-            (this.loadMarketsAndSignIn()).join();
-            String subAccoubntId = this.getSubAccountId((Map<String, Object>) (parameters));
-            Map<String, Object> request = new HashMap<String, Object>() {{
-                put( "sub_account_id", subAccoubntId );
-            }};
-            String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
-            if (!java.util.Objects.equals(clientOrderId, null))
-            {
-                parameters = this.omit(parameters, "clientOrderId");
-                ((Map<String, Object>)request).put("client_order_id", clientOrderId);
-            } else
-            {
-                ((Map<String, Object>)request).put("order_id", id);
-            }
-            Map<String, Object> response = (this.privateTradingPostFullV1CancelOrder(this.extend(request, parameters))).join();
-            //
-            //    {
-            //        "result": {
-            //            "ack": true
-            //        }
-            //    }
-            //
-            Map<String, Object> result = (Map<String, Object>) this.safeDict(response, "result", new HashMap<String, Object>() {{}});
-            return this.parseOrder(result);
-        }).thenApply(Order::new);
+        (this.loadMarketsAndSignIn()).join();
+        String subAccoubntId = this.getSubAccountId(parameters);
+        Map<String, Object> request = new HashMap<String, Object>() {{
+            put( "sub_account_id", subAccoubntId );
+        }};
+        String clientOrderId = this.safeString2(parameters, "clientOrderId", "client_order_id");
+        if (!java.util.Objects.equals(clientOrderId, null))
+        {
+            request.put("client_order_id", clientOrderId);
+        } else
+        {
+            request.put("order_id", id);
+        }
+        Map<String, Object> paramsOmitted = (((!java.util.Objects.equals(clientOrderId, null)))) ? this.omit(parameters, "clientOrderId") : parameters;
+        Map<String, Object> response = (this.privateTradingPostFullV1CancelOrder(this.extend(request, paramsOmitted))).join();
+        //
+        //    {
+        //        "result": {
+        //            "ack": true
+        //        }
+        //    }
+        //
+        Map<String, Object> result = this.safeDict(response, "result", new HashMap<String, Object>() {{}});
+        return this.parseOrder(result, null);
 
     }
 
-    public Object eipDomainData()
+    public Map<String, Object> eipDomainData()
     {
         //     GrvtEnv.DEV.value: 327,
         //     GrvtEnv.STAGING.value: 327,
@@ -3923,96 +3906,111 @@ public class Grvt extends GrvtApi
         return new HashMap<String, Object>() {{
             put( "name", "GRVT Exchange" );
             put( "version", "0" );
-            put( "chainId", ((Helpers.isTrue(Grvt.this.isSandboxModeEnabled))) ? 326 : 325 );
+            put( "chainId", (((Grvt.this.isSandboxModeEnabled))) ? 326 : 325 );
         }};
     }
 
-    public Object feeAmountMultiplier()
+    public Long feeAmountMultiplier()
     {
         return this.convertToBigIntCustom("10000");  // multiply needed https://t.me/c/3396937126/88
     }
 
-    public Object createSignedRequest(Object request, Object structureType, Object... optionalArgs)
+    public Map<String, Object> createSignedRequest(Map<String, Object> request, String structureType, Map<String, Object> currencyObj, String signerAddress)
     {
-        Object currencyObj = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object signerAddress = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : null;
-        Object messageData = null;
+        Map<String, Object> messageData = null;
+        Map<String, Object> requestSignature = this.safeDict(request, "signature", new HashMap<String, Object>() {{}});
         if (java.util.Objects.equals(structureType, "EIP712_TRANSFER_TYPE"))
         {
-            Object amountMultiplier = this.convertToBigIntCustom("1000000");
-            Object amountInt = Helpers.multiply(Helpers.GetValue(request, "num_tokens"), amountMultiplier);
+            Long amountMultiplier = this.convertToBigIntCustom("1000000");
+            String amountInt = Precise.stringMul(this.safeString(request, "num_tokens", "0"), this.numberToString(amountMultiplier));
             if (java.util.Objects.equals(currencyObj, null))
             {
                 throw new ExchangeError((this.id + " createSignedRequest() missing currencyObj")) ;
             }
-            final Object finalCurrencyObj = currencyObj;
-            messageData = new HashMap<String, Object>() {{
-                put( "fromAccount", Helpers.GetValue(request, "from_account_id") );
-                put( "fromSubAccount", Helpers.GetValue(request, "from_sub_account_id") );
-                put( "toAccount", Helpers.GetValue(request, "to_account_id") );
-                put( "toSubAccount", Helpers.GetValue(request, "to_sub_account_id") );
-                put( "tokenCurrency", ((Map<String, Object>)finalCurrencyObj).get("numericId") );
-                put( "numTokens", Grvt.this.parseToInt(amountInt) );
-                put( "nonce", Helpers.GetValue(Helpers.GetValue(request, "signature"), "nonce") );
-                put( "expiration", Helpers.GetValue(Helpers.GetValue(request, "signature"), "expiration") );
-            }};
+            {
+                HashMap<String, Object> hx4NewMap1 = new HashMap<String, Object>();
+                hx4NewMap1.put("fromAccount", request.get("from_account_id"));
+                hx4NewMap1.put("fromSubAccount", request.get("from_sub_account_id"));
+                hx4NewMap1.put("toAccount", request.get("to_account_id"));
+                hx4NewMap1.put("toSubAccount", request.get("to_sub_account_id"));
+                hx4NewMap1.put("tokenCurrency", currencyObj.get("numericId"));
+                hx4NewMap1.put("numTokens", this.parseToInt(amountInt));
+                hx4NewMap1.put("nonce", requestSignature.get("nonce"));
+                hx4NewMap1.put("expiration", requestSignature.get("expiration"));
+                messageData = hx4NewMap1;
+            }
         } else if (java.util.Objects.equals(structureType, "EIP712_WITHDRAWAL_TYPE"))
         {
-            Object amountMultiplier = this.convertToBigIntCustom("1000000");
+            Long amountMultiplier = this.convertToBigIntCustom("1000000");
             if (java.util.Objects.equals(currencyObj, null))
             {
                 throw new ExchangeError((this.id + " createSignedRequest() missing currencyObj")) ;
             }
-            final Object finalCurrencyObj_2 = currencyObj;
-            messageData = new HashMap<String, Object>() {{
-                put( "fromAccount", Helpers.GetValue(request, "from_account_id") );
-                put( "toEthAddress", Helpers.GetValue(request, "to_eth_address") );
-                put( "tokenCurrency", ((Map<String, Object>)finalCurrencyObj_2).get("numericId") );
-                put( "numTokens", Grvt.this.parseToInt(Helpers.multiply(Helpers.GetValue(request, "num_tokens"), amountMultiplier)) );
-                put( "nonce", Helpers.GetValue(Helpers.GetValue(request, "signature"), "nonce") );
-                put( "expiration", Helpers.GetValue(Helpers.GetValue(request, "signature"), "expiration") );
-            }};
+            {
+                HashMap<String, Object> hx4NewMap2 = new HashMap<String, Object>();
+                hx4NewMap2.put("fromAccount", request.get("from_account_id"));
+                hx4NewMap2.put("toEthAddress", request.get("to_eth_address"));
+                hx4NewMap2.put("tokenCurrency", currencyObj.get("numericId"));
+                hx4NewMap2.put("numTokens", this.parseToInt(Precise.stringMul(this.safeString(request, "num_tokens", "0"), this.numberToString(amountMultiplier))));
+                hx4NewMap2.put("nonce", requestSignature.get("nonce"));
+                hx4NewMap2.put("expiration", requestSignature.get("expiration"));
+                messageData = hx4NewMap2;
+            }
         } else if (java.util.Objects.equals(structureType, "EIP712_ORDER_TYPE") || java.util.Objects.equals(structureType, "EIP712_ORDER_WITH_BUILDER_TYPE"))
         {
-            messageData = this.eipMessageForOrder((Map<String, Object>) (request), (String) (structureType));
+            messageData = this.eipMessageForOrder(request, structureType);
         } else if (java.util.Objects.equals(structureType, "EIP712_BUILDER_APPROVAL_TYPE"))
         {
-            Object amountMultiplier = this.convertToBigIntCustom(this.feeAmountMultiplier());
+            Long amountMultiplier = this.convertToBigIntCustom(this.feeAmountMultiplier());
             messageData = new HashMap<String, Object>() {{
-                put( "mainAccountID", Helpers.GetValue(request, "main_account_id") );
-                put( "builderAccountID", Helpers.GetValue(request, "builder_account_id") );
-                put( "maxFutureFeeRate", Grvt.this.parseToInt(Helpers.multiply(Helpers.parseFloat(Helpers.GetValue(request, "max_futures_fee_rate")), amountMultiplier)) );
-                put( "maxSpotFeeRate", Grvt.this.parseToInt(Helpers.multiply(Helpers.parseFloat(Helpers.GetValue(request, "max_spot_fee_rate")), amountMultiplier)) );
-                put( "nonce", Helpers.GetValue(Helpers.GetValue(request, "signature"), "nonce") );
-                put( "expiration", Helpers.GetValue(Helpers.GetValue(request, "signature"), "expiration") );
+                put( "mainAccountID", request.get("main_account_id") );
+                put( "builderAccountID", request.get("builder_account_id") );
+                put( "maxFutureFeeRate", Grvt.this.parseToInt(Precise.stringMul(Grvt.this.safeString(request, "max_futures_fee_rate", "0"), Grvt.this.numberToString(amountMultiplier))) );
+                put( "maxSpotFeeRate", Grvt.this.parseToInt(Precise.stringMul(Grvt.this.safeString(request, "max_spot_fee_rate", "0"), Grvt.this.numberToString(amountMultiplier))) );
+                put( "nonce", requestSignature.get("nonce") );
+                put( "expiration", requestSignature.get("expiration") );
             }};
         } else if (java.util.Objects.equals(structureType, "EIP712_WALLETLOGIN_TYPE"))
         {
             messageData = new HashMap<String, Object>() {{
-                put( "signer", Helpers.GetValue(request, "address") );
-                put( "nonce", Helpers.GetValue(Helpers.GetValue(request, "signature"), "nonce") );
-                put( "expiration", Helpers.GetValue(Helpers.GetValue(request, "signature"), "expiration") );
+                put( "signer", request.get("address") );
+                put( "nonce", requestSignature.get("nonce") );
+                put( "expiration", requestSignature.get("expiration") );
             }};
         }
-        Object domainData = this.eipDomainData();
-        Object definitions = this.eipDefinitions();
-        Object ethEncodedMessage = this.ethEncodeStructuredData(domainData, Helpers.GetValue(definitions, structureType), messageData);
-        String ethEncodedMessageHashed = Helpers.add("0x", this.hash(ethEncodedMessage, keccak(), "hex"));
-        Object usesPrivKey = this.usesPrivateKey(); // py transpiler needs this line separated
-        Object secretOrPrivkey = ((Boolean.TRUE.equals(usesPrivKey))) ? this.privateKey : this.secret;
-        Object privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
-        Object signature = ecdsa(this.remove0xPrefix(ethEncodedMessageHashed), privateKeyWithoutZero, secp256k1(), null);
-        Helpers.addElementToObject(Helpers.GetValue(request, "signature"), "r", this.formatSignatureRS(Helpers.GetValue(signature, "r")));
-        Helpers.addElementToObject(Helpers.GetValue(request, "signature"), "s", this.formatSignatureRS(Helpers.GetValue(signature, "s")));
-        Helpers.addElementToObject(Helpers.GetValue(request, "signature"), "v", this.sum(27, Helpers.GetValue(signature, "v")));
-        Helpers.addElementToObject(Helpers.GetValue(request, "signature"), "signer", (((java.util.Objects.equals(signerAddress, null)))) ? this.ethGetAddressFromPrivateKey(Helpers.add("0x", privateKeyWithoutZero)) : signerAddress);
+        Map<String, Object> domainData = this.eipDomainData();
+        Map<String, Object> definitions = this.eipDefinitions();
+        byte[] ethEncodedMessage = this.ethEncodeStructuredData(domainData, (definitions == null || structureType == null ? null : definitions.get(structureType)), messageData);
+        Boolean usesPrivKey = this.usesPrivateKey(); // py transpiler needs this line separated
+        String secretOrPrivkey = ((Boolean.TRUE.equals(usesPrivKey))) ? this.privateKey : this.secret;
+        String privateKeyWithoutZero = this.remove0xPrefix(secretOrPrivkey);
+        Map<String,Object> signature = ecdsa(this.hash(ethEncodedMessage, keccak(), "hex"), privateKeyWithoutZero, secp256k1(), null);
+        String rHex = this.safeString(signature, "r", "");
+        String sHex = this.safeString(signature, "s", "");
+        Map<String, Object> signatureEntry = new HashMap<String, Object>() {{
+            put( "signer", null );
+            put( "r", Grvt.this.formatSignatureRS(rHex) );
+            put( "s", Grvt.this.formatSignatureRS(sHex) );
+            put( "v", Grvt.this.sum(27, signature.get("v")) );
+            put( "expiration", requestSignature.get("expiration") );
+            put( "nonce", requestSignature.get("nonce") );
+            put( "chain_id", requestSignature.get("chain_id") );
+        }};
+        if (java.util.Objects.equals(signerAddress, null))
+        {
+            signatureEntry.put("signer", this.ethGetAddressFromPrivateKey(("0x" + privateKeyWithoutZero)));
+        } else
+        {
+            signatureEntry.put("signer", signerAddress);
+        }
+        request.put("signature", signatureEntry);
         return request;
     }
 
-    public Object formatSignatureRS(Object value)
+    public String formatSignatureRS(String value)
     {
-        Object padded = (((String)value).length() >= 64 ? ((String)value).substring(((String)value).length() - 64) : String.format("%" + (64 - ((String)value).length()) + "s", "").replace(' ', '0') + ((String)value));
-        if (Helpers.isTrue(((String)padded).startsWith("0x")))
+        String padded = (value.length() >= 64 ? value.substring(value.length() - 64) : String.format("%" + (64 - value.length()) + "s", "").replace(' ', '0') + value);
+        if (padded.startsWith("0x"))
         {
             return padded;
         } else
@@ -4021,9 +4019,10 @@ public class Grvt extends GrvtApi
         }
     }
 
-    public Object defaultSignature()
+    public Map<String, Object> defaultSignature()
     {
-        Object expiration = Helpers.add((this.milliseconds() * 1000000L), Helpers.multiply(Helpers.multiply(1000000, this.safeInteger(this.options, "expirationSeconds", 30)), 1000));
+        Long expirationSeconds = this.safeInteger(this.options, "expirationSeconds", 30);
+        Long expiration = ((this.milliseconds() * 1000000L) + ((1000000L * expirationSeconds) * 1000L));
         return new HashMap<String, Object>() {{
             put( "signer", "" );
             put( "r", "" );
@@ -4031,80 +4030,80 @@ public class Grvt extends GrvtApi
             put( "v", 0 );
             put( "expiration", String.valueOf(expiration) );
             put( "nonce", Grvt.this.nonce() );
-            put( "chain_id", ((Helpers.isTrue(Grvt.this.isSandboxModeEnabled))) ? "326" : "325" );
+            put( "chain_id", (((Grvt.this.isSandboxModeEnabled))) ? "326" : "325" );
         }};
     }
 
-    public Object handleUntilOptionString(Object key, Map<String, Object> request, Object... optionalArgs)
+    public Pair<Map<String, Object>, Map<String, Object>> handleUntilOptionString(String key, Map<String, Object> request, Map<String, Object> parameters, Long multiplier)
     {
-        Object parameters = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : null;
-        Object multiplier = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : 1;
         Long until = (Long) this.safeInteger2(parameters, "until", "till");
         if (!java.util.Objects.equals(until, null))
         {
-            ((Map<String, Object>)request).put((String)key, this.numberToString(this.parseToInt(Helpers.multiply(until, multiplier))));
-            parameters = this.omit(parameters, new ArrayList<Object>(Arrays.asList("until", "till")));
+            request.put(key, this.numberToString(this.parseToInt((until * (java.util.Objects.requireNonNullElse(multiplier, 1L))))));
+            return new Pair<>(request, this.omit(parameters, new ArrayList<Object>(Arrays.asList("until", "till"))));
         }
-        return new ArrayList<Object>(Arrays.asList(request, parameters));
+        return new Pair<>(request, parameters);
     }
 
-    public Object requestId()
+    public Long requestId()
     {
-        Object requestId = this.sum(this.safeInteger(this.options, "requestId", 0), 1);
-        Helpers.addElementToObject(this.options, "requestId", requestId);
+        Long requestId = (this.safeInteger(this.options, "requestId", 0) + 1L);
+        this.options.put("requestId", requestId);
         return requestId;
     }
 
-    public Object sign(Object path, Object... optionalArgs)
+    public Map<String, Object> sign(String path, List<String> api, String method, Map<String, Object> parameters)
     {
-        Object api = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : "public";
-        Object method = optionalArgs != null && optionalArgs.length > 1 ? optionalArgs[1] : "GET";
-        Object parameters = optionalArgs != null && optionalArgs.length > 2 ? optionalArgs[2] : new HashMap<String, Object>() {{}};
-        Object headers = optionalArgs != null && optionalArgs.length > 3 ? optionalArgs[3] : null;
-        Object body = optionalArgs != null && optionalArgs.length > 4 ? optionalArgs[4] : null;
-        Object query = this.omit(parameters, this.extractParams(path));
-        Object url = Helpers.add(Helpers.GetValue(((Map<String, Object>)this.urls).get("api"), api), path);
-        Object queryString = "";
-        if (java.util.Objects.equals(method, "GET"))
+        Map<String, Object> requestHeaders = null;
+        String requestBody = null;
+        String requestPath = path;
+        Map<String, Object> query = this.omit(parameters, this.extractParams(requestPath));
+        String apiName = (String) (api == null || 0 >= api.size() ? null : api.get(0));
+        String apiUrl = this.safeString(this.urls.get("api"), apiName);
+        if (java.util.Objects.equals(apiUrl, null))
         {
-            if (((List<?>)Helpers.objectKeys(query)).size() > 0)
+            throw new ExchangeError((this.id + " sign() has no API URL for this endpoint")) ;
+        }
+        String url = (apiUrl + requestPath);
+        String queryString = "";
+        if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "GET"))
+        {
+            if (query.size() > 0)
             {
                 queryString = this.urlencode(query);
-                url = Helpers.add(url, ("?" + queryString));
+                url = (url + ("?" + queryString));
             }
-        } else if (java.util.Objects.equals(method, "POST"))
+        } else if (java.util.Objects.equals(java.util.Objects.requireNonNullElse(method, "GET"), "POST"))
         {
             // the venue rejects json POSTs without an explicit content type with 1003 malformed syntax,
             // the private branch below sets its own headers, this covers the public market-data endpoints
-            headers = new HashMap<String, Object>() {{
+            requestHeaders = new HashMap<String, Object>() {{
                 put( "Content-Type", "application/json" );
             }};
             // an empty params dict must serialize as an empty json object, not an empty json array,
             // php json_encode would produce [] here which the venue rejects with the same 1003 error
-            List<Object> paramsKeys = new ArrayList<Object>(((Map<String, Object>)parameters).keySet());
-            Object paramsKeysLength = ((List<?>)paramsKeys).size();
-            if (java.util.Objects.equals(paramsKeysLength, 0))
+            if ((parameters.size() == 0))
             {
-                body = "{}";
+                requestBody = "{}";
             } else
             {
-                body = this.json(parameters);
+                requestBody = this.json(parameters);
             }
         }
-        Object isPrivate = ((String)api).startsWith("private");
-        if (java.util.Objects.equals(isPrivate, true))
+        Boolean isPrivate = apiName.startsWith("private");
+        if (Boolean.TRUE.equals(isPrivate))
         {
-            this.checkRequiredCredentials();
+            this.checkRequiredCredentials(true);
             if (!java.util.Objects.equals(queryString, ""))
             {
-                path = Helpers.add(Helpers.add(path, "?"), queryString);
+                requestPath = ((path + "?") + queryString);
             }
-            headers = new HashMap<String, Object>() {{
-                put( "Content-Type", "application/json" );
-            }};
-            if ((java.util.Objects.equals(((String)path).endsWith("auth/api_key/login"), true)) || (java.util.Objects.equals(((String)path).endsWith("auth/wallet/login"), true)))
+            if (((String)requestPath).endsWith("auth/api_key/login") || ((String)requestPath).endsWith("auth/wallet/login"))
             {
-                ((Map<String, Object>)headers).put("Cookie", "rm=true;");
+                requestHeaders = new HashMap<String, Object>() {{
+                    put( "Content-Type", "application/json" );
+                    put( "Cookie", "rm=true;" );
+                }};
             } else
             {
                 String accountId = this.safeString(this.options, "AuthAccountId");
@@ -4113,35 +4112,37 @@ public class Grvt extends GrvtApi
                 {
                     throw new AuthenticationError((this.id + " : at first, you need to authenticate with exchange using signIn() method.")) ;
                 }
-                ((Map<String, Object>)headers).put("Cookie", cookieValue);
-                ((Map<String, Object>)headers).put("X-Grvt-Account-Id", accountId);
+                {
+                    HashMap<String, Object> hx4NewMap3 = new HashMap<String, Object>();
+                    hx4NewMap3.put("Content-Type", "application/json");
+                    hx4NewMap3.put("Cookie", cookieValue);
+                    hx4NewMap3.put("X-Grvt-Account-Id", accountId);
+                    requestHeaders = hx4NewMap3;
+                }
             }
         }
-        final Object finalUrl = url;
-        final Object finalMethod = method;
-        final Object finalBody = body;
-        final Object finalHeaders = headers;
-        return new HashMap<String, Object>() {{
-            put( "url", finalUrl );
-            put( "method", finalMethod );
-            put( "body", finalBody );
-            put( "headers", finalHeaders );
-        }};
+        {
+            HashMap<String, Object> h2kMap1 = new HashMap<String, Object>();
+            h2kMap1.put("url", url);
+            h2kMap1.put("method", java.util.Objects.requireNonNullElse(method, "GET"));
+            h2kMap1.put("body", requestBody);
+            h2kMap1.put("headers", requestHeaders);
+            return h2kMap1;
+        }
     }
 
-    public Object handleErrors(Object code, Object reason, Object url, Object method, Object headers, Object body, Object response, Object requestHeaders, Object requestBody)
+    public Boolean handleErrors(Long code, String reason, String url, String method, Map<String, Object> headers, String body, Object response, Map<String, Object> requestHeaders, String requestBody)
     {
-        if (Helpers.isTrue(((String)url).endsWith("auth/api_key/login")) || Helpers.isTrue(((String)url).endsWith("auth/wallet/login")))
+        if (url.endsWith("auth/api_key/login") || url.endsWith("auth/wallet/login"))
         {
             String accountId = this.safeString2(headers, "X-Grvt-Account-Id", "x-grvt-account-id");
-            Helpers.addElementToObject(this.options, "AuthAccountId", accountId);
+            this.options.put("AuthAccountId", accountId);
             String cookie = this.safeString2(headers, "Set-Cookie", "set-cookie");
             if (!java.util.Objects.equals(cookie, null))
             {
-                Object cookieValue = Helpers.GetValue(new ArrayList<Object>(Arrays.asList(((String)cookie).split(java.util.regex.Pattern.quote(";")))), 0);
-                Helpers.addElementToObject(this.options, "AuthCookieValue", cookieValue);
+                this.options.put("AuthCookieValue", this.safeString(new ArrayList<Object>(Arrays.asList(((String)cookie).split(java.util.regex.Pattern.quote(";")))), 0, ""));
             }
-            if (java.util.Objects.equals(((Map<String, Object>)this.options).get("AuthCookieValue"), null) || java.util.Objects.equals(((Map<String, Object>)this.options).get("AuthAccountId"), null))
+            if (java.util.Objects.equals(this.safeString(this.options, "AuthCookieValue"), null) || java.util.Objects.equals(this.safeString(this.options, "AuthAccountId"), null))
             {
                 throw new AuthenticationError((this.id + " signIn() failed to receive auth-cookie or account-id")) ;
             }
@@ -4151,7 +4152,7 @@ public class Grvt extends GrvtApi
             if (!java.util.Objects.equals(errorCode, null))
             {
                 String feedback = ((this.id + " ") + body);
-                this.throwExactlyMatchedException(((Map<String, Object>)this.exceptions).get("exact"), errorCode, feedback);
+                this.throwExactlyMatchedException((Map<String, Object>) (this.exceptions.get("exact")), errorCode, feedback);
                 throw new ExchangeError(feedback) ;
             } else
             {
@@ -4159,7 +4160,7 @@ public class Grvt extends GrvtApi
                 if (!java.util.Objects.equals(message, null))
                 {
                     String feedback = ((this.id + " ") + body);
-                    this.throwBroadlyMatchedException(((Map<String, Object>)this.exceptions).get("broad"), message, feedback);
+                    this.throwBroadlyMatchedException((Map<String, Object>) (this.exceptions.get("broad")), message, feedback);
                     throw new ExchangeError(feedback) ;
                 } else
                 {

@@ -8,7 +8,7 @@ from ccxt.abstract.btcbox import ImplicitAPI
 import asyncio
 import hashlib
 import json
-from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -23,7 +23,7 @@ from ccxt.base.precise import Precise
 
 class btcbox(Exchange, ImplicitAPI):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(btcbox, self).describe(), {
             'id': 'btcbox',
             'name': 'BtcBox',
@@ -252,7 +252,8 @@ class btcbox(Exchange, ImplicitAPI):
         response1, response2 = await asyncio.gather(*[promise1, promise2])
         #
         result2Data = self.safe_dict(response2, 'data', {})
-        marketIds = list(response1.keys())
+        tickersById = self.extend({}, response1)
+        marketIds = list(tickersById.keys())
         markets = []
         for i in range(0, len(marketIds)):
             marketId = marketIds[i]
@@ -261,7 +262,7 @@ class btcbox(Exchange, ImplicitAPI):
             quote = self.safe_string(symbolParts, 1, '')
             quoteId = quote.lower()
             id = baseCurr.lower()
-            res = self.safe_dict(response1, marketId, {})
+            res = self.safe_dict(tickersById, marketId, {})
             symbol = baseCurr + '/' + quote
             fee = self.parse_number('0.0005') if (id == 'BTC') else self.parse_number('0.0010')
             details = self.safe_dict(result2Data, id, {})
@@ -325,6 +326,8 @@ class btcbox(Exchange, ImplicitAPI):
         base = self.safe_currency_code(baseId)
         quoteId = self.safe_string(market, 'quote')
         quote = self.safe_currency_code(quoteId)
+        if (base is None) or (quote is None):
+            return None
         symbol = base + '/' + quote
         return self.safe_market_structure({
             'id': self.safe_string(market, 'symbol'),
@@ -377,18 +380,19 @@ class btcbox(Exchange, ImplicitAPI):
             'info': market,
         })
 
-    def parse_balance(self, response: object) -> Balances:
+    def parse_balance(self, response: dict) -> Balances:
         result = {'info': response}
         codes = list(self.currencies.keys())
         for i in range(0, len(codes)):
             code = codes[i]
             currency = self.currency(code)
-            currencyId = currency['id']
+            currencyId = self.safe_string(currency, 'id', '')
             free = currencyId + '_balance'
-            if free in response:
+            freeValue = self.safe_string(response, free)
+            if freeValue is not None:
                 account = self.account()
                 used = currencyId + '_lock'
-                account['free'] = self.safe_string(response, free)
+                account['free'] = freeValue
                 account['used'] = self.safe_string(response, used)
                 result[code] = account
         return self.safe_balance(result)
@@ -499,11 +503,10 @@ class btcbox(Exchange, ImplicitAPI):
         #      }
         #
         timestamp = self.safe_timestamp(trade, 'date')
-        market = self.safe_market(None, market)
+        marketResolved = self.safe_market(None, market)
         id = self.safe_string(trade, 'tid')
         priceString = self.safe_string(trade, 'price')
         amountString = self.safe_string(trade, 'amount')
-        type = None
         side = self.safe_string(trade, 'type')
         return self.safe_trade({
             'info': trade,
@@ -511,15 +514,15 @@ class btcbox(Exchange, ImplicitAPI):
             'order': None,
             'timestamp': timestamp,
             'datetime': self.iso8601(timestamp),
-            'symbol': market['symbol'],
-            'type': type,
+            'symbol': marketResolved['symbol'],
+            'type': None,
             'side': side,
             'takerOrMaker': None,
             'price': priceString,
             'amount': amountString,
             'cost': None,
             'fee': None,
-        }, market)
+        }, marketResolved)
 
     async def fetch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -600,9 +603,8 @@ class btcbox(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # a special case for btcbox – default symbol is BTC/JPY
-        if symbol is None:
-            symbol = 'BTC/JPY'
-        market = self.market(symbol)
+        symbolResolved = 'BTC/JPY' if (symbol is None) else symbol
+        market = self.market(symbolResolved)
         request = {
             'id': id,
             'coin': market['baseId'],
@@ -613,7 +615,7 @@ class btcbox(Exchange, ImplicitAPI):
         #
         return self.parse_order(response, market)
 
-    def parse_order_status(self, status: Str):
+    def parse_order_status(self, status: Str) -> Str:
         statuses = {
             # TODO: complete list
             'part': 'open',  # partially or not at all executed
@@ -643,7 +645,7 @@ class btcbox(Exchange, ImplicitAPI):
         datetimeString = self.safe_string(order, 'datetime')
         timestamp = None
         if datetimeString is not None:
-            timestamp = self.parse8601(order['datetime'] + '+09:00')  # Tokyo time
+            timestamp = self.parse8601(datetimeString + '+09:00')  # Tokyo time
         amount = self.safe_string(order, 'amount_original')
         remaining = self.safe_string(order, 'amount_outstanding')
         price = self.safe_string(order, 'price')
@@ -654,7 +656,7 @@ class btcbox(Exchange, ImplicitAPI):
             if Precise.string_equals(remaining, '0'):
                 status = 'closed'
         trades = None  # todo: this.parseTrades (order['trades']);
-        market = self.safe_market(None, market)
+        marketResolved = self.safe_market(None, market)
         side = self.safe_string(order, 'type')
         return self.safe_order({
             'id': id,
@@ -670,7 +672,7 @@ class btcbox(Exchange, ImplicitAPI):
             'timeInForce': None,
             'postOnly': None,
             'status': status,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'price': price,
             'triggerPrice': None,
             'cost': None,
@@ -678,7 +680,7 @@ class btcbox(Exchange, ImplicitAPI):
             'fee': None,
             'info': order,
             'average': None,
-        }, market)
+        }, marketResolved)
 
     async def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -694,9 +696,8 @@ class btcbox(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # a special case for btcbox – default symbol is BTC/JPY
-        if symbol is None:
-            symbol = 'BTC/JPY'
-        market = self.market(symbol)
+        symbolResolved = 'BTC/JPY' if (symbol is None) else symbol
+        market = self.market(symbolResolved)
         request = self.extend({
             'id': id,
             'coin': market['baseId'],
@@ -720,9 +721,8 @@ class btcbox(Exchange, ImplicitAPI):
         if self.markets is None:
             await self.load_markets()
         # a special case for btcbox – default symbol is BTC/JPY
-        if symbol is None:
-            symbol = 'BTC/JPY'
-        market = self.market(symbol)
+        symbolResolved = 'BTC/JPY' if (symbol is None) else symbol
+        market = self.market(symbolResolved)
         request = {
             'type': type,  # 'open' or 'all'
             'coin': market['baseId'],
@@ -740,13 +740,12 @@ class btcbox(Exchange, ImplicitAPI):
         #      },
         # ]
         #
-        orders = self.parse_orders(response, market, since, limit)
         # status (open/closed/canceled) is undefined
         # btcbox does not return status, but we know it's 'open' as we queried for open orders
+        extra = {}
         if type == 'open':
-            for i in range(0, len(orders)):
-                orders[i]['status'] = 'open'
-        return orders
+            extra['status'] = 'open'
+        return self.parse_orders(response, market, since, limit, extra)
 
     async def fetch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -776,19 +775,23 @@ class btcbox(Exchange, ImplicitAPI):
         """
         return await self.fetch_orders_by_type('open', symbol, since, limit, params)
 
-    def nonce(self) -> float:
+    def nonce(self) -> int:
         return self.milliseconds()
 
-    def sign(self, path: object, api='public', method='GET', params: dict = {}, headers: dict = None, body: Str = None) -> dict:
-        url = self.urls['api']['rest'] + '/' + self.version + '/' + path
-        if api == 'public':
+    def sign(self, path: str, api: list[str] = ['public'], method: str = 'GET', params: dict = {}) -> dict:
+        apiName = api[0]
+        apiUrl = self.safe_string(self.urls['api'], 'rest')
+        if apiUrl is None:
+            raise ExchangeError(self.id + ' sign() has no API URL for self endpoint')
+        url = apiUrl + '/' + self.version + '/' + path
+        if apiName == 'public':
             if len(params) > 0:
-                url += '?' + self.urlencode(params)
-        elif api == 'webApi':
-            url = self.urls['www'] + '/' + path
+                url = apiUrl + '/' + self.version + '/' + path + '?' + self.urlencode(params)
+        elif apiName == 'webApi':
+            url = self.safe_string(self.urls, 'www', '') + '/' + path
         else:
             self.check_required_credentials()
-            nonce = str(self.nonce())
+            nonce = self.number_to_string(self.nonce())
             query = self.extend({
                 'key': self.apiKey,
                 'nonce': nonce,
@@ -796,32 +799,33 @@ class btcbox(Exchange, ImplicitAPI):
             request = self.urlencode(query)
             secret = self.hash(self.encode(self.secret), 'md5')
             query['signature'] = self.hmac(self.encode(request), self.encode(secret), hashlib.sha256)
-            body = self.urlencode(query)
-            headers = {
+            signedBody = self.urlencode(query)
+            signedHeaders = {
                 'Content-Type': 'application/x-www-form-urlencoded',
             }
-        return {'url': url, 'method': method, 'body': body, 'headers': headers}
+            return {'url': url, 'method': method, 'body': signedBody, 'headers': signedHeaders}
+        return {'url': url, 'method': method, 'body': None, 'headers': None}
 
-    def handle_errors(self, httpCode: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: object, requestBody: object):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # resort to defaultErrorHandler
         # typical error response: {"result":false,"code":"401"}
-        if httpCode >= 400:
+        if code >= 400:
             return None  # resort to defaultErrorHandler
         result = self.safe_bool(response, 'result')
-        if result is None or result is True:
+        if result is None or result:
             return None  # either public API (no error codes expected) or success
-        code = self.safe_string(response, 'code')
+        codeError = self.safe_string(response, 'code')
         feedback = self.id + ' ' + body
-        self.throw_exactly_matched_exception(self.exceptions, code, feedback)
+        self.throw_exactly_matched_exception(self.exceptions, codeError, feedback)
         raise ExchangeError(feedback)  # unknown message
 
-    async def request(self, path: object, api='public', method='GET', params: dict = {}, headers: object = None, body: object = None, config: object = {}):
-        response = await self.fetch2(path, api, method, params, headers, body, config)
+    async def request(self, path: str, api: list[str] = ['public'], method='GET', params: dict = {}, config: dict = {}):
+        response = await self.fetch2(path, api, method, params, config)
         if isinstance(response, str):
             # sometimes the exchange returns whitespace prepended to json
-            response = self.strip(response)
-            if not self.is_json_encoded_object(response):
-                raise ExchangeError(self.id + ' ' + response)
-            response = json.loads(response)
+            strippedResponse = self.strip(response)
+            if not self.is_json_encoded_object(strippedResponse):
+                raise ExchangeError(self.id + ' ' + strippedResponse)
+            response = json.loads(strippedResponse)
         return response

@@ -6,7 +6,7 @@
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
+from ccxt.base.types import Balances, Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -20,7 +20,7 @@ from ccxt.base.errors import ChecksumError
 
 class htx(ccxt.async_support.htx):
 
-    def describe(self) -> object:
+    def describe(self) -> dict:
         return self.deep_extend(super(htx, self).describe(), {
             'has': {
                 'ws': True,
@@ -143,12 +143,12 @@ class htx(ccxt.async_support.htx):
             },
         })
 
-    def request_id(self):
+    def request_id(self) -> int:
         self.lock_id()
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         self.unlock_id()
-        return str(requestId)
+        return requestId
 
     async def watch_ticker(self, symbol: str, params: dict = {}) -> Ticker:
         """
@@ -164,16 +164,17 @@ class htx(ccxt.async_support.htx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol')
         options = self.safe_dict(self.options, 'watchTicker', {})
         topic = self.safe_string(options, 'name', 'market.{marketId}.detail')
         if topic == 'market.{marketId}.ticker' and market['type'] != 'spot':
             raise BadRequest(self.id + ' watchTicker() with name market.{marketId}.ticker is only allowed for spot markets, use market.{marketId}.detail instead')
         messageHash = self.implode_params(topic, {'marketId': market['id']})
-        url = self.get_url_by_market_type(market['type'], market['linear'])
-        return await self.subscribe_public(url, symbol, messageHash, None, params)
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
+        return await self.subscribe_public(url, symbolValue, messageHash, None, params)
 
-    async def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
@@ -239,7 +240,7 @@ class htx(ccxt.async_support.htx):
         timestamp = self.safe_integer(message, 'ts')
         ticker['timestamp'] = timestamp
         ticker['datetime'] = self.iso8601(timestamp)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         if symbol is not None:
             self.tickers[symbol] = ticker
         client.resolve(ticker, ch)
@@ -262,15 +263,18 @@ class htx(ccxt.async_support.htx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
-        messageHash = 'market.' + market['id'] + '.trade.detail'
-        url = self.get_url_by_market_type(market['type'], market['linear'])
-        trades = await self.subscribe_public(url, symbol, messageHash, None, params)
+        symbolValue = self.safe_string(market, 'symbol')
+        marketId = self.safe_string(market, 'id', '')
+        messageHash = 'market.' + marketId + '.trade.detail'
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
+        trades = await self.subscribe_public(url, symbolValue, messageHash, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_since_limit(trades, since, limit, 'timestamp', True)
+            limitResolved = trades.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    async def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
@@ -320,14 +324,14 @@ class htx(ccxt.async_support.htx):
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         tradesCache = self.safe_value(self.trades, symbol)
         if tradesCache is None:
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             tradesCache = ArrayCache(limit)
             self.trades[symbol] = tradesCache
         for i in range(0, len(data)):
-            trade = self.parse_trade(data[i], market)
+            trade = self.parse_trade(self.safe_dict(data, i, {}), market)
             tradesCache.append(trade)
         client.resolve(tradesCache, ch)
         return message
@@ -350,14 +354,17 @@ class htx(ccxt.async_support.htx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol')
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
-        messageHash = 'market.' + market['id'] + '.kline.' + interval
-        url = self.get_url_by_market_type(market['type'], market['linear'])
-        ohlcv = await self.subscribe_public(url, symbol, messageHash, None, params)
+        marketId = self.safe_string(market, 'id', '')
+        messageHash = 'market.' + marketId + '.kline.' + interval
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket)
+        ohlcv = await self.subscribe_public(url, symbolValue, messageHash, None, params)
+        limitResolved = limit
         if self.newUpdates:
-            limit = ohlcv.getLimit(symbol, limit)
-        return self.filter_by_since_limit(ohlcv, since, limit, 0, True)
+            limitResolved = ohlcv.getLimit(symbolValue, limit)
+        return self.filter_by_since_limit(ohlcv, since, limitResolved, 0, True)
 
     async def un_watch_ohlcv(self, symbol: str, timeframe: str = '1m', params: dict = {}) -> object:
         """
@@ -377,7 +384,8 @@ class htx(ccxt.async_support.htx):
             await self.load_markets()
         market = self.market(symbol)
         interval = self.safe_string(self.timeframes, timeframe, timeframe)
-        subMessageHash = 'market.' + market['id'] + '.kline.' + interval
+        marketId = self.safe_string(market, 'id', '')
+        subMessageHash = 'market.' + marketId + '.kline.' + interval
         topic = 'ohlcv'
         params['symbolsAndTimeframes'] = [[market['symbol'], timeframe]]
         return await self.unsubscribe_public(market, subMessageHash, topic, params)
@@ -405,17 +413,17 @@ class htx(ccxt.async_support.htx):
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         interval = self.safe_string(parts, 3)
         timeframe = self.find_timeframe(interval)
         self.ohlcvs[symbol] = self.safe_dict(self.ohlcvs, symbol, {})
-        stored = self.safe_value(self.safe_value(self.ohlcvs, symbol), timeframe)
+        stored = self.safe_value(self.safe_dict(self.ohlcvs, symbol), timeframe)
         if stored is None:
             limit = self.safe_integer(self.options, 'OHLCVLimit', 1000)
             stored = ArrayCacheByTimestamp(limit)
             if symbol is not None and timeframe is not None:
                 self.ohlcvs[symbol][timeframe] = stored
-        tick = self.safe_value(message, 'tick')
+        tick = self.safe_dict(message, 'tick')
         parsed = self.parse_ohlcv(tick, market)
         stored.append(parsed)
         client.resolve(stored, ch)
@@ -436,29 +444,34 @@ class htx(ccxt.async_support.htx):
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
-        symbol = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol')
         allowedLimits = [5, 20, 150, 400]
         # 2) 5-level/20-level incremental MBP is a tick by tick feed,
         # which means whenever there is an order book change at that level, it pushes an update;
         # 150-levels/400-level incremental MBP feed is based on the gap
         # between two snapshots at 100ms interval.
         options = self.safe_dict(self.options, 'watchOrderBook', {})
+        limitValue = limit
         if limit is None:
-            limit = self.safe_integer(options, 'depth', 150)
-        if not self.in_array(limit, allowedLimits):
+            limitValue = self.safe_integer(options, 'depth', 150)
+        limitResolved = self.parse_to_int(limitValue)
+        if not self.in_array(limitResolved, allowedLimits):
             raise ExchangeError(self.id + ' watchOrderBook market accepts limits of 5, 20, 150 or 400 only')
-        messageHash = None
-        if market['spot'] is True:
-            messageHash = 'market.' + market['id'] + '.mbp.' + self.number_to_string(limit)
+        messageHash = ''
+        marketId = self.safe_string(market, 'id', '')
+        if self.safe_bool(market, 'spot', False):
+            messageHash = 'market.' + marketId + '.mbp.' + str(limitResolved)
         else:
-            messageHash = 'market.' + market['id'] + '.depth.size_' + self.number_to_string(limit) + '.high_freq'
-        url = self.get_url_by_market_type(market['type'], market['linear'], False, True)
+            messageHash = 'market.' + marketId + '.depth.size_' + str(limitResolved) + '.high_freq'
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, True)
         method = self.handle_order_book_subscription
-        if market['spot'] is not True:
-            params = self.extend(params)
-            params['data_type'] = 'incremental'
+        paramsExtended = params
+        if not self.safe_bool(market, 'spot', False):
+            paramsExtended = self.extend(params, {'data_type': 'incremental'})
+        if not self.safe_bool(market, 'spot', False):
             method = None
-        orderbook = await self.subscribe_public(url, symbol, messageHash, method, params)
+        orderbook = await self.subscribe_public(url, symbolValue, messageHash, method, paramsExtended)
         return orderbook.limit()
 
     async def un_watch_order_book(self, symbol: str, params: dict = {}) -> object:
@@ -479,13 +492,14 @@ class htx(ccxt.async_support.htx):
         market = self.market(symbol)
         topic = 'orderbook'
         options = self.safe_dict(self.options, 'watchOrderBook', {})
-        depth = self.safe_integer(options, 'depth', 150)
-        subMessageHash = None
-        if market['spot'] is True:
-            subMessageHash = 'market.' + market['id'] + '.mbp.' + self.number_to_string(depth)
+        depth = self.parse_to_int(self.safe_integer(options, 'depth', 150))
+        marketId = self.safe_string(market, 'id', '')
+        subMessageHash = ''
+        if self.safe_bool(market, 'spot', False):
+            subMessageHash = 'market.' + marketId + '.mbp.' + str(depth)
         else:
-            subMessageHash = 'market.' + market['id'] + '.depth.size_' + self.number_to_string(depth) + '.high_freq'
-        if market['spot'] is not True:
+            subMessageHash = 'market.' + marketId + '.depth.size_' + str(depth) + '.high_freq'
+        if not self.safe_bool(market, 'spot', False):
             params['data_type'] = 'incremental'
         return await self.unsubscribe_public(market, subMessageHash, topic, params)
 
@@ -523,39 +537,41 @@ class htx(ccxt.async_support.htx):
             messages = orderbook.cache
             firstMessage = self.safe_dict(messages, 0, {})
             snapshot = self.parse_order_book(data, symbol)
-            tick = self.safe_dict(firstMessage, 'tick')
+            tick = self.safe_dict(firstMessage, 'tick', {})
             sequence = self.safe_integer(tick, 'prevSeqNum')
             nonce = self.safe_integer(data, 'seqNum')
             if nonce is None:
                 return
             snapshot['nonce'] = nonce
             snapshotTimestamp = self.safe_integer(message, 'ts')
-            subscription['lastTimestamp'] = snapshotTimestamp
+            if snapshotTimestamp is not None:
+                subscription['lastTimestamp'] = snapshotTimestamp
             snapshotLimit = self.safe_integer(subscription, 'limit')
             snapshotOrderBook = self.order_book(snapshot, snapshotLimit)
             client.resolve(snapshotOrderBook, id)
             if (sequence is None) or (nonce < sequence):
-                maxAttempts = self.handle_option('watchOrderBook', 'maxRetries', 3)
+                maxAttempts = self.parse_to_int(self.handle_option('watchOrderBook', 'maxRetries', 3))
                 numAttempts = self.safe_integer(subscription, 'numAttempts', 0)
                 # retry to synchronize if we have not reached maxAttempts yet
                 if numAttempts < maxAttempts:
                     # safety guard
                     if messageHash in client.subscriptions:
-                        numAttempts = self.sum(numAttempts, 1)
+                        nextAttempts = self.sum(numAttempts, 1)
                         delayTime = 1000
                         if (lastTimestamp is not None) and (snapshotTimestamp is not None):
                             delayTime = self.sum(1000, lastTimestamp - snapshotTimestamp)
-                        subscription['numAttempts'] = numAttempts
+                        subscription['numAttempts'] = nextAttempts
                         client.subscriptions[messageHash] = subscription
                         self.delay(delayTime, self.watch_order_book_snapshot, client, message, subscription)
                 else:
                     # throw upon failing to synchronize in maxAttempts
-                    raise InvalidNonce(self.id + ' failed to synchronize WebSocket feed with the snapshot for symbol ' + symbol + ' in ' + str(maxAttempts) + ' attempts')
+                    raise InvalidNonce(self.id + ' failed to synchronize WebSocket feed with the snapshot for symbol ' + self.safe_string(subscription, 'symbol', '') + ' in ' + str(maxAttempts) + ' attempts')
             else:
                 orderbook.reset(snapshot)
                 # unroll the accumulated deltas
                 for i in range(0, len(messages)):
-                    self.handle_order_book_message(client, messages[i])
+                    messageItem = self.safe_dict(messages, i, {})
+                    self.handle_order_book_message(client, messageItem)
                 orderbook.cache = []
                 if symbol is not None:
                     self.orderbooks[symbol] = orderbook
@@ -572,19 +588,20 @@ class htx(ccxt.async_support.htx):
         symbol = self.safe_string(subscription, 'symbol')
         limit = self.safe_integer(subscription, 'limit')
         timestamp = self.safe_integer(message, 'ts')
-        params = self.safe_value(subscription, 'params')
+        params = self.safe_dict(subscription, 'params')
         attempts = self.safe_integer(subscription, 'numAttempts', 0)
         market = self.market(symbol)
-        url = self.get_url_by_market_type(market['type'], market['linear'], False, True)
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, True)
         requestId = self.request_id()
         request = {
             'req': messageHash,
-            'id': requestId,
+            'id': str(requestId),
         }
         # this is a temporary subscription by a specific requestId
         # it has a very short lifetime until the snapshot is received over ws
         snapshotSubscription = {
-            'id': requestId,
+            'id': str(requestId),
             'messageHash': messageHash,
             'symbol': symbol,
             'limit': limit,
@@ -594,7 +611,7 @@ class htx(ccxt.async_support.htx):
             'method': self.handle_order_book_snapshot,
         }
         try:
-            orderbook = await self.watch(url, requestId, request, requestId, snapshotSubscription)
+            orderbook = await self.watch(url, str(requestId), request, str(requestId), snapshotSubscription)
             return orderbook.limit()
         except Exception as e:
             if messageHash is not None:
@@ -607,7 +624,7 @@ class htx(ccxt.async_support.htx):
         amount = self.safe_float(delta, 1)
         bookside.store(price, amount)
 
-    def handle_deltas(self, bookside: object, deltas: object):
+    def handle_deltas(self, bookside: object, deltas: list[object]):
         for i in range(0, len(deltas)):
             self.handle_delta(bookside, deltas[i])
 
@@ -678,14 +695,13 @@ class htx(ccxt.async_support.htx):
         #         "ts":1645023376098
         #     }
         #
-        ch = self.safe_value(message, 'ch')
+        ch = self.safe_string(message, 'ch', '')
         parts = ch.split('.')
         marketId = self.safe_string(parts, 1)
         market = self.safe_market(marketId)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol', '')
         orderbook = self.orderbooks[symbol]
         tick = self.safe_dict(message, 'tick', {})
-        seqNum = self.safe_integer(tick, 'seqNum')
         prevSeqNum = self.safe_integer(tick, 'prevSeqNum')
         event = self.safe_string(tick, 'event')
         version = self.safe_integer(tick, 'version')
@@ -694,18 +710,23 @@ class htx(ccxt.async_support.htx):
             snapshot = self.parse_order_book(tick, symbol, timestamp)
             orderbook.reset(snapshot)
             orderbook['nonce'] = version
-        if (prevSeqNum is not None) and prevSeqNum > self.safe_integer(orderbook, 'nonce', 0):
+        orderbookNonce = self.safe_integer(orderbook, 'nonce', 0)
+        if (prevSeqNum is not None) and prevSeqNum > orderbookNonce:
             checksum = self.handle_option('watchOrderBook', 'checksum', True)
             if checksum is True:
                 raise ChecksumError(self.id + ' ' + self.orderbook_checksum_message(symbol))
-        spotConditon = (market['spot'] is True) and (prevSeqNum == orderbook['nonce'])
-        nonSpotCondition = (market['contract'] is True) and (version is not None) and (version - 1 == orderbook['nonce'])
-        if (spotConditon is True) or (nonSpotCondition is True):
+        currentNonce = self.safe_integer(orderbook, 'nonce')
+        spotConditon = (market['spot'] is True) and (prevSeqNum == currentNonce)
+        nonSpotCondition = (market['contract'] is True) and (version is not None) and (version - 1 == currentNonce)
+        if (spotConditon) or (nonSpotCondition):
             asks = self.safe_list(tick, 'asks', [])
             bids = self.safe_list(tick, 'bids', [])
             self.handle_deltas(orderbook['asks'], asks)
             self.handle_deltas(orderbook['bids'], bids)
-            orderbook['nonce'] = seqNum if (spotConditon is True) else version
+            nonceKey = 'version'
+            if spotConditon:
+                nonceKey = 'seqNum'
+            orderbook['nonce'] = self.safe_integer(tick, nonceKey)
             orderbook['timestamp'] = timestamp
             orderbook['datetime'] = self.iso8601(timestamp)
 
@@ -772,7 +793,7 @@ class htx(ccxt.async_support.htx):
             limit = self.safe_integer(sizeParts, 1)
             self.orderbooks[symbol] = self.order_book({}, limit)
         orderbook = self.orderbooks[symbol]
-        if (event is None) and (orderbook['nonce'] is None):
+        if (event is None) and (self.safe_integer(orderbook, 'nonce') is None):
             orderbook.cache.append(message)
         else:
             self.handle_order_book_message(client, message)
@@ -783,8 +804,12 @@ class htx(ccxt.async_support.htx):
         market = self.market(symbol)
         limit = self.safe_integer(subscription, 'limit')
         if symbol is not None:
-            self.orderbooks[symbol] = self.order_book({}, limit)
-        if market['spot'] is True:
+            if not (symbol in self.orderbooks):
+                self.orderbooks[symbol] = self.order_book({}, limit)
+            orderbook = self.orderbooks[symbol]
+            orderbook['nonce'] = None
+            orderbook.cache = []
+        if self.safe_bool(market, 'spot', False):
             self.spawn(self.watch_order_book_snapshot, client, message, subscription)
 
     async def watch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -803,107 +828,113 @@ class htx(ccxt.async_support.htx):
         self.check_required_credentials()
         if self.markets is None:
             await self.load_markets()
-        type = None
-        marketId = '*'  # wildcard
+        type = self.safe_string(params, 'type', self.safe_string(self.options, 'defaultType', 'spot'))
         market = None
         messageHash = None
         channel = None
-        trades = None
-        subType = None
+        subType = self.safe_string(params, 'subType', self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear'))
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            type = market['type']
-            subType = 'linear' if (market['linear'] is True) else 'inverse'
-            marketId = market['lowercaseId']
-        else:
-            type = self.safe_string(self.options, 'defaultType', 'spot')
-            type = self.safe_string(params, 'type', type)
-            subType = self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear')
-            subType = self.safe_string(params, 'subType', subType)
-            params = self.omit(params, ['type', 'subType'])
+            type = self.safe_string(market, 'type')
+            if self.safe_bool(market, 'linear', False):
+                subType = 'linear'
+            else:
+                subType = 'inverse'
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        paramsRequest = params if (symbol is not None) else self.omit(params, ['type', 'subType'])
         linear = (subType == 'linear')
         swap = (type == 'swap')
         future = (type == 'future')
         isV5Linear = (linear and (swap or future))
         if type == 'spot':
-            mode = None
-            if mode is None:
-                mode = self.safe_string_2(self.options, 'watchMyTrades', 'mode', '0')
-                mode = self.safe_string(params, 'mode', mode)
-                params = self.omit(params, 'mode')
-            messageHash = 'trade.clearing' + '#' + marketId + '#' + mode
+            mode = self.safe_string_2(self.options, 'watchMyTrades', 'mode', '0')
+            mode = self.safe_string(paramsRequest, 'mode', mode)
+            paramsRequest = self.omit(paramsRequest, 'mode')
+            messageHash = 'trade.clearing' + '#' + self.safe_string(market, 'lowercaseId', '*') + '#' + mode
             channel = messageHash
         elif isV5Linear:
-            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('trade', market, params)
+            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('trade', market, paramsRequest)
             channel = self.safe_string(channelAndMessageHashAndParams, 0)
             messageHash = self.safe_string(channelAndMessageHashAndParams, 1)
-            params = self.safe_dict(channelAndMessageHashAndParams, 2, {})
+            paramsRequest = self.safe_dict(channelAndMessageHashAndParams, 2, {})
         else:
-            channelAndMessageHash = self.get_order_channel_and_message_hash(type, subType, market, params)
+            channelAndMessageHash = self.get_order_channel_and_message_hash(type, subType, market, paramsRequest)
             channel = self.safe_string(channelAndMessageHash, 0)
             orderMessageHash = self.safe_string(channelAndMessageHash, 1)
             # we will take advantage of the order messageHash because already handles stuff
             # like symbol/margin/subtype/type variations
-            messageHash = orderMessageHash + ':' + 'trade'
+            if orderMessageHash is not None:
+                messageHash = orderMessageHash + ':' + 'trade'
         subscriptionParams = {
             'isV5': isV5Linear,
         }
-        trades = await self.subscribe_private(channel, messageHash, type, subType, params, subscriptionParams)
+        trades = await self.subscribe_private(channel, messageHash, type, subType, paramsRequest, subscriptionParams)
         if trades is None:
             raise ArgumentsRequired(self.id + ' watchMyTrades() trades is required')
+        limitResolved = limit
         if self.newUpdates:
-            limit = trades.getLimit(symbol, limit)
-        return self.filter_by_symbol_since_limit(trades, symbol, since, limit, True)
+            limitResolved = trades.getLimit(symbolResolved, limit)
+        return self.filter_by_symbol_since_limit(trades, symbolResolved, since, limitResolved, True)
 
-    def get_order_channel_and_message_hash(self, type: Str, subType: Str, market: Market = None, params: dict = {}) -> list[Str]:
-        messageHash = None
-        channel = None
-        orderType = self.safe_string(self.options, 'orderType', 'orders')  # orders or matchOrders
-        orderType = self.safe_string(params, 'orderType', orderType)
-        params = self.omit(params, 'orderType')
+    def get_order_channel_and_message_hash(self, type: Str, subType: Str, market: Market = None, params: dict = {}) -> list:
+        defaultOrderType = self.safe_string(self.options, 'orderType', 'orders')  # orders or matchOrders
+        orderType = self.safe_string(params, 'orderType', defaultOrderType)
+        paramsOmitted = self.omit(params, 'orderType')
         marketCode = None
-        if (market is not None) and (market['lowercaseId'] is not None):
-            marketCode = market['lowercaseId'].lower()
-        baseId = market['baseId'] if (market is not None) else None
+        if market is not None:
+            marketCode = self.safe_string_lower(market, 'lowercaseId')
+        baseId = None
+        if market is not None:
+            baseId = self.safe_string(market, 'baseId')
         prefix = orderType
         messageHash = prefix
+        channel = prefix + '.' + '*'
         if subType == 'linear':
             # USDT Margined Contracts Example: LTC/USDT:USDT
-            marginMode = self.safe_string(params, 'margin', 'cross')
-            marginPrefix = prefix + '_cross' if (marginMode == 'cross') else prefix
+            marginMode = self.safe_string(paramsOmitted, 'margin', 'cross')
+            marginPrefix = prefix
+            if marginMode == 'cross':
+                marginPrefix = prefix + '_cross'
             messageHash = marginPrefix
             if marketCode is not None:
-                messageHash += '.' + marketCode
-                channel = messageHash
+                marketTopic = marginPrefix + '.' + marketCode
+                messageHash = marketTopic
+                channel = marketTopic
             else:
                 channel = marginPrefix + '.' + '*'
         elif type == 'future':
             # inverse futures Example: BCH/USD:BCH-220408
             if baseId is not None:
-                channel = prefix + '.' + baseId.lower()
-                messageHash = channel
+                lowerBaseId = baseId.lower()
+                baseTopic = prefix + '.' + lowerBaseId
+                channel = baseTopic
+                messageHash = baseTopic
             else:
                 channel = prefix + '.' + '*'
         else:
             # inverse swaps: Example: BTC/USD:BTC
             if marketCode is not None:
-                channel = prefix + '.' + marketCode
-                messageHash = channel
+                swapTopic = prefix + '.' + marketCode
+                channel = swapTopic
+                messageHash = swapTopic
             else:
                 channel = prefix + '.' + '*'
         return [channel, messageHash]
 
-    def get_v5_linear_channel_and_message_hash(self, topic: Str, market: Market = None, params: dict = {}):
-        contractCode = market['id'] if (market is not None) else self.safe_string(params, 'contract_code', '*')
+    def get_v5_linear_channel_and_message_hash(self, topic: Str, market: Market = None, params: dict = {}) -> list[object]:
+        contractCode = None
+        if market is not None:
+            contractCode = self.safe_string(market, 'id')
+        else:
+            contractCode = self.safe_string(params, 'contract_code', '*')
         channel = topic
         messageHash = topic
         if (contractCode is not None) and (contractCode != '*'):
             messageHash = topic + '.' + contractCode.lower()
-        params = self.omit(params, 'contract_code')
+        paramsOmitted = self.omit(params, 'contract_code')
         requestParams = self.extend({
             'contract_code': contractCode,
-        }, params)
+        }, paramsOmitted)
         return [channel, messageHash, requestParams]
 
     async def watch_orders(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
@@ -921,22 +952,18 @@ class htx(ccxt.async_support.htx):
         """
         if self.markets is None:
             await self.load_markets()
-        type = None
-        subType = None
+        type = self.safe_string(params, 'type', self.safe_string(self.options, 'defaultType', 'spot'))
+        subType = self.safe_string(params, 'subType', self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear'))
         market = None
-        suffix = '*'  # wildcard
         if symbol is not None:
             market = self.market(symbol)
-            symbol = market['symbol']
-            type = market['type']
-            suffix = market['lowercaseId']
-            subType = 'linear' if (market['linear'] is True) else 'inverse'
-        else:
-            type = self.safe_string(self.options, 'defaultType', 'spot')
-            type = self.safe_string(params, 'type', type)
-            subType = self.safe_string_2(self.options, 'subType', 'defaultSubType', 'linear')
-            subType = self.safe_string(params, 'subType', subType)
-            params = self.omit(params, ['type', 'subType'])
+            type = self.safe_string(market, 'type')
+            if self.safe_bool(market, 'linear', False):
+                subType = 'linear'
+            else:
+                subType = 'inverse'
+        symbolResolved = self.safe_string(market, 'symbol') if (market is not None) else symbol
+        paramsRequest = params if (symbol is not None) else self.omit(params, ['type', 'subType'])
         linear = (subType == 'linear')
         swap = (type == 'swap')
         future = (type == 'future')
@@ -944,24 +971,25 @@ class htx(ccxt.async_support.htx):
         messageHash = None
         channel = None
         if type == 'spot':
-            messageHash = 'orders' + '#' + suffix
+            messageHash = 'orders' + '#' + self.safe_string(market, 'lowercaseId', '*')
             channel = messageHash
         elif isV5Linear:
-            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('orders', market, params)
+            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('orders', market, paramsRequest)
             channel = self.safe_string(channelAndMessageHashAndParams, 0)
             messageHash = self.safe_string(channelAndMessageHashAndParams, 1)
-            params = self.safe_dict(channelAndMessageHashAndParams, 2, {})
+            paramsRequest = self.safe_dict(channelAndMessageHashAndParams, 2, {})
         else:
-            channelAndMessageHash = self.get_order_channel_and_message_hash(type, subType, market, params)
+            channelAndMessageHash = self.get_order_channel_and_message_hash(type, subType, market, paramsRequest)
             channel = self.safe_string(channelAndMessageHash, 0)
             messageHash = self.safe_string(channelAndMessageHash, 1)
         subscriptionParams = {
             'isV5': isV5Linear,
         }
-        orders = await self.subscribe_private(channel, messageHash, type, subType, params, subscriptionParams)
+        orders = await self.subscribe_private(channel, messageHash, type, subType, paramsRequest, subscriptionParams)
+        limitResolved = limit
         if self.newUpdates:
-            limit = orders.getLimit(symbol, limit)
-        return self.filter_by_since_limit(orders, since, limit, 'timestamp', True)
+            limitResolved = orders.getLimit(symbolResolved, limit)
+        return self.filter_by_since_limit(orders, since, limitResolved, 'timestamp', True)
 
     def handle_order(self, client: Client, message: dict):
         #
@@ -1195,15 +1223,17 @@ class htx(ccxt.async_support.htx):
         cachedOrders = self.orders
         cachedOrders.append(parsedOrder)
         client.resolve(self.orders, messageHash)
-        if (messageHash == 'orders') and (marketId is not None):
-            specificMessageHash = messageHash + '.' + marketId.lower()
-            client.resolve(self.orders, specificMessageHash)
+        if (messageHash is not None) and (marketId is not None):
+            if messageHash == 'orders':
+                specificMessageHash = messageHash + '.' + marketId.lower()
+                client.resolve(self.orders, specificMessageHash)
         # when we make a global subscription (for contracts only) our message hash can't have a symbol/currency attached
         # so we're removing it here
         if messageHash is None:
             return
-        genericMessageHash = messageHash.replace('.' + market['lowercaseId'], '')
-        lowerCaseBaseId = self.safe_string_lower(market, 'baseId')
+        lowercaseId = self.safe_string_lower(market, 'lowercaseId', '')
+        genericMessageHash = messageHash.replace('.' + lowercaseId, '')
+        lowerCaseBaseId = self.safe_string_lower(market, 'baseId', '')
         genericMessageHash = genericMessageHash.replace('.' + lowerCaseBaseId, '')
         client.resolve(self.orders, genericMessageHash)
 
@@ -1366,8 +1396,8 @@ class htx(ccxt.async_support.htx):
         lastTradeTimestamp = self.safe_integer_n(order, ['lastActTime', 'updated_time', 'ts'])
         created = self.safe_integer_2(order, 'orderCreateTime', 'created_time')
         marketId = self.safe_string_2(order, 'contract_code', 'symbol')
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_symbol(marketId, market)
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_symbol(marketId, marketResolved)
         amount = self.safe_string_2(order, 'orderSize', 'volume')
         status = self.parse_order_status(self.safe_string_n(order, ['orderStatus', 'state', 'status']))
         id = self.safe_string_2(order, 'orderId', 'order_id')
@@ -1384,7 +1414,7 @@ class htx(ccxt.async_support.htx):
                 'currency': self.safe_currency_code(feeCurrencyId),
             }
         avgPrice = self.safe_string(order, 'trade_avg_price')
-        rawTrades = self.safe_value(order, 'trade')
+        rawTrades = self.safe_list(order, 'trade')
         typeSideParts = []
         type = None
         if typeSide is not None:
@@ -1425,7 +1455,7 @@ class htx(ccxt.async_support.htx):
             'triggerPrice': None,
             'takeProfitPrice': self.safe_string_2(order, 'tp_trigger_price', 'tp_order_price'),
             'stopLossPrice': self.safe_string_2(order, 'sl_trigger_price', 'sl_order_price'),
-        }, market)
+        }, marketResolved)
 
     def parse_order_trade(self, trade: dict, market: Market = None) -> Trade:
         # spot private wrapped trade
@@ -1449,8 +1479,8 @@ class htx(ccxt.async_support.htx):
         #     }
         #
         marketResolved = self.safe_market(None, market)
-        market = marketResolved
-        symbol = marketResolved['symbol']
+        marketValue = marketResolved
+        symbol = self.safe_string(marketResolved, 'symbol')
         tradeId = self.safe_string(trade, 'tradeId')
         price = self.safe_string(trade, 'tradePrice')
         amount = self.safe_string(trade, 'tradeVolume')
@@ -1460,12 +1490,12 @@ class htx(ccxt.async_support.htx):
         side = None
         if type is not None:
             typeParts = type.split('-')
-            side = typeParts[0]
-            type = typeParts[1]
+            side = self.safe_string(typeParts, 0)
+            type = self.safe_string(typeParts, 1)
         aggressor = self.safe_bool(trade, 'aggressor')
         takerOrMaker = None
         if aggressor is not None:
-            takerOrMaker = 'taker' if (aggressor is True) else 'maker'
+            takerOrMaker = 'taker' if (aggressor) else 'maker'
         return self.safe_trade({
             'info': trade,
             'timestamp': timestamp,
@@ -1480,7 +1510,7 @@ class htx(ccxt.async_support.htx):
             'amount': amount,
             'cost': None,
             'fee': None,
-        }, market)
+        }, marketValue)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
         """
@@ -1500,45 +1530,56 @@ class htx(ccxt.async_support.htx):
             await self.load_markets()
         market = None
         messageHash = ''
-        if (not self.is_empty(symbols)) and (symbols is not None):
+        hasMarket = (not self.is_empty(symbols)) and (symbols is not None)
+        if hasMarket:
             market = self.get_market_from_symbols(symbols)
             messageHash = '::' + ','.join(symbols)
-        type = None
-        subType = None
-        if market is not None:
-            type = market['type']
-            subType = 'linear' if (market['linear'] is True) else 'inverse'
-        else:
-            type, params = self.handle_market_type_and_params('watchPositions', market, params)
-            if type == 'spot':
-                type = 'future'
-            subType, params = self.handle_option_and_params(params, 'watchPositions', 'subType', subType)
-        symbols = self.market_symbols(symbols)
-        marginMode = None
-        marginMode, params = self.handle_margin_mode_and_params('watchPositions', params, 'cross')
+        marketType, paramsMarketType = self.handle_market_type_and_params('watchPositions', market, params)
+        subTypeOption, paramsSubType = self.handle_option_string_and_params(paramsMarketType, 'watchPositions', 'subType')
+        type = marketType
+        subType = subTypeOption
+        if hasMarket:
+            type = self.safe_string(market, 'type')
+            if self.safe_bool(market, 'linear', False):
+                subType = 'linear'
+            else:
+                subType = 'inverse'
+        elif type == 'spot':
+            type = 'future'
+        symbolsNormalized = self.market_symbols(symbols)
+        paramsPositions = self.extend({}, params)
+        if not hasMarket:
+            paramsPositions = paramsSubType
+        marginMode, paramsMarginMode = self.handle_margin_mode_and_params('watchPositions', paramsPositions, 'cross')
+        paramsRequest = paramsMarginMode
         linear = (subType == 'linear')
         swap = (type == 'swap')
         future = (type == 'future')
         isV5Linear = (linear and (swap or future))
-        isLinear = (subType == 'linear')
-        url = self.get_url_by_market_type(type, isLinear, True, False, isV5Linear)
         messageHash = marginMode + ':positions' + messageHash
-        channel = 'positions_cross.*' if (marginMode == 'cross') else 'positions.*'
+        channel = 'positions.*'
+        # one positions cache per margin mode: linear, inverse and futures symbols never collide
+        cacheKey = 'isolated'
+        if marginMode == 'cross':
+            channel = 'positions_cross.*'
+            cacheKey = 'cross'
         if isV5Linear:
             v5Market = None
-            if (symbols is not None) and (len(symbols) == 1):
-                v5Market = market
-            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('positions', v5Market, params)
+            if symbolsNormalized is not None:
+                symbolsNormalizedLength = len(symbolsNormalized)
+                if symbolsNormalizedLength == 1:
+                    v5Market = market
+            channelAndMessageHashAndParams = self.get_v5_linear_channel_and_message_hash('positions', v5Market, paramsRequest)
             channel = self.safe_string(channelAndMessageHashAndParams, 0)
-            params = self.safe_dict(channelAndMessageHashAndParams, 2, {})
+            paramsRequest = self.safe_dict(channelAndMessageHashAndParams, 2, {})
         subscriptionParams = {
             'isV5': isV5Linear,
             'margin': marginMode,
         }
-        newPositions = await self.subscribe_private(channel, messageHash, type, subType, params, subscriptionParams)
+        newPositions = await self.subscribe_private(channel, messageHash, type, subType, paramsRequest, subscriptionParams)
         if self.newUpdates:
             return newPositions
-        return self.filter_by_symbols_since_limit(self.safe_value(self.safe_value(self.positions, url), marginMode), symbols, since, limit, False)
+        return self.filter_by_symbols_since_limit(self.safe_value(self.positionsByType, cacheKey), symbolsNormalized, since, limit, False)
 
     def handle_positions(self, client: Client, message: dict):
         #
@@ -1620,14 +1661,10 @@ class htx(ccxt.async_support.htx):
         #         ]
         #     }
         #
-        url = client.url
         topic = self.safe_string(message, 'topic', '')
-        defaultMarginMode = 'cross' if (topic == 'positions_cross') else 'isolated'
-        if self.positions is None:
-            self.positions = {}
-        clientPositions = self.safe_dict(self.positions, url)
-        if clientPositions is None:
-            self.positions[url] = {}
+        defaultMarginMode = 'isolated'
+        if topic == 'positions_cross':
+            defaultMarginMode = 'cross'
         rawPositions = self.safe_list(message, 'data', [])
         if self.is_empty(rawPositions):
             prefixes = ['cross:positions', 'isolated:positions']
@@ -1636,39 +1673,43 @@ class htx(ccxt.async_support.htx):
                 for j in range(0, len(messageHashes)):
                     client.resolve([], messageHashes[j])
             return
-        newPositions = []
-        positionsByMarginMode = {}
+        crossPositions = []
+        isolatedPositions = []
         timestamp = self.safe_integer(message, 'ts')
         for i in range(0, len(rawPositions)):
-            rawPosition = rawPositions[i]
-            position = self.parse_position(rawPosition)
+            position = self.parse_position(self.safe_dict(rawPositions, i, {}))
             position['timestamp'] = timestamp
             position['datetime'] = self.iso8601(timestamp)
             marginMode = self.safe_string_lower(position, 'marginMode', defaultMarginMode)
             if (marginMode != 'cross') and (marginMode != 'isolated'):
                 marginMode = defaultMarginMode
-            cache = self.safe_value(self.positions[url], marginMode)
+            cache = self.safe_value(self.positionsByType, marginMode)
             if cache is None:
                 cache = ArrayCacheBySymbolBySide()
-                self.positions[url][marginMode] = cache
-            newPositions.append(position)
-            positionsByMarginMode[marginMode] = self.safe_list(positionsByMarginMode, marginMode, [])
-            positionsByMarginMode[marginMode].append(position)
+                self.positionsByType[marginMode] = cache
+            if marginMode == 'cross':
+                crossPositions.append(position)
+            else:
+                isolatedPositions.append(position)
             cache.append(position)
-        marginModes = list(positionsByMarginMode.keys())
-        for i in range(0, len(marginModes)):
-            marginMode = marginModes[i]
-            marginModePositions = self.safe_list(positionsByMarginMode, marginMode, [])
-            messageHashes = self.find_message_hashes(client, marginMode + ':positions::')
-            for j in range(0, len(messageHashes)):
-                messageHash = messageHashes[j]
-                parts = messageHash.split('::')
-                symbolsString = parts[1]
-                symbols = symbolsString.split(',')
-                positions = self.filter_by_array(marginModePositions, 'symbol', symbols, False)
-                if not self.is_empty(positions):
-                    client.resolve(positions, messageHash)
-            client.resolve(marginModePositions, marginMode + ':positions')
+        crossLength = len(crossPositions)
+        if crossLength > 0:
+            self.resolve_positions_by_margin_mode(client, 'cross', crossPositions)
+        isolatedLength = len(isolatedPositions)
+        if isolatedLength > 0:
+            self.resolve_positions_by_margin_mode(client, 'isolated', isolatedPositions)
+
+    def resolve_positions_by_margin_mode(self, client: Client, marginMode: str, marginModePositions: list[Position]) -> None:
+        messageHashes = self.find_message_hashes(client, marginMode + ':positions::')
+        for j in range(0, len(messageHashes)):
+            messageHash = messageHashes[j]
+            parts = messageHash.split('::')
+            symbolsString = parts[1]
+            symbols = symbolsString.split(',')
+            positions = self.filter_by_array(marginModePositions, 'symbol', symbols, False)
+            if not self.is_empty(positions):
+                client.resolve(positions, messageHash)
+        client.resolve(marginModePositions, marginMode + ':positions')
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -1681,12 +1722,11 @@ class htx(ccxt.async_support.htx):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
-        type = None
-        type, params = self.handle_market_type_and_params('watchBalance', None, params)
-        subType = None
-        subType, params = self.handle_sub_type_and_params('watchBalance', None, params, 'linear')
-        isUnifiedAccount = self.safe_bool_2(params, 'isUnifiedAccount', 'unified', False)
-        params = self.omit(params, ['isUnifiedAccount', 'unified'])
+        type, paramsMarketType = self.handle_market_type_and_params('watchBalance', None, params)
+        subType, paramsSubType = self.handle_sub_type_and_params('watchBalance', None, paramsMarketType, 'linear')
+        isUnifiedAccount = self.safe_bool_2(paramsSubType, 'isUnifiedAccount', 'unified', False)
+        paramsOmitted = self.omit(paramsSubType, ['isUnifiedAccount', 'unified'])
+        paramsRequest = self.omit(paramsOmitted, ['currency', 'symbol', 'margin']) if (type != 'spot') else paramsOmitted
         if self.markets is None:
             await self.load_markets()
         messageHash = None
@@ -1698,37 +1738,40 @@ class htx(ccxt.async_support.htx):
         isV5Linear = (linear and (swap or future))
         if type == 'spot':
             mode = self.safe_string_2(self.options, 'watchBalance', 'mode', '2')
-            mode = self.safe_string(params, 'mode', mode)
+            mode = self.safe_string(paramsOmitted, 'mode', mode)
             messageHash = 'accounts.update' + '#' + mode
             channel = messageHash
         elif isV5Linear:
-            marginMode = self.safe_string(params, 'margin', 'cross')
-            params = self.omit(params, ['currency', 'symbol', 'margin'])
+            marginMode = self.safe_string(paramsOmitted, 'margin', 'cross')
             channel = 'account'
             messageHash = 'account'
         else:
-            symbol = self.safe_string(params, 'symbol')
-            currency = self.safe_string(params, 'currency')
-            market = self.market(symbol) if (symbol is not None) else None
-            currencyCode = self.currency(currency) if (currency is not None) else None
-            marginMode = self.safe_string(params, 'margin', 'cross')
-            params = self.omit(params, ['currency', 'symbol', 'margin'])
+            symbol = self.safe_string(paramsOmitted, 'symbol')
+            currency = self.safe_string(paramsOmitted, 'currency')
+            market = None
+            if symbol is not None:
+                market = self.market(symbol)
+            currencyCode = None
+            if currency is not None:
+                currencyCode = self.currency(currency)
+            marginMode = self.safe_string(paramsOmitted, 'margin', 'cross')
             prefix = 'accounts'
             messageHash = prefix
             if subType == 'linear':
-                if isUnifiedAccount is True:
+                if isUnifiedAccount:
                     # usdt contracts account
                     prefix = 'accounts_unify'
                     messageHash = prefix
                     channel = prefix + '.' + 'usdt'
                 else:
                     # usdt contracts account
-                    prefix = prefix + '_cross' if (marginMode == 'cross') else prefix
+                    if marginMode == 'cross':
+                        prefix = prefix + '_cross'
                     messageHash = prefix
                     if marginMode == 'isolated':
                         # isolated margin only allows filtering by symbol3
                         if (symbol is not None) and (market is not None):
-                            messageHash += '.' + market['id']
+                            messageHash = prefix + '.' + self.safe_string(market, 'id', '')
                             channel = messageHash
                         else:
                             # subscribe to all
@@ -1736,7 +1779,7 @@ class htx(ccxt.async_support.htx):
                     else:
                         # cross margin
                         if currencyCode is not None:
-                            channel = prefix + '.' + currencyCode['id']
+                            channel = prefix + '.' + self.safe_string(currencyCode, 'id', '')
                             messageHash = channel
                         else:
                             # subscribe to all
@@ -1744,7 +1787,7 @@ class htx(ccxt.async_support.htx):
             elif type == 'future':
                 # inverse futures account
                 if currencyCode is not None:
-                    messageHash += '.' + currencyCode['id']
+                    messageHash = prefix + '.' + self.safe_string(currencyCode, 'id', '')
                     channel = messageHash
                 else:
                     # subscribe to all
@@ -1752,7 +1795,7 @@ class htx(ccxt.async_support.htx):
             else:
                 # inverse swaps account
                 if market is not None:
-                    messageHash += '.' + market['id']
+                    messageHash = prefix + '.' + self.safe_string(market, 'id', '')
                     channel = messageHash
                 else:
                     # subscribe to all
@@ -1767,7 +1810,7 @@ class htx(ccxt.async_support.htx):
         # because huobi returns a different topic than the topic sent. Example: we send
         # "accounts.*" and "accounts" is returned so we're setting channel = "accounts.*" and
         # messageHash = "accounts" allowing handleBalance to freely resolve the topic in the message
-        return await self.subscribe_private(channel, messageHash, type, subType, params, subscriptionParams)
+        return await self.subscribe_private(channel, messageHash, type, subType, paramsRequest, subscriptionParams)
 
     def handle_balance(self, client: Client, message: dict):
         # spot
@@ -1889,7 +1932,7 @@ class htx(ccxt.async_support.htx):
         timestamp = self.safe_integer(data, 'changeTime', self.safe_integer(message, 'ts'))
         self.balance['timestamp'] = timestamp
         self.balance['datetime'] = self.iso8601(timestamp)
-        self.balance['info'] = data
+        self.balance['info'] = self.safe_list(message, 'data', [])
         if channel is not None:
             # spot balance
             currencyId = self.safe_string(data, 'currency')
@@ -1911,7 +1954,7 @@ class htx(ccxt.async_support.htx):
                 details = self.safe_list(accountData, 'details', [])
                 detailsLength = len(details)
                 for i in range(0, detailsLength):
-                    detail = details[i]
+                    detail = self.safe_dict(details, i)
                     currencyId = self.safe_string(detail, 'currency')
                     code = self.safe_currency_code(currencyId)
                     if code is None:
@@ -1928,7 +1971,7 @@ class htx(ccxt.async_support.htx):
                 return
             first = self.safe_dict(data, 0, {})
             splitTopic = topic.split('.')
-            messageHash = self.safe_string(splitTopic, 0)
+            messageHash = self.safe_string(splitTopic, 0, '')
             subscription = self.safe_dict_2(client.subscriptions, messageHash, messageHash + '.*')
             if subscription is None:
                 # if subscription not found means that we subscribed to a specific currency/symbol
@@ -1982,7 +2025,7 @@ class htx(ccxt.async_support.htx):
                 else:
                     # isolated margin
                     for i in range(0, len(data)):
-                        isolatedBalance = data[i]
+                        isolatedBalance = self.safe_dict(data, i)
                         account = self.account()
                         account['free'] = self.safe_string(isolatedBalance, 'margin_balance', 'margin_available')
                         account['used'] = self.safe_string(isolatedBalance, 'margin_frozen')
@@ -1994,7 +2037,7 @@ class htx(ccxt.async_support.htx):
             else:
                 # inverse branch
                 for i in range(0, len(data)):
-                    balance = data[i]
+                    balance = self.safe_dict(data, i)
                     currencyId = self.safe_string(balance, 'symbol')
                     code = self.safe_currency_code(currencyId)
                     account = self.account()
@@ -2040,12 +2083,13 @@ class htx(ccxt.async_support.htx):
             self.handle_un_subscription(client, subscription)
 
     def handle_un_subscription(self, client: Client, subscription: dict | None):
-        messageHashes = self.safe_list(subscription, 'messageHashes', [])
+        messageHashes = self.safe_string_list(subscription, ['messageHashes'])
         subMessageHashes = self.safe_list(subscription, 'subMessageHashes', [])
-        for i in range(0, len(messageHashes)):
-            unsubHash = messageHashes[i]
-            subHash = subMessageHashes[i]
-            self.clean_unsubscription(client, subHash, unsubHash)
+        if messageHashes is not None:
+            for i in range(0, len(messageHashes)):
+                unsubHash = messageHashes[i]
+                subHash = subMessageHashes[i]
+                self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
 
     def handle_system_status(self, client: Client, message: dict) -> dict:
@@ -2235,7 +2279,7 @@ class htx(ccxt.async_support.htx):
         promise = client.futures['auth']
         promise.resolve(message)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "action": "sub",
@@ -2368,7 +2412,7 @@ class htx(ccxt.async_support.htx):
                     self.handle_subscription_status(client, message)
                     return
             if 'ch' in message:
-                if message['ch'] == 'auth':
+                if self.safe_string(message, 'ch') == 'auth':
                     self.handle_authenticate(client, message)
                     return
                 else:
@@ -2482,14 +2526,15 @@ class htx(ccxt.async_support.htx):
             if data is not None:
                 contractCode = self.safe_string(message, 'contract_code')
                 market = self.safe_market(contractCode) if (contractCode is not None) else None
-                if isinstance(data, list):
-                    for i in range(0, len(data)):
-                        parsed = self.parse_ws_trade(data[i], market)
-                        symbol = self.safe_string(parsed, 'symbol')
-                        if symbol is not None:
-                            cachedTrades.append(parsed)
-                else:
-                    parsed = self.parse_ws_trade(data, market)
+                dataList = self.safe_list(message, 'data', [])
+                for i in range(0, len(dataList)):
+                    parsed = self.parse_ws_trade(dataList[i], market)
+                    symbol = self.safe_string(parsed, 'symbol')
+                    if symbol is not None:
+                        cachedTrades.append(parsed)
+                dataDict = self.safe_dict(message, 'data')
+                if dataDict is not None:
+                    parsed = self.parse_ws_trade(dataDict, market)
                     symbol = self.safe_string(parsed, 'symbol')
                     if symbol is not None:
                         cachedTrades.append(parsed)
@@ -2504,8 +2549,7 @@ class htx(ccxt.async_support.htx):
                 marketId = self.safe_string(message, 'symbol')
                 market = self.market(marketId)
                 for i in range(0, len(rawTrades)):
-                    trade = rawTrades[i]
-                    parsedTrade = self.parse_trade(trade, market)
+                    parsedTrade = self.parse_trade(self.safe_dict(rawTrades, i, {}), market)
                     # add extra params (side, type, ...) coming from the order
                     parsedTrade = self.extend(parsedTrade, extendParams)
                     cachedTrades.append(parsedTrade)
@@ -2518,8 +2562,9 @@ class htx(ccxt.async_support.htx):
                 # however it is returned with the specific order update symbol: ch = orders_cross.btc-usd
                 # since this is a global sub, our messageHash does not specify any symbol (ex: orders_cross:trade)
                 # so we must remove it
-                genericOrderHash = messageHash.replace('.' + market['lowercaseId'], '')
-                lowerCaseBaseId = self.safe_string_lower(market, 'baseId')
+                lowercaseId = self.safe_string_lower(market, 'lowercaseId', '')
+                genericOrderHash = messageHash.replace('.' + lowercaseId, '')
+                lowerCaseBaseId = self.safe_string_lower(market, 'baseId', '')
                 genericOrderHash = genericOrderHash.replace('.' + lowerCaseBaseId, '')
                 genericTradesHash = genericOrderHash + ':' + 'trade'
                 client.resolve(self.myTrades, genericTradesHash)
@@ -2569,8 +2614,8 @@ class htx(ccxt.async_support.htx):
         #     }
         #
         marketId = self.safe_string_2(trade, 'symbol', 'contract_code')
-        market = self.safe_market(marketId, market)
-        symbol = self.safe_string(market, 'symbol')
+        marketResolved = self.safe_market(marketId, market)
+        symbol = self.safe_string(marketResolved, 'symbol')
         side = self.safe_string_n(trade, ['side', 'orderSide', 'direction'])
         tradeId = self.safe_string_n(trade, ['tradeId', 'trade_id', 'id'])
         price = self.safe_string_2(trade, 'tradePrice', 'trade_price')
@@ -2581,11 +2626,10 @@ class htx(ccxt.async_support.htx):
         aggressor = self.safe_bool(trade, 'aggressor')
         takerOrMaker = None
         if aggressor is not None:
-            takerOrMaker = 'taker' if (aggressor is True) else 'maker'
+            takerOrMaker = 'taker' if (aggressor) else 'maker'
         else:
             takerOrMaker = self.safe_string_lower(trade, 'role')
         type = None
-        orderTypeParts = []
         if orderType is not None:
             orderTypeParts = orderType.split('-')
             type = self.safe_string(orderTypeParts, 1, orderType)
@@ -2610,42 +2654,50 @@ class htx(ccxt.async_support.htx):
             'amount': amount,
             'cost': None,
             'fee': fee,
-        }, market)
+        }, marketResolved)
 
-    def get_url_by_market_type(self, type: object, isLinear=True, isPrivate=False, isFeed=False, isV5=False) -> Str:
+    def get_url_by_market_type(self, type: Str, isLinear=True, isPrivate=False, isFeed=False, isV5=False) -> Str:
         api = self.safe_string(self.options, 'api', 'api')
         hostname = {'hostname': self.hostname}
+        apiUrls = self.safe_dict(self.urls, 'api', {})
+        wsUrls = self.safe_dict(apiUrls, 'ws', {})
+        typeUrlsByApi = self.safe_dict(wsUrls, api, {})
         hostnameURL = None
         url = None
         if type == 'spot':
+            spotUrls = self.safe_dict(typeUrlsByApi, 'spot', {})
             if isPrivate:
-                hostnameURL = self.urls['api']['ws'][api]['spot']['private']
+                hostnameURL = self.safe_string(spotUrls, 'private')
             else:
                 if isFeed:
-                    hostnameURL = self.urls['api']['ws'][api]['spot']['feed']
+                    hostnameURL = self.safe_string(spotUrls, 'feed')
                 else:
-                    hostnameURL = self.urls['api']['ws'][api]['spot']['public']
+                    hostnameURL = self.safe_string(spotUrls, 'public')
             url = self.implode_params(hostnameURL, hostname)
         else:
-            baseUrl = self.urls['api']['ws'][api][type]
-            subTypeUrl = baseUrl['linear'] if isLinear else baseUrl['inverse']
+            typeUrls = self.safe_dict(typeUrlsByApi, type, {})
+            subTypeUrl = None
+            if isLinear:
+                subTypeUrl = self.safe_dict(typeUrls, 'linear', {})
+            else:
+                subTypeUrl = self.safe_dict(typeUrls, 'inverse', {})
             if isPrivate:
                 if isV5 and isLinear:
-                    url = self.safe_string(subTypeUrl, 'privateV5', subTypeUrl['private'])
+                    url = self.safe_string_2(subTypeUrl, 'privateV5', 'private')
                 else:
-                    url = subTypeUrl['private']
+                    url = self.safe_string(subTypeUrl, 'private')
             else:
-                url = subTypeUrl['public']
+                url = self.safe_string(subTypeUrl, 'public')
         return url
 
     async def subscribe_public(self, url: Str, symbol: Str, messageHash: Str, method: object = None, params: dict = {}):
         requestId = self.request_id()
         request = {
             'sub': messageHash,
-            'id': requestId,
+            'id': str(requestId),
         }
         subscription = {
-            'id': requestId,
+            'id': str(requestId),
             'messageHash': messageHash,
             'symbol': symbol,
             'params': params,
@@ -2658,31 +2710,32 @@ class htx(ccxt.async_support.htx):
         requestId = self.request_id()
         request = {
             'unsub': subMessageHash,
-            'id': requestId,
+            'id': str(requestId),
         }
         messageHash = 'unsubscribe::' + subMessageHash
         isFeed = (topic == 'orderbook')
         if market is None:
             raise ArgumentsRequired(self.id + ' unsubscribePublic() market is required')
-        url = self.get_url_by_market_type(market['type'], market['linear'], False, isFeed)
+        isLinearMarket = (market['linear'] is True)
+        url = self.get_url_by_market_type(self.safe_string(market, 'type'), isLinearMarket, False, isFeed)
         subscription = {
             'unsubscribe': True,
-            'id': requestId,
+            'id': str(requestId),
             'subMessageHashes': [subMessageHash],
             'messageHashes': [messageHash],
             'symbols': [market['symbol']],
             'topic': topic,
         }
         symbolsAndTimeframes = self.safe_list(params, 'symbolsAndTimeframes')
+        paramsOmitted = self.omit(params, 'symbolsAndTimeframes') if (symbolsAndTimeframes is not None) else params
         if symbolsAndTimeframes is not None:
             subscription['symbolsAndTimeframes'] = symbolsAndTimeframes
-            params = self.omit(params, 'symbolsAndTimeframes')
-        return await self.watch(url, messageHash, self.extend(request, params), messageHash, subscription)
+        return await self.watch(url, messageHash, self.extend(request, paramsOmitted), messageHash, subscription)
 
     async def subscribe_private(self, channel: Str, messageHash: Str, type: Str, subtype: Str, params: dict = {}, subscriptionParams: dict = {}):
         requestId = self.request_id()
         subscription = {
-            'id': requestId,
+            'id': str(requestId),
             'messageHash': messageHash,
             'params': params,
         }
@@ -2697,12 +2750,17 @@ class htx(ccxt.async_support.htx):
             request = {
                 'op': 'sub',
                 'topic': channel,
-                'cid': requestId,
+                'cid': str(requestId),
             }
         isLinear = subtype == 'linear'
         isV5 = self.safe_bool(subscriptionParams, 'isV5', False)
         url = self.get_url_by_market_type(type, isLinear, True, False, isV5)
-        hostname = self.urls['hostnames']['spot'] if (type == 'spot') else self.urls['hostnames']['contract']
+        hostnames = self.safe_dict(self.urls, 'hostnames', {})
+        hostname = None
+        if type == 'spot':
+            hostname = self.safe_string(hostnames, 'spot')
+        else:
+            hostname = self.safe_string(hostnames, 'contract')
         authParams = {
             'type': type,
             'url': url,
@@ -2724,7 +2782,8 @@ class htx(ccxt.async_support.htx):
         future = client.reusableFuture(messageHash)
         authenticated = self.safe_value(client.subscriptions, messageHash)
         if authenticated is None:
-            timestamp = self.ymdhms(self.milliseconds(), 'T')
+            signMs = self.milliseconds()
+            timestamp = self.ymdhms(signMs, 'T')
             signatureParams = None
             if type == 'spot':
                 signatureParams = {
@@ -2742,7 +2801,7 @@ class htx(ccxt.async_support.htx):
                 }
             signatureParams = self.keysort(signatureParams)
             auth = self.urlencode(signatureParams, True)  # true required in go
-            payload = "\n".join(['GET', hostname, relativePath, auth])  # eslint-disable-line quotes
+            payload = 'GET' + "\n" + hostname + "\n" + relativePath + "\n" + auth  # eslint-disable-line quotes
             signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
             request = None
             if type == 'spot':
@@ -2771,7 +2830,7 @@ class htx(ccxt.async_support.htx):
                 }
             requestId = self.request_id()
             subscription = {
-                'id': requestId,
+                'id': str(requestId),
                 'messageHash': messageHash,
                 'params': params,
             }

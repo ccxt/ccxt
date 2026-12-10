@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -17,20 +16,20 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFeatures extends BaseTest {
-    public CompletableFuture<Object> testFeatures(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testFeatures(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-        List<Object> marketTypes = new ArrayList<Object>(Arrays.asList("spot", "swap", "future", "option"));
-        List<Object> subTypes = new ArrayList<Object>(Arrays.asList("linear", "inverse"));
-        Object features = exchange.features;
-        List<Object> keys = new ArrayList<Object>(((Map<String, Object>)features).keySet());
-        for (var i = 0; i < ((List<?>)keys).size(); i++)
+        List<String> marketTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
+        List<String> subTypes = new ArrayList<String>(Arrays.asList("linear", "inverse"));
+        Map<String, Object> features = exchange.features;
+        List<String> keys = (features == null ? new ArrayList<String>() : new ArrayList<String>(features.keySet()));
+        for (var i = 0; i < keys.size(); i++)
         {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", keys, i, marketTypes);
-            Object marketType = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
-            Object value = Helpers.GetValue(features, marketType);
+            String marketType = (keys == null || i < 0 || i >= keys.size() ? null : keys.get(i));
+            Map<String, Object> value = exchange.safeDict(features, marketType, null);
             // Assert (value !== undefined, 'exchange.features["' + marketType + '"] is undefined, that key should be either absent or have a value');
             if (java.util.Objects.equals(value, null))
             {
@@ -41,12 +40,12 @@ public class TestFeatures extends BaseTest {
                 testFeaturesInner(exchange, skippedProperties, value);
             } else
             {
-                List<Object> subKeys = new ArrayList<Object>(((Map<String, Object>)value).keySet());
-                for (var j = 0; j < ((List<?>)subKeys).size(); j++)
+                List<String> subKeys = (value == null ? new ArrayList<String>() : new ArrayList<String>(value.keySet()));
+                for (var j = 0; j < subKeys.size(); j++)
                 {
-                    Object subKey = (subKeys == null || j < 0 || j >= subKeys.size() ? null : subKeys.get(j));
+                    String subKey = (subKeys == null || j < 0 || j >= subKeys.size() ? null : subKeys.get(j));
                     TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", subKeys, j, subTypes);
-                    Object subValue = Helpers.GetValue(value, subKey);
+                    Map<String, Object> subValue = exchange.safeDict(value, subKey, null);
                     // sometimes it might not be available for exchange, eg. future>inverse)
                     if (!java.util.Objects.equals(subValue, null))
                     {
@@ -59,7 +58,7 @@ public class TestFeatures extends BaseTest {
         });
 
     }
-    public static void testFeaturesInner(BaseExchange exchange, Object skippedProperties, Object featureObj)
+    public static void testFeaturesInner(BaseExchange exchange, Map<String, Object> skippedProperties, Map<String, Object> featureObj)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "sandbox", false );
@@ -137,9 +136,9 @@ public class TestFeatures extends BaseTest {
                 put( "limit", 0 );
             }} );
         }};
-        List<Object> featureKeys = Helpers.objectKeys(featureObj);
-        List<Object> allMethods = Helpers.objectKeys(exchange.has);
-        for (var i = 0; i < ((List<?>)featureKeys).size(); i++)
+        List<String> featureKeys = (featureObj == null ? new ArrayList<String>() : new ArrayList<String>(featureObj.keySet()));
+        List<Object> allMethods = (exchange.has == null ? new ArrayList<Object>() : new ArrayList<Object>(exchange.has.keySet()));
+        for (var i = 0; i < featureKeys.size(); i++)
         {
             TestSharedMethods.AssertInArray(exchange, skippedProperties, "features", featureKeys, i, allMethods);
             TestSharedMethods.AssertStructure(exchange, skippedProperties, "features", featureObj, format, null, true); // deep structure check

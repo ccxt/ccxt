@@ -45,10 +45,15 @@ public partial class bitopro : ccxt.bitopro
         });
     }
 
-    public async virtual Task<object> watchPublic(object path, object messageHash, object marketId)
+    public async virtual Task<T> watchPublic<T>(string path, string messageHash, object marketId)
     {
-        object url = add(add(add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("ws") ? ((IDictionary<string, object>)this.urls)["ws"] : null), "public"), "/"), path), "/"), marketId);
-        return await this.watch(url, messageHash, null, messageHash);
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("ws") ? this.urls["ws"] : null), "public");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchPublic() has no public websocket url")) ;
+        }
+        string url = ((((wsUrl + "/") + path) + "/") + (marketId));
+        return await this.watch<T>(url, messageHash, null, messageHash);
     }
 
     /**
@@ -61,34 +66,36 @@ public partial class bitopro : ccxt.bitopro
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         if ((limit != null))
         {
             if (((limit != 5)) && ((limit != 10)) && ((limit != 20)) && ((limit != 50)) && ((limit != 100)) && ((limit != 500)) && ((limit != 1000)))
             {
-                throw new ExchangeError ((string)(this.id + " watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000")) ;
+                throw new ExchangeError ((this.id + " watchOrderBook limit argument must be undefined, 5, 10, 20, 50, 100, 500 or 1000")) ;
             }
         }
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string messageHash = (("ORDER_BOOK" + ":") + (symbolVar));
-        object endPart = null;
-        if ((limit == null))
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = (("ORDER_BOOK" + ":") + symbolValue);
+        string marketIdValue = this.safeString(market, "id", "");
+        string limitSuffix = "";
+        if ((limit != null))
         {
-            endPart = (market.ContainsKey("id") ? market["id"] : null);
-        } else
-        {
-            endPart = add(add((market.ContainsKey("id") ? market["id"] : null), ":"), this.numberToString(limit));
+            string? limitString = this.numberToString(limit);
+            if ((limitString != null))
+            {
+                limitSuffix = (":" + limitString);
+            }
         }
-        object orderbook = await this.watchPublic("order-books", messageHash, endPart);
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        string endPart = (marketIdValue + limitSuffix);
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>("order-books", messageHash, endPart);
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
@@ -116,18 +123,21 @@ public partial class bitopro : ccxt.bitopro
         //
         string? marketId = this.safeString(message, "pair");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "_");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        object eventVar = this.safeString(message, "event");
-        object messageHash = add(add(eventVar, ":"), symbol);
-        object orderbook = this.safeOrderBook(this.orderbooks, symbol);
+        string? symbol = this.safeString(market, "symbol", "");
+        string? eventVar = this.safeString(message, "event");
+        ccxt.pro.IOrderBook orderbook = this.safeOrderBook(this.orderbooks, symbol);
         if ((orderbook == null))
         {
             orderbook = this.orderBook(new Dictionary<string, object>() {});
         }
         Int64? timestamp = this.safeInteger(message, "timestamp");
-        Dictionary<string, object> snapshot = ((Dictionary<string, object>)this.parseOrderBook(message, symbol, timestamp, "bids", "asks", "price", "amount"));
-        (orderbook as IOrderBook).reset(snapshot);
-        (client as WebSocketClient).resolve(orderbook, messageHash);
+        ccxt.OrderBook snapshot = this.parseOrderBook(message, symbol, timestamp, "bids", "asks", "price", "amount");
+        (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
+        if ((eventVar != null))
+        {
+            string messageHash = ((eventVar + ":") + symbol);
+            client.resolve(orderbook, messageHash);
+        }
     }
 
     /**
@@ -141,24 +151,24 @@ public partial class bitopro : ccxt.bitopro
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string messageHash = (("TRADE" + ":") + (symbolVar));
-        object trades = await this.watchPublic("trades", messageHash, (market.ContainsKey("id") ? market["id"] : null));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = (("TRADE" + ":") + symbolValue);
+        string? marketIdValue = this.safeString(market, "id", "");
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>("trades", messageHash, marketIdValue));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     public virtual void handleTrade(WebSocketClient client, Dictionary<string, object> message)
@@ -184,12 +194,11 @@ public partial class bitopro : ccxt.bitopro
         //
         string? marketId = this.safeString(message, "pair");
         Dictionary<string, object> market = this.safeMarket(marketId, null, "_");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        object eventVar = this.safeString(message, "event");
-        object messageHash = add(add(eventVar, ":"), symbol);
+        string? symbol = this.safeString(market, "symbol", "");
+        string? eventVar = this.safeString(message, "event");
         List<object> rawData = this.safeList(message, "data", new List<object>() {});
-        IList<object> trades = this.parseTrades(rawData, market);
-        object tradesCache = this.safeValue(this.trades, symbol);
+        IList<object> trades = ccxt.BaseExchange.FromTradeList(this.parseTrades(rawData, market));
+        ccxt.pro.ArrayCache tradesCache = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((tradesCache == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
@@ -197,10 +206,15 @@ public partial class bitopro : ccxt.bitopro
         }
         for (int i = 0; i < (trades?.Count ?? 0); i++)
         {
-            callDynamically(tradesCache, "append", new object[] {trades[i]});
+            IDictionary<string, object> trade = ((IDictionary<string, object>)trades[i]);
+            tradesCache.append(trade);
         }
-        ((IDictionary<string,object>)this.trades)[(string)symbol] = tradesCache;
-        (client as WebSocketClient).resolve(tradesCache, messageHash);
+        this.trades[(string)symbol] = tradesCache;
+        if ((eventVar != null))
+        {
+            string messageHash = ((eventVar + ":") + symbol);
+            client.resolve(tradesCache, messageHash);
+        }
     }
 
     /**
@@ -214,29 +228,35 @@ public partial class bitopro : ccxt.bitopro
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        object messageHash = "USER_TRADE";
+        string messageHash = "USER_TRADE";
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            messageHash = add(add(messageHash, ":"), (market.ContainsKey("symbol") ? market["symbol"] : null));
+            string? symbolValue = this.safeString(market, "symbol", "");
+            messageHash = ((messageHash + ":") + symbolValue);
         }
-        object url = add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("ws") ? ((IDictionary<string, object>)this.urls)["ws"] : null), "private"), "/"), "user-trades");
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("ws") ? this.urls["ws"] : null), "private");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchMyTrades() has no private websocket url")) ;
+        }
+        string url = ((wsUrl + "/") + "user-trades");
         this.authenticate(url);
-        object trades = await this.watch(url, messageHash, null, messageHash);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, null, messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbol, limitVar});
+            limitResolved = trades.getLimit(symbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     public virtual void handleMyTrade(WebSocketClient client, Dictionary<string, object> message)
@@ -267,23 +287,31 @@ public partial class bitopro : ccxt.bitopro
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         string? baseId = this.safeString(data, "base");
         string? quoteId = this.safeString(data, "quote");
-        object bs = this.safeCurrencyCode(baseId);
+        string? bs = this.safeCurrencyCode(baseId);
         string? quote = this.safeCurrencyCode(quoteId);
-        string? symbol = this.symbol(add(add(bs, "/"), quote));
-        object messageHash = this.safeString(message, "event");
+        if (((bs == null)) || ((quote == null)))
+        {
+            return;
+        }
+        string marketSymbol = ((bs + "/") + quote);
+        string? symbol = this.symbol(marketSymbol);
+        string? messageHash = this.safeString(message, "event");
         if ((this.myTrades == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             this.myTrades = new ArrayCacheBySymbolById(limit);
         }
-        object trades = this.myTrades;
-        Dictionary<string, object> parsed = ((Dictionary<string, object>)this.parseWsTrade(data));
-        callDynamically(trades, "append", new object[] {parsed});
-        (client as WebSocketClient).resolve(trades, messageHash);
-        (client as WebSocketClient).resolve(trades, add(add(messageHash, ":"), symbol));
+        ccxt.pro.ArrayCache trades = this.myTrades;
+        ccxt.Trade parsed = this.parseWsTrade(data);
+        trades.append(ccxt.BaseExchange.FromTrade(parsed));
+        client.resolve(trades, messageHash);
+        if ((messageHash != null))
+        {
+            client.resolve(trades, ((messageHash + ":") + symbol));
+        }
     }
 
-    public override object parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -308,19 +336,24 @@ public partial class bitopro : ccxt.bitopro
         Int64? timestamp = this.safeTimestamp(trade, "transactionTimestamp");
         string? baseId = this.safeString(trade, "base");
         string? quoteId = this.safeString(trade, "quote");
-        object bs = this.safeCurrencyCode(baseId);
+        string? bs = this.safeCurrencyCode(baseId);
         string? quote = this.safeCurrencyCode(quoteId);
-        string? symbol = this.symbol(add(add(bs, "/"), quote));
-        market = this.safeMarket(symbol, market);
+        string? symbol = null;
+        if (((bs != null)) && ((quote != null)))
+        {
+            string marketSymbol = ((bs + "/") + quote);
+            symbol = this.symbol(marketSymbol);
+        }
+        Dictionary<string, object> marketResolved = this.safeMarket(symbol, market);
         string? price = this.safeString(trade, "price");
         string? type = this.safeStringLower(trade, "orderType");
         string? side = this.safeString(trade, "side");
         if ((side != null))
         {
-            if ((side == "ask"))
+            if (side == "ask")
             {
                 side = "sell";
-            } else if ((side == "bid"))
+            } else if (side == "bid")
             {
                 side = "buy";
             }
@@ -339,7 +372,7 @@ public partial class bitopro : ccxt.bitopro
         }
         bool? isMaker = this.safeBool(trade, "isMaker");
         string? takerOrMaker = null;
-        if (!isEqual(isMaker, null))
+        if ((isMaker != null))
         {
             if ((isMaker == true))
             {
@@ -363,7 +396,7 @@ public partial class bitopro : ccxt.bitopro
             { "amount", amount },
             { "cost", null },
             { "fee", fee },
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -375,18 +408,18 @@ public partial class bitopro : ccxt.bitopro
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string messageHash = (("TICKER" + ":") + (symbolVar));
-        return ccxt.BaseExchange.ToTicker(await this.watchPublic("tickers", messageHash, (market.ContainsKey("id") ? market["id"] : null)));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = (("TICKER" + ":") + symbolValue);
+        string? marketIdValue = this.safeString(market, "id", "");
+        return ccxt.BaseExchange.ToTicker(await this.watchPublic<object>("tickers", messageHash, marketIdValue));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -416,21 +449,24 @@ public partial class bitopro : ccxt.bitopro
         }
         // market-ids are lowercase in REST API and uppercase in WS API
         Dictionary<string, object> market = this.safeMarket(marketId, null, "_");
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        object eventVar = this.safeString(message, "event");
-        object messageHash = add(add(eventVar, ":"), symbol);
-        Dictionary<string, object> result = this.parseTicker(message, market);
-        ((IDictionary<string,object>)result)["symbol"] = this.safeString(market, "symbol"); // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
+        string? symbol = this.safeString(market, "symbol", "");
+        string? eventVar = this.safeString(message, "event");
+        Dictionary<string, object> result = ccxt.BaseExchange.FromTicker(this.parseTicker(message, market));
+        result["symbol"] = this.safeString(market, "symbol"); // symbol returned from REST's parseTicker is distorted for WS, so re-set it from market object
         Int64? timestamp = this.safeInteger(message, "timestamp");
-        ((IDictionary<string,object>)result)["timestamp"] = timestamp;
-        ((IDictionary<string,object>)result)["datetime"] = this.iso8601(timestamp); // we shouldn't set "datetime" string provided by server, as those values are obviously wrong offset from UTC
-        ((IDictionary<string,object>)this.tickers)[(string)symbol] = result;
-        (client as WebSocketClient).resolve(result, messageHash);
+        result["timestamp"] = timestamp;
+        result["datetime"] = this.iso8601(timestamp); // we shouldn't set "datetime" string provided by server, as those values are obviously wrong offset from UTC
+        this.tickers[(string)symbol] = result;
+        if ((eventVar != null))
+        {
+            string messageHash = ((eventVar + ":") + symbol);
+            client.resolve(result, messageHash);
+        }
     }
 
-    public virtual void authenticate(object url)
+    public virtual void authenticate(string url)
     {
-        if (((this.clients != null)) && (inOp(this.clients, url)))
+        if (((this.clients != null)) && ((this.clients != null && this.clients.ContainsKey(url))))
         {
             return;
         }
@@ -441,7 +477,7 @@ public partial class bitopro : ccxt.bitopro
             { "identity", this.login },
         });
         string payload = this.stringToBase64(rawData);
-        string signature = this.hmac(this.encode(payload), this.encode(this.secret), sha384);
+        string signature = this.hmac(payload, this.secret, sha384);
         Dictionary<string, object> defaultOptions = new Dictionary<string, object>() {
             { "ws", new Dictionary<string, object>() {
                 { "options", new Dictionary<string, object>() {
@@ -451,17 +487,19 @@ public partial class bitopro : ccxt.bitopro
         };
         // this.options = this.extend (defaultOptions, this.options);
         this.extendExchangeOptions(defaultOptions);
-        object originalHeaders = getValue(getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"), "headers");
+        IDictionary<string, object> wsOptions = this.safeDict(this.options, "ws", new Dictionary<string, object>() {});
+        IDictionary<string, object> wsInnerOptions = this.safeDict(wsOptions, "options", new Dictionary<string, object>() {});
+        IDictionary<string, object> originalHeaders = this.safeDict(wsInnerOptions, "headers");
         Dictionary<string, object> headers = new Dictionary<string, object>() {
             { "X-BITOPRO-API", "ccxt" },
             { "X-BITOPRO-APIKEY", this.apiKey },
             { "X-BITOPRO-PAYLOAD", payload },
             { "X-BITOPRO-SIGNATURE", signature },
         };
-        ((IDictionary<string,object>)getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"))["headers"] = headers;
+        wsInnerOptions["headers"] = headers;
         // instantiate client
         this.client(url);
-        ((IDictionary<string,object>)getValue((this.options.ContainsKey("ws") ? this.options["ws"] : null), "options"))["headers"] = originalHeaders;
+        wsInnerOptions["headers"] = originalHeaders;
     }
 
     /**
@@ -472,7 +510,7 @@ public partial class bitopro : ccxt.bitopro
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
@@ -481,7 +519,12 @@ public partial class bitopro : ccxt.bitopro
             await this.loadMarkets();
         }
         string messageHash = "ACCOUNT_BALANCE";
-        object url = add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("ws") ? ((IDictionary<string, object>)this.urls)["ws"] : null), "private"), "/"), "account-balance");
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("ws") ? this.urls["ws"] : null), "private");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchBalance() has no private websocket url")) ;
+        }
+        string url = ((wsUrl + "/") + "account-balance");
         this.authenticate(url);
         return ccxt.BaseExchange.ToBalances(await this.watch(url, messageHash, null, messageHash));
     }
@@ -508,12 +551,20 @@ public partial class bitopro : ccxt.bitopro
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         Int64? timestamp = this.safeInteger(message, "timestamp");
         string? datetime = this.safeString(message, "datetime");
-        List<object> currencies = new List<object>(((IDictionary<string,object>)data).Keys);
-        Dictionary<string, object> result = new Dictionary<string, object>() {
-            { "info", data },
-            { "timestamp", timestamp },
-            { "datetime", datetime },
-        };
+        List<object> currencies = new List<object>(data.Keys);
+        // merge updates into the existing balance object instead of building a
+        // fresh one: a consumer awakened by an earlier message holds a
+        // reference to this.balance, and Client.resolve is a no-op while
+        // nobody is awaiting, so a replaced object would make updates landing
+        // in that window invisible to the consumer forever (same class as
+        // issue #26773)
+        if ((this.balance == null))
+        {
+            this.balance = new Dictionary<string, object>() {};
+        }
+        this.balance["info"] = data;
+        this.balance["timestamp"] = timestamp;
+        this.balance["datetime"] = datetime;
         for (int i = 0; i < currencies.Count; i++)
         {
             string? currency = this.safeString(currencies, i);
@@ -521,18 +572,18 @@ public partial class bitopro : ccxt.bitopro
             string? currencyId = this.safeString(balance, "currency");
             string? code = this.safeCurrencyCode(currencyId);
             Dictionary<string, object> account = this.account();
-            ((IDictionary<string,object>)account)["free"] = this.safeString(balance, "available");
-            ((IDictionary<string,object>)account)["total"] = this.safeString(balance, "amount");
+            account["free"] = this.safeString(balance, "available");
+            account["total"] = this.safeString(balance, "amount");
             if ((code != null))
             {
-                ((IDictionary<string,object>)result)[(string)code] = account;
+                this.balance[(string)code] = account;
             }
         }
-        this.balance = this.safeBalance(result);
-        (client as WebSocketClient).resolve(this.balance, eventVar);
+        this.balance = this.safeBalance(this.balance);
+        client.resolve(this.balance, eventVar);
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         Dictionary<string, object> methods = new Dictionary<string, object>() {
             { "TRADE", this.handleTrade },
@@ -542,7 +593,7 @@ public partial class bitopro : ccxt.bitopro
             { "USER_TRADE", this.handleMyTrade },
         };
         string? eventVar = this.safeString(message, "event");
-        object method = this.safeValue(methods, eventVar);
+        Delegate method = ((Delegate)this.safeValue(methods, eventVar));
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});

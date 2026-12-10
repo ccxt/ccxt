@@ -872,11 +872,60 @@ public partial class polymarket : PredictionExchange
         return await this.callAsync<Dictionary<string, object>> ("dataPublicGetV1PositionsCombos",parameters);
     }
 
+    /// <summary>Calls the dataPublicGetV2Positions endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> dataPublicGetV2Positions (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("dataPublicGetV2Positions",parameters);
+    }
+
     /// <summary>Calls the dataPublicGetValue endpoint.</summary>
     /// <returns>a JSON array</returns>
     public async Task<List<object>> dataPublicGetValue (object parameters = null)
     {
         return await this.callAsync<List<object>> ("dataPublicGetValue",parameters);
+    }
+
+    /// <summary>Calls the perpsPublicPostAccountInternalTransfer endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> perpsPublicPostAccountInternalTransfer (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("perpsPublicPostAccountInternalTransfer",parameters);
+    }
+
+    /// <summary>Calls the rpcPublicPostCall endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> rpcPublicPostCall (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("rpcPublicPostCall",parameters);
+    }
+
+    /// <summary>Calls the relayerPublicGetDeployed endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> relayerPublicGetDeployed (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("relayerPublicGetDeployed",parameters);
+    }
+
+    /// <summary>Calls the relayerPublicGetV1AccountTransactionsParams endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> relayerPublicGetV1AccountTransactionsParams (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("relayerPublicGetV1AccountTransactionsParams",parameters);
+    }
+
+    /// <summary>Calls the relayerPrivateGetV1AccountTransactionsId endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> relayerPrivateGetV1AccountTransactionsId (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("relayerPrivateGetV1AccountTransactionsId",parameters);
+    }
+
+    /// <summary>Calls the relayerPrivatePostSubmit endpoint.</summary>
+    /// <returns>a JSON object</returns>
+    public async Task<Dictionary<string, object>> relayerPrivatePostSubmit (object parameters = null)
+    {
+        return await this.callAsync<Dictionary<string, object>> ("relayerPrivatePostSubmit",parameters);
     }
 
     /// <summary>Calls the combosPublicGetV1RfqComboMarkets endpoint.</summary>

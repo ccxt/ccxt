@@ -108,10 +108,11 @@ class p2b extends p2b$1["default"] {
         ];
         const messageHash = 'kline::' + market['symbol'];
         const ohlcv = await this.subscribe('kline.subscribe', messageHash, request, params);
+        let limitResolved = limit;
         if (this.newUpdates) {
-            limit = ohlcv.getLimit(symbol, limit);
+            limitResolved = ohlcv.getLimit(symbol, limit);
         }
-        return this.filterBySinceLimit(ohlcv, since, limit, 0, true);
+        return this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
     }
     /**
      * @method
@@ -129,15 +130,15 @@ class p2b extends p2b$1["default"] {
             await this.loadMarkets();
         }
         const watchTickerOptions = this.safeDict(this.options, 'watchTicker');
-        let name = this.safeString(watchTickerOptions, 'name', 'state'); // or price
-        [name, params] = this.handleOptionAndParams(params, 'watchTicker', 'name', name);
+        const name = this.safeString(watchTickerOptions, 'name', 'state'); // or price
+        const [nameOption, paramsName] = this.handleOptionStringAndParams(params, 'watchTicker', 'name', name);
         const market = this.market(symbol);
-        symbol = market['symbol'];
-        this.options['tickerSubs'][market['id']] = true; // we need to re-subscribe to all tickers upon watching a new ticker
-        const tickerSubs = this.options['tickerSubs'];
+        const tickerSubs = this.safeDict(this.options, 'tickerSubs', {});
+        const tickerSubId = this.safeString(market, 'id', '');
+        tickerSubs[tickerSubId] = true; // we need to re-subscribe to all tickers upon watching a new ticker
         const request = Object.keys(tickerSubs);
-        const messageHash = name + '::' + market['symbol'];
-        return await this.subscribe(name + '.subscribe', messageHash, request, params);
+        this.options['tickerSubs'] = tickerSubs;
+        return await this.subscribe(nameOption + '.subscribe', nameOption + '::' + this.safeString(market, 'symbol', ''), request, paramsName);
     }
     /**
      * @method
@@ -154,25 +155,25 @@ class p2b extends p2b$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false);
         const watchTickerOptions = this.safeDict(this.options, 'watchTicker');
-        let name = this.safeString(watchTickerOptions, 'name', 'state'); // or price
-        [name, params] = this.handleOptionAndParams(params, 'watchTickers', 'name', name);
+        const name = this.safeString(watchTickerOptions, 'name', 'state'); // or price
+        const [nameOption, paramsName] = this.handleOptionStringAndParams(params, 'watchTickers', 'name', name);
         const messageHashes = [];
         const args = [];
-        for (let i = 0; i < symbols.length; i++) {
-            const market = this.market(symbols[i]);
-            messageHashes.push(name + '::' + market['symbol']);
+        for (let i = 0; i < symbolsNormalized.length; i++) {
+            const market = this.market(symbolsNormalized[i]);
+            messageHashes.push(nameOption + '::' + this.safeString(market, 'symbol', ''));
             args.push(market['id']);
         }
         const url = this.urls['api']['ws'];
         const request = {
-            'method': name + '.subscribe',
+            'method': nameOption + '.subscribe',
             'params': args,
             'id': this.milliseconds(),
         };
-        await this.watchMultiple(url, messageHashes, this.extend(request, params), messageHashes);
-        return this.filterByArray(this.tickers, 'symbol', symbols);
+        await this.watchMultiple(url, messageHashes, this.extend(request, paramsName), messageHashes);
+        return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -185,8 +186,8 @@ class p2b extends p2b$1["default"] {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchTradesForSymbols([symbol], since, limit, params);
+    async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchTradesForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -203,14 +204,14 @@ class p2b extends p2b$1["default"] {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        symbols = this.marketSymbols(symbols, undefined, false, true, true);
+        const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const messageHashes = [];
-        if (symbols !== undefined) {
-            for (let i = 0; i < symbols.length; i++) {
-                messageHashes.push('deals::' + symbols[i]);
+        if (symbolsNormalized !== undefined) {
+            for (let i = 0; i < symbolsNormalized.length; i++) {
+                messageHashes.push('deals::' + symbolsNormalized[i]);
             }
         }
-        const marketIds = this.marketIds(symbols);
+        const marketIds = this.marketIds(symbolsNormalized);
         const url = this.urls['api']['ws'];
         const subscribe = {
             'method': 'deals.subscribe',
@@ -219,12 +220,13 @@ class p2b extends p2b$1["default"] {
         };
         const query = this.extend(subscribe, params);
         const trades = await this.watchMultiple(url, messageHashes, query, messageHashes);
+        const first = this.safeDict(trades, 0);
+        const tradeSymbol = this.safeString(first, 'symbol');
+        let limitResolved = limit;
         if (this.newUpdates) {
-            const first = this.safeDict(trades, 0);
-            const tradeSymbol = this.safeString(first, 'symbol');
-            limit = trades.getLimit(tradeSymbol, limit);
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return this.filterBySinceLimit(trades, since, limit, 'timestamp', true);
+        return this.filterBySinceLimit(trades, since, limitResolved, 'timestamp', true);
     }
     /**
      * @method
@@ -245,12 +247,10 @@ class p2b extends p2b$1["default"] {
         const name = 'depth.subscribe';
         const messageHash = 'orderbook::' + market['symbol'];
         const interval = this.safeString(params, 'interval', '0.001');
-        if (limit === undefined) {
-            limit = 100;
-        }
+        const limitResolved = (limit === undefined) ? 100 : limit;
         const request = [
             market['id'],
-            limit,
+            limitResolved,
             interval,
         ];
         const orderbook = await this.subscribe(name, messageHash, request, params);
@@ -275,8 +275,8 @@ class p2b extends p2b$1["default"] {
         //        "id": null
         //    }
         //
-        let data = this.safeList(message, 'params');
-        data = this.safeList(data, 0);
+        const params = this.safeList(message, 'params');
+        const data = this.safeList(params, 0);
         const method = this.safeString(message, 'method');
         const splitMethod = method.split('.');
         const channel = this.safeString(splitMethod, 0);
@@ -285,9 +285,8 @@ class p2b extends p2b$1["default"] {
         const timeframes = this.safeDict(this.options, 'timeframes', {});
         const timeframe = this.findTimeframe(channel, timeframes);
         const symbol = this.safeString(market, 'symbol');
-        const messageHash = channel + '::' + symbol;
         const parsed = this.parseOHLCV(data, market);
-        this.ohlcvs[symbol] = this.safeValue(this.ohlcvs, symbol, {});
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
         let stored = this.safeValue(this.ohlcvs[symbol], timeframe);
         if (symbol !== undefined) {
             if (stored === undefined) {
@@ -296,7 +295,10 @@ class p2b extends p2b$1["default"] {
                 this.ohlcvs[symbol][timeframe] = stored;
             }
             stored.append(parsed);
-            client.resolve(stored, messageHash);
+            if (channel !== undefined) {
+                const messageHash = channel + '::' + symbol;
+                client.resolve(stored, messageHash);
+            }
         }
         return message;
     }
@@ -321,10 +323,10 @@ class p2b extends p2b$1["default"] {
         //    }
         //
         const data = this.safeList(message, 'params', []);
-        const trades = this.safeList(data, 1);
+        const trades = this.safeList(data, 1, []);
         const marketId = this.safeString(data, 0);
         const market = this.safeMarket(marketId);
-        const symbol = this.safeString(market, 'symbol');
+        const symbol = this.safeString(market, 'symbol', '');
         let tradesArray = this.safeValue(this.trades, symbol);
         if (tradesArray === undefined) {
             const tradesLimit = this.safeInteger(this.options, 'tradesLimit', 1000);
@@ -332,8 +334,7 @@ class p2b extends p2b$1["default"] {
             this.trades[symbol] = tradesArray;
         }
         for (let i = 0; i < trades.length; i++) {
-            const item = trades[i];
-            const trade = this.parseTrade(item, market);
+            const trade = this.parseTrade(this.safeDict(trades, i, {}), market);
             tradesArray.append(trade);
         }
         const messageHash = 'deals::' + symbol;
@@ -392,10 +393,12 @@ class p2b extends p2b$1["default"] {
         else {
             ticker = this.parseTicker(tickerData, market);
         }
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol', '');
         this.tickers[symbol] = ticker;
-        const messageHash = messageHashStart + '::' + symbol;
-        client.resolve(ticker, messageHash);
+        if (messageHashStart !== undefined) {
+            const messageHash = messageHashStart + '::' + symbol;
+            client.resolve(ticker, messageHash);
+        }
         return message;
     }
     handleOrderBook(client, message) {
@@ -424,8 +427,8 @@ class p2b extends p2b$1["default"] {
         const bids = this.safeList(data, 'bids');
         const marketId = this.safeString(params, 2);
         const market = this.safeMarket(marketId);
-        const symbol = market['symbol'];
-        const messageHash = 'orderbook::' + market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
+        const messageHash = 'orderbook::' + symbol;
         const subscription = this.safeDict(client.subscriptions, messageHash, {});
         const limit = this.safeInteger(subscription, 'limit');
         let orderbook = this.safeValue(this.orderbooks, symbol);
@@ -433,7 +436,7 @@ class p2b extends p2b$1["default"] {
             this.orderbooks[symbol] = this.orderBook({}, limit);
             orderbook = this.orderbooks[symbol];
         }
-        if (isFullUpdate === true) {
+        if (isFullUpdate) {
             // the first parameter signals whether the message carries all
             // records or only the changed ones, a full set replaces the book,
             // otherwise stale levels that left the depth window would linger

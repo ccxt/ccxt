@@ -47,19 +47,25 @@ public partial class independentreserve : ccxt.independentreserve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        object url = add(add(add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "?subscribe=ticker-"), (market.ContainsKey("base") ? market["base"] : null)), "-"), (market.ContainsKey("quote") ? market["quote"] : null));
-        string messageHash = ("trades:" + (symbolVar));
-        object trades = await this.watch(url, messageHash, null, messageHash);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        if ((wsUrl == null))
+        {
+            throw new ExchangeError ((this.id + " watchTrades() has no websocket url")) ;
+        }
+        string? baseId = this.safeString(market, "base", "");
+        string? quoteId = this.safeString(market, "quote", "");
+        string url = ((((wsUrl + "?subscribe=ticker-") + baseId) + "-") + quoteId);
+        string messageHash = ("trades:" + symbolValue);
+        ccxt.pro.ArrayCache trades = await this.watch<ccxt.pro.ArrayCache>(url, messageHash, null, messageHash);
         return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
@@ -87,20 +93,20 @@ public partial class independentreserve : ccxt.independentreserve
         string? marketId = this.safeString(data, "Pair");
         string? symbol = this.safeSymbol(marketId, null, "-");
         string messageHash = ("trades:" + symbol);
-        object stored = this.safeValue(this.trades, symbol);
+        ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             stored = new ArrayCache(limit);
-            ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
+            this.trades[(string)symbol] = stored;
         }
-        Dictionary<string, object> trade = ((Dictionary<string, object>)this.parseWsTrade(data));
-        callDynamically(stored, "append", new object[] {trade});
-        ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
-        (client as WebSocketClient).resolve(getValue(this.trades, symbol), messageHash);
+        ccxt.Trade trade = this.parseWsTrade(data);
+        stored.append(ccxt.BaseExchange.FromTrade(trade));
+        this.trades[(string)symbol] = stored;
+        client.resolve(stored, messageHash);
     }
 
-    public override object parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -142,29 +148,31 @@ public partial class independentreserve : ccxt.independentreserve
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        if ((limitVar == null))
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        Int64? limitResolved = ((limit == null)) ? 100 : limit;
+        string? limitString = this.numberToString(limitResolved);
+        string? wsUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        if ((wsUrl == null))
         {
-            limitVar = 100;
+            throw new ExchangeError ((this.id + " watchOrderBook() has no websocket url")) ;
         }
-        string? limitString = this.numberToString(limitVar);
-        object url = add(add(add(add(add(add(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "/orderbook/"), limitString), "?subscribe="), (market.ContainsKey("base") ? market["base"] : null)), "-"), (market.ContainsKey("quote") ? market["quote"] : null));
-        string messageHash = ((("orderbook:" + (symbolVar)) + ":") + limitString);
+        string? baseId = this.safeString(market, "base", "");
+        string? quoteId = this.safeString(market, "quote", "");
+        string url = ((((((wsUrl + "/orderbook/") + limitString) + "?subscribe=") + baseId) + "-") + quoteId);
+        string messageHash = ((("orderbook:" + symbolValue) + ":") + limitString);
         Dictionary<string, object> subscription = new Dictionary<string, object>() {
             { "receivedSnapshot", false },
         };
-        object orderbook = await this.watch(url, messageHash, null, messageHash, subscription);
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, null, messageHash, subscription));
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
     public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
@@ -197,109 +205,116 @@ public partial class independentreserve : ccxt.independentreserve
         {
             return;
         }
-        List<object> parts = channel.Split(new [] {((string)"/")}, StringSplitOptions.None).ToList<object>();
-        string? depth = this.safeString(parts, 1);
+        List<object> parts = channel.Split(new [] {"/"}, StringSplitOptions.None).ToList<object>();
+        string? depth = this.safeString(parts, 1, "");
         string? baseId = this.safeString(parts, 2);
         string? quoteId = this.safeString(parts, 3);
-        object bs = this.safeCurrencyCode(baseId);
+        string? bs = this.safeCurrencyCode(baseId);
         string? quote = this.safeCurrencyCode(quoteId);
-        object symbol = add(add(bs, "/"), quote);
+        if (((bs == null)) || ((quote == null)))
+        {
+            return;
+        }
+        string symbol = ((bs + "/") + quote);
         IDictionary<string, object> orderBook = this.safeDict(message, "Data", new Dictionary<string, object>() {});
-        string messageHash = ((("orderbook:" + (symbol)) + ":") + depth);
-        IDictionary<string, object> subscription = this.safeDict(((WebSocketClient)client).subscriptions, messageHash, new Dictionary<string, object>() {});
+        string messageHash = ((("orderbook:" + symbol) + ":") + depth);
+        IDictionary<string, object> subscription = this.safeDict(client.subscriptions, messageHash, new Dictionary<string, object>() {});
         bool? receivedSnapshot = this.safeBool(subscription, "receivedSnapshot", false);
         Int64? timestamp = this.safeInteger(message, "Time");
         // let orderbook = this.safeValue (this.orderbooks, symbol);
-        if (!(inOp(this.orderbooks, symbol)))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {});
+            ((IDictionary<string,object>)this.orderbooks)[symbol] = this.orderBook(new Dictionary<string, object>() {});
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
-        if ((eventVar == "OrderBookSnapshot"))
+        if (eventVar == "OrderBookSnapshot")
         {
-            Dictionary<string, object> snapshot = ((Dictionary<string, object>)this.parseOrderBook(orderBook, symbol, timestamp, "Bids", "Offers", "Price", "Volume"));
-            (orderbook as IOrderBook).reset(snapshot);
+            ccxt.OrderBook snapshot = this.parseOrderBook(orderBook, symbol, timestamp, "Bids", "Offers", "Price", "Volume");
+            (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
             // write through the parent index: php copies arrays by value, so
             // mutating the local bind would not persist the flag
-            ((IDictionary<string,object>)((WebSocketClient)client).subscriptions)[(string)messageHash] = this.extend(subscription, new Dictionary<string, object>() {
+            ((IDictionary<string,object>)client.subscriptions)[messageHash] = this.extend(subscription, new Dictionary<string, object>() {
                 { "receivedSnapshot", true },
             });
         } else
         {
             List<object> asks = this.safeList(orderBook, "Offers", new List<object>() {});
             List<object> bids = this.safeList(orderBook, "Bids", new List<object>() {});
-            this.handleDeltas(getValue(orderbook, "asks"), asks);
-            this.handleDeltas(getValue(orderbook, "bids"), bids);
-            ((IDictionary<string,object>)orderbook)["timestamp"] = timestamp;
-            ((IDictionary<string,object>)orderbook)["datetime"] = this.iso8601(timestamp);
+            this.handleDeltas(orderbook?.asks, asks);
+            this.handleDeltas(orderbook?.bids, bids);
+            orderbook["timestamp"] = timestamp;
+            orderbook["datetime"] = this.iso8601(timestamp);
         }
-        object checksum = this.handleOption("watchOrderBook", "checksum", true);
-        if ((isEqual(checksum, true)) && ((receivedSnapshot == true)))
+        bool checksum = ((bool)this.handleOption("watchOrderBook", "checksum", true));
+        if (((checksum == true)) && (receivedSnapshot == true))
         {
-            object storedAsks = getValue(orderbook, "asks");
-            object storedBids = getValue(orderbook, "bids");
-            int asksLength = getArrayLength(storedAsks);
-            int bidsLength = getArrayLength(storedBids);
-            object payload = "";
+            ccxt.pro.IAsks storedAsks = orderbook?.asks;
+            ccxt.pro.IBids storedBids = orderbook?.bids;
+            int asksLength = (storedAsks?.Count ?? 0);
+            int bidsLength = (storedBids?.Count ?? 0);
+            string payload = "";
             for (int i = 0; i < 10; i++)
             {
                 if (i < bidsLength)
                 {
-                    payload = add(add(payload, this.valueToChecksum(getValue(getValue(storedBids, i), 0))), this.valueToChecksum(getValue(getValue(storedBids, i), 1)));
+                    payload = ((payload + (this.valueToChecksum(this.safeNumber((storedBids != null && i < storedBids.Count ? storedBids[i] : null), 0)))) + (this.valueToChecksum(this.safeNumber((storedBids != null && i < storedBids.Count ? storedBids[i] : null), 1))));
                 }
             }
             for (int i = 0; i < 10; i++)
             {
                 if (i < asksLength)
                 {
-                    payload = add(add(payload, this.valueToChecksum(getValue(getValue(storedAsks, i), 0))), this.valueToChecksum(getValue(getValue(storedAsks, i), 1)));
+                    payload = ((payload + (this.valueToChecksum(this.safeNumber((storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null), 0)))) + (this.valueToChecksum(this.safeNumber((storedAsks != null && i < storedAsks.Count ? storedAsks[i] : null), 1))));
                 }
             }
             Int64 calculatedChecksum = this.crc32(payload, false);
             Int64? responseChecksum = this.safeInteger(orderBook, "Crc32");
             if ((calculatedChecksum != responseChecksum))
             {
-                var error = new ChecksumError(((this.id + " ") + (this.orderbookChecksumMessage(symbol))));
-                ((IDictionary<string,object>)((WebSocketClient)client).subscriptions).Remove((string)messageHash);
-                ((IDictionary<string,object>)this.orderbooks).Remove((string)symbol);
-                ((WebSocketClient)client).reject(error, messageHash);
+                var error = new ChecksumError(((this.id + " ") + this.orderbookChecksumMessage(symbol)));
+                ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);
+                ((IDictionary<string,object>)this.orderbooks).Remove(symbol);
+                client.reject(error, messageHash);
                 return;
             }
         }
         if ((receivedSnapshot == true))
         {
-            (client as WebSocketClient).resolve(orderbook, messageHash);
+            client.resolve(orderbook, messageHash);
         }
     }
 
-    public virtual object valueToChecksum(object value)
+    public virtual string? valueToChecksum(double? value)
     {
         // toFixed returns a zero-padded *string* in js but a *number* in
         // go/c#/java, dropping trailing zeros. decimalToPrecision with
         // PAD_WITH_ZERO is string-typed everywhere and emits the same digits.
-        object result = this.decimalToPrecision(value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
-        result = ((string)result).Replace((string)".", (string)"");
+        string padded = this.decimalToPrecision(value, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
+        string digits = padded.Replace(".", (string)"");
         // remove leading zeros
-        result = this.parseNumber(result);
-        result = this.numberToString(result);
+        string? result = this.numberToString(this.parseNumber(digits));
+        if ((result == null))
+        {
+            return "";
+        }
         return result;
     }
 
-    public override void handleDelta(object bookside, object delta)
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
     {
         List<object> bidAsk = this.parseOrderBookBidAsk(delta, "Price", "Volume");
         (bookside as IOrderBookSide).storeArray(bidAsk);
     }
 
-    public override void handleDeltas(object bookside, object deltas)
+    public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
-        for (int i = 0; i < getArrayLength(deltas); i++)
+        for (int i = 0; i < (deltas?.Count ?? 0); i++)
         {
-            this.handleDelta(bookside, getValue(deltas, i));
+            this.handleDelta(bookside, (deltas != null && i < deltas.Count ? deltas[i] : null));
         }
     }
 
-    public virtual object handleHeartbeat(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleHeartbeat(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -310,7 +325,7 @@ public partial class independentreserve : ccxt.independentreserve
         return message;
     }
 
-    public virtual object handleSubscriptions(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handleSubscriptions(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -322,7 +337,7 @@ public partial class independentreserve : ccxt.independentreserve
         return message;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         string? eventVar = this.safeString(message, "Event");
         Dictionary<string, object> handlers = new Dictionary<string, object>() {
@@ -332,12 +347,12 @@ public partial class independentreserve : ccxt.independentreserve
             { "OrderBookSnapshot", this.handleOrderBook },
             { "OrderBookChange", this.handleOrderBook },
         };
-        object handler = ((eventVar == null)) ? null : this.safeValue(handlers, eventVar);
+        Delegate handler = ((Delegate)this.safeValue(handlers, eventVar));
         if ((handler != null))
         {
             DynamicInvoker.InvokeMethod(handler, new object[] { client, message});
             return;
         }
-        throw new NotSupported ((string)((this.id + " received an unsupported message: ") + this.json(message))) ;
+        throw new NotSupported (((this.id + " received an unsupported message: ") + this.json(message))) ;
     }
 }

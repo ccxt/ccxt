@@ -71,10 +71,10 @@ public partial class alpaca : ccxt.alpaca
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "crypto"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "crypto");
         await this.authenticate(url);
         if ((this.markets == null))
         {
@@ -89,7 +89,7 @@ public partial class alpaca : ccxt.alpaca
         return ccxt.BaseExchange.ToTicker(await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
     }
 
-    public virtual void handleTicker(WebSocketClient client, object message)
+    public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -102,17 +102,18 @@ public partial class alpaca : ccxt.alpaca
         //         "t": "2022-12-16T06:07:56.611063286Z"
         //    ]
         //
-        Dictionary<string, object> ticker = this.parseTicker(message);
-        string? symbol = ((string)(ticker != null && ((IDictionary<string, object>)ticker).ContainsKey("symbol") ? ((IDictionary<string, object>)ticker)["symbol"] : null));
-        string messageHash = ("ticker:" + symbol);
+        ccxt.Ticker ticker = this.parseTicker(message);
+        string? symbol = ticker.symbol;
+        string? tickerSymbol = this.safeString(ccxt.BaseExchange.FromTicker(ticker), "symbol", "");
+        string messageHash = ("ticker:" + tickerSymbol);
         if ((symbol != null))
         {
-            ((IDictionary<string,object>)this.tickers)[(string)symbol] = ticker;
+            this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
         }
-        (client as WebSocketClient).resolve(ticker, messageHash);
+        client.resolve(ccxt.BaseExchange.FromTicker(ticker), messageHash);
     }
 
-    public override Dictionary<string, object> parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -163,35 +164,34 @@ public partial class alpaca : ccxt.alpaca
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object timeframeVar = timeframe;
-        object limitVar = limit;
+        string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "crypto"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "crypto");
         await this.authenticate(url);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "bars", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
         };
-        string messageHash = ("ohlcv:" + (symbolVar));
-        object ohlcv = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        string messageHash = ("ohlcv:" + symbolValue);
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = ((ccxt.pro.ArrayCacheByTimestamp)await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(ohlcv, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = ohlcv.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitVar, 0, true));
+        return ccxt.BaseExchange.ToOHLCVList(this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true));
     }
 
-    public virtual void handleOHLCV(WebSocketClient client, object message)
+    public virtual void handleOHLCV(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -209,17 +209,18 @@ public partial class alpaca : ccxt.alpaca
         //
         string? marketId = this.safeString(message, "S");
         string? symbol = this.safeSymbol(marketId);
-        object stored = this.safeValue(this.ohlcvs, symbol);
+        this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)this.safeValue(this.safeDict(this.ohlcvs, symbol), "1m"));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)this.ohlcvs)[(string)symbol] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)["1m"] = stored;
         }
-        object parsed = this.parseOHLCV(message);
-        callDynamically(stored, "append", new object[] {parsed});
+        IList<object> parsed = this.parseOHLCV(message);
+        stored.append(parsed);
         string messageHash = ("ohlcv:" + symbol);
-        (client as WebSocketClient).resolve(stored, messageHash);
+        client.resolve(stored, messageHash);
     }
 
     /**
@@ -232,28 +233,27 @@ public partial class alpaca : ccxt.alpaca
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "crypto"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "crypto");
         await this.authenticate(url);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string messageHash = (("orderbook" + ":") + (symbolVar));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = (("orderbook" + ":") + symbolValue);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "orderbooks", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
         };
-        object orderbook = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
-        return ccxt.BaseExchange.ToOrderBookSnapshot((orderbook as IOrderBook).limit());
+        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
+        return (orderbook as IOrderBook).limit().Copy();
     }
 
-    public virtual void handleOrderBook(WebSocketClient client, object message)
+    public virtual void handleOrderBook(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         // snapshot
@@ -281,41 +281,33 @@ public partial class alpaca : ccxt.alpaca
         string? datetime = this.safeString(message, "t");
         Int64? timestamp = this.parse8601(datetime);
         bool? isSnapshot = this.safeBool(message, "r", false);
-        if (!(inOp(this.orderbooks, symbol)))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
         if ((isSnapshot == true))
         {
-            Dictionary<string, object> snapshot = ((Dictionary<string, object>)this.parseOrderBook(message, symbol, timestamp, "b", "a", "p", "s"));
-            (orderbook as IOrderBook).reset(snapshot);
+            ccxt.OrderBook snapshot = this.parseOrderBook(message, symbol, timestamp, "b", "a", "p", "s");
+            (orderbook as IOrderBook).reset(ccxt.BaseExchange.FromOrderBook(snapshot));
         } else
         {
             List<object> asks = this.safeList(message, "a", new List<object>() {});
             List<object> bids = this.safeList(message, "b", new List<object>() {});
-            this.handleDeltas(getValue(orderbook, "asks"), asks);
-            this.handleDeltas(getValue(orderbook, "bids"), bids);
-            ((IDictionary<string,object>)orderbook)["timestamp"] = timestamp;
-            ((IDictionary<string,object>)orderbook)["datetime"] = datetime;
+            this.handleDeltas(orderbook?.asks, asks);
+            this.handleDeltas(orderbook?.bids, bids);
+            orderbook["timestamp"] = timestamp;
+            orderbook["datetime"] = datetime;
         }
         string messageHash = (("orderbook" + ":") + symbol);
         ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = orderbook;
-        (client as WebSocketClient).resolve(orderbook, messageHash);
+        client.resolve(orderbook, messageHash);
     }
 
-    public override void handleDelta(object bookside, object delta)
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
     {
         List<object> bidAsk = this.parseOrderBookBidAsk(delta, "p", "s");
         (bookside as IOrderBookSide).storeArray(bidAsk);
-    }
-
-    public override void handleDeltas(object bookside, object deltas)
-    {
-        for (int i = 0; i < getArrayLength(deltas); i++)
-        {
-            this.handleDelta(bookside, getValue(deltas, i));
-        }
     }
 
     /**
@@ -329,33 +321,32 @@ public partial class alpaca : ccxt.alpaca
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "crypto"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "crypto");
         await this.authenticate(url);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> market = this.market(symbolVar);
-        symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-        string messageHash = ("trade:" + (symbolVar));
+        Dictionary<string, object> market = this.market(symbol);
+        string? symbolValue = this.safeString(market, "symbol", "");
+        string messageHash = ("trade:" + symbolValue);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "subscribe" },
             { "trades", new List<object>() {(market.ContainsKey("id") ? market["id"] : null)} },
         };
-        object trades = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
-    public virtual void handleTrades(WebSocketClient client, object message)
+    public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //     {
@@ -370,17 +361,17 @@ public partial class alpaca : ccxt.alpaca
         //
         string? marketId = this.safeString(message, "S");
         string? symbol = this.safeSymbol(marketId);
-        object stored = this.safeValue(this.trades, symbol);
+        ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
         if ((stored == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             stored = new ArrayCache(limit);
-            ((IDictionary<string,object>)this.trades)[(string)symbol] = stored;
+            this.trades[(string)symbol] = stored;
         }
-        Dictionary<string, object> parsed = this.parseTrade(message);
-        callDynamically(stored, "append", new object[] {parsed});
+        ccxt.Trade parsed = this.parseTrade(message);
+        stored.append(ccxt.BaseExchange.FromTrade(parsed));
         string messageHash = (("trade" + ":") + symbol);
-        (client as WebSocketClient).resolve(stored, messageHash);
+        client.resolve(stored, messageHash);
     }
 
     /**
@@ -395,22 +386,23 @@ public partial class alpaca : ccxt.alpaca
      * @param {boolean} [params.unifiedMargin] use unified margin account
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "trading"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "trading");
         await this.authenticate(url);
         string messageHash = "myTrades";
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        if ((symbolVar != null))
+        string? symbolResolved = null;
+        if ((symbol != null))
         {
-            symbolVar = this.symbol(symbolVar);
-            messageHash = messageHash + (":" + (symbolVar));
+            Dictionary<string, object> market = this.market(symbol);
+            string? marketSymbol = this.safeString(market, "symbol", "");
+            symbolResolved = marketSymbol;
+            messageHash = ("myTrades:" + marketSymbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "listen" },
@@ -418,12 +410,13 @@ public partial class alpaca : ccxt.alpaca
                 { "streams", new List<object>() {"trade_updates"} },
             } },
         };
-        object trades = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(trades, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitVar, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**
@@ -436,23 +429,23 @@ public partial class alpaca : ccxt.alpaca
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
-        object symbolVar = symbol;
-        object limitVar = limit;
         parameters ??= new Dictionary<string, object>();
-        string? url = ((string)getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "trading"));
+        string? url = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "trading");
         await this.authenticate(url);
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
         string messageHash = "orders";
-        if ((symbolVar != null))
+        string? symbolResolved = null;
+        if ((symbol != null))
         {
-            Dictionary<string, object> market = this.market(symbolVar);
-            symbolVar = (market.ContainsKey("symbol") ? market["symbol"] : null);
-            messageHash = ("orders:" + (symbolVar));
+            Dictionary<string, object> market = this.market(symbol);
+            string? marketSymbol = this.safeString(market, "symbol", "");
+            symbolResolved = marketSymbol;
+            messageHash = ("orders:" + marketSymbol);
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "action", "listen" },
@@ -460,21 +453,22 @@ public partial class alpaca : ccxt.alpaca
                 { "streams", new List<object>() {"trade_updates"} },
             } },
         };
-        object orders = await this.watch(url, messageHash, this.extend(request, parameters), messageHash);
+        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watch(url, messageHash, this.extend(request, parameters), messageHash));
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitVar = callDynamically(orders, "getLimit", new object[] {symbolVar, limitVar});
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolVar, since, limitVar, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual void handleTradeUpdate(WebSocketClient client, object message)
+    public virtual void handleTradeUpdate(WebSocketClient client, Dictionary<string, object> message)
     {
-        this.handleOrder(client as WebSocketClient, message);
-        this.handleMyTrade(client as WebSocketClient, message);
+        this.handleOrder(client, message);
+        this.handleMyTrade(client, message);
     }
 
-    public virtual void handleOrder(WebSocketClient client, object message)
+    public virtual void handleOrder(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -528,16 +522,17 @@ public partial class alpaca : ccxt.alpaca
             Int64? limit = this.safeInteger(this.options, "ordersLimit", 1000);
             this.orders = new ArrayCacheBySymbolById(limit);
         }
-        object orders = this.orders;
-        Dictionary<string, object> order = this.parseOrder(rawOrder);
-        callDynamically(orders, "append", new object[] {order});
+        ccxt.pro.ArrayCache orders = this.orders;
+        ccxt.Order order = this.parseOrder(rawOrder);
+        orders.append(ccxt.BaseExchange.FromOrder(order));
         string messageHash = "orders";
-        (client as WebSocketClient).resolve(orders, messageHash);
-        messageHash = ("orders:" + ((order != null && ((IDictionary<string, object>)order).ContainsKey("symbol") ? ((IDictionary<string, object>)order)["symbol"] : null)));
-        (client as WebSocketClient).resolve(orders, messageHash);
+        client.resolve(orders, messageHash);
+        string? orderSymbol = this.safeString(ccxt.BaseExchange.FromOrder(order), "symbol", "");
+        messageHash = ("orders:" + orderSymbol);
+        client.resolve(orders, messageHash);
     }
 
-    public virtual void handleMyTrade(WebSocketClient client, object message)
+    public virtual void handleMyTrade(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -586,30 +581,31 @@ public partial class alpaca : ccxt.alpaca
         //
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         string? eventVar = this.safeString(data, "event");
-        if ((eventVar != "fill") && (eventVar != "partial_fill"))
+        if (eventVar != "fill" && eventVar != "partial_fill")
         {
             return;
         }
         IDictionary<string, object> rawOrder = this.safeDict(data, "order", new Dictionary<string, object>() {});
-        object myTrades = this.myTrades;
+        ccxt.pro.ArrayCache myTrades = this.myTrades;
         if ((myTrades == null))
         {
             Int64? limit = this.safeInteger(this.options, "tradesLimit", 1000);
             myTrades = new ArrayCacheBySymbolById(limit);
         }
-        object trade = this.parseMyTrade(rawOrder);
+        Dictionary<string, object> trade = this.parseMyTrade(rawOrder);
         if ((trade == null))
         {
             return;
         }
-        callDynamically(myTrades, "append", new object[] {trade});
-        string messageHash = ("myTrades:" + (getValue(trade, "symbol")));
-        (client as WebSocketClient).resolve(myTrades, messageHash);
+        myTrades.append(trade);
+        string? tradeSymbol = this.safeString(trade, "symbol", "");
+        string messageHash = ("myTrades:" + tradeSymbol);
+        client.resolve(myTrades, messageHash);
         messageHash = "myTrades";
-        (client as WebSocketClient).resolve(myTrades, messageHash);
+        client.resolve(myTrades, messageHash);
     }
 
-    public virtual object parseMyTrade(object trade, object market = null)
+    public virtual Dictionary<string, object> parseMyTrade(IDictionary<string, object> trade, IDictionary<string, object>? market = null)
     {
         //
         //    {
@@ -653,14 +649,14 @@ public partial class alpaca : ccxt.alpaca
         string? type = this.safeString(trade, "type");
         if ((type == null))
         {
-            return null;
+            return ((Dictionary<string, object>)((object)(null)));
         }
-        if (((string)type).IndexOf("limit", StringComparison.Ordinal) >= 0)
+        if (type.IndexOf("limit", StringComparison.Ordinal) >= 0)
         {
             // might be limit or stop-limit
             type = "limit";
         }
-        return this.safeTrade(new Dictionary<string, object>() {
+        return ccxt.BaseExchange.FromTrade(this.safeTrade(new Dictionary<string, object>() {
             { "id", this.safeString(trade, "i") },
             { "info", trade },
             { "timestamp", this.parse8601(datetime) },
@@ -669,46 +665,47 @@ public partial class alpaca : ccxt.alpaca
             { "order", this.safeString(trade, "id") },
             { "type", type },
             { "side", this.safeString(trade, "side") },
-            { "takerOrMaker", ((type == "market")) ? "taker" : "maker" },
+            { "takerOrMaker", (type == "market") ? "taker" : "maker" },
             { "price", this.safeString(trade, "filled_avg_price") },
             { "amount", this.safeString(trade, "filled_qty") },
             { "cost", null },
             { "fee", null },
-        }, market);
+        }, market));
     }
 
-    public async virtual Task<object> authenticate(object url, object parameters = null)
+    public async virtual Task<object> authenticate(string? url, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
         string messageHash = "authenticated";
         var client = this.client(url);
         var future = client.reusableFuture(messageHash);
-        object authenticated = this.safeValue(((WebSocketClient)client).subscriptions, messageHash);
-        if ((authenticated == null))
+        bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
         {
-            object request = new Dictionary<string, object>() {
+            Dictionary<string, object> request = new Dictionary<string, object>() {
                 { "action", "auth" },
                 { "key", this.apiKey },
                 { "secret", this.secret },
             };
-            if (isEqual(url, getValue(getValue((this.urls != null && ((IDictionary<string, object>)this.urls).ContainsKey("api") ? ((IDictionary<string, object>)this.urls)["api"] : null), "ws"), "trading")))
+            string? tradingUrl = this.safeString(this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws"), "trading");
+            if ((url == tradingUrl))
             {
                 // this auth request is being deprecated in test environment
-                request = ((object)new Dictionary<string, object>() {
+                request = new Dictionary<string, object>() {
                     { "action", "authenticate" },
                     { "data", new Dictionary<string, object>() {
                         { "key_id", this.apiKey },
                         { "secret_key", this.secret },
                     } },
-                });
+                };
             }
             this.watch(url, messageHash, request, messageHash, future);
         }
         return await (future as Exchange.Future);
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool handleErrorMessage(WebSocketClient client, Dictionary<string, object> message)
     {
         //
         //    {
@@ -717,12 +714,18 @@ public partial class alpaca : ccxt.alpaca
         //        "msg": "invalid syntax"
         //    }
         //
-        string? code = this.safeString(message, "code");
-        object msg = this.safeValue(message, "msg", new Dictionary<string, object>() {});
-        throw new ExchangeError ((string)((((this.id + " code: ") + code) + " message: ") + (msg))) ;
+        string? code = this.safeString(message, "code", "");
+        string? msg = this.safeString(message, "msg");
+        string header = ((this.id + " code: ") + code);
+        string errorMessage = header;
+        if ((msg != null))
+        {
+            errorMessage = ((header + " message: ") + msg);
+        }
+        throw new ExchangeError (errorMessage) ;
     }
 
-    public virtual object handleConnected(WebSocketClient client, object message)
+    public virtual IDictionary<string, object> handleConnected(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //    {
@@ -733,26 +736,26 @@ public partial class alpaca : ccxt.alpaca
         return message;
     }
 
-    public virtual void handleCryptoMessage(WebSocketClient client, object message)
+    public virtual void handleCryptoMessage(WebSocketClient client, IList<object> message)
     {
-        for (int i = 0; i < getArrayLength(message); i++)
+        for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            object data = getValue(message, i);
+            IDictionary<string, object> data = this.safeDict(message, i);
             string? T = this.safeString(data, "T");
             string? msg = this.safeString(data, "msg");
-            if ((T == "subscription"))
+            if (T == "subscription")
             {
-                this.handleSubscription(client as WebSocketClient, data);
+                this.handleSubscription(client, data);
                 return;
             }
-            if ((T == "success") && (msg == "connected"))
+            if (T == "success" && msg == "connected")
             {
-                this.handleConnected(client as WebSocketClient, data);
+                this.handleConnected(client, data);
                 return;
             }
-            if ((T == "success") && (msg == "authenticated"))
+            if (T == "success" && msg == "authenticated")
             {
-                this.handleAuthenticate(client as WebSocketClient, data);
+                this.handleAuthenticate(client, data);
                 return;
             }
             Dictionary<string, object> methods = new Dictionary<string, object>() {
@@ -762,7 +765,7 @@ public partial class alpaca : ccxt.alpaca
                 { "t", this.handleTrades },
                 { "o", this.handleOrderBook },
             };
-            object method = this.safeValue(methods, T);
+            Delegate method = ((Delegate)this.safeValue(methods, T));
             if ((method != null))
             {
                 DynamicInvoker.InvokeMethod(method, new object[] { client, data});
@@ -770,7 +773,7 @@ public partial class alpaca : ccxt.alpaca
         }
     }
 
-    public virtual void handleTradingMessage(WebSocketClient client, object message)
+    public virtual void handleTradingMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         string? stream = this.safeString(message, "stream");
         Dictionary<string, object> methods = new Dictionary<string, object>() {
@@ -778,24 +781,24 @@ public partial class alpaca : ccxt.alpaca
             { "listening", this.handleSubscription },
             { "trade_updates", this.handleTradeUpdate },
         };
-        object method = this.safeValue(methods, stream);
+        Delegate method = ((Delegate)this.safeValue(methods, stream));
         if ((method != null))
         {
             DynamicInvoker.InvokeMethod(method, new object[] { client, message});
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
-        if (((message is IList<object>) || (message.GetType().IsGenericType && message.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
-        {
-            this.handleCryptoMessage(client as WebSocketClient, message);
-            return;
-        }
-        this.handleTradingMessage(client as WebSocketClient, message);
+        this.handleTradingMessage(client, message);
     }
 
-    public virtual void handleAuthenticate(WebSocketClient client, object message)
+    public override void handleListMessage(WebSocketClient client, IList<object> message)
+    {
+        this.handleCryptoMessage(client, message);
+    }
+
+    public virtual void handleAuthenticate(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // crypto
@@ -825,16 +828,16 @@ public partial class alpaca : ccxt.alpaca
         string? T = this.safeString(message, "T");
         IDictionary<string, object> data = this.safeDict(message, "data", new Dictionary<string, object>() {});
         string? status = this.safeString(data, "status");
-        if ((T == "success") || (status == "authorized"))
+        if (T == "success" || status == "authorized")
         {
-            object promise = getValue(client.futures, "authenticated");
-            (promise as Future).resolve(message);
+            Future promise = (client.futures != null && client.futures.ContainsKey("authenticated") ? client.futures["authenticated"] : null);
+            promise.resolve(message);
             return;
         }
-        throw new AuthenticationError ((string)(this.id + " failed to authenticate.")) ;
+        throw new AuthenticationError ((this.id + " failed to authenticate.")) ;
     }
 
-    public virtual object handleSubscription(WebSocketClient client, object message)
+    public virtual IDictionary<string, object> handleSubscription(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // crypto

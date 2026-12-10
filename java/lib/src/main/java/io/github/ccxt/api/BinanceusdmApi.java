@@ -1266,6 +1266,17 @@ public class BinanceusdmApi extends Binance
     }
 
     /**
+     * Calls the sapiGetSubAccountSubAccountApi endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  sapiGetSubAccountSubAccountApi (Object... optionalArgs)
+    {
+        return this.callAsync ("sapiGetSubAccountSubAccountApi", optionalArgs);
+    }
+
+    /**
      * Calls the sapiGetSubAccountSubAccountApiIpRestriction endpoint.
      *
      * @param optionalArgs the request parameters
@@ -3257,6 +3268,28 @@ public class BinanceusdmApi extends Binance
     }
 
     /**
+     * Calls the sapiPostSubAccountSubAccountApi endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  sapiPostSubAccountSubAccountApi (Object... optionalArgs)
+    {
+        return this.callAsync ("sapiPostSubAccountSubAccountApi", optionalArgs);
+    }
+
+    /**
+     * Calls the sapiPostSubAccountSubAccountApiPermission endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  sapiPostSubAccountSubAccountApiPermission (Object... optionalArgs)
+    {
+        return this.callAsync ("sapiPostSubAccountSubAccountApiPermission", optionalArgs);
+    }
+
+    /**
      * Calls the sapiPostSubAccountMarginTransfer endpoint.
      *
      * @param optionalArgs the request parameters
@@ -4599,6 +4632,17 @@ public class BinanceusdmApi extends Binance
     }
 
     /**
+     * Calls the sapiDeleteSubAccountSubAccountApi endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  sapiDeleteSubAccountSubAccountApi (Object... optionalArgs)
+    {
+        return this.callAsync ("sapiDeleteSubAccountSubAccountApi", optionalArgs);
+    }
+
+    /**
      * Calls the sapiDeleteSubAccountSubAccountApiIpRestrictionIpList endpoint.
      *
      * @param optionalArgs the request parameters
@@ -4739,6 +4783,17 @@ public class BinanceusdmApi extends Binance
     public CompletableFuture<Map<String, Object>>  sapiV2PostEthStakingEthStake (Object... optionalArgs)
     {
         return this.callAsync ("sapiV2PostEthStakingEthStake", optionalArgs);
+    }
+
+    /**
+     * Calls the sapiV2PostSubAccountSubAccountApi endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  sapiV2PostSubAccountSubAccountApi (Object... optionalArgs)
+    {
+        return this.callAsync ("sapiV2PostSubAccountSubAccountApi", optionalArgs);
     }
 
     /**
@@ -4976,9 +5031,9 @@ public class BinanceusdmApi extends Binance
      * Calls the dapiPublicGetTicker24hr endpoint.
      *
      * @param optionalArgs the request parameters
-     * @return a JSON object or a JSON array, so this endpoint keeps Object
+     * @return a JSON array
      */
-    public CompletableFuture<Object>  dapiPublicGetTicker24hr (Object... optionalArgs)
+    public CompletableFuture<List<Object>>  dapiPublicGetTicker24hr (Object... optionalArgs)
     {
         return this.callAsync ("dapiPublicGetTicker24hr", optionalArgs);
     }
@@ -5179,6 +5234,28 @@ public class BinanceusdmApi extends Binance
     public CompletableFuture<List<Object>>  dapiPrivateGetOpenAlgoOrders (Object... optionalArgs)
     {
         return this.callAsync ("dapiPrivateGetOpenAlgoOrders", optionalArgs);
+    }
+
+    /**
+     * Calls the dapiPrivateGetAlgoOrder endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  dapiPrivateGetAlgoOrder (Object... optionalArgs)
+    {
+        return this.callAsync ("dapiPrivateGetAlgoOrder", optionalArgs);
+    }
+
+    /**
+     * Calls the dapiPrivateGetAllAlgoOrders endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON array
+     */
+    public CompletableFuture<List<Object>>  dapiPrivateGetAllAlgoOrders (Object... optionalArgs)
+    {
+        return this.callAsync ("dapiPrivateGetAllAlgoOrders", optionalArgs);
     }
 
     /**
@@ -5542,6 +5619,17 @@ public class BinanceusdmApi extends Binance
     public CompletableFuture<Map<String, Object>>  dapiPrivateDeleteAlgoOrder (Object... optionalArgs)
     {
         return this.callAsync ("dapiPrivateDeleteAlgoOrder", optionalArgs);
+    }
+
+    /**
+     * Calls the dapiPrivateDeleteAlgoOpenOrders endpoint.
+     *
+     * @param optionalArgs the request parameters
+     * @return a JSON object
+     */
+    public CompletableFuture<Map<String, Object>>  dapiPrivateDeleteAlgoOpenOrders (Object... optionalArgs)
+    {
+        return this.callAsync ("dapiPrivateDeleteAlgoOpenOrders", optionalArgs);
     }
 
     /**
@@ -6923,9 +7011,9 @@ public class BinanceusdmApi extends Binance
      * Calls the eapiPublicGetOpenInterest endpoint.
      *
      * @param optionalArgs the request parameters
-     * @return a JSON object
+     * @return a JSON array
      */
-    public CompletableFuture<Map<String, Object>>  eapiPublicGetOpenInterest (Object... optionalArgs)
+    public CompletableFuture<List<Object>>  eapiPublicGetOpenInterest (Object... optionalArgs)
     {
         return this.callAsync ("eapiPublicGetOpenInterest", optionalArgs);
     }

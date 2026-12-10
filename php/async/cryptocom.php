@@ -20,7 +20,7 @@ use React\Promise\PromiseInterface;
 use const ccxt\TICK_SIZE;
 
 class cryptocom extends Exchange {
-    public function describe(): mixed {
+    public function describe(): array {
         return $this->deep_extend(parent::describe(), array(
             'id' => 'cryptocom',
             'name' => 'Crypto.com',
@@ -573,15 +573,14 @@ class cryptocom extends Exchange {
         if (!$this->check_required_credentials(false)) {
             return array();
         }
-        $skipFetchCurrencies = false;
-        list($skipFetchCurrencies, $params) = $this->handle_option_and_params($params, 'fetchCurrencies', 'skipFetchCurrencies', false);
+        list($skipFetchCurrencies, $paramsSkipFetchCurrencies) = $this->handle_option_bool_and_params($params, 'fetchCurrencies', 'skipFetchCurrencies', false);
         if ($skipFetchCurrencies) {
             // sub-accounts can't access this endpoint
             return array();
         }
         $response = array();
         try {
-            $response = Async\await($this->v1PrivatePostPrivateGetCurrencyNetworks($params));
+            $response = Async\await($this->v1PrivatePostPrivateGetCurrencyNetworks($paramsSkipFetchCurrencies));
         } catch (Exception $e) {
             $erString = $this->exception_message($e);
             if (mb_strpos($erString, 'SYS_ERROR') !== false) {
@@ -806,13 +805,16 @@ class cryptocom extends Exchange {
             $settleId = $spot ? null : $quoteId;
             $base = $this->safe_currency_code($baseId);
             $quote = $this->safe_currency_code($quoteId);
+            if (($base === null) || ($quote === null)) {
+                continue;
+            }
             $settle = $spot ? null : $this->safe_currency_code($settleId);
             $optionType = $this->safe_string_lower($market, 'put_call');
             $strike = $this->safe_string($market, 'strike');
-            $marginBuyEnabled = $this->safe_bool($market, 'margin_buy_enabled');
-            $marginSellEnabled = $this->safe_bool($market, 'margin_sell_enabled');
-            $expiryString = $this->omit_zero($this->safe_string($market, 'expiry_timestamp_ms'));
-            $expiry = ($expiryString !== null) ? intval($expiryString) : null;
+            $marginBuyEnabled = $this->safe_bool($market, 'margin_buy_enabled', false);
+            $marginSellEnabled = $this->safe_bool($market, 'margin_sell_enabled', false);
+            $expiryRaw = $this->safe_integer($market, 'expiry_timestamp_ms');
+            $expiry = ($expiryRaw === 0) ? null : $expiryRaw;
             $symbol = $base . '/' . $quote;
             $type = null;
             $contract = null;
@@ -821,16 +823,16 @@ class cryptocom extends Exchange {
                 $contract = false;
             } elseif ($inst_type === 'PERPETUAL_SWAP') {
                 $type = 'swap';
-                $symbol = $symbol . ':' . $quote;
+                $symbol = $base . '/' . $quote . ':' . $quote;
                 $contract = true;
             } elseif ($inst_type === 'FUTURE') {
                 $type = 'future';
-                $symbol = $symbol . ':' . $quote . '-' . $this->yymmdd($expiry);
+                $symbol = $base . '/' . $quote . ':' . $quote . '-' . $this->yymmdd($expiry);
                 $contract = true;
             } elseif ($inst_type === 'WARRANT') {
                 $type = 'option';
                 $symbolOptionType = ($optionType === 'call') ? 'C' : 'P';
-                $symbol = $symbol . ':' . $quote . '-' . $this->yymmdd($expiry) . '-' . $strike . '-' . $symbolOptionType;
+                $symbol = $base . '/' . $quote . ':' . $quote . '-' . $this->yymmdd($expiry) . '-' . $this->safe_string($market, 'strike', '') . '-' . $symbolOptionType;
                 $contract = true;
             }
             $isLinear = ($contract === true) ? true : null;
@@ -846,7 +848,7 @@ class cryptocom extends Exchange {
                 'settleId' => $settleId,
                 'type' => $type,
                 'spot' => $spot,
-                'margin' => (($marginBuyEnabled === true) || ($marginSellEnabled === true)),
+                'margin' => ($marginBuyEnabled || $marginSellEnabled),
                 'swap' => $swap,
                 'future' => $future,
                 'option' => $option,
@@ -910,15 +912,11 @@ class cryptocom extends Exchange {
         $request = array();
         if ($symbols !== null) {
             $symbol = null;
-            if ((gettype($symbols) === 'array' && array_keys($symbols) === array_keys(array_keys($symbols)))) {
-                $symbolsLength = count($symbols);
-                if ($symbolsLength > 1) {
-                    throw new BadRequest($this->id . ' fetchTickers() $symbols argument cannot contain more than 1 symbol');
-                }
-                $symbol = $symbols[0];
-            } else {
-                $symbol = $symbols;
+            $symbolsLength = count($symbols);
+            if ($symbolsLength > 1) {
+                throw new BadRequest($this->id . ' fetchTickers() symbols argument cannot contain more than 1 symbol');
             }
+            $symbol = $this->safe_string($symbols, 0);
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
         }
@@ -961,17 +959,18 @@ class cryptocom extends Exchange {
          *
          * @see https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#public-get-$tickers
          *
-         * fetches a price ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
-         * @param {string} $symbol unified $symbol of the market to fetch the ticker for
+         * fetches a price $ticker, a statistical calculation with the information calculated over the past 24 hours for a specific market
+         * @param {string} $symbol unified $symbol of the market to fetch the $ticker for
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} a ~@link https://docs.ccxt.com/?id=ticker-structure ticker structure~
+         * @return {array} a ~@link https://docs.ccxt.com/?id=$ticker-structure $ticker structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbol = $this->symbol($symbol);
-        $tickers = Async\await($this->fetch_tickers(array( $symbol ), $params));
-        return $this->safe_value($tickers, $symbol);
+        $symbolValue = $this->symbol($symbol);
+        $tickers = Async\await($this->fetch_tickers(array( $symbolValue ), $params));
+        $ticker = $this->safe_dict($tickers, $symbolValue);
+        return $ticker;
     }
 
     public function fetch_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -995,10 +994,9 @@ class cryptocom extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOrders', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOrders', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchOrders', $symbol, $since, $limit, $paramsPaginate));
         }
         $market = null;
         $request = array();
@@ -1012,12 +1010,12 @@ class cryptocom extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
-        $response = Async\await($this->v1PrivatePostPrivateGetOrderHistory($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateGetOrderHistory($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": 1686881486183,
@@ -1083,10 +1081,9 @@ class cryptocom extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchTrades', $symbol, $since, $limit, $paramsPaginate));
         }
         $market = $this->market($symbol);
         $request = array(
@@ -1098,12 +1095,12 @@ class cryptocom extends Exchange {
         if ($limit !== null) {
             $request['count'] = $limit;
         }
-        $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
-        $response = Async\await($this->v1PublicGetPublicGetTrades($this->extend($request, $params)));
+        $response = Async\await($this->v1PublicGetPublicGetTrades($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": -1,
@@ -1151,37 +1148,38 @@ class cryptocom extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchOHLCV', 'paginate', false);
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchOHLCV', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $params, 300));
+            return Async\await($this->fetch_paginated_call_deterministic('fetchOHLCV', $symbol, $since, $limit, $timeframe, $paramsPaginate, 300));
         }
         $market = $this->market($symbol);
         $request = array(
             'instrument_name' => $market['id'],
             'timeframe' => $this->safe_string($this->timeframes, $timeframe, $timeframe),
         );
+        $limitResolved = $limit;
+        if (($limit !== null) && ($limit > 300)) {
+            $limitResolved = 300;
+        }
         if ($limit !== null) {
-            if ($limit > 300) {
-                $limit = 300;
-            }
-            $request['count'] = $limit;
+            $request['count'] = $limitResolved;
         }
         $now = $this->microseconds();
         $duration = $this->parse_timeframe($timeframe);
-        $until = $this->safe_integer($params, 'until', $now);
-        $params = $this->omit($params, array( 'until' ));
+        $until = $this->safe_integer($paramsPaginate, 'until', $now);
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
         if ($since !== null) {
             $request['start_ts'] = $since - $duration * 1000;
             if ($limit !== null) {
-                $request['end_ts'] = $this->sum($since, $duration * $limit * 1000);
+                $countLimit = $this->parse_to_int(min($limit, 300));
+                $request['end_ts'] = $this->sum($since, $duration * $countLimit * 1000);
             } else {
                 $request['end_ts'] = $until;
             }
         } else {
             $request['end_ts'] = $until;
         }
-        $response = Async\await($this->v1PublicGetPublicGetCandlestick($this->extend($request, $params)));
+        $response = Async\await($this->v1PublicGetPublicGetCandlestick($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": -1,
@@ -1205,7 +1203,7 @@ class cryptocom extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($result, 'data', array());
-        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limit);
+        return $this->parse_ohlcvs($data, $market, $timeframe, $since, $limitResolved);
     }
 
     public function fetch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1254,18 +1252,18 @@ class cryptocom extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($result, 'data', array());
-        $orderBook = $this->safe_dict($data, 0);
+        $orderBook = $this->safe_dict($data, 0, array());
         $timestamp = $this->safe_integer($orderBook, 't');
         return $this->parse_order_book($orderBook, $symbol, $timestamp);
     }
 
-    public function parse_balance(mixed $response): array {
+    public function parse_balance(array $response): array {
         $responseResult = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($responseResult, 'data', array());
-        $positionBalances = $this->safe_list($data[0], 'position_balances', array());
+        $positionBalances = $this->safe_list($this->safe_dict($data, 0), 'position_balances', array());
         $result = array( 'info' => $response );
         for ($i = 0; $i < count($positionBalances); $i++) {
-            $balance = $positionBalances[$i];
+            $balance = $this->safe_dict($positionBalances, $i);
             $currencyId = $this->safe_string($balance, 'instrument_name');
             $code = $this->safe_currency_code($currencyId);
             $account = $this->account();
@@ -1401,16 +1399,10 @@ class cryptocom extends Exchange {
         //     }
         //
         $order = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
-    public function create_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
-        if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
-        }
-        if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
-        }
+    public function create_order_request(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): array {
         $market = $this->market($symbol);
         $uppercaseType = strtoupper($type);
         $request = array(
@@ -1423,16 +1415,14 @@ class cryptocom extends Exchange {
         }
         $broker = $this->safe_string($this->options, 'broker', 'CCXT');
         $request['broker_id'] = $broker;
-        $marketType = null;
-        $marginMode = null;
-        list($marketType, $params) = $this->handle_market_type_and_params('createOrder', $market, $params);
-        list($marginMode, $params) = $this->custom_handle_margin_mode_and_params('createOrder', $params);
+        list($marketType, $paramsMarketType) = $this->handle_market_type_and_params('createOrder', $market, $params);
+        list($marginMode, $paramsValue) = $this->custom_handle_margin_mode_and_params('createOrder', $paramsMarketType);
         if (($marketType === 'margin') || ($marginMode !== null)) {
             $request['spot_margin'] = 'MARGIN';
         } elseif ($marketType === 'spot') {
             $request['spot_margin'] = 'SPOT';
         }
-        $timeInForce = $this->safe_string_upper_2($params, 'timeInForce', 'time_in_force');
+        $timeInForce = $this->safe_string_upper_2($paramsValue, 'timeInForce', 'time_in_force');
         if ($timeInForce !== null) {
             if ($timeInForce === 'GTC') {
                 $request['time_in_force'] = 'GOOD_TILL_CANCEL';
@@ -1444,14 +1434,14 @@ class cryptocom extends Exchange {
                 $request['time_in_force'] = $timeInForce;
             }
         }
-        $postOnly = $this->safe_bool($params, 'postOnly', false);
-        if (($postOnly === true) || ($timeInForce === 'PO')) {
+        $postOnly = $this->safe_bool($paramsValue, 'postOnly', false);
+        if (($postOnly) || ($timeInForce === 'PO')) {
             $request['exec_inst'] = array( 'POST_ONLY' );
             $request['time_in_force'] = 'GOOD_TILL_CANCEL';
         }
-        $triggerPrice = $this->safe_string_n($params, array( 'stopPrice', 'triggerPrice', 'ref_price' ));
-        $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
-        $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
+        $triggerPrice = $this->safe_string_n($paramsValue, array( 'stopPrice', 'triggerPrice', 'ref_price' ));
+        $stopLossPrice = $this->safe_number($paramsValue, 'stopLossPrice');
+        $takeProfitPrice = $this->safe_number($paramsValue, 'takeProfitPrice');
         $isTrigger = ($triggerPrice !== null);
         $isStopLossTrigger = ($stopLossPrice !== null);
         $isTakeProfitTrigger = ($takeProfitPrice !== null);
@@ -1504,8 +1494,8 @@ class cryptocom extends Exchange {
         } else {
             $request['type'] = $uppercaseType;
         }
-        $params = $this->omit($params, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($paramsValue, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -1549,7 +1539,7 @@ class cryptocom extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function create_orders(array $orders, $params = array()): PromiseInterface {
@@ -1572,12 +1562,12 @@ class cryptocom extends Exchange {
         }
         $ordersRequests = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $rawOrder = $orders[$i];
+            $rawOrder = $this->safe_dict($orders, $i);
             $marketId = $this->safe_string($rawOrder, 'symbol');
             $type = $this->safe_string($rawOrder, 'type');
             $side = $this->safe_string($rawOrder, 'side');
-            $amount = $this->safe_value($rawOrder, 'amount');
-            $price = $this->safe_value($rawOrder, 'price');
+            $amount = $this->safe_number($rawOrder, 'amount');
+            $price = $this->safe_number($rawOrder, 'price');
             $orderParams = $this->safe_dict($rawOrder, 'params', array());
             $orderRequest = $this->create_advanced_order_request($marketId, $type, $side, $amount, $price, $orderParams);
             $ordersRequests[] = $orderRequest;
@@ -1640,10 +1630,10 @@ class cryptocom extends Exchange {
 
     public function create_advanced_order_request(?string $symbol, ?string $type, ?string $side, ?float $amount, ?float $price = null, $params = array()): array {
         if ($type === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $type argument');
+            throw new ArgumentsRequired($this->id . ' requires a type argument');
         }
         if ($side === null) {
-            throw new ArgumentsRequired($this->id . ' requires a $side argument');
+            throw new ArgumentsRequired($this->id . ' requires a side argument');
         }
         // differs slightly from createOrderRequest
         // since the advanced order endpoint requires a different set of parameters
@@ -1673,7 +1663,7 @@ class cryptocom extends Exchange {
             }
         }
         $postOnly = $this->safe_bool($params, 'postOnly', false);
-        if (($postOnly === true) || ($timeInForce === 'PO')) {
+        if (($postOnly) || ($timeInForce === 'PO')) {
             $request['exec_inst'] = array( 'POST_ONLY' );
             $request['time_in_force'] = 'GOOD_TILL_CANCEL';
         }
@@ -1729,18 +1719,19 @@ class cryptocom extends Exchange {
         } else {
             $request['type'] = $uppercaseType;
         }
-        if (($side === 'buy') && (($uppercaseType === 'MARKET') || ($uppercaseType === 'STOP_LOSS') || ($uppercaseType === 'TAKE_PROFIT'))) {
+        $isMarketBuy = ($side === 'buy') && (($uppercaseType === 'MARKET') || ($uppercaseType === 'STOP_LOSS') || ($uppercaseType === 'TAKE_PROFIT'));
+        $paramsMarketBuy = $params;
+        if ($isMarketBuy) {
             // use createmarketBuy logic here
             $quoteAmount = null;
-            $createMarketBuyOrderRequiresPrice = true;
-            list($createMarketBuyOrderRequiresPrice, $params) = $this->handle_option_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-            $cost = $this->safe_number_2($params, 'cost', 'notional');
-            $params = $this->omit($params, 'cost');
+            list($createMarketBuyOrderRequiresPrice, $paramsCreateMarketBuy) = $this->handle_option_bool_and_params($params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+            $cost = $this->safe_number_2($paramsCreateMarketBuy, 'cost', 'notional');
+            $paramsMarketBuy = $this->omit($paramsCreateMarketBuy, 'cost');
             if ($cost !== null) {
                 $quoteAmount = $this->cost_to_precision($symbol, $cost);
             } elseif ($createMarketBuyOrderRequiresPrice) {
                 if ($price === null) {
-                    throw new InvalidOrder($this->id . ' createOrder() requires the $price argument for $market buy orders to calculate the total $cost to spend ($amount * $price), alternatively set the $createMarketBuyOrderRequiresPrice option or param to false and pass the $cost to spend (quote quantity) in the $amount argument');
+                    throw new InvalidOrder($this->id . ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                 } else {
                     $amountString = $this->number_to_string($amount);
                     $priceString = $this->number_to_string($price);
@@ -1754,8 +1745,8 @@ class cryptocom extends Exchange {
         } else {
             $request['quantity'] = $this->amount_to_precision($symbol, $amount);
         }
-        $params = $this->omit($params, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
-        return $this->extend($request, $params);
+        $paramsOmitted = $this->omit($paramsMarketBuy, array( 'postOnly', 'clientOrderId', 'timeInForce', 'stopPrice', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice' ));
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function edit_order(string $id, string $symbol, string $type, string $side, ?float $amount = null, ?float $price = null, $params = array()): PromiseInterface {
@@ -1784,28 +1775,28 @@ class cryptocom extends Exchange {
         $request = $this->edit_order_request($id, $symbol, $amount, $price, $params);
         $response = Async\await($this->v1PrivatePostPrivateAmendOrder($request));
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
-    public function edit_order_request(string $id, ?string $symbol, ?float $amount, ?float $price = null, $params = array()): array {
+    public function edit_order_request(?string $id, string $symbol, ?float $amount = null, ?float $price = null, $params = array()): array {
         $request = array();
         if ($id !== null) {
             $request['order_id'] = $id;
         } else {
             $originalClientOrderId = $this->safe_string_2($params, 'orig_client_oid', 'clientOrderId');
             if ($originalClientOrderId === null) {
-                throw new ArgumentsRequired($this->id . ' editOrder() requires an $id argument or orig_client_oid parameter');
+                throw new ArgumentsRequired($this->id . ' editOrder() requires an id argument or orig_client_oid parameter');
             } else {
                 $request['orig_client_oid'] = $originalClientOrderId;
-                $params = $this->omit($params, array( 'orig_client_oid', 'clientOrderId' ));
             }
         }
+        $paramsOmitted = ($id === null) ? $this->omit($params, array( 'orig_client_oid', 'clientOrderId' )) : $params;
         if (($amount === null) || ($price === null)) {
-            throw new ArgumentsRequired($this->id . ' editOrder() requires both $amount and $price arguments. If you do not want to change the $amount or $price, you should pass the original values');
+            throw new ArgumentsRequired($this->id . ' editOrder() requires both amount and price arguments. If you do not want to change the amount or price, you should pass the original values');
         }
         $request['new_quantity'] = $this->amount_to_precision($symbol, $amount);
         $request['new_price'] = $this->price_to_precision($symbol, $price);
-        return $this->extend($request, $params);
+        return $this->extend($request, $paramsOmitted);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -1874,7 +1865,7 @@ class cryptocom extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1893,7 +1884,7 @@ class cryptocom extends Exchange {
          * @return {array} an list of ~@link https://docs.ccxt.com/?$id=$order-structure $order structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' cancelOrders() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
@@ -1901,10 +1892,10 @@ class cryptocom extends Exchange {
         $market = $this->market($symbol);
         $orderRequests = array();
         for ($i = 0; $i < count($ids); $i++) {
-            $id = $ids[$i];
+            $id = $this->safe_string($ids, $i);
             $order = array(
                 'instrument_name' => $market['id'],
-                'order_id' => (string) $id,
+                'order_id' => $id,
             );
             $orderRequests[] = $order;
         }
@@ -1936,7 +1927,7 @@ class cryptocom extends Exchange {
         }
         $orderRequests = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $order = $orders[$i];
+            $order = $this->safe_dict($orders, $i);
             $id = $this->safe_string($order, 'id');
             $symbol = $this->safe_string($order, 'symbol');
             $market = $this->market($symbol);
@@ -2044,10 +2035,9 @@ class cryptocom extends Exchange {
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchMyTrades', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchMyTrades', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $params, 100));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchMyTrades', $symbol, $since, $limit, $paramsPaginate, 100));
         }
         $request = array();
         $market = null;
@@ -2061,12 +2051,12 @@ class cryptocom extends Exchange {
         if ($limit !== null) {
             $request['limit'] = $limit;
         }
-        $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
-        $response = Async\await($this->v1PrivatePostPrivateGetTrades($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateGetTrades($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": 1686942003520,
@@ -2101,25 +2091,23 @@ class cryptocom extends Exchange {
         return $this->parse_trades($trades, $market, $since, $limit);
     }
 
-    public function parse_address(mixed $addressString) {
-        $address = null;
-        $tag = null;
-        $rawTag = null;
-        if (mb_strpos($addressString, '?') > 0) {
-            list($address, $rawTag) = explode('?', $addressString);
+    public function parse_address(?string $addressString): array {
+        if ($addressString !== null && mb_strpos($addressString, '?') > 0) {
+            $addressParts = explode('?', $addressString);
+            $address = $addressParts[0];
+            $rawTag = $addressParts[1];
             $splitted = explode('=', $rawTag);
-            $tag = $splitted[1];
-        } else {
-            $address = $addressString;
+            $tag = $this->safe_string($splitted, 1);
+            return array( $address, $tag );
         }
-        return array( $address, $tag );
+        return array( $addressString, null );
     }
 
-    public function withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()): PromiseInterface {
-        return Async\async(self::do_withdraw(...))($code, $amount, $address, $tag, $params);
+    public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
+        return Async\async(self::do_withdraw(...))($code, $amount, $address, $params);
     }
 
-    private function do_withdraw(string $code, float $amount, string $address, ?string $tag = null, $params = array()) {
+    private function do_withdraw(string $code, float $amount, string $address, $params = array()) {
         /**
          * make a withdrawal
          *
@@ -2128,11 +2116,12 @@ class cryptocom extends Exchange {
          * @param {string} $code unified $currency $code
          * @param {float} $amount the $amount to withdraw
          * @param {string} $address the $address to withdraw to
-         * @param {string} $tag
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
+         * @param {string} [$params->tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
          * @return {array} a ~@link https://docs.ccxt.com/?id=transaction-structure transaction structure~
          */
-        list($tag, $params) = $this->handle_withdraw_tag_and_params($tag, $params);
+        list($tagWithdrawTag, $paramsWithdrawTag) = $this->handle_param_string($params, 'tag');
+        $this->check_address($address, $code, $tagWithdrawTag);
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
@@ -2142,16 +2131,15 @@ class cryptocom extends Exchange {
             'amount' => $amount,
             'address' => $address,
         );
-        if ($tag !== null) {
-            $request['address_tag'] = $tag;
+        if ($tagWithdrawTag !== null) {
+            $request['address_tag'] = $tagWithdrawTag;
         }
-        $networkCode = null;
-        list($networkCode, $params) = $this->handle_network_code_and_params($params);
+        list($networkCode, $paramsNetworkCode) = $this->handle_network_code_and_params($paramsWithdrawTag);
         $networkId = $this->network_code_to_id($networkCode, $code);
         if ($networkId !== null) {
             $request['network_id'] = $networkId;
         }
-        $response = Async\await($this->v1PrivatePostPrivateCreateWithdrawal($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateCreateWithdrawal($this->extend($request, $paramsNetworkCode)));
         //
         //    {
         //        "id":-1,
@@ -2217,11 +2205,11 @@ class cryptocom extends Exchange {
         $addresses = $this->safe_list($data, 'deposit_address_list', array());
         $addressesLength = count($addresses);
         if ($addressesLength === 0) {
-            throw new ExchangeError($this->id . ' fetchDepositAddressesByNetwork() generating $address->..');
+            throw new ExchangeError($this->id . ' fetchDepositAddressesByNetwork() generating address...');
         }
         $result = array();
         for ($i = 0; $i < $addressesLength; $i++) {
-            $value = $this->safe_dict($addresses, $i);
+            $value = $this->safe_dict($addresses, $i, array());
             $addressString = $this->safe_string($value, 'address');
             $currencyId = $this->safe_string($value, 'currency');
             $responseCode = $this->safe_currency_code($currencyId);
@@ -2256,15 +2244,19 @@ class cryptocom extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} an ~@link https://docs.ccxt.com/?id=address-structure address structure~
          */
-        $network = $this->safe_string_upper($params, 'network');
-        $params = $this->omit($params, array( 'network' ));
-        $depositAddressesRaw = Async\await($this->fetch_deposit_addresses_by_network($code, $params));
+        $networkParam = $this->safe_string_upper($params, 'network');
+        $paramsOmitted = $this->omit($params, array( 'network' ));
+        $depositAddressesRaw = Async\await($this->fetch_deposit_addresses_by_network($code, $paramsOmitted));
         $depositAddresses = $depositAddressesRaw;
-        if (is_array($depositAddresses) && array_key_exists($network ?? '', $depositAddresses)) {
-            return $depositAddresses[$network];
+        if ($networkParam !== null) {
+            $network = $this->safe_string($this->networkAliases, $networkParam, $networkParam);
+            if (is_array($depositAddresses) && array_key_exists($network ?? '', $depositAddresses)) {
+                return $this->safe_dict($depositAddresses, $network);
+            }
         }
-        $keys = is_array($depositAddresses) ? array_keys($depositAddresses) : array();
-        return $depositAddresses[$keys[0]];
+        $addressesCopy = $this->extend(array(), $depositAddresses);
+        $keys = is_array($addressesCopy) ? array_keys($addressesCopy) : array();
+        return $this->safe_dict($depositAddresses, $this->safe_string($keys, 0));
     }
 
     public function fetch_deposits(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -2301,11 +2293,11 @@ class cryptocom extends Exchange {
             $request['page_size'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array( 'until' ));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
-        $response = Async\await($this->v1PrivatePostPrivateGetDepositHistory($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateGetDepositHistory($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": 1688701375714,
@@ -2367,11 +2359,11 @@ class cryptocom extends Exchange {
             $request['page_size'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array( 'until' ));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
-        $response = Async\await($this->v1PrivatePostPrivateGetWithdrawalHistory($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateGetWithdrawalHistory($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": 1688613879534,
@@ -2436,10 +2428,10 @@ class cryptocom extends Exchange {
         //
         $timestamp = $this->safe_integer($ticker, 't');
         $marketId = $this->safe_string($ticker, 'i');
-        $market = $this->safe_market($marketId, $market, '_');
+        $marketResolved = $this->safe_market($marketId, $market, '_');
         $last = $this->safe_string($ticker, 'a');
         return $this->safe_ticker(array(
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'high' => $this->safe_number($ticker, 'h'),
@@ -2457,9 +2449,9 @@ class cryptocom extends Exchange {
             'percentage' => $this->safe_string($ticker, 'c'),
             'average' => null,
             'baseVolume' => $this->safe_string($ticker, 'v'),
-            'quoteVolume' => ($market['quote'] === 'USD') ? $this->safe_string($ticker, 'vv') : null,
+            'quoteVolume' => ($marketResolved['quote'] === 'USD') ? $this->safe_string($ticker, 'vv') : null,
             'info' => $ticker,
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_trade(array $trade, ?array $market = null): array {
@@ -2499,7 +2491,7 @@ class cryptocom extends Exchange {
         //
         $timestamp = $this->safe_integer_2($trade, 't', 'create_time');
         $marketId = $this->safe_string_2($trade, 'i', 'instrument_name');
-        $market = $this->safe_market($marketId, $market, '_');
+        $marketResolved = $this->safe_market($marketId, $market, '_');
         $feeCurrency = $this->safe_string($trade, 'fee_instrument_name');
         $feeCostString = $this->safe_string($trade, 'fees');
         return $this->safe_trade(array(
@@ -2507,7 +2499,7 @@ class cryptocom extends Exchange {
             'id' => $this->safe_string_2($trade, 'd', 'trade_id'),
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
-            'symbol' => $market['symbol'],
+            'symbol' => $marketResolved['symbol'],
             'order' => $this->safe_string($trade, 'order_id'),
             'side' => $this->safe_string_lower_2($trade, 's', 'side'),
             'takerOrMaker' => $this->safe_string_lower($trade, 'taker_side'),
@@ -2519,7 +2511,7 @@ class cryptocom extends Exchange {
                 'currency' => $this->safe_currency_code($feeCurrency),
                 'cost' => $this->parse_number(Precise::string_neg($feeCostString)),
             ),
-        ), $market);
+        ), $marketResolved);
     }
 
     public function parse_ohlcv(mixed $ohlcv, ?array $market = null): array {
@@ -2543,7 +2535,7 @@ class cryptocom extends Exchange {
         );
     }
 
-    public function parse_order_status(?string $status) {
+    public function parse_order_status(?string $status): ?string {
         $statuses = array(
             'ACTIVE' => 'open',
             'CANCELED' => 'canceled',
@@ -2554,7 +2546,7 @@ class cryptocom extends Exchange {
         return $this->safe_string($statuses, $status, $status);
     }
 
-    public function parse_time_in_force(?string $timeInForce) {
+    public function parse_time_in_force(?string $timeInForce): ?string {
         $timeInForces = array(
             'GOOD_TILL_CANCEL' => 'GTC',
             'IMMEDIATE_OR_CANCEL' => 'IOC',
@@ -2627,7 +2619,7 @@ class cryptocom extends Exchange {
         if ($execInst !== null) {
             $postOnly = false;
             for ($i = 0; $i < count($execInst); $i++) {
-                $inst = $execInst[$i];
+                $inst = $this->safe_string($execInst, $i);
                 if ($inst === 'POST_ONLY') {
                     $postOnly = true;
                     break;
@@ -2773,7 +2765,7 @@ class cryptocom extends Exchange {
         );
     }
 
-    public function custom_handle_margin_mode_and_params(mixed $methodName, $params = array()): array {
+    public function custom_handle_margin_mode_and_params(string $methodName, $params = array()): array {
         /**
          * @ignore
          * $marginMode specified by $params["marginMode"], $this->options["marginMode"], $this->options["defaultMarginMode"], $params["margin"] = true or $this->options["defaultType"] = 'margin'
@@ -2782,22 +2774,23 @@ class cryptocom extends Exchange {
          */
         $defaultType = $this->safe_string($this->options, 'defaultType');
         $isMargin = $this->safe_bool($params, 'margin', false);
-        $params = $this->omit($params, 'margin');
+        $paramsOmitted = $this->omit($params, 'margin');
         $marginMode = null;
-        list($marginMode, $params) = $this->handle_margin_mode_and_params($methodName, $params);
+        $paramsMarginMode = null;
+        list($marginMode, $paramsMarginMode) = $this->handle_margin_mode_and_params($methodName, $paramsOmitted);
         if ($marginMode !== null) {
             if ($marginMode !== 'cross') {
                 throw new NotSupported($this->id . ' only cross margin is supported');
             }
         } else {
-            if (($defaultType === 'margin') || ($isMargin === true)) {
+            if (($defaultType === 'margin') || ($isMargin)) {
                 $marginMode = 'cross';
             }
         }
-        return array( $marginMode, $params );
+        return array( $marginMode, $paramsMarginMode );
     }
 
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
+    public function parse_deposit_withdraw_fee(?array $fee, ?array $currency = null): mixed {
         //
         //    {
         //        "full_name": "Alchemix",
@@ -2816,36 +2809,38 @@ class cryptocom extends Exchange {
         //
         $networkList = $this->safe_list($fee, 'network_list', array());
         $networkListLength = count($networkList);
-        $result = array(
-            'info' => $fee,
-            'withdraw' => array(
-                'fee' => null,
-                'percentage' => null,
-            ),
-            'deposit' => array(
-                'fee' => null,
-                'percentage' => null,
-            ),
-            'networks' => array(),
+        $networks = array();
+        $withdrawFees = array(
+            'fee' => null,
+            'percentage' => null,
         );
         if ($networkList !== null) {
             for ($i = 0; $i < $networkListLength; $i++) {
-                $networkInfo = $networkList[$i];
+                $networkInfo = $this->safe_dict($networkList, $i);
                 $networkId = $this->safe_string($networkInfo, 'network_id');
                 $currencyCode = $this->safe_string($currency, 'code');
                 $networkCode = $this->network_id_to_code($networkId, $currencyCode);
                 if ($networkCode !== null) {
-                    $result['networks'][$networkCode] = array(
+                    $networks[$networkCode] = array(
                         'deposit' => array( 'fee' => null, 'percentage' => null ),
                         'withdraw' => array( 'fee' => $this->safe_number($networkInfo, 'withdrawal_fee'), 'percentage' => false ),
                     );
                 }
                 if ($networkListLength === 1) {
-                    $result['withdraw']['fee'] = $this->safe_number($networkInfo, 'withdrawal_fee');
-                    $result['withdraw']['percentage'] = false;
+                    $withdrawFees['fee'] = $this->safe_number($networkInfo, 'withdrawal_fee');
+                    $withdrawFees['percentage'] = false;
                 }
             }
         }
+        $result = array(
+            'info' => $fee,
+            'withdraw' => $withdrawFees,
+            'deposit' => array(
+                'fee' => null,
+                'percentage' => null,
+            ),
+            'networks' => $networks,
+        );
         return $result;
     }
 
@@ -2904,11 +2899,11 @@ class cryptocom extends Exchange {
             $request['limit'] = $limit;
         }
         $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $paramsOmitted = $this->omit($params, array( 'until' ));
         if ($until !== null) {
             $request['end_time'] = $until;
         }
-        $response = Async\await($this->v1PrivatePostPrivateGetTransactions($this->extend($request, $params)));
+        $response = Async\await($this->v1PrivatePostPrivateGetTransactions($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": 1686813195698,
@@ -2967,7 +2962,7 @@ class cryptocom extends Exchange {
         $timestamp = $this->safe_integer($item, 'event_timestamp_ms');
         $currencyId = $this->safe_string($item, 'instrument_name');
         $code = $this->safe_currency_code($currencyId, $currency);
-        $currency = $this->safe_currency($currencyId, $currency);
+        $currencyResolved = $this->safe_currency($currencyId, $currency);
         $amount = $this->safe_string($item, 'transaction_qty');
         $direction = null;
         if (Precise::string_lt($amount, '0')) {
@@ -2995,7 +2990,7 @@ class cryptocom extends Exchange {
                 'currency' => null,
                 'cost' => null,
             ),
-        ), $currency);
+        ), $currencyResolved);
     }
 
     public function parse_ledger_entry_type(?string $type): ?string {
@@ -3139,7 +3134,8 @@ class cryptocom extends Exchange {
             $market = $this->market($symbol);
         }
         $type = null;
-        list($type, $params) = $this->handle_market_type_and_params('fetchSettlementHistory', $market, $params);
+        $paramsMarketType = null;
+        list($type, $paramsMarketType) = $this->handle_market_type_and_params('fetchSettlementHistory', $market, $params);
         $this->check_required_argument('fetchSettlementHistory', $type, 'type', array( 'future', 'option', 'WARRANT', 'FUTURE' ));
         if ($type === 'option') {
             $type = 'WARRANT';
@@ -3147,7 +3143,7 @@ class cryptocom extends Exchange {
         $request = array(
             'instrument_type' => strtoupper($type),
         );
-        $response = Async\await($this->v1PublicGetPublicGetExpiredSettlementPrice($this->extend($request, $params)));
+        $response = Async\await($this->v1PublicGetPublicGetExpiredSettlementPrice($this->extend($request, $paramsMarketType)));
         //
         //     {
         //         "id": -1,
@@ -3205,7 +3201,8 @@ class cryptocom extends Exchange {
         //
         $result = array();
         for ($i = 0; $i < count($settlements); $i++) {
-            $result[] = $this->parse_settlement($settlements[$i], $market);
+            $settlementRow = $this->extend(array(), $settlements[$i]);
+            $result[] = $this->parse_settlement($settlementRow, $market);
         }
         return $result;
     }
@@ -3228,7 +3225,7 @@ class cryptocom extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRate() supports swap contracts only');
         }
         $request = array(
@@ -3259,7 +3256,7 @@ class cryptocom extends Exchange {
         return $this->parse_funding_rate($entry, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //                 {
         //                     "v": "-0.000001884",
@@ -3269,7 +3266,7 @@ class cryptocom extends Exchange {
         $timestamp = $this->safe_integer($contract, 't');
         $fundingTimestamp = null;
         if ($timestamp !== null) {
-            $fundingTimestamp = (int) ceil($timestamp / 3600000) * 3600000; // end of the next hour
+            $fundingTimestamp = $this->parse_to_int((int) ceil($timestamp / 3600000)) * 3600000; // end of the next hour
         }
         return array(
             'info' => $contract,
@@ -3312,18 +3309,17 @@ class cryptocom extends Exchange {
          * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=funding-rate-history-structure funding rate structures~
          */
         if ($symbol === null) {
-            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a $symbol argument');
+            throw new ArgumentsRequired($this->id . ' fetchFundingRateHistory() requires a symbol argument');
         }
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $paginate = false;
-        list($paginate, $params) = $this->handle_option_and_params($params, 'fetchFundingRateHistory', 'paginate');
+        list($paginate, $paramsPaginate) = $this->handle_option_bool_and_params($params, 'fetchFundingRateHistory', 'paginate', false);
         if ($paginate) {
-            return Async\await($this->fetch_paginated_call_deterministic('fetchFundingRateHistory', $symbol, $since, $limit, '8h', $params));
+            return Async\await($this->fetch_paginated_call_dynamic('fetchFundingRateHistory', $symbol, $since, $limit, $paramsPaginate, 1000));
         }
         $market = $this->market($symbol);
-        if ($market['swap'] !== true) {
+        if (!$this->safe_bool($market, 'swap', false)) {
             throw new BadSymbol($this->id . ' fetchFundingRateHistory() supports swap contracts only');
         }
         $request = array(
@@ -3336,12 +3332,12 @@ class cryptocom extends Exchange {
         if ($limit !== null) {
             $request['count'] = $limit;
         }
-        $until = $this->safe_integer($params, 'until');
-        $params = $this->omit($params, array( 'until' ));
+        $until = $this->safe_integer($paramsPaginate, 'until');
+        $paramsOmitted = $this->omit($paramsPaginate, array( 'until' ));
         if ($until !== null) {
             $request['end_ts'] = $until;
         }
-        $response = Async\await($this->v1PublicGetPublicGetValuations($this->extend($request, $params)));
+        $response = Async\await($this->v1PublicGetPublicGetValuations($this->extend($request, $paramsOmitted)));
         //
         //     {
         //         "id": -1,
@@ -3374,7 +3370,7 @@ class cryptocom extends Exchange {
             );
         }
         $sorted = $this->sort_by($rates, 'timestamp');
-        return $this->filter_by_symbol_since_limit($sorted, $market['symbol'], $since, $limit);
+        return $this->filter_by_symbol_since_limit($sorted, $this->safe_string($market, 'symbol'), $since, $limit);
     }
 
     public function fetch_position(string $symbol, $params = array()): PromiseInterface {
@@ -3423,7 +3419,7 @@ class cryptocom extends Exchange {
         //
         $result = $this->safe_dict($response, 'result', array());
         $data = $this->safe_list($result, 'data', array());
-        return $this->parse_position($this->safe_dict($data, 0), $market);
+        return $this->parse_position($this->safe_dict($data, 0, array()), $market);
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): PromiseInterface {
@@ -3438,25 +3434,20 @@ class cryptocom extends Exchange {
          *
          * @param {string[]|null} $symbols list of unified $market $symbols
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=position-structure position structure~
+         * @return {array[]} a list of ~@link https://docs.ccxt.com/?id=$position-structure $position structure~
          */
         if ($this->markets === null) {
             Async\await($this->load_markets());
         }
-        $symbols = $this->market_symbols($symbols);
+        $symbolsNormalized = $this->market_symbols($symbols);
         $request = array();
         $market = null;
-        if ($symbols !== null) {
-            $symbol = null;
-            if ((gettype($symbols) === 'array' && array_keys($symbols) === array_keys(array_keys($symbols)))) {
-                $symbolsLength = count($symbols);
-                if ($symbolsLength > 1) {
-                    throw new BadRequest($this->id . ' fetchPositions() $symbols argument cannot contain more than 1 symbol');
-                }
-                $symbol = $symbols[0];
-            } else {
-                $symbol = $symbols;
+        if ($symbolsNormalized !== null) {
+            $symbolsLength = count($symbolsNormalized);
+            if ($symbolsLength > 1) {
+                throw new BadRequest($this->id . ' fetchPositions() symbols argument cannot contain more than 1 symbol');
             }
+            $symbol = $this->safe_string($symbolsNormalized, 0);
             $market = $this->market($symbol);
             $request['instrument_name'] = $market['id'];
         }
@@ -3487,12 +3478,12 @@ class cryptocom extends Exchange {
         $positions = $this->safe_list($responseResult, 'data', array());
         $result = array();
         for ($i = 0; $i < count($positions); $i++) {
-            $entry = $positions[$i];
-            $marketId = $this->safe_string($entry, 'instrument_name');
+            $marketId = $this->safe_string($positions[$i], 'instrument_name');
             $marketInner = $this->safe_market($marketId, null, null, 'contract');
-            $result[] = $this->parse_position($entry, $marketInner);
+            $position = $this->parse_position($this->safe_dict($positions, $i, array()), $marketInner);
+            $result[] = $position;
         }
-        return $this->filter_by_array_positions($result, 'symbol', null, false);
+        return $this->filter_by_array_positions($result, 'symbol', null);
     }
 
     public function parse_position(array $position, ?array $market = null): array {
@@ -3510,8 +3501,8 @@ class cryptocom extends Exchange {
         //     }
         //
         $marketId = $this->safe_string($position, 'instrument_name');
-        $market = $this->safe_market($marketId, $market, null, 'contract');
-        $symbol = $this->safe_symbol($marketId, $market, null, 'contract');
+        $marketResolved = $this->safe_market($marketId, $market, null, 'contract');
+        $symbol = $this->safe_symbol($marketId, $marketResolved, null, 'contract');
         $timestamp = $this->safe_integer($position, 'update_timestamp_ms');
         $amount = $this->safe_string($position, 'quantity');
         return $this->safe_position(array(
@@ -3523,7 +3514,7 @@ class cryptocom extends Exchange {
             'hedged' => null,
             'side' => Precise::string_gt($amount, '0') ? 'long' : 'short',
             'contracts' => $this->parse_number(Precise::string_abs($amount)),
-            'contractSize' => $market['contractSize'],
+            'contractSize' => $marketResolved['contractSize'],
             'entryPrice' => null,
             'markPrice' => null,
             'notional' => null,
@@ -3543,38 +3534,52 @@ class cryptocom extends Exchange {
         ));
     }
 
-    public function nonce(): float {
+    public function nonce(): int {
         return $this->milliseconds();
     }
 
     public function params_to_string(mixed $object, float $level): string {
         $maxLevel = 3;
-        if ($level >= $maxLevel) {
-            return (string) $object;
-        }
-        if (gettype($object) === 'string') {
-            return $object;
-        }
+        $depth = $this->parse_to_int($level);
         $returnString = '';
-        $paramsKeys = null;
-        if ((gettype($object) === 'array' && array_keys($object) === array_keys(array_keys($object)))) {
-            $paramsKeys = $object;
-        } else {
-            $objectKeys = is_array($object) ? array_keys($object) : array();
-            $paramsKeys = $this->sort($objectKeys);
+        if (gettype($object) === 'string') {
+            // only an empty string item reaches here, the caller's loop appends the others
+            return $returnString;
         }
-        for ($i = 0; $i < count(($paramsKeys)); $i++) {
-            $key = ($paramsKeys)[$i];
+        if ($depth >= $maxLevel) {
+            $returnString .= $this->json($object);
+            return $returnString;
+        }
+        $objectDict = $this->extend(array(), $object);
+        $objectKeys = is_array($objectDict) ? array_keys($objectDict) : array();
+        $paramsKeys = $this->sort($objectKeys);
+        for ($i = 0; $i < count($paramsKeys); $i++) {
+            $key = $this->safe_string($paramsKeys, $i, '');
             $returnString .= $key;
-            $value = $object[$key];
-            if ($value === 'null') {
-                $returnString .= 'null';
-            } elseif ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
+            $value = $objectDict[$key];
+            if ((gettype($value) === 'array' && array_keys($value) === array_keys(array_keys($value)))) {
                 for ($j = 0; $j < count($value); $j++) {
-                    $returnString .= $this->params_to_string($value[$j], $level + 1);
+                    $itemString = $this->safe_string($value, $j, '');
+                    if ($itemString !== '') {
+                        $returnString .= $itemString;
+                    } else {
+                        $returnString .= $this->params_to_string($value[$j], $depth + 1);
+                    }
                 }
             } else {
-                $returnString .= (string) $value;
+                $valueString = $this->safe_string($objectDict, $key);
+                if ($valueString !== null) {
+                    if ($valueString === 'null') {
+                        $returnString .= 'null';
+                    } else {
+                        $returnString .= $valueString;
+                    }
+                } else {
+                    $jsonValue = $this->json($value);
+                    if ($jsonValue !== '""') {
+                        $returnString .= $jsonValue;
+                    }
+                }
             }
         }
         return $returnString;
@@ -3603,6 +3608,7 @@ class cryptocom extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $this->safe_string($market, 'symbol', '');
         $request = array(
             'instrument_name' => $market['id'],
             'type' => 'MARKET',
@@ -3613,7 +3619,7 @@ class cryptocom extends Exchange {
             $request['type'] = $type;
         }
         if ($price !== null) {
-            $request['price'] = $this->price_to_precision($market['symbol'], $price);
+            $request['price'] = $this->price_to_precision($precisionSymbol, $price);
         }
         $response = Async\await($this->v1PrivatePostPrivateClosePosition($this->extend($request, $params)));
         //
@@ -3628,7 +3634,7 @@ class cryptocom extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function fetch_trading_fee(string $symbol, $params = array()): PromiseInterface {
@@ -3722,11 +3728,17 @@ class cryptocom extends Exchange {
         $result = array();
         $result['info'] = $response;
         for ($i = 0; $i < count($this->symbols); $i++) {
-            $symbol = $this->symbols[$i];
+            $symbol = $this->safe_string($this->symbols, $i, '');
             $market = $this->market($symbol);
-            $isSwap = $market['swap'];
-            $takerFeeKey = ($isSwap === true) ? 'effective_deriv_taker_rate_bps' : 'effective_spot_taker_rate_bps';
-            $makerFeeKey = ($isSwap === true) ? 'effective_deriv_maker_rate_bps' : 'effective_spot_maker_rate_bps';
+            $isSwap = $this->safe_bool($market, 'swap', false);
+            $takerFeeKey = 'effective_spot_taker_rate_bps';
+            if ($isSwap) {
+                $takerFeeKey = 'effective_deriv_taker_rate_bps';
+            }
+            $makerFeeKey = 'effective_spot_maker_rate_bps';
+            if ($isSwap) {
+                $makerFeeKey = 'effective_deriv_maker_rate_bps';
+            }
             $tradingFee = array(
                 'info' => $response,
                 'symbol' => $symbol,
@@ -3760,10 +3772,16 @@ class cryptocom extends Exchange {
         );
     }
 
-    public function sign(mixed $path, $api = 'public', $method = 'GET', $params = array(), ?array $headers = null, ?string $body = null): array {
-        $type = $this->safe_string($api, 0);
-        $access = $this->safe_string($api, 1);
-        $url = $this->urls['api'][$type] . '/' . $path;
+    public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
+        $requestHeaders = null;
+        $requestBody = null;
+        $type = $api[0];
+        $access = $api[1];
+        $apiUrl = $this->safe_string($this->urls['api'], $type);
+        if ($apiUrl === null) {
+            throw new ExchangeError($this->id . ' sign() has no API URL for this endpoint');
+        }
+        $url = $apiUrl . '/' . $path;
         $query = $this->omit($params, $this->extract_params($path));
         if ($access === 'public') {
             if (count($query) > 0) {
@@ -3771,14 +3789,14 @@ class cryptocom extends Exchange {
             }
         } else {
             $this->check_required_credentials();
-            $nonce = (string) $this->nonce();
+            $nonce = $this->number_to_string($this->nonce());
             $requestParams = $this->extend(array(), $params);
             $paramsKeys = is_array($requestParams) ? array_keys($requestParams) : array();
             $strSortKey = $this->params_to_string($requestParams, 0);
             $payload = $path . $nonce . $this->apiKey . $strSortKey . $nonce;
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256');
             $paramsKeysLength = count($paramsKeys);
-            $body = $this->json(array(
+            $jsonBody = $this->json(array(
                 'id' => $nonce,
                 'method' => $path,
                 'params' => $params,
@@ -3794,16 +3812,17 @@ class cryptocom extends Exchange {
             if ($paramsKeysLength === 0) {
                 $paramsString = '{}';
                 $arrayString = '[]';
-                $body = str_replace($arrayString, $paramsString, $body);
+                $jsonBody = str_replace($arrayString, $paramsString, $jsonBody);
             }
-            $headers = array(
+            $requestBody = $jsonBody;
+            $requestHeaders = array(
                 'Content-Type' => 'application/json',
             );
         }
-        return array( 'url' => $url, 'method' => $method, 'body' => $body, 'headers' => $headers );
+        return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, mixed $requestHeaders, mixed $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         $errorCode = $this->safe_string($response, 'code');
         if ($errorCode !== '0') {
             $feedback = $this->id . ' ' . $body;

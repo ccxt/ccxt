@@ -1,15 +1,23 @@
 export type Int = number | undefined;
 export type int = number;
 export type Str = string | undefined;
+/** unified network code; editors suggest the canonical codes, any other chain code is still accepted */
+export type NetworkCode = 'ERC20' | 'TRC20' | 'BEP20' | 'SOL' | 'BTC' | 'BRC20' | 'ARBITRUM' | 'ARBITRUM_NOVA' | 'OPTIMISM' | 'BASE' | 'POL' | 'AVAXC' | 'AVAXX' | 'CRC20' | 'TON' | 'SUI' | 'APT' | 'NEAR' | 'XRP' | 'XLM' | 'LTC' | 'DOGE' | 'BCH' | 'ADA' | 'DOT' | 'ATOM' | 'ALGO' | 'HBAR' | 'KAVA' | 'ZKSYNCERA' | 'LINEA' | 'SCROLL' | 'MANTLE' | 'CELO' | 'FTM' | 'SONIC' | 'EOS' | 'XTZ' | (string & {});
 export type Strings = string[] | undefined;
 export type Num = number | undefined;
 export type Bool = boolean | undefined;
 export type IndexType = number | string;
 export type NullableIndexType = IndexType | undefined;
-export type OrderSide = 'buy' | 'sell' | string | undefined;
+export type OrderSide = 'buy' | 'sell' | string;
 export type OrderType = 'limit' | 'market' | string;
 export type MarketType = 'spot' | 'margin' | 'swap' | 'future' | 'option' | 'delivery' | 'index' | 'prediction';
 export type SubType = 'linear' | 'inverse' | undefined;
+export type DefaultType = 'spot' | 'margin' | 'option' | 'swap' | 'future';
+export type DefaultSubType = 'linear' | 'inverse';
+export interface ExchangeOptions extends Dictionary<any> {
+    defaultType?: DefaultType;
+    defaultSubType?: DefaultSubType;
+}
 export interface Dictionary<T> {
     [key: string]: T;
 }
@@ -74,15 +82,15 @@ export interface MarketInterface {
     active: Bool;
     type: MarketType;
     subType?: SubType;
-    spot: Bool;
+    spot: boolean;
     margin: Bool;
-    swap: Bool;
-    future: Bool;
-    option: Bool;
+    swap: boolean;
+    future: boolean;
+    option: boolean;
     index?: Bool;
     stock?: Bool;
     prediction?: Bool;
-    contract: Bool;
+    contract: boolean;
     settle: Str;
     settleId: Str;
     contractSize: Num;
@@ -108,8 +116,20 @@ export interface MarketInterface {
         market?: MinMax;
     };
     created: Int;
+    baseName?: Str;
+    id2?: Str;
+    product?: Str;
+    instIdCode?: Int;
+    tiers?: Dict;
     info: any;
+    market?: Str;
+    marketType?: Str;
+    executionModel?: Str;
+    collateral?: Str;
+    resolved?: Bool;
+    resolvedOutcome?: Str;
     outcomes?: PredictionOutcome[];
+    marketId?: Str;
 }
 export interface PredictionFees {
     trading?: Num;
@@ -136,6 +156,9 @@ export interface PredictionEvent {
     endDatetime?: Str;
     image?: Str;
     url?: Str;
+    resolutionSource?: Str;
+    lastUpdatedAt?: Int;
+    lastUpdatedAtDatetime?: Str;
 }
 export interface PredictionMarket {
     info: any;
@@ -172,6 +195,33 @@ export interface PredictionMarket {
     fees?: PredictionFees;
     resolutionSource?: Str;
     image?: Str;
+    base?: Str;
+    quote?: Str;
+    settle?: Str;
+    baseId?: Str;
+    quoteId?: Str;
+    settleId?: Str;
+    type?: MarketType;
+    spot?: Bool;
+    margin?: Bool;
+    swap?: Bool;
+    future?: Bool;
+    option?: Bool;
+    prediction?: Bool;
+    contract?: Bool;
+    linear?: Bool;
+    inverse?: Bool;
+    contractSize?: Num;
+    expiry?: Int;
+    expiryDatetime?: Str;
+    strike?: Num;
+    optionType?: Str;
+    taker?: Num;
+    maker?: Num;
+    percentage?: Bool;
+    tierBased?: Bool;
+    feeSide?: Str;
+    precision?: Precision;
 }
 export interface PredictionOutcome {
     info: any;
@@ -188,6 +238,20 @@ export interface PredictionOutcome {
     winner?: Bool;
     settleFraction?: Num;
     precision?: Precision;
+    id?: Str;
+    negRisk?: Bool;
+}
+export interface PredictionOutcomeHandle extends MarketInterface {
+    outcome?: Str;
+    outcomeId?: Str;
+}
+export interface PredictionOutcomeMarket extends PredictionOutcomeHandle {
+    outcome: string;
+    outcomeId: string;
+    label?: Str;
+    market?: Str;
+    marketId?: Str;
+    event?: Str;
 }
 export interface PredictionOrder {
     id: Str;
@@ -362,6 +426,7 @@ export interface Trade {
     takerOrMaker: 'taker' | 'maker' | Str;
     cost: Num;
     fee: Fee;
+    fees?: Fee[];
 }
 export interface Order {
     id: Str;
@@ -387,8 +452,12 @@ export interface Order {
     cost: Num;
     trades: Trade[];
     fee: Fee;
+    fees?: Fee[];
     reduceOnly: Bool;
     postOnly: Bool;
+    marginMode?: Str;
+    leverage?: Num;
+    hedged?: Bool;
     info: any;
 }
 export interface OrderBook {
@@ -399,6 +468,15 @@ export interface OrderBook {
     nonce: Int;
     symbol: Str;
     copy(): OrderBook;
+}
+export interface OrderBookL3 {
+    asks: [Num, Num, Str][];
+    bids: [Num, Num, Str][];
+    datetime: Str;
+    timestamp: Int;
+    nonce: Int;
+    symbol: Str;
+    copy(): OrderBookL3;
 }
 export interface OrderBooks extends Dictionary<OrderBook> {
 }
@@ -444,7 +522,7 @@ export interface Transaction {
     status: 'pending' | 'ok' | 'failed' | 'canceled' | Str;
     updated: Int;
     fee: Fee;
-    network: Str;
+    network: NetworkCode | undefined;
     comment: Str;
     internal: Bool;
 }
@@ -473,6 +551,8 @@ export interface CurrencyInterface {
         };
     };
     networks: Dictionary<any>;
+    fees?: Dict;
+    valueScale?: Int;
     info: any;
 }
 export interface Balance {
@@ -494,6 +574,7 @@ export interface Account {
     type: Str;
     code: Str;
     info: any;
+    name?: Str;
 }
 export interface PartialBalances extends Dictionary<number> {
 }
@@ -505,9 +586,10 @@ export interface Balances extends Dictionary<Balance> {
 export interface DepositAddress {
     info: any;
     currency: Str;
-    network?: Str;
+    network?: NetworkCode;
     address: Str;
     tag?: Str;
+    note?: Str;
 }
 /** fetchDepositAddressesByNetwork: address structures indexed by unified network code */
 export interface DepositAddresses extends Dictionary<DepositAddress> {
@@ -551,6 +633,7 @@ export interface Position {
     leverage?: Num;
     unrealizedPnl?: Num;
     realizedPnl?: Num;
+    positionMargin?: Num;
     collateral?: Num;
     entryPrice?: Num;
     markPrice?: Num;
@@ -567,6 +650,8 @@ export interface Position {
     stopLossPrice?: Num;
     takeProfitPrice?: Num;
     percentage?: Num;
+    isolated?: Bool;
+    exitPrice?: Num;
 }
 export interface BorrowInterest {
     info: any;
@@ -610,11 +695,15 @@ export interface DepositWithdrawFeeNetwork {
     fee?: number;
     percentage?: boolean;
 }
+export interface DepositWithdrawFeeNetworkEntry {
+    deposit?: DepositWithdrawFeeNetwork;
+    withdraw?: DepositWithdrawFeeNetwork;
+}
 export interface DepositWithdrawFee {
     info: any;
     withdraw?: DepositWithdrawFeeNetwork;
     deposit?: DepositWithdrawFeeNetwork;
-    networks?: Dictionary<DepositWithdrawFeeNetwork>;
+    networks?: Dictionary<DepositWithdrawFeeNetworkEntry>;
 }
 export interface DepositWithdrawFees extends Dictionary<DepositWithdrawFee> {
 }
@@ -708,6 +797,8 @@ export interface FundingHistory {
     datetime?: Str;
     id: Str;
     amount: Num;
+    rate?: Num;
+    type?: Str;
 }
 export interface MarginMode {
     info: any;
@@ -881,7 +972,7 @@ interface BaseConstructorArgs {
     verbose?: boolean;
     sandbox?: boolean;
     testnet?: boolean;
-    options?: Dict;
+    options?: ExchangeOptions;
     enableRateLimit?: boolean;
     httpsProxy?: string;
     socksProxy?: string;

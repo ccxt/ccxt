@@ -6,7 +6,7 @@ import Exchange from './abstract/poloniex.js';
 import { ArgumentsRequired, ExchangeError, ExchangeNotAvailable, NotSupported, RequestTimeout, AuthenticationError, PermissionDenied, InsufficientFunds, OrderNotFound, InvalidOrder, AccountSuspended, OnMaintenance, BadSymbol, BadRequest, RateLimitExceeded, MarketClosed, OperationRejected, DuplicateOrderId } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { TransferEntry, Int, Bool, Leverage, OrderSide, OrderType, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint } from './base/types.js';
+import type { TransferEntry, Int, Leverage, OrderSide, OrderType, OrderRequest, OHLCV, Trade, OrderBook, Order, Balances, Str, MarginModification, Transaction, Ticker, Tickers, Market, Strings, Currency, CurrencyInterface, Num, Currencies, TradingFees, Dict, int, DepositAddress, Position, NullableDict, FeeString, List, DepositWithdrawFees, PositionModeInfo, Endpoint, Bool, FundingRate, OpenInterest } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ import type { TransferEntry, Int, Bool, Leverage, OrderSide, OrderType, OHLCV, T
  * @augments Exchange
  */
 export default class poloniex extends Exchange {
-    override describe (): any {
+    override describe (): Dict {
         return this.deepExtend (super.describe (), {
             'id': 'poloniex',
             'name': 'Poloniex',
@@ -34,13 +34,13 @@ export default class poloniex extends Exchange {
                 'addMargin': true,
                 'cancelAllOrders': true,
                 'cancelOrder': true,
-                'cancelOrders': undefined, // not yet implemented, because RL is worse than cancelOrder
+                'cancelOrders': true,
                 'createDepositAddress': true,
                 'createMarketBuyOrderWithCost': true,
                 'createMarketOrderWithCost': false,
                 'createMarketSellOrderWithCost': false,
                 'createOrder': true,
-                'createOrders': undefined, // not yet implemented, because RL is worse than createOrder
+                'createOrders': true,
                 'createStopOrder': true,
                 'createTriggerOrder': true,
                 'editOrder': true,
@@ -59,7 +59,7 @@ export default class poloniex extends Exchange {
                 'fetchFundingHistory': false,
                 'fetchFundingInterval': false,
                 'fetchFundingIntervals': false,
-                'fetchFundingRate': false,
+                'fetchFundingRate': true,
                 'fetchFundingRateHistory': false,
                 'fetchFundingRates': undefined, // has but not implemented
                 'fetchGreeks': false,
@@ -70,6 +70,7 @@ export default class poloniex extends Exchange {
                 'fetchMarkets': true,
                 'fetchMyTrades': true,
                 'fetchOHLCV': true,
+                'fetchOpenInterest': true,
                 'fetchOpenInterestHistory': false,
                 'fetchOpenOrder': false,
                 'fetchOpenOrders': true,
@@ -89,8 +90,8 @@ export default class poloniex extends Exchange {
                 'fetchTradingFee': false,
                 'fetchTradingFees': true,
                 'fetchTransactions': 'emulated',
-                'fetchTransfer': false,
-                'fetchTransfers': false,
+                'fetchTransfer': true,
+                'fetchTransfers': true,
                 'fetchVolatilityHistory': false,
                 'fetchWithdrawals': true,
                 'reduceMargin': true,
@@ -193,7 +194,7 @@ export default class poloniex extends Exchange {
                         'wallets/withdraw': { 'cost': 20 } as Endpoint<Dict>,
                         'v2/wallets/withdraw': { 'cost': 20 } as Endpoint<Dict>,
                         'orders': { 'cost': 4 } as Endpoint<Dict>,
-                        'orders/batch': { 'cost': 20 } as Endpoint<Dict>,
+                        'orders/batch': { 'cost': 20 } as Endpoint<List>,
                         'orders/killSwitch': { 'cost': 4 } as Endpoint<Dict>,
                         'smartorders': { 'cost': 4 } as Endpoint<Dict>,
                     },
@@ -298,7 +299,7 @@ export default class poloniex extends Exchange {
                 'XAP': 'API Coin',
                 // this is not documented in the API docs for Poloniex
                 // https://github.com/ccxt/ccxt/issues/7084
-                // when the user calls withdraw ('USDT', amount, address, tag, params)
+                // when the user calls withdraw ('USDT', amount, address, params)
                 // with params = { 'currencyToWithdrawAs': 'USDTTRON' }
                 // or params = { 'currencyToWithdrawAs': 'USDTETH' }
                 // fetchWithdrawals ('USDT') returns the corresponding withdrawals
@@ -318,7 +319,6 @@ export default class poloniex extends Exchange {
                     'ERC20': 'ETH',
                     // v2 withdraw accepts only the blockchain id: 'TRX' passes validation, 'TRON' is rejected with 830111 (live-verified)
                     'TRC20': 'TRX',
-                    'TRX': 'TRX',
                 },
                 'networksById': {
                     'TRX': 'TRC20',
@@ -348,6 +348,8 @@ export default class poloniex extends Exchange {
                 'accountsById': {
                     'exchange': 'spot',
                     'futures': 'future',
+                    'SPOT': 'spot',
+                    'FUTURES': 'future',
                 },
             },
             'features': {
@@ -458,6 +460,7 @@ export default class poloniex extends Exchange {
             'exceptions': {
                 'exact': {
                     // General
+                    '401': PermissionDenied, // {"code":401,"message":"Illegal of ip"}
                     '500': ExchangeNotAvailable, // Internal System Error
                     '603': RequestTimeout, // Internal Request Timeout
                     '601': BadRequest, // Invalid Parameter
@@ -606,6 +609,10 @@ export default class poloniex extends Exchange {
                     '21001': OperationRejected, // POSITION_NOT_EXIST
                 },
                 'broad': {
+                    // the spot auth failure answers with code 400, which collides with the futures ILLEGAL_PARAM, so the auth families are matched by message
+                    'Invalid Apikey or Signature': AuthenticationError,
+                    'ApiKey not exist': AuthenticationError,
+                    'Illegal of ip': PermissionDenied,
                 },
             },
         });
@@ -648,8 +655,7 @@ export default class poloniex extends Exchange {
         //             "1740770099999",
         //           ],
         //
-        const ohlcvLength = ohlcv.length;
-        const isContract = ohlcvLength === 9;
+        const isContract = this.safeString (ohlcv, 9) === undefined;
         if (isContract) {
             return [
                 this.safeInteger (ohlcv, 7),
@@ -687,18 +693,23 @@ export default class poloniex extends Exchange {
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
         await this.loadMarkets ();
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchOHLCV', 'paginate', false);
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOHLCV', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, params, 500) as OHLCV[];
+            return await this.fetchPaginatedCallDeterministic ('fetchOHLCV', symbol, since, limit, timeframe, paramsPaginate, 500) as OHLCV[];
         }
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'symbol': market['id'],
             'interval': this.safeString (this.timeframes, timeframe, timeframe),
         };
-        const keyStart = (market['spot'] === true) ? 'startTime' : 'sTime';
-        const keyEnd = (market['spot'] === true) ? 'endTime' : 'eTime';
+        let keyStart: Str = 'sTime';
+        if (this.safeBool (market, 'spot', false)) {
+            keyStart = 'startTime';
+        }
+        let keyEnd: Str = 'eTime';
+        if (this.safeBool (market, 'spot', false)) {
+            keyEnd = 'endTime';
+        }
         if (since !== undefined) {
             request[keyStart] = since;
         }
@@ -706,9 +717,17 @@ export default class poloniex extends Exchange {
             // limit should in between 100 and 500
             request['limit'] = limit;
         }
-        [ request, params ] = this.handleUntilOption (keyEnd, request, params);
-        if (market['contract'] === true) {
-            const responseRaw = await this.swapPublicGetV3MarketCandles (this.extend (request, params));
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption (keyEnd, request, paramsPaginate);
+        if ((since !== undefined) && (limit !== undefined) && (this.safeInteger (requestUntil, keyEnd) === undefined)) {
+            // without an end time the exchange returns the latest candles, not the ones starting at since,
+            // so end the window at the start of the limit-th candle from the first one at or after since
+            const duration = this.parseTimeframe (timeframe) * 1000;
+            const firstCandle = this.parseToInt (Math.ceil (since / duration)) * duration;
+            const endTimeByLimit = this.sum (firstCandle, duration * (limit - 1));
+            requestUntil[keyEnd] = Math.min (endTimeByLimit, this.milliseconds ());
+        }
+        if (this.safeBool (market, 'contract', false)) {
+            const responseRaw = await this.swapPublicGetV3MarketCandles (this.extend (requestUntil, paramsUntil));
             //
             //     {
             //         code: "200",
@@ -729,7 +748,7 @@ export default class poloniex extends Exchange {
             const data = this.safeList (responseRaw, 'data');
             return this.parseOHLCVs (data as object[], market, timeframe, since, limit);
         }
-        const response = await this.publicGetMarketsSymbolCandles (this.extend (request, params));
+        const response = await this.publicGetMarketsSymbolCandles (this.extend (requestUntil, paramsUntil));
         //
         //     [
         //         [
@@ -750,11 +769,7 @@ export default class poloniex extends Exchange {
         //         ]
         //     ]
         //
-        let candles: List = [];
-        if (Array.isArray (response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs (candles, market, timeframe, since, limit);
+        return this.parseOHLCVs (response, market, timeframe, since, limit);
     }
 
     override async loadMarkets (reload = false, params: Dict = {}) {
@@ -850,12 +865,12 @@ export default class poloniex extends Exchange {
         //                "limitMaxQty": "1000000"
         //            },
         //
-        const markets = this.safeList (response, 'data');
+        const markets = this.safeList (response, 'data', []);
         return this.parseMarkets (markets);
     }
 
     override parseMarket (market: Dict): Market {
-        if ('ctType' in market) {
+        if (this.safeString (market, 'ctType') !== undefined) {
             return this.parseSwapMarket (market);
         } else {
             return this.parseSpotMarket (market);
@@ -868,6 +883,9 @@ export default class poloniex extends Exchange {
         const quoteId = this.safeString (market, 'quoteCurrencyName');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const state = this.safeString (market, 'state');
         const active = state === 'NORMAL';
         const symbolTradeLimit = this.safeDict (market, 'symbolTradeLimit');
@@ -960,23 +978,29 @@ export default class poloniex extends Exchange {
         const settleId = this.safeString (market, 'sCcy');
         const base = this.safeCurrencyCode (baseId);
         const quote = this.safeCurrencyCode (quoteId);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
         const settle = this.safeCurrencyCode (settleId);
         const status = this.safeString (market, 'status');
         const active = status === 'OPEN';
-        const linear = market['ctType'] === 'LINEAR';
+        const linear = this.safeString (market, 'ctType') === 'LINEAR';
         let symbol = base + '/' + quote;
         if (linear) {
-            symbol += ':' + settle;
+            symbol = base + '/' + quote + ':' + settle;
         } else {
             // actually, exchange does not have any inverse future now
-            symbol += ':' + base;
+            symbol = base + '/' + quote + ':' + base;
         }
         const alias = this.safeString (market, 'alias');
         let type = 'swap';
         if (alias !== undefined) {
             type = 'future';
         }
-        const marketType = (type === 'future') ? 'future' : 'swap';
+        let marketType: Str = 'swap';
+        if (type === 'future') {
+            marketType = 'future';
+        }
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -1093,17 +1117,17 @@ export default class poloniex extends Exchange {
         //
         const timestamp = this.safeInteger2 (ticker, 'ts', 'cT');
         const marketId = this.safeString2 (ticker, 'symbol', 's');
-        market = this.safeMarket (marketId);
+        const marketResolved: Market = this.safeMarket (marketId);
         let baseVolume = this.safeString2 (ticker, 'quantity', 'qty');
-        if ((market['contract'] === true) && (market['contractSize'] !== undefined)) {
+        const contractSize = this.safeNumber (marketResolved, 'contractSize');
+        if ((this.safeBool (marketResolved, 'contract', false)) && (contractSize !== undefined)) {
             // 'quantity' counts contracts, and a ticker reports base volume
-            baseVolume = Precise.stringMul (baseVolume, this.numberToString (market['contractSize']));
+            baseVolume = Precise.stringMul (baseVolume, this.numberToString (contractSize));
         }
         const relativeChange = this.safeString2 (ticker, 'dailyChange', 'dc');
         const percentage = Precise.stringMul (relativeChange, '100');
         return this.safeTicker ({
-            'id': marketId,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'timestamp': timestamp,
             'datetime': this.iso8601 (timestamp),
             'high': this.safeString2 (ticker, 'high', 'h'),
@@ -1124,7 +1148,7 @@ export default class poloniex extends Exchange {
             'markPrice': this.safeString2 (ticker, 'markPrice', 'mPx'),
             'indexPrice': this.safeString (ticker, 'iPx'),
             'info': ticker,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1141,20 +1165,19 @@ export default class poloniex extends Exchange {
         await this.loadMarkets ();
         let market: Market = undefined;
         const request: Dict = {};
-        if (symbols !== undefined) {
-            symbols = this.marketSymbols (symbols, undefined, true, true, false);
-            const symbolsLength = symbols.length;
+        const symbolsNormalized: Strings = this.marketSymbols (symbols, undefined, true, true, false);
+        if (symbolsNormalized !== undefined) {
+            const symbolsLength = symbolsNormalized.length;
             if (symbolsLength > 0) {
-                market = this.market (symbols[0]);
+                market = this.market (symbolsNormalized[0]);
                 if (symbolsLength === 1) {
                     request['symbol'] = market['id'];
                 }
             }
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchTickers', market, params);
         if (marketType === 'swap') {
-            const responseRaw = await this.swapPublicGetV3MarketTickers (this.extend (request, params));
+            const responseRaw = await this.swapPublicGetV3MarketTickers (this.extend (request, paramsMarketType));
             //
             //    {
             //        "code": "200",
@@ -1182,9 +1205,9 @@ export default class poloniex extends Exchange {
             //            },
             //
             const data = this.safeList (responseRaw, 'data');
-            return this.parseTickers (data, symbols);
+            return this.parseTickers (data, symbolsNormalized);
         }
-        const response = await this.publicGetMarketsTicker24h (params);
+        const response = await this.publicGetMarketsTicker24h (paramsMarketType);
         //
         //     [
         //         {
@@ -1209,7 +1232,7 @@ export default class poloniex extends Exchange {
         //         }
         //     ]
         //
-        return this.parseTickers (response, symbols);
+        return this.parseTickers (response, symbolsNormalized);
     }
 
     /**
@@ -1255,14 +1278,13 @@ export default class poloniex extends Exchange {
     }
 
     override parseCurrency (currency: Dict): CurrencyInterface {
-        const entry = currency;
-        const id = this.safeString (entry, 'coin');
+        const id = this.safeString (currency, 'coin');
         const code = this.safeCurrencyCode (id);
         const networks: Dict = {};
-        const chains = this.safeList (entry, 'networkList', []);
+        const chains: Dict[] = this.safeList (currency, 'networkList', []);
         const chainsLength = chains.length;
         for (let j = 0; j < chainsLength; j++) {
-            const chain = chains[j];
+            const chain = this.safeDict (chains, j, {});
             const chainId = this.safeString (chain, 'blockchain');
             const networkCode = this.networkIdToCode (chainId, code);
             if (networkCode !== undefined) {
@@ -1291,18 +1313,18 @@ export default class poloniex extends Exchange {
         }
         return this.safeCurrencyStructure ({
             'id': id,
-            'name': this.safeString (entry, 'name'),
+            'name': this.safeString (currency, 'name'),
             'code': code,
             'type': undefined,
             'precision': undefined,
-            'info': entry,
+            'info': currency,
             'networks': networks,
             'deposit': undefined,
             'withdraw': undefined,
             'active': undefined,
             'fee': undefined,
             'limits': undefined,
-            'margin': this.safeBool (entry, 'supportBorrow'),
+            'margin': this.safeBool (currency, 'supportBorrow'),
         });
     }
 
@@ -1319,12 +1341,14 @@ export default class poloniex extends Exchange {
     override async fetchTicker (symbol: string, params: Dict = {}): Promise<Ticker> {
         await this.loadMarkets ();
         const market = this.market (symbol);
+        const marketSymbol: string = this.safeString (market, 'symbol', '');
         const request: Dict = {
             'symbol': market['id'],
         };
-        if (market['contract'] === true) {
-            const tickers = await this.fetchTickers ([ market['symbol'] ], params);
-            return this.safeDict (tickers, symbol) as Ticker;
+        if (this.safeBool (market, 'contract', false)) {
+            const tickers = await this.fetchTickers ([ marketSymbol ], params);
+            const contractTicker = this.safeDict (tickers, symbol);
+            return contractTicker as Ticker;
         }
         const response = await this.publicGetMarketsSymbolTicker24h (this.extend (request, params));
         //
@@ -1453,8 +1477,8 @@ export default class poloniex extends Exchange {
         const orderId = this.safeString2 (trade, 'orderId', 'ordId');
         const timestamp = this.safeIntegerN (trade, [ 'ts', 'createTime', 'cT', 'cTime' ]);
         const marketId = this.safeString (trade, 'symbol');
-        market = this.safeMarket (marketId, market, '_');
-        const symbol = market['symbol'];
+        const marketResolved: Market = this.safeMarket (marketId, market, '_');
+        const symbol = this.safeString (marketResolved, 'symbol');
         const side = this.safeStringLower2 (trade, 'side', 'takerSide');
         let fee: FeeString = undefined;
         const priceString = this.safeString2 (trade, 'price', 'px');
@@ -1483,7 +1507,7 @@ export default class poloniex extends Exchange {
             'amount': amountString,
             'cost': costString,
             'fee': fee,
-        }, market);
+        }, marketResolved);
     }
 
     /**
@@ -1507,7 +1531,7 @@ export default class poloniex extends Exchange {
         if (limit !== undefined) {
             request['limit'] = limit; // max 1000, for spot & swap
         }
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             const response = await this.swapPublicGetV3MarketTrades (this.extend (request, params));
             //
             //     {
@@ -1523,7 +1547,7 @@ export default class poloniex extends Exchange {
             //             cT: "1740777074704",
             //         },
             //
-            const tradesList = this.safeList (response, 'data', []);
+            const tradesList: Dict[] = this.safeList (response, 'data', []);
             return this.parseTrades (tradesList, market, since, limit);
         }
         const trades = await this.publicGetMarketsSymbolTrades (this.extend (request, params));
@@ -1559,24 +1583,28 @@ export default class poloniex extends Exchange {
      */
     override async fetchMyTrades (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
         await this.loadMarkets ();
-        let paginate = false;
-        [ paginate, params ] = this.handleOptionAndParams (params, 'fetchMyTrades', 'paginate');
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchMyTrades', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, params) as Trade[];
+            return await this.fetchPaginatedCallDynamic ('fetchMyTrades', symbol, since, limit, paramsPaginate) as Trade[];
         }
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchMyTrades', market, paramsPaginate);
         const isContract = this.inArray (marketType, [ 'swap', 'future' ]);
-        let request: Dict = {
+        const request: Dict = {
             // 'from': 12345678, // A 'trade Id'. The query begins at ‘from'.
             // 'direction': 'PRE', // PRE, NEXT The direction before or after ‘from'.
         };
-        const startKey = isContract ? 'sTime' : 'startTime';
-        const endKey = isContract ? 'eTime' : 'endTime';
+        let startKey: Str = 'startTime';
+        if (isContract) {
+            startKey = 'sTime';
+        }
+        let endKey: Str = 'endTime';
+        if (isContract) {
+            endKey = 'eTime';
+        }
         if (since !== undefined) {
             request[startKey] = since;
         }
@@ -1586,9 +1614,9 @@ export default class poloniex extends Exchange {
         if (isContract && symbol !== undefined) {
             request['symbol'] = this.safeString (market, 'id');
         }
-        [ request, params ] = this.handleUntilOption (endKey, request, params);
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption (endKey, request, paramsMarketType);
         if (isContract) {
-            const raw = await this.swapPrivateGetV3TradeOrderTrades (this.extend (request, params));
+            const raw = await this.swapPrivateGetV3TradeOrderTrades (this.extend (requestUntil, paramsUntil));
             //
             //    {
             //        "code": "200",
@@ -1620,10 +1648,10 @@ export default class poloniex extends Exchange {
             //                "actType": "TRADING"
             //            },
             //
-            const data = this.safeList (raw, 'data', []);
+            const data: Dict[] = this.safeList (raw, 'data', []);
             return this.parseTrades (data, market, since, limit);
         }
-        const response = await this.privateGetTrades (this.extend (request, params));
+        const response = await this.privateGetTrades (this.extend (requestUntil, paramsUntil));
         //
         //     [
         //         {
@@ -1645,11 +1673,10 @@ export default class poloniex extends Exchange {
         //         }
         //     ]
         //
-        const result = this.parseTrades (response, market, since, limit);
-        return result;
+        return this.parseTrades (response, market, since, limit);
     }
 
-    parseOrderStatus (status: Str) {
+    parseOrderStatus (status: Str): Str {
         const statuses: Dict = {
             'NEW': 'open',
             'PARTIALLY_FILLED': 'open',
@@ -1766,18 +1793,23 @@ export default class poloniex extends Exchange {
             timestamp = this.parse8601 (this.safeString (order, 'date'));
         }
         const marketId = this.safeString (order, 'symbol');
-        market = this.safeMarket (marketId, market, '_');
-        const symbol = market['symbol'];
+        const marketResolved: Market = this.safeMarket (marketId, market, '_');
+        const symbol = this.safeString (marketResolved, 'symbol');
         let resultingTrades = this.safeValue (order, 'resultingTrades');
         if (resultingTrades !== undefined) {
             if (!Array.isArray (resultingTrades)) {
-                resultingTrades = this.safeValue (resultingTrades, this.safeString (market, 'id', marketId));
+                resultingTrades = this.safeValue (resultingTrades, this.safeString (marketResolved, 'id', marketId));
             }
         }
         const price = this.safeStringN (order, [ 'price', 'rate', 'px' ]);
         const amount = this.safeString2 (order, 'quantity', 'sz');
         const filled = this.safeString2 (order, 'filledQuantity', 'execQty');
-        const status = this.parseOrderStatus (this.safeString (order, 'state'));
+        let status = this.parseOrderStatus (this.safeString (order, 'state'));
+        const errorCode = this.safeInteger (order, 'code');
+        if ((status === undefined) && (errorCode !== undefined) && (errorCode !== 200)) {
+            // the batch endpoints report per-element failures with an error code instead of throwing
+            status = 'rejected';
+        }
         const side = this.safeStringLower (order, 'side');
         const rawType = this.safeString (order, 'type');
         const type = this.parseOrderType (rawType);
@@ -1788,7 +1820,7 @@ export default class poloniex extends Exchange {
         let feeCurrencyCode: Str = undefined;
         const rate = this.safeString (order, 'fee');
         if (feeCurrency === undefined) {
-            feeCurrencyCode = (side === 'buy') ? market['base'] : market['quote'];
+            feeCurrencyCode = (side === 'buy') ? marketResolved['base'] : marketResolved['quote'];
         } else {
             // poloniex accepts a 30% discount to pay fees in TRX
             feeCurrencyCode = this.safeCurrencyCode (feeCurrency);
@@ -1832,7 +1864,7 @@ export default class poloniex extends Exchange {
             'reduceOnly': reduceOnly,
             'leverage': leverage,
             'hedged': hedged,
-        }, market);
+        }, marketResolved);
     }
 
     parseOrderType (status: Str): Str {
@@ -1848,7 +1880,7 @@ export default class poloniex extends Exchange {
 
     parseOpenOrders (orders: Dict[], market: Market, result: Order[]): Order[] {
         for (let i = 0; i < orders.length; i++) {
-            const order = orders[i];
+            const order: Dict = this.safeDict (orders, i, {});
             const extended = this.extend (order, {
                 'status': 'open',
                 'type': 'limit',
@@ -1882,17 +1914,19 @@ export default class poloniex extends Exchange {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
         if (limit !== undefined) {
-            const max = (marketType === 'spot') ? 2000 : 100;
-            request['limit'] = Math.max (limit, max);
+            if (marketType === 'spot') {
+                request['limit'] = Math.max (limit, 2000);
+            } else {
+                request['limit'] = Math.max (limit, 100);
+            }
         }
-        const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
-        params = this.omit (params, [ 'trigger', 'stop' ]);
-        let response: Dict | List = [];
+        const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
+        const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
+        let response: List = [];
         if (marketType !== 'spot') {
-            const raw = await this.swapPrivateGetV3TradeOrderOpens (this.extend (request, params));
+            const raw = await this.swapPrivateGetV3TradeOrderOpens (this.extend (request, paramsOmitted));
             //
             //    {
             //        "code": "200",
@@ -1934,9 +1968,9 @@ export default class poloniex extends Exchange {
             //
             response = this.safeList (raw, 'data', []);
         } else if (isTrigger === true) {
-            response = await this.privateGetSmartorders (this.extend (request, params));
+            response = await this.privateGetSmartorders (this.extend (request, paramsOmitted));
         } else {
-            response = await this.privateGetOrders (this.extend (request, params));
+            response = await this.privateGetOrders (this.extend (request, paramsOmitted));
         }
         //
         //     [
@@ -1980,13 +2014,12 @@ export default class poloniex extends Exchange {
     override async fetchClosedOrders (symbol: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Order[]> {
         await this.loadMarkets ();
         let market: Market = undefined;
-        let request: Dict = {};
+        const request: Dict = {};
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchClosedOrders', market, params, 'swap');
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchClosedOrders', market, params, 'swap');
         if (marketType === 'spot') {
             throw new NotSupported (this.id + ' fetchClosedOrders() is not supported for spot markets yet');
         }
@@ -1996,8 +2029,8 @@ export default class poloniex extends Exchange {
         if (since !== undefined) {
             request['sTime'] = since;
         }
-        [ request, params ] = this.handleUntilOption ('eTime', request, params);
-        const response = await this.swapPrivateGetV3TradeOrderHistory (this.extend (request, params));
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('eTime', request, paramsMarketType);
+        const response = await this.swapPrivateGetV3TradeOrderHistory (this.extend (requestUntil, paramsUntil));
         //
         //    {
         //        "code": "200",
@@ -2038,7 +2071,7 @@ export default class poloniex extends Exchange {
         //                "qCcy": "USDT"
         //            },
         //
-        const data = this.safeList (response, 'data', []);
+        const data: Dict[] = this.safeList (response, 'data', []);
         return this.parseOrders (data, market, since, limit);
     }
 
@@ -2062,7 +2095,7 @@ export default class poloniex extends Exchange {
     override async createOrder (symbol: string, type: OrderType, side: OrderSide, amount: number, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        let request: Dict = {
+        const request: Dict = {
             'symbol': market['id'],
             'side': (side as string).toUpperCase (), // uppercase, both for spot & swap
             // 'timeInForce': timeInForce, // matches unified values
@@ -2070,18 +2103,18 @@ export default class poloniex extends Exchange {
             // 'amount': amount,
         };
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
-        [ request, params ] = this.orderRequest (symbol, type, side, amount, request, price, params);
+        const [ requestValue, paramsValue ] = this.orderRequest (symbol, type, side, amount, request, price, params);
         let response: Dict = {};
-        if ((market['swap'] === true) || (market['future'] === true)) {
-            const responseInitial = await this.swapPrivatePostV3TradeOrder (this.extend (request, params));
+        if ((this.safeBool (market, 'swap', false)) || (this.safeBool (market, 'future', false))) {
+            const responseInitial = await this.swapPrivatePostV3TradeOrder (this.extend (requestValue, paramsValue));
             //
             // {"code":200,"msg":"Success","data":{"ordId":"418876147745775616","clOrdId":"polo418876147745775616"}}
             //
             response = this.safeDict (responseInitial, 'data', {});
         } else if (triggerPrice !== undefined) {
-            response = await this.privatePostSmartorders (this.extend (request, params));
+            response = await this.privatePostSmartorders (this.extend (requestValue, paramsValue));
         } else {
-            response = await this.privatePostOrders (this.extend (request, params));
+            response = await this.privatePostOrders (this.extend (requestValue, paramsValue));
         }
         //
         //     {
@@ -2089,54 +2122,150 @@ export default class poloniex extends Exchange {
         //         "clientOrderId" : ""
         //     }
         //
-        return this.parseOrder (response, market);
+        return this.parseOrder (this.extend ({}, response), market);
+    }
+
+    /**
+     * @method
+     * @name poloniex#createOrders
+     * @description create a list of trade orders, all orders must be of the same market type, either spot or swap
+     * @see https://api-docs.poloniex.com/spot/api/private/order#create-multiple-orders
+     * @see https://api-docs.poloniex.com/v3/futures/api/trade/place-multiple-orders
+     * @param {Array} orders list of orders to create, each object should contain the parameters required by createOrder, namely symbol, type, side, amount, price and params
+     * @param {object} [params] extra parameters specific to the exchange API endpoint, applied to every order
+     * @param {string} [params.marginMode] *swap only* 'cross' or 'isolated', defaults to 'cross'
+     * @param {string} [params.posSide] *swap only* 'LONG', 'SHORT' or 'BOTH', defaults to 'BOTH', the batch endpoint requires it explicitly
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async createOrders (orders: OrderRequest[], params: Dict = {}) {
+        await this.loadMarkets ();
+        const ordersRequests = [];
+        const ordersMarkets = [];
+        let market = undefined;
+        let isContract = false;
+        for (let i = 0; i < orders.length; i++) {
+            const rawOrder = orders[i];
+            const symbol = this.safeString (rawOrder, 'symbol', '');
+            const marketInner = this.market (symbol);
+            const marketInnerType = this.safeString (marketInner, 'type');
+            const marketType = this.safeString (market, 'type');
+            if (market === undefined) {
+                market = marketInner;
+                isContract = (marketInner['contract'] === true);
+            } else if (marketType !== marketInnerType) {
+                throw new BadRequest (this.id + ' createOrders() requires all orders to be of the same market type, either spot or swap');
+            }
+            const type = this.safeString (rawOrder, 'type', '');
+            const side = this.safeString (rawOrder, 'side', '');
+            const amount = this.safeNumber (rawOrder, 'amount');
+            const price = this.safeNumber (rawOrder, 'price');
+            const orderParams = this.safeDict (rawOrder, 'params', {});
+            // the request body is a bare list, so there is no room for common params - extend each order with them instead
+            let extendedParams = this.extend (orderParams, params);
+            let request: Dict = {
+                'symbol': marketInner['id'],
+                'side': this.safeStringUpper (rawOrder, 'side'),
+            };
+            [ request, extendedParams ] = this.orderRequest (symbol, type, side, amount, request, price, extendedParams);
+            const merged = this.extend (request, extendedParams);
+            if (isContract) {
+                // unlike the single-order endpoint, the batch endpoint refuses to apply server-side defaults: "Param error mgnMode and posSide must be present and not empty"
+                if (!('mgnMode' in merged)) {
+                    merged['mgnMode'] = 'CROSS';
+                }
+                if (this.safeString (merged, 'posSide') === undefined) {
+                    merged['posSide'] = 'BOTH';
+                }
+            }
+            ordersRequests.push (merged);
+            ordersMarkets.push (marketInner);
+        }
+        let data: List = [];
+        if (isContract) {
+            const response = await this.swapPrivatePostV3TradeOrders (ordersRequests);
+            //
+            //     {
+            //         "code": 200,
+            //         "msg": "Success",
+            //         "data": [
+            //             { "code": 200, "msg": "", "ordId": "613155521545418752", "clOrdId": "batch-swap-1" },
+            //             { "code": 10014, "msg": "Order price exceeds the limit", "ordId": "", "clOrdId": "" }
+            //         ]
+            //     }
+            //
+            data = this.safeList (response, 'data', []);
+        } else {
+            //
+            //     [
+            //         { "id": "613155521545418752", "clientOrderId": "batch-1" },
+            //         { "code": 21709, "message": "Low available balance", "clientOrderId": "" }
+            //     ]
+            //
+            data = await this.privatePostOrdersBatch (ordersRequests);
+        }
+        // the responses are positional, aligned with the submitted orders
+        const results = [];
+        const dataLength = data.length;
+        for (let i = 0; i < dataLength; i++) {
+            const entry: Dict = this.safeDict (data, i, {});
+            const entryMarket = ordersMarkets[i];
+            results.push (this.parseOrder (entry, entryMarket));
+        }
+        return results;
     }
 
     orderRequest (symbol: string, type: OrderType, side: OrderSide, amount: Num, request: Dict, price: Num = undefined, params: Dict = {}): [Dict, Dict] {
+        // build the request on a copy: the caller keeps its own dict and reads ours
+        const result: Dict = this.extend ({}, request);
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
         const market = this.market (symbol);
-        if (market['contract'] === true) {
-            let marginMode: Str = undefined;
-            [ marginMode, params ] = this.handleParamString (params, 'marginMode');
+        const isContract = (market['contract'] === true);
+        const [ marginMode, paramsMarginMode ] = this.handleParamString (params, 'marginMode');
+        const [ hedged, paramsHedged ] = this.handleParamString (paramsMarginMode, 'hedged');
+        // marginMode and hedged are consumed for contract markets only
+        let query = params;
+        if (isContract) {
+            query = paramsHedged;
+        }
+        if (isContract) {
             if (marginMode !== undefined) {
                 this.checkRequiredArgument ('createOrder', marginMode, 'marginMode', [ 'cross', 'isolated' ]);
-                request['mgnMode'] = marginMode.toUpperCase ();
+                // the argument check above leaves only 'cross' or 'isolated'
+                result['mgnMode'] = (marginMode === 'isolated') ? 'ISOLATED' : 'CROSS';
             }
-            let hedged: Str = undefined;
-            [ hedged, params ] = this.handleParamString (params, 'hedged');
             if ((hedged !== undefined) && (hedged !== '')) {
                 if (marginMode === undefined) {
                     throw new ArgumentsRequired (this.id + ' createOrder() requires a marginMode parameter "cross" or "isolated" for hedged orders');
                 }
-                if (!('posSide' in params)) {
+                if (this.safeString (query, 'posSide') === undefined) {
                     throw new ArgumentsRequired (this.id + ' createOrder() requires a posSide parameter "LONG" or "SHORT" for hedged orders');
                 }
             }
         }
         let upperCaseType = type.toUpperCase ();
         const isMarket = upperCaseType === 'MARKET';
-        const isPostOnly = this.isPostOnly (isMarket, upperCaseType === 'LIMIT_MAKER', params);
-        params = this.omit (params, [ 'postOnly', 'triggerPrice', 'stopPrice' ]);
+        const isPostOnly = this.isPostOnly (isMarket, upperCaseType === 'LIMIT_MAKER', query);
+        let queryOmitted: Dict = this.omit (query, [ 'postOnly', 'triggerPrice', 'stopPrice' ]);
         if (triggerPrice !== undefined) {
-            if (market['spot'] !== true) {
-                throw new InvalidOrder (this.id + ' createOrder() does not support trigger orders for ' + market['type'] + ' markets');
+            if (!this.safeBool (market, 'spot', false)) {
+                throw new InvalidOrder (this.id + ' createOrder() does not support trigger orders for ' + this.safeString (market, 'type', '') + ' markets');
             }
             upperCaseType = (price === undefined) ? 'STOP' : 'STOP_LIMIT';
-            request['stopPrice'] = triggerPrice;
+            result['stopPrice'] = triggerPrice;
         } else if (isPostOnly) {
             upperCaseType = 'LIMIT_MAKER';
         }
-        request['type'] = upperCaseType;
+        result['type'] = upperCaseType;
         if (isMarket) {
             if (side === 'buy') {
                 let quoteAmount: Str = undefined;
                 let createMarketBuyOrderRequiresPrice = true;
-                [ createMarketBuyOrderRequiresPrice, params ] = this.handleOptionAndParams (params, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                const cost = this.safeNumber (params, 'cost');
-                params = this.omit (params, 'cost');
+                [ createMarketBuyOrderRequiresPrice, queryOmitted ] = this.handleOptionBoolAndParams (queryOmitted, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
+                const cost = this.safeNumber (queryOmitted, 'cost');
+                queryOmitted = this.omit (queryOmitted, 'cost');
                 if (cost !== undefined) {
                     quoteAmount = this.costToPrecision (symbol, cost);
-                } else if (createMarketBuyOrderRequiresPrice && (market['spot'] === true)) {
+                } else if (createMarketBuyOrderRequiresPrice && (this.safeBool (market, 'spot', false))) {
                     if (price === undefined) {
                         throw new InvalidOrder (this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                     } else {
@@ -2148,27 +2277,42 @@ export default class poloniex extends Exchange {
                 } else {
                     quoteAmount = this.costToPrecision (symbol, amount);
                 }
-                const amountKey = (market['spot'] === true) ? 'amount' : 'sz';
-                request[amountKey] = quoteAmount;
+                let amountKey: Str = 'sz';
+                if (this.safeBool (market, 'spot', false)) {
+                    amountKey = 'amount';
+                }
+                result[amountKey] = quoteAmount;
             } else {
-                const amountKey = (market['spot'] === true) ? 'quantity' : 'sz';
-                request[amountKey] = this.amountToPrecision (symbol, amount);
+                let amountKey: Str = 'sz';
+                if (this.safeBool (market, 'spot', false)) {
+                    amountKey = 'quantity';
+                }
+                result[amountKey] = this.amountToPrecision (symbol, amount);
             }
         } else {
-            const amountKey = (market['spot'] === true) ? 'quantity' : 'sz';
-            request[amountKey] = this.amountToPrecision (symbol, amount);
-            const priceKey = (market['spot'] === true) ? 'price' : 'px';
-            request[priceKey] = this.priceToPrecision (symbol, price);
+            let amountKey: Str = 'sz';
+            if (this.safeBool (market, 'spot', false)) {
+                amountKey = 'quantity';
+            }
+            result[amountKey] = this.amountToPrecision (symbol, amount);
+            let priceKey: Str = 'px';
+            if (this.safeBool (market, 'spot', false)) {
+                priceKey = 'price';
+            }
+            result[priceKey] = this.priceToPrecision (symbol, price);
         }
-        const clientOrderId = this.safeString2 (params, 'clientOrderId', 'clOrdId');
+        const clientOrderId = this.safeString2 (queryOmitted, 'clientOrderId', 'clOrdId');
         if (clientOrderId !== undefined) {
             // the futures v3 api silently ignores the spot key and generates its own id
-            const clientOrderIdKey = (market['spot'] === true) ? 'clientOrderId' : 'clOrdId';
-            request[clientOrderIdKey] = clientOrderId;
-            params = this.omit (params, [ 'clientOrderId', 'clOrdId' ]);
+            let clientOrderIdKey: Str = 'clOrdId';
+            if (this.safeBool (market, 'spot', false)) {
+                clientOrderIdKey = 'clientOrderId';
+            }
+            result[clientOrderIdKey] = clientOrderId;
+            queryOmitted = this.omit (queryOmitted, [ 'clientOrderId', 'clOrdId' ]);
         }
         // remember the timestamp before issuing the request
-        return [ request, params ];
+        return [ result, queryOmitted ];
     }
 
     /**
@@ -2191,20 +2335,20 @@ export default class poloniex extends Exchange {
     override async editOrder (id: string, symbol: string, type: OrderType, side: OrderSide, amount: Num = undefined, price: Num = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        if (market['spot'] !== true) {
-            throw new NotSupported (this.id + ' editOrder() does not support ' + market['type'] + ' orders, only spot orders are accepted');
+        if (!this.safeBool (market, 'spot', false)) {
+            throw new NotSupported (this.id + ' editOrder() does not support ' + this.safeString (market, 'type', '') + ' orders, only spot orders are accepted');
         }
-        let request: Dict = {
+        const request: Dict = {
             'id': id,
             // 'timeInForce': timeInForce,
         };
         const triggerPrice = this.safeNumber2 (params, 'stopPrice', 'triggerPrice');
-        [ request, params ] = this.orderRequest (symbol, type, side, amount, request, price, params);
+        const [ requestValue, paramsValue ] = this.orderRequest (symbol, type, side, amount, request, price, params);
         let response: Dict = {};
         if (triggerPrice !== undefined) {
-            response = await this.privatePutSmartordersId (this.extend (request, params));
+            response = await this.privatePutSmartordersId (this.extend (requestValue, paramsValue));
         } else {
-            response = await this.privatePutOrdersId (this.extend (request, params));
+            response = await this.privatePutOrdersId (this.extend (requestValue, paramsValue));
         }
         //
         //     {
@@ -2216,7 +2360,7 @@ export default class poloniex extends Exchange {
             'side': side,
             'type': type,
         });
-        return this.parseOrder (response, market);
+        return this.parseOrder (this.extend ({}, response), market);
     }
 
     override async cancelOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
@@ -2238,7 +2382,7 @@ export default class poloniex extends Exchange {
         }
         const market = this.market (symbol);
         const request: Dict = {};
-        if (market['spot'] !== true) {
+        if (!this.safeBool (market, 'spot', false)) {
             request['symbol'] = market['id'];
             request['ordId'] = id;
             const raw = await this.swapPrivateDeleteV3TradeOrder (this.extend (request, params));
@@ -2254,18 +2398,16 @@ export default class poloniex extends Exchange {
             //
             return this.parseOrder (this.safeDict (raw, 'data', {}));
         }
-        const clientOrderId = this.safeValue (params, 'clientOrderId');
-        if (clientOrderId !== undefined) {
-            id = clientOrderId;
-        }
-        request['id'] = id;
+        const clientOrderId = this.safeString (params, 'clientOrderId');
+        const idValue: string = (clientOrderId !== undefined) ? clientOrderId : id;
+        request['id'] = idValue;
         const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
-        params = this.omit (params, [ 'clientOrderId', 'trigger', 'stop' ]);
+        const paramsOmitted: Dict = this.omit (params, [ 'clientOrderId', 'trigger', 'stop' ]);
         let response: Dict = {};
         if (isTrigger === true) {
-            response = await this.privateDeleteSmartordersId (this.extend (request, params));
+            response = await this.privateDeleteSmartordersId (this.extend (request, paramsOmitted));
         } else {
-            response = await this.privateDeleteOrdersId (this.extend (request, params));
+            response = await this.privateDeleteOrdersId (this.extend (request, paramsOmitted));
         }
         //
         //   {
@@ -2276,7 +2418,70 @@ export default class poloniex extends Exchange {
         //       "message":""
         //   }
         //
-        return this.parseOrder (response);
+        return this.parseOrder (this.extend ({}, response));
+    }
+
+    /**
+     * @method
+     * @name poloniex#cancelOrders
+     * @description cancel multiple orders
+     * @see https://api-docs.poloniex.com/spot/api/private/order#cancel-multiple-orders-by-ids
+     * @see https://api-docs.poloniex.com/v3/futures/api/trade/cancel-multiple-orders
+     * @param {string[]} ids order ids
+     * @param {string} [symbol] unified market symbol, required for swap markets
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]} [params.clientOrderIds] alternative to ids, cancel by client order ids
+     * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
+     */
+    override async cancelOrders (ids: string[], symbol: Str = undefined, params: Dict = {}) {
+        await this.loadMarkets ();
+        let market = undefined;
+        if (symbol !== undefined) {
+            market = this.market (symbol);
+        }
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelOrders', market, params);
+        const clientOrderIds = this.safeList2 (paramsMarketType, 'clientOrderIds', 'clOrdIds');
+        const query = this.omit (paramsMarketType, [ 'clientOrderIds', 'clOrdIds' ]);
+        const request: Dict = {};
+        const idsLength = ids.length;
+        if (marketType !== 'spot') {
+            if (market === undefined) {
+                throw new ArgumentsRequired (this.id + ' cancelOrders() requires a symbol argument for ' + marketType + ' markets');
+            }
+            request['symbol'] = market['id'];
+            // the api ignores clOrdIds when ordIds are also present
+            if (idsLength > 0) {
+                request['ordIds'] = ids;
+            } else if (clientOrderIds !== undefined) {
+                request['clOrdIds'] = clientOrderIds;
+            }
+            const responseRaw = await this.swapPrivateDeleteV3TradeBatchOrders (this.extend (request, query));
+            //
+            //     {
+            //         "code": 200,
+            //         "msg": "Success",
+            //         "data": [
+            //             { "code": "200", "msg": "Success", "ordId": "613143856837730304", "clOrdId": "" },
+            //             { "code": "11008", "msg": "ORDER_NOT_EXISTS", "ordId": "613144005890699264", "clOrdId": "" }
+            //         ]
+            //     }
+            //
+            const data = this.safeList (responseRaw, 'data', []);
+            return this.parseOrders (data, market);
+        }
+        if (idsLength > 0) {
+            request['orderIds'] = ids;
+        }
+        if (clientOrderIds !== undefined) {
+            request['clientOrderIds'] = clientOrderIds;
+        }
+        const response = await this.privateDeleteOrdersCancelByIds (this.extend (request, query));
+        //
+        //     [
+        //         { "orderId": "123456789", "clientOrderId": "", "state": "PENDING_CANCEL", "code": 200, "message": "" }
+        //     ]
+        //
+        return this.parseOrders (response, market);
     }
 
     /**
@@ -2304,11 +2509,10 @@ export default class poloniex extends Exchange {
                 market['id'],
             ];
         }
-        let response: Dict | List = [];
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
+        let response: List = [];
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('cancelAllOrders', market, params);
         if (marketType === 'swap' || marketType === 'future') {
-            const raw = await this.swapPrivateDeleteV3TradeAllOrders (this.extend (request, params));
+            const raw = await this.swapPrivateDeleteV3TradeAllOrders (this.extend (request, paramsMarketType));
             //
             //    {
             //        "code": "200",
@@ -2326,12 +2530,12 @@ export default class poloniex extends Exchange {
             response = this.safeList (raw, 'data', []);
             return this.parseOrders (response, market);
         }
-        const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
-        params = this.omit (params, [ 'trigger', 'stop' ]);
+        const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
+        const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
         if (isTrigger === true) {
-            response = await this.privateDeleteSmartorders (this.extend (request, params));
+            response = await this.privateDeleteSmartorders (this.extend (request, paramsOmitted));
         } else {
-            response = await this.privateDeleteOrders (this.extend (request, params));
+            response = await this.privateDeleteOrders (this.extend (request, paramsOmitted));
         }
         //
         //     [
@@ -2367,28 +2571,27 @@ export default class poloniex extends Exchange {
      */
     override async fetchOrder (id: string, symbol: Str = undefined, params: Dict = {}): Promise<Order> {
         await this.loadMarkets ();
-        id = id.toString ();
+        const idValue: string = this.numberToString (id);
         const request: Dict = {
-            'id': id,
+            'id': idValue,
         };
         let market: Market = undefined;
         if (symbol !== undefined) {
             market = this.market (symbol);
             request['symbol'] = market['id'];
         }
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOrder', market, params);
         if (marketType !== 'spot') {
             throw new NotSupported (this.id + ' fetchOrder() is not supported for ' + marketType + ' markets yet');
         }
-        const isTrigger = this.safeBool2 (params, 'trigger', 'stop');
-        params = this.omit (params, [ 'trigger', 'stop' ]);
+        const isTrigger = this.safeBool2 (paramsMarketType, 'trigger', 'stop');
+        const paramsOmitted: Dict = this.omit (paramsMarketType, [ 'trigger', 'stop' ]);
         let response: Dict = {};
         if (isTrigger === true) {
-            response = await this.privateGetSmartordersId (this.extend (request, params));
+            response = await this.privateGetSmartordersId (this.extend (request, paramsOmitted));
             response = this.safeValue (response, 0);
         } else {
-            response = await this.privateGetOrdersId (this.extend (request, params));
+            response = await this.privateGetOrdersId (this.extend (request, paramsOmitted));
         }
         //
         //     {
@@ -2411,8 +2614,8 @@ export default class poloniex extends Exchange {
         //         "updateTime": 1646196019020
         //     }
         //
-        const order = this.parseOrder (response);
-        order['id'] = id;
+        const order = this.parseOrder (this.extend ({}, response));
+        order['id'] = idValue;
         return order;
     }
 
@@ -2420,7 +2623,9 @@ export default class poloniex extends Exchange {
         await this.loadMarkets ();
         const orders = await this.fetchOpenOrders (symbol, undefined, undefined, params);
         const indexed = this.indexBy (orders, 'id');
-        return (id in indexed) ? 'open' : 'closed';
+        const statuses: Dict = { 'true': 'open', 'false': 'closed' };
+        const found = (id in indexed) ? 'true' : 'false';
+        return this.safeString (statuses, found);
     }
 
     /**
@@ -2465,45 +2670,45 @@ export default class poloniex extends Exchange {
         return this.parseTrades (trades);
     }
 
-    override parseBalance (response: any): Balances {
+    parseBalanceList (response: any): Balances {
         const result: Dict = {
             'info': response,
             'timestamp': undefined,
             'datetime': undefined,
         };
-        // for swap
-        if (!Array.isArray (response)) {
-            const ts = this.safeInteger (response, 'uTime');
-            result['timestamp'] = ts;
-            result['datetime'] = this.iso8601 (ts);
-            const details = this.safeList (response, 'details', []);
-            for (let i = 0; i < details.length; i++) {
-                const balance = details[i];
-                const currencyId = this.safeString (balance, 'ccy');
-                const code = this.safeCurrencyCode (currencyId);
-                const account = this.account ();
-                account['total'] = this.safeString (balance, 'avail');
-                account['used'] = this.safeString (balance, 'im');
-                if (code !== undefined) {
-                    result[code] = account;
+        // for spot
+        if (Array.isArray (response)) {
+            for (let i = 0; i < response.length; i++) {
+                const account = this.safeDict (response, i, {});
+                const balances = this.safeList (account, 'balances', []);
+                for (let j = 0; j < balances.length; j++) {
+                    const balance = this.safeDict (balances, j);
+                    const currencyId = this.safeString (balance, 'currency');
+                    const code = this.safeCurrencyCode (currencyId);
+                    const newAccount = this.account ();
+                    newAccount['free'] = this.safeString (balance, 'available');
+                    newAccount['used'] = this.safeString (balance, 'hold');
+                    if (code !== undefined) {
+                        result[code] = newAccount;
+                    }
                 }
             }
             return this.safeBalance (result);
         }
-        // for spot
-        for (let i = 0; i < response.length; i++) {
-            const account = this.safeDict (response, i, {});
-            const balances = this.safeValue (account, 'balances');
-            for (let j = 0; j < balances.length; j++) {
-                const balance = this.safeDict (balances, j);
-                const currencyId = this.safeString (balance, 'currency');
-                const code = this.safeCurrencyCode (currencyId);
-                const newAccount = this.account ();
-                newAccount['free'] = this.safeString (balance, 'available');
-                newAccount['used'] = this.safeString (balance, 'hold');
-                if (code !== undefined) {
-                    result[code] = newAccount;
-                }
+        // for swap
+        const ts = this.safeInteger (response, 'uTime');
+        result['timestamp'] = ts;
+        result['datetime'] = this.iso8601 (ts);
+        const details: Dict[] = this.safeList (response, 'details', []);
+        for (let i = 0; i < details.length; i++) {
+            const balance = this.safeDict (details, i);
+            const currencyId = this.safeString (balance, 'ccy');
+            const code = this.safeCurrencyCode (currencyId);
+            const account = this.account ();
+            account['total'] = this.safeString (balance, 'avail');
+            account['used'] = this.safeString (balance, 'im');
+            if (code !== undefined) {
+                result[code] = account;
             }
         }
         return this.safeBalance (result);
@@ -2520,10 +2725,9 @@ export default class poloniex extends Exchange {
      */
     override async fetchBalance (params: Dict = {}): Promise<Balances> {
         await this.loadMarkets ();
-        let marketType: Str = undefined;
-        [ marketType, params ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
+        const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBalance', undefined, params);
         if (marketType !== 'spot') {
-            const responseRaw = await this.swapPrivateGetV3AccountBalance (params);
+            const responseRaw = await this.swapPrivateGetV3AccountBalance (paramsMarketType);
             //
             //    {
             //        "code": "200",
@@ -2562,12 +2766,12 @@ export default class poloniex extends Exchange {
             //    }
             //
             const data = this.safeDict (responseRaw, 'data', {});
-            return this.parseBalance (data);
+            return this.parseBalanceList (data);
         }
         const request: Dict = {
             'accountType': 'SPOT',
         };
-        const response = await this.privateGetAccountsBalances (this.extend (request, params));
+        const response = await this.privateGetAccountsBalances (this.extend (request, paramsMarketType));
         //
         //     [
         //         {
@@ -2584,7 +2788,7 @@ export default class poloniex extends Exchange {
         //         }
         //     ]
         //
-        return this.parseBalance (response);
+        return this.parseBalanceList (response);
     }
 
     /**
@@ -2629,7 +2833,7 @@ export default class poloniex extends Exchange {
      * @see https://api-docs.poloniex.com/spot/api/public/market-data#order-book
      * @see https://api-docs.poloniex.com/v3/futures/api/market/get-order-book
      * @param {string} symbol unified symbol of the market to fetch the order book for
-     * @param {int} [limit] the maximum amount of order book entries to return
+     * @param {int} [limit] the maximum amount of order book entries to return, rounded up to one of 5, 10, 20, 50, 100, 150
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
@@ -2640,12 +2844,10 @@ export default class poloniex extends Exchange {
             'symbol': market['id'],
         };
         if (limit !== undefined) {
-            request['limit'] = limit; // The default value of limit is 10. Valid limit values are: 5, 10, 20, 50, 100, 150.
-            if (market['contract'] === true) {
-                request['limit'] = this.findNearestCeiling ([ 5, 10, 20, 100, 150 ], limit);
-            }
+            // both hosts accept only these depths, anything else is rejected with 24104
+            request['limit'] = this.findNearestCeiling ([ 5, 10, 20, 50, 100, 150 ], limit);
         }
-        if (market['contract'] === true) {
+        if (this.safeBool (market, 'contract', false)) {
             const responseRaw = await this.swapPublicGetV3MarketOrderBook (this.extend (request, params));
             //
             //    {
@@ -2674,19 +2876,19 @@ export default class poloniex extends Exchange {
         //     }
         //
         const timestamp = this.safeInteger (response, 'time');
-        const asks = this.safeValue (response, 'asks');
-        const bids = this.safeValue (response, 'bids');
+        const asks = this.safeList (response, 'asks', []);
+        const bids = this.safeList (response, 'bids', []);
         const asksResult: List = [];
         const bidsResult: List = [];
         for (let i = 0; i < asks.length; i++) {
-            if ((i % 2) < 1) {
+            if ((i % 2) === 0) {
                 const price = this.safeNumber (asks, i);
                 const amount = this.safeNumber (asks, this.sum (i, 1));
                 asksResult.push ([ price, amount ]);
             }
         }
         for (let i = 0; i < bids.length; i++) {
-            if ((i % 2) < 1) {
+            if ((i % 2) === 0) {
                 const price = this.safeNumber (bids, i);
                 const amount = this.safeNumber (bids, this.sum (i, 1));
                 bidsResult.push ([ price, amount ]);
@@ -2704,6 +2906,146 @@ export default class poloniex extends Exchange {
 
     /**
      * @method
+     * @name poloniex#fetchFundingRate
+     * @description fetch the current funding rate
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/get-current-funding-rate
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
+     */
+    override async fetchFundingRate (symbol: string, params: Dict = {}): Promise<FundingRate> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        if (!this.safeBool (market, 'swap', false)) {
+            throw new BadSymbol (this.id + ' fetchFundingRate() supports swap contracts only');
+        }
+        const request: Dict = {
+            'symbol': market['id'],
+        };
+        const response = await this.swapPublicGetV3MarketFundingRate (this.extend (request, params));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "fR": "0.0001",
+        //            "fT": "1795276800000",
+        //            "nFR": "0.0001",
+        //            "nFT": "1795305600000"
+        //        }
+        //    }
+        //
+        const data = this.safeDict (response, 'data', {});
+        return this.parseFundingRate (data, market);
+    }
+
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "fR": "0.0001",
+        //        "fT": "1795276800000",
+        //        "nFR": "0.0001",
+        //        "nFT": "1795305600000"
+        //    }
+        //
+        const marketId = this.safeString (contract, 's');
+        // fR and fT are the funding that already settled, nFR and nFT the one about to be applied
+        const previousFundingTimestamp = this.safeInteger (contract, 'fT');
+        const fundingTimestamp = this.safeInteger (contract, 'nFT');
+        const intervalMilliseconds = Precise.stringSub (this.safeString (contract, 'nFT'), this.safeString (contract, 'fT'));
+        return {
+            'info': contract,
+            'symbol': this.safeSymbol (marketId, market),
+            'markPrice': undefined,
+            'indexPrice': undefined,
+            'interestRate': undefined,
+            'estimatedSettlePrice': undefined,
+            'timestamp': undefined,
+            'datetime': undefined,
+            'fundingRate': this.safeNumber (contract, 'nFR'),
+            'fundingTimestamp': fundingTimestamp,
+            'fundingDatetime': this.iso8601 (fundingTimestamp),
+            'nextFundingRate': undefined,
+            'nextFundingTimestamp': undefined,
+            'nextFundingDatetime': undefined,
+            'previousFundingRate': this.safeNumber (contract, 'fR'),
+            'previousFundingTimestamp': previousFundingTimestamp,
+            'previousFundingDatetime': this.iso8601 (previousFundingTimestamp),
+            'interval': this.parseFundingInterval (intervalMilliseconds),
+        } as FundingRate;
+    }
+
+    parseFundingInterval (interval: Str): Str {
+        const intervals: Dict = {
+            '3600000': '1h',
+            '7200000': '2h',
+            '14400000': '4h',
+            '28800000': '8h',
+            '57600000': '16h',
+            '86400000': '24h',
+        };
+        return this.safeString (intervals, interval, interval);
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchOpenInterest
+     * @description retrieves the open interest of a contract trading pair
+     * @see https://api-docs.poloniex.com/v3/futures/api/market/current-open-positions
+     * @param {string} symbol unified market symbol
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [open interest structure]{@link https://docs.ccxt.com/?id=open-interest-structure}
+     */
+    override async fetchOpenInterest (symbol: string, params: Dict = {}): Promise<OpenInterest> {
+        await this.loadMarkets ();
+        const market = this.market (symbol);
+        if (!this.safeBool (market, 'swap', false)) {
+            throw new BadSymbol (this.id + ' fetchOpenInterest() supports swap contracts only');
+        }
+        const request: Dict = {
+            'symbol': market['id'],
+        };
+        const response = await this.swapPublicGetV3MarketOpenInterest (this.extend (request, params));
+        //
+        //    {
+        //        "code": 200,
+        //        "msg": "Success",
+        //        "data": {
+        //            "s": "BTC_USDT_PERP",
+        //            "oInterest": "110148"
+        //        }
+        //    }
+        //
+        const data = this.safeDict (response, 'data', {});
+        return this.parseOpenInterest (data, market);
+    }
+
+    override parseOpenInterest (interest: NullableDict, market: Market = undefined): OpenInterest {
+        //
+        //    {
+        //        "s": "BTC_USDT_PERP",
+        //        "oInterest": "110148"
+        //    }
+        //
+        const marketId = this.safeString (interest, 's');
+        const marketResolved: Market = this.safeMarket (marketId, market);
+        // oInterest counts contracts, the unified amount is denominated in the base currency
+        const contractSize = this.safeString (marketResolved, 'contractSize');
+        const contracts = this.safeString (interest, 'oInterest');
+        return this.safeOpenInterest ({
+            'info': interest,
+            'symbol': marketResolved['symbol'],
+            'openInterestAmount': this.parseNumber (Precise.stringMul (contracts, contractSize)),
+            'openInterestValue': undefined,
+            'timestamp': undefined,
+            'datetime': undefined,
+        }, marketResolved);
+    }
+
+    /**
+     * @method
      * @name poloniex#createDepositAddress
      * @description create a currency deposit address
      * @see https://api-docs.poloniex.com/spot/api/private/wallet#deposit-addresses
@@ -2713,9 +3055,12 @@ export default class poloniex extends Exchange {
      */
     override async createDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
         await this.loadMarkets ();
-        const [ request, extraParams, currency, networkEntry ] = this.prepareRequestForDepositAddress (code, params);
-        params = extraParams;
-        const response = await this.privatePostWalletsAddress (this.extend (request, params));
+        const prepared: Dict = this.prepareRequestForDepositAddress (code, params);
+        const request = this.safeDict (prepared, 'request');
+        const paramsValue = this.safeDict (prepared, 'query');
+        const currency = this.currency (code);
+        const networkEntry = this.safeDict (prepared, 'networkEntry');
+        const response = await this.privatePostWalletsAddress (this.extend (request, paramsValue));
         //
         //     {
         //         "address" : "0xfxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxf"
@@ -2735,9 +3080,12 @@ export default class poloniex extends Exchange {
      */
     override async fetchDepositAddress (code: string, params: Dict = {}): Promise<DepositAddress> {
         await this.loadMarkets ();
-        const [ request, extraParams, currency, networkEntry ] = this.prepareRequestForDepositAddress (code, params);
-        params = extraParams;
-        const response = await this.privateGetWalletsAddresses (this.extend (request, params));
+        const prepared: Dict = this.prepareRequestForDepositAddress (code, params);
+        const request = this.safeDict (prepared, 'request');
+        const paramsValue = this.safeDict (prepared, 'query');
+        const currency = this.currency (code);
+        const networkEntry = this.safeDict (prepared, 'networkEntry');
+        const response = await this.privateGetWalletsAddresses (this.extend (request, paramsValue));
         //
         //     {
         //         "USDTTRON" : "Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxp"
@@ -2751,40 +3099,44 @@ export default class poloniex extends Exchange {
         return this.parseDepositAddressSpecial (response, currency, networkEntry);
     }
 
-    prepareRequestForDepositAddress (code: string, params: Dict = {}): any {
+    prepareRequestForDepositAddress (code: string, params: Dict = {}): Dict {
         if (!(code in this.currencies)) {
             throw new BadSymbol (this.id + ' fetchDepositAddress(): can not recognize ' + code + ' currency, you might try using unified currency-code and add provide specific "network" parameter, like: fetchDepositAddress("USDT", { "network": "TRC20" })');
         }
         const currency = this.currency (code);
-        let networkCode: Str = undefined;
-        [ networkCode, params ] = this.handleNetworkCodeAndParams (params);
-        if (networkCode === undefined) {
+        const [ networkCodeRaw, query ] = this.handleNetworkCodeAndParams (params);
+        if (networkCodeRaw === undefined) {
             // we need to know the network to find out the currency-junction
             throw new ArgumentsRequired (this.id + ' fetchDepositAddress requires a network parameter for ' + code + '.');
         }
         let exchangeNetworkId: Str = undefined;
-        networkCode = this.networkIdToCode (networkCode, code);
+        const networkCode = this.networkIdToCode (networkCodeRaw, code);
         const networkEntry = (networkCode === undefined) ? undefined : this.safeDict (currency['networks'], networkCode);
         if (networkEntry !== undefined) {
-            exchangeNetworkId = networkEntry['id'];
+            exchangeNetworkId = this.safeString (networkEntry, 'id');
         } else {
-            exchangeNetworkId = networkCode;
+            exchangeNetworkId = this.networkCodeToId (networkCode, code);
         }
         const request: Dict = {
             'currency': exchangeNetworkId,
         };
-        return [ request, params, currency, networkEntry ];
+        return {
+            'request': request,
+            'query': query,
+            'currency': currency,
+            'networkEntry': networkEntry,
+        };
     }
 
-    parseDepositAddressSpecial (response: any, currency: any, networkEntry: any): DepositAddress {
+    parseDepositAddressSpecial (response: Dict, currency: Currency, networkEntry: NullableDict): DepositAddress {
         let address = this.safeString (response, 'address');
         if (address === undefined) {
-            address = this.safeString (response, networkEntry['id']);
+            address = this.safeString (response, this.safeString (networkEntry, 'id'));
         }
         let tag: Str = undefined;
         this.checkAddress (address);
         if (networkEntry !== undefined) {
-            const depositAddress = this.safeString (networkEntry['info'], 'depositAddress');
+            const depositAddress = this.safeString (this.safeDict (networkEntry, 'info', {}), 'depositAddress');
             if (depositAddress !== undefined) {
                 tag = address;
                 address = depositAddress;
@@ -2792,7 +3144,7 @@ export default class poloniex extends Exchange {
         }
         return {
             'info': response,
-            'currency': currency['code'],
+            'currency': this.safeString (currency, 'code'),
             'network': this.safeString (networkEntry, 'network'),
             'address': address,
             'tag': tag,
@@ -2816,9 +3168,10 @@ export default class poloniex extends Exchange {
         const currency = this.currency (code);
         const accountsByType = this.safeDict (this.options, 'accountsByType', {});
         const fromId = this.safeString (accountsByType, fromAccount, fromAccount);
-        const toId = this.safeString (accountsByType, toAccount, fromAccount);
+        const toId = this.safeString (accountsByType, toAccount, toAccount);
+        const amountToPrecision = this.currencyToPrecision (code, amount);
         const request: Dict = {
-            'amount': this.currencyToPrecision (code, amount),
+            'amount': amountToPrecision,
             'currency': currency['id'],
             'fromAccount': fromId,
             'toAccount': toId,
@@ -2829,25 +3182,131 @@ export default class poloniex extends Exchange {
         //        "transferId" : "168041074"
         //    }
         //
-        return this.parseTransfer (response, currency);
+        return this.extend (this.parseTransfer (response, currency), {
+            'amount': this.parseNumber (amountToPrecision),
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
+        });
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchTransfer
+     * @description fetch a transfer
+     * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-record
+     * @param {string} id transfer id
+     * @param {string} [code] not used by poloniex fetchTransfer
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
+    override async fetchTransfer (id: string, code: Str = undefined, params: Dict = {}): Promise<TransferEntry> {
+        await this.loadMarkets ();
+        const request: Dict = {
+            'id': id,
+        };
+        const response = await this.privateGetAccountsTransferId (this.extend (request, params));
+        //
+        //     {
+        //         "id": "342284495",
+        //         "fromAccount": "FUTURES",
+        //         "toAccount": "SPOT",
+        //         "currency": "USDT",
+        //         "amount": "6",
+        //         "state": "SUCCESS",
+        //         "createTime": 1787154736417
+        //     }
+        //
+        return this.parseTransfer (response);
+    }
+
+    /**
+     * @method
+     * @name poloniex#fetchTransfers
+     * @description fetch a history of internal transfers made on an account
+     * @see https://api-docs.poloniex.com/spot/api/private/account#accounts-transfer-records
+     * @param {string} [code] unified currency code of the currency transferred
+     * @param {int} [since] the earliest time in ms to fetch transfers for
+     * @param {int} [limit] the maximum number of transfer structures to retrieve, default 100, max 1000
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] the latest time in ms to fetch transfers for
+     * @returns {object[]} a list of [transfer structures]{@link https://docs.ccxt.com/?id=transfer-structure}
+     */
+    override async fetchTransfers (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<TransferEntry[]> {
+        await this.loadMarkets ();
+        let currency: Currency = undefined;
+        const request: Dict = {};
+        if (code !== undefined) {
+            currency = this.currency (code);
+            request['currency'] = currency['id'];
+        }
+        if (since !== undefined) {
+            request['startTime'] = since;
+        }
+        if (limit !== undefined) {
+            request['limit'] = limit;
+        }
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
+        const response = await this.privateGetAccountsTransfer (this.extend (requestUntil, paramsUntil));
+        //
+        //     [
+        //         {
+        //             "id": "342284495",
+        //             "fromAccount": "FUTURES",
+        //             "toAccount": "SPOT",
+        //             "currency": "USDT",
+        //             "amount": "6",
+        //             "state": "SUCCESS",
+        //             "createTime": 1787154736417
+        //         }
+        //     ]
+        //
+        return this.parseTransfers (response, currency, since, limit);
+    }
+
+    parseTransferStatus (status: Str): Str {
+        const statuses: Dict = {
+            'SUCCESS': 'ok',
+            'PROCESSING': 'pending',
+            'PROCESSSING': 'pending',
+            'FAILED': 'failed',
+        };
+        return this.safeString (statuses, status, status);
     }
 
     override parseTransfer (transfer: Dict, currency: Currency = undefined): TransferEntry {
         //
-        //    {
-        //        "transferId" : "168041074"
-        //    }
+        // transfer
         //
+        //     {
+        //         "transferId" : "168041074"
+        //     }
+        //
+        // fetchTransfer, fetchTransfers
+        //
+        //     {
+        //         "id": "342284495",
+        //         "fromAccount": "FUTURES",
+        //         "toAccount": "SPOT",
+        //         "currency": "USDT",
+        //         "amount": "6",
+        //         "state": "SUCCESS",
+        //         "createTime": 1787154736417
+        //     }
+        //
+        const timestamp = this.safeInteger (transfer, 'createTime');
+        const fromAccountId = this.safeString (transfer, 'fromAccount');
+        const toAccountId = this.safeString (transfer, 'toAccount');
+        const accountIds = this.safeDict (this.options, 'accountsById', {});
         return {
             'info': transfer,
-            'id': this.safeString (transfer, 'transferId'),
-            'timestamp': undefined,
-            'datetime': undefined,
-            'currency': this.safeString (currency, 'id'),
-            'amount': undefined,
-            'fromAccount': undefined,
-            'toAccount': undefined,
-            'status': undefined,
+            'id': this.safeString2 (transfer, 'id', 'transferId'),
+            'timestamp': timestamp,
+            'datetime': this.iso8601 (timestamp),
+            'currency': this.safeCurrencyCode (this.safeString (transfer, 'currency'), currency),
+            'amount': this.safeNumber (transfer, 'amount'),
+            'fromAccount': this.safeString (accountIds, fromAccountId, fromAccountId),
+            'toAccount': this.safeString (accountIds, toAccountId, toAccountId),
+            'status': this.parseTransferStatus (this.safeString (transfer, 'state')),
         };
     }
 
@@ -2859,30 +3318,29 @@ export default class poloniex extends Exchange {
      * @param {string} code unified currency code
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
-     * @param {string} tag
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
      */
-    override async withdraw (code: string, amount: number, address: string, tag: Str = undefined, params: Dict = {}): Promise<Transaction> {
-        [ tag, params ] = this.handleWithdrawTagAndParams (tag, params);
-        this.checkAddress (address);
+    override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
+        const [ tagWithdrawTag, paramsWithdrawTag ] = this.handleParamString (params, 'tag');
+        this.checkAddress (address, code, tagWithdrawTag);
         const currency = this.currency (code);
         const request: Dict = {
             'coin': currency['id'],
             'amount': this.currencyToPrecision (code, amount),
             'address': address,
         };
-        let networkCode: Str = undefined;
-        [ networkCode, params ] = this.handleNetworkCodeAndParams (params);
+        const [ networkCode, paramsNetworkCode ] = this.handleNetworkCodeAndParams (paramsWithdrawTag);
         if (networkCode === undefined) {
             // we need to know the network to find out the currency-junction
             throw new ArgumentsRequired (this.id + ' withdraw requires a network parameter for ' + code + '.');
         }
         request['network'] = this.networkCodeToId (networkCode, code);
-        if (tag !== undefined) {
-            request['paymentId'] = tag;
+        if (tagWithdrawTag !== undefined) {
+            request['paymentId'] = tagWithdrawTag;
         }
-        const response = await this.privatePostV2WalletsWithdraw (this.extend (request, params));
+        const response = await this.privatePostV2WalletsWithdraw (this.extend (request, paramsNetworkCode));
         //
         //     {
         //         "response": "Withdrew 1.00000000 USDT.",
@@ -2897,7 +3355,11 @@ export default class poloniex extends Exchange {
         await this.loadMarkets ();
         const year = 31104000; // 60 * 60 * 24 * 30 * 12 = one year of history, why not
         const now = this.seconds ();
-        const start = (since !== undefined) ? this.parseToInt (since / 1000) : now - 10 * year;
+        let start: Int = now - 10 * year;
+        if (since !== undefined) {
+            const sinceMs = this.safeInteger ({ 'since': since }, 'since', 0);
+            start = this.parseToInt (sinceMs / 1000);
+        }
         const request: Dict = {
             'start': start, // UNIX timestamp, required
             'end': now, // UNIX timestamp, required
@@ -2995,8 +3457,8 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const withdrawals = this.safeList (response, 'withdrawals', []);
-        const deposits = this.safeList (response, 'deposits', []);
+        const withdrawals: Dict[] = this.safeList (response, 'withdrawals', []);
+        const deposits: Dict[] = this.safeList (response, 'deposits', []);
         const withdrawalTransactions = this.parseTransactions (withdrawals, currency, since, limit);
         const depositTransactions = this.parseTransactions (deposits, currency, since, limit);
         const transactions = this.arrayConcat (depositTransactions, withdrawalTransactions);
@@ -3020,7 +3482,7 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const withdrawals = this.safeList (response, 'withdrawals', []);
+        const withdrawals: Dict[] = this.safeList (response, 'withdrawals', []);
         const transactions = this.parseTransactions (withdrawals, currency, since, limit);
         return this.filterByCurrencySinceLimit (transactions, code, since, limit);
     }
@@ -3066,10 +3528,10 @@ export default class poloniex extends Exchange {
             entries = response;
         }
         for (let i = 0; i < entries.length; i++) {
-            const entry = entries[i];
+            const entry: Dict = this.safeDict (entries, i, {});
             const currencies = Object.keys (entry);
             const currencyId = this.safeString (currencies, 0);
-            data[currencyId as string] = entry[currencyId as string];
+            data[currencyId as string] = this.safeValue (entry, currencyId);
         }
         return this.parseDepositWithdrawFees (data, codes);
     }
@@ -3097,49 +3559,54 @@ export default class poloniex extends Exchange {
         //         }
         //
         const depositWithdrawFees: Dict = {};
-        codes = this.marketCodes (codes);
-        const responseKeys = Object.keys (response);
+        const codesValue: Strings = this.marketCodes (codes);
+        const feesById: Dict = this.extend ({}, response);
+        const responseKeys = Object.keys (feesById);
         for (let i = 0; i < responseKeys.length; i++) {
             const currencyId = responseKeys[i];
             const code = this.safeCurrencyCode (currencyId);
-            const feeInfo = response[currencyId];
-            if ((code !== undefined) && ((codes === undefined) || (this.inArray (code, codes)))) {
+            const feeInfo = this.safeDict (feesById, currencyId);
+            if ((code !== undefined) && ((codesValue === undefined) || (this.inArray (code, codesValue)))) {
                 const currency = this.currency (code);
                 depositWithdrawFees[code] = this.parseDepositWithdrawFee (feeInfo, currency);
-                const childChains = this.safeValue (feeInfo, 'childChains');
+                const parsedFee = this.safeDict (depositWithdrawFees, code, {});
+                const childChains = this.safeList (feeInfo, 'childChains', []);
                 const chainsLength = childChains.length;
                 if (chainsLength > 0) {
                     for (let j = 0; j < childChains.length; j++) {
-                        let networkId = childChains[j];
-                        networkId = networkId.replace (code, '');
-                        const networkCode = this.networkIdToCode (networkId, currency['code']);
-                        const networkInfo = this.safeDict (response, networkId);
+                        const rawNetworkId = this.safeString (childChains, j, '');
+                        const networkId = rawNetworkId.replace (code, '');
+                        const networkCode = this.networkIdToCode (networkId, this.safeString (currency, 'code'));
+                        const networkInfo = this.safeDict (feesById, networkId);
                         const networkObject: Dict = {};
                         const withdrawFee = this.safeNumber (networkInfo, 'withdrawalFee');
+                        const withdrawObject: Dict = { 'fee': withdrawFee, 'percentage': undefined };
+                        if (withdrawFee !== undefined) {
+                            withdrawObject['percentage'] = false;
+                        }
                         if (networkCode !== undefined) {
                             networkObject[networkCode] = {
-                                'withdraw': {
-                                    'fee': withdrawFee,
-                                    'percentage': (withdrawFee !== undefined) ? false : undefined,
-                                },
+                                'withdraw': withdrawObject,
                                 'deposit': {
                                     'fee': undefined,
                                     'percentage': undefined,
                                 },
                             };
                         }
-                        depositWithdrawFees[code]['networks'] = this.extend (depositWithdrawFees[code]['networks'], networkObject);
+                        parsedFee['networks'] = this.extend (this.safeDict (parsedFee, 'networks', {}), networkObject);
                     }
                 }
+                depositWithdrawFees[code] = parsedFee;
             }
         }
         return depositWithdrawFees;
     }
 
-    override parseDepositWithdrawFee (fee: any, currency: Currency = undefined): any {
-        const depositWithdrawFee = this.depositWithdrawFee ({});
+    override parseDepositWithdrawFee (fee: NullableDict, currency: Currency = undefined): any {
         const currencyCode = this.safeString (currency, 'code');
-        depositWithdrawFee['info'][currencyCode as string] = fee;
+        const info: Dict = {};
+        info[currencyCode as string] = fee;
+        const depositWithdrawFee = this.depositWithdrawFee (info);
         const networkId = this.safeString (fee, 'blockchain');
         const withdrawFee = this.safeNumber (fee, 'withdrawalFee');
         const withdrawResult: Dict = {
@@ -3154,10 +3621,12 @@ export default class poloniex extends Exchange {
         depositWithdrawFee['deposit'] = depositResult;
         const networkCode = this.networkIdToCode (networkId, this.safeString (currency, 'code'));
         if (networkCode !== undefined) {
-            depositWithdrawFee['networks'][networkCode] = {
+            const networks: Dict = {};
+            networks[networkCode] = {
                 'withdraw': withdrawResult,
                 'deposit': depositResult,
             };
+            depositWithdrawFee['networks'] = networks;
         }
         return depositWithdrawFee;
     }
@@ -3179,12 +3648,12 @@ export default class poloniex extends Exchange {
         if (code !== undefined) {
             currency = this.currency (code);
         }
-        const deposits = this.safeList (response, 'deposits', []);
+        const deposits: Dict[] = this.safeList (response, 'deposits', []);
         const transactions = this.parseTransactions (deposits, currency, since, limit);
         return this.filterByCurrencySinceLimit (transactions, code, since, limit);
     }
 
-    parseTransactionStatus (status: Str) {
+    parseTransactionStatus (status: Str): Str {
         const statuses: Dict = {
             'COMPLETE': 'ok',
             'COMPLETED': 'ok',
@@ -3235,26 +3704,30 @@ export default class poloniex extends Exchange {
         //     }
         //
         // if it's being parsed from "withdraw()" method, get the original response
+        let transactionValue: Dict = transaction;
         if ('withdrawNetworkEntry' in transaction) {
-            transaction = transaction['response'];
+            transactionValue = this.safeDict (transaction, 'response', {});
         }
-        const timestamp = this.safeTimestamp (transaction, 'timestamp');
-        const currencyId = this.safeString (transaction, 'currency');
+        const timestamp = this.safeTimestamp (transactionValue, 'timestamp');
+        const currencyId = this.safeString (transactionValue, 'currency');
         const code = this.safeCurrencyCode (currencyId);
-        let status = this.safeString (transaction, 'status', 'pending');
-        status = this.parseTransactionStatus (status) as string;
-        const txid = this.safeString (transaction, 'txid');
-        const type = ('withdrawalRequestsId' in transaction) ? 'withdrawal' : 'deposit';
-        const id = this.safeString2 (transaction, 'withdrawalRequestsId', 'depositNumber');
-        const address = this.safeString (transaction, 'address');
-        const tag = this.safeString (transaction, 'paymentID');
-        let amountString = this.safeString (transaction, 'amount');
-        const feeCostString = this.safeString (transaction, 'fee');
+        const rawStatus = this.safeString (transactionValue, 'status', 'pending');
+        const status = this.parseTransactionStatus (rawStatus);
+        const txid = this.safeString (transactionValue, 'txid');
+        let type: Str = 'deposit';
+        if (this.safeString (transactionValue, 'withdrawalRequestsId') !== undefined) {
+            type = 'withdrawal';
+        }
+        const id = this.safeString2 (transactionValue, 'withdrawalRequestsId', 'depositNumber');
+        const address = this.safeString (transactionValue, 'address');
+        const tag = this.safeString (transactionValue, 'paymentID');
+        let amountString = this.safeString (transactionValue, 'amount');
+        const feeCostString = this.safeString (transactionValue, 'fee');
         if (type === 'withdrawal') {
             amountString = Precise.stringSub (amountString, feeCostString);
         }
         return {
-            'info': transaction,
+            'info': transactionValue,
             'id': id,
             'currency': code,
             'amount': this.parseNumber (amountString),
@@ -3298,15 +3771,13 @@ export default class poloniex extends Exchange {
         }
         await this.loadMarkets ();
         const market = this.market (symbol);
-        let marginMode: Str = undefined;
-        [ marginMode, params ] = this.handleMarginModeAndParams ('setLeverage', params);
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('setLeverage', params);
         if (marginMode === undefined) {
             throw new ArgumentsRequired (this.id + ' setLeverage() requires a marginMode parameter "cross" or "isolated"');
         }
-        let hedged: Bool = undefined;
-        [ hedged, params ] = this.handleParamBool (params, 'hedged', false);
+        const [ hedged, paramsHedged ] = this.handleParamBool (paramsMarginMode, 'hedged', false);
         if (hedged === true) {
-            if (!('posSide' in params)) {
+            if (this.safeString (paramsHedged, 'posSide') === undefined) {
                 throw new ArgumentsRequired (this.id + ' setLeverage() requires a posSide parameter for hedged mode: "LONG" or "SHORT"');
             }
         }
@@ -3315,7 +3786,7 @@ export default class poloniex extends Exchange {
             'mgnMode': marginMode.toUpperCase (),
             'symbol': market['id'],
         };
-        const response = await this.swapPrivatePostV3PositionLeverage (this.extend (request, params));
+        const response = await this.swapPrivatePostV3PositionLeverage (this.extend (request, paramsHedged));
         return response;
     }
 
@@ -3334,13 +3805,12 @@ export default class poloniex extends Exchange {
         const request: Dict = {
             'symbol': market['id'],
         };
-        let marginMode: Str = undefined;
-        [ marginMode, params ] = this.handleMarginModeAndParams ('fetchLeverage', params);
+        const [ marginMode, paramsMarginMode ] = this.handleMarginModeAndParams ('fetchLeverage', params);
         if (marginMode === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchLeverage() requires a marginMode parameter "cross" or "isolated"');
         }
         request['mgnMode'] = marginMode.toUpperCase ();
-        const response = await this.swapPrivateGetV3PositionLeverages (this.extend (request, params));
+        const response = await this.swapPrivateGetV3PositionLeverages (this.extend (request, paramsMarginMode));
         //
         //  for one-way mode:
         //
@@ -3386,9 +3856,9 @@ export default class poloniex extends Exchange {
         let longLeverage: Int = undefined;
         let marketId: Str = undefined;
         let marginMode: Str = undefined;
-        const data = this.safeList (leverage, 'data', []);
+        const data: Dict[] = this.safeList (leverage, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict (data, i);
             marketId = this.safeString (entry, 'symbol');
             // mgnMode arrives upper case; parseOrder and parsePosition read the
             // same field with safeStringLower
@@ -3452,8 +3922,11 @@ export default class poloniex extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
-        const mode = hedged ? 'HEDGE' : 'ONE_WAY';
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
+        let mode: Str = 'ONE_WAY';
+        if (hedged) {
+            mode = 'HEDGE';
+        }
         const request: Dict = {
             'posMode': mode,
         };
@@ -3480,7 +3953,7 @@ export default class poloniex extends Exchange {
      */
     override async fetchPositions (symbols: Strings = undefined, params: Dict = {}): Promise<Position[]> {
         await this.loadMarkets ();
-        symbols = this.marketSymbols (symbols);
+        const symbolsNormalized: Strings = this.marketSymbols (symbols);
         const response = await this.swapPrivateGetV3TradePositionOpens (params);
         //
         //    {
@@ -3517,8 +3990,8 @@ export default class poloniex extends Exchange {
         //        ]
         //    }
         //
-        const positions = this.safeList (response, 'data', []);
-        return this.parsePositions (positions, symbols);
+        const positions: Dict[] = this.safeList (response, 'data', []);
+        return this.parsePositions (positions, symbolsNormalized);
     }
 
     override parsePosition (position: Dict, market: Market = undefined): Position {
@@ -3552,21 +4025,25 @@ export default class poloniex extends Exchange {
         //            }
         //
         const marketId = this.safeString (position, 'symbol');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const timestamp = this.safeInteger (position, 'cTime');
         const marginMode = this.safeStringLower (position, 'mgnMode');
         const leverage = this.safeString (position, 'lever');
         const initialMargin = this.safeString (position, 'im');
         const notional = Precise.stringMul (leverage, initialMargin);
-        const qty = this.safeString (position, 'qty');
-        const avgPrice = this.safeString (position, 'openAvgPx');
-        const collateral = Precise.stringMul (qty, avgPrice);
+        let positionMargin: Str = undefined;
+        let collateral: Str = undefined;
+        if (marginMode === 'isolated') {
+            positionMargin = this.omitZero (this.safeString (position, 'mgn'));
+            const upl = this.safeString (position, 'upl');
+            collateral = ((positionMargin !== undefined) && (upl !== undefined)) ? Precise.stringAdd (positionMargin, upl) : undefined;
+        }
         // todo: some more fields
         return this.safePosition ({
             'info': position,
             'id': undefined,
-            'symbol': market['symbol'],
-            'notional': notional,
+            'symbol': marketResolved['symbol'],
+            'notional': this.parseNumber (notional),
             'marginMode': marginMode,
             'liquidationPrice': this.safeNumber (position, 'liqPx'),
             'entryPrice': this.safeNumber (position, 'openAvgPx'),
@@ -3583,23 +4060,24 @@ export default class poloniex extends Exchange {
             'lastUpdateTimestamp': undefined,
             'maintenanceMargin': this.safeNumber (position, 'mm'),
             'maintenanceMarginPercentage': undefined,
-            'collateral': collateral,
-            'initialMargin': initialMargin,
+            'collateral': this.parseNumber (collateral),
+            'positionMargin': this.parseNumber (positionMargin),
+            'initialMargin': this.parseNumber (initialMargin),
             'initialMarginPercentage': undefined,
-            'leverage': parseInt (leverage as string),
+            'leverage': this.safeInteger (position, 'lever'),
             'marginRatio': this.safeNumber (position, 'mgnRatio'),
             'stopLossPrice': this.safeNumber (position, 'slTrgPx'),
             'takeProfitPrice': this.safeNumber (position, 'tpTrgPx'),
         });
     }
 
-    async modifyMarginHelper (symbol: string, amount: any, type: string, params: Dict = {}): Promise<MarginModification> {
+    async modifyMarginHelper (symbol: string, amount: Num, type: string, params: Dict = {}): Promise<MarginModification> {
         await this.loadMarkets ();
         const market = this.market (symbol);
-        amount = this.amountToPrecision (symbol, amount);
+        let amountResolved: any = this.amountToPrecision (symbol, amount);
         const request: Dict = {
             'symbol': market['id'],
-            'amt': Precise.stringAbs (amount),
+            'amt': Precise.stringAbs (amountResolved),
             'type': type.toUpperCase (), // 'ADD' or 'REDUCE'
         };
         // todo: hedged handling, tricky
@@ -3621,7 +4099,7 @@ export default class poloniex extends Exchange {
         // }
         //
         if (type === 'reduce') {
-            amount = Precise.stringAbs (amount);
+            amountResolved = Precise.stringAbs (amountResolved);
         }
         const data = this.safeDict (response, 'data');
         return this.parseMarginModification (data as Dict, market);
@@ -3629,12 +4107,12 @@ export default class poloniex extends Exchange {
 
     override parseMarginModification (data: Dict, market: Market = undefined): MarginModification {
         const marketId = this.safeString (data, 'symbol');
-        market = this.safeMarket (marketId, market);
+        const marketResolved: Market = this.safeMarket (marketId, market);
         const rawType = this.safeString (data, 'type');
         const type = (rawType === 'ADD') ? 'add' : 'reduce';
         return {
             'info': data,
-            'symbol': market['symbol'],
+            'symbol': marketResolved['symbol'],
             'type': type,
             'marginMode': undefined,
             'amount': this.safeNumber (data, 'amt'),
@@ -3656,7 +4134,8 @@ export default class poloniex extends Exchange {
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/?id=margin-structure}
      */
     override async reduceMargin (symbol: string, amount: number, params: Dict = {}): Promise<MarginModification> {
-        return await this.modifyMarginHelper (symbol, -amount, 'reduce', params);
+        // modifyMarginHelper sends Precise.stringAbs (amountToPrecision (amount)), so the sign is irrelevant
+        return await this.modifyMarginHelper (symbol, amount, 'reduce', params);
     }
 
     /**
@@ -3672,36 +4151,41 @@ export default class poloniex extends Exchange {
         return await this.modifyMarginHelper (symbol, amount, 'add', params);
     }
 
-    override nonce (): number {
+    override nonce (): int {
         return this.milliseconds ();
     }
 
-    override sign (path: any, api = 'public', method = 'GET', params: Dict = {}, headers: NullableDict = undefined, body: Str = undefined): Dict {
-        let url = this.urls['api']['spot'];
-        if (this.inArray (api, [ 'swapPublic', 'swapPrivate' ])) {
-            url = this.urls['api']['swap'];
-        }
+    override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
+        const apiName = api[0];
+        const isArray = Array.isArray (params);
         if (method === 'GET' && ('symbol' in params)) {
-            params['symbol'] = this.encodeURIComponent (params['symbol']); // handle symbols like 索拉拉/USDT'
+            params['symbol'] = this.encodeURIComponent (this.safeString (params, 'symbol')); // handle symbols like 索拉拉/USDT'
         }
         const query: Dict = this.omit (params, this.extractParams (path));
         const implodedPath = this.implodeParams (path, params);
-        if (api === 'public' || api === 'swapPublic') {
-            url += '/' + implodedPath;
+        let url: string = this.safeString (this.urls['api'], 'spot', '') + '/' + implodedPath;
+        if (this.inArray (apiName, [ 'swapPublic', 'swapPrivate' ])) {
+            url = this.safeString (this.urls['api'], 'swap', '') + '/' + implodedPath;
+        }
+        // keep `Object.keys (query).length` inline and evaluated lazily: PHP only rewrites that exact
+        // shape into count(x) (a hoisted key list becomes strlen() on an array) and the C#/Java key-list
+        // cast throws on a bare-list params (the batch endpoints pass one), so `isArray ||` guards it.
+        let bodyJson: Str = undefined;
+        let signedHeaders: NullableDict = undefined;
+        if (apiName === 'public' || apiName === 'swapPublic') {
             if (Object.keys (query).length > 0) {
-                url += '?' + this.urlencode (query);
+                url = url + '?' + this.urlencode (query);
             }
         } else {
             this.checkRequiredCredentials ();
-            const timestamp = this.nonce ().toString ();
+            const timestamp = this.numberToString (this.nonce ());
             let auth = method + "\n"; // eslint-disable-line quotes
-            url += '/' + implodedPath;
             auth += '/' + implodedPath;
             if ((method === 'POST') || (method === 'PUT') || (method === 'DELETE')) {
                 auth += "\n"; // eslint-disable-line quotes
-                if (Object.keys (query).length > 0) {
-                    body = this.json (query);
-                    auth += 'requestBody=' + body + '&';
+                if (isArray || Object.keys (query).length > 0) {
+                    bodyJson = this.json (query);
+                    auth += 'requestBody=' + bodyJson + '&';
                 }
                 auth += 'signTimestamp=' + timestamp;
             } else {
@@ -3709,21 +4193,22 @@ export default class poloniex extends Exchange {
                 sortedQuery = this.keysort (sortedQuery);
                 auth += "\n" + this.urlencode (sortedQuery); // eslint-disable-line quotes
                 if (Object.keys (query).length > 0) {
-                    url += '?' + this.urlencode (query);
+                    url = url + '?' + this.urlencode (query);
                 }
             }
-            const signature = this.hmac (this.encode (auth), this.encode (this.secret), sha256, 'base64');
-            headers = {
+            signedHeaders = {
                 'Content-Type': 'application/json',
                 'key': this.apiKey,
                 'signTimestamp': timestamp,
-                'signature': signature,
+                'signature': this.hmac (this.encode (auth), this.encode (this.secret), sha256, 'base64'),
             };
         }
-        return { 'url': url, 'method': method, 'body': body, 'headers': headers };
+        const bodyResolved: Str = bodyJson;
+        const headersResolved: NullableDict = signedHeaders;
+        return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: any, requestBody: any) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
@@ -3737,8 +4222,8 @@ export default class poloniex extends Exchange {
         if ((responseCode !== undefined) && (responseCode !== '200')) {
             const message = this.safeString2 (response, 'message', 'msg');
             const feedback = this.id + ' ' + body;
-            this.throwExactlyMatchedException (this.exceptions['exact'], responseCode, feedback);
             this.throwBroadlyMatchedException (this.exceptions['broad'], message, feedback);
+            this.throwExactlyMatchedException (this.exceptions['exact'], responseCode, feedback);
             throw new ExchangeError (feedback); // unknown message
         }
         return undefined;

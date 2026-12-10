@@ -1,33 +1,6 @@
-// Import collapsing for generated Java, shared by every generator that writes Java under
-// java/lib and java/tests (javaTranspiler.ts, generateJavaWrappers.ts, generateImplicitAPI.ts).
-//
-// The ast-transpiler Java printer spells the JDK collection types out in full at every use
-// site (`new java.util.HashMap<String, Object>()`, `java.util.List<Object>`,
-// `java.util.concurrent.CompletableFuture<Object>`, ...), and the typed-core pass spells the
-// CCXT unified types the same way (`CompletableFuture<io.github.ccxt.types.Ticker>`,
-// `.thenApply(io.github.ccxt.types.Ticker::new)`). The helpers below rewrite those references
-// to their simple names and add the matching single-type `import` declarations once at the top
-// of the compilation unit. They run at WRITE time, after every upstream regex pass (which still
-// match on the qualified spelling), so no pass and no pinned dependency needs patching.
-//
-// Scope is deliberately a closed allow-list of unambiguous names. A single-type import shadows
-// on-demand (`.*`) imports and same-package types (JLS 6.4.1), so the rewrite can only change
-// resolution if a nested type of the same simple name is inherited into the class body — no
-// generated or hand-written type under java/ (including nested types, tests, examples, cli),
-// no java.lang / java.util / java.security / io.netty.channel type and no exchange, ws, base
-// or error class is named like any entry below
-// (`grep -rE '\b(class|interface|enum|record)\s+(List|Map|Order|...)\b' java/`).
-// Wildcard imports are never emitted: they would re-introduce exactly that ambiguity.
-// Deliberately NOT collapsed (ambiguity or <60 uses): Function, Set, Map.Entry,
-// ConcurrentHashMap, Callable, Collections, Locale, Base64, zip.*, io.github.ccxt.ws.*.
-//
-// The rewrite is source-aware: string / char / text-block literals, `//` and `/* */` comments
-// and existing `import` declarations are left untouched, so it is idempotent and cannot
-// corrupt an already-shortened file or a literal that happens to mention a package name.
-// A reference to a type of the compilation unit's own package (its `package` declaration) is
-// shortened without an import: the package is already in scope (JLS 6.3).
-// This module has no dependencies on purpose: the standalone generators import it without
-// pulling in the transpiler driver.
+// Import collapsing for generated Java (javaTranspiler.ts, generateJavaWrappers.ts, generateImplicitAPI.ts):
+// rewrites a closed allow-list of unambiguous qualified names (no java/ type shares a simple name;
+// wildcards never emitted) to simple names plus single-type imports, outside literals/comments/imports.
 export const JAVA_UTIL_IMPORTS: Record<string, string> = {
     'ArrayList': 'java.util.ArrayList',
     'Arrays': 'java.util.Arrays',
@@ -39,6 +12,13 @@ export const JAVA_UTIL_IMPORTS: Record<string, string> = {
     'Collectors': 'java.util.stream.Collectors',
 };
 
+// JDK types the printer already spells by SIMPLE name (it never qualifies them), so the
+// qualified-name collapse above never sees them and applyJavaImports must import them on sight.
+// e.g. a local typed by a base method that returns java.math.BigInteger (modPow).
+export const JAVA_BARE_SIMPLE_IMPORTS: Record<string, string> = {
+    'BigInteger': 'java.math.BigInteger',
+};
+
 // Unified types (java/lib/src/main/java/io/github/ccxt/types) the typed cores and surfaces
 // reference by qualified name. Closed list: a new type stays qualified until it is audited.
 export const CCXT_TYPE_NAMES: readonly string[] = [
@@ -48,7 +28,7 @@ export const CCXT_TYPE_NAMES: readonly string[] = [
     'IsolatedBorrowRate', 'IsolatedBorrowRates', 'LastPrices', 'LedgerEntry', 'Leverage',
     'LeverageTier', 'LeverageTiers', 'Leverages', 'Liquidation', 'LongShortRatio', 'MarginLoan',
     'MarginMode', 'MarginModes', 'MarginModification', 'MarketInterface', 'OHLCV', 'OpenInterest',
-    'OpenInterests', 'Option', 'OptionChain', 'Order', 'OrderBook', 'OrderBooks', 'Position',
+    'OpenInterests', 'Option', 'OptionChain', 'Order', 'OrderBook', 'OrderBookL3', 'OrderBooks', 'Pair', 'Position',
     'PositionModeInfo', 'PredictionEvent', 'PredictionOpenInterest', 'PredictionOrder',
     'PredictionOrderBook', 'PredictionPosition', 'PredictionSettlement', 'PredictionTicker',
     'PredictionTickers', 'PredictionTrade', 'PredictionTradingFee', 'Status', 'Ticker', 'Tickers',
@@ -64,13 +44,8 @@ export const CCXT_TYPE_IMPORTS: Record<string, string> = Object.fromEntries (
 // simple name -> fully-qualified name, every collapsed type
 export const JAVA_IMPORTS: Record<string, string> = { ...JAVA_UTIL_IMPORTS, ...CCXT_TYPE_IMPORTS };
 
-// Native spelling of the `Helpers.toTypedList` runtime helper: the element type of a typed-list
-// return is statically known to the generator (TS return annotation), so the raw list is mapped
-// through the typed constructor reference inline. `res` is the raw result the call site holds;
-// the expression is the helper's body verbatim (the cast to `List<?>` erases identically), so
-// null / non-list / element behaviour matches. `List<?>` rather than `List<Object>`: the raw
-// future may already be statically typed (`List<Order>`), from which `List<Object>` is
-// inconvertible.
+// Native body of `Helpers.toTypedList` for a statically known element type; `List<?>` because
+// the raw future may already be typed (`List<Order>`), from which `List<Object>` is inconvertible.
 export function nativeTypedList (elementType: string, rawVar = 'res'): string {
     return `((java.util.List<?>) ${rawVar}).stream().map(${elementType}::new).collect(java.util.stream.Collectors.toList())`;
 }
@@ -128,11 +103,8 @@ function isCoveredByExistingImport (fqn: string, existing: Set<string>): boolean
     return existing.has (fqn) || existing.has (packageOf (fqn) + '.*');
 }
 
-// Add `import <fqn>;` for every name in `fqns` that the compilation unit does not already import
-// (explicitly, via an on-demand import of the same package, or because the type lives in the
-// unit's own package). New declarations are appended, sorted, directly after the last existing
-// import — or after the `package` line when the file has no imports yet — so the output is
-// stable across repeated runs.
+// Add `import <fqn>;` for every name not already imported (explicitly, on demand, or own package),
+// sorted, after the last import or else after the `package` line.
 export function ensureJavaImports (source: string, fqns: string[]): string {
     const existing = new Set<string> ();
     let lastImportEnd = -1;
@@ -194,5 +166,28 @@ export function applyJavaImports (source: string, importSimpleNames = false): st
             imports.add (fqn);
         }
     }
+    for (const fqn of javaBareSimpleImports (shortened.source)) {
+        imports.add (fqn);
+    }
     return ensureJavaImports (shortened.source, Array.from (imports).sort ());
+}
+
+// Group 1: a skipped region. Group 2: a JAVA_BARE_SIMPLE_IMPORTS name used as a type.
+const JAVA_BARE_SIMPLE_NAME_RE = new RegExp (
+    '(' + SKIPPED_REGION_PATTERN + ')'
+    + '|(?<![\\w.])(' + Object.keys (JAVA_BARE_SIMPLE_IMPORTS).join ('|') + ')\\b',
+    'gm'
+);
+
+// Imports for the JDK types the printer emits by simple name only (see JAVA_BARE_SIMPLE_IMPORTS).
+function javaBareSimpleImports (source: string): string[] {
+    const needed = new Set<string> ();
+    let m: RegExpExecArray | null;
+    JAVA_BARE_SIMPLE_NAME_RE.lastIndex = 0;
+    while ((m = JAVA_BARE_SIMPLE_NAME_RE.exec (source)) !== null) {
+        if (m[2] !== undefined) {
+            needed.add (JAVA_BARE_SIMPLE_IMPORTS[m[2]]);
+        }
+    }
+    return Array.from (needed).sort ();
 }

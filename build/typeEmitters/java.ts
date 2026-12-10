@@ -95,7 +95,8 @@ const VIEW_BASES: Record<string, boolean> = {
  */
 const SKIPPED: Record<string, string> = {
     'OrderBook': 'bespoke constructor (unwraps io.github.ccxt.ws.WsOrderBook and guards null data) - no drift against TS',
-    'Balances': 'bespoke constructor (flattens free/used/total sub-maps and the per-currency Balance rows)',
+    'OrderBookL3': 'bespoke constructor (mixed [Double, Double, String] rows, guards null data)',
+    'Balances': 'bespoke constructor (flattens free/used/total/debt sub-maps and the per-currency Balance rows)',
     'Network': 'no TS declaration (models an entry of CurrencyInterface.networks, typed Dictionary<any> in TS)',
     'NetworkLimits': 'no TS declaration (nested inside the Java-only Network POJO)',
 };
@@ -115,9 +116,9 @@ interface ExistingFile {
     fields: ExistingField[];
     fieldByName: Record<string, ExistingField>;
     ctorAnnotated: boolean;
-    /** true when the constructor starts with `Map<String, Object> data = TypeHelper.toMap(raw);` */
+    /** true when the constructor starts with `super(raw);` (a TypedMap view) */
     mapCtor: boolean;
-    /** object-typed fields constructed via `data.containsKey(...)` rather than `TypeHelper.safeValue` */
+    /** object-typed fields constructed via `this.raw.containsKey(...)` rather than `this.raw.get(...)` */
     containsKeyStyle: Record<string, boolean>;
     /** hand-written members after the constructor, verbatim */
     tail: string[];
@@ -198,10 +199,9 @@ function readExisting (absolutePath: string, className: string): ExistingFile | 
         }
     }
     const containsKeyStyle: Record<string, boolean> = {};
-    const ctorBodyStart = lines[ctorLine + 1] === BODY + 'super(raw);' ? ctorLine + 2 : ctorLine + 1;
-    const mapCtor = lines[ctorBodyStart] === BODY + 'Map<String, Object> data = TypeHelper.toMap(raw);';
+    const mapCtor = lines[ctorLine + 1] === BODY + 'super(raw);';
     for (let i = ctorLine + 1; i < ctorEnd; i++) {
-        const assign = lines[i].match (/^ {8}this\.([A-Za-z0-9_]+) = data\.containsKey\(/);
+        const assign = lines[i].match (/^ {8}this\.([A-Za-z0-9_]+) = (?:data|this\.raw)\.containsKey\(/);
         if (assign !== null) {
             containsKeyStyle[assign[1]] = true;
         }
@@ -276,7 +276,7 @@ function scalarFor (tsType: string, fieldName: string): Scalar | undefined {
         }
         return { 'javaType': 'Double', 'accessor': 'safeFloat' };
     }
-    if (t === 'Str' || t === 'string' || t === 'OrderSide' || t === 'OrderType' || t === 'MarketType' || t === 'SubType') {
+    if (t === 'Str' || t === 'string' || t === 'OrderSide' || t === 'OrderType' || t === 'MarketType' || t === 'SubType' || t === 'DefaultType' || t === 'DefaultSubType' || t === 'NetworkCode') {
         return { 'javaType': 'String', 'accessor': 'safeString' };
     }
     if (t === 'Bool' || t === 'boolean') {
@@ -337,17 +337,28 @@ interface Emitted { javaType: string; statements: string[]; needsCollectors: boo
 
 function renderField (ir: TypesIR, field: IRField, javaName: string, existing: ExistingField | undefined, containsKey: boolean): Emitted | undefined {
     const key = unquote (field.name);
-    const raw = javaName + 'Raw';
     // `info` is the raw exchange payload; every other `any` member is a passthrough param bag
     if (stripNullish (field.tsType) === 'any') {
         if (key === 'info') {
-            return { 'javaType': 'Map<String, Object>', 'statements': [ BODY + 'this.info = TypeHelper.getInfo(data);' ], 'needsCollectors': false };
+            return {
+                'javaType': 'Map<String, Object>',
+                'statements': [
+                    BODY + 'if (this.raw.get("info") instanceof Map<?, ?> infoMap) {',
+                    BODY + INDENT + 'this.info = new LinkedHashMap<>();',
+                    BODY + INDENT + 'for (Map.Entry<?, ?> entry : infoMap.entrySet()) {',
+                    BODY + INDENT + INDENT + 'this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());',
+                    BODY + INDENT + '}',
+                    BODY + '}',
+                ],
+                'needsCollectors': false,
+            };
         }
         return {
             'javaType': 'Map<String, Object>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'this.' + javaName + ' = ' + raw + ' instanceof Map ? (Map<String, Object>) ' + raw + ' : null;',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + INDENT + 'this.' + javaName + ' = (Map<String, Object>) ' + javaName + 'Map;',
+                BODY + '}',
             ],
             'needsCollectors': false,
         };
@@ -359,17 +370,34 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
         return {
             'javaType': 'Map<String, Object>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'this.' + javaName + ' = ' + raw + ' instanceof Map ? (Map<String, Object>) ' + raw + ' : null;',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + INDENT + 'this.' + javaName + ' = (Map<String, Object>) ' + javaName + 'Map;',
+                BODY + '}',
             ],
+            'needsCollectors': false,
+        };
+    }
+    // a required bare `boolean` is never undefined: a primitive Java boolean
+    if (!field.optional && (field.tsType.trim () === 'boolean')) {
+        return {
+            'javaType': 'boolean',
+            'statements': [ BODY + 'this.' + javaName + ' = Boolean.TRUE.equals(this.raw.get("' + key + '"));' ],
             'needsCollectors': false,
         };
     }
     const scalar = scalarFor (field.tsType, key);
     if (scalar !== undefined) {
+        let expr: string;
+        if (scalar.accessor === 'safeString') {
+            expr = 'this.raw.get("' + key + '") instanceof String s && !s.isEmpty() ? s : null';
+        } else if (scalar.accessor === 'safeBool') {
+            expr = 'this.raw.get("' + key + '") instanceof Boolean b ? b : null';
+        } else {
+            expr = 'TypeHelper.' + scalar.accessor + '(this.raw, "' + key + '")';
+        }
         return {
             'javaType': scalar.javaType,
-            'statements': [ BODY + 'this.' + javaName + ' = TypeHelper.' + scalar.accessor + '(data, "' + key + '");' ],
+            'statements': [ BODY + 'this.' + javaName + ' = ' + expr + ';' ],
             'needsCollectors': false,
         };
     }
@@ -378,7 +406,7 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
         if (isNumericTuple (element)) {
             return {
                 'javaType': 'List<List<Double>>',
-                'statements': [ BODY + 'this.' + javaName + ' = parseEntries(data.get("' + key + '"));' ],
+                'statements': [ BODY + 'this.' + javaName + ' = parseEntries(this.raw.get("' + key + '"));' ],
                 'needsCollectors': false,
             };
         }
@@ -386,9 +414,8 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
             return {
                 'javaType': 'List<String>',
                 'statements': [
-                    BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                    BODY + 'if (' + raw + ' instanceof List<?> ' + javaName + 'List) {',
-                    BODY + INDENT + 'this.' + javaName + ' = ((List<Object>) ' + javaName + 'List).stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());',
+                    BODY + 'if (this.raw.get("' + key + '") instanceof List<?> ' + javaName + 'List) {',
+                    BODY + INDENT + 'this.' + javaName + ' = ' + javaName + 'List.stream().filter(t -> t instanceof String).map(t -> (String) t).collect(Collectors.toList());',
                     BODY + '}',
                 ],
                 'needsCollectors': true,
@@ -399,9 +426,8 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
             return {
                 'javaType': 'List<' + elementClass + '>',
                 'statements': [
-                    BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                    BODY + 'if (' + raw + ' instanceof List<?> ' + javaName + 'List) {',
-                    BODY + INDENT + 'this.' + javaName + ' = ((List<Object>) ' + javaName + 'List).stream().map(' + elementClass + '::new).collect(Collectors.toList());',
+                    BODY + 'if (this.raw.get("' + key + '") instanceof List<?> ' + javaName + 'List) {',
+                    BODY + INDENT + 'this.' + javaName + ' = ' + javaName + 'List.stream().map(' + elementClass + '::new).collect(Collectors.toList());',
                     BODY + '}',
                 ],
                 'needsCollectors': true,
@@ -422,11 +448,10 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
         return {
             'javaType': 'Map<String, ' + elementClass + '>',
             'statements': [
-                BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-                BODY + 'if (' + raw + ' instanceof Map<?, ?> ' + javaName + 'Map) {',
+                BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
                 BODY + INDENT + 'this.' + javaName + ' = new LinkedHashMap<>();',
-                BODY + INDENT + 'for (Map.Entry<String, Object> entry : ((Map<String, Object>) ' + javaName + 'Map).entrySet()) {',
-                BODY + INDENT + INDENT + 'this.' + javaName + '.put(entry.getKey(), new ' + elementClass + '(entry.getValue()));',
+                BODY + INDENT + 'for (Map.Entry<?, ?> entry : ' + javaName + 'Map.entrySet()) {',
+                BODY + INDENT + INDENT + 'this.' + javaName + '.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), new ' + elementClass + '(entry.getValue()));',
                 BODY + INDENT + '}',
                 BODY + '}',
             ],
@@ -444,15 +469,16 @@ function renderField (ir: TypesIR, field: IRField, javaName: string, existing: E
     if (containsKey) {
         return {
             'javaType': objectClass,
-            'statements': [ BODY + 'this.' + javaName + ' = data.containsKey("' + key + '") && data.get("' + key + '") != null ? new ' + objectClass + '(data.get("' + key + '")) : null;' ],
+            'statements': [ BODY + 'this.' + javaName + ' = this.raw.containsKey("' + key + '") && this.raw.get("' + key + '") != null ? new ' + objectClass + '(this.raw.get("' + key + '")) : null;' ],
             'needsCollectors': false,
         };
     }
     return {
         'javaType': objectClass,
         'statements': [
-            BODY + 'Object ' + raw + ' = TypeHelper.safeValue(data, "' + key + '");',
-            BODY + 'this.' + javaName + ' = ' + raw + ' != null ? new ' + objectClass + '(' + raw + ') : null;',
+            BODY + 'if (this.raw.get("' + key + '") instanceof Map<?, ?> ' + javaName + 'Map) {',
+            BODY + INDENT + 'this.' + javaName + ' = new ' + objectClass + '(' + javaName + 'Map);',
+            BODY + '}',
         ],
         'needsCollectors': false,
     };
@@ -533,10 +559,10 @@ function renderTuple (type: IRType, existing: ExistingFile | undefined): string 
         const name = names[i];
         const isTimestamp = /timestamp$/i.test (name);
         const javaType = isTimestamp ? 'Long' : 'Double';
-        const accessor = isTimestamp ? 'safeIntegerAt' : 'safeFloatAt';
+        const conversion = isTimestamp ? 'n.longValue()' : 'n.doubleValue()';
         const suffix = existing !== undefined && existing.fieldByName[name] !== undefined ? existing.fieldByName[name].commentSuffix : '';
         fieldLines.push (INDENT + 'public ' + javaType + ' ' + name + ';' + suffix);
-        bodyLines.push (BODY + 'this.' + name + ' = TypeHelper.' + accessor + '(raw, ' + i.toString () + ');');
+        bodyLines.push (BODY + 'this.' + name + ' = this.raw.size() > ' + i.toString () + ' && this.raw.get(' + i.toString () + ') instanceof Number n ? ' + conversion + ' : null;');
     }
     const out: string[] = [ 'package io.github.ccxt.types;', '' ];
     if (existing !== undefined && existing.classLeading.length > 0) {
@@ -590,7 +616,7 @@ function renderInterface (ir: TypesIR, className: string, fields: IRField[], exi
         bodyLines.push (...emitted.statements);
     }
     const out: string[] = [ 'package io.github.ccxt.types;', '' ];
-    const importSource = fieldLines.join ('\n') + '\n' + bodyLines.join ('\n') + '\n' + (existing === undefined ? '' : existing.tail.join ('\n')) + '\nMap<String, Object> data';
+    const importSource = fieldLines.join ('\n') + '\n' + bodyLines.join ('\n') + '\n' + (existing === undefined ? '' : existing.tail.join ('\n'));
     const imports = computeImports (importSource);
     if (imports.length > 0) {
         for (let i = 0; i < imports.length; i++) {
@@ -609,7 +635,6 @@ function renderInterface (ir: TypesIR, className: string, fields: IRField[], exi
     }
     out.push (INDENT + 'public ' + className + '(Object raw) {');
     out.push (BODY + 'super(raw);');
-    out.push (BODY + 'Map<String, Object> data = TypeHelper.toMap(raw);');
     out.push (...bodyLines);
     out.push (INDENT + '}');
     if (existing !== undefined && existing.tail.length > 0) {
@@ -760,16 +785,20 @@ function renderNewDictionary (className: string, elementClass: string, elementIs
     out.push (INDENT + '@SuppressWarnings("unchecked")');
     out.push (INDENT + 'public ' + className + '(Object raw) {');
     out.push (BODY + 'super(raw);');
-    out.push (BODY + 'Map<String, Object> data = TypeHelper.toMap(raw);');
     if (hasInfo) {
-        out.push (BODY + 'this.info = TypeHelper.getInfo(data);');
+        out.push (BODY + 'if (this.raw.get("info") instanceof Map<?, ?> infoMap) {');
+        out.push (BODY + INDENT + 'this.info = new LinkedHashMap<>();');
+        out.push (BODY + INDENT + 'for (Map.Entry<?, ?> entry : infoMap.entrySet()) {');
+        out.push (BODY + INDENT + INDENT + 'this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());');
+        out.push (BODY + INDENT + '}');
+        out.push (BODY + '}');
     }
     out.push (BODY + 'this.' + fieldName + ' = new LinkedHashMap<>();');
-    out.push (BODY + 'for (Map.Entry<String, Object> entry : data.entrySet()) {');
+    out.push (BODY + 'for (Map.Entry<String, Object> entry : this.raw.entrySet()) {');
     if (elementIsList) {
         out.push (BODY + INDENT + 'if (entry.getValue() instanceof List<?> list) {');
         out.push (BODY + INDENT + INDENT + 'this.' + fieldName + '.put(entry.getKey(),');
-        out.push (BODY + INDENT + INDENT + INDENT + '((List<Object>) list).stream().map(' + elementClass + '::new).collect(Collectors.toList()));');
+        out.push (BODY + INDENT + INDENT + INDENT + 'list.stream().map(' + elementClass + '::new).collect(Collectors.toList()));');
         out.push (BODY + INDENT + '}');
     } else if (skipInfo) {
         out.push (BODY + INDENT + 'if (!"info".equals(entry.getKey())) {');
@@ -812,6 +841,46 @@ function requiredClasses (repoRoot: string): string[] {
         return [];
     }
     return names.map ((n) => n.slice (1, -1));
+}
+
+// string-literal union aliases emitted as Java enums carrying the TS literal via getValue()
+const STRING_ENUMS = [ 'DefaultType', 'DefaultSubType' ];
+
+function renderStringEnum (name: string, members: string[]): string {
+    const literals = members.map ((m) => m.trim ()).filter ((m) => m.startsWith ("'")).map ((m) => m.slice (1, -1));
+    const constants = literals.map ((v) => '    ' + v.replace (/[^A-Za-z0-9]/g, '_').toUpperCase () + '("' + v + '")');
+    return [
+        'package io.github.ccxt.types;',
+        '',
+        'public enum ' + name + ' {',
+        constants.join (',\n') + ';',
+        '',
+        '    private final String value;',
+        '',
+        '    ' + name + '(String value) {',
+        '        this.value = value;',
+        '    }',
+        '',
+        '    public String getValue() {',
+        '        return this.value;',
+        '    }',
+        '',
+        '    @Override',
+        '    public String toString() {',
+        '        return this.value;',
+        '    }',
+        '',
+        '    public static ' + name + ' fromValue(String value) {',
+        '        for (' + name + ' item : values()) {',
+        '            if (item.value.equals(value)) {',
+        '                return item;',
+        '            }',
+        '        }',
+        '        return null;',
+        '    }',
+        '}',
+        '',
+    ].join ('\n');
 }
 
 function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
@@ -893,7 +962,7 @@ function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
             }
         } else if (declaration !== undefined && declaration.kind === 'interface') {
             if (existing !== undefined && !existing.mapCtor) {
-                // no plain `TypeHelper.toMap(raw)` constructor to regenerate against
+                // no plain TypedMap constructor to regenerate against
                 continue;
             }
             contents = renderInterface (ir, className, declaration.fields, existing);
@@ -918,10 +987,24 @@ function emit (ir: TypesIR, repoRoot: string): EmitterOutput[] {
             'changed': existing === undefined ? [ className + ' (new)' ] : (contents === existing.text ? [] : [ className ]),
         });
     }
+    for (let i = 0; i < STRING_ENUMS.length; i++) {
+        const name = STRING_ENUMS[i];
+        const declaration = ir.byName[name];
+        if (declaration === undefined || declaration.kind !== 'alias' || declaration.unionMembers.length === 0) {
+            continue;
+        }
+        const relative = path.join (TYPES_DIR, name + '.java');
+        const absolute = path.join (repoRoot, relative);
+        const contents = ensureGeneratedBanner (renderStringEnum (name, declaration.unionMembers), '//');
+        const before = fs.existsSync (absolute) ? fs.readFileSync (absolute, 'utf8') : undefined;
+        emitted[name] = true;
+        outputs.push ({ 'path': relative, 'contents': contents, 'changed': before === undefined ? [ name + ' (new)' ] : (before === contents ? [] : [ name ]) });
+    }
     // Delete any .java under types/ that is not owned by types.ts (or the hand-written
     // keep list). Banner is not required — a stale file without a banner is still deleted
     // if it has no TS counterpart. TypeHelper + SKIPPED (OrderBook, Balances, Network*) stay.
-    const allowed: Record<string, boolean> = { 'TypeHelper': true };
+    // Pair: hand-written generic tuple used by generated exchange code, no types.ts counterpart.
+    const allowed: Record<string, boolean> = { 'TypeHelper': true, 'Pair': true };
     for (let i = 0; i < Object.keys (VIEW_BASES).length; i++) {
         allowed[Object.keys (VIEW_BASES)[i]] = true;
     }

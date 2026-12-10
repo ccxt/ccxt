@@ -7,13 +7,12 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"sync"
 	"time"
 )
 
 // Utility functions for safe extraction from maps
 func SafeFloatTyped(m any, key any) *float64 {
-	res := derefScalar(SafeFloat(m, key, math.NaN()))
+	res := SafeFloat(m, key, math.NaN())
 
 	if resFloat, ok := res.(float64); ok {
 		if math.IsNaN(resFloat) {
@@ -25,23 +24,15 @@ func SafeFloatTyped(m any, key any) *float64 {
 }
 
 func SafeStringTyped(m any, key any) *string {
-	res := derefScalar(SafeString(m, key, nil))
+	res := SafeString(m, key, nil)
 	if resStr, ok := res.(string); ok {
 		return &resStr
 	}
 	return nil
 }
 
-func SafeBoolTyp(m any, key any) *bool {
-	res := derefScalar(SafeBool(m, key, false))
-	if resBool, ok := res.(bool); ok {
-		return &resBool
-	}
-	return nil
-}
-
 func SafeInt64Typed(m any, key any) *int64 {
-	res := derefScalar(SafeInteger(m, key, nil))
+	res := SafeInteger(m, key, nil)
 	if resInt, ok := res.(int64); ok {
 		return &resInt
 	}
@@ -49,204 +40,240 @@ func SafeInt64Typed(m any, key any) *int64 {
 }
 
 func SafeBoolTyped(m any, key any) *bool {
-	res := derefScalar(SafeBool(m, key, nil))
+	res := SafeBool(m, key, nil)
 	if resBool, ok := res.(bool); ok {
 		return &resBool
 	}
 	return nil
 }
 
-func SafeMapToMap(sm *sync.Map) map[string]any {
-	if sm == nil {
-		return nil
-	}
-	result := make(map[string]any)
-	sm.Range(func(key, value any) bool {
-		if strKey, ok := key.(string); ok {
-			result[strKey] = value
+// SafeList2Typed mirrors SafeList2's admit-set for a local declared []any: the first member
+// key1/key2 holds that is neither nil nor a non-array, the caller's default otherwise.
+func SafeList2Typed(m any, key1 any, key2 any, optionalArgs ...any) []any {
+	defaultValue := GetArg(optionalArgs, 0, nil)
+	isArr := func(v any) bool {
+		switch v.(type) {
+		case []any, [][]any, IOrderBookSide, []map[string]any, ListCache, []string, []bool, []int, []int8, []int16, []int32, []int64, []float32, []float64, []uint, []uint8, []uint16, []uint32, []uint64:
+			return true
 		}
-		return true
-	})
-	return result
+		return false
+	}
+	value := SafeValue(m, key1, nil)
+	if isArr(value) {
+		return listValueToTypedSlice(value)
+	}
+	value = SafeValue(m, key2, nil)
+	if isArr(value) {
+		return listValueToTypedSlice(value)
+	}
+	return listValueToTypedSlice(defaultValue)
 }
 
-// SafeMapTyped reads a free-form dictionary member (TS `Dict`), nil when absent or not a map.
-func SafeMapTyped(m any, key any) map[string]any {
-	res := SafeValue(m, key, nil)
-	if res == nil {
+func boxTypedSlice[T any](s []T) []any {
+	out := make([]any, len(s))
+	for i, v := range s {
+		out[i] = v
+	}
+	return out
+}
+
+// listValueToTypedSlice converts concrete list values into a []any of the same length and elements.
+func listValueToTypedSlice(value any) []any {
+	switch s := derefScalar(value).(type) {
+	case nil:
 		return nil
-	}
-	if asMap, ok := res.(map[string]any); ok {
-		return asMap
-	}
-	if asSyncMap, ok := res.(*sync.Map); ok {
-		return SafeMapToMap(asSyncMap)
+	case []any:
+		return s
+	case IOrderBookSide:
+		return boxTypedSlice(s.GetData())
+	case IArrayCache:
+		return s.ToArray()
+	case [][]any:
+		return boxTypedSlice(s)
+	case []map[string]any:
+		return boxTypedSlice(s)
+	case []string:
+		return boxTypedSlice(s)
+	case []bool:
+		return boxTypedSlice(s)
+	case []int:
+		return boxTypedSlice(s)
+	case []int8:
+		return boxTypedSlice(s)
+	case []int16:
+		return boxTypedSlice(s)
+	case []int32:
+		return boxTypedSlice(s)
+	case []int64:
+		return boxTypedSlice(s)
+	case []float32:
+		return boxTypedSlice(s)
+	case []float64:
+		return boxTypedSlice(s)
+	case []uint:
+		return boxTypedSlice(s)
+	case []uint8:
+		return boxTypedSlice(s)
+	case []uint16:
+		return boxTypedSlice(s)
+	case []uint32:
+		return boxTypedSlice(s)
+	case []uint64:
+		return boxTypedSlice(s)
 	}
 	return nil
 }
 
-// SafeListTyped reads a free-form list member (TS `Array`) for a local declared `[]any`: the
-// member SafeList returns, with every array kind IsArray admits handed back as a []any of the
-// same length and elements, and nil when the member is absent or not array-like.
-func SafeListTyped(m any, key any) []any {
-	res := derefScalar(SafeValue(m, key, nil))
-	if res == nil {
-		return nil
-	}
-	if asSlice, ok := res.([]any); ok {
-		return asSlice
-	}
-	if slicePtr, ok := res.(*[]any); ok {
-		if slicePtr == nil {
-			return nil
-		}
-		return *slicePtr
-	}
-	if obs, ok := res.(IOrderBookSide); ok {
-		asSlice, _ := castToSlice(obs.GetData())
-		return asSlice
-	}
-	if cache, ok := res.(IArrayCache); ok {
-		asSlice, _ := castToSlice(cache.ToArray())
-		return asSlice
-	}
-	asSlice, _ := castToSlice(res)
-	return asSlice
-}
-
 // MarketInterface struct
 type MarketInterface struct {
-	Info           map[string]any
-	Id             *string
-	UppercaseId    *string
-	LowercaseId    *string
-	Symbol         *string
-	BaseCurrency   *string
-	QuoteCurrency  *string
-	BaseId         *string
-	QuoteId        *string
-	Active         *bool
-	Type           *string
-	Spot           *bool
-	Margin         *bool
-	Swap           *bool
-	Future         *bool
-	Option         *bool
-	Index          *bool
-	Stock          *bool
-	Contract       *bool
-	Settle         *string
-	SettleId       *string
-	ContractSize   *float64
-	Linear         *bool
-	Inverse        *bool
-	Quanto         *bool
-	Expiry         *int64
-	ExpiryDatetime *string
-	Strike         *float64
-	OptionType     *string
-	Taker          *float64
-	Maker          *float64
-	Precision      Precision
-	Limits         Limits
-	Created        *int64
-	NumericId      *float64
-	SubType        *string
-	Prediction     *bool
-	Percentage     *bool
-	TierBased      *bool
-	FeeSide        *string
-	MarginModes    *MarketMarginModes
-	Outcomes       []PredictionOutcome
+	Info            any
+	Market          *string
+	MarketType      *string
+	ExecutionModel  *string
+	Collateral      *string
+	Resolved        *bool
+	ResolvedOutcome *string
+	Id              *string
+	UppercaseId     *string
+	LowercaseId     *string
+	Symbol          string
+	BaseCurrency    string
+	QuoteCurrency   string
+	BaseId          *string
+	QuoteId         *string
+	Active          *bool
+	Type            *string
+	Spot            bool
+	Margin          *bool
+	Swap            bool
+	Future          bool
+	Option          bool
+	Index           *bool
+	Stock           *bool
+	Contract        bool
+	Settle          *string
+	SettleId        *string
+	ContractSize    *float64
+	Linear          *bool
+	Inverse         *bool
+	Quanto          *bool
+	Expiry          *int64
+	ExpiryDatetime  *string
+	Strike          *float64
+	OptionType      *string
+	Taker           *float64
+	Maker           *float64
+	Precision       Precision
+	Limits          Limits
+	Created         *int64
+	BaseName        *string
+	Id2             *string
+	Product         *string
+	InstIdCode      *int64
+	Tiers           map[string]any
+	NumericId       *float64
+	SubType         *string
+	Prediction      *bool
+	Percentage      *bool
+	TierBased       *bool
+	FeeSide         *string
+	MarginModes     *MarketMarginModes
+	Outcomes        []PredictionOutcome
+	MarketId        *string
 }
 
 // CreateMarketInterface initializes the MarketInterface struct
-func NewMarketInterface(data any) MarketInterface {
+func NewMarketInterface(data map[string]any) MarketInterface {
 	if data == nil {
 		return MarketInterface{}
 	}
 
-	m := data.(map[string]any)
+	m := data
 
 	// Handle limits if present
 	var limits Limits
-	if v, ok := m["limits"]; ok {
-		limits = NewLimits(v)
+	if _, ok := m["limits"]; ok {
+		limitsMap, _ := m["limits"].(map[string]any)
+		limits = NewLimits(limitsMap)
 	}
 
 	// Handle precision if present
 	var precision Precision
-	if v, ok := m["precision"]; ok && v != nil {
+	if v, ok := m["precision"].(map[string]any); ok {
 		precision = NewPrecision(v)
 	}
 
 	// Handle marginModes if present
 	var marginModes *MarketMarginModes
-	if v, ok := m["marginModes"]; ok && v != nil {
-		if marginModesMap, ok := v.(map[string]any); ok {
-			marginModesValue := NewMarketMarginModes(marginModesMap)
-			marginModes = &marginModesValue
-		}
+	if marginModesMap, ok := m["marginModes"].(map[string]any); ok && marginModesMap != nil {
+		marginModesValue := NewMarketMarginModes(marginModesMap)
+		marginModes = &marginModesValue
 	}
 
+	tiers, _ := m["tiers"].(map[string]any)
 	return MarketInterface{
-		Info:           m,
-		Id:             SafeStringTyped(m, "id"),
-		UppercaseId:    SafeStringTyped(m, "uppercaseId"),
-		LowercaseId:    SafeStringTyped(m, "lowercaseId"),
-		Symbol:         SafeStringTyped(m, "symbol"),
-		BaseCurrency:   SafeStringTyped(m, "base"),
-		QuoteCurrency:  SafeStringTyped(m, "quote"),
-		BaseId:         SafeStringTyped(m, "baseId"),
-		QuoteId:        SafeStringTyped(m, "quoteId"),
-		Active:         SafeBoolTyped(m, "active"),
-		Type:           SafeStringTyped(m, "type"),
-		Spot:           SafeBoolTyped(m, "spot"),
-		Margin:         SafeBoolTyped(m, "margin"),
-		Swap:           SafeBoolTyped(m, "swap"),
-		Future:         SafeBoolTyped(m, "future"),
-		Option:         SafeBoolTyped(m, "option"),
-		Index:          SafeBoolTyped(m, "index"),
-		Stock:          SafeBoolTyped(m, "stock"),
-		Contract:       SafeBoolTyped(m, "contract"),
-		Settle:         SafeStringTyped(m, "settle"),
-		SettleId:       SafeStringTyped(m, "settleId"),
-		ContractSize:   SafeFloatTyped(m, "contractSize"),
-		Linear:         SafeBoolTyped(m, "linear"),
-		Inverse:        SafeBoolTyped(m, "inverse"),
-		Quanto:         SafeBoolTyped(m, "quanto"),
-		Expiry:         SafeInt64Typed(m, "expiry"),
-		ExpiryDatetime: SafeStringTyped(m, "expiryDatetime"),
-		Strike:         SafeFloatTyped(m, "strike"),
-		OptionType:     SafeStringTyped(m, "optionType"),
-		Taker:          SafeFloatTyped(m, "taker"),
-		Maker:          SafeFloatTyped(m, "maker"),
-		Precision:      precision,
-		Limits:         limits,
-		Created:        SafeInt64Typed(m, "created"),
-		NumericId:      SafeFloatTyped(m, "numericId"),
-		SubType:        SafeStringTyped(m, "subType"),
-		Prediction:     SafeBoolTyped(m, "prediction"),
-		Percentage:     SafeBoolTyped(m, "percentage"),
-		TierBased:      SafeBoolTyped(m, "tierBased"),
-		FeeSide:        SafeStringTyped(m, "feeSide"),
-		MarginModes:    marginModes,
-		Outcomes:       NewPredictionOutcomeArray(m["outcomes"]),
+		Info:            SafeValue(m, "info", nil),
+		Market:          SafeStringTyped(m, "market"),
+		MarketType:      SafeStringTyped(m, "marketType"),
+		ExecutionModel:  SafeStringTyped(m, "executionModel"),
+		Collateral:      SafeStringTyped(m, "collateral"),
+		Resolved:        SafeBoolTyped(m, "resolved"),
+		ResolvedOutcome: SafeStringTyped(m, "resolvedOutcome"),
+		Id:              SafeStringTyped(m, "id"),
+		UppercaseId:     SafeStringTyped(m, "uppercaseId"),
+		LowercaseId:     SafeStringTyped(m, "lowercaseId"),
+		Symbol:          routerDerefString(SafeStringTyped(m, "symbol")),
+		BaseCurrency:    routerDerefString(SafeStringTyped(m, "base")),
+		QuoteCurrency:   routerDerefString(SafeStringTyped(m, "quote")),
+		BaseId:          SafeStringTyped(m, "baseId"),
+		QuoteId:         SafeStringTyped(m, "quoteId"),
+		Active:          SafeBoolTyped(m, "active"),
+		Type:            SafeStringTyped(m, "type"),
+		Spot:            m["spot"] == true,
+		Margin:          SafeBoolTyped(m, "margin"),
+		Swap:            m["swap"] == true,
+		Future:          m["future"] == true,
+		Option:          m["option"] == true,
+		Index:           SafeBoolTyped(m, "index"),
+		Stock:           SafeBoolTyped(m, "stock"),
+		Contract:        m["contract"] == true,
+		Settle:          SafeStringTyped(m, "settle"),
+		SettleId:        SafeStringTyped(m, "settleId"),
+		ContractSize:    SafeFloatTyped(m, "contractSize"),
+		Linear:          SafeBoolTyped(m, "linear"),
+		Inverse:         SafeBoolTyped(m, "inverse"),
+		Quanto:          SafeBoolTyped(m, "quanto"),
+		Expiry:          SafeInt64Typed(m, "expiry"),
+		ExpiryDatetime:  SafeStringTyped(m, "expiryDatetime"),
+		Strike:          SafeFloatTyped(m, "strike"),
+		OptionType:      SafeStringTyped(m, "optionType"),
+		Taker:           SafeFloatTyped(m, "taker"),
+		Maker:           SafeFloatTyped(m, "maker"),
+		Precision:       precision,
+		Limits:          limits,
+		Created:         SafeInt64Typed(m, "created"),
+		BaseName:        SafeStringTyped(m, "baseName"),
+		Id2:             SafeStringTyped(m, "id2"),
+		Product:         SafeStringTyped(m, "product"),
+		InstIdCode:      SafeInt64Typed(m, "instIdCode"),
+		Tiers:           tiers,
+		NumericId:       SafeFloatTyped(m, "numericId"),
+		SubType:         SafeStringTyped(m, "subType"),
+		Prediction:      SafeBoolTyped(m, "prediction"),
+		Percentage:      SafeBoolTyped(m, "percentage"),
+		TierBased:       SafeBoolTyped(m, "tierBased"),
+		FeeSide:         SafeStringTyped(m, "feeSide"),
+		MarginModes:     marginModes,
+		Outcomes:        NewPredictionOutcomeArray(m["outcomes"]),
+		MarketId:        SafeStringTyped(m, "marketId"),
 	}
 }
 
-func NewMarketsMap(data2 any) map[string]MarketInterface {
-	if data2 == nil {
-		data2 = make(map[string]any)
-	}
-	// data := ConvertToMap(data2)
-	if dataMap, ok := data2.(*sync.Map); ok {
-		data2 = SafeMapToMap(dataMap)
-	}
-	data := data2.(map[string]any)
+func NewMarketsMap(data map[string]any) map[string]MarketInterface {
 	result := make(map[string]MarketInterface)
-	for key, value := range data {
-		result[key] = NewMarketInterface(value)
+	for key := range data {
+		valueMap, _ := data[key].(map[string]any)
+		result[key] = NewMarketInterface(valueMap)
 	}
 	return result
 }
@@ -260,8 +287,8 @@ type Precision struct {
 	Quote  *float64
 }
 
-func NewPrecision(data any) Precision {
-	m := data.(map[string]any)
+func NewPrecision(data map[string]any) Precision {
+	m := data
 	return Precision{
 		Amount: SafeFloatTyped(m, "amount"),
 		Price:  SafeFloatTyped(m, "price"),
@@ -277,8 +304,8 @@ type MarketMarginModes struct {
 	Isolated *bool
 }
 
-func NewMarketMarginModes(data any) MarketMarginModes {
-	m := data.(map[string]any)
+func NewMarketMarginModes(data map[string]any) MarketMarginModes {
+	m := data
 	return MarketMarginModes{
 		Cross:    SafeBoolTyped(m, "cross"),
 		Isolated: SafeBoolTyped(m, "isolated"),
@@ -306,8 +333,8 @@ type Fee struct {
 	Currency *string
 }
 
-func NewFee(data any) Fee {
-	m := data.(map[string]any)
+func NewFee(data map[string]any) Fee {
+	m := data
 	return Fee{
 		Rate:     SafeFloatTyped(m, "rate"),
 		Cost:     SafeFloatTyped(m, "cost"),
@@ -326,15 +353,19 @@ type TradingFeeInterface struct {
 	Info       map[string]any
 }
 
-func NewTradingFeeInterface(data any) TradingFeeInterface {
-	m := data.(map[string]any)
+func NewTradingFeeInterface(data map[string]any) TradingFeeInterface {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
+	tiers, _ := m["tiers"].(map[string]any)
 	return TradingFeeInterface{
 		Symbol:     SafeStringTyped(m, "symbol"),
 		Maker:      SafeFloatTyped(m, "maker"),
 		Taker:      SafeFloatTyped(m, "taker"),
 		Percentage: SafeBoolTyped(m, "percentage"),
 		TierBased:  SafeBoolTyped(m, "tierBased"),
-		Tiers:      SafeMapTyped(m, "tiers"),
+		Tiers:      tiers,
 		Info:       m,
 	}
 }
@@ -345,32 +376,39 @@ type Limits struct {
 	Cost     MinMax
 	Leverage MinMax
 	Price    MinMax
+	Market   *MinMax
 }
 
-func NewLimits(data any) Limits {
-	m := data.(map[string]any)
+func NewLimits(data map[string]any) Limits {
+	m := data
 	var amount, cost, leverage, price MinMax
+	var market *MinMax
 	if v, ok := m["amount"]; ok {
-		amountValue := NewMinMax(v.(map[string]any))
+		amountValue := NewMinMax(v)
 		amount = amountValue
 	}
 	if v, ok := m["cost"]; ok {
-		costValue := NewMinMax(v.(map[string]any))
+		costValue := NewMinMax(v)
 		cost = costValue
 	}
 	if v, ok := m["leverage"]; ok {
-		leverageValue := NewMinMax(v.(map[string]any))
+		leverageValue := NewMinMax(v)
 		leverage = leverageValue
 	}
 	if v, ok := m["price"]; ok {
-		priceValue := NewMinMax(v.(map[string]any))
+		priceValue := NewMinMax(v)
 		price = priceValue
+	}
+	if v, ok := m["market"]; ok && v != nil {
+		marketValue := NewMinMax(v)
+		market = &marketValue
 	}
 	return Limits{
 		Amount:   amount,
 		Cost:     cost,
 		Leverage: leverage,
 		Price:    price,
+		Market:   market,
 	}
 }
 
@@ -391,29 +429,29 @@ type Market struct {
 	Created       time.Time
 }
 
-func NewMarket(data any) Market {
-	m := data.(map[string]any)
+func NewMarket(m map[string]any) Market {
 	var precision *Precision
 	var marginModes *MarketMarginModes
 	var limits *Limits
-	if v, ok := m["precision"]; ok {
-		precisionValue := NewPrecision(v)
+	if _, ok := m["precision"]; ok {
+		precisionMap, _ := m["precision"].(map[string]any)
+		precisionValue := NewPrecision(precisionMap)
 		precision = &precisionValue
 	}
-	if v, ok := m["marginModes"]; ok {
-		marginModesValue := NewMarketMarginModes(v)
+	if _, ok := m["marginModes"]; ok {
+		marginModesMap, _ := m["marginModes"].(map[string]any)
+		marginModesValue := NewMarketMarginModes(marginModesMap)
 		marginModes = &marginModesValue
 	}
-	if v, ok := m["limits"]; ok {
-		limitsValue := NewLimits(v)
+	if _, ok := m["limits"]; ok {
+		limitsMap, _ := m["limits"].(map[string]any)
+		limitsValue := NewLimits(limitsMap)
 		limits = &limitsValue
 	}
 
 	created := time.Unix(0, 0)
-	if v, ok := m["created"]; ok {
-		if timestamp, ok := derefScalar(v).(int64); ok {
-			created = time.Unix(timestamp/1000, 0)
-		}
+	if ts := SafeInt64Typed(m, "created"); ts != nil {
+		created = time.Unix(*ts/1000, 0)
 	}
 
 	return Market{
@@ -440,7 +478,7 @@ type Trade struct {
 	Cost         *float64
 	Id           *string
 	Order        *string
-	Info         map[string]any
+	Info         any
 	Timestamp    *int64
 	Datetime     *string
 	Symbol       *string
@@ -448,11 +486,13 @@ type Trade struct {
 	Side         *string
 	TakerOrMaker *string
 	Fee          Fee
+	Fees         []Fee
 }
 
-func NewTrade(data any) Trade {
-	m := data.(map[string]any)
+func NewTrade(data map[string]any) Trade {
+	m := data
 
+	fee, _ := m["fee"].(map[string]any)
 	return Trade{
 		Amount:       SafeFloatTyped(m, "amount"),
 		Price:        SafeFloatTyped(m, "price"),
@@ -465,8 +505,9 @@ func NewTrade(data any) Trade {
 		Type:         SafeStringTyped(m, "type"),
 		Side:         SafeStringTyped(m, "side"),
 		TakerOrMaker: SafeStringTyped(m, "takerOrMaker"),
-		Fee:          NewFee(SafeValue(m, "fee", map[string]any{}).(map[string]any)),
-		Info:         m,
+		Fee:          NewFee(fee),
+		Fees:         NewFeeArray(m["fees"]),
+		Info:         SafeValue(m, "info", nil),
 	}
 }
 
@@ -489,7 +530,11 @@ type Order struct {
 	Status              *string
 	ReduceOnly          *bool
 	PostOnly            *bool
+	MarginMode          *string
+	Leverage            *float64
+	Hedged              *bool
 	Fee                 Fee
+	Fees                []Fee
 	Trades              []Trade
 	TriggerPrice        *float64
 	StopLossPrice       *float64
@@ -497,20 +542,24 @@ type Order struct {
 	LastUpdateTimestamp *int64
 	TimeInForce         *string
 	StopPrice           *float64
-	Info                map[string]any
+	Info                any
 }
 
-func NewOrder(data any) Order {
-	m := data.(map[string]any)
+func NewOrder(m map[string]any) Order {
+	if m == nil {
+		m = map[string]any{}
+	}
 	var trades []Trade
 	if v, ok := m["trades"]; ok {
 		tradesData := v.([]any)
-		for _, tradeData := range tradesData {
-			trade := NewTrade(tradeData)
+		for i := range tradesData {
+			tradeMap, _ := tradesData[i].(map[string]any)
+			trade := NewTrade(tradeMap)
 			trades = append(trades, trade)
 		}
 	}
 
+	fee, _ := m["fee"].(map[string]any)
 	return Order{
 		Id:                  SafeStringTyped(m, "id"),
 		ClientOrderId:       SafeStringTyped(m, "clientOrderId"),
@@ -529,7 +578,11 @@ func NewOrder(data any) Order {
 		Status:              SafeStringTyped(m, "status"),
 		ReduceOnly:          SafeBoolTyped(m, "reduceOnly"),
 		PostOnly:            SafeBoolTyped(m, "postOnly"),
-		Fee:                 NewFee(SafeValue(m, "fee", map[string]any{}).(map[string]any)),
+		MarginMode:          SafeStringTyped(m, "marginMode"),
+		Leverage:            SafeFloatTyped(m, "leverage"),
+		Hedged:              SafeBoolTyped(m, "hedged"),
+		Fee:                 NewFee(fee),
+		Fees:                NewFeeArray(m["fees"]),
 		Trades:              trades,
 		TriggerPrice:        SafeFloatTyped(m, "triggerPrice"),
 		StopLossPrice:       SafeFloatTyped(m, "stopLossPrice"),
@@ -537,7 +590,7 @@ func NewOrder(data any) Order {
 		LastUpdateTimestamp: SafeInt64Typed(m, "lastUpdateTimestamp"),
 		TimeInForce:         SafeStringTyped(m, "timeInForce"),
 		StopPrice:           SafeFloatTyped(m, "stopPrice"),
-		Info:                m,
+		Info:                SafeValue(m, "info", nil),
 	}
 }
 
@@ -564,11 +617,14 @@ type Ticker struct {
 	QuoteVolume   *float64
 	IndexPrice    *float64
 	MarkPrice     *float64
-	Info          map[string]any
+	Info          any
 }
 
-func NewTicker(data any) Ticker {
-	m := data.(map[string]any)
+func NewTicker(data map[string]any) Ticker {
+	m := data
+	if m == nil {
+		m = map[string]any{}
+	}
 	return Ticker{
 		Symbol:        SafeStringTyped(m, "symbol"),
 		Timestamp:     SafeInt64Typed(m, "timestamp"),
@@ -591,7 +647,7 @@ func NewTicker(data any) Ticker {
 		QuoteVolume:   SafeFloatTyped(m, "quoteVolume"),
 		IndexPrice:    SafeFloatTyped(m, "indexPrice"),
 		MarkPrice:     SafeFloatTyped(m, "markPrice"),
-		Info:          GetInfo(m),
+		Info:          SafeValue(m, "info", nil),
 	}
 }
 
@@ -603,6 +659,7 @@ type OHLCV struct {
 	Low       float64
 	Close     float64
 	Volume    float64
+	row       []any
 }
 
 func NewOHLCV(data any) OHLCV {
@@ -646,11 +703,9 @@ type Transaction struct {
 func NewTransaction(transaction2 any) Transaction {
 	transaction := transaction2.(map[string]any)
 	var fee *Fee
-	if v, ok := transaction["fee"]; ok && v != nil {
-		if feeMap, ok := v.(map[string]any); ok {
-			feeValue := NewFee(feeMap)
-			fee = &feeValue
-		}
+	if feeMap, ok := transaction["fee"].(map[string]any); ok && feeMap != nil {
+		feeValue := NewFee(feeMap)
+		fee = &feeValue
 	}
 	return Transaction{
 		Id:          SafeStringTyped(transaction, "id"),
@@ -703,6 +758,23 @@ func NewOrderBook(orderbook2 any) OrderBook {
 	}
 }
 
+func parseOrderBookEntryRow(pair []any) []float64 {
+	floatPair := make([]float64, 0, len(pair))
+	for _, v := range pair {
+		switch num := derefScalar(v).(type) {
+		case float64:
+			floatPair = append(floatPair, num)
+		case float32:
+			floatPair = append(floatPair, float64(num))
+		case int64:
+			floatPair = append(floatPair, float64(num))
+		case int:
+			floatPair = append(floatPair, float64(num))
+		}
+	}
+	return floatPair
+}
+
 // parseOrderBookEntries extracts and converts order book entries to [][]float64.
 func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 	if value, ok := orderbook[key]; ok {
@@ -710,13 +782,7 @@ func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 		if entries, ok := value.([]any); ok {
 			for _, entry := range entries {
 				if pair, ok := entry.([]any); ok {
-					var floatPair []float64
-					for _, v := range pair {
-						if num, ok := derefScalar(v).(float64); ok {
-							floatPair = append(floatPair, num)
-						}
-					}
-					if len(floatPair) == 2 { // Ensure bid/ask pairs have two values
+					if floatPair := parseOrderBookEntryRow(pair); len(floatPair) >= 2 {
 						result = append(result, floatPair)
 					}
 				}
@@ -724,13 +790,7 @@ func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 			return result
 		} else if entries, ok := value.([][]any); ok {
 			for _, entry := range entries {
-				var floatPair []float64
-				for _, v := range entry {
-					if num, ok := derefScalar(v).(float64); ok {
-						floatPair = append(floatPair, num)
-					}
-				}
-				if len(floatPair) == 2 { // Ensure bid/ask pairs have two values
+				if floatPair := parseOrderBookEntryRow(entry); len(floatPair) >= 2 {
 					result = append(result, floatPair)
 				}
 			}
@@ -738,6 +798,72 @@ func parseOrderBookEntries(orderbook map[string]any, key string) [][]float64 {
 		}
 	}
 	return nil
+}
+
+// level 3 orderbook
+
+// OrderBookL3Entry is one [price, amount, orderId] row of a level 3 order book.
+type OrderBookL3Entry struct {
+	Price   *float64
+	Amount  *float64
+	OrderId *string
+}
+
+type OrderBookL3 struct {
+	Bids      []OrderBookL3Entry
+	Asks      []OrderBookL3Entry
+	Symbol    *string
+	Timestamp *int64
+	Datetime  *string
+	Nonce     *int64
+}
+
+// NewOrderBookL3 initializes an OrderBookL3 struct from a map.
+func NewOrderBookL3(orderbook2 any) OrderBookL3 {
+	if orderbook2 == nil {
+		return OrderBookL3{}
+	}
+	orderbook := orderbook2.(map[string]any)
+	return OrderBookL3{
+		Bids:      parseOrderBookL3Entries(orderbook, "bids"),
+		Asks:      parseOrderBookL3Entries(orderbook, "asks"),
+		Symbol:    SafeStringTyped(orderbook, "symbol"),
+		Timestamp: SafeInt64Typed(orderbook, "timestamp"),
+		Datetime:  SafeStringTyped(orderbook, "datetime"),
+		Nonce:     SafeInt64Typed(orderbook, "nonce"),
+	}
+}
+
+// parseOrderBookL3Entries converts raw [price, amount, orderId] rows to OrderBookL3Entry values.
+func parseOrderBookL3Entries(orderbook map[string]any, key string) []OrderBookL3Entry {
+	value, ok := orderbook[key]
+	if !ok || value == nil {
+		return nil
+	}
+	var rows []any
+	switch v := value.(type) {
+	case []any:
+		rows = v
+	case [][]any:
+		for _, row := range v {
+			rows = append(rows, row)
+		}
+	default:
+		rows = listValueToTypedSlice(value)
+	}
+	result := make([]OrderBookL3Entry, 0, len(rows))
+	for _, row := range rows {
+		entry := listValueToTypedSlice(row)
+		if len(entry) < 3 {
+			continue
+		}
+		result = append(result, OrderBookL3Entry{
+			Price:   SafeFloatTyped(entry, 0),
+			Amount:  SafeFloatTyped(entry, 1),
+			OrderId: SafeStringTyped(entry, 2),
+		})
+	}
+	return result
 }
 
 // tickers
@@ -782,8 +908,7 @@ func (t *Tickers) SetTicker(key string, ticker Ticker) {
 }
 
 // Mocked GetInfo function for demonstration purposes.
-func GetInfo(data2 any) map[string]any {
-	data := data2.(map[string]any)
+func GetInfo(data map[string]any) map[string]any {
 	if info, ok := data["info"].(map[string]any); ok {
 		return info
 	}
@@ -831,7 +956,8 @@ type Balances struct {
 	Free      map[string]*float64
 	Used      map[string]*float64
 	Total     map[string]*float64
-	Info      map[string]any
+	Debt      map[string]*float64
+	Info      any
 	Timestamp *int64
 	Datetime  *string
 }
@@ -847,23 +973,38 @@ func NewBalance(balanceData2 any) Balance {
 	}
 }
 
+func parseBalanceFloatMap(raw any, initEmpty bool) map[string]*float64 {
+	var out map[string]*float64
+	if initEmpty {
+		out = make(map[string]*float64)
+	}
+	data, ok := raw.(map[string]any)
+	if !ok {
+		return out
+	}
+	if out == nil {
+		out = make(map[string]*float64, len(data))
+	}
+	for key, value := range data {
+		if value == nil {
+			out[key] = nil
+		} else if floatValue, ok := derefScalar(value).(float64); ok {
+			out[key] = &floatValue
+		}
+	}
+	return out
+}
+
 // NewBalances initializes a Balances struct from a map.
 func NewBalances(balancesData2 any) Balances {
 	if balancesData2 == nil {
 		balancesData2 = make(map[string]any)
 	}
-	if dataMap, ok := balancesData2.(*sync.Map); ok {
-		balancesData2 = SafeMapToMap(dataMap)
-	}
 	balancesData := balancesData2.(map[string]any)
 	balancesMap := make(map[string]Balance)
-	freeBalances := make(map[string]*float64)
-	usedBalances := make(map[string]*float64)
-	totalBalances := make(map[string]*float64)
-
 	for key, value := range balancesData {
 		// Skip non-balance fields
-		if key == "info" || key == "free" || key == "used" || key == "total" || key == "timestamp" || key == "datetime" {
+		if key == "info" || key == "free" || key == "used" || key == "total" || key == "debt" || key == "timestamp" || key == "datetime" {
 			continue
 		}
 
@@ -872,47 +1013,20 @@ func NewBalances(balancesData2 any) Balances {
 		}
 	}
 
-	// Handle "free" balances
-	if freeData, ok := balancesData["free"].(map[string]any); ok {
-		for key, value := range freeData {
-			if value == nil {
-				freeBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				freeBalances[key] = &floatValue
-			}
-		}
-	}
-
-	// Handle "used" balances
-	if usedData, ok := balancesData["used"].(map[string]any); ok {
-		for key, value := range usedData {
-			if value == nil {
-				usedBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				usedBalances[key] = &floatValue
-			}
-		}
-	}
-
-	// Handle "total" balances
-	if totalData, ok := balancesData["total"].(map[string]any); ok {
-		for key, value := range totalData {
-			if value == nil {
-				totalBalances[key] = nil
-			} else if floatValue, ok := derefScalar(value).(float64); ok {
-				totalBalances[key] = &floatValue
-			}
-		}
-	}
+	freeBalances := parseBalanceFloatMap(balancesData["free"], true)
+	usedBalances := parseBalanceFloatMap(balancesData["used"], true)
+	totalBalances := parseBalanceFloatMap(balancesData["total"], true)
+	debtBalances := parseBalanceFloatMap(balancesData["debt"], false)
 
 	// Extract "info"
-	info := GetInfo(balancesData) // Assuming GetInfo is implemented
+	info := SafeValue(balancesData, "info", nil)
 
 	return Balances{
 		Balances:  balancesMap,
 		Free:      freeBalances,
 		Used:      usedBalances,
 		Total:     totalBalances,
+		Debt:      debtBalances,
 		Info:      info,
 		Timestamp: SafeInt64Typed(balancesData, "timestamp"),
 		Datetime:  SafeStringTyped(balancesData, "datetime"),
@@ -990,7 +1104,7 @@ func (b *Balances) String() string {
 
 type FundingRate struct {
 	Symbol                   *string
-	Info                     map[string]any
+	Info                     any
 	Timestamp                *int64
 	Datetime                 *string
 	FundingRate              *float64
@@ -1014,7 +1128,7 @@ func NewFundingRate(fundingRateEntry2 any) FundingRate {
 	fundingRateEntry := fundingRateEntry2.(map[string]any)
 	return FundingRate{
 		Symbol:                   SafeStringTyped(fundingRateEntry, "symbol"),
-		Info:                     GetInfo(fundingRateEntry),
+		Info:                     SafeValue(fundingRateEntry, "info", nil),
 		Datetime:                 SafeStringTyped(fundingRateEntry, "datetime"),
 		Timestamp:                SafeInt64Typed(fundingRateEntry, "timestamp"),
 		FundingRate:              SafeFloatTyped(fundingRateEntry, "fundingRate"),
@@ -1117,25 +1231,54 @@ func NewOrderRequest(requestData map[string]any) OrderRequest {
 }
 
 func ConvertOrderRequestListToArray(orderRequests []OrderRequest) []any {
-	var result []any
-	for _, orderRequest := range orderRequests {
-		symbol := *orderRequest.Symbol
-		orderType := *orderRequest.Type
-		side := *orderRequest.Side
-		amount := *orderRequest.Amount
-		price := *orderRequest.Price
-		parameters := orderRequest.Parameters
-		individualOrderRequest := map[string]any{
-			"symbol": symbol,
-			"type":   orderType,
-			"side":   side,
-			"amount": amount,
-			"price":  price,
-			"params": parameters,
-		}
-		result = append(result, individualOrderRequest)
-	}
+	return MapSliceToList(ConvertOrderRequestListToMapRows(orderRequests))
+}
 
+// ConvertOrderRequestListToMapRows hands typed order requests to a core taking map rows
+func ConvertOrderRequestListToMapRows(orderRequests []OrderRequest) []map[string]any {
+	result := make([]map[string]any, 0, len(orderRequests))
+	for _, orderRequest := range orderRequests {
+		result = append(result, map[string]any{
+			"symbol": *orderRequest.Symbol,
+			"type":   *orderRequest.Type,
+			"side":   *orderRequest.Side,
+			"amount": *orderRequest.Amount,
+			"price":  *orderRequest.Price,
+			"params": orderRequest.Parameters,
+		})
+	}
+	return result
+}
+
+// ConvertStringMatrixToArray hands a typed [][]string (symbols and timeframes) to a core taking [][]any rows
+func ConvertStringMatrixToArray(rows [][]string) [][]any {
+	result := make([][]any, 0, len(rows))
+	for _, row := range rows {
+		inner := make([]any, 0, len(row))
+		for _, v := range row {
+			inner = append(inner, v)
+		}
+		result = append(result, inner)
+	}
+	return result
+}
+
+// ConvertCancellationRequestListToArray hands typed cancellation requests to a core taking map rows
+func ConvertCancellationRequestListToArray(requests []CancellationRequest) []map[string]any {
+	result := make([]map[string]any, 0, len(requests))
+	for _, request := range requests {
+		row := map[string]any{}
+		if request.Id != nil {
+			row["id"] = *request.Id
+		}
+		if request.ClientOrderId != nil {
+			row["clientOrderId"] = *request.ClientOrderId
+		}
+		if request.Symbol != nil {
+			row["symbol"] = *request.Symbol
+		}
+		result = append(result, row)
+	}
 	return result
 }
 
@@ -1150,25 +1293,22 @@ type PredictionOrderRequest struct {
 }
 
 func ConvertPredictionOrderRequestListToArray(orderRequests []PredictionOrderRequest) []any {
-	var result []any
-	for _, orderRequest := range orderRequests {
-		outcome := *orderRequest.Outcome
-		orderType := *orderRequest.Type
-		side := *orderRequest.Side
-		amount := *orderRequest.Amount
-		price := *orderRequest.Price
-		parameters := orderRequest.Parameters
-		individualOrderRequest := map[string]any{
-			"outcome": outcome,
-			"type":    orderType,
-			"side":    side,
-			"amount":  amount,
-			"price":   price,
-			"params":  parameters,
-		}
-		result = append(result, individualOrderRequest)
-	}
+	return MapSliceToList(ConvertPredictionOrderRequestListToMapRows(orderRequests))
+}
 
+// ConvertPredictionOrderRequestListToMapRows hands typed prediction order requests to a core taking map rows
+func ConvertPredictionOrderRequestListToMapRows(orderRequests []PredictionOrderRequest) []map[string]any {
+	result := make([]map[string]any, 0, len(orderRequests))
+	for _, orderRequest := range orderRequests {
+		result = append(result, map[string]any{
+			"outcome": *orderRequest.Outcome,
+			"type":    *orderRequest.Type,
+			"side":    *orderRequest.Side,
+			"amount":  *orderRequest.Amount,
+			"price":   *orderRequest.Price,
+			"params":  orderRequest.Parameters,
+		})
+	}
 	return result
 }
 
@@ -1181,7 +1321,7 @@ type LastPrice struct {
 	Info      map[string]any
 }
 
-func NewLastPrice(data any) LastPrice {
+func NewLastPrice(data map[string]any) LastPrice {
 	return LastPrice{
 		Symbol:    SafeStringTyped(data, "symbol"),
 		Timestamp: SafeInt64Typed(data, "timestamp"),
@@ -1254,7 +1394,7 @@ type CrossBorrowRate struct {
 	Info      map[string]any
 }
 
-func NewCrossBorrowRate(data any) CrossBorrowRate {
+func NewCrossBorrowRate(data map[string]any) CrossBorrowRate {
 	return CrossBorrowRate{
 		Currency:  SafeStringTyped(data, "currency"),
 		Rate:      SafeFloatTyped(data, "rate"),
@@ -1270,13 +1410,13 @@ type CrossBorrowRates struct {
 	CrossBorrowRates map[string]CrossBorrowRate
 }
 
-func NewCrossBorrowRates(data2 any) CrossBorrowRates {
-	data := data2.(map[string]any)
+func NewCrossBorrowRates(data map[string]any) CrossBorrowRates {
 	info := GetInfo(data)
 	rates := make(map[string]CrossBorrowRate)
 	for key, value := range data {
 		if key != "info" {
-			rates[key] = NewCrossBorrowRate(value.(map[string]any))
+			row, _ := value.(map[string]any)
+			rates[key] = NewCrossBorrowRate(row)
 		}
 	}
 	return CrossBorrowRates{Info: info, CrossBorrowRates: rates}
@@ -1289,13 +1429,12 @@ type IsolatedBorrowRate struct {
 	Quote     *string
 	QuoteRate *float64
 	Period    *int64
-	Rate      *float64
 	Timestamp *int64
 	Datetime  *string
 	Info      map[string]any
 }
 
-func NewIsolatedBorrowRate(data any) IsolatedBorrowRate {
+func NewIsolatedBorrowRate(data map[string]any) IsolatedBorrowRate {
 	return IsolatedBorrowRate{
 		Symbol:    SafeStringTyped(data, "symbol"),
 		Base:      SafeStringTyped(data, "base"),
@@ -1303,7 +1442,6 @@ func NewIsolatedBorrowRate(data any) IsolatedBorrowRate {
 		Quote:     SafeStringTyped(data, "quote"),
 		QuoteRate: SafeFloatTyped(data, "quoteRate"),
 		Period:    SafeInt64Typed(data, "period"),
-		Rate:      SafeFloatTyped(data, "rate"),
 		Timestamp: SafeInt64Typed(data, "timestamp"),
 		Datetime:  SafeStringTyped(data, "datetime"),
 		Info:      GetInfo(data),
@@ -1315,13 +1453,13 @@ type IsolatedBorrowRates struct {
 	IsolatedBorrowRates map[string]IsolatedBorrowRate
 }
 
-func NewIsolatedBorrowRates(data2 any) IsolatedBorrowRates {
-	data := data2.(map[string]any)
+func NewIsolatedBorrowRates(data map[string]any) IsolatedBorrowRates {
 	info := GetInfo(data)
 	rates := make(map[string]IsolatedBorrowRate)
 	for key, value := range data {
 		if key != "info" {
-			rates[key] = NewIsolatedBorrowRate(value.(map[string]any))
+			row, _ := value.(map[string]any)
+			rates[key] = NewIsolatedBorrowRate(row)
 		}
 	}
 	return IsolatedBorrowRates{Info: info, IsolatedBorrowRates: rates}
@@ -1339,7 +1477,7 @@ type BorrowInterest struct {
 	Datetime       *string
 }
 
-func NewBorrowInterest(data any) BorrowInterest {
+func NewBorrowInterest(data map[string]any) BorrowInterest {
 	return BorrowInterest{
 		Info:           GetInfo(data),
 		Symbol:         SafeStringTyped(data, "symbol"),
@@ -1361,7 +1499,7 @@ type OpenInterest struct {
 	QuoteVolume        *float64
 	Timestamp          *int64
 	Datetime           *string
-	Info               map[string]any
+	Info               any
 }
 
 func NewOpenInterest(data any) OpenInterest {
@@ -1373,7 +1511,7 @@ func NewOpenInterest(data any) OpenInterest {
 		QuoteVolume:        SafeFloatTyped(data, "quoteVolume"),
 		Timestamp:          SafeInt64Typed(data, "timestamp"),
 		Datetime:           SafeStringTyped(data, "datetime"),
-		Info:               GetInfo(data),
+		Info:               SafeValue(data, "info", nil),
 	}
 }
 
@@ -1415,7 +1553,7 @@ type Liquidation struct {
 	Info         map[string]any
 }
 
-func NewLiquidation(data any) Liquidation {
+func NewLiquidation(data map[string]any) Liquidation {
 	return Liquidation{
 		Symbol:       SafeStringTyped(data, "symbol"),
 		QuoteValue:   SafeFloatTyped(data, "quoteValue"),
@@ -1445,12 +1583,14 @@ func NewMinMax(data any) MinMax {
 type CurrencyLimits struct {
 	Amount   MinMax
 	Withdraw MinMax
+	Deposit  MinMax
 }
 
 func NewCurrencyLimits(data any) CurrencyLimits {
 	return CurrencyLimits{
-		Amount:   NewMinMax(SafeValue(data, "amount", map[string]any{}).(map[string]any)),
-		Withdraw: NewMinMax(SafeValue(data, "withdraw", map[string]any{}).(map[string]any)),
+		Amount:   NewMinMax(SafeValue(data, "amount", map[string]any{})),
+		Withdraw: NewMinMax(SafeValue(data, "withdraw", map[string]any{})),
+		Deposit:  NewMinMax(SafeValue(data, "deposit", map[string]any{})),
 	}
 }
 
@@ -1463,9 +1603,10 @@ type Network struct {
 	Withdraw  *bool
 	Precision *float64
 	Limits    CurrencyLimits
+	Network   *string
 }
 
-func NewNetwork(data any) Network {
+func NewNetwork(data map[string]any) Network {
 	return Network{
 		Info:      GetInfo(data),
 		Id:        SafeStringTyped(data, "id"),
@@ -1474,58 +1615,58 @@ func NewNetwork(data any) Network {
 		Deposit:   SafeBoolTyped(data, "deposit"),
 		Withdraw:  SafeBoolTyped(data, "withdraw"),
 		Precision: SafeFloatTyped(data, "precision"),
-		Limits:    NewCurrencyLimits(SafeValue(data, "limits", map[string]any{}).(map[string]any)),
+		Limits:    NewCurrencyLimits(SafeValue(data, "limits", map[string]any{})),
+		Network:   SafeStringTyped(data, "network"),
 	}
 }
 
 type Currency struct {
-	Info      map[string]any
-	Id        *string
-	Code      *string
-	Precision *float64
-	Name      *string
-	Fee       *float64
-	Active    *bool
-	Deposit   *bool
-	Withdraw  *bool
-	NumericId *int64
-	Type      *string
-	Margin    *bool
-	Limits    CurrencyLimits
-	Networks  map[string]Network
+	Info       map[string]any
+	Id         *string
+	Code       *string
+	Precision  *float64
+	Name       *string
+	Fee        *float64
+	Active     *bool
+	Deposit    *bool
+	Withdraw   *bool
+	NumericId  *int64
+	Type       *string
+	Margin     *bool
+	Limits     CurrencyLimits
+	Networks   map[string]Network
+	Fees       map[string]any
+	ValueScale *int64
 }
 
-func NewCurrency(data any) Currency {
+func NewCurrency(data map[string]any) Currency {
 	networks := make(map[string]Network)
 	if nets, ok := SafeValue(data, "networks", nil).(map[string]any); ok {
 		for key, val := range nets {
-			networks[key] = NewNetwork(val.(map[string]any))
+			row, _ := val.(map[string]any)
+			networks[key] = NewNetwork(row)
 		}
 	}
 
+	fees, _ := data["fees"].(map[string]any)
 	return Currency{
-		Info:      GetInfo(data),
-		Id:        SafeStringTyped(data, "id"),
-		Code:      SafeStringTyped(data, "code"),
-		Precision: SafeFloatTyped(data, "precision"),
-		Name:      SafeStringTyped(data, "name"),
-		Fee:       SafeFloatTyped(data, "fee"),
-		Active:    SafeBoolTyped(data, "active"),
-		Deposit:   SafeBoolTyped(data, "deposit"),
-		Withdraw:  SafeBoolTyped(data, "withdraw"),
-		NumericId: SafeInt64Typed(data, "numericId"),
-		Type:      SafeStringTyped(data, "type"),
-		Margin:    SafeBoolTyped(data, "margin"),
-		Limits:    NewCurrencyLimits(SafeValue(data, "limits", map[string]any{}).(map[string]any)),
-		Networks:  networks,
+		Info:       GetInfo(data),
+		Id:         SafeStringTyped(data, "id"),
+		Code:       SafeStringTyped(data, "code"),
+		Precision:  SafeFloatTyped(data, "precision"),
+		Name:       SafeStringTyped(data, "name"),
+		Fee:        SafeFloatTyped(data, "fee"),
+		Active:     SafeBoolTyped(data, "active"),
+		Deposit:    SafeBoolTyped(data, "deposit"),
+		Withdraw:   SafeBoolTyped(data, "withdraw"),
+		NumericId:  SafeInt64Typed(data, "numericId"),
+		Type:       SafeStringTyped(data, "type"),
+		Margin:     SafeBoolTyped(data, "margin"),
+		Limits:     NewCurrencyLimits(SafeValue(data, "limits", map[string]any{})),
+		Networks:   networks,
+		Fees:       fees,
+		ValueScale: SafeInt64Typed(data, "valueScale"),
 	}
-}
-
-func ifExists(data map[string]any, key string, fn func(val any) any) any {
-	if val, ok := data[key]; ok {
-		return fn(val)
-	}
-	return nil
 }
 
 type MarginMode struct {
@@ -1534,7 +1675,7 @@ type MarginMode struct {
 	MarginMode *string
 }
 
-func NewMarginMode(data any) MarginMode {
+func NewMarginMode(data map[string]any) MarginMode {
 	return MarginMode{
 		Info:       GetInfo(data),
 		Symbol:     SafeStringTyped(data, "symbol"),
@@ -1547,13 +1688,13 @@ type MarginModes struct {
 	MarginModes map[string]MarginMode
 }
 
-func NewMarginModes(data2 any) MarginModes {
-	data := data2.(map[string]any)
+func NewMarginModes(data map[string]any) MarginModes {
 	info := GetInfo(data)
 	marginModes := make(map[string]MarginMode)
 	for key, value := range data {
 		if key != "info" {
-			marginModes[key] = NewMarginMode(value.(map[string]any))
+			row, _ := value.(map[string]any)
+			marginModes[key] = NewMarginMode(row)
 		}
 	}
 	return MarginModes{Info: info, MarginModes: marginModes}
@@ -1572,20 +1713,18 @@ func (m *MarginModes) Set(key string, mode MarginMode) {
 }
 
 type Leverage struct {
-	Info          map[string]any
+	Info          any
 	Symbol        *string
 	MarginMode    *string
-	Leverage      *int64
 	LongLeverage  *float64
 	ShortLeverage *float64
 }
 
 func NewLeverage(data any) Leverage {
 	return Leverage{
-		Info:          GetInfo(data),
+		Info:          SafeValue(data, "info", nil),
 		Symbol:        SafeStringTyped(data, "symbol"),
 		MarginMode:    SafeStringTyped(data, "marginMode"),
-		Leverage:      SafeInt64Typed(data, "leverage"),
 		LongLeverage:  SafeFloatTyped(data, "longLeverage"),
 		ShortLeverage: SafeFloatTyped(data, "shortLeverage"),
 	}
@@ -1596,13 +1735,12 @@ type Leverages struct {
 	Leverages map[string]Leverage
 }
 
-func NewLeverages(data2 any) Leverages {
-	data := data2.(map[string]any)
+func NewLeverages(data map[string]any) Leverages {
 	info := GetInfo(data)
 	leverages := make(map[string]Leverage)
 	for key, value := range data {
 		if key != "info" {
-			leverages[key] = NewLeverage(value.(map[string]any))
+			leverages[key] = NewLeverage(value)
 		}
 	}
 	return Leverages{Info: info, Leverages: leverages}
@@ -1629,7 +1767,7 @@ type BalanceAccount struct {
 	Info   map[string]any
 }
 
-func NewBalanceAccount(data any) BalanceAccount {
+func NewBalanceAccount(data map[string]any) BalanceAccount {
 	return BalanceAccount{
 		Free:   SafeStringTyped(data, "free"),
 		Used:   SafeStringTyped(data, "used"),
@@ -1644,12 +1782,14 @@ type Account struct {
 	Id   *string
 	Type *string
 	Code *string
-	Info map[string]any
+	Info any
+	Name *string
 }
 
 func NewAccount(data any) Account {
 	return Account{
-		Info: GetInfo(data),
+		Info: SafeValue(data, "info", nil),
+		Name: SafeStringTyped(data, "name"),
 		Id:   SafeStringTyped(data, "id"),
 		Type: SafeStringTyped(data, "type"),
 		Code: SafeStringTyped(data, "code"),
@@ -1676,7 +1816,7 @@ type Option struct {
 	Info              map[string]any
 }
 
-func NewOption(data any) Option {
+func NewOption(data map[string]any) Option {
 	return Option{
 		Currency:          SafeStringTyped(data, "currency"),
 		Symbol:            SafeStringTyped(data, "symbol"),
@@ -1703,13 +1843,13 @@ type OptionChain struct {
 	Chains map[string]Option
 }
 
-func NewOptionChain(data2 any) OptionChain {
-	data := data2.(map[string]any)
+func NewOptionChain(data map[string]any) OptionChain {
 	info := GetInfo(data)
 	chains := make(map[string]Option)
 	for key, value := range data {
 		if key != "info" {
-			chains[key] = NewOption(value.(map[string]any))
+			row, _ := value.(map[string]any)
+			chains[key] = NewOption(row)
 		}
 	}
 	return OptionChain{Info: info, Chains: chains}
@@ -1736,7 +1876,7 @@ type LongShortRatio struct {
 	LongShortRatio *float64
 }
 
-func NewLongShortRatio(data any) LongShortRatio {
+func NewLongShortRatio(data map[string]any) LongShortRatio {
 	return LongShortRatio{
 		Info:           GetInfo(data),
 		Symbol:         SafeStringTyped(data, "symbol"),
@@ -1760,6 +1900,7 @@ type Position struct {
 	Leverage                    *float64
 	UnrealizedPnl               *float64
 	RealizedPnl                 *float64
+	PositionMargin              *float64
 	Collateral                  *float64
 	EntryPrice                  *float64
 	MarkPrice                   *float64
@@ -1774,11 +1915,13 @@ type Position struct {
 	LastUpdateTimestamp         *float64
 	LastPrice                   *float64
 	Percentage                  *float64
+	Isolated                    *bool
+	ExitPrice                   *float64
 	TakeProfitPrice             *float64
 	StopLossPrice               *float64
 }
 
-func NewPosition(data any) Position {
+func NewPosition(data map[string]any) Position {
 	return Position{
 		Symbol:                      SafeStringTyped(data, "symbol"),
 		Id:                          SafeStringTyped(data, "id"),
@@ -1792,6 +1935,7 @@ func NewPosition(data any) Position {
 		Leverage:                    SafeFloatTyped(data, "leverage"),
 		UnrealizedPnl:               SafeFloatTyped(data, "unrealizedPnl"),
 		RealizedPnl:                 SafeFloatTyped(data, "realizedPnl"),
+		PositionMargin:              SafeFloatTyped(data, "positionMargin"),
 		Collateral:                  SafeFloatTyped(data, "collateral"),
 		EntryPrice:                  SafeFloatTyped(data, "entryPrice"),
 		MarkPrice:                   SafeFloatTyped(data, "markPrice"),
@@ -1806,6 +1950,8 @@ func NewPosition(data any) Position {
 		LastUpdateTimestamp:         SafeFloatTyped(data, "lastUpdateTimestamp"),
 		LastPrice:                   SafeFloatTyped(data, "lastPrice"),
 		Percentage:                  SafeFloatTyped(data, "percentage"),
+		Isolated:                    SafeBoolTyped(data, "isolated"),
+		ExitPrice:                   SafeFloatTyped(data, "exitPrice"),
 		TakeProfitPrice:             SafeFloatTyped(data, "takeProfitPrice"),
 		StopLossPrice:               SafeFloatTyped(data, "stopLossPrice"),
 	}
@@ -1818,18 +1964,20 @@ type FundingHistory struct {
 	Code      *string
 	Symbol    *string
 	Datetime  *string
-	Currency  *string
 	Amount    *float64
+	Rate      *float64
+	Type      *string
 }
 
-func NewFundingHistory(data any) FundingHistory {
+func NewFundingHistory(data map[string]any) FundingHistory {
 	return FundingHistory{
 		Info:      GetInfo(data),
 		Id:        SafeStringTyped(data, "id"),
 		Timestamp: SafeInt64Typed(data, "timestamp"),
 		Datetime:  SafeStringTyped(data, "datetime"),
-		Currency:  SafeStringTyped(data, "currency"),
 		Amount:    SafeFloatTyped(data, "amount"),
+		Rate:      SafeFloatTyped(data, "rate"),
+		Type:      SafeStringTyped(data, "type"),
 		Code:      SafeStringTyped(data, "code"),
 		Symbol:    SafeStringTyped(data, "symbol"),
 	}
@@ -1853,7 +2001,8 @@ type LedgerEntry struct {
 	Fee              Fee
 }
 
-func NewLedgerEntry(data any) LedgerEntry {
+func NewLedgerEntry(data map[string]any) LedgerEntry {
+	fee, _ := data["fee"].(map[string]any)
 	return LedgerEntry{
 		Id:               SafeStringTyped(data, "id"),
 		Info:             GetInfo(data),
@@ -1869,7 +2018,7 @@ func NewLedgerEntry(data any) LedgerEntry {
 		Before:           SafeFloatTyped(data, "before"),
 		After:            SafeFloatTyped(data, "after"),
 		Status:           SafeStringTyped(data, "status"),
-		Fee:              NewFee(SafeValue(data, "fee", map[string]any{}).(map[string]any)),
+		Fee:              NewFee(fee),
 	}
 }
 
@@ -1898,7 +2047,7 @@ type Greeks struct {
 	UnderlyingPrice       *float64
 }
 
-func NewGreeks(data any) Greeks {
+func NewGreeks(data map[string]any) Greeks {
 	return Greeks{
 		Info:                  GetInfo(data),
 		Timestamp:             SafeInt64Typed(data, "timestamp"),
@@ -1938,7 +2087,7 @@ type MarginModification struct {
 	Info       map[string]any
 }
 
-func NewMarginModification(data any) MarginModification {
+func NewMarginModification(data map[string]any) MarginModification {
 	return MarginModification{
 		Symbol:     SafeStringTyped(data, "symbol"),
 		Type:       SafeStringTyped(data, "type"),
@@ -1960,7 +2109,7 @@ type MarginLoan struct {
 	Symbol    *string
 	Timestamp *int64
 	Datetime  *string
-	Info      map[string]any
+	Info      any
 }
 
 func NewMarginLoan(data any) MarginLoan {
@@ -1971,7 +2120,7 @@ func NewMarginLoan(data any) MarginLoan {
 		Symbol:    SafeStringTyped(data, "symbol"),
 		Timestamp: SafeInt64Typed(data, "timestamp"),
 		Datetime:  SafeStringTyped(data, "datetime"),
-		Info:      GetInfo(data),
+		Info:      SafeValue(data, "info", nil),
 	}
 }
 
@@ -1980,7 +2129,7 @@ type Status struct {
 	Updated *int64
 	Eta     *int64
 	Url     *string
-	Info    map[string]any
+	Info    any
 }
 
 func NewStatus(data any) Status {
@@ -1989,18 +2138,18 @@ func NewStatus(data any) Status {
 		Updated: SafeInt64Typed(data, "updated"),
 		Eta:     SafeInt64Typed(data, "eta"),
 		Url:     SafeStringTyped(data, "url"),
-		Info:    GetInfo(data),
+		Info:    SafeValue(data, "info", nil),
 	}
 }
 
 type PositionModeInfo struct {
-	Info   map[string]any
+	Info   any
 	Hedged *bool
 }
 
 func NewPositionModeInfo(data any) PositionModeInfo {
 	return PositionModeInfo{
-		Info:   GetInfo(data),
+		Info:   SafeValue(data, "info", nil),
 		Hedged: SafeBoolTyped(data, "hedged"),
 	}
 }
@@ -2010,16 +2159,13 @@ type Currencies struct {
 	Currencies map[string]Currency
 }
 
-func NewCurrencies(data2 any) Currencies {
-	if data2 == nil {
-		data2 = make(map[string]any)
-	}
-	data := data2.(map[string]any)
+func NewCurrencies(data map[string]any) Currencies {
 	info := GetInfo(data)
 	currencies := make(map[string]Currency)
 	for key, value := range data {
 		if key != "info" {
-			currencies[key] = NewCurrency(value.(map[string]any))
+			row, _ := value.(map[string]any)
+			currencies[key] = NewCurrency(row)
 		}
 	}
 	return Currencies{Info: info, Currencies: currencies}
@@ -2043,15 +2189,17 @@ type DepositAddress struct {
 	Network  *string
 	Address  *string
 	Tag      *string
+	Note     *string
 }
 
-func NewDepositAddress(data any) DepositAddress {
+func NewDepositAddress(data map[string]any) DepositAddress {
 	return DepositAddress{
 		Info:     GetInfo(data),
 		Currency: SafeStringTyped(data, "currency"),
 		Network:  SafeStringTyped(data, "network"),
 		Address:  SafeStringTyped(data, "address"),
 		Tag:      SafeStringTyped(data, "tag"),
+		Note:     SafeStringTyped(data, "note"),
 	}
 }
 
@@ -2060,13 +2208,13 @@ type TradingFees struct {
 	TradingFees map[string]TradingFeeInterface
 }
 
-func NewTradingFees(data2 any) TradingFees {
-	data := data2.(map[string]any)
+func NewTradingFees(data map[string]any) TradingFees {
 	info := GetInfo(data)
 	tradingFees := make(map[string]TradingFeeInterface)
-	for key, value := range data {
+	for key := range data {
 		if key != "info" {
-			tradingFees[key] = NewTradingFeeInterface(value.(map[string]any))
+			valueMap, _ := data[key].(map[string]any)
+			tradingFees[key] = NewTradingFeeInterface(valueMap)
 		}
 	}
 	return TradingFees{Info: info, TradingFees: tradingFees}
@@ -2092,7 +2240,7 @@ type FundingRateHistory struct {
 	FundingRate *float64
 }
 
-func NewFundingRateHistory(data any) FundingRateHistory {
+func NewFundingRateHistory(data map[string]any) FundingRateHistory {
 	return FundingRateHistory{
 		Info:        GetInfo(data),
 		Symbol:      SafeStringTyped(data, "symbol"),
@@ -2115,7 +2263,7 @@ type Conversion struct {
 	Fee          *float64
 }
 
-func NewConversion(data any) Conversion {
+func NewConversion(data map[string]any) Conversion {
 	return Conversion{
 		Info:         GetInfo(data),
 		Timestamp:    SafeInt64Typed(data, "timestamp"),
@@ -2135,8 +2283,7 @@ type LeverageTiers struct {
 	Tiers map[string][]LeverageTier
 }
 
-func NewLeverageTiers(data2 any) LeverageTiers {
-	data := data2.(map[string]any)
+func NewLeverageTiers(data map[string]any) LeverageTiers {
 	info := data["info"]
 	tiers := make(map[string][]LeverageTier)
 	for key, value := range data {
@@ -2144,7 +2291,8 @@ func NewLeverageTiers(data2 any) LeverageTiers {
 			if leverageList, ok := value.([]any); ok {
 				leverageTiers := make([]LeverageTier, len(leverageList))
 				for i, tierData := range leverageList {
-					leverageTiers[i] = NewLeverageTier(tierData.(map[string]any))
+					row, _ := tierData.(map[string]any)
+					leverageTiers[i] = NewLeverageTier(row)
 				}
 				tiers[key] = leverageTiers
 			}
@@ -2176,7 +2324,7 @@ type LeverageTier struct {
 	Info                  map[string]any
 }
 
-func NewLeverageTier(data any) LeverageTier {
+func NewLeverageTier(data map[string]any) LeverageTier {
 	return LeverageTier{
 		Tier:                  SafeInt64Typed(data, "tier"),
 		Symbol:                SafeStringTyped(data, "symbol"),
@@ -2190,6 +2338,21 @@ func NewLeverageTier(data any) LeverageTier {
 }
 
 // array helpers
+
+// NewFeeArray builds the `fees` list; a missing or non-list value gives nil
+func NewFeeArray(fees2 any) []Fee {
+	fees, ok := fees2.([]any)
+	if !ok {
+		return nil
+	}
+	result := make([]Fee, 0, len(fees))
+	for _, f := range fees {
+		if feeMap, isMap := f.(map[string]any); isMap {
+			result = append(result, NewFee(feeMap))
+		}
+	}
+	return result
+}
 
 func NewTradeArray(trades2 any) []Trade {
 	var trades []any
@@ -2591,51 +2754,73 @@ func NewDepositWithdrawFeeNetwork(data any) DepositWithdrawFeeNetwork {
 	}
 }
 
+// DepositWithdrawFeeNetworkEntry
+
+type DepositWithdrawFeeNetworkEntry struct {
+	Deposit  *DepositWithdrawFeeNetwork
+	Withdraw *DepositWithdrawFeeNetwork
+}
+
+func NewDepositWithdrawFeeNetworkEntry(data any) DepositWithdrawFeeNetworkEntry {
+	if data == nil {
+		return DepositWithdrawFeeNetworkEntry{}
+	}
+	m, ok := data.(map[string]any)
+	if !ok {
+		return DepositWithdrawFeeNetworkEntry{}
+	}
+	var deposit *DepositWithdrawFeeNetwork
+	if depositMap, ok := m["deposit"].(map[string]any); ok && depositMap != nil {
+		depositValue := NewDepositWithdrawFeeNetwork(depositMap)
+		deposit = &depositValue
+	}
+	var withdraw *DepositWithdrawFeeNetwork
+	if withdrawMap, ok := m["withdraw"].(map[string]any); ok && withdrawMap != nil {
+		withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
+		withdraw = &withdrawValue
+	}
+	return DepositWithdrawFeeNetworkEntry{
+		Deposit:  deposit,
+		Withdraw: withdraw,
+	}
+}
+
 // DepositWithdrawFee
 
 type DepositWithdrawFee struct {
-	Info     map[string]any
+	Info     any
 	Withdraw *DepositWithdrawFeeNetwork
 	Deposit  *DepositWithdrawFeeNetwork
-	Networks map[string]DepositWithdrawFeeNetwork
+	Networks map[string]DepositWithdrawFeeNetworkEntry
 }
 
 func NewDepositWithdrawFee(data any) DepositWithdrawFee {
 	if data == nil {
 		return DepositWithdrawFee{}
 	}
-	if syncMap, ok := data.(*sync.Map); ok {
-		data = SafeMapToMap(syncMap)
-	}
 	m, ok := data.(map[string]any)
 	if !ok {
 		return DepositWithdrawFee{}
 	}
-	info := GetInfo(m)
+	info := SafeValue(m, "info", nil)
 	if info == nil {
 		info = m
 	}
 	var withdraw *DepositWithdrawFeeNetwork
-	if v, ok := m["withdraw"]; ok && v != nil {
-		if withdrawMap, ok := v.(map[string]any); ok {
-			withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
-			withdraw = &withdrawValue
-		}
+	if withdrawMap, ok := m["withdraw"].(map[string]any); ok && withdrawMap != nil {
+		withdrawValue := NewDepositWithdrawFeeNetwork(withdrawMap)
+		withdraw = &withdrawValue
 	}
 	var deposit *DepositWithdrawFeeNetwork
-	if v, ok := m["deposit"]; ok && v != nil {
-		if depositMap, ok := v.(map[string]any); ok {
-			depositValue := NewDepositWithdrawFeeNetwork(depositMap)
-			deposit = &depositValue
-		}
+	if depositMap, ok := m["deposit"].(map[string]any); ok && depositMap != nil {
+		depositValue := NewDepositWithdrawFeeNetwork(depositMap)
+		deposit = &depositValue
 	}
-	networks := make(map[string]DepositWithdrawFeeNetwork)
-	if v, ok := m["networks"]; ok && v != nil {
-		if networksMap, ok := v.(map[string]any); ok {
-			for key, value := range networksMap {
-				if networkMap, ok := value.(map[string]any); ok {
-					networks[key] = NewDepositWithdrawFeeNetwork(networkMap)
-				}
+	networks := make(map[string]DepositWithdrawFeeNetworkEntry)
+	if networksMap, ok := m["networks"].(map[string]any); ok && networksMap != nil {
+		for key, value := range networksMap {
+			if networkMap, ok := value.(map[string]any); ok {
+				networks[key] = NewDepositWithdrawFeeNetworkEntry(networkMap)
 			}
 		}
 	}
@@ -2647,14 +2832,7 @@ func NewDepositWithdrawFee(data any) DepositWithdrawFee {
 	}
 }
 
-func NewDepositWithdrawFeeMap(data2 any) map[string]DepositWithdrawFee {
-	if data2 == nil {
-		data2 = make(map[string]any)
-	}
-	if dataMap, ok := data2.(*sync.Map); ok {
-		data2 = SafeMapToMap(dataMap)
-	}
-	data := data2.(map[string]any)
+func NewDepositWithdrawFeeMap(data map[string]any) map[string]DepositWithdrawFee {
 	result := make(map[string]DepositWithdrawFee)
 	for key, value := range data {
 		result[key] = NewDepositWithdrawFee(value)
@@ -2667,11 +2845,7 @@ type DepositWithdrawFees struct {
 	DepositWithdrawFees map[string]DepositWithdrawFee
 }
 
-func NewDepositWithdrawFees(data2 any) DepositWithdrawFees {
-	if data2 == nil {
-		data2 = make(map[string]any)
-	}
-	data := data2.(map[string]any)
+func NewDepositWithdrawFees(data map[string]any) DepositWithdrawFees {
 	info := GetInfo(data)
 	fees := make(map[string]DepositWithdrawFee)
 	for key, value := range data {
@@ -2773,3 +2947,20 @@ func (g *AllGreeks) GetGreeks(key string) (Greeks, error) {
 func (g *AllGreeks) Set(key string, greeks Greeks) {
 	g.Greeks[key] = greeks
 }
+
+type DefaultType string
+
+const (
+	DefaultTypeSpot   DefaultType = "spot"
+	DefaultTypeMargin DefaultType = "margin"
+	DefaultTypeOption DefaultType = "option"
+	DefaultTypeSwap   DefaultType = "swap"
+	DefaultTypeFuture DefaultType = "future"
+)
+
+type DefaultSubType string
+
+const (
+	DefaultSubTypeLinear  DefaultSubType = "linear"
+	DefaultSubTypeInverse DefaultSubType = "inverse"
+)
