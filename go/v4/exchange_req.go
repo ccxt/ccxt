@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -110,7 +111,7 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 			panic("headers must be a map[string]any")
 		}
 
-		headersOptions, ok := this.Options["headers"]
+		headersOptions, ok := this.Options.Load("headers")
 		if ok {
 			if headersOptions != nil {
 				for key, value := range headersOptions.(map[string]any) {
@@ -122,17 +123,6 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 				panic("headersOptions should be a map[string]any")
 			}
 
-		}
-
-		// sign() may hand the body over as a *string (a typed nil when there is no body):
-		// a nil pointer boxed in an interface is not nil, so it would be marshalled as
-		// the JSON literal null, and a non-nil pointer would be encoded a second time
-		if bodyPtr, ok := body.(*string); ok {
-			if bodyPtr == nil {
-				body = nil
-			} else {
-				body = *bodyPtr
-			}
 		}
 
 		// check content type for multipart/form-data, used in lighter
@@ -210,9 +200,9 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 		// }
 
 		//set default headers
-		defaultHeaders := this.Headers.(map[string]any)
+		defaultHeaders := this.Headers
 		for key, value := range defaultHeaders {
-			req.Header.Set(key, derefScalar(value).(string))
+			req.Header.Set(key, value.(string))
 		}
 
 		// Set headers
@@ -271,12 +261,11 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		responseHeaders := HeaderToMap(resp.Header)
 
-		// Use ParseJSON to handle JSON parsing with proper number normalization
-		var result any
-		result = ParseJSON(string(respBody))
+		// Use ParseJson to handle JSON parsing with proper number normalization
+		result := this.ParseJson(string(respBody))
 
 		if result == nil {
-			// If ParseJSON failed, fallback to raw string
+			// If ParseJson failed, fallback to raw string
 			result = string(respBody)
 		} else {
 			if this.ReturnResponseHeaders {
@@ -294,11 +283,19 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 
 		statusText := http.StatusText(resp.StatusCode)
 		// handleErrorResult := <-this.callInternal("handleErrors", resp.StatusCode, statusText, urlStr, methodStr, headers, string(respBody), result, headersStrMap, body)
-		handleErrorResult := this.DerivedExchange.HandleErrors(int64(resp.StatusCode), statusText, urlStr, methodStr, responseHeaders, string(respBody), result, headersStrMap, body)
-		PanicOnError(handleErrorResult)
+		requestHeaders := make(map[string]any, len(headersStrMap))
+		for k, v := range headersStrMap {
+			requestHeaders[k] = v
+		}
+		// the sent body as a nullable string (a map body was sent as JSON, so handleErrors gets nil for it)
+		var requestBody *string
+		if bodyStr, ok := body.(string); ok {
+			requestBody = &bodyStr
+		}
+		handleErrorResult := this.DerivedExchange.HandleErrors(int64(resp.StatusCode), statusText, urlStr, methodStr, responseHeaders, string(respBody), result, requestHeaders, requestBody)
 
 		if handleErrorResult == nil {
-			this.HandleHttpStatusCode(resp.StatusCode, statusText, urlStr, methodStr, result)
+			this.HandleHttpStatusCode(resp.StatusCode, statusText, urlStr, methodStr, string(respBody))
 		}
 
 		// Check for HTTP errors
@@ -317,13 +314,13 @@ func (this *BaseExchange) FetchAsync(url any, method any, headers any, body any)
 	return ch
 }
 
-func (this *BaseExchange) HandleHttpStatusCode(code any, reason any, url any, method any, body any) {
+func (this *BaseExchange) HandleHttpStatusCode(code int, reason string, url string, method string, body string) {
 
-	codeString := ToString(code)
+	codeString := strconv.Itoa(code)
 	codeinHttpExceptions := SafeValue(this.HttpExceptions, codeString, nil)
 
 	if codeinHttpExceptions != nil {
-		errorMessage := this.Id + " " + ToString(method) + " " + ToString(url) + " " + ToString(code) + " " + ToString(reason) + " " + ToString(body)
+		errorMessage := this.Id + " " + method + " " + url + " " + codeString + " " + reason + " " + body
 		functionError := codeinHttpExceptions.(func(...any) error)
 		panic(functionError(errorMessage))
 	}

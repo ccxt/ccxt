@@ -939,10 +939,13 @@ function createImplicitMethodsRust(){
             // either way via the dispatch table.
             if (seen.has(snake)) return [];
             seen.add(snake);
+            // a leaf declared List answers Some(list), any other body None (C# narrows the same leaf)
+            const list = typescriptReturnType (exchange, camel) === 'List';
+            const call = `self.call_method(Value::Str("${snake}".into()), optional_args).await`;
             return [[
                 `${IDEN}/// Auto-generated wrapper for the \`${camel}\` implicit endpoint.`,
-                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[Value]) -> Value {`,
-                `${IDEN}${IDEN}self.call_method(Value::Str("${snake}".into()), optional_args).await`,
+                `${IDEN}pub async fn ${snake}(&mut self, optional_args: &[&Value]) -> ${list ? 'Option<crate::value::List>' : 'Value'} {`,
+                `${IDEN}${IDEN}${list ? `self.call_method_as("${snake}", optional_args).await` : call}`,
                 `${IDEN}}`,
                 ``,
             ].join('\n')];
@@ -1025,10 +1028,11 @@ function goEndpointBody (method: string, resolvable: any, callEndpoint: string, 
     // the api argument is always the []string of walked path levels
     const api = `[]string{${paths.map (x => JSON.stringify (x)).join (', ')}}`
     const call = `${JSON.stringify (resolvable.endpoint)}, ${api}, ${JSON.stringify (resolvable.method)}, ${pkgPrefix}GetArg(args, 0, nil), map[string]any{"cost": float64(${resolvable.goCost})}`
+    // dispatch through RequestAsync (like this.request in ts) so a venue's request () override runs
     if (element === 'any') {
-        return `\treturn this.Fetch2Async(${call})`
+        return `\treturn this.RequestAsync(${call})`
     }
-    return `\treturn ${pkgPrefix}Fetch2Result[${element}](this, ${call})`
+    return `\treturn ${pkgPrefix}EndpointTyped[${element}](this.RequestAsync(${call}))`
 }
 
 function createImplicitMethodsGo(){

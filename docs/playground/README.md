@@ -140,10 +140,90 @@ One-time box setup (already done on the current box):
 - `/root/ccxt-playground.env` (root-only) holding `PLAYGROUND_AI_URL=...`
 - the nginx `location /playground` + rate-limited `location /playground/api` block
 - GitHub repo secrets reused from the Fumadocs deploy: `DOCS_DEPLOY_SSH_KEY`,
-  `DOCS_DEPLOY_KNOWN_HOSTS`, `DOCS_DEPLOY_HOST`, `DOCS_DEPLOY_USER`.
+  `DOCS_DEPLOY_KNOWN_HOSTS`, `DOCS_DEPLOY_HOST`, `DOCS_DEPLOY_USER`, and the repository
+  variables `DOCS_POSTHOG_PROJECT_TOKEN` / `DOCS_POSTHOG_HOST` (see **Analytics**).
 
 The deploy puts the app on the internal network behind the egress proxy and
 installs the nightly-restart cron automatically.
+
+## Analytics
+
+Product events, errors and server logs go to PostHog (EU cloud), the same project as the
+docs site (`docs/website`, README "Analytics"). Everything is off unless the build sets
+`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`: local dev, forks and CI send nothing and load neither
+`posthog-js` nor `posthog-node`.
+
+- **Config:** the deploy passes the repository variables `DOCS_POSTHOG_PROJECT_TOKEN` and the
+  optional `DOCS_POSTHOG_HOST` (default `https://eu.i.posthog.com`) as Docker build args
+  (`NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`), and passes the host to
+  the egress proxy build (`POSTHOG_HOST`) so squid allows exactly `eu.i.posthog.com` and
+  `eu-assets.i.posthog.com`. A container started with `POSTHOG_DISABLED=1` (the deploy's
+  canary) sends nothing. Locally: `POSTHOG_PROJECT_TOKEN=phc_... docker compose up --build`.
+- **Privacy** (the hosted MCP server's bar): no IP addresses, no API keys or secrets, no user
+  code, output or prompt text, no person profiles. Server events are personless
+  (`$process_person_profile: false`, no distinct id) with GeoIP off. The browser runs
+  cookieless (`cookieless_mode: 'always'`, `person_profiles: 'never'`), honours Do Not Track
+  and records no sessions. Enable **Cookieless tracking** and **Discard client IP data** in the
+  PostHog project settings.
+- **Browser** (`instrumentation-client.ts`): `$pageview`, `$pageleave`, autocapture, `$web_vitals`
+  and `$exception` (unhandled errors, plus `app/global-error.tsx`). Requests go to
+  `<base>/cx-relay` on the playground's own origin. That relay is a route handler
+  (`app/cx-relay/[...path]/route.ts`), not a `next.config` rewrite as on the docs site:
+  Next's rewrite proxy opens a direct socket, which this egress-locked container doesn't have,
+  while the route handler's `fetch` goes through the egress proxy. It forwards to the two
+  PostHog hosts only, without cookies, and passes the client IP as `X-Forwarded-For` as a
+  direct request would (PostHog needs it for GeoIP and the cookieless visitor hash; the
+  project setting above drops it).
+- **Server** (`lib/posthog-server.ts`, `posthog-node`): exceptions from route handlers and
+  `onRequestError` (`instrumentation.ts`) plus uncaught ones (class and stack frames only:
+  a `beforeSend` hook replaces the error message with the class name), warn/error records in PostHog
+  Logs (`service.name` `ccxt-playground`, native `posthog-node` logs, no OpenTelemetry
+  packages), and these events:
+
+| Event | Properties |
+| --- | --- |
+| `playground_code_run` | `language`, `exchange` and `exchanges` (ccxt ids found in the code), `method` and `methods` (unified method names found in the code), `outcome` (`success`, `error`, `timeout`, `runner_error`), `error_class` (a ccxt error class, a built-in error class or a compiler error code, never a message), `exit_code`, `duration_ms`, `timed_out`, `output_truncated`, `code_bytes` |
+| `playground_ai_request` | `language`, `turns`, `outcome` (`success`, `rate_limited`, `upstream_error`, `unreachable`, `stream_error`, `client_aborted`), `status`, `error_class`, `ttfb_ms`, `duration_ms`, `trace_id` |
+
+Runs share the container's egress, so a run can reach the two PostHog hosts as well. They
+only accept writes with a project token, and nothing secret lives in the container.
+
+### AI proxy analytics
+
+The AI endpoint in `PLAYGROUND_AI_URL` is `/opt/ccxt-ai-proxy/server.mjs` on the docs box (a
+systemd service, not in this repository). `ai-proxy/posthog.mjs` is its PostHog
+instrumentation, with no dependencies: one LLM-analytics `$ai_generation` event per request
+(model, provider, latency, input/output tokens and cost when the upstream reports `usage`,
+HTTP status, error class, stream flag) and warn/error records in PostHog Logs
+(`service.name` `ccxt-ai-proxy`). It never sends the prompt, the completion or the IP: the
+distinct id is a salted hash of the client IP and the UTC date. The playground sends a
+`X-Ai-Trace-Id` header with each request; passed on, it becomes `$ai_trace_id`, so a
+generation joins the `playground_ai_request` event with the same `trace_id`.
+
+To install, copy the file to `/opt/ccxt-ai-proxy/posthog.mjs` and add to `server.mjs`:
+
+```js
+import { startGeneration } from './posthog.mjs';
+// per request, once the upstream request is about to be sent:
+const gen = startGeneration({ clientIp: req.headers['x-client-ip'], model: MODEL, stream: body.stream, traceId: req.headers['x-ai-trace-id'] });
+// for each upstream chunk, before writing it to the client (optional: only reads token usage):
+gen.observe(chunk);
+// once, when the response has ended or failed:
+gen.end({ status: upstreamStatus, error });
+```
+
+`MODEL`, `body`, `chunk`, `upstreamStatus` and `error` stand for whatever `server.mjs` calls
+them. `posthogLog('warn' | 'error', message, attributes)` from the same module records other
+operational problems. Then add to `/etc/ccxt-ai-proxy.env` and restart the service:
+
+```
+POSTHOG_PROJECT_TOKEN=phc_...            # unset = nothing is sent
+POSTHOG_HOST=https://eu.i.posthog.com    # optional
+POSTHOG_AI_PROVIDER=openrouter           # optional, the $ai_provider label
+POSTHOG_ID_SALT=<random string>          # optional, else a new salt per process start
+```
+
+The proxy runs on the host, outside the egress-locked network, so it reaches PostHog directly.
 
 ## Runtimes
 
@@ -289,11 +369,14 @@ app/
   page.tsx              playground shell (state lives here)
   api/run/route.ts      POST {language, code} -> execution result
   api/ai/route.ts       POST {messages, language, code} -> streamed completion
+  cx-relay/             same-origin relay for the browser's PostHog requests
+ai-proxy/posthog.mjs    PostHog instrumentation for the host-side AI proxy (not in the image)
 components/             Toolbar, Editor (Monaco), OutputPanel, AssistantPanel
 lib/
   languages.ts          language metadata
   examples.ts           starter snippets per (example, language)
   runners/              sandbox + per-language runners (ts/python/php/go/csharp/java/rust) + dispatcher
   ai/assistant.ts       endpoint config + system prompt
+  analytics.ts, posthog-server.ts, run-telemetry.ts   PostHog (see Analytics)
 scripts/setup-runtimes.sh
 ```

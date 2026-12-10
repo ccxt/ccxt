@@ -2,6 +2,36 @@
     "exchange": "poloniex",
     "skipKeys": [],
     "methods": {
+        "fetchOpenInterest": [
+            {
+                "description": "swap open interest",
+                "method": "fetchOpenInterest",
+                "input": [
+                    "BTC/USDT:USDT"
+                ],
+                "httpResponse": {
+                    "code": 200,
+                    "msg": "Success",
+                    "data": {
+                        "s": "BTC_USDT_PERP",
+                        "oInterest": "110148"
+                    }
+                },
+                "parsedResponse": {
+                    "info": {
+                        "s": "BTC_USDT_PERP",
+                        "oInterest": "110148"
+                    },
+                    "symbol": "BTC/USDT:USDT",
+                    "openInterestAmount": 110.148,
+                    "openInterestValue": null,
+                    "timestamp": null,
+                    "datetime": null,
+                    "baseVolume": null,
+                    "quoteVolume": null
+                }
+            }
+        ],
         "fetchFundingRate": [
             {
                 "description": "swap funding rate",

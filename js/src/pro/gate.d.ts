@@ -2,9 +2,10 @@ import gateRest from '../gate.js';
 import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Position, Balances, Dict, Liquidation, OrderType, OrderSide, Num, Market, OrderRequest, Bool, NullableDict, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 export default class gate extends gateRest {
     describe(): Dict;
-    describeData(): any;
+    describeData(): Dict;
     /**
      * @method
      * @name gate#createOrderWs
@@ -170,7 +171,7 @@ export default class gate extends gateRest {
     handleNewSpotOrderBook(client: Client, message: Dict): void;
     handleOrderBook(client: Client, message: Dict): void;
     getCacheIndex(orderBook: NullableDict, cache: any[]): number;
-    handleBidAsks(bookSide: any, bidAsks: any[]): void;
+    handleBidAsks(bookSide: OrderBookSide, bidAsks: any[]): void;
     handleBookDelta(orderbook: WsOrderBook, delta: any): void;
     /**
      * @method
@@ -196,6 +197,30 @@ export default class gate extends gateRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchTickers(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name gate#unWatchTicker
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches a price ticker
+     * @param {string} symbol unified symbol of the market to unwatch the ticker for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTicker(symbol: string, params?: Dict): Promise<any>;
+    /**
+     * @method
+     * @name gate#unWatchTickers
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#tickers-channel
+     * @see https://www.gate.com/docs/developers/futures/ws/en/#tickers-api
+     * @see https://www.gate.com/docs/developers/delivery/ws/en/#tickers-api
+     * @description unWatches the price tickers of a list of markets
+     * @param {string[]} symbols unified symbols of the markets to unwatch the tickers for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchTickers(symbols?: Strings, params?: Dict): Promise<any>;
     handleTicker(client: Client, message: Dict): void;
     /**
      * @method
@@ -209,8 +234,33 @@ export default class gate extends gateRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     watchBidsAsks(symbols?: Strings, params?: Dict): Promise<Tickers>;
+    /**
+     * @method
+     * @name gate#unWatchBidsAsks
+     * @see https://www.gate.io/docs/developers/apiv4/ws/en/#best-bid-or-ask-price
+     * @see https://www.gate.com/docs/developers/options/ws/en/#best-bid-or-ask-price
+     * @description unWatches best bid & ask for symbols
+     * @param {string[]} symbols unified symbols of the markets to unwatch the best bid & ask for
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {any} status of the unwatch request
+     */
+    unWatchBidsAsks(symbols?: Strings, params?: Dict): Promise<any>;
     handleBidAsk(client: Client, message: Dict): void;
     subscribeWatchTickersAndBidsAsks(symbols?: Strings, callerMethodName?: Str, params?: Dict): Promise<Tickers>;
+    /**
+     * @ignore
+     * @method
+     * @name gate#unSubscribeTickersAndBidsAsks
+     * @description unsubscribes from the tickers or book_ticker channel of a list of markets, the cache of each symbol is cleared when gate acknowledges it
+     * @param {string[]} symbols unified symbols of the markets to unsubscribe from
+     * @param {string} callerMethodName the watch method whose options hold the channel name
+     * @param {string} prefix the message hash prefix of the subscription, 'ticker' or 'bidask'
+     * @param {string} topic the cache to clear, 'ticker' or 'bidsasks'
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.method] the channel name, 'tickers' or 'book_ticker'
+     * @returns {any} status of the unwatch request
+     */
+    unSubscribeTickersAndBidsAsks(symbols: Strings, callerMethodName: string, prefix: string, topic: string, params?: Dict): Promise<any>;
     handleTickerAndBidAsk(objectName: string, client: Client, message: Dict): void;
     /**
      * @method
@@ -386,13 +436,13 @@ export default class gate extends gateRest {
     watchMyLiquidationsForSymbols(symbols: string[], since?: Int, limit?: Int, params?: Dict): Promise<Liquidation[]>;
     handleLiquidation(client: Client, message: Dict): void;
     parseWsLiquidation(liquidation: Dict, market?: Market): Liquidation;
-    handleErrorMessage(client: Client, message: Dict): Bool;
+    handleErrorMessage(client: Client, message: Dict): boolean;
     handleBalanceSubscription(client: Client, message: Dict, subscription?: Dict | undefined): void;
     handleSubscriptionStatus(client: Client, message: Dict): void;
     handleUnSubscribe(client: Client, message: Dict): void;
     handleMessage(client: Client, message: Dict): void;
     getUrlByMarket(market: any): string;
-    getTypeByMarket(market: Market): Str;
+    getTypeByMarket(market: Market): string;
     getUrlByMarketType(type: Str, isInverse?: Bool): Str;
     getMarketTypeByUrl(url: string): string;
     requestId(): int;

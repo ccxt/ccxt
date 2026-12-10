@@ -132,7 +132,7 @@ async fn run(secs: u64) {
                         num(o.cost),
                     );
                     if show_raw() {
-                        println!("         info={}", o.raw.to_json());
+                        println!("         info={}", ccxt::runtime::json_stringify(&o.raw));
                     }
                 }
             }
@@ -176,7 +176,7 @@ async fn run(secs: u64) {
                         num(t.cost),
                     );
                     if show_raw() {
-                        println!("         info={}", t.raw.to_json());
+                        println!("         info={}", ccxt::runtime::json_stringify(&t.raw));
                     }
                 }
             }

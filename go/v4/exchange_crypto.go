@@ -31,6 +31,7 @@ func Sha384() string    { return "sha384" }
 func sha384() string    { return "sha384" }
 func Sha512() string    { return "sha512" }
 func sha512() string    { return "sha512" }
+func Md5() string       { return "md5" }
 func md5() string       { return "md5" }
 func Ed25519() string   { return "ed25519" }
 func ed25519() string   { return "ed25519" }
@@ -117,11 +118,39 @@ func signHMACMD5(data, secret []byte) []byte {
 }
 
 func (this *BaseExchange) Hash(request2 any, hash func() string, args ...any) any {
-	digest2 := GetArg(args, 0, "hex")
-	return Hash(request2, hash, digest2)
+	digest := GetArgString(args, 0, "hex")
+	return Hash(request2, hash, digest)
 }
 
-func Hash(request2 any, hash func() string, digest2 any) any {
+// HashString is Hash for a text digest ("hex" or "base64"), which is always a string
+func (this *BaseExchange) HashString(request2 any, hash func() string, digest string) string {
+	return hashDigestText(hashSignature(request2, hash), digest)
+}
+
+// HashBinary is Hash for a "binary" digest, which is always []byte
+func (this *BaseExchange) HashBinary(request2 any, hash func() string) []byte {
+	return hashSignature(request2, hash)
+}
+
+func Hash(request2 any, hash func() string, digest string) any {
+	if digest == "" {
+		digest = "hex"
+	}
+	signature := hashSignature(request2, hash)
+	if digest == "binary" {
+		return signature
+	}
+	return hashDigestText(signature, digest)
+}
+
+func hashDigestText(signature []byte, digest string) string {
+	if digest == "hex" {
+		return hex.EncodeToString(signature)
+	}
+	return base64.StdEncoding.EncodeToString(signature)
+}
+
+func hashSignature(request2 any, hash func() string) []byte {
 	var request string
 	switch v := request2.(type) {
 	case string:
@@ -129,10 +158,6 @@ func Hash(request2 any, hash func() string, digest2 any) any {
 	}
 
 	algorithm := hash()
-	digest := "hex"
-	if digest2 != nil {
-		digest = derefScalar(digest2).(string)
-	}
 
 	var signature []byte
 	switch algorithm {
@@ -151,14 +176,7 @@ func Hash(request2 any, hash func() string, digest2 any) any {
 	case "sha3":
 		signature = signKeccak(request)
 	}
-
-	if digest == "binary" {
-		return signature
-	}
-	if digest == "hex" {
-		return hex.EncodeToString(signature)
-	}
-	return base64.StdEncoding.EncodeToString(signature)
+	return signature
 }
 
 func signSHA256(data string) []byte {
@@ -210,11 +228,7 @@ func signKeccak(data any) []byte {
 
 func Jwt(data any, secret any, hash func() string, optionalArgs ...any) string {
 	isRsa := GetArg(optionalArgs, 0, false).(bool)
-	params := GetArg(optionalArgs, 1, map[string]any{}).(map[string]any)
-	return JwtFull(data, secret, hash, isRsa, params)
-}
-
-func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[string]any) string {
+	options := GetArg(optionalArgs, 1, map[string]any{}).(map[string]any)
 	if options == nil {
 		options = make(map[string]any)
 	}
@@ -225,7 +239,7 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 	}
 	alg := algPrefix + strings.ToUpper(algorithm[3:])
 	if algOpt, ok := options["alg"]; ok {
-		alg = derefScalar(algOpt).(string)
+		alg = algOpt.(string)
 	}
 	header := map[string]any{
 		"alg": alg,
@@ -251,14 +265,14 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 		signature = Rsa(token, secret, hash)
 	} else if alg[:2] == "ES" {
 		ec := Ecdsa(token, secret, P256, hash)
-		r := derefScalar(ec["r"]).(string)
-		s := derefScalar(ec["s"]).(string)
-		converted, _ := convertHexStringToByteArray(r + s)
+		r := ec["r"].(string)
+		s := ec["s"].(string)
+		converted, _ := hex.DecodeString(r + s)
 		signature = Base64urlencode(converted)
 	} else if alg[:2] == "Ed" {
 		signature = Eddsa(token, secret, "ed25519")
 	} else {
-		signature = base64.RawURLEncoding.EncodeToString(signHMACSHA256([]byte(token), []byte(derefScalar(secret).(string))))
+		signature = base64.RawURLEncoding.EncodeToString(signHMACSHA256([]byte(token), []byte(secret.(string))))
 	}
 	// dirty quicky
 	signature = strings.Replace(signature, "+", "-", -1)
@@ -267,14 +281,13 @@ func JwtFull(data any, secret any, hash func() string, isRsa bool, options map[s
 	return token + "." + signature
 }
 
-func Rsa(data2 any, privateKey2 any, algorithm2 func() string, optionalArgs ...any) string {
-	data := derefScalar(data2).(string)
+func Rsa(data string, privateKey2 any, algorithm2 func() string, optionalArgs ...string) string {
 	publicKey := derefScalar(privateKey2).(string)
 	// hashAlgorithm := hashAlgorithm2.(string)
 	hashAlgorithm := algorithm2()
 	paddingMode := "pkcs1"
-	if len(optionalArgs) > 0 && optionalArgs[0] != nil {
-		paddingMode = derefScalar(optionalArgs[0]).(string)
+	if len(optionalArgs) > 0 && optionalArgs[0] != "" {
+		paddingMode = optionalArgs[0]
 	}
 	// Remove PEM headers
 	// pkParts := strings.Split(publicKey, "\n")
@@ -339,9 +352,8 @@ func Rsa(data2 any, privateKey2 any, algorithm2 func() string, optionalArgs ...a
 	return base64.StdEncoding.EncodeToString(signData)
 }
 
-func Eddsa(data2 any, secret any, curve any) string {
+func Eddsa(data string, secret any, curve any) string {
 	// it should use ed25519 and return a base64 string
-	data := derefScalar(data2).(string)
 	secretsBytes := []uint8{}
 	if s, ok := secret.([]uint8); ok {
 		secretsBytes = s
@@ -520,9 +532,9 @@ func Ecdsa(request any, secret any, curveFunc func() string, hashFunc func() str
 
 // DecryptPrivateKey: RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key
 // (PKCS#1 or PKCS#8), same as node's crypto.privateDecrypt({ key, padding: RSA_PKCS1_PADDING }, base64.decode(secret))
-func (this *BaseExchange) DecryptPrivateKey(encryptionPrivKey any, encryptionSecret any) []byte {
-	key := parseRsaPrivateKeyPem(derefScalar(encryptionPrivKey).(string), "decryptPrivateKey()")
-	cipherText, err := base64.StdEncoding.DecodeString(derefScalar(encryptionSecret).(string))
+func (this *BaseExchange) DecryptPrivateKey(encryptionPrivKey any, encryptionSecret string) []byte {
+	key := parseRsaPrivateKeyPem(encryptionPrivKey.(string), "decryptPrivateKey()")
+	cipherText, err := base64.StdEncoding.DecodeString(encryptionSecret)
 	if err != nil {
 		panic(err)
 	}

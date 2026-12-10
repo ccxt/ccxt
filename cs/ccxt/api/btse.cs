@@ -859,10 +859,10 @@ public partial class btse : Exchange
     }
 
     /// <summary>Calls the privateDeleteFuturesApiV23Order endpoint.</summary>
-    /// <returns>a JSON object or a JSON array, so this endpoint keeps object</returns>
-    public async Task<object> privateDeleteFuturesApiV23Order (object parameters = null)
+    /// <returns>a JSON array</returns>
+    public async Task<List<object>> privateDeleteFuturesApiV23Order (object parameters = null)
     {
-        return await this.callAsync<object> ("privateDeleteFuturesApiV23Order",parameters);
+        return await this.callAsync<List<object>> ("privateDeleteFuturesApiV23Order",parameters);
     }
 
     /// <summary>Calls the privateDeleteSpotApiV33UserWalletAddress endpoint.</summary>

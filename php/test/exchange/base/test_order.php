@@ -63,9 +63,10 @@ function test_order($exchange, $skipped_properties, $method, $entry, $symbol, $n
             'datetime' => true,
             'side' => true,
         ));
-        if ($entry['trades'] !== null) {
-            for ($i = 0; $i < count($entry['trades']); $i++) {
-                test_trade($exchange, $skipped_new, $method, $entry['trades'][$i], $symbol, $now, false);
+        $trades = $exchange->safe_list($entry, 'trades');
+        if ($trades !== null) {
+            for ($i = 0; $i < count($trades); $i++) {
+                test_trade($exchange, $skipped_new, $method, $trades[$i], $symbol, $now, false);
             }
         }
     }

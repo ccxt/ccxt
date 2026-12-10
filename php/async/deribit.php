@@ -542,8 +542,8 @@ class deribit extends Exchange {
             $base = $this->safe_string($optionParts, 0, '');
             $expiry = $this->convert_market_id_expire_date($this->safe_string($optionParts, 1));
         }
-        if ($base === null) {
-            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base');
+        if (($base === null) || ($expiry === null)) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() missing base or expiry');
         }
         // the slash form of a usdc instrument carries its settlement currency in the base
         $baseSuffix = '';
@@ -563,8 +563,12 @@ class deribit extends Exchange {
         $strike = $this->safe_string($optionParts, 2, '');
         $optionType = $this->safe_string($optionParts, 3, '');
         $datetime = $this->convert_expire_date($expiry);
+        $idDate = $this->convert_expire_date_to_market_id_date($expiry);
+        if ($idDate === null) {
+            throw new ExchangeError($this->id . ' createExpiredOptionMarket() could not convert the expiry');
+        }
         return array(
-            'id' => $baseResolved . '-' . $this->convert_expire_date_to_market_id_date($expiry) . ('-' . $strike . '-' . $optionType),
+            'id' => $baseResolved . '-' . $idDate . ('-' . $strike . '-' . $optionType),
             'symbol' => $splitBase . '/' . $quote . ':' . $settle . '-' . $expiry . ('-' . $strike . '-' . $optionType),
             'base' => $baseResolved,
             'quote' => $quote,
@@ -611,7 +615,7 @@ class deribit extends Exchange {
 
     public function safe_market(?string $marketId = null, ?array $market = null, ?string $delimiter = null, ?string $marketType = null): array {
         $isOption = ($marketId !== null) && ((str_ends_with($marketId, '-C')) || (str_ends_with($marketId, '-P')));
-        if ($isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
+        if (($marketId !== null) && $isOption && (($this->markets_by_id === null) || !(is_array($this->markets_by_id) && array_key_exists($marketId ?? '', $this->markets_by_id)))) {
             // handle expired option contracts
             return $this->create_expired_option_market($marketId);
         }
@@ -1019,16 +1023,20 @@ class deribit extends Exchange {
                 if ($isSpot) {
                     $symbol = $base . '/' . $quote;
                 } elseif (!$isComboMarket) {
-                    $symbol = $base . '/' . $quote . ':' . $settle;
+                    $symbolSuffix = '';
                     if ($option || $future) {
-                        $symbol = $symbol . '-' . $this->yymmdd($expiry, '');
+                        $symbolSuffix = '-' . $this->yymmdd($expiry, '');
                         if ($option) {
                             $strike = $this->safe_number($market, 'strike');
                             $optionType = $this->safe_string($market, 'option_type');
                             $letter = ($optionType === 'call') ? 'C' : 'P';
-                            $symbol = $symbol . '-' . $this->number_to_string($strike) . '-' . $letter;
+                            $strikeString = $this->number_to_string($strike);
+                            if ($strikeString !== null) {
+                                $symbolSuffix = $symbolSuffix . '-' . $strikeString . '-' . $letter;
+                            }
                         }
                     }
+                    $symbol = $base . '/' . $quote . ':' . $settle . $symbolSuffix;
                     $inverse = ($quote !== $settle);
                     $linear = ($settle === $quote);
                 }
@@ -1513,8 +1521,8 @@ class deribit extends Exchange {
         $result = $this->safe_list($response, 'result', array());
         $tickers = array();
         for ($i = 0; $i < count($result); $i++) {
-            $ticker = $this->parse_ticker($result[$i]);
-            $symbol = $ticker['symbol'];
+            $ticker = $this->parse_ticker($this->safe_dict($result, $i, array()));
+            $symbol = $this->safe_string($ticker, 'symbol');
             if ($symbol !== null) {
                 $tickers[$symbol] = $ticker;
             }
@@ -1559,7 +1567,10 @@ class deribit extends Exchange {
         $defaultLimit = 1000;
         $windowLimit = ($limit === null) ? $defaultLimit : $limit;
         $limitResolved = (($since === null) && ($limit === null)) ? $defaultLimit : $limit;
-        $sinceResolved = ($since === null) ? null : max($since - 1, 0);
+        $sinceResolved = null;
+        if ($since !== null) {
+            $sinceResolved = max($since - 1, 0);
+        }
         if ($since === null) {
             $request['start_timestamp'] = $now - ($windowLimit - 1) * $duration * 1000;
             $request['end_timestamp'] = $now;
@@ -1724,7 +1735,10 @@ class deribit extends Exchange {
             $request['count'] = min($limit, 1000); // default 10
         }
         $until = $this->safe_integer_2($params, 'until', 'end_timestamp');
-        $paramsOmitted = ($until !== null) ? $this->omit($params, array( 'until' )) : $params;
+        $paramsOmitted = $this->omit($params, array());
+        if ($until !== null) {
+            $paramsOmitted = $this->omit($params, array( 'until' ));
+        }
         if ($until !== null) {
             $request['end_timestamp'] = $until;
         }
@@ -2144,7 +2158,7 @@ class deribit extends Exchange {
         //     }
         //
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function create_order(string $symbol, string $type, string $side, float $amount, ?float $price = null, $params = array()): PromiseInterface {
@@ -2209,7 +2223,7 @@ class deribit extends Exchange {
         $isLimitOrder = ($type === 'limit') || $isStopLimit || $isTakeLimit;
         $isMarketOrder = ($type === 'market') || $isStopMarket || $isTakeMarket;
         $exchangeSpecificPostOnly = $this->safe_bool($params, 'post_only');
-        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificPostOnly, $params);
+        $postOnly = $this->is_post_only($isMarketOrder, $exchangeSpecificPostOnly === true, $params);
         if ($isLimitOrder) {
             $request['type'] = 'limit';
             $request['price'] = $this->price_to_precision($symbol, $price);
@@ -2364,9 +2378,9 @@ class deribit extends Exchange {
         }
         $trailingAmount = $this->safe_string_2($params, 'trailingAmount', 'trigger_offset');
         $isTrailingAmountOrder = $trailingAmount !== null;
-        $paramsOmitted = $params;
+        $paramsOmitted = $this->omit($params, array());
         if ($isTrailingAmountOrder) {
-            $paramsOmitted = $this->omit($params, 'trigger_offset');
+            $paramsOmitted = $this->omit($paramsOmitted, 'trigger_offset');
         }
         if ($isTrailingAmountOrder) {
             $request['trigger_offset'] = $this->parse_to_numeric($trailingAmount);
@@ -2400,7 +2414,7 @@ class deribit extends Exchange {
         );
         $response = Async\await($this->privateGetCancel($this->extend($request, $params)));
         $result = $this->safe_dict($response, 'result', array());
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): PromiseInterface {
@@ -3263,14 +3277,21 @@ class deribit extends Exchange {
         $account = $this->safe_string($transfer, 'other_side');
         $direction = $this->safe_string($transfer, 'direction');
         $currencyId = $this->safe_string($transfer, 'currency');
+        $fromAccount = null;
+        $toAccount = null;
+        if ($direction === 'payment') {
+            $toAccount = $account;
+        } else {
+            $fromAccount = $account;
+        }
         return array(
             'info' => $transfer,
             'id' => $this->safe_string($transfer, 'id'),
             'status' => $this->parse_transfer_status($status),
             'amount' => $this->safe_number($transfer, 'amount'),
             'currency' => $this->safe_currency_code($currencyId, $currency),
-            'fromAccount' => $direction !== 'payment' ? $account : null,
-            'toAccount' => $direction === 'payment' ? $account : null,
+            'fromAccount' => $fromAccount,
+            'toAccount' => $toAccount,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );
@@ -3467,8 +3488,7 @@ class deribit extends Exchange {
         $duration = $this->parse_timeframe($eachItemDuration) * 1000;
         $now = $this->milliseconds();
         $month = 30 * 24 * 60 * 60 * 1000;
-        $defaultSince = $now - $month;
-        $sinceResolved = ($since === null) ? $defaultSince : $since;
+        $sinceResolved = ($since === null) ? ($now - $month) : $since;
         $time = $now;
         if ($since !== null) {
             $time = $this->parse_to_int($since . $month);
@@ -3515,7 +3535,7 @@ class deribit extends Exchange {
         $rates = array();
         $result = $this->safe_list($response, 'result', array());
         for ($i = 0; $i < count($result); $i++) {
-            $fr = $this->safe_dict($result, $i);
+            $fr = $this->safe_dict($result, $i, array());
             $rate = $this->parse_funding_rate($fr, $market);
             $rates[] = $rate;
         }
@@ -3637,18 +3657,16 @@ class deribit extends Exchange {
     }
 
     public function add_pagination_cursor_to_result(?string $cursor, array $data): array {
-        if ($cursor !== null) {
-            $dataLength = count($data);
-            if ($dataLength > 0) {
-                $first = $this->safe_dict($data, 0, array());
-                $last = $this->safe_dict($data, $dataLength - 1, array());
-                $first['continuation'] = $cursor;
-                $last['continuation'] = $cursor;
-                $data[0] = $first;
-                $data[$dataLength - 1] = $last;
+        $dataLength = count($data);
+        $withCursor = array();
+        for ($i = 0; $i < $dataLength; $i++) {
+            if (($cursor !== null) && (($i === 0) || ($i === $dataLength - 1))) {
+                $withCursor[] = $this->extend($this->safe_dict($data, $i, array()), array( 'continuation' => $cursor ));
+            } else {
+                $withCursor[] = $this->safe_dict($data, $i, array());
             }
         }
-        return $data;
+        return $withCursor;
     }
 
     public function fetch_my_liquidations(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -4199,7 +4217,7 @@ class deribit extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if (($response === null) || ($response === null)) {
             return null; // fallback to default error handler
         }

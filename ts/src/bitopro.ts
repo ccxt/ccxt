@@ -910,15 +910,18 @@ export default class bitopro extends Exchange {
         };
         // we need to have a limit argument because "to" and "from" are required
         // supports slightly more than 75k candles atm, but limit here to avoid errors
-        const limitResolved = this.parseToInt ((limit === undefined) ? 500 : Math.min (limit, 75000));
+        let limitResolved: number = 500;
+        if (limit !== undefined) {
+            limitResolved = this.parseToInt (Math.min (limit, 75000));
+        }
         const timeframeInSeconds = this.parseTimeframe (timeframe);
+        const timeframeInMilliseconds = timeframeInSeconds * 1000;
         let alignedSince: Int = undefined;
         if (since === undefined) {
             const toSeconds = this.seconds ();
             request['to'] = toSeconds;
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds);
         } else {
-            const timeframeInMilliseconds = timeframeInSeconds * 1000;
             alignedSince = this.parseToInt (Math.floor (since / timeframeInMilliseconds)) * timeframeInMilliseconds;
             const fromSeconds = Math.floor (since / 1000);
             request['from'] = fromSeconds;
@@ -941,7 +944,7 @@ export default class bitopro extends Exchange {
         //     }
         //
         const sparse = this.parseOHLCVs (data, market, timeframe, since, limitResolved);
-        return this.insertMissingCandles (sparse, timeframeInSeconds * 1000, alignedSince, limitResolved) as OHLCV[];
+        return this.insertMissingCandles (sparse, timeframeInMilliseconds, alignedSince, limitResolved) as OHLCV[];
     }
 
     insertMissingCandles (candles: any[], distanceInMs: number, since: Int, limit: number): any[] {
@@ -954,26 +957,30 @@ export default class bitopro extends Exchange {
         const result: any[] = [];
         const firstCandle = this.safeList (candles, 0, []);
         let copyFrom: any = firstCandle;
-        let timestamp: Int = undefined;
+        let timestamp: number = 0;
         if (since === undefined) {
-            timestamp = this.safeInteger (firstCandle, 0);
+            const firstTimestamp = this.safeInteger (firstCandle, 0);
+            if (firstTimestamp === undefined) {
+                return candles;
+            }
+            timestamp = this.parseToInt (firstTimestamp);
         } else {
-            timestamp = since;
+            timestamp = this.parseToInt (since);
         }
         let i = 0;
         const candleLength = candles.length;
         let resultLength: Int = 0;
         while ((resultLength < limit) && (i < candleLength)) {
-            const candle = this.safeList (candles, i, []);
-            if (candle[0] === timestamp) {
-                result.push (candle);
-                i = this.sum (i, 1);
+            const candleTimestamp = this.safeInteger (this.safeList (candles, i, []), 0);
+            if (candleTimestamp === timestamp) {
+                result.push (this.safeList (candles, i, []));
+                i = i + 1;
             } else {
                 // set open, high, low to close
                 const closeValue = this.safeValue (copyFrom, 4);
                 result.push ([ timestamp, closeValue, closeValue, closeValue, closeValue, this.parseNumber ('0') ]);
             }
-            timestamp = this.sum (timestamp, distanceInMs);
+            timestamp = this.parseToInt (this.sum (timestamp, distanceInMs));
             resultLength = result.length;
             copyFrom = this.safeList (result, resultLength - 1);
         }
@@ -1051,7 +1058,10 @@ export default class bitopro extends Exchange {
             '4': 'canceled',
             '6': 'canceled',
         };
-        return (status === undefined) ? undefined : this.safeString (statuses, status);
+        if (status === undefined) {
+            return undefined;
+        }
+        return this.safeString (statuses, status);
     }
 
     override parseOrder (order: Dict, market: Market = undefined): Order {
@@ -1192,7 +1202,7 @@ export default class bitopro extends Exchange {
             }
         }
         const paramsOmitted: Dict = (orderType === 'STOP_LIMIT') ? this.omit (params, [ 'triggerPrice', 'stopPrice' ]) : params;
-        const postOnly = this.isPostOnly (orderType === 'MARKET', undefined, paramsOmitted);
+        const postOnly = this.isPostOnly (orderType === 'MARKET', false, paramsOmitted);
         if (postOnly) {
             request['timeInForce'] = 'POST_ONLY';
         }
@@ -1962,7 +1972,7 @@ export default class bitopro extends Exchange {
         return { 'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to the default error handler
         }

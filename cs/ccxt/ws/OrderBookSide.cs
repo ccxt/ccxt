@@ -19,16 +19,19 @@ namespace ccxt.pro;
 
 public interface IOrderBookSide : IList<object>
 {
+    new IList<object> this[int index] { get; }
     void store(object price, object size);
     void storeArray(object delta);
     void limit();
     void store(object price, object size, object order_id);
     IOrderBookSide Copy();
+    List<IList<object>> GetData();
 }
 
 
 public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
 {
+    IList<object> IOrderBookSide.this[int index] => (IList<object>)base[index];
     // Single owner: every mutator runs on the ws receive loop that owns the book.
     // Nothing here takes a lock. After each mutation PublishSide() freezes this
     // side into an immutable row array and asks the owning book to freeze the
@@ -52,36 +55,6 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
         }
     }
 
-    public static int bisectLeft(IList<decimal> arr, decimal x)
-    {
-        int low = 0;
-        int high = arr.Count - 1;
-        while (low <= high)
-        {
-            int mid = (low + high) / 2;
-            if (arr[mid] < x) low = mid + 1;
-            else high = mid - 1;
-        }
-        return low;
-    }
-
-    // The IList<decimal> overload above takes the interface path; when the argument
-    // is statically known to be a SlimConcurrentList<decimal> (every in-repo call
-    // site, since _index is one) this overload runs the same binary search directly
-    // on the list. The IList<decimal> signature above stays as public API.
-    public static int bisectLeft(SlimConcurrentList<decimal> arr, decimal x)
-    {
-        return arr.BisectLeft(x);
-    }
-
-    // bisect + the `index < _index.Count && _index[index] == x` hit test that every
-    // caller runs immediately afterwards, in one pass. `hit` is by construction
-    // exactly that expression: Comparer<decimal>.Default.Compare is decimal.Compare,
-    // the same value-based comparison as decimal's == and <, so ties are unchanged.
-    public static int bisectLeft(SlimConcurrentList<decimal> arr, decimal x, out bool hit)
-    {
-        return arr.BisectLeft(x, out hit);
-    }
 
 
     private SlimConcurrentList<decimal> __index = new SlimConcurrentList<decimal>();
@@ -208,7 +181,7 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
     var indexList = this._index;
     // `hit` is exactly `index < indexList.Count && indexList[index] == index_price`,
     // from the same bisect; the loop is the only writer of _index.
-    var index = bisectLeft(indexList, index_price, out var hit);
+    var index = indexList.BisectLeft(index_price, out var hit);
     if (amount != 0)
     { // check this out does not make sense right now we have to consider null amounts?
         if (hit)
@@ -305,7 +278,7 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
 
     // The owner loop's publication point for this side: an immutable row array for
     // off-loop readers, plus the asks+bids pair captured by the owning book.
-    internal void PublishSide()
+    private void PublishSide()
     {
         if (this.owner != null)
         {
@@ -347,19 +320,22 @@ public class OrderBookSide : SlimConcurrentList<object>, IOrderBookSide
         this.Publish();
     }
 
+    // Copy from this side's published row array, so it is safe on a caller thread
+    // while the receive loop keeps mutating the live list.
     public IOrderBookSide Copy()
     {
-        return this.CopyPublished();
+        return new OrderBookSide(this);
     }
 
-    // Copy from this side's published row array, so it is safe on a caller thread
-    // while the receive loop keeps mutating the live list. Single-side callers use
-    // Copy(); OrderBook.Copy() builds both halves from its own frozen pair.
-    internal IOrderBookSide CopyPublished()
+    public List<IList<object>> GetData()
     {
-        var copy = new OrderBookSide(this);
-        // return copy.ToList() as IOrderBookSide;
-        return copy;
+        var rows = this.Published;
+        var result = new List<IList<object>>(rows.Length);
+        for (var i = 0; i < rows.Length; i++)
+        {
+            result.Add(rows[i] as IList<object>);
+        }
+        return result;
     }
 }
 
@@ -385,14 +361,7 @@ public class NormalOrderBookSide : OrderBookSide, IOrderBookSide
 
     public IOrderBookSide Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IOrderBookSide CopyPublished()
-    {
-        var copy = new NormalOrderBookSide(this);
-        return copy;
+        return new NormalOrderBookSide(this);
     }
 }
 
@@ -434,14 +403,7 @@ public class CountedOrderBookSide : OrderBookSide, IOrderBookSide
 
     public IOrderBookSide Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IOrderBookSide CopyPublished()
-    {
-        var copy = new CountedOrderBookSide(this);
-        return copy;
+        return new CountedOrderBookSide(this);
     }
 
     public void store(object price, object size, object count)
@@ -476,7 +438,7 @@ public class CountedOrderBookSide : OrderBookSide, IOrderBookSide
     var sideLocal = this.side;
     var indexList = this._index;
     var index_price = (sideLocal) ? -decimalPrice : decimalPrice;
-    var index = bisectLeft(indexList, index_price, out var hit); // see OrderBookSide.storeArray
+    var index = indexList.BisectLeft(index_price, out var hit); // see OrderBookSide.storeArray
     if (size != 0 && countObject != null && count != 0)
     {
 
@@ -524,14 +486,7 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
 
     public IOrderBookSide Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IOrderBookSide CopyPublished()
-    {
-        var copy = new IndexedOrderBookSide(this);
-        return copy;
+        return new IndexedOrderBookSide(this);
     }
 
     // Snapshot rebuild for indexed sides: rows carry [price, size, id], so the
@@ -574,10 +529,8 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
         return -1;
     }
 
-    // the inherited limit() trims rows but left their ids behind in the
-    // hashmap, and every later touch of a trimmed id then walked off the list;
-    // mirror the python remove_index hook, which existed here but had no
-    // caller, see https://github.com/ccxt/ccxt/pull/29745
+    // trim trailing rows and drop their ids from the hashmap so a later touch
+    // of a trimmed id does not walk off the list, see https://github.com/ccxt/ccxt/pull/29745
     protected override void LimitCore()
     {
 
@@ -586,7 +539,8 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
     for (var i = 0; i < different; i++)
     {
         var length = this.Count;
-        this.remove_index(this[length - 1]);
+        var lastOrder = (IList<object>)this[length - 1];
+        this.hashmap.Remove(lastOrder[2].ToString());
         this.RemoveAt(length - 1);
         indexList.RemoveAt(length - 1); // don't use this.Count because it mutates from one line to the other
     }
@@ -632,7 +586,7 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
 
             if (index_price == old_price)
             {
-                var index2 = this.findRowById(bisectLeft(indexList, Convert.ToDecimal(index_price)), stringId);
+                var index2 = this.findRowById(indexList.BisectLeft(Convert.ToDecimal(index_price)), stringId);
                 if (index2 >= 0)
                 {
                     indexList[index2] = index_price.Value;
@@ -645,7 +599,7 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
             }
             else
             {
-                var old_index = this.findRowById(bisectLeft(indexList, old_price), stringId);
+                var old_index = this.findRowById(indexList.BisectLeft(old_price), stringId);
                 if (old_index >= 0)
                 {
                     indexList.RemoveAt(old_index);
@@ -661,7 +615,7 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
         {
             indexPriceValue = index_price.Value;
         }
-        var index = bisectLeft(indexList, indexPriceValue);
+        var index = indexList.BisectLeft(indexPriceValue);
         // var index2Val = ((IList<object>)this[index])[2];
         // index might be a stringified number like '1' or an id like '11AABB'
         // indexList.Count is loop-invariant here (the body only advances
@@ -681,7 +635,7 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
     {
         var stringId2 = order_id.ToString();
         var old_price2 = Convert.ToDecimal(this.hashmap[stringId2]);
-        var index3 = this.findRowById(bisectLeft(indexList, old_price2), stringId2);
+        var index3 = this.findRowById(indexList.BisectLeft(old_price2), stringId2);
         if (index3 >= 0)
         {
             indexList.RemoveAt(index3);
@@ -711,17 +665,6 @@ public class IndexedOrderBookSide : OrderBookSide, IOrderBookSide
             string orderIdStr = orderId?.ToString() ?? "";
             string indexStr = index2Val?.ToString() ?? "";
             return string.Compare(orderIdStr, indexStr, StringComparison.Ordinal) > 0;
-        }
-    }
-
-    public void remove_index(object order2)
-    {
-
-        var order = (IList<object>)order2;
-        var order_id = order[2];
-        if (this.hashmap.ContainsKey(order_id.ToString()))
-        {
-            this.hashmap.Remove(order_id.ToString());
         }
     }
 
@@ -764,14 +707,7 @@ public class Asks : NormalOrderBookSide, IAsks
 
     public IAsks Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IAsks CopyPublished()
-    {
-        var copy = new Asks(this);
-        return copy;
+        return new Asks(this);
     }
 }
 
@@ -789,14 +725,7 @@ public class Bids : NormalOrderBookSide, IBids
 
     public IBids Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IBids CopyPublished()
-    {
-        var copy = new Bids(this);
-        return copy;
+        return new Bids(this);
     }
 }
 
@@ -815,14 +744,7 @@ public class CountedAsks : CountedOrderBookSide, IAsks
 
     public IAsks Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IAsks CopyPublished()
-    {
-        var copy = new CountedAsks(this);
-        return copy;
+        return new CountedAsks(this);
     }
 }
 
@@ -840,14 +762,7 @@ public class CountedBids : CountedOrderBookSide, IBids
 
     public IBids Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IBids CopyPublished()
-    {
-        var copy = new CountedBids(this);
-        return copy;
+        return new CountedBids(this);
     }
 }
 
@@ -861,14 +776,7 @@ public class IndexedAsks : IndexedOrderBookSide, IAsks
 
     public IAsks Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IAsks CopyPublished()
-    {
-        var copy = new IndexedAsks(this);
-        return copy;
+        return new IndexedAsks(this);
     }
 }
 
@@ -881,13 +789,6 @@ public class IndexedBids : IndexedOrderBookSide, IBids
 
     public IBids Copy()
     {
-        return this.CopyPublished();
-    }
-
-    // see OrderBookSide.CopyPublished
-    internal new IBids CopyPublished()
-    {
-        var copy = new IndexedBids(this);
-        return copy;
+        return new IndexedBids(this);
     }
 }
