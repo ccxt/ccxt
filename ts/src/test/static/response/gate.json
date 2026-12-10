@@ -118,6 +118,94 @@
                 ]
             }
         ],
+        "fetchFutureMarkets": [
+            {
+                "description": "delivery markets preserve biweekly and biquarterly periods",
+                "method": "fetchFutureMarkets",
+                "options": { "future": { "fetchMarkets": { "settlementCurrencies": [ "usdt" ] } } },
+                "input": [],
+                "httpResponse": [
+                    { "name": "BTC_USDT_20250328", "cycle": "BI-WEEKLY", "expire_time": "1743148800", "quanto_multiplier": "0.001" },
+                    { "name": "BTC_USDT_20250627", "cycle": "BI-QUARTERLY", "expire_time": "1751011200", "quanto_multiplier": "0.001" }
+                ],
+                "parsedResponse": [
+                    {
+                        "id": "BTC_USDT_20250328",
+                        "symbol": "BTC/USDT:USDT-250328-BW",
+                        "base": "BTC",
+                        "quote": "USDT",
+                        "settle": "USDT",
+                        "baseId": "BTC",
+                        "quoteId": "USDT",
+                        "settleId": "usdt",
+                        "period": "BW",
+                        "type": "future",
+                        "spot": false,
+                        "margin": false,
+                        "swap": false,
+                        "future": true,
+                        "option": false,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "contractSize": 0.001,
+                        "expiry": 1743148800000,
+                        "expiryDatetime": "2025-03-28T08:00:00.000Z",
+                        "strike": null,
+                        "optionType": null,
+                        "precision": { "amount": 1, "price": null },
+                        "limits": {
+                            "leverage": { "min": null, "max": null },
+                            "amount": { "min": null, "max": null },
+                            "price": { "min": null, "max": null },
+                            "cost": { "min": null, "max": null }
+                        },
+                        "created": null,
+                        "info": { "name": "BTC_USDT_20250328", "cycle": "BI-WEEKLY", "expire_time": "1743148800", "quanto_multiplier": "0.001" }
+                    },
+                    {
+                        "id": "BTC_USDT_20250627",
+                        "symbol": "BTC/USDT:USDT-250627-BQ",
+                        "base": "BTC",
+                        "quote": "USDT",
+                        "settle": "USDT",
+                        "baseId": "BTC",
+                        "quoteId": "USDT",
+                        "settleId": "usdt",
+                        "period": "BQ",
+                        "type": "future",
+                        "spot": false,
+                        "margin": false,
+                        "swap": false,
+                        "future": true,
+                        "option": false,
+                        "active": true,
+                        "contract": true,
+                        "linear": true,
+                        "inverse": false,
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "contractSize": 0.001,
+                        "expiry": 1751011200000,
+                        "expiryDatetime": "2025-06-27T08:00:00.000Z",
+                        "strike": null,
+                        "optionType": null,
+                        "precision": { "amount": 1, "price": null },
+                        "limits": {
+                            "leverage": { "min": null, "max": null },
+                            "amount": { "min": null, "max": null },
+                            "price": { "min": null, "max": null },
+                            "cost": { "min": null, "max": null }
+                        },
+                        "created": null,
+                        "info": { "name": "BTC_USDT_20250627", "cycle": "BI-QUARTERLY", "expire_time": "1751011200", "quanto_multiplier": "0.001" }
+                    }
+                ]
+            }
+        ],
         "fetchSwapMarkets": [
             {
                 "description": "fetchSwapMarkets parses decimal contract size metadata",
@@ -149,6 +237,7 @@
                         "baseId": "RAVE",
                         "quoteId": "USDT",
                         "settleId": "usdt",
+                        "period": null,
                         "type": "swap",
                         "spot": false,
                         "margin": false,
@@ -3692,10 +3781,10 @@
                     ]
                 },
                 "parsedResponse": {
-                    "BTC/USDT:USDT-260626": [
+                    "BTC/USDT:USDT-260626-BQ": [
                         {
                             "tier": 1,
-                            "symbol": "BTC/USDT:USDT-260626",
+                            "symbol": "BTC/USDT:USDT-260626-BQ",
                             "currency": "USDT",
                             "minNotional": 0,
                             "maxNotional": 100000.0,
@@ -3712,7 +3801,7 @@
                         },
                         {
                             "tier": 2,
-                            "symbol": "BTC/USDT:USDT-260626",
+                            "symbol": "BTC/USDT:USDT-260626-BQ",
                             "currency": "USDT",
                             "minNotional": 100000.0,
                             "maxNotional": 300000.0,
