@@ -456,7 +456,10 @@ export default class mexc extends mexcRest {
             'method': 'SUBSCRIPTION',
             'params': topics,
         };
-        const ticker = await this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        const subscription: Dict = {
+            'topics': topics,
+        };
+        const ticker = await this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes, subscription);
         if (this.newUpdates) {
             const tickers: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -1789,9 +1792,9 @@ export default class mexc extends mexcRest {
         let channel: Str = undefined;
         if (isSpot) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            const subscriptions: Dict = client.subscriptions;
             const bidsAsksHash = 'bidask:' + this.safeString (market, 'symbol', '');
-            if (!(bidsAsksHash in subscriptions)) {
+            const bidsAsksSubscription = this.safeDict (client.subscriptions, bidsAsksHash);
+            if (bidsAsksSubscription === undefined) {
                 // watchBidsAsks reads the same channel, unsubscribing would stop it too
                 params['unsubscribed'] = true;
                 this.spawn (this.watchSpotPublic, channel, messageHash, params);
@@ -1899,10 +1902,10 @@ export default class mexc extends mexcRest {
         const topics: List = [];
         const url = this.urls['api']['ws']['spot'];
         const client = this.client (url);
-        const subscriptions: Dict = client.subscriptions;
         for (let i = 0; i < symbolsNormalized.length; i++) {
             const tickerHash = 'ticker:' + symbolsNormalized[i];
-            if (!(tickerHash in subscriptions)) {
+            const tickerSubscription = this.safeDict (client.subscriptions, tickerHash);
+            if (tickerSubscription === undefined) {
                 // watchTicker reads the same channel, unsubscribing would stop it too
                 const market = this.market (symbolsNormalized[i]);
                 topics.push ('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', ''));
