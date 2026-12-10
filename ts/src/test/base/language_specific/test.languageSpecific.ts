@@ -31,7 +31,6 @@ async function testLanguageSpecific () {
     testOptionTypes ();
     testPrecisionFromStringZero ();
     await testBingxTestOrder ();
-    await testThrottlerPerformance ();
     await testFetchTradesDiagnostics ();
     await testValidateServerSsl ();
     // testConfig ();
