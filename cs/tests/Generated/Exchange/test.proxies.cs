@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testProxies(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testProxies(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         await testProxyUrl(exchange, skippedProperties);
         await testHttpProxy(exchange, skippedProperties);
@@ -15,7 +15,7 @@ public partial class testMainClass : BaseTest
         await testProxyForExceptions(exchange, skippedProperties);
         return true;
     }
-    async static public Task<object> testProxyUrl(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testProxyUrl(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "proxyUrl";
         string proxyServerIp = "5.75.153.75";
@@ -29,12 +29,12 @@ public partial class testMainClass : BaseTest
         string encodedSlash = "%2F";
         string ipCheckUrl = (((("https" + encodedColon) + encodedSlash) + encodedSlash) + "api.ipify.org");
         object response = await invokeExchangeDynamically(exchange, "fetch", ipCheckUrl);
-        assert(isEqual(response, proxyServerIp), add(add(add(add(add(add(add(exchange.id, " "), method), " test failed. Returned response is "), response), " while it should be \""), proxyServerIp), "\""));
+        assert(object.Equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         testSharedMethods.setProxyOptions(exchange, skippedProperties, proxyUrl, httpProxy, httpsProxy, socksProxy);
         return true;
     }
-    async static public Task<object> testHttpProxy(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testHttpProxy(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "httpProxy";
         string proxyServerIp = "5.75.153.75";
@@ -46,13 +46,13 @@ public partial class testMainClass : BaseTest
         exchange.httpProxy = (("http://" + proxyServerIp) + ":8911");
         string ipCheckUrl = "https://api.ipify.org/";
         object response = await invokeExchangeDynamically(exchange, "fetch", ipCheckUrl);
-        assert(isEqual(response, proxyServerIp), add(add(add(add(add(add(add(exchange.id, " "), method), " test failed. Returned response is "), response), " while it should be \""), proxyServerIp), "\""));
+        assert(object.Equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         testSharedMethods.setProxyOptions(exchange, skippedProperties, proxyUrl, httpProxy, httpsProxy, socksProxy);
         return true;
     }
     // with the below method we test out all variations of possible proxy options, so at least 2 of them should be set together, and such cases must throw exception
-    async static public Task<object> testProxyForExceptions(BaseExchange exchange, object skippedProperties)
+    async static public Task<object> testProxyForExceptions(BaseExchange exchange, IDictionary<string, object> skippedProperties)
     {
         string method = "testProxyForExceptions";
         var proxyUrlhttpProxyhttpsProxysocksProxyVariable = testSharedMethods.removeProxyOptions(exchange, skippedProperties);
@@ -79,7 +79,7 @@ public partial class testMainClass : BaseTest
                     {
                         exceptionCaught = true;
                     }
-                    assert(exceptionCaught, add(add(add(add(add(add(add(exchange.id, " "), method), " test failed. No exception was thrown, while "), proxyFirst), " and "), proxySecond), " were set together"));
+                    assert(exceptionCaught, (((((((exchange.id + " ") + method) + " test failed. No exception was thrown, while ") + proxyFirst) + " and ") + proxySecond) + " were set together"));
                     // reset to undefined
                     exchange.setProperty(exchange, proxyFirst, null);
                     exchange.setProperty(exchange, proxySecond, null);

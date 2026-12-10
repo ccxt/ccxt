@@ -1189,6 +1189,10 @@ abstract class Exchange extends _Exchange {
         return this.request ('affiliate/invitee/list', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
     }
 
+    privateGetAffiliateInviteeRelation (params = {}): Promise<Dict> {
+        return this.request ('affiliate/invitee/relation', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
+    }
+
     privateGetAffiliateLinkList (params = {}): Promise<Dict> {
         return this.request ('affiliate/link/list', [ 'private' ], 'GET', params, { 'cost': 3.3333333333333335 });
     }

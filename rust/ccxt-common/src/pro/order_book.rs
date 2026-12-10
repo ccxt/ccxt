@@ -38,11 +38,11 @@ fn iso8601_millis(ts: i64) -> Option<String> {
 /// side ? -price : price`); we keep the same semantics inside
 /// `Value::store_array`.
 fn new_side(kind: &str, is_bid: bool, depth: i64, deltas: &Value) -> Value {
-    let mut side = crate::value::make_side_marker(kind, is_bid, depth);
+    let side = crate::value::make_side_marker(kind, is_bid, depth);
     if let Value::Arr(rows) = deltas {
         for row in rows.iter() {
             if let Value::Arr(_) = row {
-                side.store_array(row.clone());
+                crate::value::try_side_store_array(&side, row.clone());
             }
         }
     }
@@ -59,23 +59,23 @@ fn build_book(kind: &str, snapshot: Value, depth: Value) -> Value {
         BOOK_COUNTED => (SIDE_COUNTED, true),
         _            => (SIDE_PLAIN,   true),
     };
-    let bids_deltas = crate::get_value(&snapshot, &Value::Str("bids".into()));
-    let asks_deltas = crate::get_value(&snapshot, &Value::Str("asks".into()));
-    let bids = new_side(side_kind, /*is_bid=*/ true,  max_depth, &bids_deltas);
-    let asks = new_side(side_kind, /*is_bid=*/ false, max_depth, &asks_deltas);
+    let bids_deltas = snapshot.at("bids");
+    let asks_deltas = snapshot.at("asks");
+    let bids = new_side(side_kind, /*is_bid=*/ true,  max_depth, bids_deltas);
+    let asks = new_side(side_kind, /*is_bid=*/ false, max_depth, asks_deltas);
 
-    let timestamp = match crate::get_value(&snapshot, &Value::Str("timestamp".into())) {
+    let timestamp = match *snapshot.at("timestamp") {
         Value::Int(n)   => Some(n),
         Value::Float(f) => Some(f as i64),
         _ => None,
     };
     let datetime = timestamp.and_then(iso8601_millis);
-    let nonce = match crate::get_value(&snapshot, &Value::Str("nonce".into())) {
+    let nonce = match *snapshot.at("nonce") {
         Value::Int(n)   => Value::Int(n),
         Value::Float(f) => Value::Int(f as i64),
         _ => Value::Null,
     };
-    let symbol = crate::get_value(&snapshot, &Value::Str("symbol".into()));
+    let symbol = snapshot.at("symbol").to_owned();
 
     // Scalar meta lives in the shared book store (keyed by `__book_id`) so WS
     // handlers that mutate a cloned book — okx's seqId nonce — propagate.
@@ -158,20 +158,19 @@ impl CountedOrderBook {
 pub struct Book(Value);
 
 impl Book {
+    pub fn from_value(v: Value) -> Book { Book(v) }
     /// `book.limit()`: trim both sides to the book depth; the result is the same shared book.
-    pub fn limit(&mut self) -> Book { Book(self.0.limit()) }
+    pub fn limit(&mut self) -> Book { Book(crate::value::book_limit(&mut self.0)) }
     /// `book.reset(snapshot)`: reseed sides and meta from the snapshot.
     pub fn reset(&mut self, snapshot: Value) { crate::value::book_reset(&mut self.0, snapshot) }
-    /// `book.reset()`.
-    pub fn reset0(&mut self) { crate::value::book_reset(&mut self.0, Value::Null) }
     /// `book['bids'|'asks'|'nonce'|..]`: the shared-store read.
-    pub fn book_field(&self, k: &str) -> Value { self.0.book_field(k) }
+    pub fn book_field(&self, k: &str) -> Value { <Value as crate::value::KeyRead>::key_read(&self.0, k) }
     /// `book['nonce'|'timestamp'|..] = v`: the shared-store write.
-    pub fn set_book_meta(&mut self, k: &str, v: Value) { self.0.set_book_meta(k, v) }
+    pub fn set_book_meta(&mut self, k: &str, v: Value) { crate::value::book_set_meta(&mut self.0, k, v) }
     /// ral-66c: `const m = book.cache`: a copy of the delta buffer (a later `book.cache = []` leaves it as it was).
-    pub fn cache_items(&self) -> crate::value::List { crate::value::cache_entries_as_value(&self.0.book_field("cache")).unwrap_or_default().into_list() }
+    pub fn cache_items(&self) -> crate::value::List { crate::value::cache_entries(&self.book_field("cache")).unwrap_or_default() }
     /// ral-66c: `book.cache.push(v)`: append to the shared delta buffer (the store the boxed handle appends to).
-    pub fn cache_push(&mut self, v: Value) { crate::value::try_book_cache_push(&self.0.book_field("cache"), &v); }
+    pub fn cache_push(&mut self, v: Value) { crate::value::try_book_cache_push(&self.book_field("cache"), &v); }
 }
 
 impl From<Book> for Value { fn from(b: Book) -> Value { b.0 } }
@@ -193,13 +192,28 @@ pub struct Side(Value);
 impl Side {
     pub fn of(v: Value) -> Side { Side(v) }
     /// `side.store(price, size)`.
-    pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) { self.0.store(price, size) }
+    pub fn store(&mut self, price: impl Into<Value>, size: impl Into<Value>) { crate::value::try_side_store_array(&self.0, Value::from(vec![price.into(), size.into()])) }
     /// `side.storeArray(delta)`.
-    pub fn store_array(&mut self, delta: Value) { self.0.store_array(delta) }
+    pub fn store_array(&mut self, delta: Value) { crate::value::try_side_store_array(&self.0, delta) }
     /// `side.length`: the level count (`Int(0)` for no side).
-    pub fn length(&self) -> Value { crate::runtime::get_array_length(&self.0) }
+    pub fn length(&self) -> Value {
+        Value::Int(self.0.len() as i64)
+    }
     /// `side[i]`: the stored level (`Null` out of range or for no side).
-    pub fn level(&self, i: &Value) -> Value { crate::value::get_value(&self.0, i) }
+    pub fn level(&self, i: &Value) -> Value {
+        let at = if let Value::Int(n) = i { usize::try_from(*n).ok() } else { i.as_str().and_then(|s| s.parse::<usize>().ok()) };
+        if let (Value::Dict(d), Some(n)) = (&self.0, at) {
+            if d.contains_key("__sideKind") { return crate::value::side_entry_at(d, n); }
+        }
+        if let (Value::Arr(a), Some(n)) = (&self.0, at) {
+            return a.get(n).cloned().unwrap_or(Value::Null);
+        }
+        Value::Null
+    }
+    /// `side[i]` for an `i64` index, as the level's own list (`None` out of range, for no side or a non-list level).
+    pub fn level_at(&self, i: i64) -> Option<crate::value::List> {
+        if let Value::Arr(a) = self.level(&Value::Int(i)) { Some(a) } else { None }
+    }
 }
 
 impl From<Side> for Value { fn from(s: Side) -> Value { s.0 } }
@@ -220,16 +234,23 @@ mod side_tests {
         let book = new_book(BOOK_PLAIN, Value::Map(snap), Value::Null);
         let mut side = Side::of(book.book_field("bids"));
         let sides = || [book.book_field("bids"), Value::Null, Value::Int(3), Value::Str("x".into())];
-        for (v, raw) in sides().into_iter().map(Side::of).zip(sides()) {
-            assert_eq!(v.length(), crate::runtime::get_array_length(&raw));
-            for i in [Value::Int(0), Value::Int(1), Value::Int(2), Value::Int(-1), Value::Str("0".into()), Value::Null] {
-                assert_eq!(v.level(&i), crate::value::get_value(&raw, &i), "level {:?}", i);
+        let lengths = [Value::Int(2), Value::Int(0), Value::Int(0), Value::Int(1)];
+        let keys = || [Value::Int(0), Value::Int(1), Value::Int(2), Value::Int(-1), Value::Str("0".into()), Value::Null];
+        let stored = [level(10.0, 1.0), level(9.0, 2.0), Value::Null, Value::Null, level(10.0, 1.0), Value::Null];
+        for (k, (v, n)) in sides().into_iter().map(Side::of).zip(lengths).enumerate() {
+            assert_eq!(v.length(), n);
+            for (i, want) in keys().into_iter().zip(&stored) {
+                assert_eq!(&v.level(&i), if k == 0 { want } else { &Value::Null }, "side {} level {:?}", k, i);
             }
         }
         side.store(Value::Float(9.5), Value::Float(4.0));
         side.store_array(level(9.0, 0.0));
-        assert_eq!(crate::runtime::get_array_length(&book.book_field("bids")), Value::Int(2));
-        assert_eq!(crate::value::get_value(&book.book_field("bids"), &Value::Int(1)), level(9.5, 4.0));
+        assert_eq!(Side::of(book.book_field("bids")).length(), Value::Int(2));
+        assert_eq!(Side::of(book.book_field("bids")).level(&Value::Int(1)), level(9.5, 4.0));
+        assert_eq!(Side::of(book.book_field("bids")).level_at(1).map(Value::Arr), Some(level(9.5, 4.0)));
+        assert_eq!(Side::of(book.book_field("bids")).level_at(2), None);
+        assert_eq!(Side::of(book.book_field("bids")).level_at(-1), None);
+        assert_eq!(Side::of(Value::Null).level_at(0), None);
         let mut none = Side::of(Value::Null);
         none.store(Value::Int(1), Value::Int(1));
         assert_eq!(Value::from(none), Value::Null);
@@ -241,11 +262,12 @@ mod side_tests {
     fn typed_cache_matches_the_boxed_handle() {
         let mut book = new_book(BOOK_PLAIN, Value::Map(crate::value::HashMap::new()), Value::Null);
         book.cache_push(Value::Int(1));
-        let mut boxed = Value::from(&book);
-        crate::runtime::append_to_object_array(&mut boxed, &Value::Str("cache".into()), Value::Int(2));
+        let boxed = Value::from(&book);
+        let field = <Value as crate::value::KeyRead>::key_read(&boxed, "cache");
+        assert!(crate::value::try_book_cache_push(&field, &Value::Int(2)));
         let items = book.cache_items();
         assert_eq!(items.as_ref(), &vec![Value::Int(1), Value::Int(2)]);
-        assert_eq!(crate::runtime::get_array_length(&book.book_field("cache")), Value::Int(2));
+        assert_eq!(book.book_field("cache").len(), 2);
         book.set_book_meta("cache", Value::from(Vec::<Value>::new()));
         assert_eq!(items.len(), 2);
         assert_eq!(book.cache_items().len(), 0);
@@ -264,7 +286,6 @@ pub trait BookSlot {
     /// `book.limit()`: trims the book and hands it back boxed (`Null` for no book, as `Value::Null.limit()` did).
     fn limit(&mut self) -> Value;
     fn reset(&mut self, snapshot: Value);
-    fn reset0(&mut self);
     fn book_field(&self, k: &str) -> Value;
     fn set_book_meta(&mut self, k: &str, v: Value);
     /// ral-66c: the delta buffer copy (`[]` for no book).
@@ -276,7 +297,6 @@ pub trait BookSlot {
 impl BookSlot for Option<Book> {
     fn limit(&mut self) -> Value { match self { Some(b) => Value::from(b.limit()), None => Value::Null } }
     fn reset(&mut self, snapshot: Value) { if let Some(b) = self { b.reset(snapshot) } }
-    fn reset0(&mut self) { if let Some(b) = self { b.reset0() } }
     fn book_field(&self, k: &str) -> Value { self.as_ref().map_or(Value::Null, |b| b.book_field(k)) }
     fn set_book_meta(&mut self, k: &str, v: Value) { if let Some(b) = self { b.set_book_meta(k, v) } }
     fn cache_items(&self) -> crate::value::List { self.as_ref().map_or_else(|| std::sync::Arc::new(Vec::new()), |b| b.cache_items()) }
@@ -287,14 +307,27 @@ impl BookSlot for Option<Book> {
 /// `Book`, so every element read is a `Book` or absent.
 pub type BookMap = IndexMap<String, Book>;
 
+impl crate::pro::cache::IntoCacheEntry<Book> for Book {
+    fn into_cache_entry(self) -> Option<Book> { Some(self) }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for Option<Book> {
+    fn into_cache_entry(self) -> Option<Book> { self }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for &Option<Book> {
+    fn into_cache_entry(self) -> Option<Book> { self.as_ref().cloned() }
+}
+impl crate::pro::cache::IntoCacheEntry<Book> for &Book {
+    fn into_cache_entry(self) -> Option<Book> { Some(Clone::clone(self)) }
+}
+
 impl CacheStore for BookMap {
     type Entry = Book;
     fn has<K: CacheKey + ?Sized>(&self, key: &K) -> bool { key.strict().is_some_and(|k| self.contains_key(k)) }
     fn at<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Book> { key.strict().and_then(|k| self.get(k)).cloned() }
     fn lookup<K: CacheKey + ?Sized>(&self, key: &K) -> Option<Book> { self.get(key.text().as_ref()).cloned() }
     /// Writing an absent book leaves the map as it is (the untyped dict stored a `Null` entry there).
-    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, book: impl Into<Option<Book>>) {
-        if let Some(b) = book.into() { self.insert(key.text().into_owned(), b); }
+    fn put<K: CacheKey + ?Sized>(&mut self, key: &K, book: impl crate::pro::cache::IntoCacheEntry<Book>) {
+        if let Some(b) = book.into_cache_entry() { self.insert(key.text().into_owned(), b); }
     }
     fn forget<K: CacheKey + ?Sized>(&mut self, key: &K) { if let Some(k) = key.strict() { self.shift_remove(k); } }
 }

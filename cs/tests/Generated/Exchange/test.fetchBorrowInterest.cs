@@ -7,14 +7,14 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchBorrowInterest(BaseExchange exchange, object skippedProperties, object code, object symbol)
+    async static public Task<object> testFetchBorrowInterest(BaseExchange exchange, IDictionary<string, object> skippedProperties, object code, object symbol)
     {
         string method = "fetchBorrowInterest";
-        object borrowInterest = await invokeExchangeDynamically(exchange, "fetchBorrowInterest", code, symbol);
+        List<Dictionary<string, object>> borrowInterest = await invokeExchangeDynamicallyDictList(exchange, "fetchBorrowInterest", code, symbol);
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, borrowInterest, code);
-        for (int i = 0; i < getArrayLength(borrowInterest); i++)
+        for (int i = 0; i < (borrowInterest?.Count ?? 0); i++)
         {
-            testBorrowInterest(exchange, skippedProperties, method, getValue(borrowInterest, i), code, symbol);
+            testBorrowInterest(exchange, skippedProperties, method, (borrowInterest != null && i >= 0 && i < borrowInterest.Count ? borrowInterest[i] : null), code, symbol);
         }
         return true;
     }

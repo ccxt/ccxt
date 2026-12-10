@@ -1353,7 +1353,7 @@ class gate extends gate$1["default"] {
     }
     safeMarket(marketId = undefined, market = undefined, delimiter = undefined, marketType = undefined) {
         const isOption = (marketId !== undefined) && ((marketId.indexOf('-C') > -1) || (marketId.indexOf('-P') > -1));
-        if (isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
+        if ((marketId !== undefined) && isOption && ((this.markets_by_id === undefined) || !(marketId in this.markets_by_id))) {
             // handle expired option contracts
             return this.createExpiredOptionMarket(marketId);
         }
@@ -1412,23 +1412,32 @@ class gate extends gate$1["default"] {
         //
         //     [
         //         {
-        //             "id": "QTUM_ETH",
-        //             "base": "QTUM",
-        //             "base_name": "Quantum",
-        //             "quote": "ETH",
-        //             "quote_name": "Ethereum",
+        //             "id": "ETH_USDT",
+        //             "base": "ETH",
+        //             "base_name": "Ethereum",
+        //             "quote": "USDT",
+        //             "quote_name": "Tether",
+        //             "trade_quotes": [],
         //             "fee": "0.2",
-        //             "min_base_amount": "0.01",
-        //             "min_quote_amount": "0.001",
-        //             "max_quote_amount": "50000",
-        //             "amount_precision": 3,
-        //             "precision": 6,
+        //             "min_base_amount": "0.001",
+        //             "min_quote_amount": "3",
+        //             "max_base_amount": "1000",
+        //             "max_quote_amount": "5000000",
+        //             "amount_precision": 4,
+        //             "precision": 2,
         //             "trade_status": "tradable",
-        //             "sell_start": 1607313600,
-        //             "buy_start": 1700492400,
+        //             "sell_start": 0,
+        //             "buy_start": 0,
         //             "type": "normal",
-        //             "trade_url": "https://www.gate.com/trade/QTUM_ETH",
-        //         }
+        //             "trade_url": "https://www.gate.com/trade/ETH_USDT",
+        //             "st_tag": false,
+        //             "up_rate": "0.08",
+        //             "down_rate": "0.08",
+        //             "slippage": "0.03",
+        //             "market_order_max_stock": "2059",
+        //             "market_order_max_money": "5000000"
+        //         },
+        //     ]
         //
         //  Margin
         //
@@ -1507,7 +1516,7 @@ class gate extends gate$1["default"] {
                     },
                     'amount': {
                         'min': this.safeNumber(spotMarket, 'min_base_amount', amountPrecision),
-                        'max': undefined,
+                        'max': this.safeNumber(market, 'max_base_amount'),
                     },
                     'price': {
                         'min': undefined,
@@ -1515,7 +1524,7 @@ class gate extends gate$1["default"] {
                     },
                     'cost': {
                         'min': this.safeNumber(market, 'min_quote_amount'),
-                        'max': margin ? this.safeNumber(market, 'max_quote_amount') : undefined,
+                        'max': this.safeNumber(market, 'max_quote_amount'),
                     },
                 },
                 'created': createdTs,
@@ -1771,7 +1780,7 @@ class gate extends gate$1["default"] {
         const result = [];
         const underlyings = await this.fetchOptionUnderlyings();
         for (let i = 0; i < underlyings.length; i++) {
-            const underlying = underlyings[i];
+            const underlying = this.safeString(underlyings, i, '');
             const query = this.extend({}, params);
             query['underlying'] = underlying;
             const response = await this.publicOptionsGetContracts(query);
@@ -2112,7 +2121,8 @@ class gate extends gate$1["default"] {
         const code = this.safeCurrencyCode(currencyId);
         // check leveraged tokens (e.g. BTC3S, ETH5L)
         let type = 'crypto';
-        if (this.isLeveragedCurrency(currencyId)) {
+        const leveragedId = this.safeString(rawCurrency, 'currency', '');
+        if (this.isLeveragedCurrency(leveragedId)) {
             type = 'leveraged';
         }
         const chains = this.safeList(rawCurrency, 'chains', []);
@@ -2366,6 +2376,7 @@ class gate extends gate$1["default"] {
     parseFundingInterval(interval) {
         const intervals = {
             '3600000': '1h',
+            '7200000': '2h',
             '14400000': '4h',
             '28800000': '8h',
             '57600000': '16h',
@@ -2454,9 +2465,8 @@ class gate extends gate$1["default"] {
         }
         const [networkCode, paramsNetworkCode] = this.handleNetworkCodeAndParams(params);
         const chainsIndexedByIdRaw = await this.fetchDepositAddressesByNetwork(code, paramsNetworkCode);
-        const chainsIndexedById = chainsIndexedByIdRaw;
-        const selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedById, true);
-        return this.safeDict(chainsIndexedById, selectedNetworkIdOrCode);
+        const selectedNetworkIdOrCode = this.selectNetworkKeyFromNetworks(code, networkCode, chainsIndexedByIdRaw, true);
+        return this.safeDict(chainsIndexedByIdRaw, selectedNetworkIdOrCode);
     }
     parseDepositAddress(depositAddress, currency = undefined) {
         //
@@ -2641,14 +2651,16 @@ class gate extends gate$1["default"] {
                 withdrawFees = this.safeNumber(entry, 'withdraw_fix');
             }
             else {
+                const networkFees = {};
                 const networkIds = Object.keys(withdrawFixOnChains);
                 for (let j = 0; j < networkIds.length; j++) {
                     const networkId = networkIds[j];
                     const networkCode = this.networkIdToCode(networkId, code);
                     if (networkCode !== undefined) {
-                        withdrawFees[networkCode] = this.parseNumber(withdrawFixOnChains[networkId]);
+                        networkFees[networkCode] = this.safeNumber(withdrawFixOnChains, networkId);
                     }
                 }
+                withdrawFees = networkFees;
             }
             result[code] = {
                 'withdraw': withdrawFees,
@@ -2724,6 +2736,7 @@ class gate extends gate$1["default"] {
             },
             'networks': {},
         };
+        const networkFees = {};
         if (withdrawFixOnChains !== undefined) {
             const chainKeys = Object.keys(withdrawFixOnChains);
             for (let i = 0; i < chainKeys.length; i++) {
@@ -2732,7 +2745,7 @@ class gate extends gate$1["default"] {
                 const code = this.safeCurrencyCode(currencyId, currency);
                 const networkCode = this.networkIdToCode(chainKey, code);
                 if (networkCode !== undefined) {
-                    result['networks'][networkCode] = {
+                    networkFees[networkCode] = {
                         'withdraw': {
                             'fee': this.parseNumber(withdrawFixOnChains[chainKey]),
                             'percentage': false,
@@ -2745,6 +2758,7 @@ class gate extends gate$1["default"] {
                 }
             }
         }
+        result['networks'] = networkFees;
         return result;
     }
     /**
@@ -2768,7 +2782,7 @@ class gate extends gate$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? market['symbol'] : undefined;
+        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
         const [type, query] = this.handleMarketTypeAndParams('fetchFundingHistory', market, params);
         const [request, requestParams] = this.prepareRequest(market, type, query);
         request['type'] = 'fund'; // 'dnw' 'pnl' 'fee' 'refr' 'fund' 'point_dnw' 'point_fee' 'point_refr'
@@ -2994,7 +3008,7 @@ class gate extends gate$1["default"] {
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, query));
         }
         else if (this.safeBool(market, 'option', false)) {
-            const marketId = market['id'];
+            const marketId = this.safeString(market, 'id', '');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);
             response = await this.publicOptionsGetTickers(this.extend(request, query));
@@ -3020,7 +3034,7 @@ class gate extends gate$1["default"] {
         if (ticker === undefined) {
             throw new errors.NullResponse(this.id + ' fetchTicker() returned empty response');
         }
-        return this.parseTicker(ticker, market);
+        return this.parseTicker(this.extend({}, ticker), market);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -3093,7 +3107,7 @@ class gate extends gate$1["default"] {
         //
         const marketId = this.safeStringN(ticker, ['currency_pair', 'contract', 'name']);
         let marketType = 'spot';
-        if ('mark_price' in ticker) {
+        if (this.safeString(ticker, 'mark_price') !== undefined) {
             marketType = 'contract';
         }
         const symbol = this.safeSymbol(marketId, market, '_', marketType);
@@ -3175,7 +3189,9 @@ class gate extends gate$1["default"] {
             response = await this.publicDeliveryGetSettleTickers(this.extend(request, requestParams));
         }
         else if (type === 'option') {
-            this.checkRequiredArgument('fetchTickers', symbolsNormalized, 'symbols');
+            if (symbolsNormalized === undefined) {
+                throw new errors.ArgumentsRequired(this.id + ' fetchTickers() requires a symbols argument');
+            }
             const marketId = this.safeString(market, 'id');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);
@@ -3191,8 +3207,9 @@ class gate extends gate$1["default"] {
         account['used'] = this.safeString2(entry, 'freeze', 'locked');
         account['free'] = this.safeString(entry, 'available');
         account['total'] = this.safeString(entry, 'total');
-        if ('borrowed' in entry) {
-            account['debt'] = this.safeString(entry, 'borrowed');
+        const borrowed = this.safeString(entry, 'borrowed');
+        if (borrowed !== undefined) {
+            account['debt'] = borrowed;
         }
         return account;
     }
@@ -3229,42 +3246,43 @@ class gate extends gate$1["default"] {
             const market = this.market(symbol);
             request['currency_pair'] = market['id'];
         }
-        let response;
+        const isolated = marginMode === 'margin' && type === 'spot';
+        const infoBox = {};
+        let data = [];
         if (isUnifiedAccount) {
-            response = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
+            infoBox['dict'] = await this.privateUnifiedGetAccounts(this.extend(request, paramsUnifiedAccount));
         }
         else if (type === 'spot') {
             if (marginMode === 'spot') {
-                response = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateSpotGetAccounts(this.extend(request, requestQuery));
             }
             else if (marginMode === 'margin') {
-                response = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
+                data = await this.privateMarginGetAccounts(this.extend(request, requestQuery));
             }
             else if (marginMode === 'cross_margin') {
-                response = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
+                infoBox['dict'] = await this.privateMarginGetCrossAccounts(this.extend(request, requestQuery));
             }
             else {
                 throw new errors.NotSupported(this.id + ' fetchBalance() not support this marginMode');
             }
         }
         else if (type === 'funding') {
-            response = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
+            data = await this.privateMarginGetFundingAccounts(this.extend(request, requestQuery));
         }
         else if (type === 'swap') {
-            response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            const response = await this.privateFuturesGetSettleAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else if (type === 'future') {
-            response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            const response = await this.privateDeliveryGetSettleAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else if (type === 'option') {
-            response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            const response = await this.privateOptionsGetAccounts(this.extend(request, requestQuery));
+            data = [response];
         }
         else {
             throw new errors.NotSupported(this.id + ' fetchBalance() not support this market type');
-        }
-        const contract = ((type === 'swap') || (type === 'future') || (type === 'option'));
-        if (contract) {
-            response = [response];
         }
         //
         // Spot / margin funding
@@ -3458,27 +3476,28 @@ class gate extends gate$1["default"] {
         //         "leverage": "2"
         //     }
         //
-        let result = {
-            'info': response,
-        };
-        const isolated = marginMode === 'margin' && type === 'spot';
-        let data = response;
-        if ('balances' in data) { // True for cross_margin and unified
+        const dictInfo = this.safeDict(infoBox, 'dict');
+        if (dictInfo !== undefined) {
+            const balances = this.safeDict(dictInfo, 'balances');
             const flatBalances = [];
-            const balances = this.safeDict(data, 'balances', {});
-            // inject currency and create an artificial balance object
-            // so it can follow the existent flow
-            const keys = Object.keys(balances);
-            for (let i = 0; i < keys.length; i++) {
-                const currencyId = keys[i];
-                const content = balances[currencyId];
-                content['currency'] = currencyId;
-                flatBalances.push(content);
+            if (balances !== undefined) { // True for cross_margin and unified
+                // inject currency and create an artificial balance object
+                // so it can follow the existent flow
+                const keys = Object.keys(balances);
+                for (let i = 0; i < keys.length; i++) {
+                    const currencyId = keys[i];
+                    const content = this.extend({}, this.safeDict(balances, currencyId, {}));
+                    content['currency'] = currencyId;
+                    flatBalances.push(content);
+                }
             }
             data = flatBalances;
         }
+        let result = {
+            'info': (dictInfo !== undefined) ? dictInfo : data,
+        };
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.extend({}, this.safeDict(data, i));
             if (isolated) {
                 const base = this.safeDict(entry, 'base', {});
                 const quote = this.safeDict(entry, 'quote', {});
@@ -3530,10 +3549,6 @@ class gate extends gate$1["default"] {
         const maxLimit = (this.safeBool(market, 'contract', false)) ? 1999 : 1000;
         const limitValue = (limit === undefined) ? maxLimit : Math.min(limit, maxLimit);
         const untilMs = this.safeInteger(paramsRequest, 'until');
-        let until = undefined;
-        if (untilMs !== undefined) {
-            until = this.parseToInt(untilMs / 1000);
-        }
         const paramsOmitted = this.omit(paramsRequest, 'until');
         if (since !== undefined) {
             const duration = this.parseTimeframe(timeframe);
@@ -3543,16 +3558,21 @@ class gate extends gate$1["default"] {
             const toTimestamp = this.sum(fromTimestamp, distance);
             const currentTimestamp = this.seconds();
             const to = Math.min(toTimestamp, currentTimestamp);
-            if (until !== undefined) {
-                request['to'] = Math.min(to, until);
+            if (untilMs !== undefined) {
+                const untilSeconds = this.parseToInt(untilMs / 1000);
+                let toValue = to;
+                if (untilSeconds < to) {
+                    toValue = untilSeconds;
+                }
+                request['to'] = toValue;
             }
             else {
                 request['to'] = to;
             }
         }
         else {
-            if (until !== undefined) {
-                request['to'] = until;
+            if (untilMs !== undefined) {
+                request['to'] = this.parseToInt(untilMs / 1000);
             }
             request['limit'] = limitValue;
         }
@@ -3561,7 +3581,9 @@ class gate extends gate$1["default"] {
             const isMark = (price === 'mark');
             const isIndex = (price === 'index');
             if (isMark || isIndex) {
-                request['contract'] = price + '_' + market['id'];
+                const marketId = this.safeString(market, 'id', '');
+                const contractId = price + '_' + marketId;
+                request['contract'] = contractId;
             }
             let paramsContract = paramsOmitted;
             if (isMark || isIndex) {
@@ -4119,7 +4141,7 @@ class gate extends gate$1["default"] {
         }
         const marketId = this.safeString2(trade, 'currency_pair', 'contract');
         let marketType = 'spot';
-        if ('contract' in trade) {
+        if (this.safeString(trade, 'contract') !== undefined) {
             marketType = 'contract';
         }
         const marketResolved = this.safeMarket(marketId, market, '_', marketType);
@@ -4394,7 +4416,8 @@ class gate extends gate$1["default"] {
                 amountString = Precise["default"].stringAbs(amountString);
             }
             else {
-                type = this.parseTransactionType(id[0]);
+                const idPrefix = id.slice(0, 1);
+                type = this.parseTransactionType(idPrefix);
             }
         }
         const feeCostString = this.safeString2(transaction, 'fee', 'fee_amount');
@@ -4597,8 +4620,8 @@ class gate extends gate$1["default"] {
             orderSymbols.push(marketId);
             const type = this.safeString(rawOrder, 'type');
             const side = this.safeString(rawOrder, 'side');
-            const amount = this.safeValue(rawOrder, 'amount');
-            const price = this.safeValue(rawOrder, 'price');
+            const amount = this.safeNumber(rawOrder, 'amount');
+            const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
             const extendedParams = this.extend(orderParams, params); // the request does not accept extra params since it's a list, so we're extending each order with the common params
             const triggerValue = this.safeValueN(orderParams, ['triggerPrice', 'stopPrice', 'takeProfitPrice', 'stopLossPrice']);
@@ -4632,8 +4655,13 @@ class gate extends gate$1["default"] {
         }
         await this.loadUnifiedStatus();
         const ordersRequests = this.createOrdersRequest(orders, params);
-        const firstOrder = orders[0];
-        const market = this.market(firstOrder['symbol']);
+        let symbol = undefined;
+        for (let i = 0; i < orders.length; i++) {
+            if (i === 0) {
+                symbol = this.safeString(orders[i], 'symbol');
+            }
+        }
+        const market = this.market(symbol);
         let response = undefined;
         if (this.safeBool(market, 'spot', false)) {
             response = await this.privateSpotPostBatchOrders(ordersRequests);
@@ -4704,8 +4732,10 @@ class gate extends gate$1["default"] {
                 }
             }
         }
+        const priceIsUndefined = (price === undefined);
         let priceResolved = price;
-        if (isMarketOrder && (contract === true)) {
+        const zeroPrice = isMarketOrder && (contract === true);
+        if (zeroPrice) {
             priceResolved = 0;
         }
         let contractAmount = 0;
@@ -4748,7 +4778,7 @@ class gate extends gate$1["default"] {
                     request['price'] = '0'; // set to 0 for market orders
                 }
                 else {
-                    request['price'] = (priceResolved === 0) ? '0' : this.priceToPrecision(symbol, priceResolved);
+                    request['price'] = zeroPrice ? '0' : this.priceToPrecision(symbol, priceResolved);
                 }
                 if (reduceOnly !== undefined) {
                     request['reduce_only'] = reduceOnly;
@@ -4782,7 +4812,7 @@ class gate extends gate$1["default"] {
                         quoteAmount = this.costToPrecision(symbol, cost);
                     }
                     else if (createMarketBuyOrderRequiresPrice) {
-                        if (priceResolved === undefined) {
+                        if (priceIsUndefined) {
                             throw new errors.InvalidOrder(this.id + ' createOrder() requires the price argument for market buy orders to calculate the total cost to spend (amount * price), alternatively set the createMarketBuyOrderRequiresPrice option or param to false and pass the cost to spend (quote quantity) in the amount argument');
                         }
                         else {
@@ -4854,7 +4884,7 @@ class gate extends gate$1["default"] {
                     initial['price'] = '0';
                 }
                 else {
-                    initial['price'] = (priceResolved === 0) ? '0' : this.priceToPrecision(symbol, priceResolved);
+                    initial['price'] = zeroPrice ? '0' : this.priceToPrecision(symbol, priceResolved);
                 }
                 if (reduceOnly !== undefined) {
                     initial['reduce_only'] = reduceOnly;
@@ -4970,14 +5000,17 @@ class gate extends gate$1["default"] {
     editOrderRequest(id, symbol, type, side, amount = undefined, price = undefined, params = {}) {
         const market = this.market(symbol);
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams('editOrder', market, params);
-        const accountParsed = this.convertTypeToAccount(marketType);
+        let accountParsed = undefined;
+        if (marketType !== undefined) {
+            accountParsed = this.convertTypeToAccount(marketType);
+        }
         const [isUnifiedAccount, paramsUnifiedAccount] = this.handleOptionBoolAndParams(paramsMarketType, 'editOrder', 'unifiedAccount', false);
         const account = isUnifiedAccount ? 'unified' : accountParsed;
         const isLimitOrder = (type === 'limit');
         if (account === 'spot') {
             if (!isLimitOrder) {
                 // exchange doesn't have market orders for spot
-                throw new errors.InvalidOrder(this.id + ' editOrder() does not support ' + type + ' orders for ' + marketType + ' markets');
+                throw new errors.InvalidOrder(this.id + ' editOrder() does not support ' + type + ' orders for spot markets');
             }
         }
         const request = {
@@ -5355,7 +5388,7 @@ class gate extends gate$1["default"] {
             }
         }
         let marketType = 'contract';
-        if (('currency_pair' in order) || ('market' in order)) {
+        if ((this.safeString(order, 'currency_pair') !== undefined) || (this.safeString(order, 'market') !== undefined)) {
             marketType = 'spot';
         }
         const exchangeSymbol = this.safeString2(order, 'currency_pair', 'market', contract);
@@ -5465,9 +5498,14 @@ class gate extends gate$1["default"] {
         const paramsOrder = (clientOrderIdRaw !== undefined) ? this.omit(paramsOmitted, ['text', 'clientOrderId']) : paramsOmitted;
         const [type, query] = this.handleMarketTypeAndParams('fetchOrder', market, paramsOrder);
         const contract = (type === 'swap') || (type === 'future') || (type === 'option');
-        const [request, requestParams] = contract ? this.prepareRequest(market, type, query) : this.spotOrderPrepareRequest(market, trigger, query);
-        request['order_id'] = orderId.toString();
-        return [request, requestParams];
+        if (contract) {
+            const [contractRequest, contractParams] = this.prepareRequest(market, type, query);
+            const contractOrder = this.extend(contractRequest, { 'order_id': orderId });
+            return [contractOrder, contractParams];
+        }
+        const [request, requestParams] = this.spotOrderPrepareRequest(market, trigger, query);
+        const spotOrder = this.extend(request, { 'order_id': orderId });
+        return [spotOrder, requestParams];
     }
     /**
      * @method
@@ -5625,7 +5663,11 @@ class gate extends gate$1["default"] {
         if (spot && (trigger === true)) {
             request = this.omit(request, 'account');
         }
-        request['status'] = (status === 'closed') ? 'finished' : status;
+        let requestStatus = status;
+        if (status === 'closed') {
+            requestStatus = 'finished';
+        }
+        request['status'] = requestStatus;
         if (limit !== undefined) {
             request['limit'] = limit;
         }
@@ -5654,7 +5696,7 @@ class gate extends gate$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
         const trigger = this.safeBool2(params, 'trigger', 'stop');
         const type = this.handleMarketTypeAndParams('fetchOrdersByStatus', market, params)[0];
         // don't omit here, omits done in prepareOrdersByStatusRequest
@@ -6029,7 +6071,7 @@ class gate extends gate$1["default"] {
             defaultSettle = 'usdt';
         }
         else {
-            defaultSettle = market['settle'];
+            defaultSettle = this.safeString(market, 'settle');
         }
         const settle = this.safeStringLower(params, 'settle', defaultSettle);
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('cancelOrders', market, params);
@@ -6039,11 +6081,12 @@ class gate extends gate$1["default"] {
         }
         if (isSpot) {
             const ordersRequests = [];
+            const marketSymbol = this.safeString(market, 'symbol', '');
             for (let i = 0; i < ids.length; i++) {
                 const id = this.safeString(ids, i, '');
                 const orderItem = {
                     'id': id,
-                    'symbol': symbol,
+                    'symbol': marketSymbol,
                 };
                 ordersRequests.push(orderItem);
             }
@@ -6245,7 +6288,7 @@ class gate extends gate$1["default"] {
         const isMarginTransfer = (fromId === 'margin') || (toId === 'margin');
         let query = params;
         if (isMarginTransfer) {
-            query = this.omit(params, 'symbol');
+            query = this.omit(query, 'symbol');
         }
         const response = await this.privateWalletPostTransfers(this.extend(request, query));
         //
@@ -6753,7 +6796,10 @@ class gate extends gate$1["default"] {
             throw new errors.BadRequest(this.id + ' fetchLeverageTiers only supports swap and future');
         }
         const requestedLimit = this.safeInteger(requestParams, 'limit', 100);
-        const limit = this.parseToInt((requestedLimit === undefined) ? 100 : Math.max(1, Math.min(requestedLimit, 100)));
+        let limit = 100;
+        if (requestedLimit !== undefined) {
+            limit = this.parseToInt(Math.max(1, Math.min(requestedLimit, 100)));
+        }
         let offset = this.safeInteger(requestParams, 'offset', 0);
         const contract = this.safeString(requestParams, 'contract', '');
         const paramsOmitted = this.omit(requestParams, ['limit', 'offset']);
@@ -6907,8 +6953,9 @@ class gate extends gate$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
+        const currencyId = this.safeString(currency, 'id', '');
         const request = {
-            'currency': currency['id'].toUpperCase(), // todo: currencies have network-junctions
+            'currency': currencyId.toUpperCase(), // todo: currencies have network-junctions
             'amount': this.currencyToPrecision(code, amount),
         };
         const market = this.market(symbol);
@@ -6939,8 +6986,9 @@ class gate extends gate$1["default"] {
         }
         await this.loadUnifiedStatus();
         const currency = this.currency(code);
+        const currencyId = this.safeString(currency, 'id', '');
         const request = {
-            'currency': currency['id'].toUpperCase(), // todo: currencies have network-junctions
+            'currency': currencyId.toUpperCase(), // todo: currencies have network-junctions
             'amount': this.currencyToPrecision(code, amount),
         };
         const [isUnifiedAccount, paramsUnifiedAccount] = this.handleOptionBoolAndParams(params, 'repayCrossMargin', 'unifiedAccount', false);
@@ -6989,8 +7037,9 @@ class gate extends gate$1["default"] {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
+        const currencyId = this.safeString(currency, 'id', '');
         const request = {
-            'currency': currency['id'].toUpperCase(), // todo: currencies have network-junctions
+            'currency': currencyId.toUpperCase(), // todo: currencies have network-junctions
             'amount': this.currencyToPrecision(code, amount),
         };
         const market = this.market(symbol);
@@ -7036,8 +7085,9 @@ class gate extends gate$1["default"] {
         }
         await this.loadUnifiedStatus();
         const currency = this.currency(code);
+        const currencyId = this.safeString(currency, 'id', '');
         const request = {
-            'currency': currency['id'].toUpperCase(), // todo: currencies have network-junctions
+            'currency': currencyId.toUpperCase(), // todo: currencies have network-junctions
             'amount': this.currencyToPrecision(code, amount),
         };
         const [isUnifiedAccount, paramsUnifiedAccount] = this.handleOptionBoolAndParams(params, 'borrowCrossMargin', 'unifiedAccount', false);
@@ -7217,12 +7267,7 @@ class gate extends gate$1["default"] {
             const settle = this.safeDict(params, 0);
             pathImploded = this.implodeParams(path, settle);
             // remove the first element from params
-            const newParams = [];
-            const anyParams = this.toArray(params);
-            for (let i = 1; i < anyParams.length; i++) {
-                newParams.push(params[i]);
-            }
-            query = newParams;
+            query = this.arraySlice(params, 1);
         }
         else if (Array.isArray(params)) {
             // endpoints like createOrders use an array instead of an object
@@ -7518,7 +7563,7 @@ class gate extends gate$1["default"] {
         if (type !== 'option') {
             throw new errors.NotSupported(this.id + ' fetchSettlementHistory() supports option markets only');
         }
-        const marketId = market['id'];
+        const marketId = this.safeString(market, 'id', '');
         const optionParts = marketId.split('-');
         const request = {
             'underlying': this.safeString(optionParts, 0),
@@ -7566,7 +7611,7 @@ class gate extends gate$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchMySettlementHistory', market, params);
         const isOption = type === 'option';
         const isFuture = type === 'future';
@@ -7607,7 +7652,7 @@ class gate extends gate$1["default"] {
                 }
             }
             else {
-                const marketId = market['id'];
+                const marketId = this.safeString(market, 'id', '');
                 const optionParts = marketId.split('-');
                 request['underlying'] = this.safeString(optionParts, 0);
             }
@@ -7717,7 +7762,8 @@ class gate extends gate$1["default"] {
         //
         const result = [];
         for (let i = 0; i < settlements.length; i++) {
-            result.push(this.parseSettlement(settlements[i], market));
+            const settlementRow = this.extend({}, settlements[i]);
+            result.push(this.parseSettlement(settlementRow, market));
         }
         return result;
     }
@@ -7902,13 +7948,14 @@ class gate extends gate$1["default"] {
         const currencyId = this.safeString(item, 'currency');
         const currencyResolved = this.safeCurrency(currencyId, currency);
         const type = this.safeString(item, 'type');
-        const rawTimestamp = this.safeString(item, 'time');
+        const rawTimestamp = this.safeString(item, 'time', '');
+        const rawTimestampLength = rawTimestamp.length;
         let timestamp = undefined;
-        if (rawTimestamp.length > 10) {
-            timestamp = parseInt(rawTimestamp);
+        if (rawTimestampLength > 10) {
+            timestamp = this.safeInteger(item, 'time');
         }
         else {
-            timestamp = parseInt(rawTimestamp) * 1000;
+            timestamp = this.safeTimestamp(item, 'time');
         }
         const balanceString = this.safeString(item, 'balance');
         const changeString = this.safeString(item, 'change');
@@ -8113,7 +8160,7 @@ class gate extends gate$1["default"] {
             request['settle'] = market['settleId'];
         }
         else if (this.safeBool(market, 'option', false)) {
-            const marketId = market['id'];
+            const marketId = this.safeString(market, 'id', '');
             const optionParts = marketId.split('-');
             request['underlying'] = this.safeString(optionParts, 0);
         }
@@ -8127,7 +8174,7 @@ class gate extends gate$1["default"] {
             response = await this.privateOptionsGetPositionClose(this.extend(request, params));
         }
         else {
-            throw new errors.NotSupported(this.id + ' fetchMyLiquidations() does not support ' + market['type'] + ' orders');
+            throw new errors.NotSupported(this.id + ' fetchMyLiquidations() does not support ' + this.safeString(market, 'type', '') + ' orders');
         }
         //
         // swap and future
@@ -8292,7 +8339,7 @@ class gate extends gate$1["default"] {
         //         },
         //     ]
         //
-        const marketId = market['id'];
+        const marketId = this.safeString(market, 'id');
         for (let i = 0; i < response.length; i++) {
             const entry = this.safeDict(response, i, {});
             const entryMarketId = this.safeString(entry, 'name');
@@ -8622,7 +8669,7 @@ class gate extends gate$1["default"] {
         }
         const currency = this.currency(code);
         const request = {
-            'underlying': currency['code'] + '_USDT', // todo: currency['id'].toUpperCase () &  network junctions
+            'underlying': this.safeString(currency, 'code', '') + '_USDT', // todo: currency['id'].toUpperCase () &  network junctions
         };
         const response = await this.publicOptionsGetContracts(this.extend(request, params));
         //

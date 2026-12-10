@@ -522,6 +522,7 @@ export default class okx extends Exchange {
                         'affiliate/invitee/detail': { 'cost': 1 },
                         'affiliate/performance/summary': { 'cost': 10 / 3 },
                         'affiliate/invitee/list': { 'cost': 10 / 3 },
+                        'affiliate/invitee/relation': { 'cost': 10 / 3 },
                         'affiliate/link/list': { 'cost': 10 / 3 },
                         'affiliate/co-inviter/list': { 'cost': 10 / 3 },
                         'affiliate/sub-affiliate/list': { 'cost': 10 / 3 },
@@ -776,8 +777,10 @@ export default class okx extends Exchange {
                     '50026': ExchangeNotAvailable, // System error, please try again later.
                     '50027': PermissionDenied, // The account is restricted from trading
                     '50028': ExchangeError, // Unable to take the order, please reach out to support center for details
+                    '50030': PermissionDenied, // You don't have permission to use this API endpoint
+                    '50040': RateLimitExceeded, // Too frequent operations, please try again later
                     '50044': BadRequest, // Must select one broker type
-                    '50061': ExchangeError, // You've reached the maximum order rate limit for this account.
+                    '50061': RateLimitExceeded, // You've reached the maximum order rate limit for this account.
                     '50062': ExchangeError, // This feature is currently unavailable.
                     // API Class
                     '50100': ExchangeError, // API frozen, please contact customer service
@@ -796,6 +799,8 @@ export default class okx extends Exchange {
                     '50113': AuthenticationError, // Invalid signature
                     '50114': AuthenticationError, // Invalid authorization
                     '50115': BadRequest, // Invalid request method
+                    '50120': PermissionDenied, // This API key doesn't have permission to use this function
+                    '50123': PermissionDenied, // This API Key does not have trading permission for the Crypto.
                     // Trade Class
                     '51000': BadRequest, // Parameter {0} error
                     '51001': BadSymbol, // Instrument ID does not exist
@@ -887,6 +892,8 @@ export default class okx extends Exchange {
                     '51162': InvalidOrder, // You have {instrument} open orders. Cancel these orders and try again
                     '51163': InvalidOrder, // You hold {instrument} positions. Close these positions and try again
                     '51166': InvalidOrder, // Currently, we don't support leading trades with this instrument
+                    '51169': InvalidOrder, // Order failed because you don't have any positions in this direction for this contract to reduce or close.
+                    '51170': InvalidOrder, // Failed to place order. A reduce-only order can't be the same trading direction as your existing positions.
                     '51174': InvalidOrder, // The number of {param0} pending orders reached the upper limit of {param1} (orders).
                     '51185': InvalidOrder, // The maximum value allowed per order is {maxOrderValue} USD
                     '51201': InvalidOrder, // Value of per market order cannot exceed 100,000 USDT
@@ -1903,7 +1910,10 @@ export default class okx extends Exchange {
         const fees = this.safeDict2(this.fees, feesType, 'trading', {});
         let maxLeverage = this.safeString(market, 'lever', '1');
         maxLeverage = Precise.stringMax(maxLeverage, '1');
-        const maxSpotCost = this.safeNumber(market, 'maxMktSz');
+        let maxSpotCost = this.safeNumber(market, 'maxMktSz');
+        if (contract) {
+            maxSpotCost = undefined;
+        }
         const leverageAboveOne = Precise.stringGt(maxLeverage, '1');
         const quoteEqualSettle = (quoteId === settleId);
         const baseEqualSettle = (baseId === settleId);
@@ -1954,7 +1964,7 @@ export default class okx extends Exchange {
                 },
                 'cost': {
                     'min': undefined,
-                    'max': contract ? undefined : maxSpotCost,
+                    'max': maxSpotCost,
                 },
             },
             'info': market,
@@ -1968,8 +1978,7 @@ export default class okx extends Exchange {
             const optionsUnderlying = this.safeList(this.options, 'defaultUnderlying', ['BTC-USD', 'ETH-USD']);
             const promises = [];
             for (let i = 0; i < optionsUnderlying.length; i++) {
-                const underlying = optionsUnderlying[i];
-                request['uly'] = underlying;
+                request['uly'] = this.safeString(optionsUnderlying, i);
                 promises.push(this.publicGetPublicInstruments(this.extend(request, params)));
             }
             const promisesResult = await Promise.all(promises);
@@ -2101,67 +2110,71 @@ export default class okx extends Exchange {
         //
         const data = this.safeList(response, 'data', []);
         const dataByCurrencyId = this.groupBy(data, 'ccy');
-        const currencies = Object.values(dataByCurrencyId);
-        return this.parseCurrencies(currencies);
-    }
-    parseCurrency(currency) {
-        // currencies are grouped by chain entries, so there is at least one entry
-        const firstChain = this.safeDict(currency, 0, {});
-        const currencyId = this.safeString(firstChain, 'ccy');
-        const code = this.safeCurrencyCode(currencyId);
-        const networks = {};
-        let type = 'crypto';
-        const chainsLength = currency.length;
-        for (let j = 0; j < chainsLength; j++) {
-            const chain = this.safeDict(currency, j);
-            // allow empty string for rare fiat-currencies, e.g. TRY
-            const networkId = this.safeString(chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
-            if (networkId === '') {
-                // only happens for fiat 'TRY' currency
-                type = 'fiat';
+        const keys = Object.keys(dataByCurrencyId);
+        const result = {};
+        for (let i = 0; i < keys.length; i++) {
+            const key = keys[i];
+            const chains = dataByCurrencyId[key];
+            const firstChain = this.safeDict(chains, 0, {});
+            const currencyId = this.safeString(firstChain, 'ccy');
+            const code = this.safeCurrencyCode(currencyId);
+            const networks = {};
+            let currencyType = 'crypto';
+            const chainsLength = chains.length;
+            for (let j = 0; j < chainsLength; j++) {
+                const chain = this.safeDict(chains, j);
+                // allow empty string for rare fiat-currencies, e.g. TRY
+                const networkId = this.safeString(chain, 'chain', ''); // USDT-BEP20, USDT-Avalance-C, etc
+                if (networkId === '') {
+                    // only happens for fiat 'TRY' currency
+                    currencyType = 'fiat';
+                }
+                const idParts = networkId.split('-');
+                const parts = this.arraySlice(idParts, 1);
+                const chainPart = parts.join('-');
+                const networkCode = this.networkIdToCode(chainPart, code);
+                if (networkCode !== undefined) {
+                    networks[networkCode] = {
+                        'id': networkId,
+                        'network': networkCode,
+                        'active': undefined,
+                        'deposit': this.safeBool(chain, 'canDep'),
+                        'withdraw': this.safeBool(chain, 'canWd'),
+                        'fee': this.safeNumber(chain, 'fee'),
+                        'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'wdTickSz'))),
+                        'limits': {
+                            'withdraw': {
+                                'min': this.safeNumber(chain, 'minWd'),
+                                'max': this.safeNumber(chain, 'maxWd'),
+                            },
+                        },
+                        'info': chain,
+                    };
+                }
             }
-            const idParts = networkId.split('-');
-            const parts = this.arraySlice(idParts, 1);
-            const chainPart = parts.join('-');
-            const networkCode = this.networkIdToCode(chainPart, code);
-            if (networkCode !== undefined) {
-                networks[networkCode] = {
-                    'id': networkId,
-                    'network': networkCode,
+            if (code !== undefined) {
+                result[code] = this.safeCurrencyStructure({
+                    'info': chains,
+                    'code': code,
+                    'id': currencyId,
+                    'name': this.safeString(firstChain, 'name'),
                     'active': undefined,
-                    'deposit': this.safeBool(chain, 'canDep'),
-                    'withdraw': this.safeBool(chain, 'canWd'),
-                    'fee': this.safeNumber(chain, 'fee'),
-                    'precision': this.parseNumber(this.parsePrecision(this.safeString(chain, 'wdTickSz'))),
+                    'deposit': undefined,
+                    'withdraw': undefined,
+                    'fee': undefined,
+                    'precision': undefined,
                     'limits': {
-                        'withdraw': {
-                            'min': this.safeNumber(chain, 'minWd'),
-                            'max': this.safeNumber(chain, 'maxWd'),
+                        'amount': {
+                            'min': undefined,
+                            'max': undefined,
                         },
                     },
-                    'info': chain,
-                };
+                    'type': currencyType,
+                    'networks': networks,
+                });
             }
         }
-        return this.safeCurrencyStructure({
-            'info': currency,
-            'code': code,
-            'id': currencyId,
-            'name': this.safeString(firstChain, 'name'),
-            'active': undefined,
-            'deposit': undefined,
-            'withdraw': undefined,
-            'fee': undefined,
-            'precision': undefined,
-            'limits': {
-                'amount': {
-                    'min': undefined,
-                    'max': undefined,
-                },
-            },
-            'type': type,
-            'networks': networks,
-        });
+        return result;
     }
     /**
      * @method
@@ -2275,7 +2288,7 @@ export default class okx extends Exchange {
         const timestamp = this.safeInteger(ticker, 'ts');
         const marketId = this.safeString(ticker, 'instId');
         const marketResolved = this.safeMarket(marketId, market, '-', marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'last');
         const open = this.safeString(ticker, 'open24h');
         const spot = this.safeBool(marketResolved, 'spot', false);
@@ -2448,7 +2461,7 @@ export default class okx extends Exchange {
         // }
         //
         const data = this.safeList(response, 'data');
-        return this.parseTicker(this.safeDict(data, 0), market);
+        return this.parseTicker(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -2536,7 +2549,7 @@ export default class okx extends Exchange {
         const id = this.safeString(trade, 'tradeId');
         const marketId = this.safeString(trade, 'instId');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(trade, 'ts');
         const price = this.safeString2(trade, 'fillPx', 'px');
         const amount = this.safeString2(trade, 'fillSz', 'sz');
@@ -2670,7 +2683,7 @@ export default class okx extends Exchange {
         //         "0" // candlestick state
         //     ]
         //
-        const type = this.handleMarketTypeAndParams('fetchOHLCV', market, undefined)[0];
+        const [type] = this.handleMarketTypeAndParams('fetchOHLCV', market, undefined);
         const volumeIndex = (type === 'spot') ? 5 : 6;
         return [
             this.safeInteger(ohlcv, 0),
@@ -2724,9 +2737,9 @@ export default class okx extends Exchange {
         if (isMarkOrIndex) {
             requestMaxLimit = 100;
         }
-        let limitResolved = 100;
+        let limitResolved = this.parseToInt(100);
         if (limit !== undefined) {
-            limitResolved = Math.min(limit, requestMaxLimit);
+            limitResolved = this.parseToInt(Math.min(limit, requestMaxLimit));
         }
         const duration = this.parseTimeframe(timeframe);
         let bar = this.safeString(this.timeframes, timeframe, timeframe);
@@ -2786,7 +2799,7 @@ export default class okx extends Exchange {
         else {
             if (isHistoryCandles) {
                 if (limitIsUndefined && (limitResolved === 100)) {
-                    limitResolved = 300;
+                    limitResolved = this.parseToInt(300);
                     request['limit'] = 300; // reassign to 300, but this whole logic needs to be simplified...
                 }
                 response = await this.publicGetMarketHistoryCandles(this.extend(request, paramsType));
@@ -2982,7 +2995,7 @@ export default class okx extends Exchange {
         }
         const market = this.market(symbol);
         const request = {
-            'instType': this.convertToInstrumentType(market['type']), // SPOT, MARGIN, SWAP, FUTURES, OPTION
+            'instType': this.convertToInstrumentType(this.safeString(market, 'type')), // SPOT, MARGIN, SWAP, FUTURES, OPTION
             // "instId": market["id"], // only applicable to SPOT/MARGIN
             // "uly": market["id"], // only applicable to FUTURES/SWAP/OPTION
             // "category": "1", // 1 = Class A, 2 = Class B, 3 = Class C, 4 = Class D
@@ -3241,7 +3254,7 @@ export default class okx extends Exchange {
         }
         const spot = this.safeBool(market, 'spot', false);
         const contract = this.safeBool(market, 'contract');
-        const triggerPrice = this.safeValueN(params, ['triggerPrice', 'stopPrice', 'triggerPx']);
+        const triggerPrice = this.safeStringN(params, ['triggerPrice', 'stopPrice', 'triggerPx']);
         const timeInForce = this.safeString(params, 'timeInForce', 'GTC');
         // const takeProfitPrice = this.safeValue2 (params, 'takeProfitPrice', 'tpTriggerPx');
         const tpOrdPx = this.safeNumber(params, 'tpOrdPx', price);
@@ -3338,23 +3351,24 @@ export default class okx extends Exchange {
                 if (tgtCcy === 'quote_ccy') {
                     // quote_ccy: sz refers to units of quote currency
                     const [createMarketBuyOrderRequiresPrice, paramsRequiresPrice] = this.handleOptionBoolAndParams(orderParams, 'createOrder', 'createMarketBuyOrderRequiresPrice', true);
-                    let notional = this.safeNumber2(paramsRequiresPrice, 'cost', 'sz');
+                    const notionalParam = this.safeNumber2(paramsRequiresPrice, 'cost', 'sz');
+                    let notional = notionalParam;
                     orderParams = this.omit(paramsRequiresPrice, ['cost', 'sz']);
                     if (createMarketBuyOrderRequiresPrice) {
                         if (price !== undefined) {
-                            if (notional === undefined) {
+                            if (notionalParam === undefined) {
                                 const amountString = this.numberToString(amount);
                                 const priceString = this.numberToString(price);
                                 const quoteAmount = Precise.stringMul(amountString, priceString);
                                 notional = this.parseNumber(quoteAmount);
                             }
                         }
-                        else if (notional === undefined) {
+                        else if (notionalParam === undefined) {
                             throw new InvalidOrder(this.id + " createOrder() requires the price argument with market buy orders to calculate total order cost (amount to spend), where cost = amount * price. Supply a price argument to createOrder() call if you want the cost to be calculated for you from price and amount, or, alternatively, add .options['createMarketBuyOrderRequiresPrice'] = false and supply the total cost value in the 'amount' argument or in the 'cost' unified extra parameter or in exchange-specific 'sz' extra parameter (the exchange-specific behaviour)");
                         }
                     }
                     else {
-                        notional = (notional === undefined) ? amount : notional;
+                        notional = (notionalParam === undefined) ? amount : notionalParam;
                     }
                     request['sz'] = this.costToPrecision(symbol, notional);
                 }
@@ -3389,14 +3403,14 @@ export default class okx extends Exchange {
         else if (hasStopLoss || hasTakeProfit) {
             let attachAlgoOrd = {};
             if (hasStopLoss) {
-                const stopLossTriggerPrice = this.safeValueN(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx']);
+                const stopLossTriggerPrice = this.safeStringN(stopLoss, ['triggerPrice', 'stopPrice', 'slTriggerPx']);
                 if (stopLossTriggerPrice === undefined) {
                     throw new InvalidOrder(this.id + ' createOrder() requires a trigger price in params["stopLoss"]["triggerPrice"], or params["stopLoss"]["stopPrice"], or params["stopLoss"]["slTriggerPx"] for a stop loss order');
                 }
                 const slTriggerPx = this.priceToPrecision(symbol, stopLossTriggerPrice);
                 const slOrder = {};
                 slOrder['slTriggerPx'] = slTriggerPx;
-                const stopLossLimitPrice = this.safeValueN(stopLoss, ['price', 'stopLossPrice', 'slOrdPx']);
+                const stopLossLimitPrice = this.safeStringN(stopLoss, ['price', 'stopLossPrice', 'slOrdPx']);
                 const stopLossOrderType = this.safeString(stopLoss, 'type');
                 if (stopLossOrderType !== undefined) {
                     const stopLossLimitOrderType = (stopLossOrderType === 'limit');
@@ -3432,13 +3446,13 @@ export default class okx extends Exchange {
                 attachAlgoOrd = this.extend(attachAlgoOrd, slOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitTriggerPrice = this.safeValueN(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx']);
+                const takeProfitTriggerPrice = this.safeStringN(takeProfit, ['triggerPrice', 'stopPrice', 'tpTriggerPx']);
                 if (takeProfitTriggerPrice === undefined) {
                     throw new InvalidOrder(this.id + ' createOrder() requires a trigger price in params["takeProfit"]["triggerPrice"], or params["takeProfit"]["stopPrice"], or params["takeProfit"]["tpTriggerPx"] for a take profit order');
                 }
                 const tpOrder = {};
                 tpOrder['tpTriggerPx'] = this.priceToPrecision(symbol, takeProfitTriggerPrice);
-                const takeProfitLimitPrice = this.safeValueN(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx']);
+                const takeProfitLimitPrice = this.safeStringN(takeProfit, ['price', 'takeProfitPrice', 'tpOrdPx']);
                 const takeProfitOrderType = this.safeString2(takeProfit, 'type', 'tpOrdKind');
                 if (takeProfitOrderType !== undefined) {
                     const takeProfitLimitOrderType = (takeProfitOrderType === 'limit');
@@ -3644,11 +3658,16 @@ export default class okx extends Exchange {
         for (let i = 0; i < orders.length; i++) {
             const rawOrder = this.safeDict(orders, i);
             const marketId = this.safeString(rawOrder, 'symbol');
-            if (marketId === undefined) {
-                throw new ArgumentsRequired(this.id + ' createOrders() requires a symbol for each order');
-            }
             const type = this.safeString(rawOrder, 'type', '');
             const side = this.safeString(rawOrder, 'side');
+            if ((marketId === undefined) || (side === undefined)) {
+                // a missing side is the createOrderRequest () error
+                let reason = ' requires a side argument';
+                if (marketId === undefined) {
+                    reason = ' createOrders() requires a symbol for each order';
+                }
+                throw new ArgumentsRequired(this.id + reason);
+            }
             const amount = this.safeNumber(rawOrder, 'amount');
             const price = this.safeNumber(rawOrder, 'price');
             const orderParams = this.safeDict(rawOrder, 'params', {});
@@ -3959,8 +3978,7 @@ export default class okx extends Exchange {
         const response = await this.privatePostTradeCancelOrder(this.extend(request, query));
         // {"code":"0","data":[{"clOrdId":"","ordId":"317251910906576896","sCode":"0","sMsg":""}],"msg":""}
         const data = this.safeList(response, 'data', []);
-        const order = this.safeDict(data, 0);
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.safeDict(data, 0, {}), market);
     }
     parseIds(ids) {
         /**
@@ -3974,7 +3992,7 @@ export default class okx extends Exchange {
             return ids.split(',');
         }
         else {
-            return ids;
+            return this.safeStringList([ids], [0]);
         }
     }
     /**
@@ -4020,18 +4038,20 @@ export default class okx extends Exchange {
                     });
                 }
             }
-            for (let i = 0; i < orderIds.length; i++) {
-                if ((trailing) || isTrigger) {
-                    request.push({
-                        'algoId': this.safeString(orderIds, i),
-                        'instId': market['id'],
-                    });
-                }
-                else {
-                    request.push({
-                        'ordId': this.safeString(orderIds, i),
-                        'instId': market['id'],
-                    });
+            if (orderIds !== undefined) {
+                for (let i = 0; i < orderIds.length; i++) {
+                    if ((trailing) || isTrigger) {
+                        request.push({
+                            'algoId': this.safeString(orderIds, i),
+                            'instId': market['id'],
+                        });
+                    }
+                    else {
+                        request.push({
+                            'ordId': this.safeString(orderIds, i),
+                            'instId': market['id'],
+                        });
+                    }
                 }
             }
         }
@@ -4686,8 +4706,7 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        const order = this.safeDict(data, 0);
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -5394,7 +5413,7 @@ export default class okx extends Exchange {
             currency = this.currency(code);
             request['ccy'] = currency['id'];
         }
-        const requestUntil = this.handleUntilOption('end', request, paramsMarginMode)[0];
+        const [requestUntil] = this.handleUntilOption('end', request, paramsMarginMode);
         let response;
         if (method === 'privateGetAccountBillsArchive') {
             response = await this.privateGetAccountBillsArchive(this.extend(requestUntil, query));
@@ -5578,7 +5597,7 @@ export default class okx extends Exchange {
         }
         const currencyId = this.safeString(depositAddress, 'ccy');
         const currencyResolved = this.safeCurrency(currencyId, currency);
-        const code = currencyResolved['code'];
+        const code = this.safeString(currencyResolved, 'code');
         const chain = this.safeString(depositAddress, 'chain');
         const networks = this.safeDict(currencyResolved, 'networks', {});
         const networksById = this.indexBy(networks, 'id');
@@ -5679,7 +5698,7 @@ export default class okx extends Exchange {
         //
         const data = this.safeList(response, 'data', []);
         const filtered = this.filterBy(data, 'selected', true);
-        const parsed = this.parseDepositAddresses(filtered, [currency['code']], false);
+        const parsed = this.parseDepositAddresses(filtered, [this.safeString(currency, 'code', '')], false);
         return this.indexBy(parsed, 'network');
     }
     /**
@@ -5714,7 +5733,8 @@ export default class okx extends Exchange {
             return this.safeDict(response, codeNetwork);
         }
         // if the network is not specified, return the first address
-        const keys = Object.keys(response);
+        const responseDict = this.extend({}, response);
+        const keys = Object.keys(responseDict);
         const first = this.safeString(keys, 0, '');
         return this.safeDict(response, first);
     }
@@ -5737,7 +5757,7 @@ export default class okx extends Exchange {
             await this.loadMarkets();
         }
         const currency = this.currency(code);
-        const hasTag = (tagWithdrawTag !== undefined) && (tagWithdrawTag.length > 0);
+        const hasTag = (tagWithdrawTag !== undefined) && (tagWithdrawTag !== '');
         let addressWithTag = address;
         if (hasTag) {
             addressWithTag = address + ':' + tagWithdrawTag;
@@ -5754,7 +5774,7 @@ export default class okx extends Exchange {
             const networkUpper = network.toUpperCase();
             const networkKey = this.safeString(this.networkAliases, networkUpper, networkUpper);
             network = this.safeString(networks, networkKey, network); // resolve aliases to the unified key
-            request['chain'] = currency['id'] + '-' + network;
+            request['chain'] = this.safeString(currency, 'id', '') + '-' + network;
         }
         const omitKeys = ['fee'];
         if (network !== undefined) {
@@ -5786,7 +5806,7 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        const transaction = this.safeDict(data, 0);
+        const transaction = this.safeDict(data, 0, {});
         return this.parseTransaction(transaction, currency);
     }
     /**
@@ -6219,28 +6239,43 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseLeverage(data, market);
-    }
-    parseLeverage(leverage, market = undefined) {
         let marketId = undefined;
-        let marginMode = undefined;
+        let rowMarginMode = undefined;
         let longLeverage = undefined;
         let shortLeverage = undefined;
-        for (let i = 0; i < leverage.length; i++) {
-            const entry = this.safeDict(leverage, i);
-            marginMode = this.safeStringLower(entry, 'mgnMode');
+        for (let i = 0; i < data.length; i++) {
+            const entry = this.safeDict(data, i);
+            rowMarginMode = this.safeStringLower(entry, 'mgnMode');
             marketId = this.safeString(entry, 'instId');
             const positionSide = this.safeStringLower(entry, 'posSide');
-            if (positionSide === 'long') {
-                longLeverage = this.safeInteger(entry, 'lever');
+            const lever = this.safeInteger(entry, 'lever');
+            if (positionSide !== 'short') {
+                longLeverage = lever;
             }
-            else if (positionSide === 'short') {
-                shortLeverage = this.safeInteger(entry, 'lever');
+            if (positionSide !== 'long') {
+                shortLeverage = lever;
             }
-            else {
-                longLeverage = this.safeInteger(entry, 'lever');
-                shortLeverage = this.safeInteger(entry, 'lever');
-            }
+        }
+        return {
+            'info': data,
+            'symbol': this.safeSymbol(marketId, market),
+            'marginMode': rowMarginMode,
+            'longLeverage': longLeverage,
+            'shortLeverage': shortLeverage,
+        };
+    }
+    parseLeverage(leverage, market = undefined) {
+        const marketId = this.safeString(leverage, 'instId');
+        const positionSide = this.safeStringLower(leverage, 'posSide');
+        const lever = this.safeInteger(leverage, 'lever');
+        const marginMode = this.safeStringLower(leverage, 'mgnMode');
+        let longLeverage = undefined;
+        let shortLeverage = undefined;
+        if (positionSide !== 'short') {
+            longLeverage = lever;
+        }
+        if (positionSide !== 'long') {
+            shortLeverage = lever;
         }
         return {
             'info': leverage,
@@ -6322,8 +6357,9 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        const position = this.safeDict(data, 0);
-        if (position === undefined) {
+        const position = this.safeDict(data, 0, {});
+        const numPositions = data.length;
+        if (numPositions === 0) {
             throw new NullResponse(this.id + ' fetchPosition() could not find a position for ' + symbol);
         }
         return this.parsePosition(position, market);
@@ -6353,7 +6389,8 @@ export default class okx extends Exchange {
             for (let i = 0; i < symbols.length; i++) {
                 const entry = symbols[i];
                 const market = this.market(entry);
-                marketIds.push(market['id']);
+                const marketId = this.safeString(market, 'id', '');
+                marketIds.push(marketId);
             }
             const marketIdsLength = marketIds.length;
             if (marketIdsLength > 0) {
@@ -6418,7 +6455,8 @@ export default class okx extends Exchange {
         const positions = this.safeList(response, 'data', []);
         const result = [];
         for (let i = 0; i < positions.length; i++) {
-            result.push(this.parsePosition(positions[i]));
+            const parsedPosition = this.parsePosition(this.safeDict(positions, i, {}));
+            result.push(parsedPosition);
         }
         return this.filterByArrayPositions(result, 'symbol', this.marketSymbols(symbols));
     }
@@ -6504,7 +6542,7 @@ export default class okx extends Exchange {
         //
         const marketId = this.safeString(position, 'instId');
         const marketResolved = this.safeMarket(marketId, market, undefined, 'contract');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const pos = this.safeString(position, 'pos'); // 'pos' field: One way mode: 0 if position is not open, 1 if open | Two way (hedge) mode: -1 if short, 1 if long, 0 if position is not open
         const contractsAbs = Precise.stringAbs(pos);
         let side = this.safeString2(position, 'posSide', 'direction');
@@ -6516,7 +6554,7 @@ export default class okx extends Exchange {
                 const posCcy = this.safeString(position, 'posCcy');
                 const parsedCurrency = this.safeCurrencyCode(posCcy);
                 if (parsedCurrency !== undefined) {
-                    side = (marketResolved['base'] === parsedCurrency) ? 'long' : 'short';
+                    side = (this.safeString(marketResolved, 'base') === parsedCurrency) ? 'long' : 'short';
                 }
             }
             if (side === undefined) {
@@ -6812,7 +6850,7 @@ export default class okx extends Exchange {
         //     }
         //
         const data = this.safeList(response, 'data', []);
-        const transfer = this.safeDict(data, 0);
+        const transfer = this.safeDict(data, 0, {});
         return this.parseTransfer(transfer);
     }
     /**
@@ -6892,7 +6930,8 @@ export default class okx extends Exchange {
         let url = this.implodeHostname(baseApiUrl) + request;
         let privateHeaders = undefined;
         let hasJsonBody = false;
-        let jsonBody = undefined;
+        let jsonBody = '';
+        let batchBody = '';
         // const type = this.getPathAuthenticationType (path);
         if (apiName === 'public') {
             if (!this.isEmpty(query)) {
@@ -6905,27 +6944,43 @@ export default class okx extends Exchange {
             if (method === 'POST' && (path === 'trade/batch-orders' || path === 'trade/order-algo' || path === 'trade/order')) {
                 const brokerId = this.safeString(this.options, 'brokerId', '6b9ad766b55dBCDE');
                 if (Array.isArray(params)) {
+                    const taggedOrders = [];
                     for (let i = 0; i < params.length; i++) {
                         const entry = params[i];
                         const clientOrderId = this.safeString(entry, 'clOrdId');
                         if (clientOrderId === undefined) {
-                            entry['clOrdId'] = brokerId + this.uuid16();
-                            entry['tag'] = brokerId;
-                            params[i] = entry;
+                            const taggedEntry = this.extend({}, entry);
+                            taggedEntry['clOrdId'] = brokerId + this.uuid16();
+                            taggedEntry['tag'] = brokerId;
+                            taggedOrders.push(taggedEntry);
+                        }
+                        else {
+                            taggedOrders.push(entry);
                         }
                     }
+                    batchBody = this.json(taggedOrders);
                 }
                 else {
                     const clientOrderId = this.safeString(params, 'clOrdId');
                     if (clientOrderId === undefined) {
-                        params['clOrdId'] = brokerId + this.uuid16();
-                        params['tag'] = brokerId;
+                        const taggedOrder = this.extend({}, query);
+                        taggedOrder['clOrdId'] = brokerId + this.uuid16();
+                        taggedOrder['tag'] = brokerId;
+                        batchBody = this.json(taggedOrder);
                     }
                 }
             }
             hasJsonBody = (method !== 'GET') && (isArray || (!this.isEmpty(query)));
-            jsonBody = hasJsonBody ? this.json(query) : undefined;
+            if (hasJsonBody) {
+                jsonBody = this.json(query);
+                if (batchBody !== '') {
+                    jsonBody = batchBody;
+                }
+            }
             const timestamp = this.iso8601(this.nonce());
+            if (timestamp === undefined) {
+                throw new ExchangeError(this.id + ' sign() could not format the request timestamp');
+            }
             privateHeaders = {
                 'OK-ACCESS-KEY': this.apiKey,
                 'OK-ACCESS-PASSPHRASE': this.password,
@@ -7245,7 +7300,7 @@ export default class okx extends Exchange {
             request['begin'] = since;
         }
         const [requestUntil, paramsUntil] = this.handleUntilOption('end', request, params);
-        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : symbol;
+        const symbolResolved = (market !== undefined) ? this.safeString(market, 'symbol') : undefined;
         const [type, query] = this.handleMarketTypeAndParams('fetchFundingHistory', market, paramsUntil);
         if (type === 'swap') {
             requestUntil['instType'] = this.convertToInstrumentType(type);
@@ -7380,11 +7435,14 @@ export default class okx extends Exchange {
     async fetchPositionMode(symbol = undefined, params = {}) {
         const accounts = await this.fetchAccounts();
         const length = accounts.length;
-        let selectedAccount;
+        let selectedAccount = undefined;
         if (length > 1) {
             const accountId = this.safeString(params, 'accountId');
             if (accountId === undefined) {
-                const accountIds = this.getListFromObjectValues(accounts, 'id');
+                const accountIds = [];
+                for (let i = 0; i < length; i++) {
+                    accountIds.push(this.safeString(this.safeDict(accounts, i), 'id', ''));
+                }
                 throw new ExchangeError(this.id + ' fetchPositionMode() can not detect position mode, because you have multiple accounts. Set params["accountId"] to desired id from: ' + accountIds.join(', '));
             }
             else {
@@ -7392,10 +7450,10 @@ export default class okx extends Exchange {
                 selectedAccount = this.safeDict(accountsById, accountId);
             }
         }
-        else {
+        else if (length > 0) {
             selectedAccount = accounts[0];
         }
-        const mainAccount = selectedAccount['info'];
+        const mainAccount = this.extend({}, this.safeDict(selectedAccount, 'info'));
         const posMode = this.safeString(mainAccount, 'posMode'); // long_short_mode, net_mode
         const isHedged = posMode === 'long_short_mode';
         return {
@@ -7860,7 +7918,7 @@ export default class okx extends Exchange {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const type = (this.safeBool(market, 'spot', false)) ? 'MARGIN' : this.convertToInstrumentType(market['type']);
+        const type = (this.safeBool(market, 'spot', false)) ? 'MARGIN' : this.convertToInstrumentType(this.safeString(market, 'type'));
         const instFamily = this.safeString(market['info'], 'instFamily');
         if ((instFamily === undefined) || (instFamily === '')) {
             if (type !== 'MARGIN') {
@@ -8151,7 +8209,7 @@ export default class okx extends Exchange {
         if (!this.safeBool(market, 'contract', false)) {
             throw new BadRequest(this.id + ' fetchOpenInterest() supports contract markets only');
         }
-        const type = this.convertToInstrumentType(market['type']);
+        const type = this.convertToInstrumentType(this.safeString(market, 'type'));
         const uly = this.safeString(market['info'], 'uly');
         const request = {
             'instType': type,
@@ -8196,7 +8254,10 @@ export default class okx extends Exchange {
         const symbolsNormalized = this.marketSymbols(symbols, undefined, true, true);
         let market = undefined;
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market(symbolsNormalized[0]);
+            }
         }
         let marketType = undefined;
         let paramsSubType = {};
@@ -8304,7 +8365,11 @@ export default class okx extends Exchange {
             //    }
             //
             const instrumentData = this.safeList(response, 'data', []);
-            return this.parseOpenInterestsHistory(instrumentData, market, since, limit);
+            const instrumentInterests = [];
+            for (let i = 0; i < instrumentData.length; i++) {
+                instrumentInterests.push(this.parseOpenInterestRow(this.safeList(instrumentData, i, []), market));
+            }
+            return this.filterBySymbolSinceLimit(this.sortBy(instrumentInterests, 'timestamp'), this.safeString(market, 'symbol'), since, limit);
         }
         if (type === 'option') {
             response = await this.publicGetRubikStatOptionOpenInterestVolume(this.extend(request, paramsMarketType));
@@ -8335,7 +8400,62 @@ export default class okx extends Exchange {
         //    }
         //
         const data = this.safeList(response, 'data', []);
-        return this.parseOpenInterestsHistory(data, undefined, since, limit);
+        const interests = [];
+        for (let i = 0; i < data.length; i++) {
+            interests.push(this.parseOpenInterestRow(this.safeList(data, i, []), undefined));
+        }
+        return this.filterBySymbolSinceLimit(this.sortBy(interests, 'timestamp'), undefined, since, limit);
+    }
+    parseOpenInterestRow(interest, market = undefined) {
+        //
+        // fetchOpenInterestHistory
+        //
+        //    [
+        //        "1648221300000",  // timestamp
+        //        "2183354317.945",  // open interest (USD) - (coin) for options
+        //        "74285877.617",  // volume (USD) - (coin) for options
+        //    ]
+        //
+        // fetchOpenInterestHistory for a swap or future market
+        //
+        //    [
+        //        "1790550000000",  // timestamp
+        //        "2800476.45",  // open interest (contracts)
+        //        "28006.5419",  // open interest (base currency)
+        //        "2360916466.88",  // open interest (USD)
+        //    ]
+        //
+        const marketResolved = this.safeMarket(undefined, market);
+        const timestamp = this.safeInteger(interest, 0);
+        let baseVolume = undefined;
+        let quoteVolume = undefined;
+        let openInterestAmount = undefined;
+        let openInterestValue = undefined;
+        const type = this.safeString(this.options, 'defaultType');
+        const numFields = interest.length;
+        if (numFields > 3) {
+            openInterestAmount = this.safeNumber(interest, 1);
+            baseVolume = this.safeNumber(interest, 2);
+            openInterestValue = this.safeNumber(interest, 3);
+        }
+        else if (type === 'option') {
+            openInterestAmount = this.safeNumber(interest, 1);
+            baseVolume = this.safeNumber(interest, 2);
+        }
+        else {
+            openInterestValue = this.safeNumber(interest, 1);
+            quoteVolume = this.safeNumber(interest, 2);
+        }
+        return this.safeOpenInterest({
+            'symbol': this.safeSymbol(undefined),
+            'baseVolume': baseVolume, // deprecated
+            'quoteVolume': quoteVolume, // deprecated
+            'openInterestAmount': openInterestAmount,
+            'openInterestValue': openInterestValue,
+            'timestamp': timestamp,
+            'datetime': this.iso8601(timestamp),
+            'info': interest,
+        }, marketResolved);
     }
     /**
      * @ignore
@@ -8366,7 +8486,7 @@ export default class okx extends Exchange {
         const paramsOmitted = this.omit(params, 'until');
         let end = undefined;
         if (until !== undefined) {
-            end = this.sum(until, 1);
+            end = this.parseToInt(this.sum(until, 1));
         }
         if (since !== undefined) {
             // end the window after limit periods, so that the earliest entries from since on come back
@@ -8385,8 +8505,8 @@ export default class okx extends Exchange {
             else {
                 windowDuration = effectiveLimit * this.parseTimeframe(unitPeriod.toLowerCase()) * 1000;
             }
-            const windowEnd = this.sum(since, windowDuration);
-            end = (end === undefined) ? windowEnd : Math.min(end, windowEnd);
+            const windowEnd = this.parseToInt(this.sum(since, windowDuration));
+            end = (end === undefined) ? windowEnd : this.parseToInt(Math.min(end, windowEnd));
         }
         if (end !== undefined) {
             request['end'] = end;
@@ -8394,23 +8514,6 @@ export default class okx extends Exchange {
         return [request, paramsOmitted];
     }
     parseOpenInterest(interest, market = undefined) {
-        //
-        // fetchOpenInterestHistory
-        //
-        //    [
-        //        "1648221300000",  // timestamp
-        //        "2183354317.945",  // open interest (USD) - (coin) for options
-        //        "74285877.617",  // volume (USD) - (coin) for options
-        //    ]
-        //
-        // fetchOpenInterestHistory for a swap or future market
-        //
-        //    [
-        //        "1790550000000",  // timestamp
-        //        "2800476.45",  // open interest (contracts)
-        //        "28006.5419",  // open interest (base currency)
-        //        "2360916466.88",  // open interest (USD)
-        //    ]
         //
         // fetchOpenInterest
         //
@@ -8425,40 +8528,13 @@ export default class okx extends Exchange {
         //
         const id = this.safeString(interest, 'instId');
         const marketResolved = this.safeMarket(id, market);
-        const time = this.safeInteger(interest, 'ts');
-        const timestamp = this.safeInteger(interest, 0, time);
-        let baseVolume = undefined;
-        let quoteVolume = undefined;
-        let openInterestAmount = undefined;
-        let openInterestValue = undefined;
-        const type = this.safeString(this.options, 'defaultType');
-        if (Array.isArray(interest)) {
-            const numFields = interest.length;
-            if (numFields > 3) {
-                openInterestAmount = this.safeNumber(interest, 1);
-                baseVolume = this.safeNumber(interest, 2);
-                openInterestValue = this.safeNumber(interest, 3);
-            }
-            else if (type === 'option') {
-                openInterestAmount = this.safeNumber(interest, 1);
-                baseVolume = this.safeNumber(interest, 2);
-            }
-            else {
-                openInterestValue = this.safeNumber(interest, 1);
-                quoteVolume = this.safeNumber(interest, 2);
-            }
-        }
-        else {
-            baseVolume = this.safeNumber(interest, 'oiCcy');
-            openInterestAmount = this.safeNumber(interest, 'oi');
-            openInterestValue = this.safeNumber(interest, 'oiUsd');
-        }
+        const timestamp = this.safeInteger(interest, 'ts');
         return this.safeOpenInterest({
             'symbol': this.safeSymbol(id),
-            'baseVolume': baseVolume, // deprecated
-            'quoteVolume': quoteVolume, // deprecated
-            'openInterestAmount': openInterestAmount,
-            'openInterestValue': openInterestValue,
+            'baseVolume': this.safeNumber(interest, 'oiCcy'), // deprecated
+            'quoteVolume': undefined, // deprecated
+            'openInterestAmount': this.safeNumber(interest, 'oi'),
+            'openInterestValue': this.safeNumber(interest, 'oiUsd'),
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
             'info': interest,
@@ -8563,39 +8639,48 @@ export default class okx extends Exchange {
         //
         const depositWithdrawFees = {};
         const codesValue = this.marketCodes(codes);
-        for (let i = 0; i < response.length; i++) {
-            const feeInfo = response[i];
-            const currencyId = this.safeString(feeInfo, 'ccy');
-            const code = this.safeCurrencyCode(currencyId);
-            if ((code !== undefined) && ((codesValue === undefined) || (this.inArray(code, codesValue)))) {
-                const depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
-                if (depositWithdrawFee === undefined) {
-                    depositWithdrawFees[code] = this.depositWithdrawFee({});
-                }
-                if (currencyId !== undefined) {
-                    depositWithdrawFees[code]['info'][currencyId] = feeInfo;
-                }
-                const chain = this.safeString(feeInfo, 'chain');
-                if (chain === undefined) {
-                    continue;
-                }
-                const chainSplit = chain.split('-');
-                const networkId = this.safeString(chainSplit, 1);
-                const withdrawFee = this.safeNumber(feeInfo, 'fee');
-                const withdrawResult = {
-                    'fee': withdrawFee,
-                    'percentage': (withdrawFee !== undefined) ? false : undefined,
-                };
-                const depositResult = {
-                    'fee': undefined,
-                    'percentage': undefined,
-                };
-                const networkCode = this.networkIdToCode(networkId, code);
-                if (networkCode !== undefined) {
-                    depositWithdrawFees[code]['networks'][networkCode] = {
-                        'withdraw': withdrawResult,
-                        'deposit': depositResult,
+        if (Array.isArray(response)) {
+            for (let i = 0; i < response.length; i++) {
+                const feeInfo = this.extend({}, this.safeDict(response, i));
+                const currencyId = this.safeString(feeInfo, 'ccy');
+                const code = this.safeCurrencyCode(currencyId);
+                if ((code !== undefined) && ((codesValue === undefined) || (this.inArray(code, codesValue)))) {
+                    const depositWithdrawFee = this.safeDict(depositWithdrawFees, code);
+                    if (depositWithdrawFee === undefined) {
+                        depositWithdrawFees[code] = this.depositWithdrawFee({});
+                    }
+                    const feeEntry = this.safeDict(depositWithdrawFees, code, {});
+                    if (currencyId !== undefined) {
+                        const feeEntryInfo = this.safeDict(feeEntry, 'info', {});
+                        feeEntryInfo[currencyId] = feeInfo;
+                        feeEntry['info'] = feeEntryInfo;
+                    }
+                    depositWithdrawFees[code] = feeEntry;
+                    const chain = this.safeString(feeInfo, 'chain');
+                    if (chain === undefined) {
+                        continue;
+                    }
+                    const chainSplit = chain.split('-');
+                    const networkId = this.safeString(chainSplit, 1);
+                    const withdrawFee = this.safeNumber(feeInfo, 'fee');
+                    const withdrawResult = {
+                        'fee': withdrawFee,
+                        'percentage': (withdrawFee !== undefined) ? false : undefined,
                     };
+                    const depositResult = {
+                        'fee': undefined,
+                        'percentage': undefined,
+                    };
+                    const networkCode = this.networkIdToCode(networkId, code);
+                    if (networkCode !== undefined) {
+                        const feeEntryNetworks = this.safeDict(feeEntry, 'networks', {});
+                        feeEntryNetworks[networkCode] = {
+                            'withdraw': withdrawResult,
+                            'deposit': depositResult,
+                        };
+                        feeEntry['networks'] = feeEntryNetworks;
+                        depositWithdrawFees[code] = feeEntry;
+                    }
                 }
             }
         }
@@ -8691,7 +8776,7 @@ export default class okx extends Exchange {
             const symbolMarket = this.market(symbol);
             market = symbolMarket;
             request['instId'] = symbolMarket['id'];
-            request['instType'] = this.convertToInstrumentType(symbolMarket['type']);
+            request['instType'] = this.convertToInstrumentType(this.safeString(symbolMarket, 'type'));
         }
         if (since !== undefined) {
             request['begin'] = since;
@@ -8715,7 +8800,7 @@ export default class okx extends Exchange {
         const data = this.safeList(response, 'data', []);
         const result = [];
         for (let i = 0; i < data.length; i++) {
-            result.push(this.parseSettlement(data[i], market));
+            result.push(this.parseSettlement(this.extend({}, data[i]), market));
         }
         const sorted = this.sortBy(result, 'timestamp');
         return this.filterBySymbolSinceLimit(sorted, this.safeString(market, 'symbol'), since, limit);
@@ -8772,7 +8857,7 @@ export default class okx extends Exchange {
             const timestamp = this.safeInteger(entry, 'ts');
             const details = this.safeList(entry, 'details', []);
             for (let j = 0; j < details.length; j++) {
-                const settlement = this.parseSettlement(details[j], market);
+                const settlement = this.parseSettlement(this.extend({}, details[j]), market);
                 result.push(this.extend(settlement, {
                     'timestamp': timestamp,
                     'datetime': this.iso8601(timestamp),
@@ -8820,7 +8905,15 @@ export default class okx extends Exchange {
         //     }
         //
         const underlyings = this.safeList(response, 'data', []);
-        return this.toArray(this.safeList(underlyings, 0, []));
+        const first = this.safeList(underlyings, 0, []);
+        const result = [];
+        for (let i = 0; i < first.length; i++) {
+            const item = this.safeString(first, i);
+            if (item !== undefined) {
+                result.push(item);
+            }
+        }
+        return result;
     }
     /**
      * @method
@@ -8876,7 +8969,7 @@ export default class okx extends Exchange {
         //
         const data = this.safeList(response, 'data', []);
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
+            const entry = this.safeDict(data, i, {});
             const entryMarketId = this.safeString(entry, 'instId');
             if (entryMarketId === marketId) {
                 return this.parseGreeks(entry, market);
@@ -9076,8 +9169,7 @@ export default class okx extends Exchange {
         //    }
         //
         const data = this.safeList(response, 'data', []);
-        const order = this.safeDict(data, 0);
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.safeDict(data, 0, {}), market);
     }
     /**
      * @method
@@ -9143,7 +9235,7 @@ export default class okx extends Exchange {
         }
         const currency = this.currency(code);
         const request = {
-            'uly': currency['code'] + '-USD',
+            'uly': this.safeString(currency, 'code', '') + '-USD',
             'instType': 'OPTION',
         };
         const response = await this.publicGetMarketTickers(this.extend(request, params));
@@ -9428,8 +9520,7 @@ export default class okx extends Exchange {
         //         "msg": ""
         //     }
         //
-        const rows = this.safeList(response, 'data', []);
-        return this.parseConversions(rows, code, 'baseCcy', 'quoteCcy', since, limit);
+        return this.parseConversions(this.safeList(response, 'data', []), code, 'baseCcy', 'quoteCcy', since, limit);
     }
     parseConversion(conversion, fromCurrency = undefined, toCurrency = undefined) {
         //
@@ -9851,7 +9942,7 @@ export default class okx extends Exchange {
         const timestamp = this.safeInteger(info, 'timestamp');
         let symbol = undefined;
         if (market !== undefined) {
-            symbol = market['symbol'];
+            symbol = this.safeString(market, 'symbol');
         }
         return {
             'info': info,

@@ -13,9 +13,8 @@ public final class CrossBorrowRates extends TypedMap {
     @SuppressWarnings("unchecked")
     public CrossBorrowRates(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.rates = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             this.rates.put(entry.getKey(), new CrossBorrowRate(entry.getValue()));
         }
     }

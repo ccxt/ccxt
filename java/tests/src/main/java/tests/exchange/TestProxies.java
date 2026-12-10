@@ -1,12 +1,12 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -15,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestProxies extends BaseTest {
-    public CompletableFuture<Object> testProxies(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxies(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -28,7 +28,7 @@ public class TestProxies extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> testProxyUrl(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxyUrl(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -44,7 +44,7 @@ public class TestProxies extends BaseTest {
         String encodedColon = "%3A";
         String encodedSlash = "%2F";
         String ipCheckUrl = (((("https" + encodedColon) + encodedSlash) + encodedSlash) + "api.ipify.org");
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
+        Object response = (exchange.fetch(ipCheckUrl)).join();
         Assert(java.util.Objects.equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
@@ -52,7 +52,7 @@ public class TestProxies extends BaseTest {
         });
 
     }
-    public CompletableFuture<Object> testHttpProxy(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testHttpProxy(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -66,7 +66,7 @@ public class TestProxies extends BaseTest {
         var socksProxy = ((List<Object>) proxyUrlhttpProxyhttpsProxysocksProxyVariable).get(3);
         exchange.httpProxy = (("http://" + proxyServerIp) + ":8911");
         String ipCheckUrl = "https://api.ipify.org/";
-        Object response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{ipCheckUrl})).join();
+        Object response = (exchange.fetch(ipCheckUrl)).join();
         Assert(java.util.Objects.equals(response, proxyServerIp), (((((((exchange.id + " ") + method) + " test failed. Returned response is ") + response) + " while it should be \"") + proxyServerIp) + "\""));
         // reset the instance property
         TestSharedMethods.setProxyOptions(exchange, skippedProperties, (String) (proxyUrl), (String) (httpProxy), (String) (httpsProxy), (String) (socksProxy));
@@ -75,7 +75,7 @@ public class TestProxies extends BaseTest {
 
     }
     // with the below method we test out all variations of possible proxy options, so at least 2 of them should be set together, and such cases must throw new RuntimeException(e)xception
-    public CompletableFuture<Object> testProxyForExceptions(BaseExchange exchange, Object skippedProperties)
+    public CompletableFuture<Object> testProxyForExceptions(BaseExchange exchange, Map<String, Object> skippedProperties)
     {
 
         return BaseExchange.supplyAsync(() -> {
@@ -93,14 +93,14 @@ public class TestProxies extends BaseTest {
             {
                 if ((j != i))
                 {
-                    Object proxyFirst = Helpers.GetValue(possibleOptionsArray, i);
-                    String proxySecond = (String) Helpers.GetValue(possibleOptionsArray, j);
+                    Object proxyFirst = (possibleOptionsArray == null || i < 0 || i >= possibleOptionsArray.size() ? null : possibleOptionsArray.get(i));
+                    String proxySecond = (possibleOptionsArray == null || j < 0 || j >= possibleOptionsArray.size() ? null : possibleOptionsArray.get(j));
                     exchange.setProperty(exchange, proxyFirst, "0.0.0.0"); // actual value does not matter
                     exchange.setProperty(exchange, proxySecond, "0.0.0.0"); // actual value does not matter
                     Boolean exceptionCaught = false;
                     try
                     {
-                        ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetch", new Object[]{"http://example.com"})).join(); // url does not matter, it will not be called
+                        (exchange.fetch("http://example.com")).join(); // url does not matter, it will not be called
                     } catch(Exception e)
                     {
                         exceptionCaught = true;

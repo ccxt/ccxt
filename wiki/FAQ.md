@@ -874,6 +874,61 @@ Notes:
 - Older accounts (browser-wallet / Gnosis-Safe proxies) need the signature type switched: `exchange.options['signatureType'] = 2` — and if you pass your EOA as `walletAddress`, also set `exchange.options['funder']` to the proxy wallet that holds the USDC.
 - Alternatively to the `privateKey`, you can supply previously created L2 API credentials directly as `apiKey`, `secret` and `password` (the POLY passphrase).
 
+### How to call relayer actions on Polymarket (redeem positions)?
+
+Some Polymarket actions are not available through the REST API (CLOB) at all, because they are **on-chain contract calls**. Claiming the payout of a resolved market is one of them: `redeemPosition` and `redeemPositions` sign the contract call with your `privateKey` and send it through the **Polymarket relayer**, which broadcasts the transaction and pays the gas for you.
+
+The relayer is a separate service and does **not** accept the trading credentials (`apiKey`, `secret`, `password`). It needs a credential of its own, on top of the usual `privateKey` and `walletAddress`:
+
+- `options['relayerApiKey']`: a **Relayer API Key**, created at polymarket.com → Settings → API Keys → Relayer API Keys. It must be created by the same account as the `privateKey`. It can only be created on the website, not through the API.
+- or, if you have a builder profile, a **Builder API Key** (Settings → Builders): `options['builderApiKey']`, `options['builderSecret']` and `options['builderPassphrase']`.
+
+```Python
+exchange = ccxt.prediction.polymarket({
+    'privateKey': '0x...',       # EOA private key, signs the redemption
+    'walletAddress': '0x...',    # polymarket account wallet that holds the positions
+    'options': {
+        'relayerApiKey': 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx',
+    },
+})
+
+# claim every resolved winning position of the wallet in one transaction
+result = await exchange.redeem_positions()
+
+# or claim a single market, by outcome token id or by condition id
+result = await exchange.redeem_position('<outcome token id>')
+result = await exchange.redeem_position(None, {'conditionId': '0x...'})
+
+print(result['id'], result['status'])  # relayer transaction id and state
+```
+
+The result is `{ info, id, status, conditionIds, skipped, remaining }`. The methods return as soon as the relayer accepts the transaction and do not wait for it to confirm. To follow it, poll the relayer with the transaction id until the state is `STATE_CONFIRMED` (or `STATE_FAILED` / `STATE_INVALID`):
+
+```Python
+status = await exchange.relayerPrivateGetV1AccountTransactionsId({'id': result['id']})
+print(status['state'], status['transaction_hash'])
+```
+
+Funding a Polymarket **perps** account works the same way. `deposit` moves pUSD from your polymarket wallet into the perps account of the same key (an on-chain call sent through the relayer, so it needs the same relayer credential), and `transfer` sends collateral from that perps account to another perps account (signed by the `privateKey`, no relayer involved):
+
+```Python
+# polymarket wallet -> your perps account; approve lets the deposit contract pull exactly this amount
+tx = await exchange.deposit('PUSD', 25, {'approve': True})
+
+# your perps account -> another perps account
+transfer = await exchange.transfer('PUSD', 10, 'perps', '0x<receiving account address>')
+```
+
+Notes:
+
+- Supported wallets are the **deposit wallet** (the default) and the **Gnosis Safe** (`options['signatureType'] = 2`). A plain EOA or a legacy email/Magic proxy wallet cannot use the relayer from CCXT and has to redeem on-chain.
+- The payout is credited in the collateral token (pUSD) to the wallet that held the position.
+- For a market that is already resolved, pass the outcome **token id** or `params['conditionId']`; a unified `MARKET:LABEL` handle only works if it was loaded before the market closed.
+- The redeeming contract must be approved for your outcome tokens. If a redemption fails because the approval is missing, pass `{'approve': True}` to include the approval in the same transaction.
+- One transaction redeems up to 20 markets (`params['maxConditions']`); the count that did not fit is returned in `remaining`, so call the method again after the first transaction confirms. A wallet can only have one relayer transaction in flight at a time.
+- Markets on Polymarket's newer protocol (V2) need the exact token balance, which CCXT reads from a public Polygon node (`urls['api']['rpc']`, by default `https://polygon.drpc.org`). Point it at your own node if the public one is slow or rate-limited. When you redeem a V2 market directly by condition id, also pass `{'version': 'v2'}`.
+- The relayer is rate-limited (25 submissions per minute) and builder keys have a daily transaction quota.
+
 ## How to use the Prediction Exchange Kalshi?
 
 Kalshi uses classic API credentials generated in the account settings (https://kalshi.com/account/profile → API keys):
@@ -903,6 +958,46 @@ exchange = ccxt.prediction.hyperliquid({
 ```
 
 The id `hyperliquid` exists both as a regular crypto DEX (`ccxt.hyperliquid`) and as a prediction exchange (`ccxt.prediction.hyperliquid`) — the prediction class only exposes the prediction markets, addressed by outcome handles. Public market data works without any credentials.
+
+## How to use priority fees on Hyperliquid?
+
+Hyperliquid lets latency-sensitive traders pay an [order priority fee](https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/priority-fees) to get an order processed sooner. Pass `priorityFee` in the `params` of `createOrder` or `createOrders` (and their WebSocket versions).
+
+`priorityFee` is an integer rate in units of `1e-8`, so `10000` is 1 basis point (0.01%) of the order notional:
+
+```Python
+exchange = ccxt.hyperliquid({
+    'walletAddress': 'YOUR_WALLET_ADDRESS',
+    'privateKey': 'YOUR_PRIVATE_KEY',
+})
+
+# market orders are sent as IOC, so they can carry a priority fee
+order = exchange.create_order('SOL/USDC:USDC', 'market', 'buy', 0.2, 150, {'priorityFee': 10000})
+
+# an IOC limit order
+order = exchange.create_order('SOL/USDC:USDC', 'limit', 'buy', 0.2, 150, {'timeInForce': 'IOC', 'priorityFee': 10000})
+
+# a post-only order
+order = exchange.create_order('SOL/USDC:USDC', 'limit', 'buy', 0.2, 140, {'postOnly': True, 'priorityFee': 10000})
+
+# one fee for a whole batch
+orders = exchange.create_orders([
+    {'symbol': 'SOL/USDC:USDC', 'type': 'limit', 'side': 'buy', 'amount': 0.2, 'price': 140, 'params': {'postOnly': True}},
+    {'symbol': 'SOL/USDC:USDC', 'type': 'limit', 'side': 'buy', 'amount': 0.2, 'price': 139, 'params': {'postOnly': True}},
+], {'priorityFee': 10000})
+```
+
+Rules enforced by the exchange (CCXT checks the order types before sending):
+
+- every order in the request must be IOC (market orders included), or every order must be post-only and not reduce-only; a plain GTC limit order cannot carry a priority fee
+- the fee applies to the whole request, so it cannot be combined with attached `stopLoss` / `takeProfit` orders, and all orders in `createOrders` must share the same value
+- it is not available on outcome (prediction) markets, and `editOrder` does not support it
+
+How the fee is charged:
+
+- it is paid in HYPE from the **undelegated staking balance**, not from the trading balance; without one the order is rejected with `InsufficientFunds` (`Insufficient delegatable balance for priority order`)
+- IOC orders pay on the filled notional, so an IOC that does not fill pays nothing; the fee shortens the time to execution, linearly up to 8 bps (`priorityFee = 80000`), and above that it only breaks ties between orders
+- post-only orders pay on the resting notional as soon as they are placed, whether or not they fill later; the fee improves the queue position among orders placed within the same 400 ms
 
 ## How to fetch an RPI orderbook?
 

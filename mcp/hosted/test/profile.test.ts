@@ -140,6 +140,15 @@ test ('profile: hosted instructions and plugin skill promise timestamp/datetime 
     assert.match (HOSTED_INSTRUCTIONS, /meta\.limitClamped/);
 });
 
+test ('profile: the plugin skill pages to the end of the range, not until meta.hasMore is false', () => {
+    // meta.hasMore is rows.length >= limit, so it is false on any venue that returns fewer rows
+    // than were asked for (coinbase and okx send 300 candles for limit 500): stopping there
+    // leaves most of the range missing
+    const skill = fs.readFileSync (path.join (here, '..', 'plugin', 'skills', 'ccxt', 'SKILL.md'), 'utf8');
+    assert.doesNotMatch (skill, /until `?meta\.hasMore`? is false/);
+    assert.match (skill, /until you pass the end of the range or a call returns no rows/);
+});
+
 test ('profile: a reworded local description fails loudly instead of leaving a stale pointer', () => {
     const profile = new HostedToolProfile ();
     assert.throws (() => profile.adjust ('search_markets', { 'description': 'reworded', 'inputSchema': z.object ({}) }), /no longer contains/);

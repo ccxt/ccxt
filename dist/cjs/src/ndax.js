@@ -983,7 +983,8 @@ class ndax extends ndax$1["default"] {
         const now = this.milliseconds();
         if (since === undefined) {
             if (limit !== undefined) {
-                request['FromDate'] = this.ymdhms(now - duration * limit * 1000);
+                const fromMs = now - duration * limit * 1000;
+                request['FromDate'] = this.ymdhms(fromMs);
                 request['ToDate'] = this.ymdhms(now);
             }
         }
@@ -993,7 +994,8 @@ class ndax extends ndax$1["default"] {
                 request['ToDate'] = this.ymdhms(now);
             }
             else {
-                request['ToDate'] = this.ymdhms(this.sum(since, duration * limit * 1000));
+                const toMs = this.sum(since, duration * limit * 1000);
+                request['ToDate'] = this.ymdhms(toMs);
             }
         }
         const response = await this.publicGetGetTickerHistory(this.extend(request, params));
@@ -1004,11 +1006,7 @@ class ndax extends ndax$1["default"] {
         //         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         //     ]
         //
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
+        return this.parseOHLCVs(response, market, timeframe, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -2365,7 +2363,7 @@ class ndax extends ndax$1["default"] {
         //    ]"
         //
         if (typeof response === 'string') {
-            return this.parseTransactions(JSON.parse(response), currency, since, limit);
+            return this.parseTransactions(this.toArray(JSON.parse(response)), currency, since, limit);
         }
         return this.parseTransactions(response, currency, since, limit);
     }
@@ -2651,7 +2649,7 @@ class ndax extends ndax$1["default"] {
         if (template === undefined) {
             throw new errors.ExchangeError(this.id + ' withdraw() could not find a withdraw template for ' + currency['code']);
         }
-        const withdrawTemplate = JSON.parse(template);
+        const withdrawTemplate = this.extend({}, JSON.parse(template));
         withdrawTemplate['ExternalAddress'] = address;
         if (tagWithdrawTag !== undefined) {
             if ('Memo' in withdrawTemplate) {

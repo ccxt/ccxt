@@ -469,67 +469,71 @@ class lbank extends Exchange {
         //
         $currenciesData = $this->safe_list($response, 'data', array());
         $grouped = $this->group_by($currenciesData, 'assetCode');
-        $values = is_array($grouped) ? array_values($grouped) : array();
-        return $this->parse_currencies($values);
-    }
-
-    public function parse_currency(array $rawCurrency): array {
-        $id = $this->safe_string($this->safe_dict($rawCurrency, 0, array()), 'assetCode'); // first member is guaranteed
-        $code = $this->safe_currency_code($id);
-        $networks = array();
-        for ($j = 0; $j < count($rawCurrency); $j++) {
-            $networkEntry = $this->safe_dict($rawCurrency, $j);
-            $networkId = $this->safe_string($networkEntry, 'chain');
-            if ($networkId === null) {
-                $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+        $keys = is_array($grouped) ? array_keys($grouped) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $grouped[$key];
+            $id = $this->safe_string($this->safe_dict($chains, 0, array()), 'assetCode'); // first member is guaranteed
+            $code = $this->safe_currency_code($id);
+            $networks = array();
+            for ($j = 0; $j < count($chains); $j++) {
+                $networkEntry = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($networkEntry, 'chain');
+                if ($networkId === null) {
+                    $networkId = $this->safe_string($networkEntry, 'assetCode'); // use type as fallback if networkId is not present
+                }
+                $networkCode = $this->network_id_to_code($networkId, $code);
+                if ($networkCode !== null) {
+                    $networks[$networkCode] = array(
+                        'id' => $networkId,
+                        'network' => $networkCode,
+                        'limits' => array(
+                            'withdraw' => array(
+                                'min' => $this->safe_number($networkEntry, 'min'),
+                                'max' => null,
+                            ),
+                            'deposit' => array(
+                                'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                                'max' => null,
+                            ),
+                        ),
+                        'active' => null,
+                        'deposit' => null,
+                        'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
+                        'fee' => $this->safe_number($networkEntry, 'fee'),
+                        'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
+                        'info' => $networkEntry,
+                    );
+                }
             }
-            $networkCode = $this->network_id_to_code($networkId, $code);
-            if ($networkCode !== null) {
-                $networks[$networkCode] = array(
-                    'id' => $networkId,
-                    'network' => $networkCode,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'id' => $id,
+                    'code' => $code,
+                    'precision' => null,
+                    'type' => null,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
                     'limits' => array(
                         'withdraw' => array(
-                            'min' => $this->safe_number($networkEntry, 'min'),
+                            'min' => null,
                             'max' => null,
                         ),
                         'deposit' => array(
-                            'min' => $this->safe_number($networkEntry, 'minTransfer'),
+                            'min' => null,
                             'max' => null,
                         ),
                     ),
-                    'active' => null,
-                    'deposit' => null,
-                    'withdraw' => $this->safe_bool($networkEntry, 'canWithDraw'),
-                    'fee' => $this->safe_number($networkEntry, 'fee'),
-                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($networkEntry, 'transferAmtScale'))),
-                    'info' => $networkEntry,
-                );
+                    'networks' => $networks,
+                    'info' => $chains,
+                ));
             }
         }
-        return $this->safe_currency_structure(array(
-            'id' => $id,
-            'code' => $code,
-            'precision' => null,
-            'type' => null,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'limits' => array(
-                'withdraw' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-                'deposit' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'networks' => $networks,
-            'info' => $rawCurrency,
-        ));
+        return $result;
     }
 
     public function fetch_markets($params = array()): PromiseInterface {
@@ -835,9 +839,10 @@ class lbank extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
         if ($this->safe_bool($market, 'swap', false)) {
-            $responseForSwap = Async\await($this->fetch_tickers(array( $market['symbol'] ), $params));
-            $swapTicker = $this->safe_dict($responseForSwap, $market['symbol']);
+            $responseForSwap = Async\await($this->fetch_tickers(array( $marketSymbol ), $params));
+            $swapTicker = $this->safe_dict($responseForSwap, $marketSymbol);
             return $swapTicker;
         }
         $request = array(
@@ -1412,22 +1417,6 @@ class lbank extends Exchange {
             }
             return $this->safe_balance($result);
         }
-        // from spotPrivatePostSupplementUserInfo
-        $isArray = (gettype($data) === 'array' && array_keys($data) === array_keys(array_keys($data)));
-        if ($isArray) {
-            for ($i = 0; $i < count($data); $i++) {
-                $item = $this->safe_dict($data, $i);
-                $currencyId = $this->safe_string($item, 'coin');
-                $codeInner = $this->safe_currency_code($currencyId);
-                $account = $this->account();
-                $account['free'] = $this->safe_string($item, 'usableAmt');
-                $account['used'] = $this->safe_string($item, 'freezeAmt');
-                if ($codeInner !== null) {
-                    $result[$codeInner] = $account;
-                }
-            }
-            return $this->safe_balance($result);
-        }
         return $this->safe_balance($result);
     }
 
@@ -1497,7 +1486,8 @@ class lbank extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
-        $responseForSwap = Async\await($this->fetch_funding_rates(array( $market['symbol'] ), $params));
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $responseForSwap = Async\await($this->fetch_funding_rates(array( $marketSymbol ), $params));
         $fundingRate = $this->safe_dict($responseForSwap, $market['symbol']);
         return $fundingRate;
     }
@@ -1678,8 +1668,8 @@ class lbank extends Exchange {
         $fees = $this->safe_list($response, 'data', array());
         $result = array();
         for ($i = 0; $i < count($fees); $i++) {
-            $fee = $this->parse_trading_fee($fees[$i]);
-            $symbol = $fee['symbol'];
+            $fee = $this->parse_trading_fee($this->extend(array(), $fees[$i]));
+            $symbol = $this->safe_string($fee, 'symbol');
             if ($symbol !== null) {
                 $result[$symbol] = $fee;
             }
@@ -2093,12 +2083,6 @@ class lbank extends Exchange {
         if ($numOrders === 1) {
             return $this->parse_order($this->safe_dict($result, 0, array()));
         } else {
-            // const parsedOrders = [];
-            // for (let i = 0; i < numOrders; i++) {
-            //     const parsedOrder = this.parseOrder (result[i]);
-            //     parsedOrders.push (parsedOrder);
-            // }
-            // return parsedOrders;
             throw new BadRequest($this->id . ' fetchOrder() can only fetch one order at a time');
         }
     }
@@ -2142,7 +2126,8 @@ class lbank extends Exchange {
         }
         if ($sinceValue !== null) {
             $request['start_date'] = $this->ymd($sinceValue, '-'); // max query 2 days ago
-            $request['end_date'] = $this->ymd($sinceValue + 86400000, '-'); // will cover 2 days
+            $endValue = $sinceValue + 86400000;
+            $request['end_date'] = $this->ymd($endValue, '-'); // will cover 2 days
         }
         $response = Async\await($this->spotPrivatePostTransactionHistory($this->extend($request, $paramsOmitted)));
         //
@@ -3268,17 +3253,15 @@ class lbank extends Exchange {
             $sign = '';
             if ($signatureMethod === 'RSA') {
                 $cacheSecretAsPem = $this->safe_bool($this->options, 'cacheSecretAsPem', true);
+                $cachedPem = $this->safe_string($this->options, 'pem');
                 $pem = null;
-                if ($cacheSecretAsPem) {
-                    $cachedPem = $this->safe_string($this->options, 'pem');
-                    if ($cachedPem === null) {
-                        $pem = $this->convert_secret_to_pem($this->encode($this->secret));
-                        $this->options['pem'] = $pem;
-                    } else {
-                        $pem = $cachedPem;
-                    }
+                if ($cacheSecretAsPem && ($cachedPem !== null)) {
+                    $pem = $cachedPem;
                 } else {
-                    $pem = $this->convert_secret_to_pem($this->encode($this->secret));
+                    $pem = $this->convert_secret_to_pem($this->secret);
+                    if ($cacheSecretAsPem) {
+                        $this->options['pem'] = $pem;
+                    }
                 }
                 $sign = $this->rsa($uppercaseHash, $pem, 'sha256');
             } elseif ($signatureMethod === 'HmacSHA256') {
@@ -3297,19 +3280,19 @@ class lbank extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function convert_secret_to_pem(mixed $secret): string {
+    public function convert_secret_to_pem(string $secret): string {
         $secretLength = strlen($secret) - 0;
         $fullLines = $this->parse_to_int($secretLength / 64);
         $pem = "-----BEGIN PRIVATE KEY-----\n"; // eslint-disable-line
         for ($i = 0; $i <= $fullLines; $i++) {
             $start = $i * 64;
             $end = $this->sum($start, 64);
-            $pem .= mb_substr($this->secret, $start, $end - $start) . "\n"; // eslint-disable-line
+            $pem .= mb_substr($secret, $start, $end - $start) . "\n"; // eslint-disable-line
         }
         return $pem . '-----END PRIVATE KEY-----';
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             throw new NullResponse($this->id . ' parseBalance() returned empty response');
         }
@@ -3370,7 +3353,7 @@ class lbank extends Exchange {
                 '10701' => 'invalid asset code',
                 '10702' => 'not allowed deposit',
             ), $errorCode, $this->json($response));
-            $ErrorClass = $this->safe_value(array(
+            $this->throw_exactly_matched_exception(array(
                 '10001' => '\\ccxt\\BadRequest',
                 '10002' => '\\ccxt\\AuthenticationError',
                 '10003' => '\\ccxt\\BadRequest',
@@ -3420,8 +3403,8 @@ class lbank extends Exchange {
                 '10601' => '\\ccxt\\ExchangeError', // 'Interface closed unavailable',
                 '10701' => '\\ccxt\\BadSymbol', // 'invalid asset code',
                 '10702' => '\\ccxt\\PermissionDenied', // 'not allowed deposit',
-            ), $errorCode, '\\ccxt\\ExchangeError');
-            throw new $ErrorClass($message);
+            ), $errorCode, $message);
+            throw new ExchangeError($message);
         }
         return null;
     }

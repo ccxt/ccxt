@@ -20,10 +20,7 @@ pub const EXT:  &str = "rs";
 
 /// True iff the string flag `arg` is present in the process argv.
 pub fn getCliArgValue(arg: Value) -> Value {
-    let target = match &arg {
-        Value::Str(s) => s.clone(),
-        other => ccxt::runtime::stringify_param(other).into(),
-    };
+    let target = arg.to_string();
     Value::Bool(std::env::args().any(|a| a == target))
 }
 
@@ -42,25 +39,18 @@ pub fn getCliPositionalArg(index: Value) -> Value {
 
 // ── environment / platform ──────────────────────────────────────────────────
 
-pub fn isSync()    -> Value { Value::Bool(false) }
+pub fn isSync()    -> bool  { false }
 pub fn getLang()   -> Value { Value::Str(LANG.to_string().into()) }
 pub fn getExt()    -> Value { Value::Str(EXT.to_string().into()) }
-pub fn isWindows() -> Value { Value::Bool(cfg!(target_os = "windows")) }
-pub fn isLinux()   -> Value { Value::Bool(cfg!(target_os = "linux")) }
-pub fn isAmd64()   -> Value { Value::Bool(cfg!(target_arch = "x86_64")) }
+pub fn isWindows() -> bool  { cfg!(target_os = "windows") }
+pub fn isLinux()   -> bool  { cfg!(target_os = "linux") }
+pub fn isAmd64()   -> bool  { cfg!(target_arch = "x86_64") }
 
 /// Repo root with a trailing slash (mirrors Go's `GetRootDir`).
 pub fn getRootDir() -> Value {
-    Value::Str(getRootDir_str().into())
-}
-
-/// Plain-string variant used by hand-written helpers that don't need
-/// the `Value` wrapper.
-pub fn getRootDir_str() -> String {
-    let here = env!("CARGO_MANIFEST_DIR");
-    let root = std::path::Path::new(here).join("..").join("..");
-    let s = root.to_string_lossy().to_string();
-    format!("{}/", s.trim_end_matches('/'))
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let s = root.to_string_lossy();
+    Value::Str(format!("{}/", s.trim_end_matches('/')).into())
 }
 
 pub fn getEnvVars() -> Value {
@@ -71,23 +61,13 @@ pub fn getEnvVars() -> Value {
     Value::Map(m)
 }
 
-pub fn convertAscii(input: Value) -> Value { input }
-
 // ── logging ─────────────────────────────────────────────────────────────────
 
 /// `dump(...)` — space-joined print, like `console.log`.
 pub fn dump(args: &[Value]) {
-    let parts: Vec<String> = args.iter().map(|v| match v {
-        Value::Str(s) => s.to_string(),
-        other => ccxt::runtime::stringify_param(other),
-    }).collect();
+    let parts: Vec<String> = args.iter().map(ToString::to_string).collect();
     println!("{}", parts.join(" "));
 }
-
-// ── JSON ────────────────────────────────────────────────────────────────────
-
-pub fn jsonParse(s: Value)     -> Value { ccxt::runtime::json_parse(&s) }
-pub fn jsonStringify(v: Value) -> Value { ccxt::runtime::json_stringify(&v) }
 
 // ── file IO ─────────────────────────────────────────────────────────────────
 
@@ -102,7 +82,7 @@ pub fn ioFileExists(path: Value) -> Value {
 pub fn ioFileRead(path: Value, _optional_args: &[Value]) -> Value {
     let p = match &path { Value::Str(p) => p.clone(), _ => return Value::Null };
     match std::fs::read_to_string(&*p) {
-        Ok(content) => ccxt::runtime::json_parse(&Value::Str(content.into())),
+        Ok(content) => serde_json::from_str::<serde_json::Value>(&content).map(Value::from).unwrap_or(Value::Null),
         Err(_) => Value::Null,
     }
 }
@@ -122,8 +102,6 @@ pub fn ioDirRead(path: Value) -> Value {
 }
 
 // ── misc ────────────────────────────────────────────────────────────────────
-
-pub fn isNullValue(value: Value) -> Value { Value::Bool(matches!(value, Value::Null)) }
 
 pub fn exitScript(code: Value) {
     let c = match &code { Value::Int(n) => *n as i32, _ => 0 };
@@ -147,33 +125,30 @@ pub fn exitScript(code: Value) {
     std::process::exit(c);
 }
 
-pub fn exceptionMessage(exc: Value) -> Value {
-    Value::Str(match &exc {
-        Value::Str(s) => s.clone(),
-        other => ccxt::runtime::stringify_param(other).into(),
-    })
+/// Converts a `catch_unwind` panic payload into a `Value::Str` for the test crate.
+pub fn panic_to_value(payload: Box<dyn std::any::Any + Send>) -> Value {
+    Value::from(ccxt::error::CaughtError::from_panic(payload))
 }
-
-pub fn getTestName(s: Value) -> Value { s }
-
-/// Converts a `catch_unwind` panic payload into a `Value` — the
-/// Re-export of `ccxt::runtime::panic_to_value` so the test crate's
-/// `use crate::test_helpers::*;` pattern still resolves it.
-pub use ccxt::runtime::panic_to_value;
-
-/// `getRootException(e)` — TS unwraps nested `.cause` chains; the Rust
-/// catch binding is already the rendered error, so return it as-is.
-pub fn getRootException(e: Value) -> Value { e }
 
 // ── assertions ──────────────────────────────────────────────────────────────
 
-/// Truthiness for `assert` — accepts either a `Value` (the common
-/// case) or a bare `bool` (when the condition is a comparison like
-/// `is_greater_than(...)`).
+/// Truthiness for `assert` — accepts `bool`, `Value`, or `&Value`.
 pub trait Truthy { fn truthy(&self) -> bool; }
 impl Truthy for bool      { fn truthy(&self) -> bool { *self } }
-impl Truthy for Value     { fn truthy(&self) -> bool { ccxt::runtime::is_true(self) } }
-impl Truthy for &Value    { fn truthy(&self) -> bool { ccxt::runtime::is_true(self) } }
+impl Truthy for Value {
+    fn truthy(&self) -> bool {
+        match self {
+            Value::Null => false,
+            Value::Bool(b) => *b,
+            Value::Int(n) => *n != 0,
+            Value::Float(f) => *f != 0.0,
+            Value::Str(s) => !s.is_empty(),
+            Value::Dict(m) => !m.is_empty(),
+            Value::Arr(a) => !a.is_empty(),
+        }
+    }
+}
+impl Truthy for &Value    { fn truthy(&self) -> bool { <Value as Truthy>::truthy(*self) } }
 
 /// `assert(condition, ...message)` — the test harness's assertion.
 /// A plain function (not Rust's `assert!` macro) so the transpiled
@@ -185,10 +160,7 @@ pub fn assert<T: Truthy>(condition: T, optional_args: &[Value]) {
         return;
     }
     let message: String = optional_args.iter()
-        .map(|v| match v {
-            Value::Str(s) => s.clone(),
-            other => ccxt::runtime::stringify_param(other).into(),
-        })
+        .map(ToString::to_string)
         .collect::<Vec<_>>()
         .join(" ");
     if message.is_empty() {
@@ -205,8 +177,27 @@ pub fn assert<T: Truthy>(condition: T, optional_args: &[Value]) {
 // dynamic-dispatch step), these signatures will be revisited so the
 // helpers route into a real exchange instance.
 
+fn read_exchange_field(ex: &Value, key: &str) -> Value {
+    if let Value::Dict(m) = ex {
+        if let Some(v) = m.get(key) {
+            if !matches!(v, Value::Null) {
+                return v.clone();
+            }
+        }
+        if let Some(Value::Str(id)) = m.get("__live_id") {
+            if let Some(v) = crate::live_dispatch::read_live_field(id, key) {
+                return v;
+            }
+        }
+    }
+    Value::Null
+}
+
 pub fn getExchangeProp(exchange: Value, prop: Value, optional_args: &[Value]) -> Value {
-    let res = ccxt::get_value(&exchange, &prop);
+    let res = match &prop {
+        Value::Str(k) => read_exchange_field(&exchange, k),
+        _ => Value::Null,
+    };
     if !matches!(res, Value::Null) {
         return res;
     }
@@ -221,15 +212,20 @@ pub fn setExchangeProp(_exchange: Value, _prop: Value, _value: Value) {
 /// response on the exchange value for static *response* tests.
 /// `Null` clears it.
 pub fn setFetchResponse(exchange: &mut Value, response: Value) -> Value {
-    ccxt::set_value(exchange, &Value::Str("__fetchResponse".into()), response);
-    ccxt::set_value(exchange, &Value::Str("__fetchResponseByUrl".into()), Value::Null);
+    if let Value::Dict(m) = exchange {
+        let m = std::sync::Arc::make_mut(m);
+        m.insert("__fetchResponse".into(), response);
+        m.insert("__fetchResponseByUrl".into(), Value::Null);
+    }
     exchange.clone()
 }
 
 /// Serves a body per url fragment for methods that call several endpoints;
 /// one shared body cannot cover two endpoints of different declared shapes.
 pub fn setFetchResponseByUrl(exchange: &mut Value, responsesByUrl: Value) -> Value {
-    ccxt::set_value(exchange, &Value::Str("__fetchResponseByUrl".into()), responsesByUrl);
+    if let Value::Dict(m) = exchange {
+        std::sync::Arc::make_mut(m).insert("__fetchResponseByUrl".into(), responsesByUrl);
+    }
     exchange.clone()
 }
 
@@ -252,7 +248,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
         crate::live_dispatch::ensure_live_core(&id, cfg.clone(), ws);
         // `--useProxy`: TS source mutates `exchange.httpProxy = …` on the
         // Value object directly. The Rust transpiler emits that as a
-        // `set_value(&mut exchange, …)` call, but the surrounding test
+        // dict-insert mutation on `exchange`, but the surrounding test
         // harness passes `exchange.clone()` to `expand_settings` — so the
         // mutation lands on a discarded clone of the snapshot, never on
         // the live Core. We do the proxy lookup here, against the
@@ -262,7 +258,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
         // mutation (kept for parity with TS) but it's now a no-op.
         let use_proxy_flag = std::env::args().any(|a| a == "--useProxy");
         if use_proxy_flag {
-            if let Ok(text) = std::fs::read_to_string(format!("{}skip-tests.json", crate::test_helpers::getRootDir_str())) {
+            if let Ok(text) = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("skip-tests.json")) {
                 if let Ok(json) = serde_json::from_str::<serde_json::Value>(&text) {
                     if let Some(entry) = json.get(&id) {
                         for key in ["httpProxy", "httpsProxy", "socksProxy", "proxy",
@@ -287,7 +283,7 @@ pub fn initExchange(exchange_id: Value, optional_args: &[Value]) -> Value {
     if let Value::Dict(m_arc) = snap {
         let mut m = std::sync::Arc::try_unwrap(m_arc).unwrap_or_else(|a| (*a).clone());
         m.insert("id".to_string(), exchange_id.clone());
-        // `__live_id` flags this snapshot for `ccxt::value::get_value`'s
+        // `__live_id` flags this snapshot for `ExchangeOps` / `KeyRead`'s
         // live-lookup fast path — heavy reads (`exchange.markets` etc.)
         // skip the deep-cloned snapshot copy and route to the cached
         // Core via `live_dispatch::live_lookup`.
@@ -411,8 +407,8 @@ pub fn injectWsMessage(_exchange: Value, url: Value, message: Value) -> Value {
     Value::Null
 }
 
-pub fn wsClientHasPendingFutures(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_pending_futures(&ws_url(&url)))
+pub fn wsClientHasPendingFutures(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_has_pending_futures(&ws_url(&url))
 }
 
 pub fn markWsTestCompleted(_exchange: Value, url: Value) -> Value {
@@ -420,8 +416,8 @@ pub fn markWsTestCompleted(_exchange: Value, url: Value) -> Value {
     Value::Null
 }
 
-pub fn isWsTestCompleted(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_is_completed(&ws_url(&url)))
+pub fn isWsTestCompleted(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_is_completed(&ws_url(&url))
 }
 
 pub fn rejectPendingWsFutures(_exchange: Value, url: Value) -> Value {
@@ -474,8 +470,8 @@ pub async fn drainWsMessages(exchange: &mut Value, url: Value) -> Value {
 /// Whether the mock inbound queue still has frames to drain — the
 /// parsedResponse loop keeps re-watching until every frame is consumed so the
 /// asserted structure reflects the final state after all deltas.
-pub fn wsHasQueuedMessages(_exchange: Value, url: Value) -> Value {
-    Value::Bool(ccxt::pro::ws_client::mock_has_queued_messages(&ws_url(&url)))
+pub fn wsHasQueuedMessages(_exchange: Value, url: Value) -> bool {
+    ccxt::pro::ws_client::mock_has_queued_messages(&ws_url(&url))
 }
 
 #[cfg(feature = "exchange-tests")]
@@ -543,26 +539,29 @@ fn with_base<F, R>(f: F) -> R where F: FnOnce(&mut BaseCore) -> R {
 }
 
 pub trait ExchangeOps {
-    fn safe_value(&self, obj: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
-    fn safe_string(&self, obj: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
-    fn safe_bool(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
+    fn safe_value(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
+    fn safe_string(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
+    fn safe_string2(&self, obj: impl KeyRead, key1: Value, key2: Value, optional_args: &[Value]) -> Value;
+    fn safe_bool_k_opt(&self, d: impl KeyRead, key: &str, optional_args: &[Value]) -> Option<bool>;
+    fn safe_bool_opt(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Option<bool>;
     fn safe_dict(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
     fn safe_list(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
-    fn is_empty_string(&self, value: Value) -> Value;
+    fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value;
     fn json(&self, v: Value) -> Value;
     fn in_array(&self, needle: Value, haystack: Value) -> bool;
+    fn extend(&self, a: impl ccxt::value::ExtendHead, optional_args: impl ccxt::value::MergeOperands) -> Value;
     fn deep_extend(&self, a: Value, optional_args: &[Value]) -> Value;
     fn deepExtend(&self, a: Value, optional_args: &[Value]) -> Value;
     fn index_by(&self, arr: Value, key: Value) -> Value;
     fn group_by(&self, arr: Value, key: Value, optional_args: &[Value]) -> Value;
-    fn filter_by(&self, arr: Value, key: Value, value: Value, optional_args: &[Value]) -> Value;
-    fn number_to_string(&self, n: Value) -> Option<String>;
+    fn filter_by(&self, arr: Value, key: Value, value: Value, optional_args: &[Value]) -> ccxt::value::List;
+    fn number_to_string(&self, n: impl ccxt::value::ScalarArg) -> Option<String>;
     fn base16_to_binary(&self, s: Value, optional_args: &[Value]) -> ccxt::value::Bytes;
     fn precision_from_string(&self, s: Value) -> i64;
     fn parse_precision(&self, optional_args: &[Value]) -> Value;
     fn sort_by(&self, arr: Value, key: Value, optional_args: &[Value]) -> Value;
-    fn parse_to_int(&self, n: Value) -> Option<i64>;
-    fn parse_to_numeric(&self, n: Value) -> Value;
+    fn parse_to_int(&self, n: impl ccxt::value::ScalarArg) -> Option<i64>;
+    fn parse_to_numeric(&self, n: impl ccxt::value::ScalarArg) -> Value;
     fn is_round_number(&self, n: Value) -> Value;
     fn sum(&self, optional_args: &[Value]) -> Value;
     fn convert_to_safe_dictionary(&self, v: Value) -> Value;
@@ -570,13 +569,13 @@ pub trait ExchangeOps {
     fn set_sandbox_mode(&self, enabled: Value);
     fn extend_exchange_options(&mut self, options: Value) -> Value;
     fn check_required_credentials(&self, optional_args: &[Value]) -> Value;
-    fn parse_number(&self, n: Value, optional_args: &[Value]) -> Value;
+    fn parse_number(&self, n: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
     fn safe_number(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
-    fn safe_integer(&self, d: impl KeyRead, key: Value, optional_args: &[Value]) -> Value;
+    fn safe_integer(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[Value]) -> Value;
     fn safe_string_n(&self, d: impl KeyRead, keys: Value, optional_args: &[Value]) -> Value;
     /// `Option<String>` twins of `safe_string` / `safe_string_n` (the base `_opt` readers: same lookup and
     /// default rules, `None` where the boxed reader yields `Null`).
-    fn safe_string_opt(&self, obj: impl KeyRead, key: Value, optional_args: &[Value]) -> Option<String>;
+    fn safe_string_opt(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, optional_args: &[&dyn ccxt::value::ScalarArg]) -> Option<String>;
     fn safe_string_n_opt(&self, d: impl KeyRead, keys: Value, optional_args: &[Value]) -> Option<String>;
     fn omit(&self, obj: Value, keys: Value, optional_args: &[Value]) -> Value;
     fn omit_zero(&self, s: Value) -> Option<String>;
@@ -586,48 +585,65 @@ pub trait ExchangeOps {
     /// `_redundant_exchange` slot. Mutates the Value-map keyed by `key`.
     fn set_property(&mut self, redundant_exchange: Value, key: Value, value: Value);
     fn get_fetch_cache(&mut self) -> Value;
-    fn parse_timeframe(&self, tf: Value) -> i64;
-    fn iso8601(&self, ts: Value) -> Value;
+    fn parse_timeframe(&self, tf: impl ccxt::value::ScalarArg) -> i64;
+    fn iso8601(&self, ts: impl ccxt::value::ScalarArg) -> Value;
     fn milliseconds(&self) -> i64;
     fn get_ccxt_version(&self) -> Value;
     fn safeString(&self, d: Value, key: Value, optional_args: &[Value]) -> Value;
     fn exception_message(&self, e: Value) -> Value;
-    fn decimal_to_precision(&self, n: Value, rounding: Value, precision: Value, optional_args: &[Value]) -> Value;
+    fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, optional_args: &[Value]) -> Value;
     /// Offline tests don't really wait — `sleep` is a no-op so retry
     /// loops resolve instantly.
     fn sleep(&self, ms: Value) -> impl std::future::Future<Output = Value>;
+    fn id(&self) -> Value;
+    fn alias(&self) -> Value;
+    fn hostname(&self) -> Value;
+    fn api(&self) -> Value;
+    fn urls(&self) -> Value;
+    fn has(&self) -> Value;
+    fn options(&self) -> Value;
+    fn markets(&self) -> Value;
+    fn currencies(&self) -> Value;
+    fn symbols(&self) -> Value;
+    fn timeframes(&self) -> Value;
+    fn features(&self) -> Value;
+    fn last_request_url(&self) -> Value;
+    fn last_request_body(&self) -> Value;
+    fn last_request_headers(&self) -> Value;
 }
 
 impl ExchangeOps for Value {
-    fn safe_value(&self, obj: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_value(obj, key, o)) }
-    fn safe_string(&self, obj: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_string(obj, key, o)) }
-    fn safe_bool(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_bool(d, key, o)) }
+    fn safe_value(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.safe_value(obj, key, o)) }
+    fn safe_string(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.safe_string(obj, key, o)) }
+    fn safe_string2(&self, obj: impl KeyRead, key1: Value, key2: Value, o: &[Value]) -> Value { with_base(|e| e.safe_string2(obj, key1, key2, o)) }
+    fn safe_bool_k_opt(&self, d: impl KeyRead, key: &str, o: &[Value]) -> Option<bool> { with_base(|e| e.safe_bool_k_opt(d, key, o)) }
+    fn safe_bool_opt(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Option<bool> { with_base(|e| e.safe_bool_opt(d, key, o)) }
     fn safe_dict(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_dict(d, key, o)) }
     fn safe_list(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_list(d, key, o)) }
-    fn is_empty_string(&self, value: Value) -> Value { with_base(|e| e.is_empty_string(value)) }
+    fn is_empty_string(&self, value: impl std::borrow::Borrow<Value>) -> Value { with_base(|e| e.is_empty_string(value)) }
     fn json(&self, v: Value) -> Value { with_base(|e| e.json(v)) }
     fn in_array(&self, needle: Value, haystack: Value) -> bool { with_base(|e| e.in_array(needle, haystack)) }
+    fn extend(&self, a: impl ccxt::value::ExtendHead, o: impl ccxt::value::MergeOperands) -> Value { with_base(|e| e.extend(a, o)) }
     fn deep_extend(&self, a: Value, o: &[Value]) -> Value { with_base(|e| e.deep_extend(a, o)) }
     fn deepExtend(&self, a: Value, o: &[Value]) -> Value { with_base(|e| e.deep_extend(a, o)) }
-    fn index_by(&self, arr: Value, key: Value) -> Value { with_base(|e| e.index_by(arr, key)) }
-    fn group_by(&self, arr: Value, key: Value, o: &[Value]) -> Value { with_base(|e| e.group_by(arr, key, o)) }
-    fn filter_by(&self, arr: Value, key: Value, value: Value, o: &[Value]) -> Value { with_base(|e| e.filter_by(arr, key, value, o)) }
-    fn number_to_string(&self, n: Value) -> Option<String> { with_base(|e| e.number_to_string(n)) }
+    fn index_by(&self, arr: Value, key: Value) -> Value { with_base(|e| Value::Dict(e.index_by(arr, key))) }
+    fn group_by(&self, arr: Value, key: Value, o: &[Value]) -> Value { with_base(|e| Value::Dict(e.group_by(arr, key, o))) }
+    fn filter_by(&self, arr: Value, key: Value, value: Value, o: &[Value]) -> ccxt::value::List { with_base(|e| e.filter_by(arr, key, value, o)) }
+    fn number_to_string(&self, n: impl ccxt::value::ScalarArg) -> Option<String> { with_base(|e| e.number_to_string(n)) }
     fn base16_to_binary(&self, s: Value, o: &[Value]) -> ccxt::value::Bytes { with_base(|e| e.base16_to_binary(s, o)) }
     fn precision_from_string(&self, s: Value) -> i64 { with_base(|e| e.precision_from_string(s)) }
     fn parse_precision(&self, o: &[Value]) -> Value { with_base(|e| e.parse_precision(o)) }
     fn sort_by(&self, arr: Value, key: Value, o: &[Value]) -> Value { with_base(|e| e.sort_by(arr, key, o)) }
-    fn parse_to_int(&self, n: Value) -> Option<i64> { with_base(|e| e.parse_to_int(n)) }
-    fn parse_to_numeric(&self, n: Value) -> Value { with_base(|e| e.parse_to_numeric(n)) }
+    fn parse_to_int(&self, n: impl ccxt::value::ScalarArg) -> Option<i64> { with_base(|e| e.parse_to_int(n)) }
+    fn parse_to_numeric(&self, n: impl ccxt::value::ScalarArg) -> Value { with_base(|e| e.parse_to_numeric(n)) }
     fn is_round_number(&self, n: Value) -> Value { with_base(|e| e.is_round_number(n)) }
     fn sum(&self, optional_args: &[Value]) -> Value { with_base(|e| e.sum(optional_args)) }
     fn convert_to_safe_dictionary(&self, v: Value) -> Value { v }
     /// `market(symbol)` — look the unified symbol up in this exchange
     /// value's `markets` map (offline exchanges carry markets inline).
     /// For a `__live_id` snapshot, resolve the single market off the
-    /// cached Core instead of `get_value(self, "markets")`, which would
-    /// deep-clone the entire ~4k-market map on every call — the
-    /// validators call this once per item, so that clone dominated
+    /// cached Core instead of reading the whole ~4k-market map on every call —
+    /// the validators call this once per item, so that clone dominated
     /// large-collection loops (fetchTickers/loadMarkets).
     fn market(&self, symbol: Value) -> Value {
         if let (Value::Dict(m), Value::Str(sym)) = (self, &symbol) {
@@ -636,8 +652,8 @@ impl ExchangeOps for Value {
                 if !matches!(mkt, Value::Null) { return mkt; }
             }
         }
-        let markets = ccxt::get_value(self, &Value::Str("markets".into()));
-        ccxt::get_value(&markets, &symbol)
+        let markets = read_exchange_field(self, "markets");
+        markets.as_map().and_then(|m| symbol.as_str().and_then(|k| m.get(k)).cloned()).unwrap_or(Value::Null)
     }
     fn set_sandbox_mode(&self, _enabled: Value) { /* stub — no live exchange */ }
     /// Deep-merges `options` into this exchange value's `options` map
@@ -646,39 +662,60 @@ impl ExchangeOps for Value {
         // Record the delta so the static-WS dispatch can push per-case options
         // (e.g. okx watchOrderBook.depth) to the fresh Core — see live_dispatch.
         crate::live_dispatch::ws_test_options_accumulate(options.clone());
-        let current = ccxt::get_value(self, &Value::Str("options".into()));
+        let current = read_exchange_field(self, "options");
         let merged = with_base(|e| e.deep_extend(current, &[options]));
-        ccxt::set_value(self, &Value::Str("options".into()), merged.clone());
+        if let Value::Dict(m) = self {
+            std::sync::Arc::make_mut(m).insert("options".into(), merged.clone());
+        }
         merged
     }
     fn check_required_credentials(&self, _optional_args: &[Value]) -> Value { Value::Bool(true) }
-    fn parse_number(&self, n: Value, o: &[Value]) -> Value { with_base(|e| e.parse_number(n, o)) }
+    fn parse_number(&self, n: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.parse_number(n, o)) }
     fn safe_number(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_number(d, key, o)) }
-    fn safe_integer(&self, d: impl KeyRead, key: Value, o: &[Value]) -> Value { with_base(|e| e.safe_integer(d, key, o)) }
+    fn safe_integer(&self, d: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[Value]) -> Value { with_base(|e| e.safe_integer(d, key, o)) }
     fn safe_string_n(&self, d: impl KeyRead, keys: Value, o: &[Value]) -> Value { with_base(|e| e.safe_string_n(d, keys, o)) }
-    fn safe_string_opt(&self, obj: impl KeyRead, key: Value, o: &[Value]) -> Option<String> { with_base(|e| e.safe_string_opt(obj, key, o)) }
+    fn safe_string_opt(&self, obj: impl KeyRead, key: impl ccxt::value::ScalarArg, o: &[&dyn ccxt::value::ScalarArg]) -> Option<String> { with_base(|e| e.safe_string_opt(obj, key, o)) }
     fn safe_string_n_opt(&self, d: impl KeyRead, keys: Value, o: &[Value]) -> Option<String> { with_base(|e| e.safe_string_n_opt(d, keys, o)) }
     fn omit(&self, obj: Value, keys: Value, o: &[Value]) -> Value { with_base(|e| e.omit(obj, keys, o)) }
     fn omit_zero(&self, s: Value)                -> Option<String> { with_base(|e| e.omit_zero(s)) }
     fn array_concat(&self, a: Value, b: Value)   -> Value { with_base(|e| e.array_concat(a, b)) }
-    fn parse_timeframe(&self, tf: Value)         -> i64 { with_base(|e| e.parse_timeframe(tf)) }
-    fn iso8601(&self, ts: Value)                 -> Value { with_base(|e| e.iso8601(ts)) }
+    fn parse_timeframe(&self, tf: impl ccxt::value::ScalarArg) -> i64 { with_base(|e| e.parse_timeframe(tf)) }
+    fn iso8601(&self, ts: impl ccxt::value::ScalarArg) -> Value { with_base(|e| e.iso8601(ts)) }
     fn milliseconds(&self)                        -> i64 { with_base(|e| e.milliseconds()) }
     fn get_ccxt_version(&self)                     -> Value { with_base(|e| e.get_ccxt_version()) }
     /// Set a field on the exchange Value-map by key. The
     /// transpiled tests use this to inject precision/markets/etc.
     /// Three-arg form matches TS `setProperty(exchange, key, value)`.
     fn set_property(&mut self, _redundant_exchange: Value, key: Value, value: Value) {
-        ccxt::set_value(self, &key, value);
+        if let (Value::Dict(m), Value::Str(k)) = (self, &key) {
+            std::sync::Arc::make_mut(m).insert(k.to_string(), value);
+        }
     }
     fn get_fetch_cache(&mut self) -> Value { with_base(|e| e.get_fetch_cache()) }
     /// camelCase alias — some test files slip through the snake-case rewrite.
     fn safeString(&self, d: Value, key: Value, o: &[Value]) -> Value {
         with_base(|e| e.safe_string(d, key, o))
     }
-    fn exception_message(&self, e: Value) -> Value { exceptionMessage(e) }
-    fn decimal_to_precision(&self, n: Value, rounding: Value, precision: Value, o: &[Value]) -> Value {
+    fn exception_message(&self, e: Value) -> Value { with_base(|ex| ex.exception_message(e, &[])) }
+    fn decimal_to_precision(&self, n: impl ccxt::value::ScalarArg, rounding: Value, precision: Value, o: &[Value]) -> Value {
         with_base(|e| e.decimal_to_precision(n, rounding, precision, o))
     }
     async fn sleep(&self, _ms: Value) -> Value { Value::Null }
+    fn id(&self) -> Value { read_exchange_field(self, "id") }
+    fn alias(&self) -> Value { read_exchange_field(self, "alias") }
+    fn hostname(&self) -> Value { read_exchange_field(self, "hostname") }
+    fn api(&self) -> Value { read_exchange_field(self, "api") }
+    fn urls(&self) -> Value { read_exchange_field(self, "urls") }
+    fn has(&self) -> Value { read_exchange_field(self, "has") }
+    fn options(&self) -> Value { read_exchange_field(self, "options") }
+    fn markets(&self) -> Value { read_exchange_field(self, "markets") }
+    fn currencies(&self) -> Value { read_exchange_field(self, "currencies") }
+    fn symbols(&self) -> Value { read_exchange_field(self, "symbols") }
+    fn timeframes(&self) -> Value { read_exchange_field(self, "timeframes") }
+    fn features(&self) -> Value { read_exchange_field(self, "features") }
+    fn last_request_url(&self) -> Value { read_exchange_field(self, "last_request_url") }
+    fn last_request_body(&self) -> Value { read_exchange_field(self, "last_request_body") }
+    fn last_request_headers(&self) -> Value { read_exchange_field(self, "last_request_headers") }
 }
+
+

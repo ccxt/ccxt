@@ -36,7 +36,7 @@ function test_watch_trades_for_symbols($exchange, $skipped_properties, $symbols)
             if (($success) && ($response !== null)) {
                 assert(gettype($response) === 'array' && array_is_list($response), $log_text . 'must return an array. ' . $exchange->json($response));
                 for ($i = 0; $i < count($response); $i++) {
-                    $trade = $response[$i];
+                    $trade = $exchange->safe_dict($response, $i, array());
                     $symbol = $trade['symbol'];
                     assert($symbol !== null, $log_text . 'returned a trade without a symbol ' . $exchange->json($trade));
                     test_trade($exchange, $skipped_properties, $method, $trade, $symbol, $now, true);

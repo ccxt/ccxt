@@ -216,7 +216,7 @@ export default class bitrue extends Exchange {
                     'v2': {
                         'private': {
                             'get': {
-                                'myTrades': { 'cost': 1.2 } as Endpoint<Dict>,
+                                'myTrades': { 'cost': 1.2 } as Endpoint<List>,
                             },
                         },
                     },
@@ -838,7 +838,8 @@ export default class bitrue extends Exchange {
      * @returns {object[]} an array of objects representing market data
      */
     override async fetchMarkets (params: Dict = {}): Promise<Market[]> {
-        const promisesRaw: Promise<any>[] = [];
+        const spotPromises: Promise<any>[] = [];
+        const contractPromises: Promise<any>[] = [];
         let types: Strings = undefined;
         const defaultTypes = [ 'spot', 'linear', 'inverse' ];
         const fetchMarketsOptions = this.safeDict (this.options, 'fetchMarkets');
@@ -849,23 +850,22 @@ export default class bitrue extends Exchange {
             types = this.safeList (this.options, 'fetchMarkets', defaultTypes);
         }
         for (let i = 0; i < types.length; i++) {
-            const marketType = types[i];
+            const marketType: string = this.safeString (types, i, '');
             if (marketType === 'spot') {
-                promisesRaw.push (this.spotV1PublicGetExchangeInfo (params));
+                spotPromises.push (this.spotV1PublicGetExchangeInfo (params));
             } else if (marketType === 'linear') {
-                promisesRaw.push (this.fapiV1PublicGetContracts (params));
+                contractPromises.push (this.fapiV1PublicGetContracts (params));
             } else if (marketType === 'inverse') {
-                promisesRaw.push (this.dapiV1PublicGetContracts (params));
+                contractPromises.push (this.dapiV1PublicGetContracts (params));
             } else {
                 throw new ExchangeError (this.id + ' fetchMarkets() this.options fetchMarkets "' + marketType + '" is not a supported market type');
             }
         }
-        const promises = await Promise.all (promisesRaw);
-        const spotMarkets = this.safeList (this.safeDict (promises, 0), 'symbols', []);
-        const futureMarkets = this.safeList (promises, 1, []);
-        const deliveryMarkets = this.safeList (promises, 2, []);
-        let markets = spotMarkets;
-        markets = this.arrayConcat (markets, futureMarkets);
+        const spotResponses = await Promise.all (spotPromises);
+        const contractResponses = await Promise.all (contractPromises);
+        const futureMarkets = this.safeList (contractResponses, 0, []);
+        const deliveryMarkets = this.safeList (contractResponses, 1, []);
+        let markets = this.arrayConcat (this.safeList (this.safeDict (spotResponses, 0), 'symbols', []), futureMarkets);
         markets = this.arrayConcat (markets, deliveryMarkets);
         //
         // spot
@@ -1397,13 +1397,13 @@ export default class bitrue extends Exchange {
             } else if (this.safeBool (market, 'inverse', false)) {
                 response = await this.dapiV1PublicGetTicker (this.extend (request, params));
             }
-            data = response as Dict;
+            data = this.extend (data, response);
         } else if (this.safeBool (market, 'spot', false)) {
             const request: Dict = {
                 'symbol': market['id'],
             };
             response = await this.spotV1PublicGetTicker24hr (this.extend (request, params));
-            data = this.safeDict (response, 0, {});
+            data = this.extend (data, this.safeDict (response, 0, {}));
         } else {
             throw new NotSupported (this.id + ' fetchTicker only support spot & swap markets');
         }
@@ -1481,11 +1481,10 @@ export default class bitrue extends Exchange {
                 request['limit'] = limit;
             }
             if (this.safeBool (market, 'linear', false)) {
-                response = await this.fapiV1PublicGetKlines (this.extend (request, params));
+                data = await this.fapiV1PublicGetKlines (this.extend (request, params));
             } else if (this.safeBool (market, 'inverse', false)) {
-                response = await this.dapiV1PublicGetKlines (this.extend (request, params));
+                data = await this.dapiV1PublicGetKlines (this.extend (request, params));
             }
-            data = response as Dict[];
         } else if (this.safeBool (market, 'spot', false)) {
             const timeframesSpot = this.safeDict (timeframes, 'spot', {});
             const request: Dict = {
@@ -1641,7 +1640,8 @@ export default class bitrue extends Exchange {
         //     }
         //
         const data: Dict = {};
-        data[(market['id'] as string)] = response;
+        const tickerKey: string = this.safeString (market, 'id', '');
+        data[tickerKey] = response;
         return this.parseTickers (data, symbolsNormalized);
     }
 
@@ -1734,7 +1734,8 @@ export default class bitrue extends Exchange {
                 continue;
             }
             const market = this.safeMarket (marketId);
-            tickers[(market['id'] as string)] = ticker;
+            const tickerKey: string = this.safeString (market, 'id', '');
+            tickers[tickerKey] = ticker;
         }
         return this.parseTickers (tickers, symbolsNormalized);
     }
@@ -1955,16 +1956,19 @@ export default class bitrue extends Exchange {
         const filled = this.safeString (order, 'executedQty');
         let timestamp: Int = undefined;
         let lastTradeTimestamp: Int = undefined;
-        if ('time' in order) {
-            timestamp = this.safeInteger (order, 'time');
-        } else if ('transactTime' in order) {
-            timestamp = this.safeInteger (order, 'transactTime');
-        } else if ('updateTime' in order) {
+        const time = this.safeInteger (order, 'time');
+        const transactTime = this.safeInteger (order, 'transactTime');
+        const updateTime = this.safeInteger (order, 'updateTime');
+        if (time !== undefined) {
+            timestamp = time;
+        } else if (transactTime !== undefined) {
+            timestamp = transactTime;
+        } else if (updateTime !== undefined) {
             if (status === 'open') {
                 if (Precise.stringGt (filled, '0')) {
-                    lastTradeTimestamp = this.safeInteger (order, 'updateTime');
+                    lastTradeTimestamp = updateTime;
                 } else {
-                    timestamp = this.safeInteger (order, 'updateTime');
+                    timestamp = updateTime;
                 }
             }
         }
@@ -2084,7 +2088,7 @@ export default class bitrue extends Exchange {
         if (this.safeBool (market, 'swap', false)) {
             const isMarket = uppercaseType === 'MARKET';
             const timeInForce = this.safeStringLower (params, 'timeInForce');
-            const postOnly = this.isPostOnly (isMarket, undefined, params);
+            const postOnly = this.isPostOnly (isMarket, false, params);
             if (postOnly) {
                 request['type'] = 'POST_ONLY';
             } else if (timeInForce === 'fok') {
@@ -2173,7 +2177,7 @@ export default class bitrue extends Exchange {
         //         }
         //     }
         //
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -2268,7 +2272,7 @@ export default class bitrue extends Exchange {
         //         }
         //     }
         //
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -2488,7 +2492,7 @@ export default class bitrue extends Exchange {
         //         }
         //     }
         //
-        return this.parseOrder (data, market);
+        return this.parseOrder (this.extend ({}, data), market);
     }
 
     /**
@@ -2575,8 +2579,8 @@ export default class bitrue extends Exchange {
             data = this.safeList (response, 'data', []);
         } else if (this.safeBool (market, 'spot', false)) {
             request['symbol'] = market['id'];
-            response = await this.spotV2PrivateGetMyTrades (this.extend (request, params));
-            data = response as Dict[];
+            const spotResponse = await this.spotV2PrivateGetMyTrades (this.extend (request, params));
+            data = spotResponse;
         } else {
             throw new NotSupported (this.id + ' fetchMyTrades only support spot & swap markets');
         }
@@ -3200,7 +3204,7 @@ export default class bitrue extends Exchange {
         return response;
     }
 
-    override parseMarginModification (data: any, market: Market = undefined): MarginModification {
+    override parseMarginModification (data: Dict, market: Market = undefined): MarginModification {
         //
         // setMargin
         //
@@ -3243,16 +3247,10 @@ export default class bitrue extends Exchange {
         if (!this.safeBool (market, 'swap', false)) {
             throw new NotSupported (this.id + ' setMargin only support swap markets');
         }
-        let response: NullableDict = undefined;
         const request: Dict = {
             'contractName': market['id'],
             'amount': this.parseToNumeric (amount),
         };
-        if (this.safeBool (market, 'linear', false)) {
-            response = await this.fapiV2PrivatePostPositionMargin (this.extend (request, params));
-        } else if (this.safeBool (market, 'inverse', false)) {
-            response = await this.dapiV2PrivatePostPositionMargin (this.extend (request, params));
-        }
         //
         //     {
         //         "code": 0,
@@ -3260,7 +3258,14 @@ export default class bitrue extends Exchange {
         //         "data": null
         //     }
         //
-        return this.parseMarginModification (response, market);
+        if (this.safeBool (market, 'linear', false)) {
+            const response = await this.fapiV2PrivatePostPositionMargin (this.extend (request, params));
+            return this.parseMarginModification (response, market);
+        } else if (this.safeBool (market, 'inverse', false)) {
+            const response = await this.dapiV2PrivatePostPositionMargin (this.extend (request, params));
+            return this.parseMarginModification (response, market);
+        }
+        throw new NotSupported (this.id + ' setMargin only support linear or inverse swap markets');
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -3346,7 +3351,7 @@ export default class bitrue extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResult, 'headers': headersResult };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if ((code === 418) || (code === 429)) {
             throw new DDoSProtection (this.id + ' ' + code.toString () + ' ' + reason + (' ' + body));
         }
@@ -3408,10 +3413,12 @@ export default class bitrue extends Exchange {
         return undefined;
     }
 
-    override calculateRateLimiterCost (api: string[], method: string, path: string, params: any, config: Dict = {}) {
-        if (('noSymbol' in config) && !('symbol' in params)) {
+    override calculateRateLimiterCost (api: string[], method: string, path: string, params: Dict, config: Dict = {}) {
+        const paramsSymbol = this.safeString (params, 'symbol');
+        const paramsLimit = this.safeString (params, 'limit');
+        if (('noSymbol' in config) && (paramsSymbol === undefined)) {
             return config['noSymbol'];
-        } else if (('byLimit' in config) && ('limit' in params)) {
+        } else if (('byLimit' in config) && (paramsLimit !== undefined)) {
             const limit = this.safeInteger (params, 'limit');
             const byLimit: number[][] = this.safeList (config, 'byLimit', []);
             for (let i = 0; i < byLimit.length; i++) {

@@ -52,7 +52,7 @@ class ExchangeTypedTest {
     @Test
     void testBadSymbolThrowsThroughTypedWrapper() {
         // fetchTicker with an invalid symbol throws BadSymbol directly
-        // (typed wrappers unwrap CompletionException — see Helpers.joinUnwrapped)
+        // (typed wrappers unwrap CompletionException — see BaseExchange.joinUnwrapped)
         ExchangeError ex = assertThrows(ExchangeError.class, () -> {
             exchange.fetchTicker("INVALID/NOTEXIST");
         });
@@ -76,7 +76,7 @@ class ExchangeTypedTest {
     @Test
     void testAuthenticationErrorOnPrivateEndpoint() {
         // Private endpoint without credentials throws AuthenticationError directly
-        // (typed wrappers unwrap CompletionException — see Helpers.joinUnwrapped)
+        // (typed wrappers unwrap CompletionException — see BaseExchange.joinUnwrapped)
         ExchangeError ex = assertThrows(ExchangeError.class, () -> {
             exchange.fetchBalance();
         });
@@ -87,7 +87,7 @@ class ExchangeTypedTest {
     @Test
     void testExceptionPreservesMessage() {
         // Typed wrappers unwrap CompletionException — caller catches the
-        // ccxt error directly (see Helpers.joinUnwrapped).
+        // ccxt error directly (see BaseExchange.joinUnwrapped).
         try {
             exchange.fetchTicker("TOTALLY/BOGUS");
             fail("Should have thrown");

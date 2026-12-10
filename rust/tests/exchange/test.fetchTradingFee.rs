@@ -3,15 +3,14 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchTradingFee(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchTradingFee".into());
-    let mut fee: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fee", vec![symbol.clone()]).await;
+    let method: Value = Value::Str("fetchTradingFee".into());
+    let fee: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_trading_fee", vec![symbol.clone()]).await;
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), fee.clone(), symbol.clone()]);
     testTradingFee(exchange.clone(), skippedProperties, method, symbol, fee);
     return Value::Bool(true);

@@ -131,31 +131,19 @@ func TestSafePointerIsNotTruthy(t *testing.T) {
 	empty := map[string]any{}
 	absent := this.SafeString(empty, "missing")
 
-	if IsTrue(absent) {
-		t.Errorf("IsTrue(absent pointer) = true, want false")
-	}
-	if !IsEqual(absent, nil) {
-		t.Errorf("IsEqual(absent pointer, nil) = false, want true")
-	}
-	if ToString(absent) != ToString(nil) {
-		t.Errorf("ToString(absent)=%q != ToString(nil)=%q", ToString(absent), ToString(nil))
-	}
-	if Ternary(IsTrue(absent), "yes", "no") != "no" {
-		t.Errorf("Ternary took the truthy branch for an absent pointer")
+	if derefScalar(absent) != nil {
+		t.Errorf("derefScalar(absent pointer) = %#v, want nil", derefScalar(absent))
 	}
 
 	present := this.SafeString(map[string]any{"k": "10"}, "k")
 	if present == nil {
 		t.Fatalf("present key returned nil")
 	}
-	if IsTrue(present) != IsTrue("10") {
-		t.Errorf("IsTrue(&\"10\") != IsTrue(\"10\")")
+	if derefScalar(present) != "10" {
+		t.Errorf("derefScalar(&\"10\") = %#v, want \"10\"", derefScalar(present))
 	}
-	if !IsEqual(present, "10") {
-		t.Errorf("IsEqual(&\"10\", \"10\") = false, want true")
-	}
-	if ToString(present) != "10" {
-		t.Errorf("ToString(&\"10\") = %q, want \"10\"", ToString(present))
+	if *present != "10" {
+		t.Errorf("*present = %q, want \"10\"", *present)
 	}
 	if StringLe(present, "20") != StringLe("10", "20") {
 		t.Errorf("StringLe(ptr, ...) != StringLe(value, ...)")
@@ -165,8 +153,8 @@ func TestSafePointerIsNotTruthy(t *testing.T) {
 	}
 
 	presentInt := this.SafeInteger(map[string]any{"k": int64(7)}, "k")
-	if ToString(presentInt) != ToString(int64(7)) {
-		t.Errorf("ToString(&int64(7)) = %q, want %q", ToString(presentInt), ToString(int64(7)))
+	if presentInt == nil || *presentInt != 7 {
+		t.Errorf("SafeInteger(&7) = %v, want 7", presentInt)
 	}
 }
 

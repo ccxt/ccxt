@@ -451,7 +451,7 @@ public partial class polymarket : Exchange
         //     }
         //
         bool? cancelOnly = this.safeBool(response, "cancel_only", false);
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", cancelOnly == true ? "maintenance" : "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", cancelOnly == true ? "maintenance" : "ok" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -472,7 +472,7 @@ public partial class polymarket : Exchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         for (int i = 0; i < instruments.Count; i++)
         {
-            object instrument = instruments[i];
+            IDictionary<string, object> instrument = ((IDictionary<string, object>)instruments[i]);
             string? baseId = this.safeString(instrument, "base_asset");
             if ((baseId == null))
             {
@@ -517,7 +517,7 @@ public partial class polymarket : Exchange
         });
         for (int i = 0; i < assets.Count; i++)
         {
-            object asset = assets[i];
+            IDictionary<string, object> asset = ((IDictionary<string, object>)assets[i]);
             string? currencyId = this.safeString(asset, "asset");
             if ((currencyId == null))
             {
@@ -691,7 +691,7 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<Task<List<object>>> promises = new List<Task<List<object>>> {this.publicGetInfoTickers(parameters), this.publicGetInfoStatistics(parameters), this.publicGetInfoBbo(parameters)};
         List<object> responses = new List<object>(await Task.WhenAll(promises));
         //
@@ -741,7 +741,7 @@ public partial class polymarket : Exchange
         List<object> statistics = this.safeList(responses, 1, new List<object>() {});
         for (int i = 0; i < statistics.Count; i++)
         {
-            object entry = statistics[i];
+            IDictionary<string, object> entry = this.safeDict(statistics, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             // the 24 hourly kline rows are dropped from the merged payload to keep tickers light, candles are served by fetchOHLCV
             merged[(string)instrumentId] = this.omit(entry, "klines");
@@ -749,7 +749,7 @@ public partial class polymarket : Exchange
         List<object> bbos = this.safeList(responses, 2, new List<object>() {});
         for (int i = 0; i < bbos.Count; i++)
         {
-            object entry = bbos[i];
+            IDictionary<string, object> entry = this.safeDict(bbos, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             IDictionary<string, object> previous = this.safeDict(merged, instrumentId, new Dictionary<string, object>() {});
             // the tickers endpoint timestamp wins the merge below because most unified fields come from it - bbo rows carry a slightly newer sampling time
@@ -759,7 +759,7 @@ public partial class polymarket : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            object entry = tickers[i];
+            IDictionary<string, object> entry = this.safeDict(tickers, i);
             string? instrumentId = this.safeString(entry, "instrument_id");
             IDictionary<string, object> previous = this.safeDict(merged, instrumentId, new Dictionary<string, object>() {});
             result.Add(this.extend(previous, entry));
@@ -767,7 +767,7 @@ public partial class polymarket : Exchange
         return ccxt.BaseExchange.ToTickers(this.parseTickers(result, symbolsNormalized));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         // merged row assembled by fetchTickers from the tickers, statistics and bbo endpoints
@@ -833,7 +833,7 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoBbo(parameters);
         //
         //     [
@@ -1017,14 +1017,14 @@ public partial class polymarket : Exchange
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        bool? paginate = false;
         IDictionary<string, object> paramsOmitted = parameters;
-        IList<object> paginateparamsOmittedVariable = (IList<object>)this.handleOptionAndParams(paramsOmitted, "fetchOHLCV", "paginate");
-        paginate = isTrue(paginateparamsOmittedVariable[0]);
-        paramsOmitted = (IDictionary<string, object>)paginateparamsOmittedVariable[1];
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsOmitted, "fetchOHLCV", "paginate", false);
+        bool? paginate = paginateparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsOmitted, 1000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsOmitted, 1000);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1063,7 +1063,7 @@ public partial class polymarket : Exchange
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(data, market,timeframeVar, since, limit));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         // rows carry the timestamp, open, high, low, close, base volume and the trade count
@@ -1091,13 +1091,13 @@ public partial class polymarket : Exchange
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        Dictionary<string, object> fundingRates = ccxt.BaseExchange.FromFundingRates(await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters));
-        IDictionary<string, object> fundingRate = this.safeDict(fundingRates, symbolResolved);
+        ccxt.FundingRates fundingRates = await this.FetchFundingRates(new List<object>() {symbolResolved}, parameters);
+        ccxt.FundingRate? fundingRate = ((symbolResolved) is string _fk1089 && fundingRates.fundingRates != null && fundingRates.fundingRates.TryGetValue(_fk1089, out var _fv1089) ? _fv1089 : default(ccxt.FundingRate?));
         if ((fundingRate == null))
         {
             throw new BadSymbol (((this.id + " fetchFundingRate() could not find the funding rate for ") + symbolResolved)) ;
         }
-        return ccxt.BaseExchange.ToFundingRate(fundingRate);
+        return fundingRate.Value;
     }
 
     /**
@@ -1115,11 +1115,11 @@ public partial class polymarket : Exchange
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
-        IDictionary<string, object> result = ((IDictionary<string, object>)this.parseFundingRates(response));
-        return ccxt.BaseExchange.ToFundingRates(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        Dictionary<string, object> result = this.parseFundingRates(response);
+        return new ccxt.FundingRates(this.indexBy(this.filterByArray((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized, false), "symbol"));
     }
 
-    public override Dictionary<string, object> parseFundingRate(object contract, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> contract, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1136,7 +1136,7 @@ public partial class polymarket : Exchange
         //     }
         //
         string? marketId = this.safeString(contract, "instrument_id");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         Int64? timestamp = this.safeInteger(contract, "timestamp");
         Int64? nextFundingTimestamp = this.safeInteger(contract, "next_funding");
         string? interval = this.safeString((marketResolved != null && marketResolved.ContainsKey("info") ? marketResolved["info"] : null), "funding_interval");
@@ -1183,14 +1183,14 @@ public partial class polymarket : Exchange
             throw new ArgumentsRequired ((this.id + " fetchFundingRateHistory() requires a symbol argument")) ;
         }
         await this.loadMarkets();
-        bool? paginate = false;
         IDictionary<string, object> paramsOmitted = parameters;
-        IList<object> paginateparamsOmittedVariable = (IList<object>)this.handleOptionAndParams(paramsOmitted, "fetchFundingRateHistory", "paginate");
-        paginate = isTrue(paginateparamsOmittedVariable[0]);
-        paramsOmitted = (IDictionary<string, object>)paginateparamsOmittedVariable[1];
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(paramsOmitted, "fetchFundingRateHistory", "paginate", false);
+        bool? paginate = paginateparamsPaginateVariable.Item1;
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
+        paramsOmitted = paramsPaginate;
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToFundingRateHistoryList(await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", symbol, since, limit, "1h", paramsOmitted, 100));
+            return await this.fetchPaginatedCallDeterministic("fetchFundingRateHistory", this.FetchFundingRateHistory, symbol, since, limit, "1h", paramsOmitted, 100);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1216,21 +1216,21 @@ public partial class polymarket : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> rates = new List<object>() {};
+        List<ccxt.FundingRateHistory> rates = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            object entry = data[i];
+            IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             Int64? timestamp = this.safeInteger(entry, "timestamp");
-            rates.Add(new Dictionary<string, object>() {
+            rates.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", (market.ContainsKey("symbol") ? market["symbol"] : null) },
                 { "fundingRate", this.safeNumber(entry, "funding_rate") },
                 { "timestamp", timestamp },
                 { "datetime", this.iso8601(timestamp) },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(rates, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, (market.ContainsKey("symbol") ? market["symbol"] : null), since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(rates, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, this.safeString(market, "symbol"), since, limit);
     }
 
     /**
@@ -1251,13 +1251,13 @@ public partial class polymarket : Exchange
         // the tickers endpoint ignores the documented instrument_id filter
         // and always answers with every instrument, so the single-market call
         // reuses the bulk fetch and selects the requested row
-        Dictionary<string, object> openInterests = ccxt.BaseExchange.FromOpenInterests(await this.FetchOpenInterests(new List<object>() {symbolResolved}, parameters));
-        IDictionary<string, object> openInterest = this.safeDict(openInterests, symbolResolved);
+        ccxt.OpenInterests openInterests = await this.FetchOpenInterests(new List<object>() {symbolResolved}, parameters);
+        ccxt.OpenInterest? openInterest = (openInterests.openInterests != null && symbolResolved != null && openInterests.openInterests.ContainsKey(symbolResolved)) ? openInterests.openInterests[symbolResolved] : default(ccxt.OpenInterest?);
         if ((openInterest == null))
         {
             throw new BadSymbol (((this.id + " fetchOpenInterest() could not find the open interest for ") + symbolResolved)) ;
         }
-        return ccxt.BaseExchange.ToOpenInterest(openInterest);
+        return openInterest.Value;
     }
 
     /**
@@ -1275,8 +1275,8 @@ public partial class polymarket : Exchange
         await this.loadMarkets();
         IList<object> symbolsNormalized = this.marketSymbols(symbols);
         List<object> response = await this.publicGetInfoTickers(parameters);
-        IDictionary<string, object> result = ((IDictionary<string, object>)this.parseOpenInterests(response));
-        return ccxt.BaseExchange.ToOpenInterests(this.indexBy(this.filterByArray(result, "symbol", symbolsNormalized, false), "symbol"));
+        Dictionary<string, object> result = this.parseOpenInterests(response);
+        return new ccxt.OpenInterests(this.indexBy(this.filterByArray((result == null ? null : new List<object>(result.Values)), "symbol", symbolsNormalized, false), "symbol"));
     }
 
     public override Dictionary<string, object> parseOpenInterest(object interest, IDictionary<string, object> market = null)
@@ -1296,7 +1296,7 @@ public partial class polymarket : Exchange
         //     }
         //
         string? marketId = this.safeString(interest, "instrument_id");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         Int64? timestamp = this.safeInteger(interest, "timestamp");
         return this.safeOpenInterest(new Dictionary<string, object>() {
             { "symbol", (marketResolved != null && marketResolved.ContainsKey("symbol") ? marketResolved["symbol"] : null) },
@@ -1338,7 +1338,7 @@ public partial class polymarket : Exchange
         Dictionary<string, object> byCategory = new Dictionary<string, object>() {};
         for (int i = 0; i < schedule.Count; i++)
         {
-            object entry = schedule[i];
+            IDictionary<string, object> entry = this.safeDict(schedule, i);
             string? category = this.safeString(entry, "category");
             byCategory[(string)category] = entry;
         }
@@ -1359,7 +1359,7 @@ public partial class polymarket : Exchange
                 { "tierBased", true },
             };
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
     /**
@@ -1375,12 +1375,12 @@ public partial class polymarket : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dict with the signable row and the body entry
      */
-    public virtual Dictionary<string, object> createOrderRequest(IDictionary<string, object> market, object type, object side, object amount, object price = null, IDictionary<string, object>? parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(IDictionary<string, object> market, object type, object side, string? amount, object price = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? triggerPrice = this.safeStringN(parameters, new List<object>() {"triggerPrice", "stopPrice", "stopLossPrice", "takeProfitPrice", "trailingPercent", "trailingAmount"});
-        object attached = this.safeValueN(parameters, new List<object>() {"stopLoss", "takeProfit"});
-        if (((triggerPrice != null)) || ((attached != null)))
+        bool attached = (this.safeValueN(parameters, new List<object>() {"stopLoss", "takeProfit"})) != null;
+        if (((triggerPrice != null)) || (attached))
         {
             throw new NotSupported ((this.id + " createOrder() does not support trigger or attached stop orders yet")) ;
         }
@@ -1421,17 +1421,30 @@ public partial class polymarket : Exchange
         Int64? instrumentId = this.parseToInt((market != null && market.ContainsKey("id") ? market["id"] : null));
         bool isBuy = ((side is "buy"));
         string? quantity = this.amountToPrecision(symbol, amount);
-        string? priceString = null;
-        if ((price != null))
-        {
-            priceString = this.priceToPrecision(symbol, price);
-        }
+        string? priceString = this.priceToPrecision(symbol, price);
         bool? reduceOnlyValue = reduceOnly == true ? true : null;
         // the signable row is positional - iid, buy, p, qty, tif, po, ro, c,
         // trigger - undefined entries are removed and later entries shift left,
         // the venue rebuilds the same compact array from the body to verify
-        List<object> row = new List<object>() {instrumentId, isBuy, priceString, quantity, tif, postOnly, reduceOnlyValue, clientOrderId};
-        object signable = this.compactSignable(row);
+        List<object> signable = new List<object>() {instrumentId, isBuy};
+        if ((priceString != null))
+        {
+            signable.Add(priceString);
+        }
+        if ((quantity != null))
+        {
+            signable.Add(quantity);
+        }
+        signable.Add(tif);
+        signable.Add(postOnly);
+        if ((reduceOnlyValue != null))
+        {
+            signable.Add(reduceOnlyValue);
+        }
+        if ((clientOrderId != null))
+        {
+            signable.Add(clientOrderId);
+        }
         Dictionary<string, object> entry = new Dictionary<string, object>() {
             { "iid", instrumentId },
             { "buy", isBuy },
@@ -1496,8 +1509,8 @@ public partial class polymarket : Exchange
             IDictionary<string, object> firstInfo = this.safeDict(first, "info", new Dictionary<string, object>() {});
             string? errorId = this.safeString(firstInfo, "error");
             string feedback = ((this.id + " createOrder() rejected: ") + this.json(firstInfo));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorId, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorId, feedback);
+            this.throwExactlyMatchedException(this.exceptionsExact, errorId, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorId, feedback);
             throw new InvalidOrder (feedback) ;
         }
         IDictionary<string, object> created = this.safeDict(orders, 0);
@@ -1543,7 +1556,7 @@ public partial class polymarket : Exchange
             { "type", "createOrders" },
             { "args", entries },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp, parameters));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp, parameters);
         List<object> response = await this.tradePostTradeOrders(signed);
         //
         //     [
@@ -1629,7 +1642,7 @@ public partial class polymarket : Exchange
                 { "type", "cancelOrdersCOID" },
                 { "args", clientOrderIds },
             };
-            Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp, paramsOmitted));
+            Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
             response = await this.tradeDeleteTradeOrdersCoid(signed);
         } else
         {
@@ -1643,7 +1656,7 @@ public partial class polymarket : Exchange
                 { "type", "cancelOrders" },
                 { "args", numericIds },
             };
-            Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp, paramsOmitted));
+            Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp, paramsOmitted);
             response = await this.tradeDeleteTradeOrders(signed);
         }
         //
@@ -1697,7 +1710,7 @@ public partial class polymarket : Exchange
             { "type", "cancelAll" },
             { "args", args },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp);
         Dictionary<string, object> response = await this.tradeDeleteTradeOrdersAll(signed);
         //
         //     { "status": "ok" }
@@ -1718,8 +1731,8 @@ public partial class polymarket : Exchange
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
-        object deadline = 0;
-        if (((timeout != null)) && ((timeout > 0)))
+        Int64 deadline = 0;
+        if (((timeout != null)) && (timeout > 0))
         {
             deadline = this.sum(this.milliseconds(), timeout);
         }
@@ -1730,7 +1743,7 @@ public partial class polymarket : Exchange
                 { "time", deadline },
             } },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp);
         Dictionary<string, object> response = await this.tradePatchTradeAutoCancel(signed);
         //
         //     { "status": "ok", "deadline": 1788546570789 }
@@ -1757,13 +1770,14 @@ public partial class polymarket : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
+        string? precisionSymbol = this.safeString(market, "symbol", "");
         if (((amount == null)) || ((price == null)))
         {
             throw new ArgumentsRequired ((this.id + " editOrder() requires both the amount and the price arguments")) ;
         }
         Int64? orderId = this.parseToInt(id);
-        string? priceString = this.priceToPrecision((market.ContainsKey("symbol") ? market["symbol"] : null), price);
-        string? quantity = this.amountToPrecision((market.ContainsKey("symbol") ? market["symbol"] : null), amount);
+        string? priceString = this.priceToPrecision(precisionSymbol, price);
+        string? quantity = this.amountToPrecision(precisionSymbol, amount);
         List<object> signable = new List<object>() {"modifyOrders", new List<object>() {new List<object>() {orderId, priceString, quantity}}};
         Dictionary<string, object> bodyOp = new Dictionary<string, object>() {
             { "type", "modifyOrders" },
@@ -1773,7 +1787,7 @@ public partial class polymarket : Exchange
     { "qty", quantity },
 }} },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp, parameters));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp, parameters);
         List<object> response = await this.tradePatchTradeOrders(signed);
         //
         //     [
@@ -1832,7 +1846,7 @@ public partial class polymarket : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // GET /v1/account/orders and /v1/account/open-orders use long names
@@ -1992,7 +2006,7 @@ public partial class polymarket : Exchange
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
         await this.loadProxyCredentials();
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols));
+        IList<object> symbolsNormalized = this.marketSymbols(symbols);
         Dictionary<string, object> response = await this.privateGetAccountPortfolio(parameters);
         Int64? timestamp = this.safeInteger(response, "timestamp");
         List<object> rows = this.safeList(response, "positions", new List<object>() {});
@@ -2022,10 +2036,10 @@ public partial class polymarket : Exchange
         parameters ??= new Dictionary<string, object>();
         List<object> positions = ccxt.BaseExchange.FromPositionList(await this.FetchPositions(new List<object>() {symbol}, parameters));
         IDictionary<string, object> position = this.safeDict(positions, 0);
-        return ccxt.BaseExchange.ToPosition(position);
+        return new ccxt.Position(position);
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -2046,7 +2060,7 @@ public partial class polymarket : Exchange
         //     }
         //
         string? marketId = this.safeString(position, "instrument_id");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         string? size = this.safeString(position, "size");
         string? side = null;
         if ((size != null))
@@ -2330,13 +2344,13 @@ public partial class polymarket : Exchange
         //     }
         //
         List<object> data = this.safeList(response, "data", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingHistory> result = new List<ccxt.FundingHistory>() {};
         for (int i = 0; i < data.Count; i++)
         {
-            object entry = data[i];
+            IDictionary<string, object> entry = ((IDictionary<string, object>)data[i]);
             string? marketId = this.safeString(entry, "instrument_id");
             Int64? timestamp = this.safeInteger(entry, "timestamp");
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.FundingHistory(new Dictionary<string, object>() {
                 { "info", entry },
                 { "symbol", this.safeSymbol(marketId, market) },
                 { "code", this.safeCurrencyCode(this.safeString(entry, "funding_asset")) },
@@ -2344,12 +2358,12 @@ public partial class polymarket : Exchange
                 { "datetime", this.iso8601(timestamp) },
                 { "id", this.safeString(entry, "id") },
                 { "amount", this.safeNumber(entry, "funding") },
-            });
+            }));
         }
-        return ccxt.BaseExchange.ToFundingHistoryList(this.filterBySymbolSinceLimit(result, symbol, since, limit));
+        return this.filterBySymbolSinceLimit(result, symbol, since, limit);
     }
 
-    public virtual string? parseTransactionStatus(object status)
+    public virtual string? parseTransactionStatus(string? status)
     {
         Dictionary<string, object> statuses = new Dictionary<string, object>() {
             { "pending", "pending" },
@@ -2360,7 +2374,7 @@ public partial class polymarket : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override Dictionary<string, object> parseTransaction(object transaction, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransaction(IDictionary<string, object> transaction, IDictionary<string, object> currency = null)
     {
         //
         // deposit row
@@ -2636,18 +2650,18 @@ public partial class polymarket : Exchange
         {
             IDictionary<string, object> row = this.safeDict(response, i, new Dictionary<string, object>() {});
             string? rowId = this.safeString(row, "instrument_id");
-            if (isEqual(rowId, (market.ContainsKey("id") ? market["id"] : null)))
+            if ((rowId == this.safeString(market, "id")))
             {
-                return ccxt.BaseExchange.ToLeverage(this.parseLeverage(row, market));
+                return new ccxt.Leverage(this.parseLeverage(row, market));
             }
         }
         throw new BadSymbol (((this.id + " fetchLeverage() could not find the configuration for ") + symbol)) ;
     }
 
-    public override Dictionary<string, object> parseLeverage(object leverage, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(leverage, "instrument_id");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         bool? isCross = this.safeBool(leverage, "cross");
         string? marginMode = null;
         if ((isCross != null))
@@ -2676,8 +2690,8 @@ public partial class polymarket : Exchange
     public async override Task<ccxt.MarginMode> FetchMarginMode(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        Dictionary<string, object> leverage = ccxt.BaseExchange.FromLeverage(await this.FetchLeverage(symbol, parameters));
-        return ccxt.BaseExchange.ToMarginMode(new Dictionary<string, object>() {             { "info", this.safeDict(leverage, "info") },             { "symbol", this.safeString(leverage, "symbol") },             { "marginMode", this.safeString(leverage, "marginMode") },         });
+        ccxt.Leverage leverage = await this.FetchLeverage(symbol, parameters);
+        return new ccxt.MarginMode(new Dictionary<string, object>() {             { "info", leverage.info },             { "symbol", (!string.IsNullOrEmpty(leverage.symbol) ? leverage.symbol : null) },             { "marginMode", (!string.IsNullOrEmpty(leverage.marginMode) ? leverage.marginMode : null) },         });
     }
 
     /**
@@ -2691,7 +2705,7 @@ public partial class polymarket : Exchange
      * @param {string} [params.marginMode] 'cross' or 'isolated', the venue keeps the current mode when omitted is not supported - the default is cross
      * @returns {object} the raw acknowledgement of the venue
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -2701,7 +2715,7 @@ public partial class polymarket : Exchange
         await this.loadMarkets();
         Dictionary<string, object> market = this.market(symbol);
         string? marginMode = null;
-        object paramsOmitted = parameters;
+        IDictionary<string, object> paramsOmitted = parameters;
         (string?, IDictionary<string, object>) marginModeparamsOmittedVariable = this.handleMarginModeAndParams("setLeverage", paramsOmitted, "cross");
         marginMode = marginModeparamsOmittedVariable.Item1;
         paramsOmitted = marginModeparamsOmittedVariable.Item2;
@@ -2717,7 +2731,7 @@ public partial class polymarket : Exchange
                 { "lev", leverageInt },
             } },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp);
         Dictionary<string, object> response = await this.tradePatchTradeLeverage(signed);
         //
         //     { "status": "ok", "instrument_id": 1, "leverage": 10, "cross": true }
@@ -2736,7 +2750,7 @@ public partial class polymarket : Exchange
      * @param {float} params.leverage the rate of leverage to set together with the mode
      * @returns {object} the raw acknowledgement of the venue
      */
-    public async override Task<Dictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
+    public async override Task<IDictionary<string, object>> SetMarginMode(string marginMode, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -2753,7 +2767,7 @@ public partial class polymarket : Exchange
             { "marginMode", marginMode },
         };
         Int64? leverageInt = this.parseToInt(leverage);
-        return await this.SetLeverage(ccxt.BaseExchange.ToInt64ArgRequired(leverageInt), symbol, this.extend(request, paramsOmitted));
+        return await this.SetLeverage((leverageInt ?? 0L), symbol, this.extend(request, paramsOmitted));
     }
 
     /**
@@ -2767,7 +2781,7 @@ public partial class polymarket : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [margin structure]{@link https://docs.ccxt.com/#/?id=add-margin-structure}
      */
-    public async virtual Task<Dictionary<string, object>> modifyMarginHelper(object symbol, object amount, string type, IDictionary<string, object> parameters = null)
+    public async virtual Task<Dictionary<string, object>> modifyMarginHelper(object symbol, double amount, string type, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -2789,7 +2803,7 @@ public partial class polymarket : Exchange
                 { "iid", instrumentId },
             } },
         };
-        Dictionary<string, object> signed = ((Dictionary<string, object>)await this.signPerpsOp(signable, bodyOp));
+        Dictionary<string, object> signed = await this.signPerpsOp(signable, bodyOp);
         Dictionary<string, object> response = await this.tradePatchTradeMargin(signed);
         //
         //     { "status": "ok" }
@@ -2845,16 +2859,16 @@ public partial class polymarket : Exchange
         return ((string?)((object)(("0x" + (this.hash(message, keccak, "hex"))))));
     }
 
-    public virtual string? signHash(object hash, object privateKey)
+    public virtual string? signHash(string? hash, string? privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(slice(hash, -64, null), slice(privateKey, -64, null), secp256k1, null);
-        string? r = ((string)(signature != null && signature.ContainsKey("r") ? signature["r"] : null));
-        string? sVal = ((string)(signature != null && signature.ContainsKey("s") ? signature["s"] : null));
+        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
+        string? r = this.safeString(signature, "r", "");
+        string? sVal = this.safeString(signature, "s", "");
         string v = this.intToBase16(this.sum(27, (signature != null && signature.ContainsKey("v") ? signature["v"] : null)));
         return ((("0x" + ((r as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + ((sVal as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))) + v);
     }
 
-    public virtual string? signMessage(object message, object privateKey)
+    public virtual string? signMessage(object message, string? privateKey)
     {
         return this.signHash(this.hashMessage(message), privateKey);
     }
@@ -2876,7 +2890,7 @@ public partial class polymarket : Exchange
         // secret and unique per provisioning, the paradex stark-key idiom
         string nonceMessage = ((("polymarket-perps-proxy:" + this.milliseconds().ToString()) + ":") + this.randNumber(9).ToString());
         string seedSignature = this.signMessage(nonceMessage, this.privateKey);
-        string proxyPrivateKey = ((string)this.hash(this.encode(seedSignature), keccak, "hex"));
+        string proxyPrivateKey = ((string)this.hash(seedSignature, keccak, "hex"));
         string proxyAddress = this.ethGetAddressFromPrivateKey(proxyPrivateKey);
         string owner = this.ethGetAddressFromPrivateKey(this.privateKey);
         Int64 ts = this.milliseconds();
@@ -2959,8 +2973,8 @@ public partial class polymarket : Exchange
             {
                 return credentials;
             }
-            Int64? refreshAfter = (expires - margin);
-            if ((this.milliseconds() < refreshAfter))
+            Int64? refreshAfter = this.parseToInt((expires - margin));
+            if (this.milliseconds() < refreshAfter)
             {
                 return credentials;
             }
@@ -2977,7 +2991,7 @@ public partial class polymarket : Exchange
      * @param {object} bodyOp the structured operation object transmitted to the venue
      * @returns {object} the signed request body with the op, sig, salt and ts fields
      */
-    public async virtual Task<object> signPerpsOp(object signable, IDictionary<string, object> bodyOp, IDictionary<string, object> parameters = null)
+    public async virtual Task<Dictionary<string, object>> signPerpsOp(IList<object> signable, IDictionary<string, object> bodyOp, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         IDictionary<string, object> credentials = await this.loadProxyCredentials();
@@ -3009,7 +3023,7 @@ public partial class polymarket : Exchange
             { "ts", ts },
         };
         byte[] encoded = this.ethEncodeStructuredData(domain, messageTypes, message);
-        string? proxyPrivateKey = this.safeString(credentials, "privateKey");
+        string? proxyPrivateKey = this.safeString(credentials, "privateKey", "");
         string signature = this.signMessage(encoded, proxyPrivateKey);
         Dictionary<string, object> envelope = new Dictionary<string, object>() {
             { "op", bodyOp },
@@ -3027,30 +3041,10 @@ public partial class polymarket : Exchange
         return envelope;
     }
 
-    /**
-     * @method
-     * @ignore
-     * @name polymarket#compactSignable
-     * @description removes undefined entries from a positional signable array, later entries shift left exactly like the official sdk does before hashing
-     * @param {any[]} row the positional array to compact
-     * @returns {any[]} the compacted array
-     */
-    public virtual object compactSignable(IList<object> row)
+    public override string? priceToPrecision(string symbol, object price)
     {
-        List<object> result = new List<object>() {};
-        for (int i = 0; i < (row?.Count ?? 0); i++)
-        {
-            if (!((row != null && i < row.Count ? row[i] : null) == null))
-            {
-                result.Add((row != null && i < row.Count ? row[i] : null));
-            }
-        }
-        return result;
-    }
-
-    public override string? priceToPrecision(object symbol, object price)
-    {
-        if ((price == null))
+        string? priceString = this.numberToString(price);
+        if ((priceString == null))
         {
             return null;
         }
@@ -3059,60 +3053,71 @@ public partial class polymarket : Exchange
         // digit integer price coarsens to an effective step of ten
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> precision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-        string significant = this.decimalToPrecision(price, ROUND, 5, SIGNIFICANT_DIGITS);
+        string significant = this.decimalToPrecision(priceString, ROUND, 5, SIGNIFICANT_DIGITS);
         string result = this.decimalToPrecision(significant, ROUND, (precision != null && precision.ContainsKey("price") ? precision["price"] : null), TICK_SIZE);
         if (result == "0")
         {
-            throw new InvalidOrder (((((this.id + " price of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum price precision of ") + this.numberToString((precision != null && precision.ContainsKey("price") ? precision["price"] : null)))) ;
+            string? minPrecision = this.safeString(precision, "price", "");
+            throw new InvalidOrder (((((this.id + " price of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum price precision of ") + minPrecision)) ;
         }
         return result;
     }
 
-    public override string? amountToPrecision(object symbol, object amount)
+    public override string? amountToPrecision(string symbol, object amount)
     {
-        if ((amount == null))
+        string? amountString = this.numberToString(amount);
+        if ((amountString == null))
         {
             return null;
         }
         // quantities carry the same five significant figures cap
         Dictionary<string, object> market = this.market(symbol);
         IDictionary<string, object> precision = this.safeDict(market, "precision", new Dictionary<string, object>() {});
-        string significant = this.decimalToPrecision(amount, TRUNCATE, 5, SIGNIFICANT_DIGITS);
+        string significant = this.decimalToPrecision(amountString, TRUNCATE, 5, SIGNIFICANT_DIGITS);
         string result = this.decimalToPrecision(significant, TRUNCATE, (precision != null && precision.ContainsKey("amount") ? precision["amount"] : null), TICK_SIZE);
         if (result == "0")
         {
-            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + this.numberToString((precision != null && precision.ContainsKey("amount") ? precision["amount"] : null)))) ;
+            string? minPrecision = this.safeString(precision, "amount", "");
+            throw new InvalidOrder (((((this.id + " amount of ") + ((market.ContainsKey("symbol") ? market["symbol"] : null))) + " must be greater than minimum amount precision of ") + minPrecision)) ;
         }
         return result;
     }
 
-    public override object calculateRateLimiterCost(IList<object> api, object method, object path, object parameters, object config = null)
+    public override object calculateRateLimiterCost(IList<object> api, string method, string? path, object parameters, IDictionary<string, object> config = null)
     {
         config ??= new Dictionary<string, object>();
-        if ((path is "account/orders"))
+        if ((path == "account/orders"))
         {
-            return (inOp(parameters, "order_id")) ? 1 : 10;
+            if ((this.safeString(parameters, "order_id") != null))
+            {
+                return 1;
+            }
+            return 10;
         }
-        if ((path is "account/open-orders"))
+        if ((path == "account/open-orders"))
         {
-            return (inOp(parameters, "instrument_id")) ? 1 : 20;
+            if ((this.safeString(parameters, "instrument_id") != null))
+            {
+                return 1;
+            }
+            return 20;
         }
-        if (((path is "trade/orders")) || ((path is "trade/orders-coid")))
+        if (((path == "trade/orders")) || ((path == "trade/orders-coid")))
         {
             IDictionary<string, object> op = this.safeDict(parameters, "op", new Dictionary<string, object>() {});
             List<object> args = this.safeList(op, "args", new List<object>() {});
             return this.sum(1, this.parseToInt(((double)args.Count / 20)));
         }
-        if (isEqual(path, "info/book"))
+        if ((path == "info/book"))
         {
             Int64? depth = this.safeInteger(parameters, "depth", 100);
-            if ((depth == null || depth <= 10))
+            if (depth.GetValueOrDefault() <= 10)
             {
                 return 2;
-            } else if ((depth == null || depth <= 100))
+            } else if (depth.GetValueOrDefault() <= 100)
             {
                 return 5;
-            } else if ((depth == null || depth <= 500))
+            } else if (depth.GetValueOrDefault() <= 500)
             {
                 return 10;
             }
@@ -3121,7 +3126,7 @@ public partial class polymarket : Exchange
         return this.safeValue(config, "cost", 1);
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -3130,7 +3135,7 @@ public partial class polymarket : Exchange
         string baseUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiType, "");
         string? implodedPath = this.implodeParams(path, parameters);
         string url = ((baseUrl + "/") + implodedPath);
-        object query = this.omit(parameters, this.extractParams(path));
+        Dictionary<string, object> query = this.omit(parameters, this.extractParams(path));
         Dictionary<string, object> headersResolved = new Dictionary<string, object>() {
             { "Accept", "application/json" },
         };
@@ -3145,7 +3150,8 @@ public partial class polymarket : Exchange
         {
             if ((method == "GET"))
             {
-                List<object> keys = new List<object>(((IDictionary<string,object>)query).Keys);
+                Dictionary<string, object> queryCopy = this.extend(new Dictionary<string, object>() {}, query);
+                List<object> keys = new List<object>(queryCopy.Keys);
                 int keysLength = keys.Count;
                 if (keysLength > 0)
                 {
@@ -3167,11 +3173,11 @@ public partial class polymarket : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         //
         //     {
@@ -3183,7 +3189,7 @@ public partial class polymarket : Exchange
         //     }
         //
         object source = response;
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && ((code >= 400)))
+        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) && (code >= 400))
         {
             // request-level failures of the batch trade endpoints arrive
             // wrapped into a single-element array of the same error shape
@@ -3193,9 +3199,9 @@ public partial class polymarket : Exchange
         string? error = this.safeString(source, "error");
         if ((status == "err") || ((error != null)))
         {
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), error, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), error, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, error, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, error, feedback);
             if ((code == 400))
             {
                 throw new BadRequest (feedback) ;
@@ -3209,6 +3215,6 @@ public partial class polymarket : Exchange
                 throw new ExchangeError (feedback) ;
             }
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 }

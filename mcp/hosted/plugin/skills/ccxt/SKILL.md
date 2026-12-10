@@ -35,8 +35,8 @@ The CCXT connector reads **public** market data from a curated set of major exch
 
 When the user asks for the raw data rather than a view, the `get_*` tools return the data itself, not a summary, so the user can take it away and backtest or analyse it.
 
-- `get_ohlcv` rows are `[timestampMs, open, high, low, close, volume]`, up to 500 candles per call. `get_trades` returns up to 200 public trades per call.
-- For a longer history, page forward: pass `since`, then call again with `since` set just after the last timestamp returned, until `meta.hasMore` is false or you reach the end of the range. Read `meta.notice`: it says when the exchange did not return data from `since`.
+- `get_ohlcv` rows are `[timestampMs, open, high, low, close, volume]`, up to 500 candles per call (some exchanges return fewer: coinbase and okx send 300). `get_trades` returns up to 200 public trades per call.
+- For a longer history, page forward: pass `since`, then call again with `since` set to the last timestamp returned + 1. Keep paging until you pass the end of the range or a call returns no rows. `meta.hasMore: false` alone does not mean the range is complete, because some exchanges return fewer rows per call than were asked for. Read `meta.notice`: it says when the exchange did not return data from `since`.
 - Hand the rows over unchanged, as CSV or JSON, or in a file where the host can write one. Do not round, resample or fill gaps unless the user asks, and say which exchange, symbol, timeframe and time range the data covers.
 - Page a few calls, not hundreds: the server is shared and rate limited. For a large download (years of minute candles, full trade history) or for data this server has no tool for (liquidations and so on), write the user a short script with the CCXT library instead (`fetchOHLCV`, `fetchTrades`, `fetchFundingRateHistory`, ...) in the language they use. Those are public endpoints and need no API keys. Funding-rate and open-interest history are available here as `show_table`.
 
