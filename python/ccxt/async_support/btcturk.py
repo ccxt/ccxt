@@ -493,7 +493,7 @@ class btcturk(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'pair')
         marketResolved = self.safe_market(marketId, market)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 'timestamp')
         last = self.safe_string(ticker, 'last')
         open = self.safe_string(ticker, 'open')
@@ -713,9 +713,8 @@ class btcturk(Exchange, ImplicitAPI):
         request['to'] = untilSeconds
         if since is not None:
             request['from'] = self.parse_to_int(since / 1000)
-        limitResolved = None
+        limitResolved = limit
         if limit is not None:
-            limitResolved = limit
             if limit > 11000:
                 limitResolved = 11000  # max 11000 candles diapason can be covered
         elif since is None:
@@ -725,7 +724,7 @@ class btcturk(Exchange, ImplicitAPI):
                 raise BadRequest(self.id + ' fetchOHLCV () does not accept a limit parameter when timeframe == "1y"')
             seconds = self.parse_timeframe(timeframe)
             limitCount = 100 if (limit is None) else min(limit, 11000)
-            limitSeconds = self.parse_to_int(seconds * (limitCount - 1))
+            limitSeconds = seconds * (limitCount - 1)
             if since is not None:
                 sinceSeconds = self.parse_to_int(since / 1000)
                 to = sinceSeconds + limitSeconds
@@ -769,26 +768,29 @@ class btcturk(Exchange, ImplicitAPI):
         #        ]
         #    }
         #
-        return self.parse_ohlcvs(response, market, timeframe, since, limitResolved)
-
-    def parse_ohlcvs(self, ohlcvs: object, market: object = None, timeframe='1m', since: Int = None, limit: Int = None, tail: Bool = False):
-        results = []
-        timestamp = self.safe_list(ohlcvs, 't', [])
-        high = self.safe_list(ohlcvs, 'h', [])
-        open = self.safe_list(ohlcvs, 'o', [])
-        low = self.safe_list(ohlcvs, 'l', [])
-        close = self.safe_list(ohlcvs, 'c', [])
-        volume = self.safe_list(ohlcvs, 'v', [])
+        timestamp = self.safe_list(response, 't', [])
+        high = self.safe_list(response, 'h', [])
+        open = self.safe_list(response, 'o', [])
+        low = self.safe_list(response, 'l', [])
+        close = self.safe_list(response, 'c', [])
+        volume = self.safe_list(response, 'v', [])
+        rows = []
         for i in range(0, len(timestamp)):
-            ohlcv = {
+            rows.append({
                 'timestamp': self.safe_integer(timestamp, i),
                 'high': self.safe_number(high, i),
                 'open': self.safe_number(open, i),
                 'low': self.safe_number(low, i),
                 'close': self.safe_number(close, i),
                 'volume': self.safe_number(volume, i),
-            }
-            results.append(self.parse_ohlcv(ohlcv, market))
+            })
+        return self.parse_ohlcvs(rows, market, timeframe, since, limitResolved)
+
+    def parse_ohlcvs(self, ohlcvs: list, market: Market = None, timeframe='1m', since: Int = None, limit: Int = None, tail: Bool = False):
+        rows = self.to_array(ohlcvs)
+        results = []
+        for i in range(0, len(rows)):
+            results.append(self.parse_ohlcv(self.safe_dict(rows, i, {}), market))
         sorted = self.sort_by(results, 0)
         return self.filter_by_since_limit(sorted, since, limit, 0, tail)
 
@@ -1078,7 +1080,7 @@ class btcturk(Exchange, ImplicitAPI):
             }
         return {'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         errorCode = self.safe_string(response, 'code', '0')
         message = self.safe_string(response, 'message')
         feedback = self.id + ' ' + body

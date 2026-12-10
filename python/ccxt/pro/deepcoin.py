@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide, ArrayCacheByTimestamp
-from ccxt.base.types import Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Position, Str, Strings, Ticker, Trade, MarketInterface
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -103,9 +103,8 @@ class deepcoin(ccxt.async_support.deepcoin):
 
     def handle_pong(self, client: Client, message: str):
         client.lastPong = self.milliseconds()
-        return message
 
-    def request_id(self) -> float:
+    def request_id(self) -> int:
         self.lock_id()
         previousValue = self.safe_integer(self.options, 'lastRequestId', 0)
         newValue = self.sum(previousValue, 1)
@@ -113,7 +112,7 @@ class deepcoin(ccxt.async_support.deepcoin):
         self.unlock_id()
         return newValue
 
-    def create_public_request(self, market: dict, requestId: float, topicID: str, suffix: str = '', unWatch: bool = False) -> dict:
+    def create_public_request(self, market: Market, requestId: float, topicID: str, suffix: str = '', unWatch: bool = False) -> dict:
         marketId = self.safe_string(market, 'symbol', '')  # spot markets use symbol with slash
         if self.safe_string(market, 'type') == 'swap':
             marketId = self.safe_string(market, 'baseId', '') + self.safe_string(market, 'quoteId', '')  # swap markets use symbol without slash
@@ -131,7 +130,7 @@ class deepcoin(ccxt.async_support.deepcoin):
         }
         return request
 
-    async def watch_public(self, market: dict, messageHash: str, topicID: str, params: dict = {}, suffix: str = '') -> object:
+    async def watch_public(self, market: Market, messageHash: str, topicID: str, params: dict = {}, suffix: str = '') -> object:
         marketType = self.safe_string(market, 'type', '')
         url = self.safe_string(self.urls['api']['ws']['public'], marketType, '')
         requestId = self.request_id()
@@ -142,7 +141,7 @@ class deepcoin(ccxt.async_support.deepcoin):
         }
         return await self.watch(url, messageHash, self.deep_extend(request, params), messageHash, subscription)
 
-    async def un_watch_public(self, market: dict, messageHash: str, topicID: str, params: dict = {}, subscription: dict = {}, suffix: str = '') -> object:
+    async def un_watch_public(self, market: MarketInterface, messageHash: str, topicID: str, params: dict = {}, subscription: dict = {}, suffix: str = '') -> object:
         marketType = self.safe_string(market, 'type', '')
         url = self.safe_string(self.urls['api']['ws']['public'], marketType, '')
         requestId = self.request_id()
@@ -162,7 +161,8 @@ class deepcoin(ccxt.async_support.deepcoin):
         return await self.watch(url, unsubHash, self.deep_extend(request, params), unsubHash, subscriptionExtended)
 
     async def watch_private(self, messageHash: str, params: dict = {}) -> object:
-        listenKey = await self.authenticate()
+        await self.authenticate()
+        listenKey = self.safe_string(self.options, 'listenKey', '')
         return await self.watch(self.safe_string(self.urls['api']['ws'], 'private', '') + '?listenKey=' + listenKey, messageHash, None, 'private', params)
 
     async def authenticate(self, params: dict = {}) -> Str:
@@ -725,7 +725,7 @@ class deepcoin(ccxt.async_support.deepcoin):
             self.orderbooks[symbol] = self.order_book()
         orderbook = self.orderbooks[symbol]
         type = self.safe_string(message, 't')
-        if orderbook['timestamp'] is None:
+        if self.safe_integer(orderbook, 'timestamp') is None:
             if type == 'f':
                 # snapshot
                 self.handle_order_book_snapshot(client, message)
@@ -768,7 +768,7 @@ class deepcoin(ccxt.async_support.deepcoin):
         orderbook.reset(snapshot)
         cachedMessages = orderbook.cache
         for j in range(0, len(cachedMessages)):
-            cachedMessage = cachedMessages[j]
+            cachedMessage = self.safe_dict(cachedMessages, j, {})
             self.handle_order_book_message(client, cachedMessage, orderbook)
         orderbook.cache = []
         messageHash = 'orderbook' + '::' + symbol
@@ -1035,7 +1035,8 @@ class deepcoin(ccxt.async_support.deepcoin):
         """
         if self.markets is None:
             await self.load_markets()
-        listenKey = await self.authenticate()
+        await self.authenticate()
+        listenKey = self.safe_string(self.options, 'listenKey', '')
         symbolsNormalized = self.market_symbols(symbols)
         messageHash = 'positions'
         messageHashes = []
@@ -1223,7 +1224,7 @@ class deepcoin(ccxt.async_support.deepcoin):
         self.clean_unsubscription(client, subHash, unsubHash)
         self.clean_cache(subscription)
 
-    def handle_error_message(self, client: Client, message: dict):
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "a": "RecvTopicAction",
@@ -1256,3 +1257,4 @@ class deepcoin(ccxt.async_support.deepcoin):
             raise ExchangeError(feedback)
         except Exception as e:
             client.reject(e, messageHash)
+        return False

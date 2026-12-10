@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLeverageTiers(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchLeverageTiers(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchLeverageTiers";
         object tiers = await invokeExchangeDynamically(exchange, "fetchLeverageTiers", new List<object>() {symbol});
@@ -21,11 +21,11 @@ public partial class testMainClass : BaseTest
         testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tierKeys, symbol);
         for (int i = 0; i < tierKeys.Count; i++)
         {
-            object tiersForSymbol = getValue(tiers, tierKeys[i]);
+            List<object> tiersForSymbol = exchange.safeList(tiers, tierKeys[i], new List<object>() {});
             testSharedMethods.assertNonEmtpyArray(exchange, skippedProperties, method, tiersForSymbol, symbol);
-            for (int j = 0; j < getArrayLength(tiersForSymbol); j++)
+            for (int j = 0; j < (tiersForSymbol?.Count ?? 0); j++)
             {
-                testLeverageTier(exchange, skippedProperties, method, getValue(tiersForSymbol, j));
+                testLeverageTier(exchange, skippedProperties, method, tiersForSymbol[j]);
             }
         }
         return true;

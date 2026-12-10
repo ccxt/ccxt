@@ -82,10 +82,10 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "watchTrades";
+        parameters["callerMethodName"] = "watchTrades";
         return await this.WatchTradesForSymbols(new List<object>() {symbol}, since, limit, parameters);
     }
 
@@ -100,22 +100,22 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        object trades = await this.watchMultipleWrapper(true, "trades", "watchTradesForSymbols", symbols, parameters);
+        ccxt.pro.ArrayCache trades = await this.watchMultipleWrapper<ccxt.pro.ArrayCache>(true, "trades", "watchTradesForSymbols", symbols, parameters);
         IDictionary<string, object> firstMarket = this.safeDict(trades, 0);
         string? firstSymbol = this.safeString(firstMarket, "symbol");
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, firstSymbol, limit));
+            limitResolved = trades.getLimit(firstSymbol, limit);
         }
-        IList<object> result = this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true);
+        IList<object> result = this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true);
         return ccxt.BaseExchange.ToTradeList(this.sortBy(result, "timestamp"));  // needed bcz of https://github.com/ccxt/ccxt/actions/runs/20755599430/job/59597237029?pr=27624#step:11:611
     }
 
@@ -128,10 +128,10 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "unWatchTrades";
+        parameters["callerMethodName"] = "unWatchTrades";
         return await this.unWatchTradesForSymbols(new List<object>() {symbol}, parameters);
     }
 
@@ -144,7 +144,7 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         return await this.unsubscribeMultipleWrapper("trades", "unWatchTradesForSymbols", symbols, parameters);
@@ -173,7 +173,7 @@ public partial class blofin : ccxt.blofin
         }
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            object rawTrade = this.safeValue(data, i);
+            IDictionary<string, object> rawTrade = this.safeDict(data, i, new Dictionary<string, object>() {});
             ccxt.Trade trade = this.parseWsTrade(rawTrade);
             string? symbol = this.safeString(ccxt.BaseExchange.FromTrade(trade), "symbol", "");
             ccxt.pro.ArrayCache stored = ((ccxt.pro.ArrayCache)this.safeValue(this.trades, symbol));
@@ -192,9 +192,9 @@ public partial class blofin : ccxt.blofin
         }
     }
 
-    public override ccxt.Trade parseWsTrade(object trade, object market = null)
+    public override ccxt.Trade parseWsTrade(object trade, IDictionary<string, object> market = null)
     {
-        return this.parseTrade(trade, market);
+        return this.parseTrade(this.extend(new Dictionary<string, object>() {}, trade), market);
     }
 
     /**
@@ -207,10 +207,10 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "watchOrderBook";
+        parameters["callerMethodName"] = "watchOrderBook";
         return await this.WatchOrderBookForSymbols(new List<object>() {symbol}, limit, parameters);
     }
 
@@ -225,7 +225,7 @@ public partial class blofin : ccxt.blofin
      * @param {string} [params.depth] the type of order book to subscribe to, default is 'depth/increase100', also accepts 'depth5' or 'depth20' or depth50
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -235,15 +235,15 @@ public partial class blofin : ccxt.blofin
         IList<object> callerMethodNameparamsCallerMethodNameVariable = (IList<object>)this.handleParamString(parameters, "callerMethodName", "watchOrderBookForSymbols");
         string? callerMethodName = (string)callerMethodNameparamsCallerMethodNameVariable[0];
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)callerMethodNameparamsCallerMethodNameVariable[1]);
-        (string?, object) channelNameparamsChannelVariable = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodName, "channel", "books");
+        (string?, IDictionary<string, object>) channelNameparamsChannelVariable = this.handleOptionStringAndParams(paramsCallerMethodName, callerMethodName, "channel", "books");
         string? channelName = channelNameparamsChannelVariable.Item1;
-        IDictionary<string, object> paramsChannel = ((IDictionary<string, object>)channelNameparamsChannelVariable.Item2);
+        IDictionary<string, object> paramsChannel = (channelNameparamsChannelVariable.Item2);
         // due to some problem, temporarily disable other channels
         if (!(channelName == "books"))
         {
             throw new NotSupported ((((((this.id + " ") + callerMethodName) + "() at this moment ") + channelName) + " is not supported, coming soon")) ;
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchMultipleWrapper(true, channelName, callerMethodName, symbols, paramsChannel));
+        ccxt.pro.IOrderBook orderbook = await this.watchMultipleWrapper<ccxt.pro.IOrderBook>(true, channelName, callerMethodName, symbols, paramsChannel);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -271,7 +271,7 @@ public partial class blofin : ccxt.blofin
         string? marketId = this.safeString(arg, "instId");
         Dictionary<string, object> market = this.safeMarket(marketId);
         string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook();
         }
@@ -309,10 +309,10 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "watchTicker";
+        parameters["callerMethodName"] = "watchTicker";
         Dictionary<string, object> market = this.market(symbol);
         string? symbolValue = this.safeString(market, "symbol", "");
         Dictionary<string, object> result = ccxt.BaseExchange.FromTickers(await this.WatchTickers(new List<object>() {symbolValue}, parameters));
@@ -328,14 +328,14 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbols == null))
         {
             throw new ArgumentsRequired ((this.id + " watchTickers() requires a list of symbols")) ;
         }
-        object ticker = await this.watchMultipleWrapper(true, "tickers", "watchTickers", symbols, parameters);
+        Dictionary<string, object> ticker = await this.watchMultipleWrapper<Dictionary<string, object>>(true, "tickers", "watchTickers", symbols, parameters);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -346,7 +346,8 @@ public partial class blofin : ccxt.blofin
             }
             return ccxt.BaseExchange.ToTickers(tickers);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", symbols));
+        IList<object> tickerSymbols = this.marketSymbols(symbols, null, true, true);
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.tickers, "symbol", tickerSymbols));
     }
 
     public virtual void handleTicker(WebSocketClient client, Dictionary<string, object> message)
@@ -370,7 +371,7 @@ public partial class blofin : ccxt.blofin
         List<object> data = this.safeList(message, "data");
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            ccxt.Ticker ticker = this.parseWsTicker(this.safeValue(data, i));
+            ccxt.Ticker ticker = this.parseTicker(this.safeDict(data, i, new Dictionary<string, object>() {}));
             string? symbol = this.safeString(ccxt.BaseExchange.FromTicker(ticker), "symbol", "");
             this.tickers[(string)symbol] = ccxt.BaseExchange.FromTicker(ticker);
             if ((channelName != null))
@@ -379,11 +380,6 @@ public partial class blofin : ccxt.blofin
                 client.resolve((this.tickers != null && symbol != null && this.tickers.ContainsKey(symbol) ? this.tickers[symbol] : null), messageHash);
             }
         }
-    }
-
-    public virtual ccxt.Ticker parseWsTicker(object ticker, IDictionary<string, object>? market = null)
-    {
-        return this.parseTicker(ticker, market);
     }
 
     /**
@@ -395,15 +391,14 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsNormalized = this.marketSymbols(this.toArray(symbols), null, false);
-        IList<object> symbolsList = symbolsNormalized;
+        IList<object> symbolsList = this.marketSymbols(symbols, null, false);
         Dictionary<string, object> firstMarket = this.market((symbolsList != null && 0 < symbolsList.Count ? symbolsList[0] : null));
         string channel = "tickers";
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams("watchBidsAsks", firstMarket, parameters);
@@ -423,7 +418,7 @@ public partial class blofin : ccxt.blofin
             });
         }
         Dictionary<string, object> request = this.getSubscriptionRequest(args);
-        object ticker = await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
+        Dictionary<string, object> ticker = await this.watchMultiple<Dictionary<string, object>>(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
         if (this.newUpdates)
         {
             Dictionary<string, object> tickers = new Dictionary<string, object>() {};
@@ -434,7 +429,7 @@ public partial class blofin : ccxt.blofin
             }
             return ccxt.BaseExchange.ToTickers(tickers);
         }
-        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsNormalized));
+        return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsList));
     }
 
     public virtual void handleBidAsk(WebSocketClient client, Dictionary<string, object> message)
@@ -442,7 +437,7 @@ public partial class blofin : ccxt.blofin
         List<object> data = this.safeList(message, "data");
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            Dictionary<string, object> ticker = this.parseWsBidAsk(this.safeValue(data, i));
+            Dictionary<string, object> ticker = this.parseWsBidAsk(this.safeDict(data, i, new Dictionary<string, object>() {}));
             string? symbol = this.safeString(ticker, "symbol", "");
             string messageHash = ("bidask:" + symbol);
             this.bidsasks[(string)symbol] = ticker;
@@ -450,7 +445,7 @@ public partial class blofin : ccxt.blofin
         }
     }
 
-    public virtual Dictionary<string, object> parseWsBidAsk(object ticker, IDictionary<string, object>? market = null)
+    public virtual Dictionary<string, object> parseWsBidAsk(IDictionary<string, object> ticker, IDictionary<string, object>? market = null)
     {
         string? marketId = this.safeString(ticker, "instId");
         Dictionary<string, object> marketResolved = this.safeMarket(marketId, market, "-");
@@ -479,15 +474,15 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "watchOHLCV";
-        Dictionary<string, object> result = ccxt.BaseExchange.FromOHLCVDict(await this.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, timeframeVar}}, since, limit, parameters));
-        IDictionary<string, object> symbolResult = this.safeDict(result, symbol, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToOHLCVList(this.safeList(symbolResult, timeframeVar, new List<object>() {}));
+        parameters["callerMethodName"] = "watchOHLCV";
+        Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = await this.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, timeframeVar}}, since, limit, parameters);
+        Dictionary<string, List<ccxt.OHLCV>> symbolResult = (result != null && symbol != null && result.ContainsKey(symbol) && result[symbol] != null ? result[symbol] : new Dictionary<string, List<ccxt.OHLCV>>());
+        return (symbolResult != null && timeframeVar != null && symbolResult.ContainsKey(timeframeVar) && symbolResult[timeframeVar] != null ? symbolResult[timeframeVar] : new List<ccxt.OHLCV>());
     }
 
     /**
@@ -501,7 +496,7 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object since = null, object limit = null, object parameters = null)
+    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
@@ -513,17 +508,17 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        object result = await this.watchMultipleWrapper(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
-        string? symbol = this.safeString(result, 0, "");
-        string? timeframe = this.safeString(result, 1, "");
-        object candles = this.safeValue(result, 2);
-        object limitResolved = limit;
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) result = await this.watchMultipleWrapper<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(true, "candle", "watchOHLCVForSymbols", symbolsAndTimeframes, parameters);
+        string? symbol = (result.Item1 ?? "");
+        string? timeframe = (result.Item2 ?? "");
+        ccxt.pro.ArrayCacheByTimestamp candles = result.Item3;
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(candles, symbol, limit);
+            limitResolved = candles.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(candles), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol,timeframe, filtered));
+        IList<object> filtered = this.filterBySinceLimit(candles, since, limitResolved, 0, true);
+        return this.createOHLCVObject(symbol,timeframe, filtered);
     }
 
     /**
@@ -536,12 +531,12 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "unWatchOHLCV";
+        parameters["callerMethodName"] = "unWatchOHLCV";
         return await this.unWatchOHLCVForSymbols(new List<object>() {new List<object>() {symbol, timeframeVar}}, parameters);
     }
 
@@ -554,11 +549,11 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {any} status of the unwatch request
      */
-    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object parameters = null)
+    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         int symbolsLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null) is IList<object>) || ((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null).GetType().IsGenericType && (symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null).GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((symbolsLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr24607 && ((hxArr24607 is IList<object>) || (hxArr24607 is not null && hxArr24607.GetType().IsGenericType && hxArr24607.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  [['BTC/USDT', '1m'], ['LTC/USDT', '5m']]")) ;
         }
@@ -585,7 +580,7 @@ public partial class blofin : ccxt.blofin
         List<object> data = this.safeList(message, "data");
         string? marketId = this.safeString(arg, "instId");
         Dictionary<string, object> market = this.safeMarket(marketId);
-        string? symbol = ((string)(market.ContainsKey("symbol") ? market["symbol"] : null));
+        string? symbol = this.safeString(market, "symbol", "");
         string interval = channelName.Replace("candle", (string)"");
         string? unifiedTimeframe = this.findTimeframe(interval);
         this.ohlcvs[(string)symbol] = this.safeDict(this.ohlcvs, symbol, new Dictionary<string, object>() {});
@@ -594,15 +589,15 @@ public partial class blofin : ccxt.blofin
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
             stored = new ArrayCacheByTimestamp(limit);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[(string)unifiedTimeframe] = stored;
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[(string)unifiedTimeframe] = stored;
         }
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            object candle = this.safeValue(data, i);
+            List<object> candle = this.safeList(data, i);
             IList<object> parsed = this.parseOHLCV(candle, market);
             stored.append(parsed);
         }
-        List<object> resolveData = new List<object>() {symbol, unifiedTimeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolveData = (symbol, unifiedTimeframe, stored);
         string messageHash = ((("candle" + interval) + ":") + symbol);
         client.resolve(resolveData, messageHash);
     }
@@ -615,7 +610,7 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -660,6 +655,7 @@ public partial class blofin : ccxt.blofin
         // the merged currencies by safeBalance
         this.balance[marketType] = this.safeDict(this.balance, marketType, new Dictionary<string, object>() {});
         Dictionary<string, object> parsed = this.parseWsBalance(message);
+        IDictionary<string, object> marketBalance = this.safeDict(this.balance, marketType, new Dictionary<string, object>() {});
         List<object> reserved = new List<object>() {"free", "used", "total"};
         List<object> keys = new List<object>(parsed.Keys);
         for (int i = 0; i < keys.Count; i++)
@@ -669,14 +665,15 @@ public partial class blofin : ccxt.blofin
             {
                 continue;
             }
-            ((IDictionary<string,object>)(this.balance != null && marketType != null && this.balance.ContainsKey(marketType) ? this.balance[marketType] : null))[(string)key] = (parsed != null && key != null && parsed.ContainsKey(key) ? parsed[key] : null);
+            marketBalance[(string)key] = (parsed != null && key != null && parsed.ContainsKey(key) ? parsed[key] : null);
         }
-        this.balance[marketType] = this.safeBalance((this.balance != null && marketType != null && this.balance.ContainsKey(marketType) ? this.balance[marketType] : null));
+        this.balance[marketType] = marketBalance;
+        this.balance[marketType] = this.safeBalance(marketBalance);
         string messageHash = (marketType + ":balance");
         client.resolve((this.balance != null && marketType != null && this.balance.ContainsKey(marketType) ? this.balance[marketType] : null), messageHash);
     }
 
-    public virtual Dictionary<string, object> parseWsBalance(object message)
+    public virtual Dictionary<string, object> parseWsBalance(IDictionary<string, object> message)
     {
         return this.parseBalance(message);
     }
@@ -694,12 +691,16 @@ public partial class blofin : ccxt.blofin
      * @param {boolean} [params.trigger] set to true for trigger orders
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        ((IDictionary<string,object>)parameters)["callerMethodName"] = "watchOrders";
-        List<object> symbolsArray = ((symbol != null)) ? new List<object>() {symbol} : new List<object>() {};
-        return await this.WatchOrdersForSymbols(symbolsArray, since, limit, parameters);
+        parameters["callerMethodName"] = "watchOrders";
+        if ((symbol != null))
+        {
+            await this.loadMarkets();
+            return await this.WatchOrdersForSymbols(new List<object> {this.symbol(symbol)}, since, limit, parameters);
+        }
+        return await this.WatchOrdersForSymbols(new List<object>() {}, since, limit, parameters);
     }
 
     /**
@@ -715,7 +716,7 @@ public partial class blofin : ccxt.blofin
      * @param {boolean} [params.trigger] set to true for trigger orders
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure
      */
-    public async override Task<List<ccxt.Order>> WatchOrdersForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrdersForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
@@ -724,21 +725,54 @@ public partial class blofin : ccxt.blofin
             await this.loadMarkets();
         }
         bool? trigger = this.safeBool2(parameters, "stop", "trigger");
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"stop", "trigger"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"stop", "trigger"});
         string channel = "orders";
         if ((trigger == true))
         {
             channel = "orders-algo";
         }
-        object orders = await this.watchMultipleWrapper(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted);
-        IDictionary<string, object> first = this.safeDict(orders, 0);
-        string? tradeSymbol = this.safeString(first, "symbol");
+        ccxt.pro.ArrayCache orders = await this.watchMultipleWrapper<ccxt.pro.ArrayCache>(false, channel, "watchOrdersForSymbols", symbols, paramsOmitted);
+        // every symbol shares one orders cache, so filter by the requested symbols and count
+        // per symbol only when exactly one is requested
+        IList<object> requestedSymbols = null;
+        string? countSymbol = null;
+        IList<object> unifiedSymbols = this.marketSymbols(symbols, null, true);
+        if ((unifiedSymbols != null))
+        {
+            int symbolsLength = (unifiedSymbols?.Count ?? 0);
+            if (symbolsLength > 0)
+            {
+                requestedSymbols = unifiedSymbols;
+            }
+            if ((symbolsLength == 1))
+            {
+                countSymbol = ((string)(unifiedSymbols != null && 0 < unifiedSymbols.Count ? unifiedSymbols[0] : null));
+            }
+        }
+        IList<object> newest = orders;
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, tradeSymbol, limit));
+            if ((countSymbol != null))
+            {
+                limitResolved = orders.getLimit(countSymbol, limit);
+            } else
+            {
+                // updated orders move to the end of the shared cache, so the newest entries across all
+                // symbols are exactly this read's updates; take them before filtering by symbol
+                Int64? newCount = orders.getLimit(null, null);
+                if ((newCount == 0))
+                {
+                    // another watcher already took the count, and a limit of 0 would return the whole cache
+                    newest = new List<object>() {};
+                } else
+                {
+                    newest = this.filterBySinceLimit(orders, null, newCount, "timestamp", true);
+                }
+            }
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(this.toArray(orders), since, limitResolved, "timestamp", true));
+        IList<object> requested = ((IList<object>)this.filterByArray(newest, "symbol", requestedSymbols, false));
+        return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(requested, since, limitResolved, "timestamp", true));
     }
 
     public virtual void handleOrders(WebSocketClient client, Dictionary<string, object> message)
@@ -761,13 +795,19 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> arg = this.safeDict(message, "arg");
         string? channelName = this.safeString(arg, "channel");
         List<object> data = this.safeList(message, "data");
+        List<object> symbols = new List<object>() {};
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            ccxt.Order order = this.parseWsOrder(this.safeValue(data, i));
+            ccxt.Order order = this.parseWsOrder(this.safeDict(data, i, new Dictionary<string, object>() {}));
             orders.append(ccxt.BaseExchange.FromOrder(order));
+            symbols.Add(this.safeString(ccxt.BaseExchange.FromOrder(order), "symbol", ""));
+        }
+        // resolve only after the whole frame is stored, so a consumer that runs concurrently (go) never sees it half applied
+        for (int i = 0; i < (symbols?.Count ?? 0); i++)
+        {
             if ((channelName != null))
             {
-                client.resolve(orders, ((channelName + ":") + this.safeString(ccxt.BaseExchange.FromOrder(order), "symbol", "")));
+                client.resolve(orders, ((channelName + ":") + this.safeString(symbols, i, "")));
             }
             client.resolve(orders, channelName);
         }
@@ -775,7 +815,7 @@ public partial class blofin : ccxt.blofin
 
     public override ccxt.Order parseWsOrder(object order, IDictionary<string, object> market = null)
     {
-        return this.parseOrder(order, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, order), market);
     }
 
     /**
@@ -789,7 +829,7 @@ public partial class blofin : ccxt.blofin
      * @param {object} params extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [position structure]{@link https://docs.ccxt.com/en/latest/manual.html#position-structure}
      */
-    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.authenticate();
@@ -797,12 +837,12 @@ public partial class blofin : ccxt.blofin
         {
             await this.loadMarkets();
         }
-        object newPositions = await this.watchMultipleWrapper(false, "positions", "watchPositions", symbols, parameters);
+        Dictionary<string, object> newPositions = await this.watchMultipleWrapper<Dictionary<string, object>>(false, "positions", "watchPositions", symbols, parameters);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(newPositions);
         }
-        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.positions, this.toArray(symbols), since, limit));
+        return ccxt.BaseExchange.ToPositionList(this.filterBySymbolsSinceLimit(this.positions, symbols, since, limit));
     }
 
     public virtual void handlePositions(WebSocketClient client, Dictionary<string, object> message)
@@ -826,7 +866,7 @@ public partial class blofin : ccxt.blofin
         List<object> newPositions = new List<object>() {};
         for (int i = 0; i < (data?.Count ?? 0); i++)
         {
-            Dictionary<string, object> position = this.parseWsPosition(this.safeValue(data, i));
+            Dictionary<string, object> position = this.parsePosition(this.safeDict(data, i, new Dictionary<string, object>() {}));
             newPositions.Add(position);
             cache.append(position);
             if ((channelName != null))
@@ -834,11 +874,6 @@ public partial class blofin : ccxt.blofin
                 client.resolve(position, ((channelName + ":") + this.safeString(position, "symbol", "")));
             }
         }
-    }
-
-    public virtual Dictionary<string, object> parseWsPosition(object position, IDictionary<string, object>? market = null)
-    {
-        return this.parsePosition(position, market);
     }
 
     /**
@@ -850,7 +885,7 @@ public partial class blofin : ccxt.blofin
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, object parameters = null)
+    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -869,7 +904,7 @@ public partial class blofin : ccxt.blofin
         Dictionary<string, object> request = this.getSubscriptionRequest(new List<object>() {requestParams});
         IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType, new Dictionary<string, object>() {});
         string? url = this.safeString(typeUrls, "public");
-        return ccxt.BaseExchange.ToFundingRate(await this.watch(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash));
+        return await this.watch<ccxt.FundingRate>(url, messageHash, this.deepExtend(request, paramsMarketType), messageHash);
     }
 
     public virtual void handleFundingRate(WebSocketClient client, Dictionary<string, object> message)
@@ -895,10 +930,10 @@ public partial class blofin : ccxt.blofin
         string? symbol = this.safeString(fundingRate, "symbol", "");
         this.fundingRates[(string)symbol] = fundingRate;
         string messageHash = ("fundingRate:" + symbol);
-        client.resolve(fundingRate, messageHash);
+        client.resolve(new ccxt.FundingRate(fundingRate), messageHash);
     }
 
-    public async virtual Task<object> watchMultipleWrapper(bool? isPublic, object channelName, object callerMethodName, object symbolsArray = null, object parameters = null)
+    public async virtual Task<T> watchMultipleWrapper<T>(bool? isPublic, object channelName, object callerMethodName, IList<object> symbolsArray = null, IDictionary<string, object>? parameters = null)
     {
         // underlier method for all watch-multiple symbols
         parameters ??= new Dictionary<string, object>();
@@ -911,8 +946,8 @@ public partial class blofin : ccxt.blofin
         IDictionary<string, object> paramsCallerMethodName = ((IDictionary<string, object>)callerMethodNameOptionparamsCallerMethodNameVariable[1]);
         // if OHLCV method are being called, then symbols would be symbolsAndTimeframes (multi-dimensional) array
         bool isOHLCV = ((channelName is "candle"));
-        object symbolsRaw = isOHLCV ? this.getListFromObjectValues(symbolsArray, 0) : symbolsArray;
-        IList<object> symbols = this.marketSymbols(this.toArray(symbolsRaw), null, true, true);
+        IList<object> symbolsRaw = isOHLCV ? this.getListFromArrayIndex(symbolsArray, 0) : symbolsArray;
+        IList<object> symbols = this.marketSymbols(symbolsRaw, null, true, true);
         IDictionary<string, object> firstMarket = null;
         string? firstSymbol = this.safeString(symbols, 0);
         if ((firstSymbol != null))
@@ -922,35 +957,40 @@ public partial class blofin : ccxt.blofin
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
         string? marketType = (string)marketTypeparamsMarketTypeVariable[0];
         IDictionary<string, object> paramsMarketType = ((IDictionary<string, object>)marketTypeparamsMarketTypeVariable[1]);
+        if ((marketType == null))
+        {
+            throw new NotSupported ((((this.id + " ") + callerMethodNameOption) + "() could not resolve the market type")) ;
+        }
         if (!(marketType == "swap"))
         {
             throw new NotSupported ((((((this.id + " ") + callerMethodNameOption) + "() does not support ") + marketType) + " markets yet")) ;
         }
         List<object> rawSubscriptions = new List<object>() {};
         List<object> messageHashes = new List<object>() {};
-        if (((symbols != null)) && ((symbols?.Count ?? 0) > 0))
+        int symbolsLength = ((symbols == null)) ? 0 : (symbols?.Count ?? 0);
+        if (symbolsLength > 0)
         {
             for (int i = 0; i < (symbols?.Count ?? 0); i++)
             {
                 string? current = ((string)symbols[i]);
                 IDictionary<string, object> market = null;
-                object channel = channelName;
+                string? interval = "";
                 if (isOHLCV)
                 {
                     market = this.market(current);
-                    string? tf = this.safeString(this.safeValue(symbolsArray, i), 1);
-                    string? interval = this.safeString(this.timeframes, tf, tf);
-                    channel = ((object)(channel == null ? null : channel + interval));
+                    string? tf = this.safeString(this.safeList(symbolsArray, i), 1, "");
+                    interval = this.safeString(this.timeframes, tf, tf);
                 } else
                 {
                     market = this.market(current);
                 }
+                string channel = (("" + (channelName)) + interval);
                 Dictionary<string, object> topic = new Dictionary<string, object>() {
                     { "channel", channel },
                     { "instId", (market.ContainsKey("id") ? market["id"] : null) },
                 };
                 rawSubscriptions.Add(topic);
-                messageHashes.Add(((object)(channel == null ? null : channel + ":" + this.safeString(market, "symbol", ""))));
+                messageHashes.Add(((channel + ":") + this.safeString(market, "symbol", "")));
             }
         } else
         {
@@ -974,10 +1014,10 @@ public partial class blofin : ccxt.blofin
         }
         IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType, new Dictionary<string, object>() {});
         string? url = this.safeString(typeUrls, privateOrPublic);
-        return await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
+        return await this.watchMultiple<T>(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
 
-    public async virtual Task<object> unsubscribeMultipleWrapper(string channelName, string callerMethodName, object symbolsArray, object parameters = null)
+    public async virtual Task<object> unsubscribeMultipleWrapper(string channelName, string callerMethodName, IList<object> symbolsArray, IDictionary<string, object> parameters = null)
     {
         // underlier method for the public unWatch* methods, sends the same topics as watchMultipleWrapper
         parameters ??= new Dictionary<string, object>();
@@ -992,10 +1032,10 @@ public partial class blofin : ccxt.blofin
         IList<object> symbols = new List<object>() {};
         if (isOHLCV)
         {
-            symbols = this.marketSymbols(this.toArray(this.getListFromObjectValues(symbolsArray, 0)), null, false, true);
+            symbols = this.marketSymbols(this.getListFromArrayIndex(symbolsArray, 0), null, false, true);
         } else
         {
-            symbols = this.marketSymbols(this.toArray(symbolsArray), null, false, true);
+            symbols = this.marketSymbols(symbolsArray, null, false, true);
         }
         Dictionary<string, object> firstMarket = this.market(this.safeString(symbols, 0));
         IList<object> marketTypeparamsMarketTypeVariable = (IList<object>)this.handleMarketTypeAndParams(callerMethodNameOption, firstMarket, paramsCallerMethodName);
@@ -1010,30 +1050,31 @@ public partial class blofin : ccxt.blofin
         for (int i = 0; i < (symbols?.Count ?? 0); i++)
         {
             Dictionary<string, object> market = this.market(this.safeString(symbols, i));
-            object channel = channelName;
+            string? interval = "";
             if (isOHLCV)
             {
-                object tfArray = getValue(symbolsArray, i);
-                object tf = getValue(tfArray, 1);
-                string? interval = this.safeString(this.timeframes, tf, tf);
-                channel = ((object)(channel == null ? null : channel + interval));
+                string? tf = this.safeString(this.safeList(symbolsArray, i), 1, "");
+                interval = this.safeString(this.timeframes, tf, tf);
             }
+            string channel = (channelName + interval);
             Dictionary<string, object> topic = new Dictionary<string, object>() {
                 { "channel", channel },
                 { "instId", (market.ContainsKey("id") ? market["id"] : null) },
             };
             topics.Add(topic);
-            messageHashes.Add(((("unsubscribe:" + (channel)) + ":") + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
+            messageHashes.Add(((("unsubscribe:" + channel) + ":") + ((market.ContainsKey("symbol") ? market["symbol"] : null))));
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "op", "unsubscribe" },
             { "args", topics },
         };
-        object url = getValue(getValue((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType), "public");
+        IDictionary<string, object> wsUrls = this.safeDict((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
+        IDictionary<string, object> typeUrls = this.safeDict(wsUrls, "swap");
+        string? url = this.safeString(typeUrls, "public", "");
         return await this.watchMultiple(url, messageHashes, this.deepExtend(request, paramsMarketType), messageHashes);
     }
 
-    public virtual void handleUnsubscription(WebSocketClient client, object message)
+    public virtual void handleUnsubscription(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -1056,10 +1097,12 @@ public partial class blofin : ccxt.blofin
                 { "topic", "trades" },
                 { "symbols", new List<object>() {symbol} },
             });
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         } else if (channel.StartsWith("candle"))
         {
-            string? timeframe = this.findTimeframe(channel.Replace("candle", (string)""));
+            string interval = channel.Replace("candle", (string)"");
+            string? timeframe = this.findTimeframe(interval);
             if ((timeframe != null))
             {
                 this.cleanCache(new Dictionary<string, object>() {
@@ -1067,7 +1110,8 @@ public partial class blofin : ccxt.blofin
                     { "symbolsAndTimeframes", new List<object>() {new List<object>() {symbol, timeframe}} },
                 });
             }
-            this.cleanUnsubscription(client, subMessageHash, ("unsubscribe:" + subMessageHash));
+            string unsubHash = ("unsubscribe:" + subMessageHash);
+            this.cleanUnsubscription(client, subMessageHash, unsubHash);
         }
     }
 
@@ -1079,15 +1123,15 @@ public partial class blofin : ccxt.blofin
         };
     }
 
-    public override void handleTextMessage(WebSocketClient client, object message)
+    public override void handleTextMessage(WebSocketClient client, string message)
     {
-        if ((message is "pong"))
+        if ((message == "pong"))
         {
             client.lastPong = this.milliseconds();
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // message examples
@@ -1113,7 +1157,7 @@ public partial class blofin : ccxt.blofin
             { "positions", this.handlePositions },
             { "funding-rate", this.handleFundingRate },
         };
-        object method = null;
+        Delegate method = null;
         string? eventVar = this.safeString(message, "event");
         if (eventVar == "subscribe")
         {
@@ -1133,10 +1177,10 @@ public partial class blofin : ccxt.blofin
         }
         IDictionary<string, object> arg = this.safeDict(message, "arg");
         string? channelName = this.safeString(arg, "channel");
-        method = this.safeValue(methods, channelName);
+        method = this.safeValue<Delegate>(methods, channelName);
         if (((method == null)) && (channelName.IndexOf("candle", StringComparison.Ordinal) >= 0))
         {
-            method = methods["candle"];
+            method = this.safeValue<Delegate>(methods, "candle");
         }
         if ((method != null))
         {
@@ -1144,29 +1188,36 @@ public partial class blofin : ccxt.blofin
         }
     }
 
-    public async virtual Task authenticate(IDictionary<string, object>? parameters = null)
+    public async virtual Task<object> authenticate(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
-        Int64 milliseconds = this.milliseconds();
         string messageHash = "authenticate_hash";
-        string timestamp = milliseconds.ToString();
-        string nonce = ("n_" + timestamp);
-        string auth = (((("/users/self/verify" + "GET") + timestamp) + "") + nonce);
-        string signature = this.stringToBase64(this.hmac(this.encode(auth), this.encode(this.secret), sha256));
-        Dictionary<string, object> request = new Dictionary<string, object>() {
-            { "op", "login" },
-            { "args", new List<object>() {new Dictionary<string, object>() {
+        string marketType = "swap"; // for now
+        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType, new Dictionary<string, object>() {});
+        string? url = this.safeString(typeUrls, "private");
+        var client = this.client(url);
+        var future = client.reusableFuture(messageHash);
+        bool authenticated = (this.safeValue(client.subscriptions, messageHash)) != null;
+        if (!authenticated)
+        {
+            Int64 milliseconds = this.milliseconds();
+            string timestamp = milliseconds.ToString();
+            string nonce = ("n_" + timestamp);
+            string auth = (((("/users/self/verify" + "GET") + timestamp) + "") + nonce);
+            string signature = this.stringToBase64(this.hmac(auth, this.secret, sha256));
+            Dictionary<string, object> request = new Dictionary<string, object>() {
+                { "op", "login" },
+                { "args", new List<object>() {new Dictionary<string, object>() {
     { "apiKey", this.apiKey },
     { "passphrase", this.password },
     { "timestamp", timestamp },
     { "nonce", nonce },
     { "sign", signature },
 }} },
-        };
-        string marketType = "swap"; // for now
-        IDictionary<string, object> typeUrls = this.safeDict((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null), marketType, new Dictionary<string, object>() {});
-        string? url = this.safeString(typeUrls, "private");
-        await this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash);
+            };
+            this.watch(url, messageHash, this.deepExtend(request, parameters), messageHash);
+        }
+        return await (future as Exchange.Future);
     }
 }

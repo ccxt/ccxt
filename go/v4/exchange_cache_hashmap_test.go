@@ -31,7 +31,7 @@ func TestCacheHashmapConcurrentWithAppend(t *testing.T) {
 				return
 			default:
 			}
-			bucket := SafeMapTyped(CacheHashmap(cache), "ETH/USDT")
+			bucket := CacheHashmap(cache)["ETH/USDT"]
 			if len(bucket) == 0 {
 				t.Errorf("symbol bucket vanished")
 				return
@@ -62,17 +62,17 @@ func TestCacheHashmapKinds(t *testing.T) {
 	for _, c := range caches {
 		c.(Appender).Append(map[string]any{"symbol": "BTC/USDT", "outcome": "BTC/USDT", "id": "1", "side": "buy"})
 		hashmap := CacheHashmap(c)
-		bucket := SafeMapTyped(hashmap, "BTC/USDT")
+		bucket := hashmap["BTC/USDT"]
 		if len(bucket) != 1 {
 			t.Fatalf("%T: bucket %v, want one row", c, bucket)
 		}
-		if keys := ObjectKeys(hashmap); len(keys) != 1 || keys[0] != "BTC/USDT" {
-			t.Fatalf("%T: keys %v", c, keys)
+		if _, ok := hashmap["BTC/USDT"]; len(hashmap) != 1 || !ok {
+			t.Fatalf("%T: index %v, want only BTC/USDT", c, hashmap)
 		}
 		// the copy is the caller's: changing it must not reach the cache
 		bucket["2"] = order
 		delete(hashmap, "BTC/USDT")
-		if again := SafeMapTyped(CacheHashmap(c), "BTC/USDT"); len(again) != 1 {
+		if again := CacheHashmap(c)["BTC/USDT"]; len(again) != 1 {
 			t.Fatalf("%T: caller edit leaked into the cache: %v", c, again)
 		}
 	}

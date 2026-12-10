@@ -295,8 +295,8 @@ public partial class krakenfutures : Exchange
                     { "taker", this.parseNumber("0.0005") },
                     { "maker", this.parseNumber("0.0002") },
                     { "tiers", new Dictionary<string, object>() {
-                        { "taker", new List<object>() {new List<object> {this.parseNumber("0"), this.parseNumber("0.0005")}, new List<object> {this.parseNumber("100000"), this.parseNumber("0.0004")}, new List<object> {this.parseNumber("1000000"), this.parseNumber("0.0003")}, new List<object> {this.parseNumber("5000000"), this.parseNumber("0.00025")}, new List<object> {this.parseNumber("10000000"), this.parseNumber("0.0002")}, new List<object> {this.parseNumber("20000000"), this.parseNumber("0.00015")}, new List<object> {this.parseNumber("50000000"), this.parseNumber("0.000125")}, new List<object> {this.parseNumber("100000000"), this.parseNumber("0.0001")}} },
-                        { "maker", new List<object>() {new List<object> {this.parseNumber("0"), this.parseNumber("0.0002")}, new List<object> {this.parseNumber("100000"), this.parseNumber("0.0015")}, new List<object> {this.parseNumber("1000000"), this.parseNumber("0.000125")}, new List<object> {this.parseNumber("5000000"), this.parseNumber("0.0001")}, new List<object> {this.parseNumber("10000000"), this.parseNumber("0.000075")}, new List<object> {this.parseNumber("20000000"), this.parseNumber("0.00005")}, new List<object> {this.parseNumber("50000000"), this.parseNumber("0.000025")}, new List<object> {this.parseNumber("100000000"), this.parseNumber("0")}} },
+                        { "taker", new List<object>() {new List<object> {0.0, 0.0005}, new List<object> {100000.0, 0.0004}, new List<object> {1000000.0, 0.0003}, new List<object> {5000000.0, 0.00025}, new List<object> {10000000.0, 0.0002}, new List<object> {20000000.0, 0.00015}, new List<object> {50000000.0, 0.000125}, new List<object> {100000000.0, 0.0001}} },
+                        { "maker", new List<object>() {new List<object> {0.0, 0.0002}, new List<object> {100000.0, 0.0015}, new List<object> {1000000.0, 0.000125}, new List<object> {5000000.0, 0.0001}, new List<object> {10000000.0, 0.000075}, new List<object> {20000000.0, 0.00005}, new List<object> {50000000.0, 0.000025}, new List<object> {100000000.0, 0.0}} },
                     } },
                 } },
             } },
@@ -477,7 +477,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] exchange specific params
      * @returns An array of market structures
      */
-    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(object parameters = null)
+    public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> response = await this.publicGetInstruments(parameters);
@@ -529,7 +529,7 @@ public partial class krakenfutures : Exchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < instruments.Count; i++)
         {
-            object market = instruments[i];
+            IDictionary<string, object> market = ((IDictionary<string, object>)instruments[i]);
             string? id = this.safeString(market, "symbol");
             string? marketType = this.safeString(market, "type");
             string? type = null;
@@ -553,7 +553,8 @@ public partial class krakenfutures : Exchange
             string? symbol = id;
             List<object> split = id.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
             string? splitMarket = this.safeString(split, 1, "");
-            string? baseId = ((splitMarket == null) ? null : splitMarket.Substring(0, Math.Max(Math.Min(((splitMarket.Length - 3) < 0 ? splitMarket.Length + ((splitMarket.Length - 3)) : (splitMarket.Length - 3)), splitMarket.Length), 0)));
+            int baseIdLength = (splitMarket.Length - 3);
+            string? baseId = ((splitMarket == null) ? null : splitMarket.Substring(0, Math.Max(Math.Min((baseIdLength < 0 ? splitMarket.Length + (baseIdLength) : baseIdLength), splitMarket.Length), 0)));
             string quoteId = "usd"; // always USD
             string? bs = this.safeCurrencyCode(baseId);
             string? quote = this.safeCurrencyCode(quoteId);
@@ -670,7 +671,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] exchange specific params
      * @returns An [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.OrderBook> FetchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -726,7 +727,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> FetchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> FetchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -772,7 +773,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an array of [ticker structures]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> FetchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -813,10 +814,10 @@ public partial class krakenfutures : Exchange
         //    }
         //
         List<object> tickers = this.safeList(response, "tickers");
-        return ccxt.BaseExchange.ToTickers(this.parseTickers(tickers, this.toArray(symbols)));
+        return ccxt.BaseExchange.ToTickers(this.parseTickers(tickers, symbols));
     }
 
-    public override ccxt.Ticker parseTicker(object ticker, object market = null)
+    public override ccxt.Ticker parseTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -917,7 +918,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [fee structures]{@link https://docs.ccxt.com/?id=fee-structure} indexed by market symbols
      */
-    public async override Task<ccxt.TradingFees> FetchTradingFees(object parameters = null)
+    public async override Task<ccxt.TradingFees> FetchTradingFees(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -957,7 +958,7 @@ public partial class krakenfutures : Exchange
         Dictionary<string, object> schedulesByUid = new Dictionary<string, object>() {};
         for (int i = 0; i < feeSchedules.Count; i++)
         {
-            object schedule = feeSchedules[i];
+            IDictionary<string, object> schedule = ((IDictionary<string, object>)feeSchedules[i]);
             string? uid = this.safeString(schedule, "uid");
             if ((uid != null))
             {
@@ -979,10 +980,10 @@ public partial class krakenfutures : Exchange
             string? volume = this.safeString(volumes, uid, "0");
             result[(string)symbol] = this.parseTradingFee(schedule, market, volume);
         }
-        return ccxt.BaseExchange.ToTradingFees(result);
+        return new ccxt.TradingFees(result);
     }
 
-    public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null, object volume = null)
+    public virtual Dictionary<string, object> parseTradingFee(IDictionary<string, object> fee, IDictionary<string, object>? market = null, string? volume = null)
     {
         //
         //    {
@@ -1036,7 +1037,7 @@ public partial class krakenfutures : Exchange
      * @param {string} [params.price] "mark" for mark-price candles or "index" for index-price candles, defaults to trade-price candles
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1046,12 +1047,12 @@ public partial class krakenfutures : Exchange
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchOHLCV", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToOHLCVList(await this.fetchPaginatedCallDeterministic("fetchOHLCV", symbol, since, limit,timeframeVar, paramsPaginate, 2000));
+            return await this.fetchPaginatedCallDeterministic("fetchOHLCV", this.FetchOHLCV, symbol, since, limit,timeframeVar, paramsPaginate, 2000);
         }
         string? priceType = this.safeString(paramsPaginate, "price", "trade");
         if (priceType == "index")
@@ -1067,7 +1068,7 @@ public partial class krakenfutures : Exchange
             { "interval", this.safeString(this.timeframes, timeframeVar, timeframeVar) },
         };
         Dictionary<string, object> paramsOmitted = this.omit(paramsPaginate, "price");
-        Int64? windowLimit = (((limit == null)) || ((limit > 2000))) ? 2000 : limit;
+        Int64? windowLimit = (((limit == null)) || (limit > 2000)) ? 2000 : limit;
         Int64? windowSize = this.parseToInt(windowLimit);
         Int64? limitResolved = null;
         if (((since != null)) || ((limit != null)))
@@ -1105,11 +1106,11 @@ public partial class krakenfutures : Exchange
         //        "more_candles": true
         //    }
         //
-        List<object> candles = this.safeList(response, "candles");
+        List<object> candles = this.safeList(response, "candles", new List<object>() {});
         return ccxt.BaseExchange.ToOHLCVList(this.parseOHLCVs(candles, market,timeframeVar, since, limitResolved));
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -1139,27 +1140,27 @@ public partial class krakenfutures : Exchange
      * @param {string} [params.method] The method to use to fetch trades. Can be 'historyGetMarketSymbolExecutions' or 'publicGetHistory' default is 'historyGetMarketSymbolExecutions'
      * @returns An array of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        (bool?, object) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
+        (bool?, IDictionary<string, object>) paginateparamsPaginateVariable = this.handleOptionBoolAndParams(parameters, "fetchTrades", "paginate", false);
         bool? paginate = paginateparamsPaginateVariable.Item1;
-        IDictionary<string, object> paramsPaginate = ((IDictionary<string, object>)paginateparamsPaginateVariable.Item2);
+        IDictionary<string, object> paramsPaginate = (paginateparamsPaginateVariable.Item2);
         if ((paginate == true))
         {
-            return ccxt.BaseExchange.ToTradeList(await this.fetchPaginatedCallDynamic("fetchTrades", symbol, since, limit, paramsPaginate));
+            return await this.fetchPaginatedCallDynamic("fetchTrades", this.FetchTrades, symbol, since, limit, paramsPaginate);
         }
         Dictionary<string, object> market = this.market(symbol);
         Dictionary<string, object> request = new Dictionary<string, object>() {
             { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
         };
-        (string?, object) methodparamsMethodVariable = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
+        (string?, IDictionary<string, object>) methodparamsMethodVariable = this.handleOptionStringAndParams(paramsPaginate, "fetchTrades", "method", "historyGetMarketSymbolExecutions");
         string? method = methodparamsMethodVariable.Item1;
-        IDictionary<string, object> paramsMethod = ((IDictionary<string, object>)methodparamsMethodVariable.Item2);
+        IDictionary<string, object> paramsMethod = (methodparamsMethodVariable.Item2);
         List<object> rawTrades = new List<object>() {};
         bool isFullHistoryEndpoint = ((method == "historyGetMarketSymbolExecutions"));
         if (isFullHistoryEndpoint)
@@ -1270,7 +1271,7 @@ public partial class krakenfutures : Exchange
         return this.parseTrades(rawTrades, market, since, limit);
     }
 
-    public override ccxt.Trade parseTrade(object trade, object market = null)
+    public override ccxt.Trade parseTrade(object trade, IDictionary<string, object> market = null)
     {
         //
         // fetchTrades (recent trades)
@@ -1437,7 +1438,7 @@ public partial class krakenfutures : Exchange
         });
     }
 
-    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, object amount, object price = null, object parameters = null)
+    public virtual Dictionary<string, object> createOrderRequest(string? symbol, string? type, string? side, double? amount, double? price = null, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((type == null))
@@ -1550,7 +1551,7 @@ public partial class krakenfutures : Exchange
      * @param {string} [params.triggerSignal] for triggerPrice, stopLossPrice and takeProfitPrice orders, the trigger price type, 'last', 'mark' or 'index', default is 'last'
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrder(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1625,10 +1626,10 @@ public partial class krakenfutures : Exchange
         //         }
         //     }
         //
-        object sendStatus = this.safeValue(response, "sendStatus");
+        IDictionary<string, object> sendStatus = this.safeDict(response, "sendStatus");
         string? status = this.safeString(sendStatus, "status");
         this.verifyOrderActionSuccess(status, "createOrder", new List<object>() {"filled"});
-        return this.parseOrder(sendStatus, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, sendStatus), market);
     }
 
     /**
@@ -1640,7 +1641,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, object parameters = null)
+    public async override Task<List<ccxt.Order>> CreateOrders(IList<object> orders, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1654,8 +1655,8 @@ public partial class krakenfutures : Exchange
             string? marketId = this.safeString(rawOrder, "symbol");
             string? type = this.safeString(rawOrder, "type");
             string? side = this.safeString(rawOrder, "side");
-            object amount = this.safeValue(rawOrder, "amount");
-            object price = this.safeValue(rawOrder, "price");
+            double? amount = this.safeNumber(rawOrder, "amount");
+            double? price = this.safeNumber(rawOrder, "price");
             IDictionary<string, object> orderParams = this.safeDict(rawOrder, "params", new Dictionary<string, object>() {});
             Dictionary<string, object> extendedParams = this.extend(orderParams, parameters); // the request does not accept extra params since it's a list, so we're extending each order with the common params
             if (!(extendedParams.ContainsKey("order_tag")))
@@ -1705,7 +1706,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Exchange specific params
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> EditOrder(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1742,22 +1743,24 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Exchange specific params
      * @returns An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
         {
             await this.loadMarkets();
         }
-        Dictionary<string, object> response = await this.privatePostCancelorder(this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> request = new Dictionary<string, object>() {
             { "order_id", id },
-        }, parameters));
-        string? status = this.safeString(this.safeDict(response, "cancelStatus", new Dictionary<string, object>() {}), "status");
+        };
+        Dictionary<string, object> response = await this.privatePostCancelorder(this.extend(request, parameters));
+        IDictionary<string, object> cancelStatus = this.safeDict(response, "cancelStatus");
+        string? status = this.safeString(cancelStatus, "status");
         this.verifyOrderActionSuccess(status, "cancelOrder");
         Dictionary<string, object> order = new Dictionary<string, object>() {};
-        if (response.ContainsKey("cancelStatus"))
+        if ((cancelStatus != null))
         {
-            order = ccxt.BaseExchange.FromOrder(this.parseOrder(response["cancelStatus"]));
+            order = ccxt.BaseExchange.FromOrder(this.parseOrder(cancelStatus));
         }
         return ccxt.BaseExchange.ToOrder(this.extend(new Dictionary<string, object>() {             { "info", response },         }, order));
     }
@@ -1775,7 +1778,7 @@ public partial class krakenfutures : Exchange
      * @param {string[]} [params.clientOrderIds] max length 10 e.g. ["my_id_1","my_id_2"]
      * @returns {object} an list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelOrders(IList<object> ids, string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelOrders(IList<object> ids, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1850,7 +1853,7 @@ public partial class krakenfutures : Exchange
      * @param {dict} [params] Exchange specific params
      * @returns Response from exchange api
      */
-    public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelAllOrders(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> request = new Dictionary<string, object>() {};
@@ -1911,7 +1914,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} the api result
      */
-    public async override Task<Dictionary<string, object>> CancelAllOrdersAfter(Int64? timeout, object parameters = null)
+    public async override Task<Dictionary<string, object>> CancelAllOrdersAfter(Int64? timeout, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1946,7 +1949,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Exchange specific parameters
      * @returns An array of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -1974,7 +1977,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Exchange specific parameters
      * @returns An array of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2001,7 +2004,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} An [order structure]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrder(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2033,7 +2036,7 @@ public partial class krakenfutures : Exchange
      * @param {bool} [params.trigger] set to true if you wish to fetch only trigger orders
      * @returns An array of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchClosedOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2056,7 +2059,7 @@ public partial class krakenfutures : Exchange
         }
         bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
         Dictionary<string, object> response = null;
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"trigger", "stop"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"trigger", "stop"});
         if ((isTrigger == true))
         {
             response = await this.historyGetTriggers(this.extend(request, paramsOmitted));
@@ -2107,7 +2110,7 @@ public partial class krakenfutures : Exchange
      * @param {bool} [params.trigger] set to true if you wish to fetch only trigger orders
      * @returns An array of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchCanceledOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2130,7 +2133,7 @@ public partial class krakenfutures : Exchange
         }
         Dictionary<string, object> response = null;
         bool? isTrigger = this.safeBool2(parameters, "trigger", "stop", false);
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"trigger", "stop"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"trigger", "stop"});
         if ((isTrigger == true))
         {
             response = await this.historyGetTriggers(this.extend(request, paramsOmitted));
@@ -2174,7 +2177,7 @@ public partial class krakenfutures : Exchange
         return this.parseOrders(canceledAndRejected, market, since, limit);
     }
 
-    public virtual string? parseOrderType(object orderType)
+    public virtual string? parseOrderType(string? orderType)
     {
         Dictionary<string, object> typesMap = new Dictionary<string, object>() {
             { "lmt", "limit" },
@@ -2185,34 +2188,36 @@ public partial class krakenfutures : Exchange
         return this.safeString(typesMap, orderType, orderType);
     }
 
-    public virtual void verifyOrderActionSuccess(object status, string? method, IList<object>? omit = null)
+    public virtual void verifyOrderActionSuccess(string? status, string? method, IList<object>? omit = null)
     {
         omit ??= new List<object>();
-        Dictionary<string, object> errors = new Dictionary<string, object>() {
-            { "invalidOrderType", typeof(InvalidOrder) },
-            { "invalidSide", typeof(InvalidOrder) },
-            { "invalidSize", typeof(InvalidOrder) },
-            { "invalidPrice", typeof(InvalidOrder) },
-            { "insufficientAvailableFunds", typeof(InsufficientFunds) },
-            { "selfFill", typeof(ExchangeError) },
-            { "tooManySmallOrders", typeof(ExchangeError) },
-            { "maxPositionViolation", typeof(BadRequest) },
-            { "marketSuspended", typeof(ExchangeNotAvailable) },
-            { "marketInactive", typeof(ExchangeNotAvailable) },
-            { "clientOrderIdAlreadyExist", typeof(DuplicateOrderId) },
-            { "clientOrderIdTooLong", typeof(BadRequest) },
-            { "outsidePriceCollar", typeof(InvalidOrder) },
-            { "postWouldExecute", typeof(OrderImmediatelyFillable) },
-            { "iocWouldNotExecute", typeof(OrderNotFillable) },
-            { "wouldNotReducePosition", typeof(ExchangeError) },
-            { "orderForEditNotFound", typeof(OrderNotFound) },
-            { "orderForEditNotAStop", typeof(InvalidOrder) },
-            { "filled", typeof(OrderNotFound) },
-            { "notFound", typeof(OrderNotFound) },
-        };
-        if (((status is string inOpKey1 && errors.ContainsKey(inOpKey1))) && !this.inArray(status, omit))
+        if ((status != null))
         {
-            throwDynamicException((errors != null && status != null && errors.ContainsKey((string)status) ? errors[(string)status] : null), ((((this.id + ": ") + method) + " failed due to ") + (status)));
+            if (!this.inArray(status, omit))
+            {
+                this.throwExactlyMatchedException(new Dictionary<string, object>() {
+                    { "invalidOrderType", typeof(InvalidOrder) },
+                    { "invalidSide", typeof(InvalidOrder) },
+                    { "invalidSize", typeof(InvalidOrder) },
+                    { "invalidPrice", typeof(InvalidOrder) },
+                    { "insufficientAvailableFunds", typeof(InsufficientFunds) },
+                    { "selfFill", typeof(ExchangeError) },
+                    { "tooManySmallOrders", typeof(ExchangeError) },
+                    { "maxPositionViolation", typeof(BadRequest) },
+                    { "marketSuspended", typeof(ExchangeNotAvailable) },
+                    { "marketInactive", typeof(ExchangeNotAvailable) },
+                    { "clientOrderIdAlreadyExist", typeof(DuplicateOrderId) },
+                    { "clientOrderIdTooLong", typeof(BadRequest) },
+                    { "outsidePriceCollar", typeof(InvalidOrder) },
+                    { "postWouldExecute", typeof(OrderImmediatelyFillable) },
+                    { "iocWouldNotExecute", typeof(OrderNotFillable) },
+                    { "wouldNotReducePosition", typeof(ExchangeError) },
+                    { "orderForEditNotFound", typeof(OrderNotFound) },
+                    { "orderForEditNotAStop", typeof(InvalidOrder) },
+                    { "filled", typeof(OrderNotFound) },
+                    { "notFound", typeof(OrderNotFound) },
+                }, status, ((((this.id + ": ") + method) + " failed due to ") + status));
+            }
         }
     }
 
@@ -2254,7 +2259,7 @@ public partial class krakenfutures : Exchange
         return this.safeString(statuses, status, status);
     }
 
-    public override ccxt.Order parseOrder(object order, IDictionary<string, object> market = null)
+    public override ccxt.Order parseOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // LIMIT
@@ -2595,7 +2600,7 @@ public partial class krakenfutures : Exchange
         List<object> orderEvents = this.safeList(order, "orderEvents", new List<object>() {});
         string? errorStatus = this.safeString(order, "status");
         int orderEventsLength = orderEvents.Count;
-        if (((order != null && ((IDictionary<string, object>)order).ContainsKey("orderEvents"))) && ((errorStatus != null)) && ((orderEventsLength == 0)))
+        if (((order != null && order.ContainsKey("orderEvents"))) && ((errorStatus != null)) && ((orderEventsLength == 0)))
         {
             // creteOrders error response
             return this.safeOrder(new Dictionary<string, object>() {
@@ -2603,7 +2608,7 @@ public partial class krakenfutures : Exchange
                 { "status", "rejected" },
             });
         }
-        object details = null;
+        IDictionary<string, object> details = null;
         bool isPrior = false;
         bool fixedVar = false;
         string? statusId = null;
@@ -2614,16 +2619,16 @@ public partial class krakenfutures : Exchange
             List<object> executions = new List<object>() {};
             for (int i = 0; i < orderEvents.Count; i++)
             {
-                object item = orderEvents[i];
+                IDictionary<string, object> item = this.safeDict(orderEvents, i);
                 if ((this.safeString(item, "type") == "EXECUTION"))
                 {
                     executions.Add(item);
                 }
                 // Final order (after placement / editing / execution / canceling)
-                object orderTrigger = this.safeValue(item, "orderTrigger");
+                IDictionary<string, object> orderTrigger = this.safeDict(item, "orderTrigger");
                 if ((details == null))
                 {
-                    details = this.safeValue2(item, "new", "order", orderTrigger);
+                    details = this.safeDict2(item, "new", "order", orderTrigger);
                     if ((details != null))
                     {
                         isPrior = false;
@@ -2632,7 +2637,7 @@ public partial class krakenfutures : Exchange
                     {
                         string? executedPrice = this.safeString(item, "price");
                         IDictionary<string, object> orderPriorExecution = this.safeDict(item, "orderPriorExecution");
-                        details = this.safeValue2(item, "orderPriorExecution", "orderPriorEdit");
+                        details = this.safeDict2(item, "orderPriorExecution", "orderPriorEdit");
                         if ((executedPrice == null))
                         {
                             price = this.safeString(orderPriorExecution, "limitPrice");
@@ -2720,19 +2725,24 @@ public partial class krakenfutures : Exchange
         string? cost = null;
         if (((filled != null)) && ((marketResolved != null)))
         {
-            string? whichPrice = price;
+            bool? isLinear = this.safeBool(marketResolved, "linear", false);
             if ((average != null))
             {
-                whichPrice = average;
-            }
-            if ((whichPrice != null))
-            {
-                if ((this.safeBool(marketResolved, "linear", false) == true))
+                if ((isLinear == true))
                 {
-                    cost = Precise.stringMul(filled, whichPrice); // in quote
+                    cost = Precise.stringMul(filled, average); // in quote
                 } else
                 {
-                    cost = Precise.stringDiv(filled, whichPrice); // in base
+                    cost = Precise.stringDiv(filled, average); // in base
+                }
+            } else if ((price != null))
+            {
+                if ((isLinear == true))
+                {
+                    cost = Precise.stringMul(filled, price); // in quote
+                } else
+                {
+                    cost = Precise.stringDiv(filled, price); // in base
                 }
             }
         }
@@ -2796,7 +2806,7 @@ public partial class krakenfutures : Exchange
      * @param {int} [params.until] the latest time in ms to fetch entries for
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -2852,7 +2862,7 @@ public partial class krakenfutures : Exchange
      * @param {int} [params.until] timestamp in ms of the latest ledger entry
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
-    public async override Task<List<ccxt.LedgerEntry>> FetchLedger(string code = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.LedgerEntry>> FetchLedger(string code = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -2879,7 +2889,7 @@ public partial class krakenfutures : Exchange
         {
             request["before"] = until;
         }
-        object paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
+        IDictionary<string, object> paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
         Dictionary<string, object> response = await this.historyGetAccountLog(this.extend(request, paramsOmitted));
         //
         //    {
@@ -2913,7 +2923,7 @@ public partial class krakenfutures : Exchange
         List<object> rows = new List<object>() {};
         for (int i = 0; i < logs.Count; i++)
         {
-            object row = logs[i];
+            IDictionary<string, object> row = ((IDictionary<string, object>)logs[i]);
             string? asset = this.safeString(row, "asset");
             string? contract = this.safeString(row, "contract");
             if (((asset != null)) && ((asset != contract)))
@@ -2921,7 +2931,7 @@ public partial class krakenfutures : Exchange
                 rows.Add(row);
             }
         }
-        return ccxt.BaseExchange.ToLedgerEntryList(this.parseLedger(rows, currency, since, limit));
+        return this.parseLedger(rows, currency, since, limit);
     }
 
     /**
@@ -2936,7 +2946,7 @@ public partial class krakenfutures : Exchange
      * @param {int} [params.until] timestamp in ms of the latest funding payment
      * @returns {object[]} a list of [funding history structures]{@link https://docs.ccxt.com/?id=funding-history-structure}
      */
-    public async override Task<List<ccxt.FundingHistory>> FetchFundingHistory(string? symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.FundingHistory>> FetchFundingHistory(string? symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -2965,7 +2975,7 @@ public partial class krakenfutures : Exchange
         {
             request["before"] = until;
         }
-        object paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
+        IDictionary<string, object> paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
         Dictionary<string, object> response = await this.historyGetAccountLog(this.extend(request, paramsOmitted));
         //
         //    {
@@ -3000,10 +3010,10 @@ public partial class krakenfutures : Exchange
         //    }
         //
         List<object> logs = this.safeList(response, "logs", new List<object>() {});
-        return ccxt.BaseExchange.ToFundingHistoryList(this.parseIncomes(logs, market, since, limit));
+        return this.parseIncomes(logs, market, since, limit);
     }
 
-    public override Dictionary<string, object> parseIncome(object income, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseIncome(IDictionary<string, object> income, IDictionary<string, object> market = null)
     {
         //
         //    {
@@ -3062,7 +3072,7 @@ public partial class krakenfutures : Exchange
         return this.safeString(types, type, type);
     }
 
-    public override Dictionary<string, object> parseLedgerEntry(object item, object currency = null)
+    public override Dictionary<string, object> parseLedgerEntry(IDictionary<string, object> item, IDictionary<string, object> currency = null)
     {
         //
         //    {
@@ -3144,7 +3154,7 @@ public partial class krakenfutures : Exchange
      * @param {string} [params.symbol] A unified market symbol, when assigned the balance for a trading market that matches the symbol is returned
      * @returns A [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3153,7 +3163,7 @@ public partial class krakenfutures : Exchange
         }
         string? type = this.safeString2(parameters, "type", "account");
         string? symbol = this.safeString(parameters, "symbol");
-        IDictionary<string, object> paramsOmitted = ((IDictionary<string, object>)this.omit(parameters, new List<object>() {"type", "account", "symbol"}));
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, new List<object>() {"type", "account", "symbol"});
         Dictionary<string, object> response = await this.privateGetAccounts(paramsOmitted);
         //
         //    {
@@ -3261,7 +3271,7 @@ public partial class krakenfutures : Exchange
                 type = symbol;
             }
         }
-        object accountName = this.parseKrakenAccountName(type);
+        string? accountName = this.parseKrakenAccountName(type);
         IDictionary<string, object> accounts = this.safeDict(response, "accounts");
         IDictionary<string, object> account = this.safeDict(accounts, accountName);
         if ((account == null))
@@ -3283,7 +3293,7 @@ public partial class krakenfutures : Exchange
         return ccxt.BaseExchange.ToBalances(balance);
     }
 
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         //
         // cashAccount
@@ -3400,7 +3410,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Order[]} an array of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRates> FetchFundingRates(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.FundingRates> FetchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3413,7 +3423,7 @@ public partial class krakenfutures : Exchange
         List<object> fundingRates = new List<object>() {};
         for (int i = 0; i < tickers.Count; i++)
         {
-            IDictionary<string, object> entry = this.safeDict(tickers, i);
+            IDictionary<string, object> entry = this.safeDict(tickers, i, new Dictionary<string, object>() {});
             string? entry_symbol = this.safeString(entry, "symbol");
             if ((marketIds != null))
             {
@@ -3426,10 +3436,10 @@ public partial class krakenfutures : Exchange
             Dictionary<string, object> parsed = this.parseFundingRate(entry, market);
             fundingRates.Add(parsed);
         }
-        return ccxt.BaseExchange.ToFundingRates(this.indexBy(fundingRates, "symbol"));
+        return new ccxt.FundingRates(this.indexBy(fundingRates, "symbol"));
     }
 
-    public override Dictionary<string, object> parseFundingRate(object ticker, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseFundingRate(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -3513,7 +3523,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the api endpoint
      * @returns {object[]} a list of [funding rate structures]{@link https://docs.ccxt.com/?id=funding-rate-history-structure}
      */
-    public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.FundingRateHistory>> FetchFundingRateHistory(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -3546,21 +3556,21 @@ public partial class krakenfutures : Exchange
         //    }
         //
         List<object> rates = this.safeList(response, "rates", new List<object>() {});
-        List<object> result = new List<object>() {};
+        List<ccxt.FundingRateHistory> result = new List<ccxt.FundingRateHistory>() {};
         for (int i = 0; i < rates.Count; i++)
         {
-            IDictionary<string, object> item = this.safeDict(rates, i);
+            IDictionary<string, object> item = this.safeDict(rates, i, new Dictionary<string, object>() {});
             string? datetime = this.safeString(item, "timestamp");
-            result.Add(new Dictionary<string, object>() {
+            result.Add(new ccxt.FundingRateHistory(new Dictionary<string, object>() {
                 { "info", item },
                 { "symbol", symbol },
                 { "fundingRate", this.safeNumber(item, "relativeFundingRate") },
                 { "timestamp", this.parse8601(datetime) },
                 { "datetime", datetime },
-            });
+            }));
         }
-        List<object> sorted = this.sortBy(result, "timestamp");
-        return ccxt.BaseExchange.ToFundingRateHistoryList(this.filterBySymbolSinceLimit(sorted, symbol, since, limit));
+        List<ccxt.FundingRateHistory> sorted = this.sortBy(result, "timestamp");
+        return this.filterBySymbolSinceLimit(sorted, symbol, since, limit);
     }
 
     /**
@@ -3572,7 +3582,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Not used by krakenfutures
      * @returns Parsed exchange response for positions
      */
-    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3607,7 +3617,7 @@ public partial class krakenfutures : Exchange
         {
             throw new ExchangeNotAvailable ((this.id + " fetchPositions() returned a response without an \"openPositions\" list")) ;
         }
-        return ccxt.BaseExchange.ToPositionList(this.parsePositions(positions, this.toArray(symbols)));
+        return ccxt.BaseExchange.ToPositionList(this.parsePositions(positions, symbols));
     }
 
     /**
@@ -3633,7 +3643,7 @@ public partial class krakenfutures : Exchange
      * @param {string} [params.continuation_token] the token of a previous response, to fetch the next page
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    public async override Task<List<ccxt.Position>> FetchPositionsHistory(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositionsHistory(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         await this.loadMarkets();
@@ -3667,7 +3677,7 @@ public partial class krakenfutures : Exchange
         {
             request["before"] = until;
         }
-        object paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
+        IDictionary<string, object> paramsOmitted = ((until != null)) ? this.omit(parameters, "until") : parameters;
         Dictionary<string, object> response = await this.historyGetPositions(this.extend(request, paramsOmitted));
         //
         //    {
@@ -3705,11 +3715,11 @@ public partial class krakenfutures : Exchange
                 updates.Add(update);
             }
         }
-        IList<object> positions = this.parsePositions(updates, this.toArray(symbols));
+        IList<object> positions = this.parsePositions(updates, symbols);
         return ccxt.BaseExchange.ToPositionList(this.filterBySinceLimit(positions, since, limit));
     }
 
-    public override Dictionary<string, object> parsePosition(object position, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parsePosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         // cross
         //    {
@@ -3809,7 +3819,7 @@ public partial class krakenfutures : Exchange
             }
         }
         string? marketId = this.safeString2(position, "symbol", "tradeable");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
         return this.safePosition(new Dictionary<string, object>() {
             { "info", position },
             { "id", this.safeString(position, "executionUid") },
@@ -3847,7 +3857,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a dictionary of [leverage tiers structures]{@link https://docs.ccxt.com/?id=leverage-tiers-structure}, indexed by market symbols
      */
-    public async override Task<ccxt.LeverageTiers> FetchLeverageTiers(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.LeverageTiers> FetchLeverageTiers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -3900,10 +3910,10 @@ public partial class krakenfutures : Exchange
         //    }
         //
         List<object> data = this.safeList(response, "instruments");
-        return ccxt.BaseExchange.ToLeverageTiers(this.parseLeverageTiers(data, symbols, "symbol"));
+        return new ccxt.LeverageTiers(this.parseLeverageTiers(data, symbols, "symbol"));
     }
 
-    public override object parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
+    public override List<ccxt.LeverageTier> parseMarketLeverageTiers(object info, IDictionary<string, object> market = null)
     {
         /**
          * @method
@@ -3946,32 +3956,32 @@ public partial class krakenfutures : Exchange
         //
         List<object> marginLevels = this.safeList(info, "marginLevels");
         string? marketId = this.safeString(info, "symbol");
-        Dictionary<string, object> marketResolved = this.safeMarket(marketId, market);
-        List<object> tiers = new List<object>() {};
+        Dictionary<string, object> marketResolved = this.safeMarket(marketId,((IDictionary<string, object>)market));
+        List<ccxt.LeverageTier> tiers = new List<ccxt.LeverageTier>() {};
         if ((marginLevels == null))
         {
             return tiers;
         }
         for (int i = 0; i < marginLevels.Count; i++)
         {
-            object tier = (marginLevels != null && i < marginLevels.Count ? marginLevels[i] : null);
+            IDictionary<string, object> tier = ((IDictionary<string, object>)(marginLevels != null && i < marginLevels.Count ? marginLevels[i] : null));
             string? initialMargin = this.safeString(tier, "initialMargin");
             double? minNotional = this.safeNumber2(tier, "numNonContractUnits", "contracts");
-            tiers.Add(new Dictionary<string, object>() {
+            tiers.Add(new ccxt.LeverageTier(new Dictionary<string, object>() {
                 { "tier", this.sum(i, 1) },
                 { "symbol", this.safeSymbol(marketId, marketResolved) },
                 { "currency", (marketResolved != null && marketResolved.ContainsKey("quote") ? marketResolved["quote"] : null) },
                 { "minNotional", minNotional },
-                { "maxNotional", this.safeNumber2(this.safeValue(marginLevels, this.sum(i, 1)), "numNonContractUnits", "contracts") },
+                { "maxNotional", this.safeNumber2(this.safeDict(marginLevels, this.sum(i, 1)), "numNonContractUnits", "contracts") },
                 { "maintenanceMarginRate", this.safeNumber(tier, "maintenanceMargin") },
                 { "maxLeverage", this.parseNumber(Precise.stringDiv("1", initialMargin)) },
                 { "info", tier },
-            });
+            }));
         }
         return tiers;
     }
 
-    public override Dictionary<string, object> parseTransfer(object transfer, IDictionary<string, object> currency = null)
+    public override Dictionary<string, object> parseTransfer(IDictionary<string, object> transfer, IDictionary<string, object> currency = null)
     {
         //
         // transfer
@@ -4007,9 +4017,10 @@ public partial class krakenfutures : Exchange
             { "multiCollateral", "flex" },
             { "multiCollateralMargin", "flex" },
         };
-        if ((account is string inOpKey2 && accountByType.ContainsKey(inOpKey2)))
+        if ((account is string inOpKey1 && accountByType.ContainsKey(inOpKey1)))
         {
-            return ((string?)((object)((accountByType != null && account != null && accountByType.ContainsKey((string)account) ? accountByType[(string)account] : null))));
+            string? accountName = this.safeString(accountByType, account, "");
+            return accountName;
         } else if (((this.markets != null)) && ((this.markets != null && account is string inOpKey0 && this.markets.ContainsKey(inOpKey0))))
         {
             Dictionary<string, object> market = this.market(account);
@@ -4057,7 +4068,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] Exchange specific parameters
      * @returns a [transfer structure]{@link https://docs.ccxt.com/?id=transfer-structure}
      */
-    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, object parameters = null)
+    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -4095,7 +4106,7 @@ public partial class krakenfutures : Exchange
         //    }
         //
         Dictionary<string, object> transfer = this.parseTransfer(response, currency);
-        return ccxt.BaseExchange.ToTransferEntry(this.extend(transfer, new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", fromAccount },             { "toAccount", toAccount },         }));
+        return new ccxt.TransferEntry(this.extend(transfer, new Dictionary<string, object>() {             { "amount", amount },             { "fromAccount", fromAccount },             { "toAccount", toAccount },         }));
     }
 
     /**
@@ -4108,7 +4119,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    public async override Task<Dictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, object parameters = null)
+    public async override Task<IDictionary<string, object>> SetLeverage(Int64 leverage, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -4143,7 +4154,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a list of [leverage structures]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public async override Task<ccxt.Leverages> FetchLeverages(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Leverages> FetchLeverages(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -4164,7 +4175,7 @@ public partial class krakenfutures : Exchange
         //     }
         //
         List<object> leveragePreferences = this.safeList(response, "leveragePreferences", new List<object>() {});
-        return ccxt.BaseExchange.ToLeverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
+        return new ccxt.Leverages(this.parseLeverages(leveragePreferences, symbols, "symbol"));
     }
 
     /**
@@ -4176,7 +4187,7 @@ public partial class krakenfutures : Exchange
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [leverage structure]{@link https://docs.ccxt.com/?id=leverage-structure}
      */
-    public async override Task<ccxt.Leverage> FetchLeverage(string symbol, object parameters = null)
+    public async override Task<ccxt.Leverage> FetchLeverage(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((symbol == null))
@@ -4206,10 +4217,10 @@ public partial class krakenfutures : Exchange
         //
         List<object> leveragePreferences = this.safeList(response, "leveragePreferences", new List<object>() {});
         IDictionary<string, object> data = this.safeDict(leveragePreferences, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToLeverage(this.parseLeverage(data, market));
+        return new ccxt.Leverage(this.parseLeverage(data, market));
     }
 
-    public override Dictionary<string, object> parseLeverage(object leverage, IDictionary<string, object> market = null)
+    public override Dictionary<string, object> parseLeverage(IDictionary<string, object> leverage, IDictionary<string, object> market = null)
     {
         string? marketId = this.safeString(leverage, "symbol");
         Int64? leverageValue = this.safeInteger(leverage, "maxLeverage");
@@ -4222,15 +4233,15 @@ public partial class krakenfutures : Exchange
         };
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         if ((code == 429))
         {
-            throw new DDoSProtection ((string)((this.id + " ") + (body))) ;
+            throw new DDoSProtection (((this.id + " ") + body)) ;
         }
         List<object> errors = this.safeList(response, "errors");
         IDictionary<string, object> firstError = this.safeDict(errors, 0);
@@ -4238,11 +4249,11 @@ public partial class krakenfutures : Exchange
         string? message = this.safeString(response, "error", firtErrorMessage);
         if ((message == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
-        string feedback = ((this.id + " ") + (body));
-        this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), message, feedback);
-        this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), message, feedback);
+        string feedback = ((this.id + " ") + body);
+        this.throwExactlyMatchedException(this.exceptionsExact, message, feedback);
+        this.throwBroadlyMatchedException(this.exceptionsBroad, message, feedback);
         if ((code == 400))
         {
             throw new BadRequest (feedback) ;
@@ -4250,7 +4261,7 @@ public partial class krakenfutures : Exchange
         throw new ExchangeError (feedback) ;
     }
 
-    public override Dictionary<string, object> sign(string path, IList<object> api = null, string method = null, object parameters = null)
+    public override Dictionary<string, object> sign(string path, IList<object> api, string method, Dictionary<string, object> parameters)
     {
         api ??= new List<object>();
         method ??= "GET";
@@ -4259,35 +4270,35 @@ public partial class krakenfutures : Exchange
         IDictionary<string, object> apiVersions = this.safeDict((this.options != null && this.options.ContainsKey("versions") ? this.options["versions"] : null), apiName, new Dictionary<string, object>() {});
         IDictionary<string, object> methodVersions = this.safeDict(apiVersions, method, new Dictionary<string, object>() {});
         string? defaultVersion = this.safeString(methodVersions, path, this.version);
-        object version = this.safeString(parameters, "version", defaultVersion);
-        object paramsOmitted = this.omit(parameters, "version");
+        string? version = this.safeString(parameters, "version", defaultVersion);
+        Dictionary<string, object> paramsOmitted = this.omit(parameters, "version");
         IDictionary<string, object> apiAccess = this.safeDict((this.options != null && this.options.ContainsKey("access") ? this.options["access"] : null), apiName, new Dictionary<string, object>() {});
         IDictionary<string, object> methodAccess = this.safeDict(apiAccess, method, new Dictionary<string, object>() {});
         string? access = this.safeString(methodAccess, path, "public");
-        string? endpoint = ((string)((object)(version == null ? null : version + "/" + this.implodeParams(path, paramsOmitted))));
-        object paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
-        object query = endpoint;
+        string? endpoint = ((string)(version == null ? null : version + "/" + this.implodeParams(path, paramsOmitted)));
+        Dictionary<string, object> paramsOmitted2 = this.omit(paramsOmitted, this.extractParams(path));
+        string? query = endpoint;
         string postData = "";
         if ((path == "batchorder"))
         {
             postData = ("json=" + this.json(paramsOmitted2));
-        } else if ((new List<object>(((IDictionary<string,object>)paramsOmitted2).Keys)).Count > 0)
+        } else if ((new List<object>(paramsOmitted2.Keys)).Count > 0)
         {
-            if (inOp(paramsOmitted2, "orderIds"))
+            if (paramsOmitted2.ContainsKey("orderIds"))
             {
                 postData = this.urlencodeWithArrayRepeat(paramsOmitted2);
             } else
             {
                 postData = this.urlencode(paramsOmitted2);
             }
-            query = ((object)(query == null ? null : query + ("?" + postData)));
+            query = (query == null ? null : query + ("?" + postData));
         }
-        object apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
+        string? apiUrl = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), apiName);
         if ((apiUrl == null))
         {
             throw new ExchangeError ((this.id + " sign() has no API URL for this endpoint")) ;
         }
-        string? url = ((string)((object)(apiUrl == null ? null : apiUrl + (string)(object)(query))));
+        string? url = ((string)(apiUrl + (query)));
         string? requestBody = ((path == "batchorder")) ? postData : null;
         Dictionary<string, object> privateHeaders = null;
         if (apiName == "private" || access == "private")
@@ -4299,7 +4310,7 @@ public partial class krakenfutures : Exchange
                 auth = auth + (apiName + "/");
             }
             auth = auth + endpoint; // 1
-            byte[] hash = ((byte[])this.hash(this.encode(auth), sha256, "binary")); // 2
+            byte[] hash = ((byte[])this.hash(auth, sha256, "binary")); // 2
             byte[] secret = this.base64ToBinary(this.secret); // 3
             string signature = this.hmac(hash, secret, sha512, "base64"); // 4-5
             privateHeaders = new Dictionary<string, object>() {

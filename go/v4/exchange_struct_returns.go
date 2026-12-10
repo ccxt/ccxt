@@ -1,6 +1,9 @@
 package ccxt
 
-import "reflect"
+import (
+	"reflect"
+	"slices"
+)
 
 // Runtime side of the struct-typed row builders (build/go-struct-returns.ts): the generated
 // ParseTicker/SafeTicker/... return a struct, every untyped caller boxes it back with <T>ToMap.
@@ -300,11 +303,11 @@ func StructDictToMap[T any](d map[string]T, to func(T) map[string]any) map[strin
 // FilterTickersBySymbol is filterByArray (tickers, 'symbol', symbols) over a typed ticker cache
 // (Tickers / Bidsasks): the rows whose symbol is listed, keyed by that symbol, or every row when no
 // symbols are given. A row without a symbol has no index key and is left out, as indexBy leaves it.
-func (this *BaseExchange) FilterTickersBySymbol(tickers map[string]Ticker, symbols any) map[string]Ticker {
-	all := IsEqual(symbols, nil) || (symbols == false) || IsEqual(symbols, 0) || (symbols == "")
+func (this *BaseExchange) FilterTickersBySymbol(tickers map[string]Ticker, symbols []string) map[string]Ticker {
+	all := symbols == nil
 	out := make(map[string]Ticker, len(tickers))
 	for _, t := range tickers {
-		if (t.Symbol != nil) && (all || this.InArray(*t.Symbol, symbols)) {
+		if (t.Symbol != nil) && (all || slices.Contains(symbols, *t.Symbol)) {
 			out[*t.Symbol] = t
 		}
 	}
@@ -472,8 +475,9 @@ func withDictFee(m map[string]any) map[string]any {
 // OHLCVFromList builds an OHLCV from a parsed [ts, o, h, l, c, v] row (nil elements read as 0);
 // the row itself is kept so OHLCVToList returns it unchanged.
 func OHLCVFromList(data any) OHLCV {
-	o := OHLCV{row: data}
+	o := OHLCV{}
 	if row, ok := data.([]any); ok {
+		o.row = row
 		if ts := SafeInt64Typed(row, 0); ts != nil {
 			o.Timestamp = *ts
 		}
@@ -487,7 +491,7 @@ func OHLCVFromList(data any) OHLCV {
 }
 
 // OHLCVToList is the inverse of OHLCVFromList.
-func OHLCVToList(o OHLCV) any {
+func OHLCVToList(o OHLCV) []any {
 	if o.row != nil {
 		return o.row
 	}
@@ -681,7 +685,10 @@ func WatchResolved[T any](v any) T {
 		}
 	case map[string]any:
 	case bool:
-		return any(IsTrue(v)).(T)
+		if b, ok := v.(*bool); ok {
+			return any(b != nil && *b).(T)
+		}
+		return zero
 	case *string:
 		if s, ok := v.(string); ok {
 			return any(&s).(T)
@@ -933,21 +940,21 @@ func DepositWithdrawFeeFromMap(data any) DepositWithdrawFee {
 	return res
 }
 func DepositWithdrawFeeToMap(v DepositWithdrawFee) map[string]any {
-	var withdraw any = map[string]any{"fee": nil, "percentage": nil}
+	var withdraw map[string]any = map[string]any{"fee": nil, "percentage": nil}
 	if v.Withdraw != nil {
 		withdraw = StructToMap(*v.Withdraw)
 	}
-	var deposit any = map[string]any{"fee": nil, "percentage": nil}
+	var deposit map[string]any = map[string]any{"fee": nil, "percentage": nil}
 	if v.Deposit != nil {
 		deposit = StructToMap(*v.Deposit)
 	}
 	networks := make(map[string]any, len(v.Networks))
 	for k, n := range v.Networks {
-		var netWithdraw any = map[string]any{"fee": nil, "percentage": nil}
+		var netWithdraw map[string]any = map[string]any{"fee": nil, "percentage": nil}
 		if n.Withdraw != nil {
 			netWithdraw = StructToMap(*n.Withdraw)
 		}
-		var netDeposit any = map[string]any{"fee": nil, "percentage": nil}
+		var netDeposit map[string]any = map[string]any{"fee": nil, "percentage": nil}
 		if n.Deposit != nil {
 			netDeposit = StructToMap(*n.Deposit)
 		}
@@ -1037,7 +1044,17 @@ func OrderBookL3ToMap(ob OrderBookL3) map[string]any {
 		}
 		list := make([]any, len(rows))
 		for i, row := range rows {
-			list[i] = []any{derefScalar(row.Price), derefScalar(row.Amount), derefScalar(row.OrderId)}
+			entry := []any{nil, nil, nil}
+			if row.Price != nil {
+				entry[0] = *row.Price
+			}
+			if row.Amount != nil {
+				entry[1] = *row.Amount
+			}
+			if row.OrderId != nil {
+				entry[2] = *row.OrderId
+			}
+			list[i] = entry
 		}
 		m[side] = list
 	}
@@ -1066,7 +1083,11 @@ func BalanceToMap(v Balance) map[string]any {
 func floatPtrMapToAny(in map[string]*float64) map[string]any {
 	out := make(map[string]any, len(in))
 	for k, v := range in {
-		out[k] = derefScalar(v)
+		if v != nil {
+			out[k] = *v
+		} else {
+			out[k] = nil
+		}
 	}
 	return out
 }
@@ -1081,11 +1102,17 @@ func BalancesFromMap(data any) Balances {
 func BalancesToMap(b Balances) map[string]any {
 	m := map[string]any{
 		"info":      b.Info,
-		"timestamp": derefScalar(b.Timestamp),
-		"datetime":  derefScalar(b.Datetime),
+		"timestamp": nil,
+		"datetime":  nil,
 		"free":      floatPtrMapToAny(b.Free),
 		"used":      floatPtrMapToAny(b.Used),
 		"total":     floatPtrMapToAny(b.Total),
+	}
+	if b.Timestamp != nil {
+		m["timestamp"] = *b.Timestamp
+	}
+	if b.Datetime != nil {
+		m["datetime"] = *b.Datetime
 	}
 	if b.Debt != nil {
 		m["debt"] = floatPtrMapToAny(b.Debt)
@@ -1297,8 +1324,17 @@ func MarketInterfaceToMap(mi MarketInterface) map[string]any {
 	m["quote"] = m["quoteCurrency"]
 	delete(m, "baseCurrency")
 	delete(m, "quoteCurrency")
+	// an absent symbol / base / quote is "" on the struct and nil in the map form
+	for _, k := range []string{"symbol", "base", "quote"} {
+		if m[k] == "" {
+			m[k] = nil
+		}
+	}
 	if mi.Quanto == nil {
 		delete(m, "quanto")
+	}
+	if mi.MarketId == nil {
+		delete(m, "marketId")
 	}
 	return m
 }
@@ -1342,7 +1378,20 @@ func MapSliceFromList(data any) []map[string]any {
 	if data == nil {
 		return nil
 	}
-	return NewMapArray(data)
+	if typed, ok := data.([]map[string]any); ok {
+		return typed
+	}
+	list, ok := data.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]map[string]any, len(list))
+	for i, item := range list {
+		if m, ok := item.(map[string]any); ok {
+			out[i] = m
+		}
+	}
+	return out
 }
 func MapSliceToList(s []map[string]any) []any {
 	if s == nil {
@@ -1368,6 +1417,18 @@ func StringSliceToList(s []string) []any {
 	out := make([]any, len(s))
 	for i, v := range s {
 		out[i] = v
+	}
+	return out
+}
+
+// AnyMatrixToList boxes a [][]any as the []any of rows every list reader of a map member assumes.
+func AnyMatrixToList(rows [][]any) []any {
+	if rows == nil {
+		return nil
+	}
+	out := make([]any, len(rows))
+	for i, row := range rows {
+		out[i] = row
 	}
 	return out
 }

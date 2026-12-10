@@ -54,7 +54,7 @@ public partial class BaseExchange
     }
 
     public string stringToBase64(object pt) => StringToBase64(pt);
-    public static string StringToBase64(object pt)
+    private static string StringToBase64(object pt)
     {
         var plainText = (string)pt;
         var plainTextBytes = System.Text.Encoding.UTF8.GetBytes(plainText);
@@ -69,9 +69,7 @@ public partial class BaseExchange
         return base64EncodedBytes;
     }
 
-    public byte[] base58ToBinary(object pt) => Base58ToBinary(pt);
-
-    public static byte[] Base58ToBinary(object pt)
+    public byte[] base58ToBinary(object pt)
     {
         return Base58.Decode(pt as string);
     }
@@ -128,57 +126,6 @@ public partial class BaseExchange
     //     return result;
     //     // return (string)a + (string)b; // stub
     // }
-
-    public byte[] binaryConcatArray(object arrays2)
-    {
-        // if (byteArrays is not IList arrays)
-        // {
-        //     throw new ArgumentException("Input must be an array or collection of byte arrays.", nameof(byteArrays));
-        // }
-
-        var arrays = (IList<object>)arrays2;
-        // Determine total length
-        int totalLength = 0;
-        foreach (var item in arrays)
-        {
-            // if (item is not byte[] array)
-            // {
-            //     throw new ArgumentException("All elements in the collection must be byte arrays.", nameof(byteArrays));
-            // }
-            byte[] bytesItem;
-            if (item is string)
-            {
-                bytesItem = Encoding.ASCII.GetBytes(item as string);
-            }
-            else
-            {
-                bytesItem = (byte[])item;
-            }
-            totalLength += ((byte[])bytesItem).Length;
-        }
-
-        // Concatenate arrays
-        byte[] result = new byte[totalLength];
-        int offset = 0;
-
-        foreach (var item in arrays)
-        {
-            byte[] bytesItem;
-            if (item is string)
-            {
-                bytesItem = Encoding.ASCII.GetBytes(item as string);
-            }
-            else
-            {
-                bytesItem = (byte[])item;
-            }
-            byte[] array = (byte[])bytesItem;
-            Buffer.BlockCopy(array, 0, result, offset, array.Length);
-            offset += array.Length;
-        }
-
-        return result;
-    }
 
     // BitConverter.GetBytes + range slice → byte[] on the only return path
     public byte[] numberToBE(object n2, object size2 = null)
@@ -238,26 +185,14 @@ public partial class BaseExchange
         return Convert.ToBase64String(buff);
     }
 
-    public byte[] stringToBinary(string buff) => StringToBinary(buff);
-
-    public static byte[] StringToBinary(string buff)
+    public byte[] stringToBinary(string buff)
     {
         return Encoding.UTF8.GetBytes(buff);
     }
 
     public string binaryToString(object buff)
     {
-        return BinaryToString(buff);
-    }
-
-    public static string BinaryToString(object buff)
-    {
         return Encoding.UTF8.GetString(buff as byte[]);
-    }
-
-    public string encode(object data)
-    {
-        return (string)data; // stub for python
     }
 
     public string decode(object data)
@@ -412,7 +347,7 @@ public partial class BaseExchange
     public static string Base64urlEncode(object s)
     {
         char[] padding = { '=' };
-        string str = (s is string) ? Exchange.StringToBase64(s as string) : Exchange.BinaryToBase64(s as byte[]);
+        string str = (s is string) ? StringToBase64(s as string) : Exchange.BinaryToBase64(s as byte[]);
         string returnValue = str.TrimEnd(padding).Replace('+', '-').Replace('/', '_');
         return returnValue;
     }

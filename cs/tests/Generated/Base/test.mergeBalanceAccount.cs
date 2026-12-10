@@ -24,31 +24,31 @@ public partial class BaseTest
             };
             Dictionary<string, object> result = new Dictionary<string, object>() {};
             result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free"), "1"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free") == "1"));
             Dictionary<string, object> btcAccount2 = new Dictionary<string, object>() {
                 { "free", "2" },
                 { "used", "0.25" },
                 { "total", "2.25" },
             };
             result = exchange.extend(exchange.mergeBalanceAccount(result, "BTC", btcAccount2));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free"), "3"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "used"), "0.75"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "total"), "2.25"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "debt"), "0.1"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "free") == "3"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "used") == "0.75"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "total") == "2.25"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("BTC") ? result["BTC"] : null), "debt") == "0.1"));
             Dictionary<string, object> usdtAccount = new Dictionary<string, object>() {
                 { "free", "5" },
             };
             result = exchange.extend(exchange.mergeBalanceAccount(result, "USDT", usdtAccount));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "free"), "5"));
-            Assert(isEqual(exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "used"), null));
+            Assert((exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "free") == "5"));
+            Assert((exchange.safeString((result != null && result.ContainsKey("USDT") ? result["USDT"] : null), "used") == null));
             List<object> keys = new List<object>(((IDictionary<string,object>)result).Keys);
             Assert((keys.Count == 2));
             // the merged dict is a regular safeBalance input. safeBalance parses to a number,
             // and each port spells that number differently (JS "3", PHP "3.0"), so Assert on
             // the parsed value rather than on its string form
-            Dictionary<string, object> balance = toDict(exchange.safeBalance(result));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("BTC") ? balance["BTC"] : null), "free"), exchange.parseNumber("3")));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("free") ? balance["free"] : null), "USDT"), exchange.parseNumber("5")));
-            Assert(isEqual(exchange.safeNumber((balance != null && balance.ContainsKey("debt") ? balance["debt"] : null), "BTC"), exchange.parseNumber("0.1")));
+            Dictionary<string, object> balance = exchange.safeBalance(result);
+            Assert((exchange.safeNumber((balance != null && balance.ContainsKey("BTC") ? balance["BTC"] : null), "free") == exchange.parseNumber("3")));
+            Assert((exchange.safeNumber((balance != null && balance.ContainsKey("free") ? balance["free"] : null), "USDT") == exchange.parseNumber("5")));
+            Assert((exchange.safeNumber((balance != null && balance.ContainsKey("debt") ? balance["debt"] : null), "BTC") == exchange.parseNumber("0.1")));
         }
 }

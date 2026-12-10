@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class FundingRate extends TypedMap {
@@ -28,24 +29,28 @@ public final class FundingRate extends TypedMap {
     @SuppressWarnings("unchecked")
     public FundingRate(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.fundingRate = TypeHelper.safeFloat(data, "fundingRate");
-        this.markPrice = TypeHelper.safeFloat(data, "markPrice");
-        this.indexPrice = TypeHelper.safeFloat(data, "indexPrice");
-        this.interestRate = TypeHelper.safeFloat(data, "interestRate");
-        this.estimatedSettlePrice = TypeHelper.safeFloat(data, "estimatedSettlePrice");
-        this.fundingTimestamp = TypeHelper.safeInteger(data, "fundingTimestamp");
-        this.fundingDatetime = TypeHelper.safeString(data, "fundingDatetime");
-        this.nextFundingTimestamp = TypeHelper.safeInteger(data, "nextFundingTimestamp");
-        this.nextFundingDatetime = TypeHelper.safeString(data, "nextFundingDatetime");
-        this.nextFundingRate = TypeHelper.safeFloat(data, "nextFundingRate");
-        this.previousFundingTimestamp = TypeHelper.safeInteger(data, "previousFundingTimestamp");
-        this.previousFundingDatetime = TypeHelper.safeString(data, "previousFundingDatetime");
-        this.previousFundingRate = TypeHelper.safeFloat(data, "previousFundingRate");
-        this.interval = TypeHelper.safeString(data, "interval");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.fundingRate = TypeHelper.safeFloat(this.raw, "fundingRate");
+        this.markPrice = TypeHelper.safeFloat(this.raw, "markPrice");
+        this.indexPrice = TypeHelper.safeFloat(this.raw, "indexPrice");
+        this.interestRate = TypeHelper.safeFloat(this.raw, "interestRate");
+        this.estimatedSettlePrice = TypeHelper.safeFloat(this.raw, "estimatedSettlePrice");
+        this.fundingTimestamp = TypeHelper.safeInteger(this.raw, "fundingTimestamp");
+        this.fundingDatetime = this.raw.get("fundingDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.nextFundingTimestamp = TypeHelper.safeInteger(this.raw, "nextFundingTimestamp");
+        this.nextFundingDatetime = this.raw.get("nextFundingDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.nextFundingRate = TypeHelper.safeFloat(this.raw, "nextFundingRate");
+        this.previousFundingTimestamp = TypeHelper.safeInteger(this.raw, "previousFundingTimestamp");
+        this.previousFundingDatetime = this.raw.get("previousFundingDatetime") instanceof String s && !s.isEmpty() ? s : null;
+        this.previousFundingRate = TypeHelper.safeFloat(this.raw, "previousFundingRate");
+        this.interval = this.raw.get("interval") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

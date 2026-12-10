@@ -916,7 +916,7 @@ class woo extends Exchange {
         //         "isMaker": 0
         //     }
         //
-        $isFromFetchOrder = (is_array($trade) && array_key_exists('id' ?? '', $trade));
+        $isFromFetchOrder = ($this->safe_string($trade, 'id') !== null);
         $timestampString = $this->safe_string_2($trade, 'executed_timestamp', 'executedTimestamp');
         $timestamp = null;
         if ($timestampString !== null) {
@@ -932,7 +932,7 @@ class woo extends Exchange {
         $price = $this->safe_string_2($trade, 'executed_price', 'executedPrice');
         $amount = $this->safe_string_2($trade, 'executed_quantity', 'executedQuantity');
         $order_id = $this->safe_string_2($trade, 'order_id', 'orderId');
-        $fee = $this->parse_token_and_fee_temp($trade, array( 'fee_asset', 'feeAsset' ), array( 'fee' ));
+        $fee = $this->parse_token_and_fee_temp($this->extend(array(), $trade), array( 'fee_asset', 'feeAsset' ), array( 'fee' ));
         $cost = Precise::string_mul($price, $amount);
         $side = $this->safe_string_lower($trade, 'side');
         $id = $this->safe_string($trade, 'id');
@@ -958,7 +958,7 @@ class woo extends Exchange {
         ), $marketResolved);
     }
 
-    public function parse_token_and_fee_temp(array $item, array $feeTokenKeys, array $feeAmountKeys) {
+    public function parse_token_and_fee_temp(array $item, array $feeTokenKeys, array $feeAmountKeys): ?array {
         $feeCost = $this->safe_string_n($item, $feeAmountKeys);
         $fee = null;
         if ($feeCost !== null) {
@@ -1196,8 +1196,8 @@ class woo extends Exchange {
     public function parse_currency(array $rawCurrency): array {
         $currencyId = $this->safe_string($rawCurrency, '_coin_id');
         $code = $this->safe_currency_code($currencyId);
-        $tokensByNetworkId = $this->index_by($rawCurrency['_tokens_by_id'], 'network');
-        $chainsByNetworkId = $this->index_by($rawCurrency['_networks_by_id'], 'network');
+        $tokensByNetworkId = $this->index_by($this->safe_list($rawCurrency, '_tokens_by_id', array()), 'network');
+        $chainsByNetworkId = $this->index_by($this->safe_list($rawCurrency, '_networks_by_id', array()), 'network');
         $keys = is_array($chainsByNetworkId) ? array_keys($chainsByNetworkId) : array();
         $resultingNetworks = array();
         for ($j = 0; $j < count($keys); $j++) {
@@ -1409,7 +1409,7 @@ class woo extends Exchange {
         $isConditional = $isTrailing || $triggerPrice !== null || $hasStopLoss || $hasTakeProfit || ($this->safe_list($paramsMarginMode, 'childOrders') !== null);
         $isMarket = $orderType === 'MARKET';
         $timeInForce = $this->safe_string_lower($paramsMarginMode, 'timeInForce');
-        $postOnly = $this->is_post_only($isMarket, null, $paramsMarginMode);
+        $postOnly = $this->is_post_only($isMarket, false, $paramsMarginMode);
         $clientOrderIdKey = 'clientOrderId';
         if ($isConditional) {
             $clientOrderIdKey = 'clientAlgoOrderId';
@@ -2433,8 +2433,9 @@ class woo extends Exchange {
         //
         $data = $this->safe_dict($response, 'data', array());
         $rows = $this->safe_list($data, 'rows', array());
-        $first = $this->safe_dict($rows, 0);
-        if ($first === null) {
+        $first = $this->safe_dict($rows, 0, array());
+        $numRows = count($rows);
+        if ($numRows === 0) {
             throw new BadSymbol($this->id . ' fetchTicker() could not find ticker data for ' . $symbol);
         }
         $ticker = $this->extend(array( 'timestamp' => $this->safe_integer($response, 'timestamp') ), $first);
@@ -2916,7 +2917,7 @@ class woo extends Exchange {
         );
     }
 
-    public function get_asset_history_rows(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): mixed {
+    public function get_asset_history_rows(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
         if ($this->markets === null) {
             $this->load_markets();
         }
@@ -2978,7 +2979,8 @@ class woo extends Exchange {
         //     }
         //
         $data = $this->safe_dict($response, 'data', array());
-        return array( $currency, $this->safe_list($data, 'rows', array()) );
+        $rows = $this->safe_list($data, 'rows', array());
+        return $rows;
     }
 
     public function fetch_ledger(?string $code = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2993,9 +2995,11 @@ class woo extends Exchange {
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a ~@link https://docs.ccxt.com/?id=ledger-entry-structure ledger structure~
          */
-        $currencyRows = $this->get_asset_history_rows($code, $since, $limit, $params);
-        $currency = $this->safe_value($currencyRows, 0);
-        $rows = $this->safe_list($currencyRows, 1);
+        $rows = $this->get_asset_history_rows($code, $since, $limit, $params);
+        $currency = null;
+        if ($code !== null) {
+            $currency = $this->currency($code);
+        }
         return $this->parse_ledger($rows, $currency, $since, $limit, $params);
     }
 
@@ -3069,7 +3073,7 @@ class woo extends Exchange {
             $firstPart = $this->safe_string($parts, 0);
             $currencyId = $this->safe_string($parts, 1, $firstPart);
             if ($partsLength > 2) {
-                $currencyId .= '_' . $this->safe_string($parts, 2, '');
+                $currencyId = $this->safe_string($parts, 1, '') . '_' . $this->safe_string($parts, 2, '');
             }
             return $this->safe_currency($currencyId);
         }
@@ -3126,9 +3130,11 @@ class woo extends Exchange {
         $request = array(
             'type' => 'BALANCE',
         );
-        $currencyRows = $this->get_asset_history_rows($code, $since, $limit, $this->extend($request, $params));
-        $currency = $this->safe_value($currencyRows, 0);
-        $rows = $this->safe_list($currencyRows, 1, array());
+        $rows = $this->get_asset_history_rows($code, $since, $limit, $this->extend($request, $params));
+        $currency = null;
+        if ($code !== null) {
+            $currency = $this->currency($code);
+        }
         return $this->parse_transactions($rows, $currency, $since, $limit, $this->omit($params, 'tokenSide'));
     }
 
@@ -3446,7 +3452,7 @@ class woo extends Exchange {
         if ($this->markets === null) {
             $this->load_markets();
         }
-        $symbolResolved = ($symbol !== null) ? $this->market($symbol)['symbol'] : null;
+        $symbolResolved = ($symbol !== null) ? $this->safe_string($this->market($symbol), 'symbol') : null;
         $currency = $this->currency($code);
         $request = array(
             'token' => $currency['id'], // interest token that you want to repay
@@ -3567,7 +3573,7 @@ class woo extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
@@ -3691,7 +3697,7 @@ class woo extends Exchange {
         return $this->parse_incomes($rows, $market, $since, $limit);
     }
 
-    public function parse_funding_rate(mixed $fundingRate, ?array $market = null): array {
+    public function parse_funding_rate(?array $fundingRate, ?array $market = null): array {
         //
         //     {
         //         "symbol": "PERP_BTC_USDT",
@@ -3916,7 +3922,7 @@ class woo extends Exchange {
         return $this->filter_by_symbol_since_limit($sorted, $symbolValue, $since, $limit);
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): array {
         /**
          * set $hedged to true or false for a market
          *
@@ -4116,7 +4122,7 @@ class woo extends Exchange {
             return $this->v3PrivatePutFuturesLeverage($this->extend($request, $paramsMarginMode));
         } else {
             $marketType = $this->safe_string($market, 'type', '');
-            throw new NotSupported($this->id . ' fetchLeverage() is not supported for ' . $marketType . ' markets');
+            throw new NotSupported($this->id . ' setLeverage() is not supported for ' . $marketType . ' markets');
         }
     }
 

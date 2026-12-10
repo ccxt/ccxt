@@ -86,12 +86,12 @@ class weex(ccxt.async_support.weex):
             'streaming': {},
         })
 
-    def request_id(self) -> Str:
+    def request_id(self) -> int:
         self.lock_id()
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         self.unlock_id()
-        return self.number_to_string(requestId)
+        return requestId
 
     async def subscribe_public(self, messageHashes: list[str], channels: Strings, isContract: bool = False, params: dict = {}, subscription: dict = {}):
         id = self.request_id()
@@ -104,7 +104,7 @@ class weex(ccxt.async_support.weex):
             'method': method,
             'params': channels,
         }
-        subscriptionExtended = self.extend(subscription, {'id': id})
+        subscriptionExtended = self.extend(subscription, {'id': str(id)})
         type = 'spot'
         if isContract:
             type = 'contract'
@@ -127,7 +127,7 @@ class weex(ccxt.async_support.weex):
             'method': method,
             'params': [channel],
         }
-        subscriptionExtended = self.extend(subscription, {'id': id})
+        subscriptionExtended = self.extend(subscription, {'id': str(id)})
         return await self.watch(url, messageHash, self.deep_extend(message, params), subscribeHash, subscriptionExtended)
 
     def authenticate(self, url: str):
@@ -137,7 +137,9 @@ class weex(ccxt.async_support.weex):
         timestamp = str(self.nonce())
         payload = timestamp + '/v3/ws/private'
         signature = self.hmac(self.encode(payload), self.encode(self.secret), hashlib.sha256, 'base64')
-        originalHeaders = self.safe_dict(self.options['ws']['options'], 'headers')
+        wsOptions = self.safe_dict(self.options, 'ws', {})
+        wsInnerOptions = self.safe_dict(wsOptions, 'options', {})
+        originalHeaders = self.safe_dict(wsInnerOptions, 'headers', {})
         userAgent = self.safe_string(originalHeaders, 'User-Agent', 'ccxt')
         extendedOptions = {
             'ws': {
@@ -221,7 +223,7 @@ class weex(ccxt.async_support.weex):
             return result
         return self.filter_by_array(self.tickers, 'symbol', symbolsNormalized)
 
-    def un_watch_ticker(self, symbol: str, params={}) -> object:
+    async def un_watch_ticker(self, symbol: str, params: dict = {}) -> object:
         """
         unWatches a price ticker, a statistical calculation with the information calculated over the past 24 hours for all markets of a specific list
 
@@ -232,7 +234,7 @@ class weex(ccxt.async_support.weex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict: a `ticker structure <https://docs.ccxt.com/?id=ticker-structure>`
         """
-        return self.un_watch_tickers([symbol], params)
+        return await self.un_watch_tickers([symbol], params)
 
     async def un_watch_tickers(self, symbols: Strings = None, params: dict = {}) -> object:
         """
@@ -332,10 +334,8 @@ class weex(ccxt.async_support.weex):
         timestamp = self.safe_integer(ticker, 'C')
         close = self.safe_string(ticker, 'c')
         symbol = None
-        if market is None:
-            symbol = None
-        else:
-            symbol = market['symbol']
+        if market is not None:
+            symbol = self.safe_string(market, 'symbol')
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -362,7 +362,7 @@ class weex(ccxt.async_support.weex):
             'info': ticker,
         }, market)
 
-    def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
+    async def watch_trades(self, symbol: str, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
         get the list of most recent trades for a particular symbol
 
@@ -375,7 +375,7 @@ class weex(ccxt.async_support.weex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.watch_trades_for_symbols([symbol], since, limit, params)
+        return await self.watch_trades_for_symbols([symbol], since, limit, params)
 
     async def watch_trades_for_symbols(self, symbols: list[str], since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
         """
@@ -414,7 +414,7 @@ class weex(ccxt.async_support.weex):
             limitResolved = trades.getLimit(tradeSymbol, limit)
         return self.filter_by_since_limit(trades, since, limitResolved, 'timestamp', True)
 
-    def un_watch_trades(self, symbol: str, params={}) -> object:
+    async def un_watch_trades(self, symbol: str, params: dict = {}) -> object:
         """
         unsubscribes from the trades channel
 
@@ -425,7 +425,7 @@ class weex(ccxt.async_support.weex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        return self.un_watch_trades_for_symbols([symbol], params)
+        return await self.un_watch_trades_for_symbols([symbol], params)
 
     async def un_watch_trades_for_symbols(self, symbols: list[str], params: dict = {}) -> object:
         """
@@ -519,10 +519,8 @@ class weex(ccxt.async_support.weex):
         #
         timestamp = self.safe_integer(trade, 'T')
         symbol = None
-        if market is None:
-            symbol = None
-        else:
-            symbol = market['symbol']
+        if market is not None:
+            symbol = self.safe_string(market, 'symbol')
         isBuyerMaker = self.safe_bool(trade, 'm')  # m is the isBuyerMaker flag of the REST trades, true means the taker sold
         side = None
         takerOrMaker = None
@@ -563,7 +561,8 @@ class weex(ccxt.async_support.weex):
             'callerMethodName': 'watchOHLCV',
         })
         result = await self.watch_ohlcv_for_symbols([[symbol, timeframe]], since, limit, extendedParams)
-        return result[symbol][timeframe]
+        bySymbol = result[symbol]
+        return bySymbol[timeframe]
 
     async def watch_ohlcv_for_symbols(self, symbolsAndTimeframes: list[list[str]], since: Int = None, limit: Int = None, params: dict = {}):
         """
@@ -596,7 +595,7 @@ class weex(ccxt.async_support.weex):
             data = self.safe_list(symbolsAndTimeframes, i)
             symbolString = self.safe_string(data, 0, '')
             market = self.market(symbolString)
-            if market['type'] != firstMarket['type']:
+            if self.safe_string(market, 'type') != self.safe_string(firstMarket, 'type'):
                 raise BadRequest(self.id + ' ' + callerMethodName + ' market symbols must be of the same type')
             symbolString = self.safe_string(market, 'symbol', '')
             unifiedTimeframe = self.safe_string(data, 1, '1')
@@ -658,7 +657,7 @@ class weex(ccxt.async_support.weex):
             data = self.safe_list(symbolsAndTimeframes, i)
             symbolString = self.safe_string(data, 0, '')
             market = self.market(symbolString)
-            if market['type'] != firstMarket['type']:
+            if self.safe_string(market, 'type') != self.safe_string(firstMarket, 'type'):
                 raise BadRequest(self.id + ' ' + callerMethodName + ' market symbols must be of the same type')
             symbolString = self.safe_string(market, 'symbol', '')
             unifiedTimeframe = self.safe_string(data, 1, '1')
@@ -1006,19 +1005,17 @@ class weex(ccxt.async_support.weex):
         if market is None:
             return
         ticker = self.parse_ws_bid_ask(message, market)
-        symbol = market['symbol']
+        symbol = self.safe_string(market, 'symbol')
         if symbol is not None:
             self.bidsasks[symbol] = ticker
-        messageHash = 'bidask::' + symbol
-        client.resolve(ticker, messageHash)
+            messageHash = 'bidask::' + symbol
+            client.resolve(ticker, messageHash)
 
     def parse_ws_bid_ask(self, message: dict, market: Market = None) -> Ticker:
         timestamp = self.safe_integer(message, 'E')
         symbol = None
-        if market is None:
-            symbol = None
-        else:
-            symbol = market['symbol']
+        if market is not None:
+            symbol = self.safe_string(market, 'symbol')
         return self.safe_ticker({
             'symbol': symbol,
             'timestamp': timestamp,
@@ -1623,9 +1620,8 @@ class weex(ccxt.async_support.weex):
         if url.find('contract') >= 0:
             accountType = 'swap'
         messageHash = accountType + ':balance'
-        if not (accountType in self.balance):
-            self.balance[accountType] = {}
-        self.balance[accountType]['info'] = message
+        balance = self.safe_dict(self.balance, accountType, {})
+        balance['info'] = message
         balanceUpdates = self.safe_list(message, 'd', [])
         for i in range(0, len(balanceUpdates)):
             entry = self.safe_dict(balanceUpdates, i)
@@ -1636,11 +1632,11 @@ class weex(ccxt.async_support.weex):
             account['used'] = self.safe_string(entry, 'frozen')
             account['total'] = self.safe_string_2(entry, 'equity', 'legacyAmount')
             if code is not None:
-                self.balance[accountType][code] = account
+                balance[code] = account
         timestamp = self.safe_integer(message, 'E')
-        self.balance[accountType]['timestamp'] = timestamp
-        self.balance[accountType]['datetime'] = self.iso8601(timestamp)
-        self.balance[accountType] = self.safe_balance(self.balance[accountType])
+        balance['timestamp'] = timestamp
+        balance['datetime'] = self.iso8601(timestamp)
+        self.balance[accountType] = self.safe_balance(balance)
         client.resolve(self.balance[accountType], messageHash)
 
     async def watch_positions(self, symbols: Strings = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Position]:
@@ -1822,12 +1818,13 @@ class weex(ccxt.async_support.weex):
         unsubscribe = self.safe_bool(subscription, 'unsubscribe', False)
         if unsubscribe:
             subHashIsPrefix = self.safe_bool(subscription, 'subHashIsPrefix', False)
-            messageHashes = self.safe_list(subscription, 'messageHashes', [])
+            messageHashes = self.safe_string_list(subscription, ['messageHashes'])
             subHashes = self.safe_list(subscription, 'subMessageHashes', [])
-            for i in range(0, len(messageHashes)):
-                unSubHash = self.safe_string(messageHashes, i)
-                subHash = self.safe_string(subHashes, i)
-                self.clean_unsubscription(client, subHash, unSubHash, subHashIsPrefix)
+            if messageHashes is not None:
+                for i in range(0, len(messageHashes)):
+                    unSubHash = self.safe_string(messageHashes, i)
+                    subHash = self.safe_string(subHashes, i)
+                    self.clean_unsubscription(client, subHash, unSubHash, subHashIsPrefix)
             self.clean_cache(subscription)
         return message
 

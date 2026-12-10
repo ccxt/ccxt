@@ -54,7 +54,7 @@ class cex extends cex$1["default"] {
         const requestId = this.sum(this.safeInteger(this.options, 'requestId', 0), 1);
         this.options['requestId'] = requestId;
         this.unlockId();
-        return requestId.toString();
+        return requestId;
     }
     /**
      * @method
@@ -66,7 +66,7 @@ class cex extends cex$1["default"] {
      */
     async watchBalance(params = {}) {
         await this.authenticate(params);
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const url = this.safeString(this.urls['api'], 'ws', '');
         const subscribe = {
             'e': 'get-balance',
@@ -136,11 +136,13 @@ class cex extends cex$1["default"] {
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     async watchTrades(symbol, since = undefined, limit = undefined, params = {}) {
-        const currentSymbol = this.safeString(this.options['watchTrades'], 'symbol');
-        if (currentSymbol !== undefined && currentSymbol !== symbol) {
+        const currentSymbol = this.safeString(this.options['watchTrades'], 'symbol', '');
+        if (currentSymbol !== '' && currentSymbol !== symbol) {
             throw new errors.ArgumentsRequired(this.id + ' : this exchange only supports watching trades for one symbol per instance. You should either set .options["watchTrades"]["symbol"] to new symbol, or create a new instance');
         }
-        this.options['watchTrades']['symbol'] = symbol;
+        const watchTradesDict = this.extend({}, this.safeDict(this.options, 'watchTrades', {}));
+        watchTradesDict['symbol'] = symbol;
+        this.options['watchTrades'] = watchTradesDict;
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
@@ -196,7 +198,7 @@ class cex extends cex$1["default"] {
         //    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         //
         let tradeParts = trade;
-        if (!Array.isArray(trade)) {
+        if (typeof trade === 'string') {
             tradeParts = trade.split(':');
         }
         const side = this.safeString(tradeParts, 0);
@@ -232,6 +234,7 @@ class cex extends cex$1["default"] {
         this.handleTradesInner(client, message);
     }
     handleTradesInner(client, message) {
+        // elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
         const data = this.safeList(message, 'data', []);
         const symbol = this.safeString(this.options['watchTrades'], 'symbol');
         if (symbol === undefined) {
@@ -246,8 +249,7 @@ class cex extends cex$1["default"] {
         const dataLength = data.length;
         for (let i = 0; i < dataLength; i++) {
             const index = dataLength - 1 - i;
-            const rawTrade = data[index];
-            const parsed = this.parseWsOldTrade(rawTrade, market);
+            const parsed = this.parseWsOldTrade(data[index], market);
             stored.append(parsed);
         }
         const messageHash = 'trades';
@@ -287,7 +289,7 @@ class cex extends cex$1["default"] {
                 'data': [
                     market['baseId'], market['quoteId'],
                 ],
-                'oid': this.requestId(),
+                'oid': this.requestId().toString(),
             };
             subscriptionHash = 'ticker:' + symbolValue;
         }
@@ -346,7 +348,7 @@ class cex extends cex$1["default"] {
         }
         const market = this.market(symbol);
         const url = this.safeString(this.urls['api'], 'ws', '');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const request = this.extend({
             'e': 'ticker',
             'oid': messageHash,
@@ -369,7 +371,7 @@ class cex extends cex$1["default"] {
         //
         const data = this.safeDict(message, 'data', {});
         const ticker = this.parseWsTicker(data);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString(ticker, 'symbol');
         if (symbol === undefined) {
             return;
         }
@@ -459,7 +461,7 @@ class cex extends cex$1["default"] {
         }
         await this.authenticate();
         const url = this.safeString(this.urls['api'], 'ws', '');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const request = this.extend({
             'e': 'get-balance',
             'oid': messageHash,
@@ -487,7 +489,7 @@ class cex extends cex$1["default"] {
         await this.authenticate(params);
         const url = this.safeString(this.urls['api'], 'ws', '');
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         const messageHash = 'orders:' + symbolValue;
         const message = {
             'e': 'open-orders',
@@ -748,7 +750,7 @@ class cex extends cex$1["default"] {
         const data = this.safeDict(message, 'data', {});
         const isTransaction = this.safeString(message, 'e') === 'tx';
         const orderId = this.safeString2(data, 'id', 'order');
-        let remains = this.safeString(data, 'remains');
+        const remainsPrecision = this.safeString(data, 'remains');
         let baseId = this.safeString(data, 'symbol');
         let quoteId = this.safeString(data, 'symbol2');
         const pair = this.safeDict(data, 'pair');
@@ -763,38 +765,40 @@ class cex extends cex$1["default"] {
         }
         const symbol = base + '/' + quote;
         const market = this.safeMarket(symbol);
-        remains = this.currencyFromPrecision(base, remains);
+        const remains = this.currencyFromPrecision(base, remainsPrecision);
         if (this.orders === undefined) {
             const limit = this.safeInteger(this.options, 'ordersLimit', 1000);
             this.orders = new Cache.ArrayCacheBySymbolById(limit);
         }
         const storedOrders = this.orders;
         const ordersBySymbol = this.safeDict(storedOrders.hashmap, symbol, {});
-        let order = this.safeValue(ordersBySymbol, orderId);
+        let order = this.safeDict(ordersBySymbol, orderId);
         if (order === undefined) {
+            // market comes from safeMarket, so the parser never takes its undefined returns here
             order = this.parseWsOrderUpdate(data, market);
         }
-        order['remaining'] = remains;
+        const orderUpdate = {};
+        orderUpdate['remaining'] = remains;
         const canceled = this.safeBool(data, 'cancel', false);
         if (canceled) {
-            order['status'] = 'canceled';
+            orderUpdate['status'] = 'canceled';
         }
         if (isTransaction) {
-            order['status'] = 'closed';
+            orderUpdate['status'] = 'closed';
         }
         const fee = this.safeNumber(data, 'fee');
         if (fee !== undefined) {
-            order['fee'] = {
+            orderUpdate['fee'] = {
                 'cost': fee,
                 'currency': quote,
                 'rate': undefined,
             };
         }
         const timestamp = this.safeInteger(data, 'time');
-        order['timestamp'] = timestamp;
-        order['datetime'] = this.iso8601(timestamp);
-        order = this.safeOrder(order);
-        storedOrders.append(order);
+        orderUpdate['timestamp'] = timestamp;
+        orderUpdate['datetime'] = this.iso8601(timestamp);
+        const parsedOrder = this.safeOrder(this.extend(order, orderUpdate));
+        storedOrders.append(parsedOrder);
         const messageHash = 'orders:' + symbol;
         client.resolve(storedOrders, messageHash);
     }
@@ -842,14 +846,16 @@ class cex extends cex$1["default"] {
             if (market === undefined) {
                 return undefined;
             }
-            remaining = this.currencyFromPrecision(market['base'], remainsPrecision);
+            const remainingBase = this.safeString(market, 'base', '');
+            remaining = this.currencyFromPrecision(remainingBase, remainsPrecision);
         }
         const amount = this.safeString(order, 'amount');
         if (!isTransaction) {
             if (market === undefined) {
                 return undefined;
             }
-            this.currencyFromPrecision(market['base'], amount);
+            const amountBase = this.safeString(market, 'base', '');
+            this.currencyFromPrecision(amountBase, amount);
         }
         let baseId = this.safeString(order, 'symbol');
         let quoteId = this.safeString(order, 'symbol2');
@@ -916,7 +922,7 @@ class cex extends cex$1["default"] {
             return undefined;
         }
         const precise = new Precise["default"](amount);
-        precise.decimals = this.sum(precise.decimals, scale);
+        precise.decimals = this.sum(precise.decimals, this.safeInteger([scale], 0, 0));
         precise.reduce();
         return precise.toString();
     }
@@ -948,9 +954,8 @@ class cex extends cex$1["default"] {
         }
         const myOrders = this.orders;
         for (let i = 0; i < rawOrders.length; i++) {
-            const rawOrder = rawOrders[i];
             const market = this.safeMarket(symbol);
-            const order = this.parseOrder(rawOrder, market);
+            const order = this.parseOrder(this.safeDict(rawOrders, i, {}), market);
             order['status'] = 'open';
             myOrders.append(order);
         }
@@ -990,7 +995,7 @@ class cex extends cex$1["default"] {
                 'subscribe': true,
                 'depth': depth,
             },
-            'oid': this.requestId(),
+            'oid': this.requestId().toString(),
         };
         const request = this.deepExtend(subscribe, params);
         const orderbook = await this.watch(url, messageHash, request, messageHash);
@@ -1038,9 +1043,11 @@ class cex extends cex$1["default"] {
         const snapshot = this.parseOrderBook(data, symbol, timestamp, 'bids', 'asks');
         snapshot['nonce'] = incrementalId;
         orderbook.reset(snapshot);
-        this.options['orderbook'][symbol] = {
+        const orderbookOptions = this.safeDict(this.options, 'orderbook', {});
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId,
         };
+        this.options['orderbook'] = orderbookOptions;
         client.resolve(orderbook, messageHash);
     }
     pairToSymbol(pair) {
@@ -1297,14 +1304,14 @@ class cex extends cex$1["default"] {
             'order_id': id.toString(),
         }, params);
         const url = this.safeString(this.urls['api'], 'ws', '');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const request = {
             'e': 'get-order',
             'oid': messageHash,
             'data': data,
         };
         const response = await this.watch(url, messageHash, request, messageHash);
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1327,7 +1334,7 @@ class cex extends cex$1["default"] {
         await this.authenticate();
         const market = this.market(symbol);
         const url = this.safeString(this.urls['api'], 'ws', '');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const data = this.extend({
             'pair': [market['baseId'], market['quoteId']],
         }, params);
@@ -1363,7 +1370,7 @@ class cex extends cex$1["default"] {
         await this.authenticate();
         const market = this.market(symbol);
         const url = this.safeString(this.urls['api'], 'ws', '');
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const data = this.extend({
             'pair': [market['baseId'], market['quoteId']],
             'amount': amount,
@@ -1376,7 +1383,7 @@ class cex extends cex$1["default"] {
             'data': data,
         };
         const rawOrder = await this.watch(url, messageHash, request, messageHash);
-        return this.parseOrder(rawOrder, market);
+        return this.parseOrder(this.extend({}, rawOrder), market);
     }
     /**
      * @method
@@ -1411,7 +1418,7 @@ class cex extends cex$1["default"] {
             'price': price,
             'order_id': id,
         }, params);
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const url = this.safeString(this.urls['api'], 'ws', '');
         const request = {
             'e': 'cancel-replace-order',
@@ -1419,7 +1426,7 @@ class cex extends cex$1["default"] {
             'data': data,
         };
         const response = await this.watch(url, messageHash, request, messageHash, messageHash);
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1443,7 +1450,7 @@ class cex extends cex$1["default"] {
         const data = this.extend({
             'order_id': id,
         }, params);
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const url = this.safeString(this.urls['api'], 'ws', '');
         const request = {
             'e': 'cancel-order',
@@ -1451,7 +1458,7 @@ class cex extends cex$1["default"] {
             'data': data,
         };
         const response = await this.watch(url, messageHash, request, messageHash, messageHash);
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -1471,7 +1478,7 @@ class cex extends cex$1["default"] {
             await this.loadMarkets();
         }
         await this.authenticate();
-        const messageHash = this.requestId();
+        const messageHash = this.requestId().toString();
         const data = this.extend({
             'cancel-orders': ids,
         }, params);

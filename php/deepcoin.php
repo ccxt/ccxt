@@ -380,11 +380,10 @@ class deepcoin extends Exchange {
         $instType = $this->safe_string($params, 'instType');
         $paramsOmitted = $this->omit($params, 'instType');
         $type = $this->safe_string($paramsOmitted, 'type');
-        $paramsExtended = $paramsOmitted;
         if (($type === null) && ($instType !== null)) {
-            $paramsExtended = $this->extend($paramsOmitted, array( 'type' => $instType ));
+            return parent::handle_market_type_and_params($methodName, $market, $this->extend($paramsOmitted, array( 'type' => $instType )), $defaultValue);
         }
-        return parent::handle_market_type_and_params($methodName, $market, $paramsExtended, $defaultValue);
+        return parent::handle_market_type_and_params($methodName, $market, $paramsOmitted, $defaultValue);
     }
 
     public function convert_to_instrument_type(?string $type): ?string {
@@ -521,7 +520,11 @@ class deepcoin extends Exchange {
         $isLinear = null;
         if ($swap) {
             $isLinear = ($quoteId !== 'USD');
-            $settleId = $isLinear ? $quoteId : $baseId;
+            if ($isLinear) {
+                $settleId = $quoteId;
+            } else {
+                $settleId = $baseId;
+            }
             $settle = $this->safe_currency_code($settleId);
             if ($settle === null) {
                 return null;
@@ -590,7 +593,8 @@ class deepcoin extends Exchange {
 
     public function set_markets(mixed $markets, mixed $currencies = null) {
         $result = parent::set_markets($markets, $currencies);
-        $symbols = is_array($result) ? array_keys($result) : array();
+        $resultCopy = $this->extend(array(), $result);
+        $symbols = is_array($resultCopy) ? array_keys($resultCopy) : array();
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $market = $this->safe_dict($result, $symbol, array());
@@ -691,7 +695,10 @@ class deepcoin extends Exchange {
             $request['after'] = $until;
         }
         $calculateUntil = $this->safe_bool($paramsPaginate, 'calculateUntil', false);
-        $keysToOmit = ($calculateUntil) ? array( 'price', 'until', 'calculateUntil' ) : array( 'price', 'until' );
+        $keysToOmit = array( 'price', 'until' );
+        if ($calculateUntil) {
+            $keysToOmit[] = 'calculateUntil';
+        }
         $paramsOmitted = $this->omit($paramsPaginate, $keysToOmit);
         if ($calculateUntil) {
             if ($since !== null) {
@@ -700,11 +707,14 @@ class deepcoin extends Exchange {
                 $duration = $this->parse_timeframe($timeframe);
                 $numberOfCandles = ($limit === null) ? $maxLimit : $limit;
                 $endTime = $this->parse_to_int($since . ($duration * $numberOfCandles) * 1000);
-                if ($until !== null) {
-                    $endTime = min($endTime, $until);
+                if (($until !== null) && ($until < $endTime)) {
+                    $endTime = $until;
                 }
                 $now = $this->milliseconds();
-                $request['after'] = min($endTime, $now);
+                if ($now < $endTime) {
+                    $endTime = $now;
+                }
+                $request['after'] = $endTime;
             }
         }
         $response = null;
@@ -793,7 +803,7 @@ class deepcoin extends Exchange {
         $timestamp = $this->safe_integer_omit_zero($ticker, 'ts');
         $marketId = $this->safe_string($ticker, 'instId');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
         $quoteVolume = $this->safe_string($ticker, 'volCcy24h');
@@ -1546,7 +1556,7 @@ class deepcoin extends Exchange {
             $response = $this->privatePostDeepcoinTradeOrder($request);
         }
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function create_order_request(?string $symbol, string $type, string $side, ?float $amount, ?float $price = null, $params = array()): array {
@@ -1778,17 +1788,15 @@ class deepcoin extends Exchange {
 
     public function handle_type_post_only_and_time_in_force(?string $type, array $params): array {
         list($postOnly, $paramsPostOnly) = $this->handle_post_only($type === 'market', $type === 'post_only', $params);
-        $typePostOnly = $type;
-        if ($postOnly) {
-            $typePostOnly = 'post_only';
-        }
         $timeInForce = $this->handle_time_in_force($paramsPostOnly);
         $paramsOmitted = $this->omit($paramsPostOnly, 'timeInForce');
-        $typeValue = $typePostOnly;
         if ($timeInForce === 'IOC') {
-            $typeValue = 'ioc';
+            return array( 'ioc', $paramsOmitted );
         }
-        return array( $typeValue, $paramsOmitted );
+        if ($postOnly) {
+            return array( 'post_only', $paramsOmitted );
+        }
+        return array( $type, $paramsOmitted );
     }
 
     public function create_market_order_with_cost(string $symbol, string $side, float $cost, $params = array()): array {
@@ -1899,7 +1907,7 @@ class deepcoin extends Exchange {
         //
         $data = $this->safe_list($response, 'data', array());
         $entry = $this->safe_dict($data, 0, array());
-        return $this->parse_order($entry, $market);
+        return $this->parse_order($this->extend(array(), $entry), $market);
     }
 
     public function fetch_open_order(string $id, ?string $symbol = null, $params = array()): array {
@@ -1931,7 +1939,7 @@ class deepcoin extends Exchange {
             throw new OrderNotFound($this->id . ' fetchOpenOrder() could not find order id ' . $id);
         }
         $entry = $this->safe_dict($data, 0, array());
-        return $this->parse_order($entry, $market);
+        return $this->parse_order($this->extend(array(), $entry), $market);
     }
 
     public function fetch_canceled_and_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -2136,7 +2144,7 @@ class deepcoin extends Exchange {
         $paramsOmitted = $this->omit($params, 'trigger');
         $response = null;
         if ($trigger) {
-            $request['instType'] = $this->convert_to_instrument_type($market['type']);
+            $request['instType'] = $this->convert_to_instrument_type($this->safe_string($market, 'type'));
             //
             //     {
             //         "code": "0",
@@ -2255,7 +2263,7 @@ class deepcoin extends Exchange {
             $response = $this->privatePostDeepcoinTradeCancelOrder($this->extend($request, $params));
         }
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->extend(array(), $data), $market);
     }
 
     public function cancel_all_orders(?string $symbol = null, $params = array()): array {
@@ -2321,15 +2329,11 @@ class deepcoin extends Exchange {
         $request = array(
             'OrderSysID' => $id,
         );
-        $market = null;
-        $symbolResolved = null;
-        if ($symbol !== null) {
-            $market = $this->market($symbol);
-            if ($this->safe_bool($market, 'spot', false)) {
-                throw new NotSupported($this->id . ' editOrder() is not supported for spot markets');
-            }
-            $symbolResolved = $market['symbol'];
+        $market = $this->market($symbol);
+        if ($this->safe_bool($market, 'spot', false)) {
+            throw new NotSupported($this->id . ' editOrder() is not supported for spot markets');
         }
+        $symbolResolved = $this->safe_string($market, 'symbol');
         $stopLossPrice = $this->safe_number($params, 'stopLossPrice');
         $takeProfitPrice = $this->safe_number($params, 'takeProfitPrice');
         $isTPSL = ($stopLossPrice !== null) || ($takeProfitPrice !== null);
@@ -2339,10 +2343,10 @@ class deepcoin extends Exchange {
                 throw new BadRequest($this->id . ' editOrder() with stopLossPrice or takeProfitPrice cannot have price or amount. Either use stopLossPrice/takeProfitPrice or price/amount to edit order.');
             }
             if ($stopLossPrice !== null) {
-                $request['slTriggerPx'] = ($symbolResolved !== '') ? $this->price_to_precision($symbolResolved, $stopLossPrice) : $this->number_to_string($stopLossPrice);
+                $request['slTriggerPx'] = ($symbolResolved !== null) ? $this->price_to_precision($symbolResolved, $stopLossPrice) : $this->number_to_string($stopLossPrice);
             }
             if ($takeProfitPrice !== null) {
-                $request['tpTriggerPx'] = ($symbolResolved !== '') ? $this->price_to_precision($symbolResolved, $takeProfitPrice) : $this->number_to_string($takeProfitPrice);
+                $request['tpTriggerPx'] = ($symbolResolved !== null) ? $this->price_to_precision($symbolResolved, $takeProfitPrice) : $this->number_to_string($takeProfitPrice);
             }
             $paramsOmitted = $this->omit($params, array( 'stopLossPrice', 'takeProfitPrice' ));
             $response = $this->privatePostDeepcoinTradeReplaceOrderSltp($this->extend($request, $paramsOmitted));
@@ -2364,7 +2368,7 @@ class deepcoin extends Exchange {
             $response = $this->privatePostDeepcoinTradeReplaceOrder($this->extend($request, $params));
         }
         $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data);
+        return $this->parse_order($this->extend(array(), $data));
     }
 
     public function cancel_orders(array $ids, ?string $symbol = null, $params = array()): array {
@@ -2557,14 +2561,15 @@ class deepcoin extends Exchange {
             $this->load_markets();
         }
         $market = $this->market($symbol);
-        $instrumentType = $this->convert_to_instrument_type($market['type']);
+        $marketSymbol = $this->safe_string($market, 'symbol', '');
+        $instrumentType = $this->convert_to_instrument_type($this->safe_string($market, 'type'));
         $request = array(
             'instType' => $instrumentType,
             'instId' => $market['id'],
         );
         $response = $this->privateGetDeepcoinAccountPositions($this->extend($request, $params));
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_positions($data, array( $market['symbol'] ));
+        return $this->parse_positions($data, array( $marketSymbol ));
     }
 
     public function fetch_positions(?array $symbols = null, $params = array()): array {
@@ -2839,7 +2844,7 @@ class deepcoin extends Exchange {
         return $this->parse_funding_rate($entry, $market);
     }
 
-    public function parse_funding_rate(mixed $contract, ?array $market = null): array {
+    public function parse_funding_rate(?array $contract, ?array $market = null): array {
         //
         //     {
         //         "instrumentId": "ETHUSDT",
@@ -2924,7 +2929,7 @@ class deepcoin extends Exchange {
         return $this->parse_funding_rate_histories($rows, $market, $since, $limit);
     }
 
-    public function parse_funding_rate_history(mixed $info, ?array $market = null): array {
+    public function parse_funding_rate_history(array $info, ?array $market = null): array {
         //
         //     {
         //         "instrumentID": "ETHUSD",
@@ -3080,7 +3085,7 @@ class deepcoin extends Exchange {
             $response = $this->privatePostDeepcoinTradeClosePositionByIds($this->extend($request, $paramsOmitted));
         }
         $data = $this->safe_list($response, 'data', array());
-        return $this->parse_order($data, $market);
+        return $this->parse_order($this->safe_dict($data, 0, array()), $market);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -3110,9 +3115,10 @@ class deepcoin extends Exchange {
             );
             $requestBody = null;
             if ($method !== 'GET') {
-                $requestBody = $this->json($params);
+                $body = $this->json($params);
                 $privateHeaders['Content-Type'] = 'application/json';
-                $payload .= $requestBody;
+                $payload .= $body;
+                $requestBody = $body;
             }
             $signature = $this->hmac($this->encode($payload), $this->encode($this->secret), 'sha256', 'base64');
             $privateHeaders['DC-ACCESS-SIGN'] = $signature;
@@ -3121,7 +3127,7 @@ class deepcoin extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         $data = $this->safe_dict($response, 'data', array());
         $msg = $this->safe_string($response, 'msg');
         $messageCode = $this->safe_string($response, 'code');
@@ -3131,12 +3137,10 @@ class deepcoin extends Exchange {
         if (($msg !== null) && ($msg === '') && ($sMsg !== null)) {
             $msg = $sMsg;
         }
-        $errorList = $this->safe_list($data, 'errorList');
-        if ($errorList !== null) {
-            for ($i = 0; $i < count($errorList); $i++) {
-                $entry = $this->safe_dict($errorList, $i, array());
-                $errorCode = $this->safe_string($entry, 'errorCode');
-            }
+        $errorList = $this->safe_list($data, 'errorList', array());
+        for ($i = 0; $i < count($errorList); $i++) {
+            $entry = $this->safe_dict($errorList, $i, array());
+            $errorCode = $this->safe_string($entry, 'errorCode');
         }
         $feedback = $this->id . ' ' . $body;
         if (($sCode === null) && ($errorCode !== null)) {

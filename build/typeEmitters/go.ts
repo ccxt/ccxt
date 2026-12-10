@@ -117,6 +117,8 @@ const TYPE_OVERRIDES: Record<string, Record<string, string>> = {
     'Account': { 'Info': 'any' },
     'MarginLoan': { 'Info': 'any' },
     'MarketInterface': { 'Info': 'any' },
+    // sxbet fetchEvent: info is the raw list of fixture markets
+    'PredictionEvent': { 'Info': 'any' },
 };
 
 /** TS string-literal union aliases emitted as Go `type X string` + one const per member. */
@@ -500,7 +502,8 @@ function defaultExpr (goType: string, key: string, accessor: string, isInfo: boo
     }
     const constructor = 'New' + baseGoType (goType);
     if (helpers[constructor]) {
-        return constructor + '(MapOrEmpty(SafeValue(' + accessor + ', "' + key + '", map[string]any{})))';
+        // nested ctors read through Safe*Typed, which answer nil for a missing or non-map value
+        return constructor + '(SafeValue(' + accessor + ', "' + key + '", map[string]any{}))';
     }
     return undefined;
 }

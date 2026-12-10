@@ -335,7 +335,7 @@ export default class independentreserve extends Exchange {
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
         const limitsPromise = this.publicGetGetOrderMinimumVolumes(params);
         const responses = await Promise.all([baseCurrenciesPromise, quoteCurrenciesPromise, limitsPromise]);
-        const limits = this.safeValue(responses, 2);
+        const limits = this.safeDict(responses, 2);
         //
         //     {
         //         "Xbt": 0.0001,
@@ -345,8 +345,8 @@ export default class independentreserve extends Exchange {
         //     }
         //
         const result = [];
-        const baseCurrencyIds = this.toArray(this.safeValue(responses, 0));
-        const quoteCurrencyIds = this.toArray(this.safeValue(responses, 1));
+        const baseCurrencyIds = this.toArray(this.safeList(responses, 0));
+        const quoteCurrencyIds = this.toArray(this.safeList(responses, 1));
         for (let i = 0; i < baseCurrencyIds.length; i++) {
             const baseId = this.safeString(baseCurrencyIds, i, '');
             const base = this.safeCurrencyCode(baseId);
@@ -485,7 +485,7 @@ export default class independentreserve extends Exchange {
             defaultMarketId = baseId + '/' + quoteId;
         }
         const marketResolved = this.safeMarket(defaultMarketId, market, '/');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const last = this.safeString(ticker, 'LastPrice');
         return this.safeTicker({
             'symbol': symbol,
@@ -771,15 +771,12 @@ export default class independentreserve extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    async fetchMyTrades(symbol = undefined, since = undefined, limit = 50, params = {}) {
+    async fetchMyTrades(symbol = undefined, since = undefined, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
         const pageIndex = this.safeInteger(params, 'pageIndex', 1);
-        let limitResolved = limit;
-        if (limitResolved === undefined) {
-            limitResolved = 50;
-        }
+        const limitResolved = (limit === undefined) ? 50 : limit;
         const request = {
             'pageIndex': pageIndex,
             'pageSize': limitResolved,
@@ -897,7 +894,8 @@ export default class independentreserve extends Exchange {
         for (let i = 0; i < symbols.length; i++) {
             const symbol = symbols[i];
             const market = this.market(symbol);
-            const fee = this.safeDict(fees, market['base'], {});
+            const baseCode = this.safeString(market, 'base', '');
+            const fee = this.safeDict(fees, baseCode, {});
             result[symbol] = {
                 'info': this.safeDict(fee, 'info'),
                 'symbol': symbol,

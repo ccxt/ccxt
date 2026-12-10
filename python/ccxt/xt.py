@@ -7,7 +7,7 @@ from ccxt.base.exchange import Exchange
 from ccxt.abstract.xt import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
+from ccxt.base.types import Balances, Bool, Currencies, Currency, DepositAddress, FundingHistory, Int, LedgerEntry, LeverageTier, LeverageTiers, MarginModification, Market, Num, Order, OrderBook, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, FundingRate, OpenInterest, Trade, TradingFeeInterface, TradingFees, Transaction, FundingRateHistory, TransferEntry
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import PermissionDenied
@@ -1200,7 +1200,7 @@ class xt(Exchange, ImplicitAPI):
         swapAndFutureMarkets = self.array_concat(self.safe_list(markets[0], 'result', []), self.safe_list(markets[1], 'result', []))
         return self.parse_markets(swapAndFutureMarkets)
 
-    def parse_markets(self, markets: object):
+    def parse_markets(self, markets: list):
         result = []
         for i in range(0, len(markets)):
             parsed = self.parse_market(self.safe_value(markets, i))
@@ -1750,7 +1750,7 @@ class xt(Exchange, ImplicitAPI):
         #
         if self.safe_bool(market, 'spot', False):
             tickers = self.safe_list(response, 'result', [])
-            return self.parse_ticker(tickers[0], market)
+            return self.parse_ticker(self.safe_dict(tickers, 0, {}), market)
         ticker = self.safe_dict(response, 'result', {})
         return self.parse_ticker(ticker, market)
 
@@ -1770,7 +1770,9 @@ class xt(Exchange, ImplicitAPI):
         market = None
         symbolsNormalized = self.market_symbols(symbols)
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         request = {}
         response = None
         type, paramsMarketType = self.handle_market_type_and_params('fetchTickers', market, params)
@@ -1832,8 +1834,8 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            ticker = self.parse_ticker(tickers[i], market)
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), market)
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -1855,7 +1857,9 @@ class xt(Exchange, ImplicitAPI):
         request = {}
         market = None
         if symbolsNormalized is not None:
-            market = self.market(symbolsNormalized[0])
+            normalizedLength = len(symbolsNormalized)
+            if normalizedLength > 0:
+                market = self.market(symbolsNormalized[0])
         type, paramsMarketType = self.handle_market_type_and_params('fetchBidsAsks', market, params)
         subType, paramsSubType = self.handle_sub_type_and_params('fetchBidsAsks', market, paramsMarketType)
         isInverse = (subType == 'inverse')
@@ -1908,16 +1912,15 @@ class xt(Exchange, ImplicitAPI):
         tickers = self.safe_list(response, 'result', [])
         result = {}
         for i in range(0, len(tickers)):
-            rawTicker = tickers[i]
             # the spot and contract payloads share the same field names, so
             # the market type cannot be inferred from the entry itself
-            marketId = self.safe_string(rawTicker, 's')
+            marketId = self.safe_string(tickers[i], 's')
             marketType = 'spot'
             if isContract:
                 marketType = 'contract'
             marketInner = self.safe_market(marketId, market, '_', marketType)
-            ticker = self.parse_ticker(rawTicker, marketInner)
-            symbol = ticker['symbol']
+            ticker = self.parse_ticker(self.safe_dict(tickers, i, {}), marketInner)
+            symbol = self.safe_string(ticker, 'symbol')
             if symbol is not None:
                 result[symbol] = ticker
         return self.filter_by_array_tickers(result, 'symbol', symbolsNormalized)
@@ -1974,7 +1977,7 @@ class xt(Exchange, ImplicitAPI):
         if marketType is None:
             marketType = 'spot' if hasSpotKeys else 'contract'
         marketResolved = self.safe_market(marketId, market, '_', marketType)
-        symbol = marketResolved['symbol']
+        symbol = self.safe_string(marketResolved, 'symbol')
         timestamp = self.safe_integer(ticker, 't')
         open = self.safe_string(ticker, 'o')
         # spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
@@ -2420,7 +2423,7 @@ class xt(Exchange, ImplicitAPI):
         #         ]
         #     }
         #
-        balances = None
+        balances = []
         if (subType is not None) or isContractWallet:
             balances = self.safe_list(response, 'result', [])
         else:
@@ -2428,7 +2431,7 @@ class xt(Exchange, ImplicitAPI):
             balances = self.safe_list(data, 'assets', [])
         return self.parse_balance_list(balances)
 
-    def parse_balance_list(self, response: object) -> Balances:
+    def parse_balance_list(self, response: list) -> Balances:
         #
         # spot
         #
@@ -2626,7 +2629,7 @@ class xt(Exchange, ImplicitAPI):
             if reduceOnly:
                 requestType = 'LONG'
             request['positionSide'] = requestType
-        response = {}
+        response = None
         triggerPrice = self.safe_number_2(paramsOmitted4, 'triggerPrice', 'stopPrice')
         stopLoss = self.safe_number_2(paramsOmitted4, 'stopLoss', 'triggerStopPrice')
         takeProfit = self.safe_number_2(paramsOmitted4, 'takeProfit', 'triggerProfitPrice')
@@ -2702,7 +2705,7 @@ class xt(Exchange, ImplicitAPI):
         #         "result": "206410760006650176"
         #     }
         #
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     def fetch_order(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -3500,8 +3503,9 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         isContractResponse = ((subType is not None) or (type == 'swap') or (type == 'future'))
-        order = response if isContractResponse else self.safe_dict(response, 'result', {})
-        return self.parse_order(order, market)
+        if isContractResponse:
+            return self.parse_order(response, market)
+        return self.parse_order(self.safe_dict(response, 'result', {}), market)
 
     def cancel_all_orders(self, symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -3754,14 +3758,25 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         marketId = self.safe_string(order, 'symbol')
-        marketType = ('result' in order) or 'contract' if ('positionSide' in order) else 'spot'
+        resultId = self.safe_string(order, 'result')
+        orderPositionSide = self.safe_string(order, 'positionSide')
+        marketType = 'contract' if ((resultId is not None) or (orderPositionSide is not None)) else 'spot'
         marketResolved = self.safe_market(marketId, market, None, marketType)
         symbol = self.safe_symbol(marketId, marketResolved, None, marketType)
         timestamp = self.safe_integer_2(order, 'time', 'createdTime')
-        quantity = self.safe_number(order, 'origQty')
-        amount = quantity if (marketType == 'spot') else Precise.string_mul(self.number_to_string(quantity), self.number_to_string(marketResolved['contractSize']))
-        filledQuantity = self.safe_number(order, 'executedQty')
-        filled = filledQuantity if (marketType == 'spot') else Precise.string_mul(self.number_to_string(filledQuantity), self.number_to_string(marketResolved['contractSize']))
+        contractSize = self.safe_string(marketResolved, 'contractSize')
+        quantity = self.safe_string(order, 'origQty')
+        # on spot market buy orders executedQty is denominated in the quote
+        # currency, so the filled base amount is only correct in tradeBase
+        filledQuantity = self.safe_string_2(order, 'tradeBase', 'executedQty')
+        amount = quantity if (marketType == 'spot') else Precise.string_mul(quantity, contractSize)
+        filled = filledQuantity if (marketType == 'spot') else Precise.string_mul(filledQuantity, contractSize)
+        # leavingQty follows executedQty and is quote-denominated on the same
+        # spot market buy shape, so it is only read when the order carries a
+        # base-denominated origQty - otherwise safeOrder derives it from filled
+        remaining = None
+        if quantity is not None:
+            remaining = self.safe_string(order, 'leavingQty')
         lastUpdatedTimestamp = self.safe_integer(order, 'updatedTime')
         timeInForce = self.safe_string(order, 'timeInForce')
         postOnly = None
@@ -3791,7 +3806,7 @@ class xt(Exchange, ImplicitAPI):
             'lastTradeTimestamp': lastUpdatedTimestamp,
             'lastUpdateTimestamp': lastUpdatedTimestamp,
             'symbol': symbol,
-            'type': self.safe_string_lower_2(order, 'type', 'orderType'),
+            'type': self.parse_order_type(self.safe_string_lower_n(order, ['type', 'orderType', 'entrustType'])),
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'side': side,
@@ -3801,8 +3816,8 @@ class xt(Exchange, ImplicitAPI):
             'takeProfitPrice': self.safe_number(order, 'triggerProfitPrice'),
             'amount': amount,
             'filled': filled,
-            'remaining': self.safe_number(order, 'leavingQty'),
-            'cost': None,
+            'remaining': remaining,
+            'cost': self.safe_string(order, 'tradeQuote'),
             'average': self.safe_number(order, 'avgPrice'),
             'status': self.parse_order_status(self.safe_string(order, 'state')),
             'fee': {
@@ -3811,6 +3826,16 @@ class xt(Exchange, ImplicitAPI):
             },
             'trades': None,
         }, marketResolved)
+
+    def parse_order_type(self, type: Str) -> Str:
+        types = {
+            'stop': 'limit',
+            'stop_market': 'market',
+            'take_profit': 'limit',
+            'take_profit_market': 'market',
+            'trailing_stop_market': 'market',
+        }
+        return self.safe_string(types, type, type)
 
     def parse_order_status(self, status: Str) -> Str:
         statuses = {
@@ -4115,6 +4140,7 @@ class xt(Exchange, ImplicitAPI):
         :param float amount: the amount to withdraw
         :param str address: the address to withdraw to
         :param dict params: extra parameters specific to the exchange API endpoint
+        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `transaction structure <https://docs.ccxt.com/en/latest/manual.html#transaction-structure>`
         """
         if self.markets is None:
@@ -4306,7 +4332,7 @@ class xt(Exchange, ImplicitAPI):
         """
         return self.modify_margin_helper(symbol, amount, 'SUB', params)
 
-    def modify_margin_helper(self, symbol: str, amount: object, addOrReduce: str, params: dict = {}) -> MarginModification:
+    def modify_margin_helper(self, symbol: str, amount: float, addOrReduce: str, params: dict = {}) -> MarginModification:
         positionSide = self.safe_string(params, 'positionSide')
         methodName = 'reduceMargin'
         if addOrReduce == 'ADD':
@@ -4594,7 +4620,6 @@ class xt(Exchange, ImplicitAPI):
 
         :param str symbol: unified market symbol
         :param dict [params]: extra parameters specific to the exchange API endpoint
-        :param str [params.tag]: memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
         :returns dict: a `funding rate structure <https://docs.ccxt.com/?id=funding-rate-structure>`
         """
         return self.fetch_funding_rate(symbol, params)
@@ -4639,7 +4664,7 @@ class xt(Exchange, ImplicitAPI):
         result = self.safe_dict(response, 'result', {})
         return self.parse_funding_rate(result, market)
 
-    def parse_funding_rate(self, contract: object, market: Market = None) -> FundingRate:
+    def parse_funding_rate(self, contract: dict, market: Market = None) -> FundingRate:
         #
         #     {
         #         "symbol": "btc_usdt",
@@ -4812,7 +4837,7 @@ class xt(Exchange, ImplicitAPI):
         return result
 
     def parse_trading_fee(self, fee: dict, market: Market = None) -> TradingFeeInterface:
-        symbol = market['symbol'] if (market is not None) else None
+        symbol = self.safe_string(market, 'symbol')
         return {
             'info': fee,
             'symbol': symbol,
@@ -4882,7 +4907,7 @@ class xt(Exchange, ImplicitAPI):
         sorted = self.sort_by(result, 'timestamp')
         return self.filter_by_since_limit(sorted, since, limit)
 
-    def parse_funding_history(self, contract: dict, market: Market = None):
+    def parse_funding_history(self, contract: dict, market: Market = None) -> dict:
         #
         #     {
         #         "id": "210804044057280512",
@@ -4920,7 +4945,8 @@ class xt(Exchange, ImplicitAPI):
             # endpoint, including here and on position/list; there is no one-way/net
             # mode that would report 'BOTH', see setLeverage()/setMarginMode() which
             # both validate positionSide against exactly ['LONG', 'SHORT'])
-            breakBySymbolSide[self.safe_string(breakEntry, 'symbol', '') + '_' + self.safe_string(breakEntry, 'positionSide', '')] = breakEntry
+            breakKey = self.safe_string(breakEntry, 'symbol', '') + '_' + self.safe_string(breakEntry, 'positionSide', '')
+            breakBySymbolSide[breakKey] = breakEntry
         return breakBySymbolSide
 
     def merge_position_break_info(self, entry: dict, breakBySymbolSide: dict) -> dict:
@@ -4929,13 +4955,13 @@ class xt(Exchange, ImplicitAPI):
         :param dict entry: a single entry from a position/list response
         :param dict breakBySymbolSide: the result of indexPositionBreakList()
         """
-        breakEntry = self.safe_dict(breakBySymbolSide, self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', ''))
-        if breakEntry is None:
-            return entry
-        return self.extend(entry, {
-            'breakPrice': self.safe_string(breakEntry, 'breakPrice'),
-            'calMarkPrice': self.safe_string(breakEntry, 'calMarkPrice'),
-        })
+        breakKey = self.safe_string(entry, 'symbol', '') + '_' + self.safe_string(entry, 'positionSide', '')
+        breakEntry = self.safe_dict(breakBySymbolSide, breakKey)
+        extra = {}
+        if breakEntry is not None:
+            extra['breakPrice'] = self.safe_string(breakEntry, 'breakPrice')
+            extra['calMarkPrice'] = self.safe_string(breakEntry, 'calMarkPrice')
+        return self.extend(entry, extra)
 
     def fetch_position(self, symbol: str, params: dict = {}) -> Position:
         """
@@ -4962,7 +4988,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(self.extend(request, paramsSubType)))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(self.extend(request, paramsSubType)))
-        response, breakResponse = promisesUnresolved
+        responses = promisesUnresolved
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5006,7 +5034,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         for i in range(0, len(positions)):
             entry = positions[i]
             marketId = self.safe_string(entry, 'symbol')
@@ -5038,7 +5067,9 @@ class xt(Exchange, ImplicitAPI):
         else:
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionList(paramsSubType))
             promisesUnresolved.append(self.privateLinearGetFutureUserV1PositionBreakList(paramsSubType))
-        response, breakResponse = promisesUnresolved
+        responses = promisesUnresolved
+        response = self.safe_dict(responses, 0, {})
+        breakResponse = self.safe_dict(responses, 1, {})
         #
         # position/list
         #
@@ -5082,7 +5113,8 @@ class xt(Exchange, ImplicitAPI):
         #     }
         #
         positions = self.safe_list(response, 'result', [])
-        breakBySymbolSide = self.index_position_break_list(self.safe_list(breakResponse, 'result', []))
+        breakList = self.safe_list(breakResponse, 'result', [])
+        breakBySymbolSide = self.index_position_break_list(breakList)
         result = []
         for i in range(0, len(positions)):
             entry = positions[i]
@@ -5451,10 +5483,11 @@ class xt(Exchange, ImplicitAPI):
             #         }
             #     }
             #
-        result = response if (self.safe_bool(market, 'swap', False)) else self.safe_dict(response, 'result', {})
-        return self.parse_order(result, market)
+        if self.safe_bool(market, 'swap', False):
+            return self.parse_order(response, market)
+        return self.parse_order(self.safe_dict(response, 'result', {}), market)
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         #
         # spot: error
         #
@@ -5558,8 +5591,9 @@ class xt(Exchange, ImplicitAPI):
             jsonBody = self.json(query)
             signedBody = None if isUndefinedBody else jsonBody
             payloadString = ''
+            timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
             if (endpoint == 'spot') or (endpoint == 'user'):
-                spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp
+                spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + self.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart
                 if isUndefinedBody:
                     if urlencoded != '':
                         url = apiUrl + payload + '?' + urlencoded
@@ -5571,7 +5605,7 @@ class xt(Exchange, ImplicitAPI):
                 headersValue['xt-validate-algorithms'] = 'HmacSHA256'
                 headersValue['xt-validate-recvwindow'] = recvWindow
             else:
-                futurePrefix = 'xt-validate-appkey=' + self.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp  # we can't glue timestamp, breaks in php
+                futurePrefix = 'xt-validate-appkey=' + self.apiKey + timestampPart
                 if method == 'GET':
                     if urlencoded != '':
                         url = apiUrl + payload + '?' + urlencoded

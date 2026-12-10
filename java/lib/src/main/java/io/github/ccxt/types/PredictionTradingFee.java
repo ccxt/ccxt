@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 // Native dedicated prediction-market type. Standalone typed mirror (does NOT extend TradingFeeInterface); holds its own copy
@@ -23,14 +24,18 @@ public final class PredictionTradingFee extends TypedMap {
     @SuppressWarnings("unchecked")
     public PredictionTradingFee(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.maker = TypeHelper.safeFloat(data, "maker");
-        this.taker = TypeHelper.safeFloat(data, "taker");
-        this.percentage = TypeHelper.safeBool(data, "percentage");
-        this.tierBased = TypeHelper.safeBool(data, "tierBased");
-        this.outcome = TypeHelper.safeString(data, "outcome");
-        this.outcomeId = TypeHelper.safeString(data, "outcomeId");
-        this.market = TypeHelper.safeString(data, "market");
-        this.info = TypeHelper.getInfo(data);
+        this.maker = TypeHelper.safeFloat(this.raw, "maker");
+        this.taker = TypeHelper.safeFloat(this.raw, "taker");
+        this.percentage = this.raw.get("percentage") instanceof Boolean b ? b : null;
+        this.tierBased = this.raw.get("tierBased") instanceof Boolean b ? b : null;
+        this.outcome = this.raw.get("outcome") instanceof String s && !s.isEmpty() ? s : null;
+        this.outcomeId = this.raw.get("outcomeId") instanceof String s && !s.isEmpty() ? s : null;
+        this.market = this.raw.get("market") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

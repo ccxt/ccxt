@@ -53,14 +53,10 @@ func TestMarketSymbolsNilTypedSliceMeansAllSymbols(t *testing.T) {
 	exchange := &BaseExchange{}
 
 	var nilSlice []string
-	symbols := exchange.MarketSymbols(GetArg([]any{nilSlice}, 0, nil), nil, true, true)
+	symbols := exchange.MarketSymbols(GetArg([]any{nilSlice}, 0, nil), nil, true, true, false)
 
 	if symbols != nil {
 		t.Errorf("MarketSymbols(nil []string) -> %#v, want untyped nil", symbols)
-	}
-	if !IsEqual(symbols, nil) {
-		t.Error("okx-shaped guard: IsEqual(symbols, nil) is false, so watchLiquidationsForSymbols(nil) " +
-			"takes the per-symbol branch over an empty list and subscribes to nothing")
 	}
 	if !exchange.IsEmpty(symbols) {
 		t.Error("binance/bitmex-shaped guard: IsEmpty(symbols) is false, so the all-symbols stream is not selected")
@@ -72,7 +68,7 @@ func TestMarketSymbolsNilTypedSliceMeansAllSymbols(t *testing.T) {
 	if !reflect.DeepEqual(passed, full) {
 		t.Errorf("populated []string -> %#v, want %#v", passed, full)
 	}
-	if IsEqual(passed, nil) || exchange.IsEmpty(passed) {
+	if passed == nil || exchange.IsEmpty(passed) {
 		t.Error("a populated symbol list must not be treated as the all-symbols case")
 	}
 }

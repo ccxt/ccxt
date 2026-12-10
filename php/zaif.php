@@ -698,7 +698,7 @@ class zaif extends Exchange {
         }
         $response = $this->privatePostActiveOrders($this->extend($request, $params));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function fetch_closed_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): array {
@@ -739,7 +739,7 @@ class zaif extends Exchange {
         }
         $response = $this->privatePostTradeHistory($this->extend($request, $params));
         $data = $this->safe_dict($response, 'return', array());
-        return $this->parse_orders($data, $market, $since, $limit);
+        return $this->parse_orders($this->add_key_in_array_items($data, 'id'), $market, $since, $limit);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): array {
@@ -843,8 +843,7 @@ class zaif extends Exchange {
     }
 
     public function custom_nonce(): string {
-        $nonce = $this->milliseconds() / 1000;
-        return sprintf('%.8f', $nonce);
+        return $this->decimal_to_precision($this->milliseconds() / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
     }
 
     public function sign(string $path, array $api = array('public'), string $method = 'GET', $params = array()): array {
@@ -883,7 +882,7 @@ class zaif extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

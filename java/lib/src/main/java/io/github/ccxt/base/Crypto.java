@@ -45,44 +45,27 @@ public final class Crypto {
 
     private Crypto() {}
 
-    // ---------- algorithm-name helpers ----------
-    public static String sha1()     { return "sha1"; }
-    public static String sha256()   { return "sha256"; }
-    public static String sha384()   { return "sha384"; }
-    public static String sha512()   { return "sha512"; }
-    public static String md5()      { return "md5"; }
-    public static String ed25519()  { return "ed25519"; }
-    public static String keccak()   { return "keccak"; }
-    public static String secp256k1(){ return "secp256k1"; }
-    public static String p256()     { return "p256"; }
-
     // ---------- small utils ----------
     private static String toString(Object o) { return String.valueOf(o); }
     private static byte[] toUtf8(Object o) { return toString(o).getBytes(StandardCharsets.UTF_8); }
 
-    public static String binaryToHex(byte[] data) {
-        StringBuilder sb = new StringBuilder(data.length * 2);
-        for (byte b : data) sb.append(String.format("%02x", b));
-        return sb.toString();
+    static String binaryToHex(byte[] data) {
+        return java.util.HexFormat.of().formatHex(data);
     }
 
-    public static String BinaryToBase64(byte[] buff) {
-        return Base64.getEncoder().encodeToString(buff);
-    }
-
-    public static String Base64ToBase64Url(String base64, boolean stripPadding) {
+    private static String Base64ToBase64Url(String base64, boolean stripPadding) {
         String s = base64.replace('+', '-').replace('/', '_');
         return stripPadding ? s.replaceAll("=+$", "") : s;
     }
 
-    public static String Base64urlEncode(Object value) {
+    private static String Base64urlEncode(Object value) {
         final String b64 = (value instanceof byte[])
-                ? BinaryToBase64((byte[]) value)
-                : BinaryToBase64(toUtf8(value));
+                ? Encode.BinaryToBase64((byte[]) value)
+                : Encode.BinaryToBase64(toUtf8(value));
         return Base64ToBase64Url(b64, true);
     }
 
-    private static final ObjectMapper M = new ObjectMapper();
+    private static final ObjectMapper M = JsonHelper.mapper();
     private static String json(Object o) {
         if (o == null) return null;
         if (o instanceof Throwable t) {
@@ -118,7 +101,7 @@ public final class Crypto {
             case "md5":    sig = hmac("HmacMD5",    request, secret); break;
             default:       throw new IllegalArgumentException("Unsupported HMAC algo: " + algo);
         }
-        return "hex".equals(digest) ? binaryToHex(sig) : BinaryToBase64(sig);
+        return "hex".equals(digest) ? binaryToHex(sig) : Encode.BinaryToBase64(sig);
     }
 
     private static byte[] hmac(String jceName, byte[] data, byte[] key) {
@@ -131,36 +114,39 @@ public final class Crypto {
         }
     }
 
-    public static String hmac(Object request2, Object secret2, Object algorithm2, String digest) {
-        return Hmac(request2, secret2, algorithm2, digest);
-    }
-
     // ====================================================
     // Hash
     // ====================================================
 
-    public static Object Hash(Object request2, Object hash, Object digest2) {
+    public static byte[] HashBinary(Object request2, Object hash) {
         String algorithm = (hash == null) ? null : toString(hash);
-        String digest = (digest2 == null) ? "hex" : toString(digest2);
 
         // If the caller already passed raw bytes, hash those directly.
         // Otherwise treat the value as a string and hash its UTF-8 encoding.
         byte[] input = (request2 instanceof byte[]) ? (byte[]) request2 : toUtf8(request2);
 
-        byte[] signature;
         switch (algorithm) {
-            case "sha256": signature = digestBytes("SHA-256", input); break;
-            case "sha512": signature = digestBytes("SHA-512", input); break;
-            case "sha384": signature = digestBytes("SHA-384", input); break;
-            case "sha1":   signature = digestBytes("SHA-1",   input); break;
-            case "md5":    signature = digestBytes("MD5",     input); break;
+            case "sha256": return digestBytes("SHA-256", input);
+            case "sha512": return digestBytes("SHA-512", input);
+            case "sha384": return digestBytes("SHA-384", input);
+            case "sha1":   return digestBytes("SHA-1",   input);
+            case "md5":    return digestBytes("MD5",     input);
             case "keccak":
-            case "sha3":   signature = keccakDigest(input); break;
+            case "sha3":   return keccakDigest(input);
             default:       throw new IllegalArgumentException("Unsupported hash algo: " + algorithm);
         }
+    }
+
+    public static String HashHex(Object request2, Object hash) {
+        return binaryToHex(HashBinary(request2, hash));
+    }
+
+    public static Object Hash(Object request2, Object hash, Object digest2) {
+        String digest = (digest2 == null) ? "hex" : toString(digest2);
+        byte[] signature = HashBinary(request2, hash);
 
         if ("binary".equals(digest)) return signature;
-        return "hex".equals(digest) ? binaryToHex(signature) : BinaryToBase64(signature);
+        return "hex".equals(digest) ? binaryToHex(signature) : Encode.BinaryToBase64(signature);
     }
 
     private static byte[] digestBytes(String algo, byte[] data) {
@@ -172,7 +158,7 @@ public final class Crypto {
         }
     }
 
-    private static byte[] keccakDigest(byte[] data) {
+    public static byte[] keccakDigest(byte[] data) {
         Keccak.Digest256 k = new Keccak.Digest256();
         k.update(data, 0, data.length);
         return k.digest();
@@ -214,20 +200,20 @@ public final class Crypto {
             // RSxxx with private key PEM
             String pem = (secret instanceof byte[] bytes) ? new String(bytes, StandardCharsets.UTF_8) : toString(secret);
             byte[] sig = rsaSign(token, pem, algorithm, "pkcs1");
-            signatureB64Url = Base64ToBase64Url(BinaryToBase64(sig), true);
+            signatureB64Url = Base64ToBase64Url(Encode.BinaryToBase64(sig), true);
         } else if ("ES".equals(algoType)) {
             // ES256: sign over P-256 -> r||s then base64url
             String pem = (secret instanceof byte[] bytes) ? new String(bytes, StandardCharsets.UTF_8) : toString(secret);
             byte[] rs = es256Sign(token, pem);
-            signatureB64Url = Base64ToBase64Url(BinaryToBase64(rs), true);
+            signatureB64Url = Base64ToBase64Url(Encode.BinaryToBase64(rs), true);
         } else if ("Ed".equals(algoType)) {
             // Ed25519
-            String base64Sig = toString(Eddsa(token, secret, ed25519()));
+            String base64Sig = toString(Eddsa(token, secret, "ed25519"));
             signatureB64Url = Base64ToBase64Url(base64Sig, true);
         } else {
             // HMAC HS256/384/512
             byte[] sig = hmacRaw(alg, token, secret);
-            signatureB64Url = Base64ToBase64Url(BinaryToBase64(sig), true);
+            signatureB64Url = Base64ToBase64Url(Encode.BinaryToBase64(sig), true);
         }
 
         return token + "." + signatureB64Url;
@@ -254,7 +240,7 @@ public final class Crypto {
 
     public static String Rsa(Object data, Object publicKeyPem, Object hash, Object padding) {
         byte[] sig = rsaSign(toString(data), toString(publicKeyPem), (hash == null ? "md5" : toString(hash)), (padding == null ? "pkcs1" : toString(padding)));
-        return BinaryToBase64(sig);
+        return Encode.BinaryToBase64(sig);
     }
 
     private static byte[] rsaSign(String data, String pemPrivateKey, String hashAlgo, String padding) {
@@ -265,11 +251,11 @@ public final class Crypto {
                 MGF1ParameterSpec mgf;
                 int saltLen;
                 switch (hashAlgo) {
-                    case "sha1"   -> { mdName = "SHA-1";   mgf = MGF1ParameterSpec.SHA1;   saltLen = 20; }
-                    case "sha256" -> { mdName = "SHA-256"; mgf = MGF1ParameterSpec.SHA256; saltLen = 32; }
-                    case "sha384" -> { mdName = "SHA-384"; mgf = MGF1ParameterSpec.SHA384; saltLen = 48; }
-                    case "sha512" -> { mdName = "SHA-512"; mgf = MGF1ParameterSpec.SHA512; saltLen = 64; }
-                    default       -> throw new IllegalArgumentException("Invalid PSS hash algorithm name: " + hashAlgo);
+                    case "sha1":   mdName = "SHA-1";   mgf = MGF1ParameterSpec.SHA1;   saltLen = 20; break;
+                    case "sha256": mdName = "SHA-256"; mgf = MGF1ParameterSpec.SHA256; saltLen = 32; break;
+                    case "sha384": mdName = "SHA-384"; mgf = MGF1ParameterSpec.SHA384; saltLen = 48; break;
+                    case "sha512": mdName = "SHA-512"; mgf = MGF1ParameterSpec.SHA512; saltLen = 64; break;
+                    default:       throw new IllegalArgumentException("Invalid PSS hash algorithm name: " + hashAlgo);
                 }
                 Signature sig = Signature.getInstance("RSASSA-PSS");
                 sig.setParameter(new PSSParameterSpec(mdName, "MGF1", mgf, saltLen, 1));
@@ -294,6 +280,22 @@ public final class Crypto {
         }
     }
 
+
+    // RSA PKCS#1 v1.5 decryption of a base64-encoded ciphertext with a PEM RSA private key (PKCS#1 or PKCS#8),
+    // same as node's crypto.privateDecrypt ({ key, padding: RSA_PKCS1_PADDING }, base64.decode (secret))
+    public static byte[] decryptPrivateKey(Object encryptionPrivKey, Object encryptionSecret) {
+        try {
+            PrivateKey key = readRSAPrivateKeyFromPem((String) encryptionPrivKey);
+            javax.crypto.Cipher cipher = javax.crypto.Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key);
+            byte[] cipherText = Base64.getMimeDecoder().decode((String) encryptionSecret);
+            return cipher.doFinal(cipherText);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("decryptPrivateKey() failed: " + e.getMessage(), e);
+        }
+    }
 
     private static PrivateKey readRSAPrivateKeyFromPem(String pem) throws Exception {
         if (pem == null) throw new IllegalArgumentException("pem is null");
@@ -331,7 +333,7 @@ public final class Crypto {
     // Returns raw 64-byte r||s (IEEE P1363 format)
     // ====================================================
 
-    static byte[] es256Sign(String token, String pem) {
+    private static byte[] es256Sign(String token, String pem) {
         try {
             PrivateKey key = ecP256PrivateKeyFromPem(pem);
             Signature sig = Signature.getInstance("SHA256withECDSAinP1363Format");
@@ -442,7 +444,7 @@ public final class Crypto {
     private static final BigInteger SECP256K1_HALF_N = SECP256K1.getN().shiftRight(1);
 
     /** Returns { r, s, recId } with RFC 6979 k, low-s canonical form and recId in 0..3. */
-    public static BigInteger[] secp256k1SignRecoverable(byte[] msgHash, BigInteger privKey) {
+    private static BigInteger[] secp256k1SignRecoverable(byte[] msgHash, BigInteger privKey) {
         BigInteger n = SECP256K1.getN();
         ECDSASigner signer = new ECDSASigner(new HMacDSAKCalculator(new SHA256Digest()));
         signer.init(true, new ECPrivateKeyParameters(privKey, SECP256K1));
@@ -469,7 +471,7 @@ public final class Crypto {
     }
 
     /** Q = d * G (mirrors web3j Sign.publicPointFromPrivate incl. the bitLength > n reduction). */
-    static ECPoint secp256k1PublicPoint(BigInteger privKey) {
+    private static ECPoint secp256k1PublicPoint(BigInteger privKey) {
         BigInteger n = SECP256K1.getN();
         if (privKey.bitLength() > n.bitLength()) {
             privKey = privKey.mod(n);
@@ -478,7 +480,7 @@ public final class Crypto {
     }
 
     /** Public key as 64 raw bytes (X || Y) — web3j Sign.publicKeyFromPrivate returned this as a BigInteger. */
-    static byte[] secp256k1PublicKeyBytes(BigInteger privKey) {
+    private static byte[] secp256k1PublicKeyBytes(BigInteger privKey) {
         byte[] encoded = secp256k1PublicPoint(privKey).getEncoded(false); // 0x04 || X || Y
         return java.util.Arrays.copyOfRange(encoded, 1, encoded.length);
     }
@@ -567,7 +569,7 @@ public final class Crypto {
     // EdDSA (Ed25519)
     // ====================================================
 
-    public static Object Eddsa(Object request, Object secret, Object alg) {
+    public static String Eddsa(Object request, Object secret, Object alg) {
         try {
             byte[] msg = (request instanceof String) ? toUtf8(request) : (byte[]) request;
             byte[] seed = extractEd25519Seed(secret);
@@ -657,34 +659,6 @@ public final class Crypto {
         return signed ? (long) (int) (value) : value;
     }
 
-    // ====================================================
-    // Inflate (raw DEFLATE in UTF-8 bytes)
-    // ====================================================
-
-    public static Object inflate(Object data) {
-        byte[] input = toUtf8(data);
-        try (ByteArrayInputStream bais = new ByteArrayInputStream(input);
-             InflaterInputStream inflater = new InflaterInputStream(bais);
-             ByteArrayOutputStream baos = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[4096];
-            int n;
-            while ((n = inflater.read(buf)) >= 0) baos.write(buf, 0, n);
-            return baos.toByteArray();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    // ----------------- convenience instance-like wrappers -----------------
-
-    public static Object hash(Object request2, Object algorithm2, Object digest2) {
-        return Hash(request2, algorithm2, digest2);
-    }
-
-    public static String rsa(Object request, Object secret, Object alg) {
-        return Rsa(request, secret, alg);
-    }
-
     private static byte[] decodePemBody(String pem, String begin, String end) {
         int i = pem.indexOf(begin);
         int j = pem.indexOf(end);
@@ -772,7 +746,7 @@ public final class Crypto {
     }
 
 
-    public static String ethGetAddressFromPrivateKey(Object privateKey) {
+    static String ethGetAddressFromPrivateKey(Object privateKey) {
         BigInteger priv = toPrivateKeyBigInt(privateKey);
 
         // Returns 40 hex chars, no 0x, lower-case
@@ -819,7 +793,7 @@ public final class Crypto {
     }
 
     // Optional: if you want checksummed output (EIP-55)
-    public static String ethGetChecksumAddressFromPrivateKey(Object privateKey) {
+    static String ethGetChecksumAddressFromPrivateKey(Object privateKey) {
         BigInteger priv = toPrivateKeyBigInt(privateKey);
         String lower = secp256k1EthAddress(priv);
         // EIP-55: uppercase hex digit i when nibble i of keccak256(lowercase address) >= 8

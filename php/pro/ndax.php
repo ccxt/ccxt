@@ -9,6 +9,7 @@ use Exception; // a common import
 use React\Async;
 use React\Promise\PromiseInterface;
 use ccxt\pro\ArrayCache;
+use ccxt\pro\ArrayCacheByTimestamp;
 
 class ndax extends \ccxt\async\ndax {
     public function describe(): array {
@@ -37,7 +38,7 @@ class ndax extends \ccxt\async\ndax {
         ));
     }
 
-    public function request_id(): float {
+    public function request_id(): int {
         $requestId = $this->sum($this->safe_integer($this->options, 'requestId', 0), 1);
         $this->options['requestId'] = $requestId;
         return $requestId;
@@ -213,8 +214,8 @@ class ndax extends \ccxt\async\ndax {
             $market = $this->market($symbol);
             $marketId = $this->safe_string($market, 'id', '');
             $messageHash = $name . ':' . $marketId;
-            $tradesArray = $this->safe_value($this->trades, $symbol);
-            $client->resolve($tradesArray, $messageHash);
+            $symbolTrades = $this->safe_value($this->trades, $symbol);
+            $client->resolve($symbolTrades, $messageHash);
         }
     }
 
@@ -310,7 +311,7 @@ class ndax extends \ccxt\async\ndax {
                 if ($timestamp === null) {
                     continue;
                 }
-                $candleTimestamp = $this->parse_to_int(($timestamp / $duration) * $duration);
+                $candleTimestamp = $this->parse_to_int($timestamp / $duration) * $duration;
                 $parsed = array(
                     $candleTimestamp,
                     $this->safe_float($ohlcv, 3),
@@ -319,7 +320,12 @@ class ndax extends \ccxt\async\ndax {
                     $this->safe_float($ohlcv, 4),
                     $this->safe_float($ohlcv, 5),
                 );
-                $stored = $this->safe_value($this->ohlcvs[$symbol], $timeframe, array());
+                $stored = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
+                if ($stored === null) {
+                    $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
+                    $stored = new ArrayCacheByTimestamp($limit);
+                    $this->ohlcvs[$symbol][$timeframe] = $stored;
+                }
                 $length = count($stored);
                 $previous = $this->safe_value($stored, $length - 1);
                 $previousTimestamp = $this->safe_integer($previous, 0);
@@ -342,14 +348,14 @@ class ndax extends \ccxt\async\ndax {
                             $low = $previousLow;
                         }
                     }
-                    $stored[$length - 1] = array(
+                    $stored->append(array(
                         $candleTimestamp,
                         $this->safe_float($previous, 1),
                         $high,
                         $low,
                         $this->safe_float($ohlcv, 4),
                         $this->sum($this->safe_float($ohlcv, 5), $this->safe_float($previous, 5)),
-                    );
+                    ));
                     if ($marketId !== null) {
                         $marketUpdates[$timeframe] = true;
                     }
@@ -359,16 +365,11 @@ class ndax extends \ccxt\async\ndax {
                             continue;
                         }
                     }
-                    $stored[] = $parsed;
-                    $limit = $this->safe_integer($this->options, 'OHLCVLimit', 1000);
-                    if ($length >= $limit) {
-                        array_shift($stored);
-                    }
+                    $stored->append($parsed);
                     if ($marketId !== null) {
                         $marketUpdates[$timeframe] = true;
                     }
                 }
-                $this->ohlcvs[$symbol][$timeframe] = $stored;
             }
             if ($marketId !== null) {
                 $updates[$marketId] = $marketUpdates;
@@ -378,14 +379,14 @@ class ndax extends \ccxt\async\ndax {
         $marketIds = is_array($updates) ? array_keys($updates) : array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
-            $timeframes = is_array($updates[$marketId]) ? array_keys($updates[$marketId]) : array();
+            $timeframes = is_array($this->safe_dict($updates, $marketId, array())) ? array_keys($this->safe_dict($updates, $marketId, array())) : array();
             for ($j = 0; $j < count($timeframes); $j++) {
                 $timeframe = $timeframes[$j];
                 $messageHash = $name . ':' . $timeframe . ':' . $marketId;
                 $market = $this->safe_market($marketId);
                 $symbol = $this->safe_string($market, 'symbol', '');
-                $stored = $this->safe_list($this->safe_value($this->ohlcvs, $symbol), $timeframe, array());
-                $client->resolve($stored, $messageHash);
+                $symbolOhlcv = $this->safe_value($this->safe_dict($this->ohlcvs, $symbol), $timeframe);
+                $client->resolve($symbolOhlcv, $messageHash);
             }
         }
     }
@@ -580,11 +581,11 @@ class ndax extends \ccxt\async\ndax {
         //
         $subscriptionsById = $this->index_by($client->subscriptions, 'id');
         $id = $this->safe_integer($message, 'i');
-        $subscription = ($id === null) ? null : $this->safe_dict($subscriptionsById, $id);
+        $subscription = $this->safe_dict($subscriptionsById, $id);
         if ($subscription !== null) {
             $method = $this->safe_value($subscription, 'method');
             if ($method !== null) {
-                $method($client, $message, $subscription);
+                $this->handle_order_book_subscription($client, $message, $subscription);
             }
         }
     }

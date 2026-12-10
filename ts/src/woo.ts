@@ -922,7 +922,7 @@ export default class woo extends Exchange {
         //         "isMaker": 0
         //     }
         //
-        const isFromFetchOrder = ('id' in trade);
+        const isFromFetchOrder = (this.safeString (trade, 'id') !== undefined);
         const timestampString = this.safeString2 (trade, 'executed_timestamp', 'executedTimestamp');
         let timestamp: Int = undefined;
         if (timestampString !== undefined) {
@@ -938,7 +938,7 @@ export default class woo extends Exchange {
         const price = this.safeString2 (trade, 'executed_price', 'executedPrice');
         const amount = this.safeString2 (trade, 'executed_quantity', 'executedQuantity');
         const order_id = this.safeString2 (trade, 'order_id', 'orderId');
-        const fee = this.parseTokenAndFeeTemp (trade, [ 'fee_asset', 'feeAsset' ], [ 'fee' ]);
+        const fee = this.parseTokenAndFeeTemp (this.extend ({}, trade), [ 'fee_asset', 'feeAsset' ], [ 'fee' ]);
         const cost = Precise.stringMul (price, amount);
         const side = this.safeStringLower (trade, 'side');
         const id = this.safeString (trade, 'id');
@@ -964,7 +964,7 @@ export default class woo extends Exchange {
         }, marketResolved);
     }
 
-    parseTokenAndFeeTemp (item: Dict, feeTokenKeys: string[], feeAmountKeys: string[]) {
+    parseTokenAndFeeTemp (item: Dict, feeTokenKeys: string[], feeAmountKeys: string[]): FeeString {
         const feeCost = this.safeStringN (item, feeAmountKeys);
         let fee: FeeString = undefined;
         if (feeCost !== undefined) {
@@ -1202,8 +1202,8 @@ export default class woo extends Exchange {
     override parseCurrency (rawCurrency: Dict): CurrencyInterface {
         const currencyId = this.safeString (rawCurrency, '_coin_id');
         const code = this.safeCurrencyCode (currencyId);
-        const tokensByNetworkId = this.indexBy (rawCurrency['_tokens_by_id'], 'network');
-        const chainsByNetworkId = this.indexBy (rawCurrency['_networks_by_id'], 'network');
+        const tokensByNetworkId = this.indexBy (this.safeList (rawCurrency, '_tokens_by_id', []), 'network');
+        const chainsByNetworkId = this.indexBy (this.safeList (rawCurrency, '_networks_by_id', []), 'network');
         const keys = Object.keys (chainsByNetworkId);
         const resultingNetworks: Dict = {};
         for (let j = 0; j < keys.length; j++) {
@@ -1415,7 +1415,7 @@ export default class woo extends Exchange {
         const isConditional = isTrailing || triggerPrice !== undefined || hasStopLoss || hasTakeProfit || (this.safeList (paramsMarginMode, 'childOrders') !== undefined);
         const isMarket = orderType === 'MARKET';
         const timeInForce = this.safeStringLower (paramsMarginMode, 'timeInForce');
-        const postOnly = this.isPostOnly (isMarket, undefined, paramsMarginMode);
+        const postOnly = this.isPostOnly (isMarket, false, paramsMarginMode);
         let clientOrderIdKey: Str = 'clientOrderId';
         if (isConditional) {
             clientOrderIdKey = 'clientAlgoOrderId';
@@ -2439,8 +2439,9 @@ export default class woo extends Exchange {
         //
         const data = this.safeDict (response, 'data', {});
         const rows = this.safeList (data, 'rows', []);
-        const first = this.safeDict (rows, 0);
-        if (first === undefined) {
+        const first = this.safeDict (rows, 0, {});
+        const numRows = rows.length;
+        if (numRows === 0) {
             throw new BadSymbol (this.id + ' fetchTicker() could not find ticker data for ' + symbol);
         }
         const ticker = this.extend ({ 'timestamp': this.safeInteger (response, 'timestamp') }, first);
@@ -2895,7 +2896,7 @@ export default class woo extends Exchange {
         return this.parseDepositAddress (this.extend (data, { 'network': this.safeString (request, 'network') }), currency);
     }
 
-    getDedicatedNetworkId (currency: Dict, params: Dict): [Str, Dict] {
+    getDedicatedNetworkId (currency: Currency, params: Dict): [Str, Dict] {
         const [ networkCodeRaw, paramsNetworkCode ] = this.handleNetworkCodeAndParams (params);
         const networks = this.safeDict (currency, 'networks', {});
         const currencyCode = this.safeString (currency, 'code', '');
@@ -2922,7 +2923,7 @@ export default class woo extends Exchange {
         } as DepositAddress;
     }
 
-    async getAssetHistoryRows (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<any> {
+    async getAssetHistoryRows (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Dict[]> {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
@@ -2984,7 +2985,8 @@ export default class woo extends Exchange {
         //     }
         //
         const data = this.safeDict (response, 'data', {});
-        return [ currency, this.safeList (data, 'rows', []) ];
+        const rows: Dict[] = this.safeList (data, 'rows', []);
+        return rows;
     }
 
     /**
@@ -2999,9 +3001,11 @@ export default class woo extends Exchange {
      * @returns {object} a [ledger structure]{@link https://docs.ccxt.com/?id=ledger-entry-structure}
      */
     override async fetchLedger (code: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<LedgerEntry[]> {
-        const currencyRows = await this.getAssetHistoryRows (code, since, limit, params);
-        const currency = this.safeValue (currencyRows, 0);
-        const rows = this.safeList (currencyRows, 1);
+        const rows = await this.getAssetHistoryRows (code, since, limit, params);
+        let currency: Currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency (code);
+        }
         return this.parseLedger (rows, currency, since, limit, params);
     }
 
@@ -3075,7 +3079,7 @@ export default class woo extends Exchange {
             const firstPart = this.safeString (parts, 0);
             let currencyId = this.safeString (parts, 1, firstPart);
             if (partsLength > 2) {
-                currencyId += '_' + this.safeString (parts, 2, '');
+                currencyId = this.safeString (parts, 1, '') + '_' + this.safeString (parts, 2, '');
             }
             return this.safeCurrency (currencyId);
         }
@@ -3132,9 +3136,11 @@ export default class woo extends Exchange {
         const request: Dict = {
             'type': 'BALANCE',
         };
-        const currencyRows = await this.getAssetHistoryRows (code, since, limit, this.extend (request, params));
-        const currency = this.safeValue (currencyRows, 0);
-        const rows: Dict[] = this.safeList (currencyRows, 1, []);
+        const rows: Dict[] = await this.getAssetHistoryRows (code, since, limit, this.extend (request, params));
+        let currency: Currency = undefined;
+        if (code !== undefined) {
+            currency = this.currency (code);
+        }
         return this.parseTransactions (rows, currency, since, limit, this.omit (params, 'tokenSide'));
     }
 
@@ -3452,7 +3458,7 @@ export default class woo extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolResolved = (symbol !== undefined) ? this.market (symbol)['symbol'] : undefined;
+        const symbolResolved = (symbol !== undefined) ? this.safeString (this.market (symbol), 'symbol') : undefined;
         const currency = this.currency (code);
         const request: Dict = {
             'token': currency['id'], // interest token that you want to repay
@@ -3573,7 +3579,7 @@ export default class woo extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }
@@ -3697,7 +3703,7 @@ export default class woo extends Exchange {
         return this.parseIncomes (rows, market, since, limit);
     }
 
-    override parseFundingRate (fundingRate: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (fundingRate: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "symbol": "PERP_BTC_USDT",
@@ -3932,7 +3938,7 @@ export default class woo extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         let hedgeMode: Str = undefined;
         if (hedged) {
             hedgeMode = 'HEDGE_MODE';
@@ -4122,7 +4128,7 @@ export default class woo extends Exchange {
             return await this.v3PrivatePutFuturesLeverage (this.extend (request, paramsMarginMode));
         } else {
             const marketType = this.safeString (market, 'type', '');
-            throw new NotSupported (this.id + ' fetchLeverage() is not supported for ' + marketType + ' markets');
+            throw new NotSupported (this.id + ' setLeverage() is not supported for ' + marketType + ' markets');
         }
     }
 

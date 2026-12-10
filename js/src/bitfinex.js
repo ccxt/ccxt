@@ -96,6 +96,7 @@ export default class bitfinex extends Exchange {
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
+                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -316,37 +317,9 @@ export default class bitfinex extends Exchange {
                 'trading': {
                     'feeSide': 'get',
                     'percentage': true,
-                    'tierBased': true,
-                    'maker': this.parseNumber('0.001'),
-                    'taker': this.parseNumber('0.002'),
-                    'tiers': {
-                        'taker': [
-                            [this.parseNumber('0'), this.parseNumber('0.002')],
-                            [this.parseNumber('500000'), this.parseNumber('0.002')],
-                            [this.parseNumber('1000000'), this.parseNumber('0.002')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.002')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.002')],
-                            [this.parseNumber('7500000'), this.parseNumber('0.002')],
-                            [this.parseNumber('10000000'), this.parseNumber('0.0018')],
-                            [this.parseNumber('15000000'), this.parseNumber('0.0016')],
-                            [this.parseNumber('20000000'), this.parseNumber('0.0014')],
-                            [this.parseNumber('25000000'), this.parseNumber('0.0012')],
-                            [this.parseNumber('30000000'), this.parseNumber('0.001')],
-                        ],
-                        'maker': [
-                            [this.parseNumber('0'), this.parseNumber('0.001')],
-                            [this.parseNumber('500000'), this.parseNumber('0.0008')],
-                            [this.parseNumber('1000000'), this.parseNumber('0.0006')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.0004')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.0002')],
-                            [this.parseNumber('7500000'), this.parseNumber('0')],
-                            [this.parseNumber('10000000'), this.parseNumber('0')],
-                            [this.parseNumber('15000000'), this.parseNumber('0')],
-                            [this.parseNumber('20000000'), this.parseNumber('0')],
-                            [this.parseNumber('25000000'), this.parseNumber('0')],
-                            [this.parseNumber('30000000'), this.parseNumber('0')],
-                        ],
-                    },
+                    'tierBased': false,
+                    'maker': this.parseNumber('0'),
+                    'taker': this.parseNumber('0'),
                 },
                 'funding': {
                     'withdraw': {},
@@ -355,7 +328,7 @@ export default class bitfinex extends Exchange {
             'precisionMode': SIGNIFICANT_DIGITS,
             'options': {
                 'fetchOrderBook': {
-                    'precision': 'R0', // P0, P1, P2, P3, P4, R0
+                    'precision': 'P0', // P0, P1, P2, P3, P4, R0
                 },
                 'fetchCurrencies': {
                     'defaultPrecision': 8, // default currency precision
@@ -520,6 +493,7 @@ export default class bitfinex extends Exchange {
                     'not enough exchange balance': InsufficientFunds,
                     'Order not found': OrderNotFound,
                     'symbol: invalid': BadSymbol,
+                    'Min price step': InvalidOrder, // {"code":33,"errors":{"price":["Min price step = 0.00001"]},"message":"Validation failed"}
                 },
             },
             'commonCurrencies': {
@@ -565,12 +539,13 @@ export default class bitfinex extends Exchange {
     }
     isFiat(code) {
         const fiat = this.safeDict(this.options, 'fiat', {});
-        return (code in fiat);
+        return this.safeString(fiat, code) !== undefined;
     }
     getCurrencyName(code) {
         // temporary fix for transpiler recognition, even though this is in parent class
-        if (code in this.options['currencyNames']) {
-            return this.options['currencyNames'][code];
+        const name = this.safeString(this.options['currencyNames'], code);
+        if (name !== undefined) {
+            return name;
         }
         throw new NotSupported(this.id + ' ' + code + ' not supported for withdrawal');
     }
@@ -643,104 +618,109 @@ export default class bitfinex extends Exchange {
         const futuresMarketsInfo = this.safeList(response, 1, []);
         const marginIds = this.safeList(response, 3, []);
         const markets = this.arrayConcat(spotMarketsInfo, futuresMarketsInfo);
-        const result = [];
-        for (let i = 0; i < markets.length; i++) {
-            const pairObj = this.safeList(markets, i);
-            const id = this.safeStringUpper(pairObj, 0, '');
-            const market = this.safeList(pairObj, 1, []);
-            let spot = true;
-            let type = undefined;
-            if (id.indexOf('F0') >= 0) {
-                spot = false;
-                type = 'swap';
-            }
-            else {
-                type = 'spot';
-            }
-            const swap = type === 'swap';
-            let baseId = undefined;
-            let quoteId = undefined;
-            if (id.indexOf(':') >= 0) {
-                const parts = id.split(':');
-                baseId = parts[0];
-                quoteId = parts[1];
-            }
-            else {
-                baseId = id.slice(0, 3);
-                quoteId = id.slice(3, 6);
-            }
-            let base = this.safeCurrencyCode(baseId);
-            let quote = this.safeCurrencyCode(quoteId);
-            const splitBase = base.split('F0');
-            const splitQuote = quote.split('F0');
-            base = this.safeString(splitBase, 0);
-            quote = this.safeString(splitQuote, 0);
-            if ((base === undefined) || (quote === undefined)) {
-                continue;
-            }
-            let symbol = base + '/' + quote;
-            // baseId = 'f' + baseId;
-            // quoteId = 'f' + quoteId;
-            let settle = undefined;
-            let settleId = undefined;
-            if (swap) {
-                settle = quote;
-                settleId = quote;
-                symbol = symbol + ':' + settle;
-            }
-            const minOrderSizeString = this.safeString(market, 3);
-            const maxOrderSizeString = this.safeString(market, 4);
-            result.push({
-                'id': 't' + id,
-                'symbol': symbol,
-                'base': base,
-                'quote': quote,
-                'settle': settle,
-                'baseId': baseId,
-                'quoteId': quoteId,
-                'settleId': settleId,
-                'type': type,
-                'spot': spot,
-                'margin': (spot && this.inArray(id, marginIds)),
-                'swap': swap,
-                'future': false,
-                'option': false,
-                'active': true,
-                'contract': !spot,
-                'linear': swap ? true : undefined,
-                'inverse': swap ? false : undefined,
-                'contractSize': swap ? this.parseNumber('1') : undefined,
-                'expiry': undefined,
-                'expiryDatetime': undefined,
-                'strike': undefined,
-                'optionType': undefined,
-                'precision': {
-                    'amount': parseInt('8'), // https://github.com/ccxt/ccxt/issues/7310
-                    'price': parseInt('5'),
-                },
-                'limits': {
-                    'leverage': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                    'amount': {
-                        'min': this.parseNumber(minOrderSizeString),
-                        'max': this.parseNumber(maxOrderSizeString),
-                    },
-                    'price': {
-                        'min': this.parseNumber('1e-8'),
-                        'max': undefined,
-                    },
-                    'cost': {
-                        'min': undefined,
-                        'max': undefined,
-                    },
-                },
-                'created': undefined, // todo: the api needs revision for extra params & endpoints for possibility of returning a timestamp for this
-                'info': market,
-            });
+        this.options['marginIds'] = marginIds;
+        return this.parseMarkets(markets);
+    }
+    parseMarket(pairObj) {
+        //
+        //     [ 'AAVE:USD', [ null, null, null, "0.02", "5000.0", null, null, null, null, null, null, null ] ]
+        //
+        const marginIds = this.safeList(this.options, 'marginIds', []);
+        const id = this.safeStringUpper(pairObj, 0, '');
+        const market = this.safeList(pairObj, 1, []);
+        let spot = true;
+        let type = undefined;
+        if (id.indexOf('F0') >= 0) {
+            spot = false;
+            type = 'swap';
         }
-        return result;
+        else {
+            type = 'spot';
+        }
+        const swap = type === 'swap';
+        let baseId = undefined;
+        let quoteId = undefined;
+        if (id.indexOf(':') >= 0) {
+            const parts = id.split(':');
+            baseId = this.safeString(parts, 0);
+            quoteId = this.safeString(parts, 1);
+        }
+        else {
+            baseId = id.slice(0, 3);
+            quoteId = id.slice(3, 6);
+        }
+        let base = this.safeCurrencyCode(baseId);
+        let quote = this.safeCurrencyCode(quoteId);
+        const splitBase = base.split('F0');
+        const splitQuote = quote.split('F0');
+        base = this.safeString(splitBase, 0);
+        quote = this.safeString(splitQuote, 0);
+        if ((base === undefined) || (quote === undefined)) {
+            return undefined;
+        }
+        let symbol = base + '/' + quote;
+        // baseId = 'f' + baseId;
+        // quoteId = 'f' + quoteId;
+        let settle = undefined;
+        let settleId = undefined;
+        if (swap) {
+            settle = quote;
+            settleId = quote;
+            symbol = symbol + ':' + settle;
+        }
+        const minOrderSizeString = this.safeString(market, 3);
+        const maxOrderSizeString = this.safeString(market, 4);
+        return {
+            'id': 't' + id,
+            'symbol': symbol,
+            'base': base,
+            'quote': quote,
+            'settle': settle,
+            'baseId': baseId,
+            'quoteId': quoteId,
+            'settleId': settleId,
+            'type': type,
+            'spot': spot,
+            'margin': (spot && this.inArray(id, marginIds)),
+            'swap': swap,
+            'future': false,
+            'option': false,
+            'active': true,
+            'contract': !spot,
+            'linear': swap ? true : undefined,
+            'inverse': swap ? false : undefined,
+            'maker': this.safeNumber(this.fees['trading'], 'maker'),
+            'taker': this.safeNumber(this.fees['trading'], 'taker'),
+            'contractSize': swap ? this.parseNumber('1') : undefined,
+            'expiry': undefined,
+            'expiryDatetime': undefined,
+            'strike': undefined,
+            'optionType': undefined,
+            'precision': {
+                'amount': parseInt('8'), // https://github.com/ccxt/ccxt/issues/7310
+                'price': parseInt('5'),
+            },
+            'limits': {
+                'leverage': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+                'amount': {
+                    'min': this.parseNumber(minOrderSizeString),
+                    'max': this.parseNumber(maxOrderSizeString),
+                },
+                'price': {
+                    'min': this.parseNumber('1e-8'),
+                    'max': undefined,
+                },
+                'cost': {
+                    'min': undefined,
+                    'max': undefined,
+                },
+            },
+            'created': undefined, // todo: the api needs revision for extra params & endpoints for possibility of returning a timestamp for this
+            'info': market,
+        };
     }
     /**
      * @method
@@ -880,19 +860,14 @@ export default class bitfinex extends Exchange {
         return this.parseCurrenciesCustom(ids, indexed, indexedNetworks);
     }
     parseCurrenciesCustom(ids, indexed, indexedNetworks) {
-        const allowedIds = [];
+        const result = {};
         for (let i = 0; i < ids.length; i++) {
             const id = this.safeString(ids, i, '');
             if (id.endsWith('F0')) {
                 // we get a lot of F0 currencies, skip those
                 continue;
             }
-            allowedIds.push(id);
-        }
-        const result = {};
-        const arr = this.toArray(allowedIds);
-        for (let i = 0; i < arr.length; i++) {
-            const parsed = this.parseCurrencyCustom(arr[i], indexed, indexedNetworks);
+            const parsed = this.parseCurrencyCustom(id, indexed, indexedNetworks);
             const code = this.safeString(parsed, 'code', '');
             result[code] = parsed;
         }
@@ -1167,6 +1142,20 @@ export default class bitfinex extends Exchange {
     }
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */
+    async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        const orderbook = await this.fetchOrderBookHelper('R0', symbol, limit, this.omit(params, 'precision'));
+        return orderbook;
+    }
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -1176,47 +1165,53 @@ export default class bitfinex extends Exchange {
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
     async fetchOrderBook(symbol, limit = undefined, params = {}) {
+        const [precision, paramsWithoutPrecision] = this.handleOptionAndParams(params, 'fetchOrderBook', 'precision', 'P0');
+        const orderbook = await this.fetchOrderBookHelper(precision, symbol, limit, paramsWithoutPrecision);
+        return orderbook;
+    }
+    async fetchOrderBookHelper(precision, symbol, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const precision = this.handleOption('fetchOrderBook', 'precision', 'R0');
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
             'precision': precision,
         };
+        const isL3 = (this.safeString(request, 'precision') === 'R0'); // go transpiler fix
         if (limit !== undefined) {
             request['len'] = limit;
         }
         const fullRequest = this.extend(request, params);
         const orderbook = await this.publicGetBookSymbolPrecision(fullRequest);
-        const timestamp = this.milliseconds();
+        const bids = [];
+        const asks = [];
         const result = {
             'symbol': market['symbol'],
-            'bids': [],
-            'asks': [],
-            'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
+            'timestamp': undefined,
+            'datetime': undefined,
             'nonce': undefined,
         };
-        const priceIndex = (this.safeString(fullRequest, 'precision') === 'R0') ? 1 : 0;
+        const priceIndex = isL3 ? 1 : 0;
         const orders = this.toArray(orderbook);
         for (let i = 0; i < orders.length; i++) {
             const order = orders[i];
             const price = this.safeNumber(order, priceIndex);
             const signedAmount = this.safeString(order, 2);
             const amount = Precise.stringAbs(signedAmount);
-            let side = 'asks';
+            const line = isL3 ? [price, this.parseNumber(amount), this.safeString(order, 0)] : [price, this.parseNumber(amount)];
             if (Precise.stringGt(signedAmount, '0')) {
-                side = 'bids';
+                bids.push(line);
             }
-            result[side].push([price, this.parseNumber(amount)]);
+            else {
+                asks.push(line);
+            }
         }
-        result['bids'] = this.sortBy(result['bids'], 0, true);
-        result['asks'] = this.sortBy(result['asks'], 0);
+        result['bids'] = this.sortBy(bids, 0, true);
+        result['asks'] = this.sortBy(asks, 0);
         return result;
     }
-    parseTicker(ticker, market = undefined) {
+    parseTickerList(ticker, market = undefined) {
         //
         // on trading pairs (ex. tBTCUSD)
         //
@@ -1396,7 +1391,11 @@ export default class bitfinex extends Exchange {
         //         ...
         //     ]
         //
-        return this.parseTickers(tickers, symbolsNormalized);
+        const results = [];
+        for (let i = 0; i < tickers.length; i++) {
+            results.push(this.parseTickerList(this.safeList(tickers, i, [])));
+        }
+        return this.filterByArrayTickers(results, 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -1416,7 +1415,7 @@ export default class bitfinex extends Exchange {
             'symbol': market['id'],
         };
         const ticker = await this.publicGetTickerSymbol(this.extend(request, params));
-        return this.parseTicker(ticker, market);
+        return this.parseTickerList(ticker, market);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -1760,7 +1759,9 @@ export default class bitfinex extends Exchange {
          */
         const market = this.market(symbol);
         let amountString = this.amountToPrecision(symbol, amount);
-        amountString = (side === 'buy') ? amountString : Precise.stringNeg(amountString);
+        if (side !== 'buy') {
+            amountString = Precise.stringNeg(amountString);
+        }
         const request = {
             'symbol': market['id'],
             'amount': amountString,
@@ -2038,9 +2039,15 @@ export default class bitfinex extends Exchange {
                 'id': this.parseToInt(id),
             };
         }
-        const paramsOmitted = (cid !== undefined) ? this.omit(params, ['cid', 'clientOrderId']) : params;
+        let paramsOmitted = {};
+        if (cid !== undefined) {
+            paramsOmitted = this.omit(params, ['cid', 'clientOrderId']);
+        }
+        else {
+            paramsOmitted = params;
+        }
         const response = await this.privatePostAuthWOrderCancel(this.extend(request, paramsOmitted));
-        const order = this.safeValue(response, 4);
+        const order = this.safeList(response, 4);
         const newOrder = { 'result': order };
         return this.parseOrder(newOrder, market);
     }
@@ -2500,7 +2507,7 @@ export default class bitfinex extends Exchange {
         };
         return this.safeString(statuses, status, status);
     }
-    parseTransaction(transaction, currency = undefined) {
+    parseTransactionRow(transaction, currency = undefined) {
         //
         // withdraw
         //
@@ -2743,7 +2750,9 @@ export default class bitfinex extends Exchange {
                 'percentage': true,
                 'tierBased': true,
             };
-            if (market['quote'] in fiat) {
+            const quote = this.safeString(market, 'quote');
+            const fiatQuote = this.safeString(fiat, quote);
+            if (fiatQuote !== undefined) {
                 fee['maker'] = makerFeeFiat;
                 fee['taker'] = takerFeeFiat;
             }
@@ -2822,7 +2831,13 @@ export default class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        return this.parseTransactions(response, currency, since, limit);
+        const result = [];
+        for (let i = 0; i < response.length; i++) {
+            const row = this.safeList(response, i, []);
+            result.push(this.parseTransactionRow(row, currency));
+        }
+        const sorted = this.sortBy(result, 'timestamp');
+        return this.filterByCurrencySinceLimit(sorted, this.safeString(currency, 'code'), since, limit);
     }
     /**
      * @method
@@ -2902,7 +2917,7 @@ export default class bitfinex extends Exchange {
         //
         const statusMessage = this.safeString(response, 0);
         if (statusMessage === 'error') {
-            const feedback = this.id + ' ' + response;
+            const feedback = this.id + ' ' + this.json(response);
             const message = this.safeString(response, 2, '');
             // same message as in v1
             this.throwExactlyMatchedException(this.exceptions['exact'], message, feedback);
@@ -2913,7 +2928,7 @@ export default class bitfinex extends Exchange {
         if (text !== 'success') {
             this.throwBroadlyMatchedException(this.exceptions['broad'], text, text);
         }
-        return this.parseTransaction(response, currency);
+        return this.parseTransactionRow(response, currency);
     }
     /**
      * @method
@@ -3095,9 +3110,6 @@ export default class bitfinex extends Exchange {
                 throw new ExchangeError(this.id + ' ' + body);
             }
         }
-        else if (response === '') {
-            throw new ExchangeError(this.id + ' returned empty response');
-        }
         if (code === 429) {
             throw new RateLimitExceeded(this.id + ' ' + body);
         }
@@ -3111,7 +3123,10 @@ export default class bitfinex extends Exchange {
             this.throwExactlyMatchedException(this.exceptions['exact'], errorText, feedback);
             throw new ExchangeError(this.id + ' ' + errorText + ' (#' + errorCode + ')');
         }
-        return response;
+        if (response === undefined) {
+            return undefined;
+        }
+        return true;
     }
     parseLedgerEntryType(type) {
         if (type === undefined) {
@@ -3299,7 +3314,15 @@ export default class bitfinex extends Exchange {
         //       ]
         //   ]
         //
-        return this.parseFundingRates(response, symbols);
+        const fundingRates = {};
+        const fundingRows = this.toArray(response);
+        for (let i = 0; i < fundingRows.length; i++) {
+            const rateSymbol = this.safeSymbol(this.safeString(this.safeList(fundingRows, i, []), 0));
+            if (rateSymbol !== undefined) {
+                fundingRates[rateSymbol] = this.parseFundingRateRow(this.safeList(fundingRows, i, []));
+            }
+        }
+        return this.indexBy(this.filterByArray(fundingRates, 'symbol', symbols, false), 'symbol');
     }
     /**
      * @method
@@ -3368,8 +3391,7 @@ export default class bitfinex extends Exchange {
         const rates = [];
         for (let i = 0; i < rawRatesData.length; i++) {
             const fr = rawRatesData[i];
-            const rate = this.parseFundingRateHistory(fr, market);
-            rates.push(rate);
+            rates.push(this.parseFundingRateHistoryRow(fr, market));
         }
         const reversedArray = [];
         const rawRates = this.filterBySymbolSinceLimit(rates, symbol, since, limit);
@@ -3381,7 +3403,7 @@ export default class bitfinex extends Exchange {
         }
         return reversedArray;
     }
-    parseFundingRate(contract, market = undefined) {
+    parseFundingRateRow(contract, market = undefined) {
         //
         //       [
         //          "tBTCF0:USTF0",
@@ -3414,7 +3436,6 @@ export default class bitfinex extends Exchange {
         const timestamp = this.safeInteger(contract, 1);
         const nextFundingTimestamp = this.safeInteger(contract, 8);
         return {
-            'info': contract,
             'symbol': this.safeSymbol(marketId, market),
             'markPrice': this.safeNumber(contract, 15),
             'indexPrice': this.safeNumber(contract, 3),
@@ -3432,9 +3453,10 @@ export default class bitfinex extends Exchange {
             'previousFundingTimestamp': undefined,
             'previousFundingDatetime': undefined,
             'interval': undefined,
+            'info': contract,
         };
     }
-    parseFundingRateHistory(contract, market = undefined) {
+    parseFundingRateHistoryRow(contract, market = undefined) {
         //
         // [
         //     1691165494000,
@@ -3523,7 +3545,16 @@ export default class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        return this.parseOpenInterests(response, symbolsNormalized);
+        const openInterests = {};
+        const interestRows = this.toArray(response);
+        for (let i = 0; i < interestRows.length; i++) {
+            const interestSymbol = this.safeSymbol(this.safeString(this.safeList(interestRows, i, []), 0), undefined, undefined, 'swap');
+            if (interestSymbol !== undefined) {
+                const interestRow = this.safeList(interestRows, i, []);
+                openInterests[interestSymbol] = this.parseOpenInterestRow(interestRow);
+            }
+        }
+        return this.indexBy(this.filterByArray(openInterests, 'symbol', symbolsNormalized, false), 'symbol');
     }
     /**
      * @method
@@ -3573,8 +3604,8 @@ export default class bitfinex extends Exchange {
         //         ]
         //     ]
         //
-        const oi = this.safeList(response, 0);
-        return this.parseOpenInterest(oi, market);
+        const oi = this.safeList(response, 0, []);
+        return this.parseOpenInterestRow(oi, market);
     }
     /**
      * @method
@@ -3639,9 +3670,16 @@ export default class bitfinex extends Exchange {
         //         ],
         //     ]
         //
-        return this.parseOpenInterestsHistory(response, market, since, limit);
+        const interests = [];
+        const historyRows = this.toArray(response);
+        for (let i = 0; i < historyRows.length; i++) {
+            const historyRow = this.safeList(historyRows, i, []);
+            interests.push(this.parseOpenInterestRow(historyRow, market));
+        }
+        const sortedInterests = this.sortBy(interests, 'timestamp');
+        return this.filterBySymbolSinceLimit(sortedInterests, this.safeString(market, 'symbol'), since, limit);
     }
-    parseOpenInterest(interest, market = undefined) {
+    parseOpenInterestRow(interest, market = undefined) {
         //
         // fetchOpenInterest:
         //
@@ -3764,9 +3802,15 @@ export default class bitfinex extends Exchange {
         //         ],
         //     ]
         //
-        return this.parseLiquidations(this.toArray(response), market, since, limit);
+        const liquidationsParsed = [];
+        const liquidationRows = this.toArray(response);
+        for (let i = 0; i < liquidationRows.length; i++) {
+            liquidationsParsed.push(this.parseLiquidationRow(this.safeList(liquidationRows, i, []), market));
+        }
+        const sortedLiquidations = this.sortBy(liquidationsParsed, 'timestamp');
+        return this.filterBySymbolSinceLimit(sortedLiquidations, this.safeString(market, 'symbol'), since, limit);
     }
-    parseLiquidation(liquidation, market = undefined) {
+    parseLiquidationRow(liquidation, market = undefined) {
         //
         //     [
         //         [
@@ -3841,9 +3885,9 @@ export default class bitfinex extends Exchange {
         //     ]
         //
         const data = this.safeValue(response, 0);
-        return this.parseMarginModification(data, market);
+        return this.parseMarginModificationRow(data, market);
     }
-    parseMarginModification(data, market = undefined) {
+    parseMarginModificationRow(data, market = undefined) {
         //
         // setMargin
         //
@@ -3972,7 +4016,9 @@ export default class bitfinex extends Exchange {
         };
         if (amount !== undefined) {
             let amountString = this.amountToPrecision(symbol, amount);
-            amountString = (side === 'buy') ? amountString : Precise.stringNeg(amountString);
+            if (side !== 'buy') {
+                amountString = Precise.stringNeg(amountString);
+            }
             request['amount'] = amountString;
         }
         const triggerPrice = this.safeString2(params, 'stopPrice', 'triggerPrice');

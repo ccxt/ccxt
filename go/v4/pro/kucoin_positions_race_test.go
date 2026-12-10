@@ -82,14 +82,25 @@ func TestKucoinHandlePositionMergesCurrentPosition(t *testing.T) {
 	if current == nil {
 		t.Fatalf("expected a current position")
 	}
-	position := current.(map[string]any)
-	if got := ccxt.DerefScalar(position["markPrice"]); got != 0.1 {
+	position := current
+	if got := derefFloat(position["markPrice"]); got != 0.1 {
 		t.Fatalf("markPrice = %v, want 0.1", got)
 	}
-	if got := ccxt.DerefScalar(position["entryPrice"]); got != 0.0903 {
+	if got := derefFloat(position["entryPrice"]); got != 0.0903 {
 		t.Fatalf("entryPrice = %v, want the previous 0.0903 carried over", got)
 	}
 	if n := len(exchange.Positions.(ccxt.WsArrayCache).ToArray()); n != 1 {
 		t.Fatalf("cache holds %d rows, want 1 merged row", n)
 	}
+}
+
+// derefFloat reads a parsed number that may travel as a *float64 or a float64.
+func derefFloat(v any) any {
+	if p, ok := v.(*float64); ok {
+		if p == nil {
+			return nil
+		}
+		return *p
+	}
+	return v
 }

@@ -5,8 +5,8 @@ import { sha512 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/zaif.js';
 import { ExchangeError, BadRequest } from './base/errors.js';
 import { Precise } from './base/Precise.js';
-import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Fee, Endpoint } from './base/types.js';
+import { TICK_SIZE, ROUND, DECIMAL_PLACES, PAD_WITH_ZERO } from './base/functions/number.js';
+import type { Balances, Currency, Dict, NullableDict, Int, List, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Ticker, Trade, Transaction, int, Fee, Endpoint, Bool } from './base/types.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -704,7 +704,7 @@ export default class zaif extends Exchange {
         }
         const response = await this.privatePostActiveOrders (this.extend (request, params));
         const data = this.safeDict (response, 'return', {});
-        return this.parseOrders (data, market, since, limit);
+        return this.parseOrders (this.addKeyInArrayItems (data, 'id'), market, since, limit);
     }
 
     /**
@@ -745,7 +745,7 @@ export default class zaif extends Exchange {
         }
         const response = await this.privatePostTradeHistory (this.extend (request, params));
         const data = this.safeDict (response, 'return', {});
-        return this.parseOrders (data, market, since, limit);
+        return this.parseOrders (this.addKeyInArrayItems (data, 'id'), market, since, limit);
     }
 
     /**
@@ -849,8 +849,7 @@ export default class zaif extends Exchange {
     }
 
     customNonce (): string {
-        const nonce: number = this.milliseconds () / 1000;
-        return nonce.toFixed (8);
+        return this.decimalToPrecision (this.milliseconds () / 1000, ROUND, 8, DECIMAL_PLACES, PAD_WITH_ZERO);
     }
 
     override sign (path: string, api: string[] = [ 'public' ], method: string = 'GET', params: Dict = {}): Dict {
@@ -889,7 +888,7 @@ export default class zaif extends Exchange {
         return { 'url': url, 'method': method, 'body': undefined, 'headers': undefined };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined;
         }
