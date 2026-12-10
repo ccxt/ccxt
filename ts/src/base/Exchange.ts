@@ -7858,8 +7858,41 @@ export class BaseExchange {
             return marketsList[0];
         } else if ((symbol.endsWith ('-C')) || (symbol.endsWith ('-P')) || (symbol.startsWith ('C-')) || (symbol.startsWith ('P-'))) {
             return this.createExpiredOptionMarket (symbol);
+        } else {
+            const resultSymbol: string = this.legacyFutureSymbol (symbol);
+            if ((resultSymbol !== '') && (resultSymbol in markets)) {
+                return markets[resultSymbol];
+            }
         }
         throw new BadSymbol (this.id + ' does not have market symbol ' + symbol);
+    }
+
+    legacyFutureSymbol (symbol: string): string {
+        // resolves the old future format X/Y:Z-YYMMDD to X/Y:Z-<type>YYMMDD (eg. -260101 -> -W260101), throws BadSymbol when not found
+        const markets = this.markets;
+        if (markets !== undefined) {
+            const decadeStrings: string[] = [ '2', '3' ];
+            for (let i = 0; i < decadeStrings.length; i++) {
+                const decadeString: string = decadeStrings[i];
+                const datePosition = symbol.indexOf ('-' + decadeString);
+                if (datePosition >= 0) {
+                    const symbolPrefix = symbol.slice (0, datePosition); // X/Y:Z
+                    const symbolSuffix = symbol.slice (datePosition + 2); // 60101
+                    const futureTypes = [ 'D', 'W', 'BW', 'M', 'BM', 'Q', 'BQ', 'Y', 'BY' ];
+                    for (let j = 0; j < futureTypes.length; j++) {
+                        const typeString: string = '-' + futureTypes[j] + decadeString; // eg. -W2
+                        // only continue if requested symbol does not have that format
+                        if (symbol.indexOf (typeString) < 0) {
+                            const symbolToCheck: string = symbolPrefix + typeString + symbolSuffix;
+                            if (symbolToCheck in markets) {
+                                return symbolToCheck;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return '';
     }
 
     createExpiredOptionMarket (symbol: string): MarketInterface {

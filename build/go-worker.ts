@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { Transpiler, installCcxtGoLocalTypes, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02 } from 'ast-transpiler';
+import { Transpiler, CCXT_GO_HELPER_RETURN_TYPES, installCcxtGoLocalTypes, installCcxtGoIndexableTypes, installCcxtGoParamTypes, installCcxtGoDictParams, installCcxtGoGb05ParamTypes, installCcxtGoGb11HandleErrorsCode, installCcxtGoSignTyping, installNumParams, installRfGo5OwnedTables, installFmGo5G01, installFmGo5G04, installCcxtGoTupleSlotReads, installCcxtGoFeeTierLiterals, installFmGo5GP08, installFmGo5OG02 } from 'ast-transpiler';
 import { createRequire } from 'node:module';
 import { getProgramBatch } from './worker-program-batch.js';
 import log from 'ololog'
@@ -111,6 +111,7 @@ export default async ({ transpilerConfig, configKey, file, files, roots }: GoWor
         cachedTranspiler.setVerboseMode (false);
         cachedTranspiler.goTranspiler.transformLeadingComment = transformLeadingComment;
         installCcxtGoLocalTypes(cachedTranspiler.goTranspiler, transpilerConfig?.go?.unifiedInt64Params, transpilerConfig?.go?.unifiedFloat64Params);
+        CCXT_GO_HELPER_RETURN_TYPES['this.LegacyFutureSymbol'] = 'string'; // retyped to string by baseStringReturns (goTranspiler.ts)
         installCcxtGoIndexableTypes(cachedTranspiler.goTranspiler);
         installCcxtGoParamTypes(cachedTranspiler.goTranspiler);
         installCcxtGoDictParams(cachedTranspiler.goTranspiler);
