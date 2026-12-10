@@ -12,8 +12,18 @@ const GENEROUS = { 'RATE_LIMIT_BURST': '100000', 'RATE_LIMIT_PER_MINUTE': '10000
 test ('abuse: 200 concurrent identical get_tickers make exactly one upstream request', async () => {
     const harness = await startHarness (GENEROUS);
     try {
-        harness.venue.control.latencyMs = 300;
-        const results = await Promise.all (Array.from ({ 'length': 200 }, () => callTool (harness.url, 'get_tickers', { 'exchange': 'alpha', 'symbols': [ 'BTC/USDT' ] })));
+        // Hold the exchange until all 200 calls have joined the one upstream job. With a fixed
+        // latency instead, a call that reached the server after that latency plus the 2 s
+        // ticker TTL was a fresh miss: on a loaded machine delivering 200 requests takes that
+        // long, and the test failed with 2 upstream requests although single-flight worked
+        harness.venue.control.hold = true;
+        const pending = Promise.all (Array.from ({ 'length': 200 }, () => callTool (harness.url, 'get_tickers', { 'exchange': 'alpha', 'symbols': [ 'BTC/USDT' ] })));
+        const stats = harness.server.runtime.guard.stats;
+        await waitFor (() => stats.misses + stats.coalesced >= 200, 15000);
+        assert.equal (stats.misses, 1);
+        assert.equal (stats.coalesced, 199);
+        harness.venue.release ();
+        const results = await pending;
         assert.equal (harness.venue.upstreamCalls ('fetchTicker'), 1);
         for (const result of results) {
             assert.equal (result.status, 200);
