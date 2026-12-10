@@ -27,30 +27,35 @@ public final class CurrencyInterface extends TypedMap {
     @SuppressWarnings("unchecked")
     public CurrencyInterface(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.id = TypeHelper.safeString(data, "id");
-        this.code = TypeHelper.safeString(data, "code");
-        this.numericId = TypeHelper.safeInteger(data, "numericId");
-        this.name = TypeHelper.safeString(data, "name");
-        this.type = TypeHelper.safeString(data, "type");
-        this.active = TypeHelper.safeBool(data, "active");
-        this.deposit = TypeHelper.safeBool(data, "deposit");
-        this.withdraw = TypeHelper.safeBool(data, "withdraw");
-        this.fee = TypeHelper.safeFloat(data, "fee");
-        this.precision = TypeHelper.safeFloat(data, "precision");
-        this.margin = TypeHelper.safeBool(data, "margin");
-        Object limitsRaw = TypeHelper.safeValue(data, "limits");
-        this.limits = limitsRaw != null ? new CurrencyLimits(limitsRaw) : null;
-        Object networksRaw = TypeHelper.safeValue(data, "networks");
-        if (networksRaw instanceof Map<?, ?> networksMap) {
+        this.id = this.raw.get("id") instanceof String s && !s.isEmpty() ? s : null;
+        this.code = this.raw.get("code") instanceof String s && !s.isEmpty() ? s : null;
+        this.numericId = TypeHelper.safeInteger(this.raw, "numericId");
+        this.name = this.raw.get("name") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.active = this.raw.get("active") instanceof Boolean b ? b : null;
+        this.deposit = this.raw.get("deposit") instanceof Boolean b ? b : null;
+        this.withdraw = this.raw.get("withdraw") instanceof Boolean b ? b : null;
+        this.fee = TypeHelper.safeFloat(this.raw, "fee");
+        this.precision = TypeHelper.safeFloat(this.raw, "precision");
+        this.margin = this.raw.get("margin") instanceof Boolean b ? b : null;
+        if (this.raw.get("limits") instanceof Map<?, ?> limitsMap) {
+            this.limits = new CurrencyLimits(limitsMap);
+        }
+        if (this.raw.get("networks") instanceof Map<?, ?> networksMap) {
             this.networks = new LinkedHashMap<>();
-            for (Map.Entry<String, Object> entry : ((Map<String, Object>) networksMap).entrySet()) {
-                this.networks.put(entry.getKey(), new Network(entry.getValue()));
+            for (Map.Entry<?, ?> entry : networksMap.entrySet()) {
+                this.networks.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), new Network(entry.getValue()));
             }
         }
-        Object feesRaw = TypeHelper.safeValue(data, "fees");
-        this.fees = feesRaw instanceof Map ? (Map<String, Object>) feesRaw : null;
-        this.valueScale = TypeHelper.safeInteger(data, "valueScale");
-        this.info = TypeHelper.getInfo(data);
+        if (this.raw.get("fees") instanceof Map<?, ?> feesMap) {
+            this.fees = (Map<String, Object>) feesMap;
+        }
+        this.valueScale = TypeHelper.safeInteger(this.raw, "valueScale");
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

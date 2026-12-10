@@ -13,12 +13,12 @@ public partial class testMainClass : BaseTest
         await exchange.sleep(3000);
         detypeForComparison(await exchange.CreateOrder("BTC/USDT:USDT", "market", "buy", 0.001d));
     }
-    async static public Task<object> testUnWatchPositions(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testUnWatchPositions(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "unWatchPositions";
         exchange.setSandboxMode(true);
         // First, we need to subscribe to positions to test the unsubscribe functionality
-        object positionsSubscription = null;
+        List<object> positionsSubscription = null;
         try
         {
             // First call uses snapshot
@@ -29,7 +29,7 @@ public partial class testMainClass : BaseTest
             positionsSubscription = detypeForComparison(await exchange.WatchPositions());
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }
@@ -37,7 +37,7 @@ public partial class testMainClass : BaseTest
             return false;
         }
         // Verify that we have a subscription
-        assert(((positionsSubscription is IList<object>) || (positionsSubscription.GetType().IsGenericType && positionsSubscription.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(exchange.id, " "), method), " requires a valid positions subscription to test unsubscribe"));
+        assert(((positionsSubscription is IList<object>) || (positionsSubscription is not null && positionsSubscription.GetType().IsGenericType && positionsSubscription.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), (((exchange.id + " ") + method) + " requires a valid positions subscription to test unsubscribe"));
         // Assert unWatchPositions for one symbol is not supported
         object errorResponse = null;
         try
@@ -47,7 +47,7 @@ public partial class testMainClass : BaseTest
         {
             errorResponse = e;
         }
-        assert((errorResponse != null), add(add(add(add(exchange.id, " "), method), " must throw an error when unwatching a specific symbol, returned "), exchange.json(errorResponse)));
+        assert((errorResponse != null), ((((exchange.id + " ") + method) + " must throw an error when unwatching a specific symbol, returned ") + exchange.json(errorResponse)));
         // Test unwatching all positions (without specific symbols)
         object responseAll = null;
         try
@@ -55,16 +55,16 @@ public partial class testMainClass : BaseTest
             responseAll = await exchange.unWatchPositions();
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }
             throw e;
         }
         // Verify the response for unwatching all positions
-        assert((responseAll != null), add(add(add(add(exchange.id, " "), method), " must return a response when unwatching all positions, returned "), exchange.json(responseAll)));
+        assert((responseAll != null), ((((exchange.id + " ") + method) + " must return a response when unwatching all positions, returned ") + exchange.json(responseAll)));
         // Test that we can resubscribe after unwatching (to ensure cleanup was proper)
-        object resubscribeResponse = null;
+        List<object> resubscribeResponse = null;
         try
         {
             resubscribeResponse = detypeForComparison(await exchange.WatchPositions());
@@ -72,14 +72,14 @@ public partial class testMainClass : BaseTest
             resubscribeResponse = detypeForComparison(await exchange.WatchPositions());
         } catch(Exception e)
         {
-            if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+            if (!testSharedMethods.isTemporaryFailure(e))
             {
                 throw e;
             }
-            throw new Exception (add(add(add(exchange.id, " "), method), " failed to resubscribe after unwatch, indicating potential cleanup issues")) ;
+            throw new Exception ((((exchange.id + " ") + method) + " failed to resubscribe after unwatch, indicating potential cleanup issues")) ;
         }
         // Verify resubscription works
-        assert(((resubscribeResponse is IList<object>) || (resubscribeResponse.GetType().IsGenericType && resubscribeResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), add(add(add(add(exchange.id, " "), method), " must allow resubscription after unwatch, returned "), exchange.json(resubscribeResponse)));
+        assert(((resubscribeResponse is IList<object>) || (resubscribeResponse is not null && resubscribeResponse.GetType().IsGenericType && resubscribeResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))), ((((exchange.id + " ") + method) + " must allow resubscription after unwatch, returned ") + exchange.json(resubscribeResponse)));
         return true;
     }
 

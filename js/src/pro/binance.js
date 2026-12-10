@@ -16,8 +16,7 @@ import { eddsa } from '../base/functions/crypto.js';
 // -----------------------------------------------------------------------------
 export default class binance extends binanceRest {
     describe() {
-        const superDescribe = super.describe();
-        return this.deepExtend(superDescribe, this.describeData());
+        return this.deepExtend(super.describe(), this.describeData());
     }
     describeData() {
         return {
@@ -215,45 +214,72 @@ export default class binance extends binanceRest {
         };
     }
     requestId(url) {
-        const options = this.safeDict(this.options, 'requestId', this.createSafeDictionary());
-        const previousValue = this.safeInteger(options, url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        this.lockId();
+        const previousIds = this.safeDict(this.options, 'requestId', {});
+        const previousValue = this.safeInteger(previousIds, url, 0);
         const newValue = this.sum(previousValue, 1);
-        this.options['requestId'][url] = newValue;
+        const options = this.extend(previousIds, {});
+        options[url] = newValue;
+        this.options['requestId'] = options;
+        this.unlockId();
         return newValue;
     }
     isSpotUrl(client) {
         return (client.url.indexOf('/stream') > -1) || (client.url.indexOf('demo-stream') > -1);
     }
     stream(type, subscriptionHash, numSubscriptions = 1) {
-        const streamBySubscriptionsHash = this.safeDict(this.options, 'streamBySubscriptionsHash', this.createSafeDictionary());
-        let stream = this.safeString(streamBySubscriptionsHash, subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        const assignedStreams = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
+        let stream = this.safeString(assignedStreams, subscriptionHash);
         if (stream === undefined) {
+            let limitReached = false;
+            this.lockId();
+            // read again: another thread may have assigned it while this one waited for the lock
+            const previousStreams = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
+            const existingIndex = this.safeInteger(previousStreams, subscriptionHash, -1);
             const previousStreamIndex = this.safeInteger(this.options, 'streamIndex', -1);
             const streamLimits = this.safeDict(this.options, 'streamLimits');
-            const streamLimit = this.safeInteger(streamLimits, type);
+            const streamLimit = this.safeInteger(streamLimits, type, 50);
             const streamIndex = previousStreamIndex + 1;
-            const normalizedIndex = streamIndex % streamLimit;
-            this.options['streamIndex'] = streamIndex;
+            const newIndex = streamIndex % streamLimit;
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            const reusedIndex = existingIndex % streamLimit;
+            const normalizedIndex = (existingIndex < 0) ? newIndex : reusedIndex;
+            if (existingIndex < 0) {
+                this.options['streamIndex'] = streamIndex;
+                const newStream = this.numberToString(normalizedIndex);
+                if (subscriptionHash !== undefined) {
+                    const streamBySubscriptionsHash = this.extend(previousStreams, {});
+                    streamBySubscriptionsHash[subscriptionHash] = newStream;
+                    this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
+                }
+                const previousSubscriptions = this.safeDict(this.options, 'numSubscriptionsByStream', {});
+                const subscriptionsByStream = this.safeInteger(previousSubscriptions, newStream, 0);
+                const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
+                const subscriptionLimitByStream = this.safeInteger(this.options['subscriptionLimitByStream'], type, 200);
+                if (newNumSubscriptions > subscriptionLimitByStream) {
+                    limitReached = true;
+                }
+                else {
+                    const numSubscriptionsByStream = this.extend(previousSubscriptions, {});
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions;
+                    this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
+                }
+            }
             stream = this.numberToString(normalizedIndex);
-            if (subscriptionHash !== undefined) {
-                this.options['streamBySubscriptionsHash'][subscriptionHash] = stream;
-            }
-            const subscriptionsByStreams = this.safeDict(this.options, 'numSubscriptionsByStream');
-            if (subscriptionsByStreams === undefined) {
-                this.options['numSubscriptionsByStream'] = this.createSafeDictionary();
-            }
-            const subscriptionsByStream = this.safeInteger(this.options['numSubscriptionsByStream'], stream, 0);
-            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
-            const subscriptionLimitByStream = this.safeInteger(this.options['subscriptionLimitByStream'], type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream) {
+            this.unlockId();
+            if (limitReached) {
                 throw new BadRequest(this.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            this.options['numSubscriptionsByStream'][stream] = newNumSubscriptions;
         }
         return stream;
     }
     getWsUrl(type, category) {
-        const wsUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
         if ((type === 'option') || (type === 'optionMarket') || (type === 'optionPrivate')) {
             // eOptions urls are stored as full public/market/private paths, no category rewrite needed,
             // see https://github.com/ccxt/ccxt/pull/27982 and https://github.com/ccxt/ccxt/issues/26333
@@ -292,9 +318,10 @@ export default class binance extends binanceRest {
             throw new AuthenticationError(this.id + ' getPrivateWsUrl() requires a listenKey from authenticate()');
         }
         if (type === 'linear') {
-            return this.getWsUrl(type, 'private') + '?listenKey=' + listenKey;
+            return this.getWsUrl('linear', 'private') + '?listenKey=' + listenKey;
         }
-        const wsUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
         const wsUrl = this.safeString(wsUrls, type);
         if (wsUrl === undefined) {
             throw new ExchangeError(this.id + ' getPrivateWsUrl() has no websocket url for this market type');
@@ -302,8 +329,9 @@ export default class binance extends binanceRest {
         return wsUrl + '/' + listenKey;
     }
     getStockWsUrl(streamType = 'market') {
-        const wsUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
-        const baseUrl = wsUrls['stock'];
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsUrls = this.safeDict(urlsApi, 'ws', {});
+        const baseUrl = this.safeString(wsUrls, 'stock', '');
         if (streamType === 'combined') {
             return baseUrl.replace('/ws', '/stream');
         }
@@ -311,8 +339,8 @@ export default class binance extends binanceRest {
     }
     getStockTickerFromSymbol(symbol) {
         const market = this.market(symbol);
-        const base = this.safeString2(market, 'base', 'id');
-        return (base === undefined) ? undefined : base.toLowerCase();
+        const base = this.safeString2(market, 'base', 'id', '');
+        return base.toLowerCase();
     }
     getStockUnifiedSymbol(stockSymbol, quote = 'USDC') {
         if (stockSymbol === undefined) {
@@ -362,8 +390,8 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an array of [liquidation structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure}
      */
-    watchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchLiquidationsForSymbols([symbol], since, limit, params);
+    async watchLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchLiquidationsForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -474,7 +502,7 @@ export default class binance extends binanceRest {
         const rawLiquidation = this.safeDict(message, 'o', {});
         const marketId = this.safeString(rawLiquidation, 's');
         const market = this.safeMarket(marketId, undefined, '', 'contract');
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol');
         const liquidation = this.parseWsLiquidation(rawLiquidation, market);
         if (this.liquidations === undefined) {
             const limit = this.safeInteger(this.options, 'liquidationsLimit', 1000);
@@ -590,8 +618,8 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an array of [liquidation structures]{@link https://github.com/ccxt/ccxt/wiki/Manual#liquidation-structure}
      */
-    watchMyLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
-        return this.watchMyLiquidationsForSymbols([symbol], since, limit, params);
+    async watchMyLiquidations(symbol, since = undefined, limit = undefined, params = {}) {
+        return await this.watchMyLiquidationsForSymbols([symbol], since, limit, params);
     }
     /**
      * @method
@@ -629,8 +657,7 @@ export default class binance extends binanceRest {
         const optionsType = this.safeDict(this.options, type, {});
         const listenKey = this.safeString(optionsType, 'listenKey');
         const url = this.getPrivateWsUrl(type, listenKey);
-        const message = undefined;
-        const newLiquidations = await this.watchMultiple(url, messageHashes, message, [type]);
+        const newLiquidations = await this.watchMultiple(url, messageHashes, undefined, [type]);
         if (this.newUpdates) {
             return newLiquidations;
         }
@@ -689,13 +716,12 @@ export default class binance extends binanceRest {
         const market = this.safeMarket(marketId, undefined, undefined, 'swap');
         const symbol = this.safeSymbol(marketId, market);
         const liquidation = this.parseWsLiquidation(message, market);
-        let cache = this.myLiquidations;
-        if (cache === undefined) {
+        if (this.myLiquidations === undefined) {
             const limit = this.safeInteger(this.options, 'myLiquidationsLimit', 1000);
-            cache = new ArrayCache(limit);
+            this.myLiquidations = new ArrayCache(limit);
         }
+        const cache = this.myLiquidations;
         cache.append(liquidation);
-        this.myLiquidations = cache;
         client.resolve([liquidation], 'myLiquidations');
         client.resolve([liquidation], 'myLiquidations::' + symbol);
     }
@@ -720,13 +746,13 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    watchOrderBook(symbol, limit = undefined, params = {}) {
+    async watchOrderBook(symbol, limit = undefined, params = {}) {
         //
         // todo add support for <levels>-snapshots (depth): <symbol>@depth<levels>[@100ms], levels 5/10/20
         // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md#partial-book-depth-streams
         // sync recipe differs between spot and futures (stream/snapshot urls, delta caching/merging, U/u/pu continuity check):
         // https://binance-docs.github.io/apidocs/spot/en/#how-to-manage-a-local-order-book-correctly and https://binance-docs.github.io/apidocs/futures/en/#how-to-manage-a-local-order-book-correctly
-        return this.watchOrderBookForSymbols([symbol], limit, params);
+        return await this.watchOrderBookForSymbols([symbol], limit, params);
     }
     /**
      * @method
@@ -756,7 +782,7 @@ export default class binance extends binanceRest {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         if (this.safeBool(firstMarket, 'option', false)) {
             type = 'option';
         }
@@ -777,7 +803,7 @@ export default class binance extends binanceRest {
         const [rpi, paramsRpi] = this.handleOptionBoolAndParams(paramsRate, 'watchOrderBookForSymbols', 'rpi', false);
         if (rpi && type === 'linear') {
             name = 'rpiDepth';
-            watchOrderBookRate = '500';
+            watchOrderBookRate = this.numberToString(500);
         }
         const subParams = [];
         const messageHashes = [];
@@ -791,7 +817,7 @@ export default class binance extends binanceRest {
             if (watchOrderBookRate === undefined) {
                 throw new ArgumentsRequired(this.id + ' watchOrderBookForSymbols() watchOrderBookRate is required');
             }
-            const symbolHash = subscriptionHash + '@' + watchOrderBookRate.toString() + 'ms';
+            const symbolHash = subscriptionHash + '@' + watchOrderBookRate + 'ms';
             subParams.push(symbolHash);
         }
         const messageHashesLength = messageHashes.length;
@@ -838,7 +864,7 @@ export default class binance extends binanceRest {
         }
         const symbolsNormalized = this.marketSymbols(symbols, undefined, false, true, true);
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         if (this.safeBool(firstMarket, 'option', false)) {
             type = 'option';
         }
@@ -899,8 +925,8 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    unWatchOrderBook(symbol, params = {}) {
-        return this.unWatchOrderBookForSymbols([symbol], params);
+    async unWatchOrderBook(symbol, params = {}) {
+        return await this.unWatchOrderBookForSymbols([symbol], params);
     }
     /**
      * @method
@@ -928,7 +954,8 @@ export default class binance extends binanceRest {
         if (marketType !== 'linear') {
             throw new BadRequest(this.id + ' fetchOrderBookWs only supports swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, marketType);
         if (url === undefined) {
@@ -948,8 +975,8 @@ export default class binance extends binanceRest {
             'method': this.handleFetchOrderBook,
         };
         const snapshot = await this.watch(url, messageHash, message, messageHash, subscription);
-        snapshot['symbol'] = market['symbol'];
-        const orderbook = this.orderBook(snapshot);
+        const symbolEntry = { 'symbol': market['symbol'] };
+        const orderbook = this.orderBook(this.extend(snapshot, symbolEntry));
         return orderbook;
     }
     handleFetchOrderBook(client, message) {
@@ -1005,7 +1032,7 @@ export default class binance extends binanceRest {
             const messages = orderbook.cache;
             orderbook.cache = [];
             for (let i = 0; i < messages.length; i++) {
-                const messageItem = this.safeValue(messages, i);
+                const messageItem = this.safeDict(messages, i, {});
                 const U = this.safeInteger(messageItem, 'U');
                 const u = this.safeInteger(messageItem, 'u');
                 if ((U === undefined) || (u === undefined)) {
@@ -1058,7 +1085,7 @@ export default class binance extends binanceRest {
     }
     handleDeltas(bookside, deltas) {
         for (let i = 0; i < deltas.length; i++) {
-            this.handleDelta(bookside, this.safeValue(deltas, i));
+            this.handleDelta(bookside, this.safeList(deltas, i));
         }
     }
     handleOrderBookMessage(client, message, orderbook) {
@@ -1237,12 +1264,14 @@ export default class binance extends binanceRest {
         return message;
     }
     handleUnSubscription(client, subscription) {
-        const messageHashes = this.safeList(subscription, 'messageHashes', []);
+        const messageHashes = this.safeStringList(subscription, ['messageHashes']);
         const subMessageHashes = this.safeList(subscription, 'subMessageHashes', []);
-        for (let j = 0; j < messageHashes.length; j++) {
-            const unsubHash = messageHashes[j];
-            const subHash = subMessageHashes[j];
-            this.cleanUnsubscription(client, subHash, unsubHash);
+        if (messageHashes !== undefined) {
+            for (let j = 0; j < messageHashes.length; j++) {
+                const unsubHash = messageHashes[j];
+                const subHash = this.safeString(subMessageHashes, j, '');
+                this.cleanUnsubscription(client, subHash, unsubHash);
+            }
         }
         this.cleanCache(subscription);
     }
@@ -1279,7 +1308,7 @@ export default class binance extends binanceRest {
         const [name, paramsName] = this.handleOptionStringAndParams(params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted = this.omit(paramsName, 'callerMethodName');
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
@@ -1370,7 +1399,7 @@ export default class binance extends binanceRest {
         const [name, paramsName] = this.handleOptionStringAndParams(params, 'watchTradesForSymbols', 'name', 'trade');
         const paramsOmitted = this.omit(paramsName, 'callerMethodName');
         const firstMarket = this.market(symbolsNormalized[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         const isOption = firstMarket['option'];
         if (isOption === true) {
             type = 'option';
@@ -1443,8 +1472,8 @@ export default class binance extends binanceRest {
      * @param {string} [params.name] the name of the method to call, 'trade' or 'aggTrade', default is 'trade'
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    unWatchTrades(symbol, params = {}) {
-        return this.unWatchTradesForSymbols([symbol], params);
+    async unWatchTrades(symbol, params = {}) {
+        return await this.unWatchTradesForSymbols([symbol], params);
     }
     /**
      * @method
@@ -1575,7 +1604,7 @@ export default class binance extends binanceRest {
         const executionType = this.safeString(trade, 'x');
         const isTradeExecution = (executionType === 'TRADE');
         if (!isTradeExecution) {
-            return this.parseTrade(trade, market);
+            return this.parseTrade(this.extend({}, trade), market);
         }
         const id = this.safeString2(trade, 't', 'a');
         const timestamp = this.safeInteger(trade, 'T');
@@ -1592,7 +1621,7 @@ export default class binance extends binanceRest {
         }
         const marketId = this.safeString(trade, 's');
         let fallbackType = 'spot';
-        if ('ps' in trade) {
+        if (this.safeString(trade, 'ps') !== undefined) {
             fallbackType = 'contract';
         }
         let marketType = fallbackType;
@@ -1603,11 +1632,12 @@ export default class binance extends binanceRest {
         let side = this.safeStringLower(trade, 'S');
         let takerOrMaker = undefined;
         const orderId = this.safeString(trade, 'i');
-        if ('m' in trade) {
+        const isMaker = this.safeBool(trade, 'm');
+        if (isMaker !== undefined) {
             if (side === undefined) {
-                side = (this.safeBool(trade, 'm', false)) ? 'sell' : 'buy'; // this is reversed intentionally
+                side = isMaker ? 'sell' : 'buy'; // this is reversed intentionally
             }
-            takerOrMaker = (this.safeBool(trade, 'm', false)) ? 'maker' : 'taker';
+            takerOrMaker = isMaker ? 'maker' : 'taker';
         }
         let fee = undefined;
         const feeCost = this.safeString(trade, 'n');
@@ -1648,7 +1678,7 @@ export default class binance extends binanceRest {
             marketType = 'spot';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         const messageHash = 'trade::' + symbol;
         const trade = this.parseWsTrade(message, market);
         let tradesArray = this.safeValue(this.trades, symbol);
@@ -1684,8 +1714,8 @@ export default class binance extends binanceRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
-        const [stock, paramsStock] = this.handleOptionAndParams(params, 'watchOHLCV', 'stock');
+        const symbolValue = this.safeString(market, 'symbol', '');
+        const [stock, paramsStock] = this.handleOptionBoolAndParams(params, 'watchOHLCV', 'stock', false);
         if (stock === true) {
             if ((timeframe !== '5m') && (timeframe !== '1h') && (timeframe !== '1d') && (timeframe !== '1w') && (timeframe !== '1M')) {
                 throw new BadRequest(this.id + ' watchOHLCV only supports 5m, 1h, 1d, 1w, and 1M timeframes');
@@ -1694,7 +1724,8 @@ export default class binance extends binanceRest {
         }
         paramsStock['callerMethodName'] = 'watchOHLCV';
         const result = await this.watchOHLCVForSymbols([[symbolValue, timeframe]], since, limit, paramsStock);
-        return result[symbolValue][timeframe];
+        const bySymbol = result[symbolValue];
+        return bySymbol[timeframe];
     }
     /**
      * @method
@@ -1746,10 +1777,10 @@ export default class binance extends binanceRest {
             return this.createOHLCVObject(stockSymbol, stockTimeframe, stockFiltered);
         }
         const [klineType, paramsChannel] = this.handleParamString2(paramsStock, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         let wsUrlType = type;
         if (this.safeBool(firstMarket, 'option', false)) {
             type = 'option';
@@ -1828,10 +1859,10 @@ export default class binance extends binanceRest {
             await this.loadMarkets();
         }
         const [klineType, paramsChannel] = this.handleParamString2(params, 'channel', 'name', 'kline');
-        const symbols = this.getListFromObjectValues(symbolsAndTimeframes, 0);
+        const symbols = this.getListFromArrayIndex(symbolsAndTimeframes, 0);
         const marketSymbols = this.marketSymbols(symbols, undefined, false, false, true);
         const firstMarket = this.market(marketSymbols[0]);
-        let type = firstMarket['type'];
+        let type = this.safeString(firstMarket, 'type', '');
         let wsUrlType = type;
         if (this.safeBool(firstMarket, 'option', false)) {
             type = 'option';
@@ -1910,7 +1941,7 @@ export default class binance extends binanceRest {
             await this.loadMarkets();
         }
         const market = this.market(symbol);
-        const symbolValue = market['symbol'];
+        const symbolValue = this.safeString(market, 'symbol', '');
         params['callerMethodName'] = 'watchOHLCV';
         return await this.unWatchOHLCVForSymbols([[symbolValue, timeframe]], params);
     }
@@ -1964,7 +1995,7 @@ export default class binance extends binanceRest {
             marketType = 'spot';
         }
         const market = this.safeMarket(marketId, undefined, undefined, marketType);
-        const symbol = market['symbol'];
+        const symbol = this.safeString(market, 'symbol', '');
         // coin-margined contracts count "v" in contracts, "q" is the base asset volume that fetchOHLCV returns
         const inverse = this.safeBool(market, 'inverse');
         const volumeKey = (inverse === true) ? 'q' : 'v';
@@ -2012,7 +2043,8 @@ export default class binance extends binanceRest {
         if (type !== 'linear') {
             throw new BadRequest(this.id + ' fetchTickerWs only supports swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -2060,7 +2092,8 @@ export default class binance extends binanceRest {
         if (marketType !== 'spot' && marketType !== 'linear') {
             throw new BadRequest(this.id + ' fetchOHLCVWs only supports spot or swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, marketType);
         if (url === undefined) {
@@ -2220,28 +2253,30 @@ export default class binance extends binanceRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async watchTickers(symbols = undefined, params = {}) {
-        const [stock, paramsStock] = this.handleOptionBoolAndParams(params, 'watchTickers', 'stock', false);
-        let symbolsNormalized = symbols;
+        // a routed call (watchTicker > watchTickers) reads its options under the caller's name, the first
+        // option lookup would consume callerMethodName, so it is resolved once for both lookups below
+        const [methodName, paramsMethodName] = this.handleParamString(params, 'callerMethodName', 'watchTickers');
+        const [stock, paramsStock] = this.handleOptionBoolAndParams(paramsMethodName, methodName, 'stock', false);
         if (stock) {
             if (symbols === undefined) {
                 throw new ArgumentsRequired(this.id + ' watchTickers() with stock stream requires symbols');
             }
-            symbolsNormalized = this.marketSymbols(symbols, undefined, false, false, true);
+            const stockSymbols = this.marketSymbols(symbols, undefined, false, false, true);
             const stockResult = await this.watchStockMarketStream(['price'], ['stock:price'], paramsStock);
             if (this.newUpdates) {
                 return stockResult;
             }
-            return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+            return this.filterByArray(this.tickers, 'symbol', stockSymbols);
         }
-        const [channelName, paramsName] = this.handleOptionStringAndParams(paramsStock, 'watchTickers', 'name', 'miniTicker');
+        const [channelName, paramsName] = this.handleOptionStringAndParams(paramsStock, methodName, 'name', 'miniTicker');
         if (channelName === 'bookTicker') {
             throw new BadRequest(this.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead');
         }
-        const newTickers = await this.watchMultiTickerHelper('watchTickers', channelName, symbolsNormalized, paramsName);
+        const newTickers = await this.watchMultiTickerHelper('watchTickers', channelName, symbols, paramsName);
         if (this.newUpdates) {
             return newTickers;
         }
-        return this.filterByArray(this.tickers, 'symbol', symbolsNormalized);
+        return this.filterByArray(this.tickers, 'symbol', symbols);
     }
     /**
      * @method
@@ -2260,7 +2295,8 @@ export default class binance extends binanceRest {
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
     async unWatchTickers(symbols = undefined, params = {}) {
-        const [channelName, paramsName] = this.handleOptionStringAndParams(params, 'watchTickers', 'name', 'ticker');
+        // same channel lookup as watchTickers, so that the stream that was subscribed is the one that is unsubscribed
+        const [channelName, paramsName] = this.handleOptionStringAndParams(params, 'watchTickers', 'name', 'miniTicker');
         if (channelName === 'bookTicker') {
             throw new BadRequest(this.id + ' deprecation notice - to subscribe for bids-asks, use watch_bids_asks() method instead');
         }
@@ -2293,8 +2329,8 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchMarkPrice(symbol, params = {}) {
-        return this.unWatchMarkPrices([symbol], params);
+    async unWatchMarkPrice(symbol, params = {}) {
+        return await this.unWatchMarkPrices([symbol], params);
     }
     /**
      * @method
@@ -2326,8 +2362,9 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    unWatchTicker(symbol, params = {}) {
-        return this.unWatchTickers([symbol], params);
+    async unWatchTicker(symbol, params = {}) {
+        // read the channel under watchTicker's options, the stream watchTicker subscribed
+        return await this.unWatchTickers([symbol], this.extend(params, { 'callerMethodName': 'watchTicker' }));
     }
     /**
      * @method
@@ -2383,7 +2420,10 @@ export default class binance extends binanceRest {
         let firstMarket = undefined;
         const symbolsDefined = (symbolsNormalized !== undefined);
         if (symbolsNormalized !== undefined) {
-            firstMarket = this.market(symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                firstMarket = this.market(symbolsNormalized[0]);
+            }
         }
         const userDefaultType = this.safeString(this.options, 'defaultType');
         let defaultMarket = undefined;
@@ -2394,7 +2434,7 @@ export default class binance extends binanceRest {
         const [subType, paramsSubType] = this.handleSubTypeAndParams(methodName, firstMarket, paramsMarketType);
         // use marketType (not firstMarket) so the no-symbols case with defaultType='option' is also detected
         const isOptionMarkPrice = (isMarkPrice && marketType === 'option');
-        let rawMarketType = undefined;
+        let rawMarketType = 'spot';
         if (marketType === 'option') {
             // check option first — isLinear returns true for linear-settled options, which would incorrectly route to futures
             // eOptions: mark price and klines stream from /market/stream; tickers/bids-asks/depth/trades from /public/stream
@@ -2407,7 +2447,7 @@ export default class binance extends binanceRest {
             rawMarketType = 'inverse';
         }
         else if (marketType === 'spot') {
-            rawMarketType = marketType;
+            rawMarketType = 'spot';
         }
         else {
             throw new NotSupported(this.id + ' ' + methodName + '() does not support options markets');
@@ -2796,6 +2836,7 @@ export default class binance extends binanceRest {
             unifiedPrefix = 'ticker';
         }
         let channelName = undefined;
+        let batchMessageHash = '';
         const resolvedMessageHashes = [];
         let rawTickers = [];
         const newTickers = {};
@@ -2827,9 +2868,12 @@ export default class binance extends binanceRest {
             if (isSpot) {
                 tickerFallbackType = 'spot';
             }
-            const tickerMarketType = (tickerMarketById !== undefined) ? this.safeValue(tickerMarketById, 'type') : tickerFallbackType;
+            let tickerMarketType = tickerFallbackType;
+            if (tickerMarketById !== undefined) {
+                tickerMarketType = this.safeString(tickerMarketById, 'type');
+            }
             const parsedTicker = this.parseWsTicker(ticker, tickerMarketType);
-            const symbol = parsedTicker['symbol'];
+            const symbol = this.safeString(parsedTicker, 'symbol');
             if (symbol !== undefined) {
                 newTickers[symbol] = parsedTicker;
             }
@@ -2843,14 +2887,16 @@ export default class binance extends binanceRest {
                     this.tickers[symbol] = parsedTicker;
                 }
             }
-            const messageHash = unifiedPrefix + ':' + channelName + '@' + symbol;
-            resolvedMessageHashes.push(messageHash);
-            client.resolve(parsedTicker, messageHash);
+            batchMessageHash = unifiedPrefix + 's:' + channelName;
+            if (symbol !== undefined) {
+                const messageHash = unifiedPrefix + ':' + channelName + '@' + symbol;
+                resolvedMessageHashes.push(messageHash);
+                client.resolve(parsedTicker, messageHash);
+            }
         }
         // resolve batch endpoint
         const length = resolvedMessageHashes.length;
         if (length > 0) {
-            const batchMessageHash = unifiedPrefix + 's:' + channelName;
             client.resolve(newTickers, batchMessageHash);
         }
     }
@@ -2893,7 +2939,8 @@ export default class binance extends binanceRest {
      * @returns Promise<number> The subscription ID for the user data stream
      */
     async ensureUserDataStreamWsSubscribeSignature(marketType = 'spot') {
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, marketType);
         if (url === undefined) {
@@ -2977,8 +3024,9 @@ export default class binance extends binanceRest {
      * @see {@link https://developers.binance.com/en/docs/catalog/core-trading-derivatives-trading-usd-s-m-futures/api/ws-api/user-data-streams Binance User Data Stream Documentation}
      * @returns Promise<void>
      */
-    async ensureUserDataStreamWsSubscribeListenToken(marketType = 'margin', params = {}) {
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+    async ensureUserDataStreamWsSubscribeListenToken(marketType, params = {}) {
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, 'spot');
         if (url === undefined) {
@@ -3312,8 +3360,8 @@ export default class binance extends binanceRest {
             delayParams = this.extend(paramsOmitted, { 'portfolioMargin': true });
         }
         for (let i = 0; i < clients.length; i++) {
-            const client = this.safeDict(clients, i);
-            const clientSubscriptions = this.safeDict(client, 'subscriptions', {});
+            const clientEntry = this.safeDict(clients, i);
+            const clientSubscriptions = this.safeDict(clientEntry, 'subscriptions', {});
             const subscriptionKeys = Object.keys(clientSubscriptions);
             for (let j = 0; j < subscriptionKeys.length; j++) {
                 const subscribeType = subscriptionKeys[j];
@@ -3379,7 +3427,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot' && type !== 'linear' && type !== 'inverse') {
             throw new BadRequest(this.id + ' fetchBalanceWs only supports spot or swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -3398,26 +3447,27 @@ export default class binance extends binanceRest {
             'params': this.signParams(this.extend(payload, paramsMethod)),
         };
         const subscription = {
-            'method': (method === 'account.status') ? this.handleAccountStatusWs : this.handleBalanceWs,
+            'method': this.handleBalanceWs,
         };
+        if (method === 'account.status') {
+            subscription['method'] = this.handleAccountStatusWs;
+        }
         return await this.watch(url, messageHash, message, messageHash, subscription);
     }
     handleBalanceWs(client, message) {
         //
         //
         const messageHash = this.safeString(message, 'id');
-        let rawBalance = undefined;
-        if (Array.isArray(message['result'])) {
+        const result = this.safeDict(message, 'result');
+        if (result === undefined) {
             // account.balance
-            rawBalance = this.safeList(message, 'result', []);
+            const rawBalance = this.safeList(message, 'result', []);
+            client.resolve(this.parseBalanceList(rawBalance), messageHash);
+            return;
         }
-        else {
-            // account.status
-            const result = this.safeDict(message, 'result', {});
-            rawBalance = this.safeList(result, 'assets', []);
-        }
-        const parsedBalances = this.parseBalanceCustom(rawBalance);
-        client.resolve(parsedBalances, messageHash);
+        // account.status
+        const assets = this.safeList(result, 'assets', []);
+        client.resolve(this.parseBalanceList(assets), messageHash);
     }
     handleAccountStatusWs(client, message) {
         //
@@ -3480,8 +3530,8 @@ export default class binance extends binanceRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [position structure]{@link https://docs.ccxt.com/?id=position-structure}
      */
-    fetchPositionWs(symbol, params = {}) {
-        return this.fetchPositionsWs([symbol], params);
+    async fetchPositionWs(symbol, params = {}) {
+        return await this.fetchPositionsWs([symbol], params);
     }
     /**
      * @method
@@ -3506,7 +3556,7 @@ export default class binance extends binanceRest {
             const symbolsLength = symbolsNormalized.length;
             if (symbolsLength === 1) {
                 market = this.market(symbolsNormalized[0]);
-                payload['symbol'] = this.safeValue(market, 'id');
+                payload['symbol'] = this.safeString(market, 'id');
             }
         }
         let type = this.getMarketType('fetchPositionsWs', market, params);
@@ -3518,7 +3568,8 @@ export default class binance extends binanceRest {
         if (type !== 'linear' && type !== 'inverse') {
             throw new BadRequest(this.id + ' fetchPositionsWs only supports swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -3606,7 +3657,8 @@ export default class binance extends binanceRest {
         let urlType = type;
         if (type === 'spot' || type === 'margin') {
             // route to WebSocket API connection where the user data stream is subscribed
-            const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+            const urlsApi = this.safeDict(this.urls, 'api', {});
+            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
             const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
             url = this.safeString(wsApiDict, 'spot', '');
         }
@@ -3634,8 +3686,7 @@ export default class binance extends binanceRest {
             await client.future(type + ':fetchBalanceSnapshot');
         }
         const messageHash = type + ':balance';
-        const message = undefined;
-        return await this.watch(url, messageHash, message, type);
+        return await this.watch(url, messageHash, undefined, type);
     }
     handleBalance(client, message) {
         //
@@ -3712,7 +3763,8 @@ export default class binance extends binanceRest {
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
         }
-        this.balance[accountType]['info'] = message;
+        const balance = this.safeDict(this.balance, accountType, {});
+        balance['info'] = message;
         const event = this.safeString(message, 'e');
         // balanceUpdate carries the asset code (a string) under 'a', so it reads as the message itself
         const balanceMessage = this.safeDict(message, 'a', message);
@@ -3721,18 +3773,15 @@ export default class binance extends binanceRest {
             const code = this.safeCurrencyCode(currencyId);
             const account = this.account();
             const delta = this.safeString(message, 'd');
-            if ((code !== undefined) && (code in this.balance[accountType])) {
-                let previousValue = this.safeValue(this.balance[accountType][code], 'free');
-                if (typeof previousValue !== 'string') {
-                    previousValue = this.numberToString(previousValue);
-                }
+            if ((code !== undefined) && (code in balance)) {
+                const previousValue = this.safeString(balance[code], 'free');
                 account['free'] = Precise.stringAdd(previousValue, delta);
             }
             else {
                 account['free'] = delta;
             }
             if (code !== undefined) {
-                this.balance[accountType][code] = account;
+                balance[code] = account;
             }
         }
         else {
@@ -3749,14 +3798,14 @@ export default class binance extends binanceRest {
                 account['used'] = this.safeString(entry, 'l');
                 account['total'] = this.safeString(entry, wallet);
                 if (code !== undefined) {
-                    this.balance[accountType][code] = account;
+                    balance[code] = account;
                 }
             }
         }
         const timestamp = this.safeInteger(balanceMessage, 'E');
-        this.balance[accountType]['timestamp'] = timestamp;
-        this.balance[accountType]['datetime'] = this.iso8601(timestamp);
-        this.balance[accountType] = this.safeBalance(this.balance[accountType]);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601(timestamp);
+        this.balance[accountType] = this.safeBalance(balance);
         client.resolve(this.balance[accountType], messageHash);
     }
     getAccountTypeFromSubscriptions(subscriptions) {
@@ -3780,12 +3829,14 @@ export default class binance extends binanceRest {
         // stock keepalive fixes
         const [marketType, paramsMarketType] = this.handleMarketTypeAndParams(methodName, market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams(methodName, market, paramsMarketType);
-        let type = marketType;
+        const linear = this.isLinear(marketType, subType);
+        const inverse = this.isInverse(marketType, subType);
+        let type = (marketType !== undefined) ? marketType : 'spot';
         if (type !== 'option' && type !== 'stock') {
-            if (this.isLinear(type, subType)) {
+            if (linear) {
                 type = 'linear';
             }
-            else if (this.isInverse(type, subType)) {
+            else if (inverse) {
                 type = 'inverse';
             }
         }
@@ -3833,7 +3884,8 @@ export default class binance extends binanceRest {
         if (marketType !== 'spot' && marketType !== 'linear' && marketType !== 'inverse') {
             throw new BadRequest(this.id + ' createOrderWs only supports spot or swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, marketType);
         if (url === undefined) {
@@ -3998,7 +4050,8 @@ export default class binance extends binanceRest {
         if (marketType !== 'spot' && marketType !== 'linear' && marketType !== 'inverse') {
             throw new BadRequest(this.id + ' editOrderWs only supports spot or swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, marketType);
         if (url === undefined) {
@@ -4015,11 +4068,11 @@ export default class binance extends binanceRest {
             payload = this.editContractOrderRequest(id, symbol, type, side, amount, price, params);
         }
         const [returnRateLimits, paramsReturnRateLimits] = this.handleOptionBoolAndParams(params, 'editOrderWs', 'returnRateLimits', false);
-        payload['returnRateLimits'] = returnRateLimits;
+        const payloadWithLimits = this.extend(payload, { 'returnRateLimits': returnRateLimits });
         const message = {
             'id': messageHash,
             'method': (isSwap) ? 'order.modify' : 'order.cancelReplace',
-            'params': this.signParams(this.extend(payload, paramsReturnRateLimits)),
+            'params': this.signParams(this.extend(payloadWithLimits, paramsReturnRateLimits)),
         };
         const subscription = {
             'method': this.handleEditOrderWs,
@@ -4130,7 +4183,7 @@ export default class binance extends binanceRest {
         const newSpotOrder = this.safeDict(result, 'newOrderResponse');
         let order;
         if (newSpotOrder !== undefined) {
-            order = this.parseOrder(newSpotOrder);
+            order = this.parseOrder(this.extend({}, newSpotOrder));
         }
         else {
             order = this.parseOrder(result);
@@ -4161,7 +4214,8 @@ export default class binance extends binanceRest {
         }
         const market = this.market(symbol);
         const type = this.getMarketType('cancelOrderWs', market, params);
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -4228,7 +4282,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot') {
             throw new BadRequest(this.id + ' cancelAllOrdersWs only supports spot markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -4275,7 +4330,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot' && type !== 'linear' && type !== 'inverse') {
             throw new BadRequest(this.id + ' fetchOrderWs only supports spot or swap markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -4332,7 +4388,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot') {
             throw new BadRequest(this.id + ' fetchOrdersWs only supports spot markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -4398,7 +4455,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot') {
             throw new BadRequest(this.id + ' fetchOpenOrdersWs only supports spot markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -4500,7 +4558,8 @@ export default class binance extends binanceRest {
         let url = '';
         if (type === 'spot' || type === 'margin') {
             // route orders to ws-api user data stream
-            const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+            const urlsApi = this.safeDict(this.urls, 'api', {});
+            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
             const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
             url = this.safeString(wsApiDict, 'spot', '');
         }
@@ -4521,8 +4580,7 @@ export default class binance extends binanceRest {
         const client = this.client(url);
         this.setBalanceCache(client, type, isPortfolioMargin);
         this.setPositionsCache(client, type, undefined, isPortfolioMargin);
-        const message = undefined;
-        const orders = await this.watch(url, messageHash, message, type);
+        const orders = await this.watch(url, messageHash, undefined, type);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = orders.getLimit(symbolResolved, limit);
@@ -4721,7 +4779,7 @@ export default class binance extends binanceRest {
         const marketId = this.safeString(order, 's');
         // futures user-data events carry the position side field, spot ones do not
         let marketType = 'spot';
-        if ('ps' in order) {
+        if (this.safeString(order, 'ps') !== undefined) {
             marketType = 'contract';
         }
         const symbol = this.safeSymbol(marketId, undefined, undefined, marketType);
@@ -4736,7 +4794,7 @@ export default class binance extends binanceRest {
         else if (executionType === 'TRADE') {
             lastTradeTimestamp = T;
         }
-        const isAlgoOrder = ('aid' in order); // the ALGO_UPDATE payload carries the algo id, but no execution type (x) and no order time (O)
+        const isAlgoOrder = (this.safeString(order, 'aid') !== undefined); // the ALGO_UPDATE payload carries the algo id, but no execution type (x) and no order time (O)
         if (isAlgoOrder && (timestamp === undefined)) {
             const algoStatus = this.safeString(order, 'X');
             if ((algoStatus === 'NEW') || (algoStatus === 'CANCELED')) {
@@ -4921,24 +4979,33 @@ export default class binance extends binanceRest {
             this.handleOrder(client, message);
             return;
         }
-        let messageValue = message;
-        if ((e === 'ORDER_TRADE_UPDATE') || (e === 'ALGO_UPDATE')) {
-            messageValue = this.safeDict(message, 'o', message);
-            if ((e === 'ALGO_UPDATE') && !('T' in messageValue)) {
-                messageValue['T'] = this.safeInteger(message, 'T'); // keep the outer event time, the algo payload carries no timestamps
-            }
-        }
-        if ((e === 'ORDER_TRADE_UPDATE') || (e === 'ALGO_UPDATE')) {
-            const oField = this.safeValue(message, 'o');
-            if (Array.isArray(oField)) {
+        const isOrderEvent = (e === 'ORDER_TRADE_UPDATE') || (e === 'ALGO_UPDATE');
+        if (isOrderEvent) {
+            const oField = this.safeList(message, 'o');
+            if (oField !== undefined) {
                 // eOptions format: o is an array of orders with nested fi fills
                 this.handleOptionsOrderUpdate(client, message);
                 return;
             }
         }
-        this.handleMyTrade(client, messageValue);
-        this.handleOrder(client, messageValue);
-        this.handleMyLiquidation(client, messageValue);
+        if (!isOrderEvent) {
+            this.handleMyTrade(client, message);
+            this.handleOrder(client, message);
+            this.handleMyLiquidation(client, message);
+            return;
+        }
+        const orderValue = this.safeDict(message, 'o', message);
+        if ((e === 'ALGO_UPDATE') && (this.safeInteger(orderValue, 'T') === undefined)) {
+            // keep the outer event time, the algo payload carries no timestamps
+            const algoOrder = this.extend(orderValue, { 'T': this.safeInteger(message, 'T') });
+            this.handleMyTrade(client, algoOrder);
+            this.handleOrder(client, algoOrder);
+            this.handleMyLiquidation(client, algoOrder);
+            return;
+        }
+        this.handleMyTrade(client, orderValue);
+        this.handleOrder(client, orderValue);
+        this.handleMyLiquidation(client, orderValue);
     }
     handleStockPrice(client, message) {
         //
@@ -4976,8 +5043,9 @@ export default class binance extends binanceRest {
                 'info': rate,
             });
             this.tickers[symbol] = parsed;
-            tickers[symbol] = parsed;
-            client.resolve(parsed, 'stock:price:' + symbol);
+            const priceSymbol = this.safeString(parsed, 'symbol', '');
+            client.resolve(parsed, 'stock:price:' + priceSymbol);
+            tickers[priceSymbol] = parsed;
         }
         client.resolve(tickers, 'stock:price');
     }
@@ -4999,7 +5067,8 @@ export default class binance extends binanceRest {
             'info': message,
         });
         this.bidsasks[symbol] = parsed;
-        client.resolve(parsed, 'stock:quote:' + symbol);
+        const quoteSymbol = this.safeString(parsed, 'symbol', '');
+        client.resolve(parsed, 'stock:quote:' + quoteSymbol);
     }
     handleOptionsOrderUpdate(client, message) {
         //
@@ -5048,7 +5117,8 @@ export default class binance extends binanceRest {
             }
             const absQty = Precise.stringAbs(rawQty);
             let executionType = 'NEW';
-            if (fills.length > 0) {
+            const fillsLength = fills.length;
+            if (fillsLength > 0) {
                 executionType = 'TRADE';
             }
             // normalize eOptions fields to the flat format parseWsOrder/handleOrder expect
@@ -5155,7 +5225,7 @@ export default class binance extends binanceRest {
         this.setPositionsCache(client, type, symbolsNormalized, isPortfolioMargin);
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', true);
         const awaitPositionsSnapshot = this.handleOption('watchPositions', 'awaitPositionsSnapshot', true);
-        const cache = this.positions[type];
+        const cache = this.safeValue(this.positionsByType, type);
         if ((fetchPositionsSnapshot === true) && (awaitPositionsSnapshot === true) && (cache === undefined)) {
             const snapshot = await client.future(type + ':fetchPositionsSnapshot');
             return this.filterBySymbolsSinceLimit(snapshot, symbolsNormalized, since, limit, true);
@@ -5170,18 +5240,15 @@ export default class binance extends binanceRest {
         if (type === 'spot') {
             return;
         }
-        if (this.positions === undefined) {
-            this.positions = {};
-        }
         const fetchPositionsSnapshot = this.handleOption('watchPositions', 'fetchPositionsSnapshot', false);
-        if (type in this.positions) {
+        if (type in this.positionsByType) {
             // a fresh client has no snapshot future yet, which means the
             // connection was re-established after a disconnect: positions
             // closed while disconnected never arrive as stream deltas, so
             // the cached positions are stale and must be reloaded
             const messageHash = type + ':fetchPositionsSnapshot';
             if ((fetchPositionsSnapshot === true) && (!(messageHash in client.futures))) {
-                delete this.positions[type];
+                delete this.positionsByType[type];
             }
             else {
                 return;
@@ -5195,7 +5262,7 @@ export default class binance extends binanceRest {
             }
         }
         else {
-            this.positions[type] = new ArrayCacheBySymbolBySide();
+            this.positionsByType[type] = new ArrayCacheBySymbolBySide();
         }
     }
     async loadPositionsSnapshot(client, messageHash, type, isPortfolioMargin) {
@@ -5213,8 +5280,8 @@ export default class binance extends binanceRest {
         if (currentClient !== client) {
             return;
         }
-        this.positions[type] = new ArrayCacheBySymbolBySide();
-        const cache = this.positions[type];
+        this.positionsByType[type] = new ArrayCacheBySymbolBySide();
+        const cache = this.positionsByType[type];
         for (let i = 0; i < positions.length; i++) {
             const position = positions[i];
             const contracts = this.safeNumber(position, 'contracts', 0);
@@ -5262,13 +5329,10 @@ export default class binance extends binanceRest {
         const subscriptions = client.subscriptions;
         const subscriptionsKeys = Object.keys(subscriptions);
         const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
-        if (this.positions === undefined) {
-            this.positions = {};
+        if (!(accountType in this.positionsByType)) {
+            this.positionsByType[accountType] = new ArrayCacheBySymbolBySide();
         }
-        if (!(accountType in this.positions)) {
-            this.positions[accountType] = new ArrayCacheBySymbolBySide();
-        }
-        const cache = this.positions[accountType];
+        const cache = this.positionsByType[accountType];
         const data = this.safeDict(message, 'a', {});
         const rawPositions = this.safeList(data, 'P', []);
         const newPositions = [];
@@ -5422,7 +5486,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot' && type !== 'linear') {
             throw new BadRequest(this.id + ' fetchMyTradesWs does not support ' + type + ' markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -5479,7 +5544,8 @@ export default class binance extends binanceRest {
         if (type !== 'spot' && type !== 'linear') {
             throw new BadRequest(this.id + ' fetchTradesWs does not support ' + type + ' markets');
         }
-        const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+        const urlsApi = this.safeDict(this.urls, 'api', {});
+        const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
         const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
         const url = this.safeString(wsApiDict, type);
         if (url === undefined) {
@@ -5573,15 +5639,17 @@ export default class binance extends binanceRest {
             await this.loadMarkets();
         }
         let market = undefined;
+        let symbolResolved = undefined;
         if (symbol !== undefined) {
             market = this.market(symbol);
+            symbolResolved = this.symbol(symbol);
         }
-        const symbolResolved = (symbol !== undefined) ? this.symbol(symbol) : symbol;
         const [type, subType, paramsAuth] = this.resolveAuthType('watchMyTrades', market, params);
         let messageHash = 'myTrades';
         let symbolParams = {};
         if ((symbolResolved !== undefined) && (market !== undefined)) {
-            messageHash += ':' + symbolResolved;
+            const symbolString = this.symbol(symbol);
+            messageHash = messageHash + ':' + symbolString;
             symbolParams = { 'type': market['type'], 'symbol': symbolResolved };
         }
         const paramsSymbol = this.extend(paramsAuth, symbolParams);
@@ -5594,7 +5662,8 @@ export default class binance extends binanceRest {
         const isPortfolioMargin = portfolioMarginAndParams[0];
         let url = '';
         if (type === 'spot' || type === 'margin') {
-            const wsApiUrls = this.safeDict(this.safeDict(this.urls, 'api', {}), 'ws', {});
+            const urlsApi = this.safeDict(this.urls, 'api', {});
+            const wsApiUrls = this.safeDict(urlsApi, 'ws', {});
             const wsApiDict = this.safeDict(wsApiUrls, 'ws-api', {});
             url = this.safeString(wsApiDict, 'spot', '');
         }
@@ -5615,8 +5684,7 @@ export default class binance extends binanceRest {
         const client = this.client(url);
         this.setBalanceCache(client, type, isPortfolioMargin);
         this.setPositionsCache(client, type, undefined, isPortfolioMargin);
-        const message = undefined;
-        const trades = await this.watch(url, messageHash, message, type);
+        const trades = await this.watch(url, messageHash, undefined, type);
         let limitResolved = limit;
         if (this.newUpdates) {
             limitResolved = trades.getLimit(symbolResolved, limit);
@@ -5642,33 +5710,37 @@ export default class binance extends binanceRest {
                         const fee = this.safeDict(order, 'fee');
                         if ((fees !== undefined) && !this.isEmpty(fees)) {
                             let insertNewFeeCurrency = true;
+                            const newFees = [];
                             for (let i = 0; i < fees.length; i++) {
-                                const orderFee = fees[i];
-                                if (this.safeString(orderFee, 'currency') === this.safeString(tradeFee, 'currency')) {
+                                const orderFee = this.extend({}, fees[i]);
+                                if (insertNewFeeCurrency && this.safeString(orderFee, 'currency') === this.safeString(tradeFee, 'currency')) {
                                     const feeCost = this.sum(tradeFee['cost'], orderFee['cost']);
-                                    let feeCostString = this.currencyToPrecision(tradeFee['currency'], feeCost);
+                                    let feeCostString = this.currencyToPrecision(this.safeString(tradeFee, 'currency'), feeCost);
                                     if (feeCostString === undefined) {
                                         feeCostString = '0';
                                     }
-                                    order['fees'][i]['cost'] = parseFloat(feeCostString);
+                                    orderFee['cost'] = parseFloat(feeCostString);
                                     insertNewFeeCurrency = false;
-                                    break;
                                 }
+                                newFees.push(orderFee);
                             }
                             if (insertNewFeeCurrency) {
-                                order['fees'].push(tradeFee);
+                                newFees.push(tradeFee);
                             }
+                            order['fees'] = newFees;
                         }
                         else if (fee !== undefined) {
                             if (this.safeString(fee, 'currency') === this.safeString(tradeFee, 'currency')) {
                                 const feeCost = this.sum(fee['cost'], tradeFee['cost']);
-                                let feeCostString = this.currencyToPrecision(tradeFee['currency'], feeCost);
+                                let feeCostString = this.currencyToPrecision(this.safeString(tradeFee, 'currency'), feeCost);
                                 if (feeCostString === undefined) {
                                     feeCostString = '0';
                                 }
-                                order['fee']['cost'] = parseFloat(feeCostString);
+                                const newFee = this.extend({}, fee);
+                                newFee['cost'] = parseFloat(feeCostString);
+                                order['fee'] = newFee;
                             }
-                            else if (fee['currency'] === undefined) {
+                            else if (this.safeString(fee, 'currency') === undefined) {
                                 order['fee'] = tradeFee;
                             }
                             else {
@@ -5771,7 +5843,8 @@ export default class binance extends binanceRest {
         if (this.balance[accountType] === undefined) {
             this.balance[accountType] = {};
         }
-        this.balance[accountType]['info'] = message;
+        const balance = this.safeDict(this.balance, accountType, {});
+        balance['info'] = message;
         const B = this.safeList(message, 'B', []);
         for (let i = 0; i < B.length; i++) {
             const entry = this.safeDict(B, i);
@@ -5780,22 +5853,19 @@ export default class binance extends binanceRest {
             if (code !== undefined) {
                 const account = this.account();
                 account['total'] = this.safeString(entry, 'b');
-                this.balance[accountType][code] = account;
+                balance[code] = account;
             }
         }
         const timestamp = this.safeInteger(message, 'E');
-        this.balance[accountType]['timestamp'] = timestamp;
-        this.balance[accountType]['datetime'] = this.iso8601(timestamp);
-        this.balance[accountType] = this.safeBalance(this.balance[accountType]);
+        balance['timestamp'] = timestamp;
+        balance['datetime'] = this.iso8601(timestamp);
+        this.balance[accountType] = this.safeBalance(balance);
         client.resolve(this.balance[accountType], accountType + ':balance');
         // --- positions ---
-        if (this.positions === undefined) {
-            this.positions = {};
+        if (!(accountType in this.positionsByType)) {
+            this.positionsByType[accountType] = new ArrayCacheBySymbolBySide();
         }
-        if (!(accountType in this.positions)) {
-            this.positions[accountType] = new ArrayCacheBySymbolBySide();
-        }
-        const cache = this.positions[accountType];
+        const cache = this.positionsByType[accountType];
         const P = this.safeList(message, 'P', []);
         const newPositions = [];
         for (let i = 0; i < P.length; i++) {
@@ -5836,7 +5906,7 @@ export default class binance extends binanceRest {
         const msg = this.safeString(error, 'msg');
         const codeValue = (code === undefined) ? 0 : code;
         try {
-            this.handleErrors(codeValue, msg, client.url, '', {}, this.json(error), error, {}, '');
+            this.handleErrors(codeValue, msg, client.url, '', {}, this.json(error), error, {}, undefined);
         }
         catch (e) {
             rejected = true;
@@ -5862,7 +5932,7 @@ export default class binance extends binanceRest {
         }
         // reset connection if 5xx error
         const codeString = this.safeString(error, 'code');
-        if ((codeString !== undefined) && (codeString[0] === '5')) {
+        if ((codeString !== undefined) && codeString.startsWith('5')) {
             const resetError = new ExchangeError(this.id + ' ' + this.json(message));
             client.reset(resetError);
         }
@@ -5882,6 +5952,22 @@ export default class binance extends binanceRest {
             delete client.subscriptions[accountType];
             const error = new ExchangeError(this.id + ' user data event stream terminated ' + this.json(message));
             client.reject(error, accountType);
+        }
+    }
+    handleListMessage(client, message) {
+        // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
+        // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
+        // read back as any so the typed ports pass it to the any-typed ticker handlers unchanged
+        const wrapper = { 'frames': message };
+        const frames = this.safeValue(wrapper, 'frames');
+        const first = this.safeDict(message, 0, {});
+        const event = this.safeString(first, 'e');
+        const tickerEvents = ['1hTicker', '4hTicker', '1dTicker', '24hrTicker', '24hrMiniTicker'];
+        if ((event === 'markPriceUpdate') || (event === 'markPrice')) {
+            this.handleMarkPrices(client, frames);
+        }
+        else if (this.inArray(event, tickerEvents)) {
+            this.handleTickers(client, frames);
         }
     }
     handleMessage(client, message) {
@@ -5950,7 +6036,8 @@ export default class binance extends binanceRest {
         let event = this.safeString(messageValue, 'e');
         if (Array.isArray(messageValue)) {
             const arrayMessage = this.safeDict(messageValue, 0);
-            event = this.safeString(arrayMessage, 'e') + '@arr';
+            const arrayEvent = this.safeString(arrayMessage, 'e', '');
+            event = arrayEvent + '@arr';
         }
         method = this.safeValue(methods, event);
         if (method === undefined) {
@@ -5970,7 +6057,7 @@ export default class binance extends binanceRest {
             //         "A": "2.52500800"
             //     }
             //
-            if (event === undefined && ('a' in messageValue) && ('b' in messageValue)) {
+            if (event === undefined && (this.safeString(messageValue, 'a') !== undefined) && (this.safeString(messageValue, 'b') !== undefined)) {
                 this.handleBidsAsks(client, messageValue);
             }
         }

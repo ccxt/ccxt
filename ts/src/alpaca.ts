@@ -1070,8 +1070,7 @@ export default class alpaca extends Exchange {
         const parts = uuid.split ('-');
         const random_id = parts.join ('');
         const defaultClientId = this.implodeParams (clientOrderIdprefix, { 'id': random_id });
-        const clientOrderId = this.safeString (params, 'clientOrderId', defaultClientId);
-        return clientOrderId;
+        return this.safeString (params, 'clientOrderId', defaultClientId);
     }
 
     /**
@@ -1185,7 +1184,11 @@ export default class alpaca extends Exchange {
         const paramsCost = (cost !== undefined) ? this.omit (params, 'cost') : params;
         const [ defaultTIF, paramsTimeInForce ] = this.handleOptionStringAndParams (paramsCost, 'createOrder', 'timeInForce');
         // the venue only accepts lowercase values, normalize the unified uppercase spellings
-        request['time_in_force'] = (defaultTIF !== undefined) ? defaultTIF.toLowerCase () : defaultTIF;
+        if (defaultTIF !== undefined) {
+            request['time_in_force'] = defaultTIF.toLowerCase ();
+        } else {
+            request['time_in_force'] = undefined;
+        }
         const paramsOmitted = this.omit (paramsTimeInForce, [ 'timeInForce', 'triggerPrice' ]);
         request['client_order_id'] = this.generateClientOrderId (paramsOmitted);
         const order = await this.traderPrivatePostV2Orders (this.extend (request, this.omit (paramsOmitted, [ 'clientOrderId' ])));
@@ -1266,15 +1269,7 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const response = await this.traderPrivateDeleteV2Orders (params);
-        if (Array.isArray (response)) {
-            return this.parseOrders (response);
-        } else {
-            return [
-                this.safeOrder ({
-                    'info': response,
-                }),
-            ];
-        }
+        return this.parseOrders (response);
     }
 
     /**
@@ -1782,11 +1777,9 @@ export default class alpaca extends Exchange {
             await this.loadMarkets ();
         }
         const currency = this.currency (code);
-        let addressValue: string = address;
         const tagSuffix = this.safeString (params, 'tag', '');
-        if (tagSuffix !== '') {
-            addressValue = address + ':' + tagSuffix;
-        }
+        const taggedAddress = address + ':' + tagSuffix;
+        const addressValue = (tagSuffix !== '') ? taggedAddress : address;
         const request: Dict = {
             'asset': currency['id'],
             'address': addressValue,
@@ -1846,8 +1839,8 @@ export default class alpaca extends Exchange {
             //         }
             //     ]
             //
-            const filtered: Transaction[] = [];
-            let ledger: List = [];
+            const filtered: Dict[] = [];
+            let ledger: Dict[] = [];
             if (Array.isArray (activities)) {
                 ledger = activities;
             }
@@ -1884,8 +1877,8 @@ export default class alpaca extends Exchange {
         //         "fees": "0.1"
         //     }
         //
-        const results: Transaction[] = [];
-        let transfers: List = [];
+        const results: Dict[] = [];
+        let transfers: Dict[] = [];
         if (Array.isArray (response)) {
             transfers = response;
         }
@@ -2251,7 +2244,7 @@ export default class alpaca extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersValue };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // default error handler
         }

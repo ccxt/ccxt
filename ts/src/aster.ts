@@ -6,7 +6,7 @@ import Exchange from './abstract/aster.js';
 import { AccountNotEnabled, AccountSuspended, ArgumentsRequired, AuthenticationError, BadRequest, BadResponse, BadSymbol, DuplicateOrderId, ExchangeClosedByUser, ExchangeError, InsufficientFunds, InvalidNonce, InvalidOrder, MarketClosed, NetworkError, NoChange, NotSupported, OperationFailed, OperationRejected, OrderImmediatelyFillable, OrderNotFillable, OrderNotFound, PermissionDenied, RateLimitExceeded, RequestTimeout, NullResponse } from './base/errors.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 import Precise from './base/Precise.js';
-import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, FundingRate, FundingRateHistory, FundingRates, int, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, List, MarginMode, MarginModes, MarginModification, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, PositionModeInfo, Endpoint, FundingHistory } from './base/types.js';
+import type { Balances, Bool, Currencies, Currency, CurrencyInterface, Dict, FundingRate, FundingRateHistory, FundingRates, int, Int, LastPrice, LastPrices, LedgerEntry, Leverage, Leverages, List, NullableList, MarginMode, MarginModes, MarginModification, Market, NullableDict, Num, OHLCV, Order, OrderBook, OrderRequest, OrderSide, OrderType, Position, Str, Strings, Ticker, Tickers, Trade, TradingFeeInterface, Transaction, TransferEntry, PositionModeInfo, Endpoint, FundingHistory } from './base/types.js';
 import { ecdsa } from './base/functions/crypto.js';
 
 //  ---------------------------------------------------------------------------xs
@@ -1270,7 +1270,7 @@ export default class aster extends Exchange {
         const id = this.safeString2 (trade, 'id', 'a');
         const marketId = this.safeString (trade, 'symbol');
         let marketType: Str = 'spot';
-        if ('positionSide' in trade) {
+        if (this.safeString (trade, 'positionSide') !== undefined) {
             marketType = 'swap';
         }
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
@@ -1347,15 +1347,16 @@ export default class aster extends Exchange {
         if (sinceDefined) {
             request['startTime'] = since;
         }
+        let paramsUntil: Dict = params;
         if (untilDefined) {
-            request = this.handleUntilOption ('endTime', request, params);
+            [ request, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
         }
         // use historical endpoint for targeted requests
         if (sinceDefined) {
             if (this.safeBool (market, 'swap', false)) {
-                response = await this.fapiPublicGetV3AggTrades (this.extend (request, params));
+                response = await this.fapiPublicGetV3AggTrades (this.extend (request, paramsUntil));
             } else {
-                response = await this.sapiPublicGetV3AggTrades (this.extend (request, params));
+                response = await this.sapiPublicGetV3AggTrades (this.extend (request, paramsUntil));
             }
             //
             // both FAPI and SAPI have same response format
@@ -1374,9 +1375,9 @@ export default class aster extends Exchange {
             //
         } else {
             if (this.safeBool (market, 'swap', false)) {
-                response = await this.fapiPublicGetV3Trades (this.extend (request, params));
+                response = await this.fapiPublicGetV3Trades (this.extend (request, paramsUntil));
             } else {
-                response = await this.sapiPublicGetV3Trades (this.extend (request, params));
+                response = await this.sapiPublicGetV3Trades (this.extend (request, paramsUntil));
             }
             //
             // SAPI & FAPI have only one field difference
@@ -1561,12 +1562,12 @@ export default class aster extends Exchange {
         const baseVolume = this.safeString (ticker, 'volume');
         const high = this.safeString (ticker, 'highPrice');
         const low = this.safeString (ticker, 'lowPrice');
-        const isTickerResponse = ('priceChange' in ticker);
+        const isTickerResponse = (this.safeString (ticker, 'priceChange') !== undefined);
         let marketType: Str = undefined;
         if (isTickerResponse) {
-            marketType = ('baseAsset' in ticker) ? 'spot' : 'swap';
+            marketType = (this.safeString (ticker, 'baseAsset') !== undefined) ? 'spot' : 'swap';
         } else {
-            marketType = ('lastUpdateId' in ticker) ? 'swap' : 'spot';
+            marketType = (this.safeInteger (ticker, 'lastUpdateId') !== undefined) ? 'swap' : 'spot';
         }
         const marketId = this.safeString (ticker, 'symbol');
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
@@ -1648,7 +1649,7 @@ export default class aster extends Exchange {
         //        "askQty": "0.32399"            // only in SPOT
         //    }
         //
-        return this.parseTicker (response, market);
+        return this.parseTicker (this.extend ({}, response), market);
     }
 
     /**
@@ -1751,7 +1752,7 @@ export default class aster extends Exchange {
         for (let i = 0; i < rows.length; i++) {
             const marketId = this.safeString (rows[i], 'symbol');
             const safeMarket = this.safeMarket (marketId, undefined, undefined, marketType);
-            const priceData = this.extend (this.parseLastPrice (rows[i], safeMarket), paramsMarketType);
+            const priceData = this.extend (this.parseLastPrice (this.extend ({}, rows[i]), safeMarket), paramsMarketType);
             results.push (priceData);
         }
         const symbolsNormalized2: Strings = this.marketSymbols (symbolsNormalized);
@@ -1820,7 +1821,7 @@ export default class aster extends Exchange {
         return this.parseTickers (response, symbolsNormalized);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         // fundingRate
         //
@@ -1909,7 +1910,7 @@ export default class aster extends Exchange {
         //         "time": 1750146970000
         //     }
         //
-        return this.parseFundingRate (response, market);
+        return this.parseFundingRate (this.extend ({}, response), market);
     }
 
     /**
@@ -1941,7 +1942,7 @@ export default class aster extends Exchange {
         //         }
         //     ]
         //
-        return this.parseFundingRates (response, symbolsNormalized);
+        return this.parseFundingRates (this.toArray (response), symbolsNormalized);
     }
 
     /**
@@ -2016,7 +2017,7 @@ export default class aster extends Exchange {
         return this.parseFundingRateHistories (response, market);
     }
 
-    override parseFundingRateHistory (contract: any, market: Market = undefined): FundingRateHistory {
+    override parseFundingRateHistory (contract: Dict, market: Market = undefined): FundingRateHistory {
         //
         //     {
         //         "symbol": "BTCUSDT",
@@ -2164,7 +2165,7 @@ export default class aster extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} response from the exchange
      */
-    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}) {
+    override async setPositionMode (hedged: boolean, symbol: Str = undefined, params: Dict = {}): Promise<Dict> {
         let strValue: Str = 'false';
         if (hedged) {
             strValue = 'true';
@@ -2307,7 +2308,6 @@ export default class aster extends Exchange {
         //            "orderListId": "-1"
         //        }
         //
-        const info = order;
         const positionSide = this.safeString (order, 'positionSide');
         let defaultType: Str = 'spot';
         if (positionSide !== undefined) {
@@ -2322,7 +2322,7 @@ export default class aster extends Exchange {
         const stopPriceString = this.safeString (order, 'stopPrice');
         const triggerPrice = this.parseNumber (this.omitZero (stopPriceString));
         return this.safeOrder ({
-            'info': info,
+            'info': order,
             'id': this.safeString (order, 'orderId'),
             'clientOrderId': this.safeString (order, 'clientOrderId'),
             'symbol': this.safeSymbol (marketId, marketResolved),
@@ -2508,7 +2508,7 @@ export default class aster extends Exchange {
             request['startTime'] = since;
         }
         const [ requestUntil, paramsUntil ] = this.handleUntilOption ('endTime', request, params);
-        let response: Dict;
+        let response: List;
         if (this.safeBool (market, 'swap', false)) {
             response = await this.fapiPrivateGetV3AllOrders (this.extend (requestUntil, paramsUntil));
         } else {
@@ -2579,7 +2579,7 @@ export default class aster extends Exchange {
         }
         const [ marketType, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchOpenOrders', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchOpenOrders', market, paramsMarketType);
-        let response: NullableDict = undefined;
+        let response: NullableList = undefined;
         if (this.isLinear (marketType, subType)) {
             response = await this.fapiPrivateGetV3OpenOrders (this.extend (request, paramsSubType));
         } else if (marketType === 'spot') {
@@ -2822,7 +2822,7 @@ export default class aster extends Exchange {
                 uppercaseType = 'TAKE_PROFIT';
             }
         }
-        const postOnly = this.isPostOnly (isMarketOrder, undefined, params);
+        const postOnly = this.isPostOnly (isMarketOrder, false, params);
         if (postOnly) {
             request['timeInForce'] = 'GTX';
         }
@@ -3027,9 +3027,14 @@ export default class aster extends Exchange {
         if (clientOrderIdList !== undefined) {
             request['origClientOrderIdList'] = clientOrderIdList;
         } else {
-            request['orderIdList'] = ids;
+            // the api takes LONG[] order ids
+            const orderIdList: number[] = [];
+            for (let i = 0; i < ids.length; i++) {
+                orderIdList.push (this.parseToNumeric (ids[i]));
+            }
+            request['orderIdList'] = orderIdList;
         }
-        let response: Dict;
+        let response: List;
         if (this.safeBool (market, 'swap', false)) {
             response = await this.fapiPrivateDeleteV3BatchOrders (this.extend (request, params));
             //
@@ -3266,7 +3271,7 @@ export default class aster extends Exchange {
      * @param {int} [params.until] timestamp in ms of the latest change to fetch
      * @returns {object[]} a list of [margin structures]{@link https://docs.ccxt.com/?id=margin-loan-structure}
      */
-    override async fetchMarginAdjustmentHistory (symbol: Str = undefined, type: Str = undefined, since: Num = undefined, limit: Num = undefined, params: Dict = {}): Promise<MarginModification[]> {
+    override async fetchMarginAdjustmentHistory (symbol: Str = undefined, type: Str = undefined, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<MarginModification[]> {
         if (symbol === undefined) {
             throw new ArgumentsRequired (this.id + ' fetchMarginAdjustmentHistory () requires a symbol argument');
         }
@@ -3345,7 +3350,7 @@ export default class aster extends Exchange {
         };
     }
 
-    async modifyMarginHelper (symbol: string, amount: any, addOrReduce: number, params: Dict = {}): Promise<MarginModification> {
+    async modifyMarginHelper (symbol: string, amount: number, addOrReduce: number, params: Dict = {}): Promise<MarginModification> {
         await this.loadMarketsAndSignIn ();
         const market = this.market (symbol);
         const amountValue: any = this.amountToPrecision (symbol, amount);
@@ -3354,7 +3359,7 @@ export default class aster extends Exchange {
             'symbol': market['id'],
             'amount': amountValue,
         };
-        const code = market['quote'];
+        const code = this.safeString (market, 'quote');
         const response = await this.fapiPrivatePostV3PositionMargin (this.extend (request, params));
         //
         //     {
@@ -3586,16 +3591,15 @@ export default class aster extends Exchange {
         const symbol = this.safeString (marketResolved, 'symbol');
         const isolatedMarginString = this.safeString (position, 'isolatedMargin');
         const leverageBrackets = this.safeDict (this.options, 'leverageBrackets', {});
-        const leverageBracket = this.safeList (leverageBrackets, symbol, []);
+        const leverageBracket: string[][] = this.safeList (leverageBrackets, symbol, []);
         const notionalString = this.safeString2 (position, 'notional', 'notionalValue');
         const notionalStringAbs = Precise.stringAbs (notionalString);
         let maintenanceMarginPercentageString: Str = undefined;
         for (let i = 0; i < leverageBracket.length; i++) {
-            const bracket = leverageBracket[i];
-            if (Precise.stringLt (notionalStringAbs, this.safeString (bracket, 0))) {
+            if (Precise.stringLt (notionalStringAbs, this.safeString (leverageBracket[i], 0))) {
                 break;
             }
-            maintenanceMarginPercentageString = this.safeString (bracket, 1);
+            maintenanceMarginPercentageString = this.safeString (leverageBracket[i], 1);
         }
         const notional = this.parseNumber (notionalStringAbs);
         const contractsAbs = Precise.stringAbs (this.safeString (position, 'positionAmt'));
@@ -3620,7 +3624,7 @@ export default class aster extends Exchange {
         const contractSize = this.safeNumber (marketResolved, 'contractSize');
         const contractSizeString = this.numberToString (contractSize);
         // as oppose to notionalValue
-        const linear = ('notional' in position);
+        const linear = (this.safeString (position, 'notional') !== undefined);
         if (marginMode === 'cross') {
             // calculate collateral
             const precision = this.safeDict (marketResolved, 'precision', {});
@@ -3774,7 +3778,7 @@ export default class aster extends Exchange {
         //         }
         //     ]
         //
-        const rawPositions = this.toArray (response);
+        const rawPositions: Dict[] = this.toArray (response);
         const result: List = [];
         for (let i = 0; i < rawPositions.length; i++) {
             const rawPosition = rawPositions[i];
@@ -3839,7 +3843,12 @@ export default class aster extends Exchange {
             const position = positions[i];
             const marketId = this.safeString (position, 'symbol');
             const market = this.safeMarket (marketId, undefined, undefined, 'contract');
-            const code = (this.safeBool (market, 'linear', false)) ? market['quote'] : market['base'];
+            let code: Str = undefined;
+            if (this.safeBool (market, 'linear', false)) {
+                code = this.safeString (market, 'quote');
+            } else {
+                code = this.safeString (market, 'base');
+            }
             const maintenanceMargin = this.safeString (position, 'maintMargin');
             // check for maintenance margin so empty positions are not returned
             const isPositionOpen = (maintenanceMargin !== '0') && (maintenanceMargin !== '0.00000000');
@@ -3893,14 +3902,13 @@ export default class aster extends Exchange {
         }
         const contracts = this.parseNumber (contractsStringAbs);
         const leverageBrackets = this.safeDict (this.options, 'leverageBrackets', {});
-        const leverageBracket = this.safeList (leverageBrackets, symbol, []);
+        const leverageBracket: string[][] = this.safeList (leverageBrackets, symbol, []);
         let maintenanceMarginPercentageString: Str = undefined;
         for (let i = 0; i < leverageBracket.length; i++) {
-            const bracket = leverageBracket[i];
-            if (Precise.stringLt (notionalStringAbs, this.safeString (bracket, 0))) {
+            if (Precise.stringLt (notionalStringAbs, this.safeString (leverageBracket[i], 0))) {
                 break;
             }
-            maintenanceMarginPercentageString = this.safeString (bracket, 1);
+            maintenanceMarginPercentageString = this.safeString (leverageBracket[i], 1);
         }
         const maintenanceMarginPercentage = this.parseNumber (maintenanceMarginPercentageString);
         const unrealizedPnlString = this.safeString (position, 'unrealizedProfit');
@@ -4100,7 +4108,9 @@ export default class aster extends Exchange {
                     const maintenanceMarginPercentage = this.safeString (bracket, 'maintMarginRatio');
                     result.push ([ floorValue, maintenanceMarginPercentage ]);
                 }
-                this.options['leverageBrackets'][symbol] = result;
+                const leverageBracketsDict = this.safeDict (this.options, 'leverageBrackets', {});
+                leverageBracketsDict[symbol] = result;
+                this.options['leverageBrackets'] = leverageBracketsDict;
             }
         }
         return this.options['leverageBrackets'];
@@ -4306,8 +4316,8 @@ export default class aster extends Exchange {
     signHash (hash: string, privateKey: string): string {
         this.checkRequiredCredentials ();
         const signature = ecdsa (hash.slice (-64), privateKey.slice (-64), secp256k1, undefined);
-        const r = signature['r'];
-        const s = signature['s'];
+        const r = this.safeString (signature, 'r', '');
+        const s = this.safeString (signature, 's', '');
         const v = this.intToBase16 (this.sum (27, signature['v']));
         return '0x' + r.padStart (64, '0') + s.padStart (64, '0') + v;
     }
@@ -4403,7 +4413,13 @@ export default class aster extends Exchange {
             const key = keys[i];
             const value = values[key];
             const isObj = Array.isArray (value) || this.isDictionary (value);
-            const valueJsonified = isObj ? this.json (value) : value.toString ();
+            const isBool = this.safeBool (values, key) !== undefined;
+            let valueJsonified = '';
+            if (isObj || isBool) {
+                valueJsonified = this.json (value);
+            } else {
+                valueJsonified = this.safeString (values, key, '');
+            }
             const encoded = this.encodeURIComponent (valueJsonified);
             encodedString += key + '=' + encoded + '&';
         }
@@ -4506,7 +4522,7 @@ export default class aster extends Exchange {
         return undefined; // just c#
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

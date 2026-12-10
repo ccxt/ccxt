@@ -1783,7 +1783,7 @@ class xt extends xt$1["default"] {
         //
         if (this.safeBool(market, 'spot', false)) {
             const tickers = this.safeList(response, 'result', []);
-            return this.parseTicker(tickers[0], market);
+            return this.parseTicker(this.safeDict(tickers, 0, {}), market);
         }
         const ticker = this.safeDict(response, 'result', {});
         return this.parseTicker(ticker, market);
@@ -1805,7 +1805,10 @@ class xt extends xt$1["default"] {
         let market = undefined;
         const symbolsNormalized = this.marketSymbols(symbols);
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market(symbolsNormalized[0]);
+            }
         }
         const request = {};
         let response = undefined;
@@ -1871,8 +1874,8 @@ class xt extends xt$1["default"] {
         const tickers = this.safeList(response, 'result', []);
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
-            const ticker = this.parseTicker(tickers[i], market);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}), market);
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -1897,7 +1900,10 @@ class xt extends xt$1["default"] {
         const request = {};
         let market = undefined;
         if (symbolsNormalized !== undefined) {
-            market = this.market(symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market(symbolsNormalized[0]);
+            }
         }
         const [type, paramsMarketType] = this.handleMarketTypeAndParams('fetchBidsAsks', market, params);
         const [subType, paramsSubType] = this.handleSubTypeAndParams('fetchBidsAsks', market, paramsMarketType);
@@ -1954,17 +1960,16 @@ class xt extends xt$1["default"] {
         const tickers = this.safeList(response, 'result', []);
         const result = {};
         for (let i = 0; i < tickers.length; i++) {
-            const rawTicker = tickers[i];
             // the spot and contract payloads share the same field names, so
             // the market type cannot be inferred from the entry itself
-            const marketId = this.safeString(rawTicker, 's');
+            const marketId = this.safeString(tickers[i], 's');
             let marketType = 'spot';
             if (isContract) {
                 marketType = 'contract';
             }
             const marketInner = this.safeMarket(marketId, market, '_', marketType);
-            const ticker = this.parseTicker(rawTicker, marketInner);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker(this.safeDict(tickers, i, {}), marketInner);
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -2024,7 +2029,7 @@ class xt extends xt$1["default"] {
             marketType = hasSpotKeys ? 'spot' : 'contract';
         }
         const marketResolved = this.safeMarket(marketId, market, '_', marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol');
         const timestamp = this.safeInteger(ticker, 't');
         const open = this.safeString(ticker, 'o');
         // spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
@@ -2509,7 +2514,7 @@ class xt extends xt$1["default"] {
         //         ]
         //     }
         //
-        let balances = undefined;
+        let balances = [];
         if ((subType !== undefined) || isContractWallet) {
             balances = this.safeList(response, 'result', []);
         }
@@ -2748,7 +2753,7 @@ class xt extends xt$1["default"] {
             }
             request['positionSide'] = requestType;
         }
-        let response = {};
+        let response = undefined;
         const triggerPrice = this.safeNumber2(paramsOmitted4, 'triggerPrice', 'stopPrice');
         const stopLoss = this.safeNumber2(paramsOmitted4, 'stopLoss', 'triggerStopPrice');
         const takeProfit = this.safeNumber2(paramsOmitted4, 'takeProfit', 'triggerProfitPrice');
@@ -2846,7 +2851,7 @@ class xt extends xt$1["default"] {
         //         "result": "206410760006650176"
         //     }
         //
-        return this.parseOrder(response, market);
+        return this.parseOrder(this.extend({}, response), market);
     }
     /**
      * @method
@@ -3744,8 +3749,10 @@ class xt extends xt$1["default"] {
         //     }
         //
         const isContractResponse = ((subType !== undefined) || (type === 'swap') || (type === 'future'));
-        const order = isContractResponse ? response : this.safeDict(response, 'result', {});
-        return this.parseOrder(order, market);
+        if (isContractResponse) {
+            return this.parseOrder(response, market);
+        }
+        return this.parseOrder(this.safeDict(response, 'result', {}), market);
     }
     /**
      * @method
@@ -4018,14 +4025,26 @@ class xt extends xt$1["default"] {
         //     }
         //
         const marketId = this.safeString(order, 'symbol');
-        const marketType = ('result' in order) || ('positionSide' in order) ? 'contract' : 'spot';
+        const resultId = this.safeString(order, 'result');
+        const orderPositionSide = this.safeString(order, 'positionSide');
+        const marketType = ((resultId !== undefined) || (orderPositionSide !== undefined)) ? 'contract' : 'spot';
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
         const symbol = this.safeSymbol(marketId, marketResolved, undefined, marketType);
         const timestamp = this.safeInteger2(order, 'time', 'createdTime');
-        const quantity = this.safeNumber(order, 'origQty');
-        const amount = (marketType === 'spot') ? quantity : Precise["default"].stringMul(this.numberToString(quantity), this.numberToString(marketResolved['contractSize']));
-        const filledQuantity = this.safeNumber(order, 'executedQty');
-        const filled = (marketType === 'spot') ? filledQuantity : Precise["default"].stringMul(this.numberToString(filledQuantity), this.numberToString(marketResolved['contractSize']));
+        const contractSize = this.safeString(marketResolved, 'contractSize');
+        const quantity = this.safeString(order, 'origQty');
+        // on spot market buy orders executedQty is denominated in the quote
+        // currency, so the filled base amount is only correct in tradeBase
+        const filledQuantity = this.safeString2(order, 'tradeBase', 'executedQty');
+        const amount = (marketType === 'spot') ? quantity : Precise["default"].stringMul(quantity, contractSize);
+        const filled = (marketType === 'spot') ? filledQuantity : Precise["default"].stringMul(filledQuantity, contractSize);
+        // leavingQty follows executedQty and is quote-denominated on the same
+        // spot market buy shape, so it is only read when the order carries a
+        // base-denominated origQty - otherwise safeOrder derives it from filled
+        let remaining = undefined;
+        if (quantity !== undefined) {
+            remaining = this.safeString(order, 'leavingQty');
+        }
         const lastUpdatedTimestamp = this.safeInteger(order, 'updatedTime');
         let timeInForce = this.safeString(order, 'timeInForce');
         let postOnly = undefined;
@@ -4061,7 +4080,7 @@ class xt extends xt$1["default"] {
             'lastTradeTimestamp': lastUpdatedTimestamp,
             'lastUpdateTimestamp': lastUpdatedTimestamp,
             'symbol': symbol,
-            'type': this.safeStringLower2(order, 'type', 'orderType'),
+            'type': this.parseOrderType(this.safeStringLowerN(order, ['type', 'orderType', 'entrustType'])),
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'side': side,
@@ -4071,8 +4090,8 @@ class xt extends xt$1["default"] {
             'takeProfitPrice': this.safeNumber(order, 'triggerProfitPrice'),
             'amount': amount,
             'filled': filled,
-            'remaining': this.safeNumber(order, 'leavingQty'),
-            'cost': undefined,
+            'remaining': remaining,
+            'cost': this.safeString(order, 'tradeQuote'),
             'average': this.safeNumber(order, 'avgPrice'),
             'status': this.parseOrderStatus(this.safeString(order, 'state')),
             'fee': {
@@ -4081,6 +4100,16 @@ class xt extends xt$1["default"] {
             },
             'trades': undefined,
         }, marketResolved);
+    }
+    parseOrderType(type) {
+        const types = {
+            'stop': 'limit',
+            'stop_market': 'market',
+            'take_profit': 'limit',
+            'take_profit_market': 'market',
+            'trailing_stop_market': 'market',
+        };
+        return this.safeString(types, type, type);
     }
     parseOrderStatus(status) {
         const statuses = {
@@ -4401,6 +4430,7 @@ class xt extends xt$1["default"] {
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
      * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
      */
     async withdraw(code, amount, address, params = {}) {
@@ -4912,7 +4942,6 @@ class xt extends xt$1["default"] {
      * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     async fetchFundingInterval(symbol, params = {}) {
@@ -5145,7 +5174,7 @@ class xt extends xt$1["default"] {
         return result;
     }
     parseTradingFee(fee, market = undefined) {
-        const symbol = (market !== undefined) ? market['symbol'] : undefined;
+        const symbol = this.safeString(market, 'symbol');
         return {
             'info': fee,
             'symbol': symbol,
@@ -5261,7 +5290,8 @@ class xt extends xt$1["default"] {
             // endpoint, including here and on position/list; there is no one-way/net
             // mode that would report 'BOTH', see setLeverage()/setMarginMode() which
             // both validate positionSide against exactly ['LONG', 'SHORT'])
-            breakBySymbolSide[this.safeString(breakEntry, 'symbol', '') + '_' + this.safeString(breakEntry, 'positionSide', '')] = breakEntry;
+            const breakKey = this.safeString(breakEntry, 'symbol', '') + '_' + this.safeString(breakEntry, 'positionSide', '');
+            breakBySymbolSide[breakKey] = breakEntry;
         }
         return breakBySymbolSide;
     }
@@ -5272,14 +5302,14 @@ class xt extends xt$1["default"] {
      * @param {object} breakBySymbolSide the result of indexPositionBreakList()
      */
     mergePositionBreakInfo(entry, breakBySymbolSide) {
-        const breakEntry = this.safeDict(breakBySymbolSide, this.safeString(entry, 'symbol', '') + '_' + this.safeString(entry, 'positionSide', ''));
-        if (breakEntry === undefined) {
-            return entry;
+        const breakKey = this.safeString(entry, 'symbol', '') + '_' + this.safeString(entry, 'positionSide', '');
+        const breakEntry = this.safeDict(breakBySymbolSide, breakKey);
+        const extra = {};
+        if (breakEntry !== undefined) {
+            extra['breakPrice'] = this.safeString(breakEntry, 'breakPrice');
+            extra['calMarkPrice'] = this.safeString(breakEntry, 'calMarkPrice');
         }
-        return this.extend(entry, {
-            'breakPrice': this.safeString(breakEntry, 'breakPrice'),
-            'calMarkPrice': this.safeString(breakEntry, 'calMarkPrice'),
-        });
+        return this.extend(entry, extra);
     }
     /**
      * @method
@@ -5309,7 +5339,9 @@ class xt extends xt$1["default"] {
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(this.extend(request, paramsSubType)));
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(this.extend(request, paramsSubType)));
         }
-        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        const responses = await Promise.all(promisesUnresolved);
+        const response = this.safeDict(responses, 0, {});
+        const breakResponse = this.safeDict(responses, 1, {});
         //
         // position/list
         //
@@ -5353,7 +5385,8 @@ class xt extends xt$1["default"] {
         //     }
         //
         const positions = this.safeList(response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
+        const breakList = this.safeList(breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(breakList);
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
             const marketId = this.safeString(entry, 'symbol');
@@ -5390,7 +5423,9 @@ class xt extends xt$1["default"] {
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionList(paramsSubType));
             promisesUnresolved.push(this.privateLinearGetFutureUserV1PositionBreakList(paramsSubType));
         }
-        const [response, breakResponse] = await Promise.all(promisesUnresolved);
+        const responses = await Promise.all(promisesUnresolved);
+        const response = this.safeDict(responses, 0, {});
+        const breakResponse = this.safeDict(responses, 1, {});
         //
         // position/list
         //
@@ -5434,7 +5469,8 @@ class xt extends xt$1["default"] {
         //     }
         //
         const positions = this.safeList(response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList(this.safeList(breakResponse, 'result', []));
+        const breakList = this.safeList(breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList(breakList);
         const result = [];
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
@@ -5833,8 +5869,10 @@ class xt extends xt$1["default"] {
             //     }
             //
         }
-        const result = (this.safeBool(market, 'swap', false)) ? response : this.safeDict(response, 'result', {});
-        return this.parseOrder(result, market);
+        if (this.safeBool(market, 'swap', false)) {
+            return this.parseOrder(response, market);
+        }
+        return this.parseOrder(this.safeDict(response, 'result', {}), market);
     }
     handleErrors(code, reason, url, method, headers, body, response, requestHeaders, requestBody) {
         //
@@ -5950,8 +5988,9 @@ class xt extends xt$1["default"] {
             const jsonBody = this.json(query);
             signedBody = isUndefinedBody ? undefined : jsonBody;
             let payloadString = '';
+            const timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
             if ((endpoint === 'spot') || (endpoint === 'user')) {
-                const spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp;
+                const spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart;
                 if (isUndefinedBody) {
                     if (urlencoded !== '') {
                         url = apiUrl + payload + '?' + urlencoded;
@@ -5968,7 +6007,7 @@ class xt extends xt$1["default"] {
                 headersValue['xt-validate-recvwindow'] = recvWindow;
             }
             else {
-                const futurePrefix = 'xt-validate-appkey=' + this.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
+                const futurePrefix = 'xt-validate-appkey=' + this.apiKey + timestampPart;
                 if (method === 'GET') {
                     if (urlencoded !== '') {
                         url = apiUrl + payload + '?' + urlencoded;

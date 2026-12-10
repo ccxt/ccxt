@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -18,29 +17,30 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchTradesForSymbols extends BaseTest {
-    public CompletableFuture<Object> testWatchTradesForSymbols(Exchange exchange, Object skippedProperties, Object symbols)
+    public CompletableFuture<Object> testWatchTradesForSymbols(Exchange exchange, Map<String, Object> skippedProperties, List<String> symbols)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "watchTradesForSymbols";
         String logText = (((((exchange.id + " ") + method) + " [symbols: ") + exchange.json(symbols)) + "] ");
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 30000);
-        Object symbolsLength = ((List<?>)symbols).size();
+        Long now = exchange.milliseconds();
+        Long ends = (now + 30000L);
+        Integer symbolsLength = symbols.size();
         List<Object> returnedSymbols = new ArrayList<Object>(Arrays.asList());
         Boolean allReceived = false;
         // keep watching until every symbol traded or the deadline passed, a quiet market can stay silent for a while
-        while ((Helpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(allReceived))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(allReceived))
         {
             Object response = null;
             Boolean success = true;
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchTradesForSymbols", new Object[]{symbols, (Long) null, (Long) null, new HashMap<String, Object>() {{}}})).join();
+                response = (exchange.watchTradesForSymbols(symbols, (Long) null, (Long) null, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
-                if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
+                if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -52,24 +52,24 @@ public class TestWatchTradesForSymbols extends BaseTest {
                 Assert((response instanceof List), ((logText + "must return an array. ") + exchange.json(response)));
                 for (var i = 0; i < ((List<?>)response).size(); i++)
                 {
-                    Object trade = (response == null || i < 0 || i >= ((List<?>)response).size() ? null : ((List<?>)response).get(i));
-                    Object symbol = ((Map<String, Object>)trade).get("symbol");
+                    Map<String, Object> trade = exchange.safeDict(response, i, new HashMap<String, Object>() {{}});
+                    Object symbol = trade.get("symbol");
                     Assert(!java.util.Objects.equals(symbol, null), ((logText + "returned a trade without a symbol ") + exchange.json(trade)));
                     TestTrade.testTrade(exchange, skippedProperties, method, trade, (String) (((String)symbol)), now, true);
                     TestSharedMethods.AssertInArray(exchange, skippedProperties, method, trade, "symbol", symbols);
-                    if (!Helpers.isTrue(exchange.inArray(symbol, returnedSymbols)))
+                    if (!exchange.inArray(symbol, returnedSymbols))
                     {
-                        ((List<Object>)returnedSymbols).add(symbol);
+                        returnedSymbols.add(symbol);
                     }
                 }
-                Object returnedLength = ((List<?>)returnedSymbols).size();
+                Integer returnedLength = returnedSymbols.size();
                 if (java.util.Objects.equals(returnedLength, symbolsLength))
                 {
                     allReceived = true;
                 }
             }
         }
-        Integer receivedLength = ((List<?>)returnedSymbols).size();
+        Integer receivedLength = returnedSymbols.size();
         Assert((receivedLength != null && receivedLength > 0), (logText + "did not receive trades for any symbol"));
         if (!Boolean.TRUE.equals(allReceived))
         {

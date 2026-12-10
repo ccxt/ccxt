@@ -695,7 +695,7 @@ export default class ndax extends Exchange {
         const bids = [];
         const asks = [];
         for (let i = 0; i < orderbook.length; i++) {
-            const level = this.safeValue(orderbook, i);
+            const level = this.safeList(orderbook, i);
             const newTimestamp = this.safeInteger(level, 2);
             if ((newTimestamp !== undefined) && ((latestTimestamp === undefined) || (newTimestamp > latestTimestamp))) {
                 latestTimestamp = newTimestamp;
@@ -880,8 +880,7 @@ export default class ndax extends Exchange {
         //         }
         //     ]
         //
-        const tickers = this.parseTickers(response);
-        return this.filterByArrayTickers(tickers, 'symbol', symbolsNormalized);
+        return this.filterByArrayTickers(this.parseTickers(response), 'symbol', symbolsNormalized);
     }
     /**
      * @method
@@ -985,7 +984,8 @@ export default class ndax extends Exchange {
         const now = this.milliseconds();
         if (since === undefined) {
             if (limit !== undefined) {
-                request['FromDate'] = this.ymdhms(now - duration * limit * 1000);
+                const fromMs = now - duration * limit * 1000;
+                request['FromDate'] = this.ymdhms(fromMs);
                 request['ToDate'] = this.ymdhms(now);
             }
         }
@@ -995,7 +995,8 @@ export default class ndax extends Exchange {
                 request['ToDate'] = this.ymdhms(now);
             }
             else {
-                request['ToDate'] = this.ymdhms(this.sum(since, duration * limit * 1000));
+                const toMs = this.sum(since, duration * limit * 1000);
+                request['ToDate'] = this.ymdhms(toMs);
             }
         }
         const response = await this.publicGetGetTickerHistory(this.extend(request, params));
@@ -1006,11 +1007,7 @@ export default class ndax extends Exchange {
         //         [1607299380000,19069.32,19069.32,19069.32,19069.32,0,19069.31,19069.32,8,1607299320000],
         //     ]
         //
-        let candles = [];
-        if (Array.isArray(response)) {
-            candles = response;
-        }
-        return this.parseOHLCVs(candles, market, timeframe, since, limit);
+        return this.parseOHLCVs(response, market, timeframe, since, limit);
     }
     parseTrade(trade, market = undefined) {
         //
@@ -2367,7 +2364,7 @@ export default class ndax extends Exchange {
         //    ]"
         //
         if (typeof response === 'string') {
-            return this.parseTransactions(JSON.parse(response), currency, since, limit);
+            return this.parseTransactions(this.toArray(JSON.parse(response)), currency, since, limit);
         }
         return this.parseTransactions(response, currency, since, limit);
     }
@@ -2541,7 +2538,7 @@ export default class ndax extends Exchange {
                 type = 'withdrawal';
             }
         }
-        const templateForm = this.parseJson(this.safeValue2(transaction, 'TemplateForm', 'DepositInfo'));
+        const templateForm = this.parseJson(this.safeString2(transaction, 'TemplateForm', 'DepositInfo'));
         let updated = this.safeInteger(transaction, 'LastUpdateTimeStamp');
         if (templateForm !== undefined) {
             updated = this.safeInteger(templateForm, 'LastUpdated', updated);
@@ -2653,7 +2650,7 @@ export default class ndax extends Exchange {
         if (template === undefined) {
             throw new ExchangeError(this.id + ' withdraw() could not find a withdraw template for ' + currency['code']);
         }
-        const withdrawTemplate = JSON.parse(template);
+        const withdrawTemplate = this.extend({}, JSON.parse(template));
         withdrawTemplate['ExternalAddress'] = address;
         if (tagWithdrawTag !== undefined) {
             if ('Memo' in withdrawTemplate) {

@@ -1,9 +1,9 @@
 import woofiproRest from '../woofipro.js';
-import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, Market } from '../base/types.js';
+import type { Int, Str, Strings, OrderBook, Order, Trade, Ticker, Tickers, OHLCV, Balances, Position, Dict, Market, int } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 export default class woofipro extends woofiproRest {
     describe(): Dict;
-    requestId(url: string): number;
+    requestId(url: string): int;
     watchPublic(messageHash: string, message: Dict): Promise<any>;
     /**
      * @method
@@ -114,7 +114,7 @@ export default class woofipro extends woofiproRest {
     watchMyTrades(symbol?: Str, since?: Int, limit?: Int, params?: Dict): Promise<Trade[]>;
     parseWsOrder(order: Dict, market?: Market): Order;
     handleOrderUpdate(client: Client, message: Dict): void;
-    handleOrder(client: Client, message: Dict, topic: Str): void;
+    handleOrder(client: Client, message: Dict, topic: string): void;
     handleMyTrade(client: Client, message: Dict): void;
     /**
      * @method

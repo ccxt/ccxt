@@ -14,7 +14,7 @@ public partial class BaseTest
             });
             // @SKIP_START_GO
             string methodName = "setMarketsFromExchange";
-            bool trueClause = isEqual(emptyExchange.safeString(null, null), null);
+            bool trueClause = (emptyExchange.safeString(null, null) == null);
             Dictionary<string, object> sampleMarket = new Dictionary<string, object>() {
                 { "BTC/USD", new Dictionary<string, object>() {
                     { "id", "BtcUsd" },
@@ -35,7 +35,7 @@ public partial class BaseTest
             var exchange2 = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "primaryEx" },
             });
-            Assert((!isEqual(exchange1.markets, null)) && ((new List<object>(((IDictionary<string,object>)exchange1.markets).Keys)).Count > 0), "Markets should be loaded in exchange1");
+            Assert(((exchange1.markets != null)) && ((new List<object>(((IDictionary<string,object>)exchange1.markets).Keys)).Count > 0), "Markets should be loaded in exchange1");
             // Test error case: exchanges are different
             var differentExchange = new ccxt.Exchange(new Dictionary<string, object>() {
                 { "id", "secondaryEx" },

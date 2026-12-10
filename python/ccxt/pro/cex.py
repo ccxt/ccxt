@@ -6,7 +6,7 @@
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
 import hashlib
-from ccxt.base.types import Balances, Bool, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
+from ccxt.base.types import Balances, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import ArgumentsRequired
@@ -57,12 +57,12 @@ class cex(ccxt.async_support.cex):
             },
         })
 
-    def request_id(self) -> str:
+    def request_id(self) -> int:
         self.lock_id()
         requestId = self.sum(self.safe_integer(self.options, 'requestId', 0), 1)
         self.options['requestId'] = requestId
         self.unlock_id()
-        return str(requestId)
+        return requestId
 
     async def watch_balance(self, params: dict = {}) -> Balances:
         """
@@ -74,7 +74,7 @@ class cex(ccxt.async_support.cex):
         :returns dict: a `balance structure <https://docs.ccxt.com/?id=balance-structure>`
         """
         await self.authenticate(params)
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         url = self.safe_string(self.urls['api'], 'ws', '')
         subscribe = {
             'e': 'get-balance',
@@ -141,10 +141,12 @@ class cex(ccxt.async_support.cex):
         :param dict [params]: extra parameters specific to the exchange API endpoint
         :returns dict[]: a list of `trade structures <https://docs.ccxt.com/?id=public-trades>`
         """
-        currentSymbol = self.safe_string(self.options['watchTrades'], 'symbol')
-        if currentSymbol is not None and currentSymbol != symbol:
+        currentSymbol = self.safe_string(self.options['watchTrades'], 'symbol', '')
+        if currentSymbol != '' and currentSymbol != symbol:
             raise ArgumentsRequired(self.id + ' : self exchange only supports watching trades for one symbol per instance. You should either set .options["watchTrades"]["symbol"] to new symbol, or create a new instance')
-        self.options['watchTrades']['symbol'] = symbol
+        watchTradesDict = self.extend({}, self.safe_dict(self.options, 'watchTrades', {}))
+        watchTradesDict['symbol'] = symbol
+        self.options['watchTrades'] = watchTradesDict
         if self.markets is None:
             await self.load_markets()
         market = self.market(symbol)
@@ -195,7 +197,7 @@ class cex(ccxt.async_support.cex):
         #    ['buy', '1665467516704', '98070', "19057.7", "14541220"]
         #
         tradeParts = trade
-        if not isinstance(trade, list):
+        if isinstance(trade, str):
             tradeParts = trade.split(':')
         side = self.safe_string(tradeParts, 0)
         timestamp = self.safe_integer(tradeParts, 1)
@@ -230,6 +232,7 @@ class cex(ccxt.async_support.cex):
         self.handle_trades_inner(client, message)
 
     def handle_trades_inner(self, client: Client, message: dict):
+        # elements are 'side:ts:amount:price:id' strings (history) or lists (history-update), never dicts
         data = self.safe_list(message, 'data', [])
         symbol = self.safe_string(self.options['watchTrades'], 'symbol')
         if symbol is None:
@@ -242,8 +245,7 @@ class cex(ccxt.async_support.cex):
         dataLength = len(data)
         for i in range(0, dataLength):
             index = dataLength - 1 - i
-            rawTrade = data[index]
-            parsed = self.parse_ws_old_trade(rawTrade, market)
+            parsed = self.parse_ws_old_trade(data[index], market)
             stored.append(parsed)
         messageHash = 'trades'
         self.trades[symbol] = stored
@@ -281,7 +283,7 @@ class cex(ccxt.async_support.cex):
                 'data': [
                     market['baseId'], market['quoteId'],
                 ],
-                'oid': self.request_id(),
+                'oid': str(self.request_id()),
             }
             subscriptionHash = 'ticker:' + symbolValue
         request = self.deep_extend(message, params)
@@ -334,7 +336,7 @@ class cex(ccxt.async_support.cex):
             await self.load_markets()
         market = self.market(symbol)
         url = self.safe_string(self.urls['api'], 'ws', '')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         request = self.extend({
             'e': 'ticker',
             'oid': messageHash,
@@ -357,7 +359,7 @@ class cex(ccxt.async_support.cex):
         #
         data = self.safe_dict(message, 'data', {})
         ticker = self.parse_ws_ticker(data)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         if symbol is None:
             return
         self.tickers[symbol] = ticker
@@ -441,7 +443,7 @@ class cex(ccxt.async_support.cex):
             await self.load_markets()
         await self.authenticate()
         url = self.safe_string(self.urls['api'], 'ws', '')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         request = self.extend({
             'e': 'get-balance',
             'oid': messageHash,
@@ -467,7 +469,7 @@ class cex(ccxt.async_support.cex):
         await self.authenticate(params)
         url = self.safe_string(self.urls['api'], 'ws', '')
         market = self.market(symbol)
-        symbolValue = market['symbol']
+        symbolValue = self.safe_string(market, 'symbol', '')
         messageHash = 'orders:' + symbolValue
         message = {
             'e': 'open-orders',
@@ -719,7 +721,7 @@ class cex(ccxt.async_support.cex):
         data = self.safe_dict(message, 'data', {})
         isTransaction = self.safe_string(message, 'e') == 'tx'
         orderId = self.safe_string_2(data, 'id', 'order')
-        remains = self.safe_string(data, 'remains')
+        remainsPrecision = self.safe_string(data, 'remains')
         baseId = self.safe_string(data, 'symbol')
         quoteId = self.safe_string(data, 'symbol2')
         pair = self.safe_dict(data, 'pair')
@@ -732,37 +734,39 @@ class cex(ccxt.async_support.cex):
             return
         symbol = base + '/' + quote
         market = self.safe_market(symbol)
-        remains = self.currency_from_precision(base, remains)
+        remains = self.currency_from_precision(base, remainsPrecision)
         if self.orders is None:
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             self.orders = ArrayCacheBySymbolById(limit)
         storedOrders = self.orders
         ordersBySymbol = self.safe_dict(storedOrders.hashmap, symbol, {})
-        order = self.safe_value(ordersBySymbol, orderId)
+        order = self.safe_dict(ordersBySymbol, orderId)
         if order is None:
+            # market comes from safeMarket, so the parser never takes its undefined returns here
             order = self.parse_ws_order_update(data, market)
-        order['remaining'] = remains
+        orderUpdate = {}
+        orderUpdate['remaining'] = remains
         canceled = self.safe_bool(data, 'cancel', False)
         if canceled:
-            order['status'] = 'canceled'
+            orderUpdate['status'] = 'canceled'
         if isTransaction:
-            order['status'] = 'closed'
+            orderUpdate['status'] = 'closed'
         fee = self.safe_number(data, 'fee')
         if fee is not None:
-            order['fee'] = {
+            orderUpdate['fee'] = {
                 'cost': fee,
                 'currency': quote,
                 'rate': None,
             }
         timestamp = self.safe_integer(data, 'time')
-        order['timestamp'] = timestamp
-        order['datetime'] = self.iso8601(timestamp)
-        order = self.safe_order(order)
-        storedOrders.append(order)
+        orderUpdate['timestamp'] = timestamp
+        orderUpdate['datetime'] = self.iso8601(timestamp)
+        parsedOrder = self.safe_order(self.extend(order, orderUpdate))
+        storedOrders.append(parsedOrder)
         messageHash = 'orders:' + symbol
         client.resolve(storedOrders, messageHash)
 
-    def parse_ws_order_update(self, order: dict, market: Market = None):
+    def parse_ws_order_update(self, order: dict, market: Market = None) -> dict:
         #
         #      {
         #          "id": "150714937",
@@ -805,12 +809,14 @@ class cex(ccxt.async_support.cex):
         if remainsPrecision is not None:
             if market is None:
                 return None
-            remaining = self.currency_from_precision(market['base'], remainsPrecision)
+            remainingBase = self.safe_string(market, 'base', '')
+            remaining = self.currency_from_precision(remainingBase, remainsPrecision)
         amount = self.safe_string(order, 'amount')
         if not isTransaction:
             if market is None:
                 return None
-            self.currency_from_precision(market['base'], amount)
+            amountBase = self.safe_string(market, 'base', '')
+            self.currency_from_precision(amountBase, amount)
         baseId = self.safe_string(order, 'symbol')
         quoteId = self.safe_string(order, 'symbol2')
         pair = self.safe_dict(order, 'pair')
@@ -865,15 +871,15 @@ class cex(ccxt.async_support.cex):
             parsedOrder['trades'] = self.parse_ws_trade(order, marketResolved)
         return self.safe_order(parsedOrder, marketResolved)
 
-    def from_precision(self, amount: object, scale: object) -> Str:
+    def from_precision(self, amount: Str, scale: Int) -> Str:
         if amount is None:
             return None
         precise = Precise(amount)
-        precise.decimals = self.sum(precise.decimals, scale)
+        precise.decimals = self.sum(precise.decimals, self.safe_integer([scale], 0, 0))
         precise.reduce()
         return str(precise)
 
-    def currency_from_precision(self, currency: str, amount: object) -> Str:
+    def currency_from_precision(self, currency: str, amount: Str) -> Str:
         scale = self.safe_integer(self.currencies[currency], 'precision', 0)
         return self.from_precision(amount, scale)
 
@@ -900,9 +906,8 @@ class cex(ccxt.async_support.cex):
             self.orders = ArrayCacheBySymbolById(limit)
         myOrders = self.orders
         for i in range(0, len(rawOrders)):
-            rawOrder = rawOrders[i]
             market = self.safe_market(symbol)
-            order = self.parse_order(rawOrder, market)
+            order = self.parse_order(self.safe_dict(rawOrders, i, {}), market)
             order['status'] = 'open'
             myOrders.append(order)
         messageHash = 'orders:' + symbol
@@ -939,7 +944,7 @@ class cex(ccxt.async_support.cex):
                 'subscribe': True,
                 'depth': depth,
             },
-            'oid': self.request_id(),
+            'oid': str(self.request_id()),
         }
         request = self.deep_extend(subscribe, params)
         orderbook = await self.watch(url, messageHash, request, messageHash)
@@ -985,12 +990,14 @@ class cex(ccxt.async_support.cex):
         snapshot = self.parse_order_book(data, symbol, timestamp, 'bids', 'asks')
         snapshot['nonce'] = incrementalId
         orderbook.reset(snapshot)
-        self.options['orderbook'][symbol] = {
+        orderbookOptions = self.safe_dict(self.options, 'orderbook', {})
+        orderbookOptions[symbol] = {
             'incrementalId': incrementalId,
         }
+        self.options['orderbook'] = orderbookOptions
         client.resolve(orderbook, messageHash)
 
-    def pair_to_symbol(self, pair: object) -> str:
+    def pair_to_symbol(self, pair: Str) -> str:
         parts = pair.split(':')
         baseId = self.safe_string(parts, 0)
         quoteId = self.safe_string(parts, 1)
@@ -1227,14 +1234,14 @@ class cex(ccxt.async_support.cex):
             'order_id': str(id),
         }, params)
         url = self.safe_string(self.urls['api'], 'ws', '')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         request = {
             'e': 'get-order',
             'oid': messageHash,
             'data': data,
         }
         response = await self.watch(url, messageHash, request, messageHash)
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def fetch_open_orders_ws(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Order]:
         """
@@ -1255,7 +1262,7 @@ class cex(ccxt.async_support.cex):
         await self.authenticate()
         market = self.market(symbol)
         url = self.safe_string(self.urls['api'], 'ws', '')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         data = self.extend({
             'pair': [market['baseId'], market['quoteId']],
         }, params)
@@ -1289,7 +1296,7 @@ class cex(ccxt.async_support.cex):
         await self.authenticate()
         market = self.market(symbol)
         url = self.safe_string(self.urls['api'], 'ws', '')
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         data = self.extend({
             'pair': [market['baseId'], market['quoteId']],
             'amount': amount,
@@ -1302,7 +1309,7 @@ class cex(ccxt.async_support.cex):
             'data': data,
         }
         rawOrder = await self.watch(url, messageHash, request, messageHash)
-        return self.parse_order(rawOrder, market)
+        return self.parse_order(self.extend({}, rawOrder), market)
 
     async def edit_order_ws(self, id: str, symbol: str, type: OrderType, side: OrderSide, amount: Num = None, price: Num = None, params: dict = {}) -> Order:
         """
@@ -1334,7 +1341,7 @@ class cex(ccxt.async_support.cex):
             'price': price,
             'order_id': id,
         }, params)
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         url = self.safe_string(self.urls['api'], 'ws', '')
         request = {
             'e': 'cancel-replace-order',
@@ -1342,7 +1349,7 @@ class cex(ccxt.async_support.cex):
             'data': data,
         }
         response = await self.watch(url, messageHash, request, messageHash, messageHash)
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def cancel_order_ws(self, id: str, symbol: Str = None, params: dict = {}) -> Order:
         """
@@ -1364,7 +1371,7 @@ class cex(ccxt.async_support.cex):
         data = self.extend({
             'order_id': id,
         }, params)
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         url = self.safe_string(self.urls['api'], 'ws', '')
         request = {
             'e': 'cancel-order',
@@ -1372,7 +1379,7 @@ class cex(ccxt.async_support.cex):
             'data': data,
         }
         response = await self.watch(url, messageHash, request, messageHash, messageHash)
-        return self.parse_order(response, market)
+        return self.parse_order(self.extend({}, response), market)
 
     async def cancel_orders_ws(self, ids: list[str], symbol: Str = None, params: dict = {}) -> list[Order]:
         """
@@ -1390,7 +1397,7 @@ class cex(ccxt.async_support.cex):
         if self.markets is None:
             await self.load_markets()
         await self.authenticate()
-        messageHash = self.request_id()
+        messageHash = str(self.request_id())
         data = self.extend({
             'cancel-orders': ids,
         }, params)
@@ -1444,7 +1451,7 @@ class cex(ccxt.async_support.cex):
         #
         return message
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #     {
         #         "e": "get-balance",

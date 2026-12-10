@@ -7,7 +7,7 @@
 // ----------------------------------------------------------------------------
 import { sha256 } from '@noble/hashes/sha2.js';
 import Exchange from './abstract/bitvavo.js';
-import { ExchangeError, BadSymbol, AuthenticationError, InsufficientFunds, InvalidOrder, ArgumentsRequired, OrderNotFound, InvalidAddress, BadRequest, RateLimitExceeded, PermissionDenied, ExchangeNotAvailable, AccountSuspended, OnMaintenance } from './base/errors.js';
+import { ExchangeError, BadSymbol, AuthenticationError, InsufficientFunds, InvalidOrder, ArgumentsRequired, OrderNotFound, InvalidAddress, BadRequest, RateLimitExceeded, PermissionDenied, ExchangeNotAvailable, AccountSuspended, OnMaintenance, MarketClosed } from './base/errors.js';
 import { TRUNCATE, TICK_SIZE } from './base/functions/number.js';
 import { Precise } from './base/Precise.js';
 // ----------------------------------------------------------------------------
@@ -222,35 +222,43 @@ export default class bitvavo extends Exchange {
                 },
             },
             'fees': {
+                // https://bitvavo.com/en/fees
                 'trading': {
                     'tierBased': true,
                     'percentage': true,
                     'taker': this.parseNumber('0.0025'),
-                    'maker': this.parseNumber('0.002'),
+                    'maker': this.parseNumber('0.0015'),
                     'tiers': {
                         'taker': [
                             [this.parseNumber('0'), this.parseNumber('0.0025')],
                             [this.parseNumber('100000'), this.parseNumber('0.0020')],
-                            [this.parseNumber('250000'), this.parseNumber('0.0016')],
-                            [this.parseNumber('500000'), this.parseNumber('0.0012')],
-                            [this.parseNumber('1000000'), this.parseNumber('0.0010')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.0008')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.0006')],
-                            [this.parseNumber('10000000'), this.parseNumber('0.0005')],
+                            [this.parseNumber('250000'), this.parseNumber('0.0018')],
+                            [this.parseNumber('500000'), this.parseNumber('0.0016')],
+                            [this.parseNumber('1000000'), this.parseNumber('0.0014')],
+                            [this.parseNumber('2500000'), this.parseNumber('0.0012')],
+                            [this.parseNumber('5000000'), this.parseNumber('0.0010')],
+                            [this.parseNumber('10000000'), this.parseNumber('0.0008')],
                             [this.parseNumber('25000000'), this.parseNumber('0.0004')],
+                            [this.parseNumber('100000000'), this.parseNumber('0.0002')],
                         ],
                         'maker': [
                             [this.parseNumber('0'), this.parseNumber('0.0015')],
                             [this.parseNumber('100000'), this.parseNumber('0.0010')],
-                            [this.parseNumber('250000'), this.parseNumber('0.0008')],
-                            [this.parseNumber('500000'), this.parseNumber('0.0006')],
+                            [this.parseNumber('250000'), this.parseNumber('0.0009')],
+                            [this.parseNumber('500000'), this.parseNumber('0.0008')],
                             [this.parseNumber('1000000'), this.parseNumber('0.0005')],
-                            [this.parseNumber('2500000'), this.parseNumber('0.0004')],
-                            [this.parseNumber('5000000'), this.parseNumber('0.0004')],
-                            [this.parseNumber('10000000'), this.parseNumber('0.0003')],
-                            [this.parseNumber('25000000'), this.parseNumber('0.0003')],
+                            [this.parseNumber('2500000'), this.parseNumber('0.0003')],
+                            [this.parseNumber('5000000'), this.parseNumber('0.0001')],
+                            [this.parseNumber('10000000'), this.parseNumber('0')],
+                            [this.parseNumber('25000000'), this.parseNumber('0')],
+                            [this.parseNumber('100000000'), this.parseNumber('0')],
                         ],
                     },
+                },
+                'byCategory': {
+                    'B': { 'maker': this.parseNumber('0.0005'), 'taker': this.parseNumber('0.0005') },
+                    'C': { 'maker': this.parseNumber('0.001'), 'taker': this.parseNumber('0.001') },
+                    'D': { 'maker': this.parseNumber('0'), 'taker': this.parseNumber('0.0001') },
                 },
             },
             'requiredCredentials': {
@@ -396,6 +404,7 @@ export default class bitvavo extends Exchange {
                     '412': InvalidAddress, // {"errorCode":412,"error":"eth_address_invalid."}
                     '413': InvalidAddress, // This address violates the whitelist.
                     '414': ExchangeError, // You cannot withdraw assets within 2 minutes of logging in.
+                    '431': MarketClosed, // {"errorCode":431,"error":"getBook is not available for ACE-EUR in state HALTED"}
                 },
                 'broad': {
                     'start parameter is invalid': BadRequest, // {"errorCode":205,"error":"start parameter is invalid."}
@@ -472,6 +481,8 @@ export default class bitvavo extends Exchange {
     }
     parseMarkets(markets) {
         const result = [];
+        const defaultFees = this.safeDict(this.fees, 'trading', {});
+        const feesByCategory = this.safeDict(this.fees, 'byCategory', {});
         for (let i = 0; i < markets.length; i++) {
             const market = this.safeDict(markets, i);
             const id = this.safeString(market, 'market');
@@ -483,6 +494,8 @@ export default class bitvavo extends Exchange {
                 continue;
             }
             const status = this.safeString(market, 'status');
+            const feeCategory = this.safeString(market, 'feeCategory');
+            const fees = this.safeDict(feesByCategory, feeCategory, defaultFees);
             result.push(this.safeMarketStructure({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -507,8 +520,8 @@ export default class bitvavo extends Exchange {
                 'expiryDatetime': undefined,
                 'strike': undefined,
                 'optionType': undefined,
-                'taker': this.safeNumber(this.fees['trading'], 'taker'),
-                'maker': this.safeNumber(this.fees['trading'], 'maker'),
+                'taker': this.safeNumber(fees, 'taker'),
+                'maker': this.safeNumber(fees, 'maker'),
                 'precision': {
                     'amount': this.parseNumber(this.parsePrecision(this.safeString(market, 'quantityDecimals'))),
                     'price': this.safeNumber(market, 'tickSize'),
@@ -714,7 +727,7 @@ export default class bitvavo extends Exchange {
         //         "timestamp":1590381666900
         //     }
         //
-        return this.parseTicker(response, market);
+        return this.parseTicker(this.extend({}, response), market);
     }
     parseTicker(ticker, market = undefined) {
         //
@@ -1501,7 +1514,7 @@ export default class bitvavo extends Exchange {
                 cost = this.safeNumber(paramsOmitted, 'cost');
             }
             if (cost !== undefined) {
-                const precision = this.safeNumber(this.currency(market['quote']), 'precision');
+                const precision = this.safeNumber(this.currency(this.safeString(market, 'quote')), 'precision');
                 request['amountQuote'] = this.decimalToPrecision(cost, TRUNCATE, precision, this.precisionMode);
             }
             else {
@@ -1654,7 +1667,7 @@ export default class bitvavo extends Exchange {
         if (clientOrderId === undefined) {
             request['orderId'] = id;
         }
-        const operatorId = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId')[0];
+        const [operatorId] = this.handleOptionAndParams(paramsOmitted, 'editOrder', 'operatorId');
         if (operatorId !== undefined) {
             request['operatorId'] = this.parseToInt(operatorId);
         }
@@ -2078,7 +2091,7 @@ export default class bitvavo extends Exchange {
         const timestamp = this.safeInteger(order, 'created');
         const marketId = this.safeString(order, 'market');
         const marketResolved = this.safeMarket(marketId, market, '-');
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString(marketResolved, 'symbol', '');
         const status = this.parseOrderStatus(this.safeString(order, 'status'));
         const side = this.safeString(order, 'side');
         const type = this.safeString(order, 'orderType');
@@ -2509,7 +2522,6 @@ export default class bitvavo extends Exchange {
         //         "txId":"0x5167b473fd37811f9ef22364c3d54726a859ef9d98934b3a1e11d7baa8d2c2e2"
         //     }
         //
-        const id = undefined;
         const timestamp = this.safeInteger(transaction, 'timestamp');
         const currencyId = this.safeString(transaction, 'symbol');
         const code = this.safeCurrencyCode(currencyId, currency);
@@ -2526,7 +2538,7 @@ export default class bitvavo extends Exchange {
             };
         }
         let type = undefined;
-        if (('success' in transaction) || ('address' in transaction)) {
+        if ((this.safeBool(transaction, 'success') !== undefined) || (this.safeString(transaction, 'address') !== undefined)) {
             type = 'withdrawal';
         }
         else {
@@ -2535,7 +2547,7 @@ export default class bitvavo extends Exchange {
         const tag = this.safeString(transaction, 'paymentId');
         return {
             'info': transaction,
-            'id': id,
+            'id': undefined,
             'txid': txid,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp),
@@ -2593,12 +2605,14 @@ export default class bitvavo extends Exchange {
             networkId = currencyCode;
         }
         const networkCode = this.networkIdToCode(networkId, currencyCode);
+        const networkFees = {};
         if (networkCode !== undefined) {
-            result['networks'][networkCode] = {
+            networkFees[networkCode] = {
                 'deposit': result['deposit'],
                 'withdraw': result['withdraw'],
             };
         }
+        result['networks'] = networkFees;
         return result;
     }
     /**
@@ -2698,9 +2712,10 @@ export default class bitvavo extends Exchange {
         return undefined;
     }
     calculateRateLimiterCost(api, method, path, params, config = {}) {
-        if (('noMarket' in config) && !('market' in params)) {
+        const marketId = this.safeString(params, 'market');
+        if (('noMarket' in config) && (marketId === undefined)) {
             return config['noMarket'];
         }
-        return this.safeValue(config, 'cost', 1);
+        return this.safeInteger(config, 'cost', 1);
     }
 }

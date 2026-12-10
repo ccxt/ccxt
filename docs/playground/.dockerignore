@@ -8,6 +8,8 @@ runtime
 .env*.local
 
 # misc
+pr-screenshots
+ai-proxy
 .git
 .gitignore
 *.log

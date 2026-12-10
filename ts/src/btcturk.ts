@@ -6,7 +6,7 @@ import Exchange from './abstract/btcturk.js';
 import { BadRequest, ExchangeError, InsufficientFunds, InvalidOrder } from './base/errors.js';
 import { Precise } from './base/Precise.js';
 import { TICK_SIZE } from './base/functions/number.js';
-import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, NullableDict, FeeString, Endpoint, List } from './base/types.js';
+import type { Balances, Bool, Dict, Int, Market, Num, OHLCV, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, int, NullableDict, FeeString, Endpoint, List, NullableList } from './base/types.js';
 
 ;
 
@@ -505,7 +505,7 @@ export default class btcturk extends Exchange {
         //
         const marketId = this.safeString (ticker, 'pair');
         const marketResolved: Market = this.safeMarket (marketId, market);
-        const symbol = marketResolved['symbol'];
+        const symbol = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeInteger (ticker, 'timestamp');
         const last = this.safeString (ticker, 'last');
         const open = this.safeString (ticker, 'open');
@@ -740,9 +740,8 @@ export default class btcturk extends Exchange {
         if (since !== undefined) {
             request['from'] = this.parseToInt (since / 1000);
         }
-        let limitResolved: Int = undefined;
+        let limitResolved: Int = limit;
         if (limit !== undefined) {
-            limitResolved = limit;
             if (limit > 11000) {
                 limitResolved = 11000; // max 11000 candles diapason can be covered
             }
@@ -755,7 +754,7 @@ export default class btcturk extends Exchange {
             }
             const seconds = this.parseTimeframe (timeframe);
             const limitCount: Int = (limit === undefined) ? 100 : Math.min (limit, 11000);
-            const limitSeconds: int = this.parseToInt (seconds * (limitCount - 1));
+            const limitSeconds = seconds * (limitCount - 1);
             if (since !== undefined) {
                 const sinceSeconds: int = this.parseToInt (since / 1000);
                 const to: int = sinceSeconds + limitSeconds;
@@ -802,27 +801,31 @@ export default class btcturk extends Exchange {
         //        ]
         //    }
         //
-        return this.parseOHLCVs (response, market, timeframe, since, limitResolved);
-    }
-
-    override parseOHLCVs (ohlcvs: any, market: any = undefined, timeframe = '1m', since: Int = undefined, limit: Int = undefined, tail: Bool = false) {
-        const results: OHLCV[] = [];
-        const timestamp = this.safeList (ohlcvs, 't', []);
-        const high = this.safeList (ohlcvs, 'h', []);
-        const open = this.safeList (ohlcvs, 'o', []);
-        const low = this.safeList (ohlcvs, 'l', []);
-        const close = this.safeList (ohlcvs, 'c', []);
-        const volume = this.safeList (ohlcvs, 'v', []);
+        const timestamp = this.safeList (response, 't', []);
+        const high = this.safeList (response, 'h', []);
+        const open = this.safeList (response, 'o', []);
+        const low = this.safeList (response, 'l', []);
+        const close = this.safeList (response, 'c', []);
+        const volume = this.safeList (response, 'v', []);
+        const rows: Dict[] = [];
         for (let i = 0; i < timestamp.length; i++) {
-            const ohlcv: Dict = {
+            rows.push ({
                 'timestamp': this.safeInteger (timestamp, i),
                 'high': this.safeNumber (high, i),
                 'open': this.safeNumber (open, i),
                 'low': this.safeNumber (low, i),
                 'close': this.safeNumber (close, i),
                 'volume': this.safeNumber (volume, i),
-            };
-            results.push (this.parseOHLCV (ohlcv, market));
+            });
+        }
+        return this.parseOHLCVs (rows, market, timeframe, since, limitResolved);
+    }
+
+    override parseOHLCVs (ohlcvs: NullableList, market: Market = undefined, timeframe = '1m', since: Int = undefined, limit: Int = undefined, tail: Bool = false) {
+        const rows = this.toArray (ohlcvs);
+        const results: OHLCV[] = [];
+        for (let i = 0; i < rows.length; i++) {
+            results.push (this.parseOHLCV (this.safeDict (rows, i, {}), market));
         }
         const sorted = this.sortBy (results, 0);
         return this.filterBySinceLimit (sorted, since, limit, 0, tail) as OHLCV[];
@@ -1140,7 +1143,7 @@ export default class btcturk extends Exchange {
         return { 'url': url, 'method': method, 'body': requestBody, 'headers': privateHeaders };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         const errorCode = this.safeString (response, 'code', '0');
         const message = this.safeString (response, 'message');
         let feedback = this.id + ' ' + body;

@@ -265,8 +265,11 @@ class extended extends extended$1["default"] {
                 },
             },
             'fees': {
-                'taker': this.parseNumber('0.002'),
-                'maker': this.parseNumber('0.002'),
+                'taker': this.parseNumber('0.00025'),
+                'maker': this.parseNumber('0'),
+                'rwa': {
+                    'taker': this.parseNumber('0.0001'),
+                },
             },
             'requiredCredentials': {
                 'apiKey': true,
@@ -379,6 +382,7 @@ class extended extends extended$1["default"] {
      * @name extended#fetchMarkets
      * @description retrieves data on all markets for extended
      * @see https://api.docs.extended.exchange/#get-markets
+     * @see https://docs.extended.exchange/extended-resources/trading/trading-fees-and-rebates
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -554,6 +558,11 @@ class extended extends extended$1["default"] {
         const minAmount = this.safeNumber(tradingConfig, 'minOrderSize');
         const maxCost = this.safeNumber(tradingConfig, 'maxLimitOrderValue');
         const created = this.safeInteger(market, 'createdAt');
+        const category = this.safeStringLower(market, 'category');
+        let takerFees = this.fees;
+        if (category === 'rwa') {
+            takerFees = this.safeDict(this.fees, 'rwa', {});
+        }
         let settleId = undefined;
         let settle = undefined;
         let symbol = base + '/' + quote;
@@ -596,7 +605,7 @@ class extended extends extended$1["default"] {
             'contract': !isSpot,
             'linear': linear,
             'inverse': inverse,
-            'taker': this.safeNumber(this.fees, 'taker'),
+            'taker': this.safeNumber(takerFees, 'taker'),
             'maker': this.safeNumber(this.fees, 'maker'),
             'contractSize': contractSize,
             'expiry': undefined,
@@ -817,7 +826,7 @@ class extended extends extended$1["default"] {
             const market = this.safeMarket(marketId);
             const stats = this.safeDict(marketData, 'marketStats', {});
             const ticker = this.parseTicker(stats, market);
-            const symbol = ticker['symbol'];
+            const symbol = this.safeString(ticker, 'symbol');
             if (symbol !== undefined) {
                 tickers[symbol] = ticker;
             }
@@ -1185,10 +1194,17 @@ class extended extends extended$1["default"] {
         const sideRaw = this.safeString2(trade, 'S', 'side');
         const side = (sideRaw !== undefined) ? sideRaw.toLowerCase() : undefined;
         const feeCost = this.safeString(trade, 'fee');
-        const fee = (feeCost === undefined) ? undefined : {
-            'cost': feeCost,
-            'currency': (marketResolved === undefined) ? undefined : marketResolved['settle'],
-        };
+        let fee = undefined;
+        if (feeCost !== undefined) {
+            const feeDict = {
+                'cost': feeCost,
+                'currency': undefined,
+            };
+            if (marketResolved !== undefined) {
+                feeDict['currency'] = marketResolved['settle'];
+            }
+            fee = feeDict;
+        }
         const isTaker = this.safeBool(trade, 'isTaker');
         let takerOrMaker = undefined;
         if (isTaker !== undefined) {
@@ -2324,17 +2340,13 @@ class extended extends extended$1["default"] {
      */
     async fetchPositionsHistory(symbols = undefined, since = undefined, limit = undefined, params = {}) {
         await this.loadMarkets();
-        let symbolsList = symbols;
-        if (typeof symbols === 'string') {
-            symbolsList = [symbols];
-        }
         const [paginate, paramsPaginate] = this.handleOptionBoolAndParams(params, 'fetchPositionsHistory', 'paginate', false);
         if (paginate) {
-            return await this.fetchPaginatedCallCursor('fetchPositionsHistory', symbolsList, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000);
+            return await this.fetchPaginatedCallCursor('fetchPositionsHistory', symbols, since, limit, paramsPaginate, 'cursor', 'cursor', undefined, 10000);
         }
         const request = {};
-        if (symbolsList !== undefined) {
-            const marketIds = this.marketIds(symbolsList);
+        if (symbols !== undefined) {
+            const marketIds = this.marketIds(symbols);
             request['market'] = marketIds;
         }
         const response = await this.v1PrivateGetUserPositionsHistory(this.extend(request, paramsPaginate));
@@ -2376,7 +2388,7 @@ class extended extends extended$1["default"] {
             }
             result.push(entry);
         }
-        const positions = this.parsePositions(result, symbolsList);
+        const positions = this.parsePositions(result, symbols);
         return this.filterBySinceLimit(positions, since, limit, 'timestamp');
     }
     parsePosition(position, market = undefined) {
@@ -2472,10 +2484,8 @@ class extended extends extended$1["default"] {
         const syntheticResolution = this.safeInteger(params, 'syntheticResolution');
         const collateralResolution = this.safeInteger(params, 'collateralResolution');
         const quoteAmount = Precise["default"].stringMul(amountString, priceString);
-        const baseRoundUp = isBuy;
-        const quoteRoundUp = isBuy;
-        let baseAmount = this.getExtendedStarkAmount(amountString, syntheticResolution, baseRoundUp);
-        let collateralAmount = this.getExtendedStarkAmount(quoteAmount, collateralResolution, quoteRoundUp);
+        let baseAmount = this.getExtendedStarkAmount(amountString, syntheticResolution, isBuy);
+        let collateralAmount = this.getExtendedStarkAmount(quoteAmount, collateralResolution, isBuy);
         if (isBuy) {
             collateralAmount = Precise["default"].stringNeg(collateralAmount);
         }
@@ -2588,7 +2598,7 @@ class extended extends extended$1["default"] {
         }
         const amountString = this.amountToPrecision(symbol, amount);
         const priceString = this.priceToPrecision(symbol, price);
-        const postOnly = this.isPostOnly(uppercaseType === 'MARKET', undefined, params);
+        const postOnly = this.isPostOnly(uppercaseType === 'MARKET', false, params);
         const reduceOnly = this.safeBool2(params, 'reduceOnly', 'reduce_only', false);
         let timeInForce = this.safeStringUpper(params, 'timeInForce');
         if (timeInForce === undefined) {
@@ -2977,8 +2987,7 @@ class extended extends extended$1["default"] {
      */
     async cancelOrders(ids, symbol = undefined, params = {}) {
         await this.loadMarkets();
-        let clientOrderIds = this.safeListN(params, ['clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids']);
-        const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_id');
+        const clientOrderIds = this.safeStringList(params, ['clientOrderIds', 'client_order_ids', 'externalOrderIds', 'external_order_ids', 'clientOrderId', 'client_id']);
         const paramsOmitted = this.omit(params, ['clientOrderIds', 'client_order_ids', 'clientOrderId', 'client_id', 'externalOrderIds', 'external_order_ids', 'orderIds', 'order_ids', 'markets', 'cancelAll', 'cancel_all']);
         const request = {};
         const hasOrderIds = ids !== undefined;
@@ -2987,9 +2996,6 @@ class extended extends extended$1["default"] {
             if (idsLength > 0) {
                 request['orderIds'] = ids;
             }
-        }
-        if (clientOrderIds === undefined && clientOrderId !== undefined) {
-            clientOrderIds = [clientOrderId];
         }
         const hasClientOrderIds = clientOrderIds !== undefined;
         if (clientOrderIds !== undefined) {
@@ -3076,17 +3082,15 @@ class extended extends extended$1["default"] {
         if (symbol !== undefined) {
             market = this.market(symbol);
         }
-        let response = undefined;
-        let order = undefined;
         const clientOrderId = this.safeString2(params, 'clientOrderId', 'client_id');
         const paramsOmitted = this.omit(params, ['clientOrderId', 'client_id']);
         if (clientOrderId !== undefined) {
             const request = {
                 'externalId': clientOrderId,
             };
-            response = await this.v1PrivateGetUserOrdersExternalExternalId(this.extend(request, paramsOmitted));
+            const response = await this.v1PrivateGetUserOrdersExternalExternalId(this.extend(request, paramsOmitted));
             const data = this.safeList(response, 'data', []);
-            order = this.safeDict(data, 0, {});
+            return this.parseOrder(this.safeDict(data, 0, {}), market);
         }
         else {
             if (id === undefined) {
@@ -3095,10 +3099,10 @@ class extended extends extended$1["default"] {
             const request = {
                 'id': id,
             };
-            response = await this.v1PrivateGetUserOrdersId(this.extend(request, paramsOmitted));
-            order = this.safeDict(response, 'data', {});
+            const response = await this.v1PrivateGetUserOrdersId(this.extend(request, paramsOmitted));
+            const order = this.safeDict(response, 'data', {});
+            return this.parseOrder(order, market);
         }
-        return this.parseOrder(order, market);
     }
     /**
      * @method

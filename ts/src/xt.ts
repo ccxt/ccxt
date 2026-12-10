@@ -966,8 +966,8 @@ export default class xt extends Exchange {
         //
         // note: individual network's full data is available on per-currency endpoint: https://www.xt.com/sapi/v4/balance/public/currency/11
         //
-        const chainsData = this.safeList (chainsResponse, 'result', []);
-        const currenciesResult = this.safeDict (currenciesResponse, 'result', {});
+        const chainsData: Dict[] = this.safeList (chainsResponse, 'result', []);
+        const currenciesResult: Dict = this.safeDict (currenciesResponse, 'result', {});
         const currenciesData: Dict[] = this.safeList (currenciesResult, 'currencies', []);
         const chainsDataIndexed = this.indexBy (chainsData, 'currency');
         const result: Dict = {};
@@ -1200,7 +1200,7 @@ export default class xt extends Exchange {
         return this.parseMarkets (swapAndFutureMarkets);
     }
 
-    override parseMarkets (markets: any) {
+    override parseMarkets (markets: List) {
         const result: List = [];
         for (let i = 0; i < markets.length; i++) {
             const parsed = this.parseMarket (this.safeValue (markets, i));
@@ -1783,7 +1783,7 @@ export default class xt extends Exchange {
         //
         if (this.safeBool (market, 'spot', false)) {
             const tickers = this.safeList (response, 'result', []);
-            return this.parseTicker (tickers[0], market);
+            return this.parseTicker (this.safeDict (tickers, 0, {}), market);
         }
         const ticker = this.safeDict (response, 'result', {});
         return this.parseTicker (ticker, market);
@@ -1806,7 +1806,10 @@ export default class xt extends Exchange {
         let market: Market = undefined;
         const symbolsNormalized: Strings = this.marketSymbols (symbols);
         if (symbolsNormalized !== undefined) {
-            market = this.market (symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market (symbolsNormalized[0]);
+            }
         }
         const request: Dict = {};
         let response = undefined;
@@ -1870,8 +1873,8 @@ export default class xt extends Exchange {
         const tickers = this.safeList (response, 'result', []);
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
-            const ticker = this.parseTicker (tickers[i], market);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker (this.safeDict (tickers, i, {}), market);
+            const symbol: Str = this.safeString (ticker, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -1897,7 +1900,10 @@ export default class xt extends Exchange {
         const request: Dict = {};
         let market: Market = undefined;
         if (symbolsNormalized !== undefined) {
-            market = this.market (symbolsNormalized[0]);
+            const normalizedLength = symbolsNormalized.length;
+            if (normalizedLength > 0) {
+                market = this.market (symbolsNormalized[0]);
+            }
         }
         const [ type, paramsMarketType ] = this.handleMarketTypeAndParams ('fetchBidsAsks', market, params);
         const [ subType, paramsSubType ] = this.handleSubTypeAndParams ('fetchBidsAsks', market, paramsMarketType);
@@ -1952,17 +1958,16 @@ export default class xt extends Exchange {
         const tickers: Dict[] = this.safeList (response, 'result', []);
         const result: Dict = {};
         for (let i = 0; i < tickers.length; i++) {
-            const rawTicker = tickers[i];
             // the spot and contract payloads share the same field names, so
             // the market type cannot be inferred from the entry itself
-            const marketId = this.safeString (rawTicker, 's');
+            const marketId = this.safeString (tickers[i], 's');
             let marketType: Str = 'spot';
             if (isContract) {
                 marketType = 'contract';
             }
             const marketInner = this.safeMarket (marketId, market, '_', marketType);
-            const ticker = this.parseTicker (rawTicker, marketInner);
-            const symbol = ticker['symbol'];
+            const ticker = this.parseTicker (this.safeDict (tickers, i, {}), marketInner);
+            const symbol: Str = this.safeString (ticker, 'symbol');
             if (symbol !== undefined) {
                 result[symbol] = ticker;
             }
@@ -2023,7 +2028,7 @@ export default class xt extends Exchange {
             marketType = hasSpotKeys ? 'spot' : 'contract';
         }
         const marketResolved: Market = this.safeMarket (marketId, market, '_', marketType);
-        const symbol = marketResolved['symbol'];
+        const symbol: Str = this.safeString (marketResolved, 'symbol');
         const timestamp = this.safeInteger (ticker, 't');
         const open = this.safeString (ticker, 'o');
         // spot 'cv' and 'cr' can lag 'o' and 'c', so safeTicker derives both from open and last
@@ -2500,7 +2505,7 @@ export default class xt extends Exchange {
         //         ]
         //     }
         //
-        let balances: NullableDict = undefined;
+        let balances: List = [];
         if ((subType !== undefined) || isContractWallet) {
             balances = this.safeList (response, 'result', []);
         } else {
@@ -2510,7 +2515,7 @@ export default class xt extends Exchange {
         return this.parseBalanceList (balances);
     }
 
-    parseBalanceList (response: any): Balances {
+    parseBalanceList (response: List): Balances {
         //
         // spot
         //
@@ -2737,7 +2742,7 @@ export default class xt extends Exchange {
             }
             request['positionSide'] = requestType;
         }
-        let response: Dict = {};
+        let response: NullableDict = undefined;
         const triggerPrice = this.safeNumber2 (paramsOmitted4, 'triggerPrice', 'stopPrice');
         const stopLoss = this.safeNumber2 (paramsOmitted4, 'stopLoss', 'triggerStopPrice');
         const takeProfit = this.safeNumber2 (paramsOmitted4, 'takeProfit', 'triggerProfitPrice');
@@ -2826,7 +2831,7 @@ export default class xt extends Exchange {
         //         "result": "206410760006650176"
         //     }
         //
-        return this.parseOrder (response, market);
+        return this.parseOrder (this.extend ({}, response), market);
     }
 
     /**
@@ -3684,8 +3689,10 @@ export default class xt extends Exchange {
         //     }
         //
         const isContractResponse = ((subType !== undefined) || (type === 'swap') || (type === 'future'));
-        const order = isContractResponse ? response : this.safeDict (response, 'result', {});
-        return this.parseOrder (order, market);
+        if (isContractResponse) {
+            return this.parseOrder (response, market);
+        }
+        return this.parseOrder (this.safeDict (response, 'result', {}), market);
     }
 
     /**
@@ -3953,14 +3960,26 @@ export default class xt extends Exchange {
         //     }
         //
         const marketId = this.safeString (order, 'symbol');
-        const marketType = ('result' in order) || ('positionSide' in order) ? 'contract' : 'spot';
+        const resultId = this.safeString (order, 'result');
+        const orderPositionSide = this.safeString (order, 'positionSide');
+        const marketType = ((resultId !== undefined) || (orderPositionSide !== undefined)) ? 'contract' : 'spot';
         const marketResolved: Market = this.safeMarket (marketId, market, undefined, marketType);
         const symbol = this.safeSymbol (marketId, marketResolved, undefined, marketType);
         const timestamp = this.safeInteger2 (order, 'time', 'createdTime');
-        const quantity = this.safeNumber (order, 'origQty');
-        const amount = (marketType === 'spot') ? quantity : Precise.stringMul (this.numberToString (quantity), this.numberToString (marketResolved['contractSize']));
-        const filledQuantity = this.safeNumber (order, 'executedQty');
-        const filled = (marketType === 'spot') ? filledQuantity : Precise.stringMul (this.numberToString (filledQuantity), this.numberToString (marketResolved['contractSize']));
+        const contractSize = this.safeString (marketResolved, 'contractSize');
+        const quantity = this.safeString (order, 'origQty');
+        // on spot market buy orders executedQty is denominated in the quote
+        // currency, so the filled base amount is only correct in tradeBase
+        const filledQuantity = this.safeString2 (order, 'tradeBase', 'executedQty');
+        const amount = (marketType === 'spot') ? quantity : Precise.stringMul (quantity, contractSize);
+        const filled = (marketType === 'spot') ? filledQuantity : Precise.stringMul (filledQuantity, contractSize);
+        // leavingQty follows executedQty and is quote-denominated on the same
+        // spot market buy shape, so it is only read when the order carries a
+        // base-denominated origQty - otherwise safeOrder derives it from filled
+        let remaining: Str = undefined;
+        if (quantity !== undefined) {
+            remaining = this.safeString (order, 'leavingQty');
+        }
         const lastUpdatedTimestamp = this.safeInteger (order, 'updatedTime');
         let timeInForce = this.safeString (order, 'timeInForce');
         let postOnly: Bool = undefined;
@@ -3995,7 +4014,7 @@ export default class xt extends Exchange {
             'lastTradeTimestamp': lastUpdatedTimestamp,
             'lastUpdateTimestamp': lastUpdatedTimestamp,
             'symbol': symbol,
-            'type': this.safeStringLower2 (order, 'type', 'orderType'),
+            'type': this.parseOrderType (this.safeStringLowerN (order, [ 'type', 'orderType', 'entrustType' ])),
             'timeInForce': timeInForce,
             'postOnly': postOnly,
             'side': side,
@@ -4005,8 +4024,8 @@ export default class xt extends Exchange {
             'takeProfitPrice': this.safeNumber (order, 'triggerProfitPrice'),
             'amount': amount,
             'filled': filled,
-            'remaining': this.safeNumber (order, 'leavingQty'),
-            'cost': undefined,
+            'remaining': remaining,
+            'cost': this.safeString (order, 'tradeQuote'),
             'average': this.safeNumber (order, 'avgPrice'),
             'status': this.parseOrderStatus (this.safeString (order, 'state')),
             'fee': {
@@ -4015,6 +4034,17 @@ export default class xt extends Exchange {
             },
             'trades': undefined,
         }, marketResolved);
+    }
+
+    parseOrderType (type: Str): Str {
+        const types: Dict = {
+            'stop': 'limit',
+            'stop_market': 'market',
+            'take_profit': 'limit',
+            'take_profit_market': 'market',
+            'trailing_stop_market': 'market',
+        };
+        return this.safeString (types, type, type);
     }
 
     parseOrderStatus (status: Str): Str {
@@ -4342,6 +4372,7 @@ export default class xt extends Exchange {
      * @param {float} amount the amount to withdraw
      * @param {string} address the address to withdraw to
      * @param {object} params extra parameters specific to the exchange API endpoint
+     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/en/latest/manual.html#transaction-structure}
      */
     override async withdraw (code: string, amount: number, address: string, params: Dict = {}): Promise<Transaction> {
@@ -4547,7 +4578,7 @@ export default class xt extends Exchange {
         return await this.modifyMarginHelper (symbol, amount, 'SUB', params);
     }
 
-    async modifyMarginHelper (symbol: string, amount: any, addOrReduce: string, params: Dict = {}): Promise<MarginModification> {
+    async modifyMarginHelper (symbol: string, amount: number, addOrReduce: string, params: Dict = {}): Promise<MarginModification> {
         const positionSide = this.safeString (params, 'positionSide');
         let methodName = 'reduceMargin';
         if (addOrReduce === 'ADD') {
@@ -4859,7 +4890,6 @@ export default class xt extends Exchange {
      * @see https://doc.xt.com/docs/futures/MarketData/get-funding-rate-information
      * @param {string} symbol unified market symbol
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
     override async fetchFundingInterval (symbol: string, params: Dict = {}): Promise<FundingRate> {
@@ -4910,7 +4940,7 @@ export default class xt extends Exchange {
         return this.parseFundingRate (result, market);
     }
 
-    override parseFundingRate (contract: any, market: Market = undefined): FundingRate {
+    override parseFundingRate (contract: NullableDict, market: Market = undefined): FundingRate {
         //
         //     {
         //         "symbol": "btc_usdt",
@@ -5095,7 +5125,7 @@ export default class xt extends Exchange {
     }
 
     parseTradingFee (fee: Dict, market: Market = undefined): TradingFeeInterface {
-        const symbol = (market !== undefined) ? market['symbol'] : undefined;
+        const symbol = this.safeString (market, 'symbol');
         return {
             'info': fee,
             'symbol': symbol,
@@ -5173,7 +5203,7 @@ export default class xt extends Exchange {
         return this.filterBySinceLimit (sorted, since, limit) as FundingHistory[];
     }
 
-    parseFundingHistory (contract: NullableDict, market: Market = undefined) {
+    parseFundingHistory (contract: NullableDict, market: Market = undefined): Dict {
         //
         //     {
         //         "id": "210804044057280512",
@@ -5208,12 +5238,13 @@ export default class xt extends Exchange {
     indexPositionBreakList (breakList: Dict[]): Dict {
         const breakBySymbolSide: Dict = {};
         for (let i = 0; i < breakList.length; i++) {
-            const breakEntry = breakList[i];
+            const breakEntry: Dict = breakList[i];
             // xt is hedge-mode only (positionSide is always 'LONG'/'SHORT' on every
             // endpoint, including here and on position/list; there is no one-way/net
             // mode that would report 'BOTH', see setLeverage()/setMarginMode() which
             // both validate positionSide against exactly ['LONG', 'SHORT'])
-            breakBySymbolSide[this.safeString (breakEntry, 'symbol', '') + '_' + this.safeString (breakEntry, 'positionSide', '')] = breakEntry;
+            const breakKey: string = this.safeString (breakEntry, 'symbol', '') + '_' + this.safeString (breakEntry, 'positionSide', '');
+            breakBySymbolSide[breakKey] = breakEntry;
         }
         return breakBySymbolSide;
     }
@@ -5225,14 +5256,14 @@ export default class xt extends Exchange {
      * @param {object} breakBySymbolSide the result of indexPositionBreakList()
      */
     mergePositionBreakInfo (entry: Dict, breakBySymbolSide: Dict): Dict {
-        const breakEntry = this.safeDict (breakBySymbolSide, this.safeString (entry, 'symbol', '') + '_' + this.safeString (entry, 'positionSide', ''));
-        if (breakEntry === undefined) {
-            return entry;
+        const breakKey: string = this.safeString (entry, 'symbol', '') + '_' + this.safeString (entry, 'positionSide', '');
+        const breakEntry = this.safeDict (breakBySymbolSide, breakKey);
+        const extra: Dict = {};
+        if (breakEntry !== undefined) {
+            extra['breakPrice'] = this.safeString (breakEntry, 'breakPrice');
+            extra['calMarkPrice'] = this.safeString (breakEntry, 'calMarkPrice');
         }
-        return this.extend (entry, {
-            'breakPrice': this.safeString (breakEntry, 'breakPrice'),
-            'calMarkPrice': this.safeString (breakEntry, 'calMarkPrice'),
-        });
+        return this.extend (entry, extra);
     }
 
     /**
@@ -5262,7 +5293,9 @@ export default class xt extends Exchange {
             promisesUnresolved.push (this.privateLinearGetFutureUserV1PositionList (this.extend (request, paramsSubType)));
             promisesUnresolved.push (this.privateLinearGetFutureUserV1PositionBreakList (this.extend (request, paramsSubType)));
         }
-        const [ response, breakResponse ] = await Promise.all (promisesUnresolved);
+        const responses = await Promise.all (promisesUnresolved);
+        const response = this.safeDict (responses, 0, {});
+        const breakResponse = this.safeDict (responses, 1, {});
         //
         // position/list
         //
@@ -5306,7 +5339,8 @@ export default class xt extends Exchange {
         //     }
         //
         const positions: Dict[] = this.safeList (response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList (this.safeList (breakResponse, 'result', []));
+        const breakList = this.safeList (breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList (breakList);
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
             const marketId = this.safeString (entry, 'symbol');
@@ -5343,7 +5377,9 @@ export default class xt extends Exchange {
             promisesUnresolved.push (this.privateLinearGetFutureUserV1PositionList (paramsSubType));
             promisesUnresolved.push (this.privateLinearGetFutureUserV1PositionBreakList (paramsSubType));
         }
-        const [ response, breakResponse ] = await Promise.all (promisesUnresolved);
+        const responses = await Promise.all (promisesUnresolved);
+        const response = this.safeDict (responses, 0, {});
+        const breakResponse = this.safeDict (responses, 1, {});
         //
         // position/list
         //
@@ -5387,7 +5423,8 @@ export default class xt extends Exchange {
         //     }
         //
         const positions: Dict[] = this.safeList (response, 'result', []);
-        const breakBySymbolSide = this.indexPositionBreakList (this.safeList (breakResponse, 'result', []));
+        const breakList = this.safeList (breakResponse, 'result', []);
+        const breakBySymbolSide = this.indexPositionBreakList (breakList);
         const result: List = [];
         for (let i = 0; i < positions.length; i++) {
             const entry = positions[i];
@@ -5783,11 +5820,13 @@ export default class xt extends Exchange {
             //     }
             //
         }
-        const result = (this.safeBool (market, 'swap', false)) ? response : this.safeDict (response, 'result', {});
-        return this.parseOrder (result, market);
+        if (this.safeBool (market, 'swap', false)) {
+            return this.parseOrder (response, market);
+        }
+        return this.parseOrder (this.safeDict (response, 'result', {}), market);
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         //
         // spot: error
         //
@@ -5899,8 +5938,9 @@ export default class xt extends Exchange {
             const jsonBody = this.json (query);
             signedBody = isUndefinedBody ? undefined : jsonBody;
             let payloadString = '';
+            const timestampPart = '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
             if ((endpoint === 'spot') || (endpoint === 'user')) {
-                const spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + '&xt-validate-t' + 'imestamp=' + timestamp;
+                const spotPrefix = 'xt-validate-algorithms=HmacSHA256&xt-validate-appkey=' + this.apiKey + '&xt-validate-recvwindow=' + recvWindow + timestampPart;
                 if (isUndefinedBody) {
                     if (urlencoded !== '') {
                         url = apiUrl + payload + '?' + urlencoded;
@@ -5914,7 +5954,7 @@ export default class xt extends Exchange {
                 headersValue['xt-validate-algorithms'] = 'HmacSHA256';
                 headersValue['xt-validate-recvwindow'] = recvWindow;
             } else {
-                const futurePrefix = 'xt-validate-appkey=' + this.apiKey + '&xt-validate-t' + 'imestamp=' + timestamp; // we can't glue timestamp, breaks in php
+                const futurePrefix = 'xt-validate-appkey=' + this.apiKey + timestampPart;
                 if (method === 'GET') {
                     if (urlencoded !== '') {
                         url = apiUrl + payload + '?' + urlencoded;

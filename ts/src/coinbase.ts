@@ -646,8 +646,8 @@ export default class coinbase extends Exchange {
         const cursor = this.safeString (pagination, 'next_starting_after');
         const accounts: Dict[] = this.safeList (response, 'data', []);
         const length = accounts.length;
-        const lastIndex = length - 1;
-        if ((cursor !== undefined) && (cursor !== '')) {
+        if ((length > 0) && (cursor !== undefined) && (cursor !== '')) {
+            const lastIndex = length - 1;
             accounts[lastIndex] = this.extend (this.safeDict (accounts, lastIndex, {}), { 'next_starting_after': cursor });
         }
         return this.parseAccounts (data, paramsPaginate);
@@ -1332,10 +1332,12 @@ export default class coinbase extends Exchange {
             priceString = v3Price;
         }
         if ((priceString !== undefined) && (amountString !== undefined)) {
-            cost = Precise.stringMul (priceString, amountString);
+            const baseCost = Precise.stringMul (priceString, amountString);
             const contractSize = this.safeString (marketResolved, 'contractSize');
             if (contractSize !== undefined) {
-                cost = Precise.stringMul (cost, contractSize);
+                cost = Precise.stringMul (baseCost, contractSize);
+            } else {
+                cost = baseCost;
             }
         } else {
             cost = costString;
@@ -1441,8 +1443,8 @@ export default class coinbase extends Exchange {
                         'type': 'spot',
                         'spot': true,
                         'margin': false,
-                        'swap': true,
-                        'future': true,
+                        'swap': false,
+                        'future': false,
                         'option': false,
                         'active': undefined,
                         'contract': false,
@@ -1583,8 +1585,6 @@ export default class coinbase extends Exchange {
         const fees = this.safeDict (promises, 1, {});
         const expiringFutures = this.safeDict (contractPromises, 0, {});
         const perpetualFutures = this.safeDict (contractPromises, 1, {});
-        const expiringFees = this.safeDict (contractPromises, 0, {});
-        const perpetualFees = this.safeDict (contractPromises, 1, {});
         //
         //     {
         //         "total_volume": 0,
@@ -1605,26 +1605,24 @@ export default class coinbase extends Exchange {
         //     }
         //
         const feeTier = this.safeDict (fees, 'fee_tier', {});
-        const expiringFeeTier = this.safeDict (expiringFees, 'fee_tier', {}); // fee tier null?
-        const perpetualFeeTier = this.safeDict (perpetualFees, 'fee_tier', {}); // fee tier null?
         const data: Dict[] = this.safeList (spot, 'products', []);
-        const result: List = [];
+        const result: Dict[] = [];
         for (let i = 0; i < data.length; i++) {
-            const spotMarket = this.parseSpotMarket (data[i], feeTier);
+            const spotMarket = this.parseSpotMarket (this.safeDict (data, i, {}), feeTier);
             if (spotMarket !== undefined) {
                 result.push (spotMarket);
             }
         }
         const futureData: Dict[] = this.safeList (expiringFutures, 'products', []);
         for (let i = 0; i < futureData.length; i++) {
-            const futureMarket = this.parseContractMarket (futureData[i], expiringFeeTier);
+            const futureMarket = this.parseContractMarket (this.safeDict (futureData, i, {}));
             if (futureMarket !== undefined) {
                 result.push (futureMarket);
             }
         }
         const perpetualData: Dict[] = this.safeList (perpetualFutures, 'products', []);
         for (let i = 0; i < perpetualData.length; i++) {
-            const perpetualMarket = this.parseContractMarket (perpetualData[i], perpetualFeeTier);
+            const perpetualMarket = this.parseContractMarket (this.safeDict (perpetualData, i, {}));
             if (perpetualMarket !== undefined) {
                 result.push (perpetualMarket);
             }
@@ -1744,7 +1742,7 @@ export default class coinbase extends Exchange {
         });
     }
 
-    parseContractMarket (market: Dict, feeTier: Dict): Market {
+    parseContractMarket (market: Dict, feeTier: NullableDict = undefined): Market {
         // expiring
         //
         //        {
@@ -1897,8 +1895,9 @@ export default class coinbase extends Exchange {
         }
         const takerFeeRate = this.safeNumber (feeTier, 'taker_fee_rate');
         const makerFeeRate = this.safeNumber (feeTier, 'maker_fee_rate');
-        const taker = (takerFeeRate !== undefined && takerFeeRate !== null && takerFeeRate !== 0) ? takerFeeRate : this.parseNumber ('0.06');
-        const maker = (makerFeeRate !== undefined && makerFeeRate !== null && makerFeeRate !== 0) ? makerFeeRate : this.parseNumber ('0.04');
+        // CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
+        const taker = (takerFeeRate !== undefined && takerFeeRate !== null && takerFeeRate !== 0) ? takerFeeRate : this.parseNumber ('0.0002');
+        const maker = (makerFeeRate !== undefined && makerFeeRate !== null && makerFeeRate !== 0) ? makerFeeRate : this.parseNumber ('0.0002');
         return this.safeMarketStructure ({
             'id': id,
             'symbol': symbol,
@@ -2048,7 +2047,7 @@ export default class coinbase extends Exchange {
         const ratesData = this.safeDict (ratesResponse, 'data', {});
         const rates = this.safeDict (ratesData, 'rates', {});
         const ratesIds = Object.keys (rates);
-        const currencies = this.arrayConcat (fiatData, cryptoData);
+        const currencies: Dict[] = this.arrayConcat (fiatData, cryptoData);
         const result: Dict = {};
         const networks: Dict = {};
         const networksById: Dict = {};
@@ -2059,10 +2058,14 @@ export default class coinbase extends Exchange {
             const code = this.safeCurrencyCode (id);
             const name = this.safeString (currency, 'name');
             if (code !== undefined) {
-                this.options['networks'][code] = (name as string).toLowerCase ();
+                const networksDict1 = this.safeDict (this.options, 'networks', {});
+                networksDict1[code] = (name as string).toLowerCase ();
+                this.options['networks'] = networksDict1;
             }
             if (code !== undefined) {
-                this.options['networksById'][code] = (name as string).toLowerCase ();
+                const networksByIdDict2 = this.safeDict (this.options, 'networksById', {});
+                networksByIdDict2[code] = (name as string).toLowerCase ();
+                this.options['networksById'] = networksByIdDict2;
             }
             let type: Str = 'fiat';
             if (assetId !== undefined) {
@@ -2174,7 +2177,7 @@ export default class coinbase extends Exchange {
             const marketId = baseId + delimiter + quoteId;
             const market = this.safeMarket (marketId, undefined, delimiter);
             const symbol = this.safeString (market, 'symbol', '');
-            result[symbol] = this.parseTicker (rates[baseId], market);
+            result[symbol] = this.parseTicker (this.safeDict (rates, baseId, {}), market);
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
@@ -2239,11 +2242,10 @@ export default class coinbase extends Exchange {
         const data: Dict[] = this.safeList (response, 'products', []);
         const result: Dict = {};
         for (let i = 0; i < data.length; i++) {
-            const entry = data[i];
-            const marketId = this.safeString (entry, 'product_id');
+            const marketId = this.safeString (data[i], 'product_id');
             const market = this.safeMarket (marketId, undefined, '-');
             const symbol = this.safeString (market, 'symbol', '');
-            result[symbol] = this.parseTicker (entry, market);
+            result[symbol] = this.parseTicker (this.safeDict (data, i, {}), market);
         }
         return this.filterByArrayTickers (result, 'symbol', symbolsNormalized);
     }
@@ -2436,8 +2438,8 @@ export default class coinbase extends Exchange {
         let ask = this.safeNumber (ticker, 'ask');
         let bidVolume: Num = undefined;
         let askVolume: Num = undefined;
-        if (('bids' in ticker)) {
-            const bids = this.safeList (ticker, 'bids', []);
+        const bids = this.safeList (ticker, 'bids');
+        if (bids !== undefined) {
             const asks = this.safeList (ticker, 'asks', []);
             const firstBid = this.safeDict (bids, 0, {});
             const firstAsk = this.safeDict (asks, 0, {});
@@ -2481,14 +2483,14 @@ export default class coinbase extends Exchange {
         const totalUsdBalance = this.safeString (totalUsdBalanceData, 'value');
         const futuresBuyingPower = this.safeString (futuresBuyingPowerData, 'value');
         if ((totalUsdBalance !== undefined) || (futuresBuyingPower !== undefined)) {
-            const total = (totalUsdBalance !== undefined) ? totalUsdBalance : futuresBuyingPower;
-            const free = (futuresBuyingPower !== undefined) ? futuresBuyingPower : total;
-            const used = Precise.stringSub (total, free);
+            const usdTotal = (totalUsdBalance !== undefined) ? totalUsdBalance : futuresBuyingPower;
+            const usdFree = (futuresBuyingPower !== undefined) ? futuresBuyingPower : usdTotal;
+            const usdUsed = Precise.stringSub (usdTotal, usdFree);
             const balanceResult: Dict = { 'info': response };
             balanceResult['USD'] = {
-                'free': free,
-                'used': used,
-                'total': total,
+                'free': usdFree,
+                'used': usdUsed,
+                'total': usdTotal,
             };
             return this.safeBalance (balanceResult);
         }
@@ -2525,17 +2527,17 @@ export default class coinbase extends Exchange {
                 if (available !== undefined && hold !== undefined) {
                     const currencyId = this.safeString (available, 'currency');
                     const code = this.safeCurrencyCode (currencyId);
-                    const used = this.safeString (hold, 'value');
-                    const free = this.safeString (available, 'value');
-                    const total = Precise.stringAdd (used, free);
+                    const v3Used = this.safeString (hold, 'value');
+                    const v3Free = this.safeString (available, 'value');
+                    const v3Total = Precise.stringAdd (v3Used, v3Free);
                     let account = this.safeDict (result, code);
                     if (account === undefined) {
-                        account = this.extend (this.account (), { 'free': free, 'used': used, 'total': total });
+                        account = this.extend (this.account (), { 'free': v3Free, 'used': v3Used, 'total': v3Total });
                     } else {
                         account = this.extend (account, {
-                            'free': Precise.stringAdd (this.safeString (account, 'free'), free),
-                            'used': Precise.stringAdd (this.safeString (account, 'used'), used),
-                            'total': Precise.stringAdd (this.safeString (account, 'total'), total),
+                            'free': Precise.stringAdd (this.safeString (account, 'free'), v3Free),
+                            'used': Precise.stringAdd (this.safeString (account, 'used'), v3Used),
+                            'total': Precise.stringAdd (this.safeString (account, 'total'), v3Total),
                         });
                     }
                     if (code !== undefined) {
@@ -2708,11 +2710,13 @@ export default class coinbase extends Exchange {
         const length = ledger.length;
         if (length > 0) {
             const lastIndex = length - 1;
-            const last = this.safeDict (ledger, lastIndex) as LedgerEntry;
+            const last: LedgerEntry = this.extend ({}, this.safeDict (ledger, lastIndex));
             const pagination = this.safeDict (response, 'pagination', {});
             const cursor = this.safeString (pagination, 'next_starting_after');
             if ((cursor !== undefined) && (cursor !== '')) {
-                last['info']['next_starting_after'] = cursor;
+                const lastInfo = this.safeDict (last, 'info', {});
+                lastInfo['next_starting_after'] = cursor;
+                last['info'] = lastInfo;
                 ledger[lastIndex] = last;
             }
         }
@@ -3467,7 +3471,12 @@ export default class coinbase extends Exchange {
             amount = this.safeString (target, 'base_size');
             postOnly = this.safeBool (target, 'post_only');
         } else if (isStop) {
-            const stopTarget = (stopLimitGTC !== undefined) ? stopLimitGTC : stopLimitGTD;
+            let stopTarget: NullableDict = undefined;
+            if (stopLimitGTC !== undefined) {
+                stopTarget = stopLimitGTC;
+            } else {
+                stopTarget = stopLimitGTD;
+            }
             price = this.safeString (stopTarget, 'limit_price');
             amount = this.safeString (stopTarget, 'base_size');
             postOnly = this.safeBool (stopTarget, 'post_only');
@@ -3652,7 +3661,7 @@ export default class coinbase extends Exchange {
         //         }
         //     }
         //
-        return this.parseOrder ((response as Dict), market);
+        return this.parseOrder (this.extend ({}, response), market);
     }
 
     /**
@@ -3803,10 +3812,12 @@ export default class coinbase extends Exchange {
         //         "cursor": ""
         //     }
         //
-        const orders = this.safeList (response, 'orders', []);
+        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const ordersLength = orders.length;
         const cursor = this.safeString (response, 'cursor');
-        if ((cursor !== undefined) && (cursor !== '')) {
-            orders[0] = this.extend (this.safeDict (orders, 0, {}), { 'cursor': cursor });
+        if ((ordersLength > 0) && (cursor !== undefined) && (cursor !== '')) {
+            const lastIndex = ordersLength - 1;
+            orders[lastIndex] = this.extend (this.safeDict (orders, lastIndex, {}), { 'cursor': cursor });
         }
         return this.parseOrders (orders, market, since, limit);
     }
@@ -3878,10 +3889,12 @@ export default class coinbase extends Exchange {
         //         "cursor": ""
         //     }
         //
-        const orders = this.safeList (response, 'orders', []);
+        const orders: Dict[] = this.safeList (response, 'orders', []);
+        const ordersLength = orders.length;
         const cursor = this.safeString (response, 'cursor');
-        if ((cursor !== undefined) && (cursor !== '')) {
-            orders[0] = this.extend (this.safeDict (orders, 0, {}), { 'cursor': cursor });
+        if ((ordersLength > 0) && (cursor !== undefined) && (cursor !== '')) {
+            const lastIndex = ordersLength - 1;
+            orders[lastIndex] = this.extend (this.safeDict (orders, lastIndex, {}), { 'cursor': cursor });
         }
         return this.parseOrders (orders, market, since, limitResolved);
     }
@@ -4178,10 +4191,12 @@ export default class coinbase extends Exchange {
         //         "cursor": ""
         //     }
         //
-        const trades = this.safeList (response, 'fills', []);
+        const trades: Dict[] = this.safeList (response, 'fills', []);
+        const tradesLength = trades.length;
         const cursor = this.safeString (response, 'cursor');
-        if ((cursor !== undefined) && (cursor !== '')) {
-            trades[0] = this.extend (this.safeDict (trades, 0, {}), { 'cursor': cursor });
+        if ((tradesLength > 0) && (cursor !== undefined) && (cursor !== '')) {
+            const lastIndex = tradesLength - 1;
+            trades[lastIndex] = this.extend (this.safeDict (trades, lastIndex, {}), { 'cursor': cursor });
         }
         return this.parseTrades (trades, market, since, limit);
     }
@@ -5202,7 +5217,7 @@ export default class coinbase extends Exchange {
         const portfolioInfo = this.safeDict (breakdown, 'portfolio', {});
         const portfolioName = this.safeString (portfolioInfo, 'name', 'Unknown');
         const portfolioUuid = this.safeString (portfolioInfo, 'uuid', '');
-        const spotPositions = this.safeList (breakdown, 'spot_positions', []);
+        const spotPositions: Dict[] = this.safeList (breakdown, 'spot_positions', []);
         const parsedPositions: Dict[] = [];
         for (let i = 0; i < spotPositions.length; i++) {
             const position: Dict = spotPositions[i];
@@ -5264,13 +5279,15 @@ export default class coinbase extends Exchange {
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
         let uri: Str = undefined;
-        if (url !== '') {
-            uri = method + ' ' + url.replace ('https://', '');
-            const quesPos = uri.indexOf ('?');
+        if ((url !== '') && (method !== undefined)) {
+            const fullUri: string = method + ' ' + url.replace ('https://', '');
+            const quesPos = fullUri.indexOf ('?');
             // Due to we use mb_strpos, quesPos could be false in php. In that case, the quesPos >= 0 is true
             // Also it's not possible that the question mark is first character, only check > 0 here.
             if (quesPos > 0) {
-                uri = uri.slice (0, quesPos);
+                uri = fullUri.slice (0, quesPos);
+            } else {
+                uri = fullUri;
             }
         }
         // eddsa {"sub":"d2efa49a-369c-43d7-a60e-ae26e28853c2","iss":"cdp","aud":["cdp_service"],"uris":["GET api.coinbase.com/api/v3/brokerage/transaction_summary"]}
@@ -5425,7 +5442,7 @@ export default class coinbase extends Exchange {
         return { 'url': url, 'method': method, 'body': bodyResolved, 'headers': headersResolved };
     }
 
-    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str) {
+    override handleErrors (code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool {
         if (response === undefined) {
             return undefined; // fallback to default error handler
         }

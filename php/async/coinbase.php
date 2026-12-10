@@ -645,8 +645,8 @@ class coinbase extends Exchange {
         $cursor = $this->safe_string($pagination, 'next_starting_after');
         $accounts = $this->safe_list($response, 'data', array());
         $length = count($accounts);
-        $lastIndex = $length - 1;
-        if (($cursor !== null) && ($cursor !== '')) {
+        if (($length > 0) && ($cursor !== null) && ($cursor !== '')) {
+            $lastIndex = $length - 1;
             $accounts[$lastIndex] = $this->extend($this->safe_dict($accounts, $lastIndex, array()), array( 'next_starting_after' => $cursor ));
         }
         return $this->parse_accounts($data, $paramsPaginate);
@@ -1367,10 +1367,12 @@ class coinbase extends Exchange {
             $priceString = $v3Price;
         }
         if (($priceString !== null) && ($amountString !== null)) {
-            $cost = Precise::string_mul($priceString, $amountString);
+            $baseCost = Precise::string_mul($priceString, $amountString);
             $contractSize = $this->safe_string($marketResolved, 'contractSize');
             if ($contractSize !== null) {
-                $cost = Precise::string_mul($cost, $contractSize);
+                $cost = Precise::string_mul($baseCost, $contractSize);
+            } else {
+                $cost = $baseCost;
             }
         } else {
             $cost = $costString;
@@ -1484,8 +1486,8 @@ class coinbase extends Exchange {
                         'type' => 'spot',
                         'spot' => true,
                         'margin' => false,
-                        'swap' => true,
-                        'future' => true,
+                        'swap' => false,
+                        'future' => false,
                         'option' => false,
                         'active' => null,
                         'contract' => false,
@@ -1630,8 +1632,6 @@ class coinbase extends Exchange {
         $fees = $this->safe_dict($promises, 1, array());
         $expiringFutures = $this->safe_dict($contractPromises, 0, array());
         $perpetualFutures = $this->safe_dict($contractPromises, 1, array());
-        $expiringFees = $this->safe_dict($contractPromises, 0, array());
-        $perpetualFees = $this->safe_dict($contractPromises, 1, array());
         //
         //     {
         //         "total_volume": 0,
@@ -1652,26 +1652,24 @@ class coinbase extends Exchange {
         //     }
         //
         $feeTier = $this->safe_dict($fees, 'fee_tier', array());
-        $expiringFeeTier = $this->safe_dict($expiringFees, 'fee_tier', array()); // fee tier null?
-        $perpetualFeeTier = $this->safe_dict($perpetualFees, 'fee_tier', array()); // fee tier null?
         $data = $this->safe_list($spot, 'products', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $spotMarket = $this->parse_spot_market($data[$i], $feeTier);
+            $spotMarket = $this->parse_spot_market($this->safe_dict($data, $i, array()), $feeTier);
             if ($spotMarket !== null) {
                 $result[] = $spotMarket;
             }
         }
         $futureData = $this->safe_list($expiringFutures, 'products', array());
         for ($i = 0; $i < count($futureData); $i++) {
-            $futureMarket = $this->parse_contract_market($futureData[$i], $expiringFeeTier);
+            $futureMarket = $this->parse_contract_market($this->safe_dict($futureData, $i, array()));
             if ($futureMarket !== null) {
                 $result[] = $futureMarket;
             }
         }
         $perpetualData = $this->safe_list($perpetualFutures, 'products', array());
         for ($i = 0; $i < count($perpetualData); $i++) {
-            $perpetualMarket = $this->parse_contract_market($perpetualData[$i], $perpetualFeeTier);
+            $perpetualMarket = $this->parse_contract_market($this->safe_dict($perpetualData, $i, array()));
             if ($perpetualMarket !== null) {
                 $result[] = $perpetualMarket;
             }
@@ -1791,7 +1789,7 @@ class coinbase extends Exchange {
         ));
     }
 
-    public function parse_contract_market(array $market, array $feeTier): array {
+    public function parse_contract_market(array $market, ?array $feeTier = null): array {
         // expiring
         //
         //        {
@@ -1944,8 +1942,9 @@ class coinbase extends Exchange {
         }
         $takerFeeRate = $this->safe_number($feeTier, 'taker_fee_rate');
         $makerFeeRate = $this->safe_number($feeTier, 'maker_fee_rate');
-        $taker = ($takerFeeRate !== null && $takerFeeRate !== null && $takerFeeRate !== 0) ? $takerFeeRate : $this->parse_number('0.06');
-        $maker = ($makerFeeRate !== null && $makerFeeRate !== null && $makerFeeRate !== 0) ? $makerFeeRate : $this->parse_number('0.04');
+        // CDE charges a fixed USD fee per side per contract, not a rate; 0.0002 approximates it for nano contracts
+        $taker = ($takerFeeRate !== null && $takerFeeRate !== null && $takerFeeRate !== 0) ? $takerFeeRate : $this->parse_number('0.0002');
+        $maker = ($makerFeeRate !== null && $makerFeeRate !== null && $makerFeeRate !== 0) ? $makerFeeRate : $this->parse_number('0.0002');
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -2114,10 +2113,14 @@ class coinbase extends Exchange {
             $code = $this->safe_currency_code($id);
             $name = $this->safe_string($currency, 'name');
             if ($code !== null) {
-                $this->options['networks'][$code] = strtolower($name);
+                $networksDict1 = $this->safe_dict($this->options, 'networks', array());
+                $networksDict1[$code] = strtolower($name);
+                $this->options['networks'] = $networksDict1;
             }
             if ($code !== null) {
-                $this->options['networksById'][$code] = strtolower($name);
+                $networksByIdDict2 = $this->safe_dict($this->options, 'networksById', array());
+                $networksByIdDict2[$code] = strtolower($name);
+                $this->options['networksById'] = $networksByIdDict2;
             }
             $type = 'fiat';
             if ($assetId !== null) {
@@ -2237,7 +2240,7 @@ class coinbase extends Exchange {
             $marketId = $baseId . $delimiter . $quoteId;
             $market = $this->safe_market($marketId, null, $delimiter);
             $symbol = $this->safe_string($market, 'symbol', '');
-            $result[$symbol] = $this->parse_ticker($rates[$baseId], $market);
+            $result[$symbol] = $this->parse_ticker($this->safe_dict($rates, $baseId, array()), $market);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -2306,11 +2309,10 @@ class coinbase extends Exchange {
         $data = $this->safe_list($response, 'products', array());
         $result = array();
         for ($i = 0; $i < count($data); $i++) {
-            $entry = $data[$i];
-            $marketId = $this->safe_string($entry, 'product_id');
+            $marketId = $this->safe_string($data[$i], 'product_id');
             $market = $this->safe_market($marketId, null, '-');
             $symbol = $this->safe_string($market, 'symbol', '');
-            $result[$symbol] = $this->parse_ticker($entry, $market);
+            $result[$symbol] = $this->parse_ticker($this->safe_dict($data, $i, array()), $market);
         }
         return $this->filter_by_array_tickers($result, 'symbol', $symbolsNormalized);
     }
@@ -2515,8 +2517,8 @@ class coinbase extends Exchange {
         $ask = $this->safe_number($ticker, 'ask');
         $bidVolume = null;
         $askVolume = null;
-        if ((is_array($ticker) && array_key_exists('bids' ?? '', $ticker))) {
-            $bids = $this->safe_list($ticker, 'bids', array());
+        $bids = $this->safe_list($ticker, 'bids');
+        if ($bids !== null) {
             $asks = $this->safe_list($ticker, 'asks', array());
             $firstBid = $this->safe_dict($bids, 0, array());
             $firstAsk = $this->safe_dict($asks, 0, array());
@@ -2560,14 +2562,14 @@ class coinbase extends Exchange {
         $totalUsdBalance = $this->safe_string($totalUsdBalanceData, 'value');
         $futuresBuyingPower = $this->safe_string($futuresBuyingPowerData, 'value');
         if (($totalUsdBalance !== null) || ($futuresBuyingPower !== null)) {
-            $total = ($totalUsdBalance !== null) ? $totalUsdBalance : $futuresBuyingPower;
-            $free = ($futuresBuyingPower !== null) ? $futuresBuyingPower : $total;
-            $used = Precise::string_sub($total, $free);
+            $usdTotal = ($totalUsdBalance !== null) ? $totalUsdBalance : $futuresBuyingPower;
+            $usdFree = ($futuresBuyingPower !== null) ? $futuresBuyingPower : $usdTotal;
+            $usdUsed = Precise::string_sub($usdTotal, $usdFree);
             $balanceResult = array( 'info' => $response );
             $balanceResult['USD'] = array(
-                'free' => $free,
-                'used' => $used,
-                'total' => $total,
+                'free' => $usdFree,
+                'used' => $usdUsed,
+                'total' => $usdTotal,
             );
             return $this->safe_balance($balanceResult);
         }
@@ -2604,17 +2606,17 @@ class coinbase extends Exchange {
                 if ($available !== null && $hold !== null) {
                     $currencyId = $this->safe_string($available, 'currency');
                     $code = $this->safe_currency_code($currencyId);
-                    $used = $this->safe_string($hold, 'value');
-                    $free = $this->safe_string($available, 'value');
-                    $total = Precise::string_add($used, $free);
+                    $v3Used = $this->safe_string($hold, 'value');
+                    $v3Free = $this->safe_string($available, 'value');
+                    $v3Total = Precise::string_add($v3Used, $v3Free);
                     $account = $this->safe_dict($result, $code);
                     if ($account === null) {
-                        $account = $this->extend($this->account(), array( 'free' => $free, 'used' => $used, 'total' => $total ));
+                        $account = $this->extend($this->account(), array( 'free' => $v3Free, 'used' => $v3Used, 'total' => $v3Total ));
                     } else {
                         $account = $this->extend($account, array(
-                            'free' => Precise::string_add($this->safe_string($account, 'free'), $free),
-                            'used' => Precise::string_add($this->safe_string($account, 'used'), $used),
-                            'total' => Precise::string_add($this->safe_string($account, 'total'), $total),
+                            'free' => Precise::string_add($this->safe_string($account, 'free'), $v3Free),
+                            'used' => Precise::string_add($this->safe_string($account, 'used'), $v3Used),
+                            'total' => Precise::string_add($this->safe_string($account, 'total'), $v3Total),
                         ));
                     }
                     if ($code !== null) {
@@ -2795,11 +2797,13 @@ class coinbase extends Exchange {
         $length = count($ledger);
         if ($length > 0) {
             $lastIndex = $length - 1;
-            $last = $this->safe_dict($ledger, $lastIndex);
+            $last = $this->extend(array(), $this->safe_dict($ledger, $lastIndex));
             $pagination = $this->safe_dict($response, 'pagination', array());
             $cursor = $this->safe_string($pagination, 'next_starting_after');
             if (($cursor !== null) && ($cursor !== '')) {
-                $last['info']['next_starting_after'] = $cursor;
+                $lastInfo = $this->safe_dict($last, 'info', array());
+                $lastInfo['next_starting_after'] = $cursor;
+                $last['info'] = $lastInfo;
                 $ledger[$lastIndex] = $last;
             }
         }
@@ -3570,7 +3574,12 @@ class coinbase extends Exchange {
             $amount = $this->safe_string($target, 'base_size');
             $postOnly = $this->safe_bool($target, 'post_only');
         } elseif ($isStop) {
-            $stopTarget = ($stopLimitGTC !== null) ? $stopLimitGTC : $stopLimitGTD;
+            $stopTarget = null;
+            if ($stopLimitGTC !== null) {
+                $stopTarget = $stopLimitGTC;
+            } else {
+                $stopTarget = $stopLimitGTD;
+            }
             $price = $this->safe_string($stopTarget, 'limit_price');
             $amount = $this->safe_string($stopTarget, 'base_size');
             $postOnly = $this->safe_bool($stopTarget, 'post_only');
@@ -3767,7 +3776,7 @@ class coinbase extends Exchange {
         //         }
         //     }
         //
-        return $this->parse_order($response, $market);
+        return $this->parse_order($this->extend(array(), $response), $market);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -3927,9 +3936,11 @@ class coinbase extends Exchange {
         //     }
         //
         $orders = $this->safe_list($response, 'orders', array());
+        $ordersLength = count($orders);
         $cursor = $this->safe_string($response, 'cursor');
-        if (($cursor !== null) && ($cursor !== '')) {
-            $orders[0] = $this->extend($this->safe_dict($orders, 0, array()), array( 'cursor' => $cursor ));
+        if (($ordersLength > 0) && ($cursor !== null) && ($cursor !== '')) {
+            $lastIndex = $ordersLength - 1;
+            $orders[$lastIndex] = $this->extend($this->safe_dict($orders, $lastIndex, array()), array( 'cursor' => $cursor ));
         }
         return $this->parse_orders($orders, $market, $since, $limit);
     }
@@ -4006,9 +4017,11 @@ class coinbase extends Exchange {
         //     }
         //
         $orders = $this->safe_list($response, 'orders', array());
+        $ordersLength = count($orders);
         $cursor = $this->safe_string($response, 'cursor');
-        if (($cursor !== null) && ($cursor !== '')) {
-            $orders[0] = $this->extend($this->safe_dict($orders, 0, array()), array( 'cursor' => $cursor ));
+        if (($ordersLength > 0) && ($cursor !== null) && ($cursor !== '')) {
+            $lastIndex = $ordersLength - 1;
+            $orders[$lastIndex] = $this->extend($this->safe_dict($orders, $lastIndex, array()), array( 'cursor' => $cursor ));
         }
         return $this->parse_orders($orders, $market, $since, $limitResolved);
     }
@@ -4330,9 +4343,11 @@ class coinbase extends Exchange {
         //     }
         //
         $trades = $this->safe_list($response, 'fills', array());
+        $tradesLength = count($trades);
         $cursor = $this->safe_string($response, 'cursor');
-        if (($cursor !== null) && ($cursor !== '')) {
-            $trades[0] = $this->extend($this->safe_dict($trades, 0, array()), array( 'cursor' => $cursor ));
+        if (($tradesLength > 0) && ($cursor !== null) && ($cursor !== '')) {
+            $lastIndex = $tradesLength - 1;
+            $trades[$lastIndex] = $this->extend($this->safe_dict($trades, $lastIndex, array()), array( 'cursor' => $cursor ));
         }
         return $this->parse_trades($trades, $market, $since, $limit);
     }
@@ -5480,13 +5495,15 @@ class coinbase extends Exchange {
         // v1 https://docs.cdp.coinbase.com/api-reference/authentication#php-2
         // v2  https://docs.cdp.coinbase.com/api-reference/v2/authentication
         $uri = null;
-        if ($url !== '') {
-            $uri = $method . ' ' . str_replace('https://', '', $url);
-            $quesPos = mb_strpos($uri, '?');
+        if (($url !== '') && ($method !== null)) {
+            $fullUri = $method . ' ' . str_replace('https://', '', $url);
+            $quesPos = mb_strpos($fullUri, '?');
             // Due to we use mb_strpos, quesPos could be false in php. In that case, the quesPos >= 0 is true
             // Also it's not possible that the question mark is first character, only check > 0 here.
             if ($quesPos > 0) {
-                $uri = mb_substr($uri, 0, $quesPos - 0);
+                $uri = mb_substr($fullUri, 0, $quesPos - 0);
+            } else {
+                $uri = $fullUri;
             }
         }
         // eddsa {"sub":"d2efa49a-369c-43d7-a60e-ae26e28853c2","iss":"cdp","aud":["cdp_service"],"uris":["GET api.coinbase.com/api/v3/brokerage/transaction_summary"]}
@@ -5641,7 +5658,7 @@ class coinbase extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

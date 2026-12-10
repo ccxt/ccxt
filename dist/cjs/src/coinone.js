@@ -414,7 +414,7 @@ class coinone extends coinone$1["default"] {
         const tickers = this.safeList(response, 'tickers', []);
         const result = [];
         for (let i = 0; i < tickers.length; i++) {
-            const entry = this.safeDict(tickers, i);
+            const entry = this.safeDict(tickers, i, {});
             const id = this.safeString(entry, 'id');
             const baseId = this.safeStringUpper(entry, 'target_currency');
             const quoteId = this.safeStringUpper(entry, 'quote_currency');
@@ -1322,8 +1322,7 @@ class coinone extends coinone$1["default"] {
             }, params));
             const payload = this.stringToBase64(json);
             requestBody = payload;
-            const secret = this.secret.toUpperCase();
-            const signature = this.hmac(this.encode(payload), this.encode(secret), sha2_js.sha512);
+            const signature = this.hmac(this.encode(payload), this.encode(this.secret.toUpperCase()), sha2_js.sha512);
             requestHeaders = {
                 'Content-Type': 'application/json',
                 'X-COINONE-PAYLOAD': payload,

@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchTicker(Exchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testWatchTicker(Exchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "watchTicker";
         Int64 now = exchange.milliseconds();
@@ -25,7 +25,7 @@ public partial class testMainClass : BaseTest
                 response = detypeForComparison(await exchange.WatchTicker(((string)symbol)));
             } catch(Exception e)
             {
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)))
+                if (!testSharedMethods.isTemporaryFailure(e))
                 {
                     throw e;
                 }
@@ -34,7 +34,7 @@ public partial class testMainClass : BaseTest
             now = exchange.milliseconds();
             if ((success) && ((response != null)))
             {
-                assert(exchange.isDictionary(response), add(add(add(add(add(add(exchange.id, " "), method), " "), symbol), " must return a dictionary. "), exchange.json(response)));
+                assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + symbol) + " must return a dictionary. ") + exchange.json(response)));
                 testTicker(exchange, skippedProperties, method, response, symbol);
                 if ((((now - startTime)) > maxIdleTime))
                 {

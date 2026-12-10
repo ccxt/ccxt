@@ -43,8 +43,11 @@ export default class upbit extends upbitRest {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const symbolsRequested: string[] = (symbols === undefined) ? this.symbols : symbols;
-        const symbolsNormalized = this.marketSymbols (symbolsRequested);
+        let symbolsNormalized: string[] = this.symbols;
+        const requestedSymbols: Strings = this.marketSymbols (symbols);
+        if (requestedSymbols !== undefined) {
+            symbolsNormalized = requestedSymbols;
+        }
         const marketIds = this.marketIds (symbolsNormalized);
         const url = this.implodeParams (this.safeString (this.urls['api'], 'ws'), {
             'hostname': this.hostname,
@@ -73,7 +76,8 @@ export default class upbit extends upbitRest {
                 'ticket': this.uuid (),
             },
         ];
-        const channelKeys = Object.keys (subscriptions);
+        const channelsByHash: Dict = this.extend ({}, subscriptions);
+        const channelKeys = Object.keys (channelsByHash);
         for (let i = 0; i < channelKeys.length; i++) {
             const key = channelKeys[i];
             finalMessage.push (subscriptions[key]);
@@ -113,7 +117,8 @@ export default class upbit extends upbitRest {
             }
             return tickers;
         }
-        return this.filterByArray (this.tickers, 'symbol', symbols);
+        const tickerSymbols: Strings = this.marketSymbols (symbols);
+        return this.filterByArray (this.tickers, 'symbol', tickerSymbols);
     }
 
     /**
@@ -127,8 +132,8 @@ export default class upbit extends upbitRest {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    override watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
-        return this.watchTradesForSymbols ([ symbol ], since, limit, params);
+    override async watchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
+        return await this.watchTradesForSymbols ([ symbol ], since, limit, params);
     }
 
     /**
@@ -227,12 +232,12 @@ export default class upbit extends upbitRest {
         //   "acc_trade_volume_24h": 118.38798416,
         //   "stream_type": "SNAPSHOT" }
         const ticker = this.parseTicker (message);
-        const symbol = ticker['symbol'];
+        const symbol = this.safeString (ticker, 'symbol');
         if (symbol !== undefined) {
             this.tickers[symbol] = ticker;
+            const messageHash = 'ticker:' + symbol;
+            client.resolve (ticker, messageHash);
         }
-        const messageHash = 'ticker:' + symbol;
-        client.resolve (ticker, messageHash);
     }
 
     handleOrderBook (client: Client, message: Dict) {
@@ -307,7 +312,7 @@ export default class upbit extends upbitRest {
         //   "sequential_id": 1584508285000002,
         //   "stream_type": "REALTIME" }
         const trade = this.parseTrade (message);
-        const symbol = trade['symbol'];
+        const symbol = this.safeString (trade, 'symbol');
         if (symbol === undefined) {
             return;
         }
@@ -400,9 +405,11 @@ export default class upbit extends upbitRest {
                 'ticket': this.uuid (),
             },
         ];
-        const channelKeys = Object.keys (subscriptions);
+        const channelsByKey: Dict = this.extend ({}, subscriptions);
+        const channelKeys = Object.keys (channelsByKey);
         for (let i = 0; i < channelKeys.length; i++) {
-            message.push (subscriptions[channelKeys[i]]);
+            const storedKey = channelKeys[i];
+            message.push (subscriptions[storedKey]);
         }
         return await this.watch (url, messageHashResolved, message, messageHashResolved);
     }

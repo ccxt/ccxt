@@ -1,18 +1,7 @@
 import { Transpiler } from 'ast-transpiler';
 import { getProgramBatch } from './worker-program-batch.js';
-import { patchJavaLocalTypes } from './javaTranspiler.js';
-import { installJavaExpressionTypeResolver, installJavaOwnerStores, installJavaRepoMethodUses } from './javaTranspiler.js';
-import { installJavaLocalTypes, installJavaNumericLocalTypes, patchJavaLiteralLocalTypes, patchJavaStringReceiverCasts, patchJavaMapChannelStringCasts, patchJavaConsumerStringCasts, installJavaDeclaredLocalTypes, installJavaObjectParamPositions, installJavaStringListParamTypes, installJavaNullScalarLocalTypes, patchJavaOmitLocalTypes, patchJavaQualifiedDtoListElementLocals, patchJavaStringAccumulatorLists, patchJavaTupleHolderElementLocals, patchJavaOrderBookCacheLocals, patchJavaDeclaredMapReceiverCasts, patchJavaBaseMapFieldReceiverCasts, patchJavaFreshMapElementWrites, patchJavaDeclaredBoxLiteralEquality, patchJavaObjectKeysLength, patchJavaMapArgIdentity, patchJavaNonNullStringLocals, patchJavaNonNullLongSubtract, installJavaBooleanParams, installJavaStringDefaultParams, installJavaTuplePairReturns, installJavaStringListArgs, installJavaBooleanFixedParams, installJavaBooleanWriteLocals, installJavaLongSlots, installJavaMapLocals, patchJavaUntilOmitMapWrites, installJavaNativeReplace, installJavaStringReturnSites } from './java-local-types.js';
-import { installJavaFreshObjectMapWrites } from './java-local-types.js';
-import { installJavaStringCoreArgs } from './java-local-types.js';
-import { installJavaNativePadStartFirst, installJavaLiteralReplace } from './java-local-types.js';
-import { installJavaCounterTypes } from './java-local-types.js';
-import { installJavaMapLocalTypes } from './java-local-types.js';
-import { installJavaParamTypes } from './java-local-types.js';
-import { installJavaMapArgAlreadyTyped } from './java-local-types.js';
-import { installJavaListLocals } from './java-local-types.js';
-import { installJavaScalarLocals } from './java-local-types.js';
-import { installJavaStringReturns } from './java-local-types.js';
+import { installAllJavaHooks } from './javaTranspiler.js';
+import { javaCoreSetHandedSpellings, javaSetBaseMapCallReturnTable, javaSetVenueAsyncReturnSnapshot } from './java-local-types.js';
 import log from 'ololog'
 import { readFileSync, existsSync } from 'fs';
 import { dirname, resolve as resolvePath } from 'path';
@@ -67,6 +56,10 @@ interface JavaWorkerTask {
     file?: string;
     files?: string[];
     roots?: string[];
+    handed?: Record<string, Record<string, string[]>>;
+    handedKey?: string;
+    baseMapReturns?: Record<string, string[]>;
+    venueAsyncReturns?: { entries: [string, string][], tuples: string[] };
 }
 
 // piscina reuses worker threads across tasks — cache the Transpiler per thread
@@ -87,71 +80,16 @@ let programCache: ReturnType<typeof Transpiler.createProgramCache> | null = null
 
 const verbose = !!process.env['CCXT_TRANSPILE_VERBOSE'];
 
-export default async ({ transpilerConfig, configKey, file, files, roots }: JavaWorkerTask) => {
+export default async ({ transpilerConfig, configKey, file, files, roots, handed, handedKey, baseMapReturns, venueAsyncReturns }: JavaWorkerTask) => {
+    javaCoreSetHandedSpellings (handedKey ?? '', handed);
+    javaSetBaseMapCallReturnTable (baseMapReturns);
+    javaSetVenueAsyncReturnSnapshot (venueAsyncReturns);
     const key = configKey || JSON.stringify (transpilerConfig);
     if (!cachedTranspiler || cachedConfigKey !== key) {
         if (!programCache) programCache = Transpiler.createProgramCache ();
         cachedTranspiler = new Transpiler (transpilerConfig, programCache);
         cachedTranspiler.setVerboseMode (false);
-        // same strict effectively-final rule as the main thread's setupTranspiler()
-        (cachedTranspiler as any).javaTranspiler.javaStrictEffectivelyFinal = true;
-        installJavaOwnerStores (cachedTranspiler);
-        // same printer hook the main thread installs in setupTranspiler(); the
-        // batch below prints through this very javaTranspiler instance
-        patchJavaLocalTypes (cachedTranspiler);
-        installJavaLocalTypes (cachedTranspiler);
-        patchJavaLiteralLocalTypes (cachedTranspiler);
-        installJavaNumericLocalTypes (cachedTranspiler);
-        // SS-06 / SS-09 / SS-12 cast-removal slices: same order as the main thread's
-        // setupTranspiler so both print paths emit byte-identical Java
-        patchJavaConsumerStringCasts (cachedTranspiler);
-        patchJavaMapChannelStringCasts (cachedTranspiler);
-        patchJavaStringReceiverCasts (cachedTranspiler);
-        // java-09: last-installed declaration observer (same order as the main thread)
-        installJavaDeclaredLocalTypes (cachedTranspiler);
-        // Same row-builder parameter boxing as the main thread's setupTranspiler()
-        installJavaObjectParamPositions (cachedTranspiler);
-        // java-13: the same printed-Java String proof the main thread installs at the end
-        // of setupTranspiler() — both print paths must emit byte-identical Java
-        installJavaExpressionTypeResolver (cachedTranspiler);
-        installJavaStringListParamTypes (cachedTranspiler);
-        installJavaNullScalarLocalTypes (cachedTranspiler);
-        patchJavaOmitLocalTypes (cachedTranspiler);
-        patchJavaQualifiedDtoListElementLocals (cachedTranspiler);
-        patchJavaStringAccumulatorLists (cachedTranspiler);
-        patchJavaTupleHolderElementLocals (cachedTranspiler);
-        patchJavaOrderBookCacheLocals (cachedTranspiler);
-        patchJavaDeclaredMapReceiverCasts (cachedTranspiler);
-        patchJavaBaseMapFieldReceiverCasts (cachedTranspiler);
-        patchJavaFreshMapElementWrites (cachedTranspiler);
-        patchJavaDeclaredBoxLiteralEquality (cachedTranspiler);
-        patchJavaObjectKeysLength (cachedTranspiler);
-        patchJavaMapArgIdentity (cachedTranspiler);
-        patchJavaNonNullStringLocals (cachedTranspiler);
-        patchJavaNonNullLongSubtract (cachedTranspiler);
-        installJavaBooleanParams (cachedTranspiler);
-        installJavaStringDefaultParams (cachedTranspiler);
-        installJavaTuplePairReturns (cachedTranspiler);
-        installJavaStringListArgs (cachedTranspiler);
-        installJavaLongSlots (cachedTranspiler);
-        installJavaMapLocals (cachedTranspiler);
-        patchJavaUntilOmitMapWrites (cachedTranspiler);
-        installJavaBooleanFixedParams (cachedTranspiler);
-        installJavaBooleanWriteLocals (cachedTranspiler);
-        installJavaNativeReplace (cachedTranspiler);
-        installJavaStringReturnSites (cachedTranspiler);
-        installJavaFreshObjectMapWrites (cachedTranspiler);
-        installJavaStringCoreArgs (cachedTranspiler);
-        installJavaNativePadStartFirst (cachedTranspiler);
-        installJavaLiteralReplace (cachedTranspiler);
-        installJavaCounterTypes (cachedTranspiler);
-        installJavaMapLocalTypes (cachedTranspiler);
-        installJavaParamTypes (cachedTranspiler);
-        installJavaMapArgAlreadyTyped (cachedTranspiler);
-        installJavaRepoMethodUses (cachedTranspiler);
-        installJavaListLocals (cachedTranspiler);
-        installJavaScalarLocals (cachedTranspiler);
-        installJavaStringReturns (cachedTranspiler);
+        installAllJavaHooks (cachedTranspiler);
         cachedConfigKey = key;
     }
     const transpiler = cachedTranspiler;
