@@ -11283,7 +11283,7 @@ class NewTranspiler {
         const allowedPrefixes = ['fetch', 'create', 'edit', 'cancel', 'closePosition', 'setP', 'setM', 'setL', 'transfer', 'withdraw', 'watch', 'unWatch'];
         const blacklistMethods = new Set ([
             'createOrderRequest', 'editOrderRequest', 'cancelOrdersRequest', 'cancelAllOrdersRequest', 'createContractOrder', 'createSpotOrder',
-            'createSwapOrder', 'createVault', 'fetch', 'fetchCurrenciesWs', 'fetchMarketsWs', 'fetchPortfolioDetails', 'loadMarketsHelper', 'loadOrderBook',
+            'createSwapOrder', 'createVault', 'fetch', 'fetchCurrenciesWs', 'fetchMarketsWs', 'fetchOrderBookHelper', 'fetchPortfolioDetails', 'loadMarketsHelper', 'loadOrderBook',
             'setPositionCache', 'setPositionsCache', 'setLastRequest', 'setLastRestRequestTimestamp', 'setProperty', 'setProxyAgents', 'setSandBoxMode',
             'unWatch', 'unWatchChannel', 'unWatchMultiple', 'unWatchPrivate', 'unWatchPublic', 'unWatchPublicMultiple', 'unWatchTopics', 'watch',
             'watchMany', 'watchMultiHelper', 'watchMultiple', 'watchMultipleSubscription', 'watchMultipleWrapper', 'watchMultiRequest', 'watchMultiTicker',
