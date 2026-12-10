@@ -2367,6 +2367,7 @@ export default class bitget extends Exchange {
         const symbolType = this.safeString (market, 'symbolType');
         let marginModes: NullableDict = undefined;
         let isMarginTradingAllowed = false;
+        let period: Str = undefined;
         if ((symbolType === undefined) || (symbolType === 'stock') || (symbolType === 'crypto')) {
             type = 'spot';
             spot = true;
@@ -2404,7 +2405,13 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                const deliveryPeriod = this.safeString (market, 'deliveryPeriod');
+                let periodSuffix: string = '';
+                if ((deliveryPeriod === 'this_quarter') || (deliveryPeriod === 'next_quarter')) {
+                    period = 'Q';
+                    periodSuffix = '-Q';
+                }
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString + periodSuffix;
             }
             contract = true;
             inverse = (base === settle);
@@ -2451,6 +2458,7 @@ export default class bitget extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
+            'period': period,
             'type': type,
             'spot': spot,
             'margin': spot && isMarginTradingAllowed,
@@ -2662,6 +2670,7 @@ export default class bitget extends Exchange {
         const symbolType = this.safeString (market, 'type');
         let marginModes: NullableDict = undefined;
         let isMarginTradingAllowed = false;
+        let period: Str = undefined;
         const isUtaMargin = (category === 'MARGIN');
         if (isUtaMargin || (category === 'SPOT')) {
             type = 'spot';
@@ -2697,7 +2706,13 @@ export default class bitget extends Exchange {
                 const expiryString = year + monthDay;
                 type = 'future';
                 future = true;
-                symbol = base + '/' + quote + ':' + settle + '-' + expiryString;
+                const deliveryPeriod = this.safeString (market, 'deliveryPeriod');
+                let periodSuffix: string = '';
+                if ((deliveryPeriod === 'this_quarter') || (deliveryPeriod === 'next_quarter')) {
+                    period = 'Q';
+                    periodSuffix = '-Q';
+                }
+                symbol = base + '/' + quote + ':' + settle + '-' + expiryString + periodSuffix;
             }
             contract = true;
             inverse = (base === settle);
@@ -2728,6 +2743,7 @@ export default class bitget extends Exchange {
             'baseId': baseId,
             'quoteId': quoteId,
             'settleId': settleId,
+            'period': period,
             'type': type,
             'spot': spot,
             'margin': spot && isMarginTradingAllowed,
