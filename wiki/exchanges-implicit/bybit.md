@@ -55,7 +55,7 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 
 📚 **Official bybit API documentation:** [bybit-exchange.github.io](https://bybit-exchange.github.io/docs/inverse/) · [bybit-exchange.github.io](https://bybit-exchange.github.io/docs/linear/) · [github.com](https://github.com/bybit-exchange)
 
-> 442 implicit endpoints across 2 access groups.
+> 447 implicit endpoints across 2 access groups.
 
 ## public
 
@@ -267,6 +267,8 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privateGetV5FiatTradeQuery` | GET | `v5/fiat/trade-query` | 5 |
 | `privateGetV5FiatQueryTradeHistory` | GET | `v5/fiat/query-trade-history` | 5 |
 | `privateGetV5FiatBalanceQuery` | GET | `v5/fiat/balance-query` | 5 |
+| `privateGetV5ComplianceAppealList` | GET | `v5/compliance/appeal/list` | 5 |
+| `privateGetV5ComplianceAppealDetail` | GET | `v5/compliance/appeal/detail` | 5 |
 | `privateGetV5UserQuerySubMembers` | GET | `v5/user/query-sub-members` | 5 |
 | `privateGetV5UserQueryApi` | GET | `v5/user/query-api` | 5 |
 | `privateGetV5UserSubApikeys` | GET | `v5/user/sub-apikeys` | 5 |
@@ -448,6 +450,9 @@ Path parameters wrapped in `{}` (e.g. `{pair}`) are substituted from `params`; e
 | `privatePostV5AssetCovertSmallBalanceExecute` | POST | `v5/asset/covert/small-balance-execute` | 10 |
 | `privatePostV5FiatQuoteApply` | POST | `v5/fiat/quote-apply` | 10 |
 | `privatePostV5FiatTradeExecute` | POST | `v5/fiat/trade-execute` | 10 |
+| `privatePostV5ComplianceAppealCommit` | POST | `v5/compliance/appeal/commit` | 5 |
+| `privatePostV5FileGetFileUploadSign` | POST | `v5/file/get-file-upload-sign` | 5 |
+| `privatePostV5FileReportFileUpload` | POST | `v5/file/report-file-upload` | 5 |
 | `privatePostV5UserCreateSubMember` | POST | `v5/user/create-sub-member` | 10 |
 | `privatePostV5UserCreateSubApi` | POST | `v5/user/create-sub-api` | 10 |
 | `privatePostV5UserFrozenSubMember` | POST | `v5/user/frozen-sub-member` | 10 |

@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class IsolatedBorrowRate extends TypedMap {
@@ -19,15 +20,19 @@ public final class IsolatedBorrowRate extends TypedMap {
     @SuppressWarnings("unchecked")
     public IsolatedBorrowRate(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.base = TypeHelper.safeString(data, "base");
-        this.baseRate = TypeHelper.safeFloat(data, "baseRate");
-        this.quote = TypeHelper.safeString(data, "quote");
-        this.quoteRate = TypeHelper.safeFloat(data, "quoteRate");
-        this.period = TypeHelper.safeInteger(data, "period");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.base = this.raw.get("base") instanceof String s && !s.isEmpty() ? s : null;
+        this.baseRate = TypeHelper.safeFloat(this.raw, "baseRate");
+        this.quote = this.raw.get("quote") instanceof String s && !s.isEmpty() ? s : null;
+        this.quoteRate = TypeHelper.safeFloat(this.raw, "quoteRate");
+        this.period = TypeHelper.safeInteger(this.raw, "period");
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

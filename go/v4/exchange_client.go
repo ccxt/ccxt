@@ -18,6 +18,7 @@ import (
 	"log"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -25,8 +26,8 @@ import (
 
 type ClientInterface interface {
 	Resolve(data any, subHash any) any
-	Future(messageHash any) <-chan AsyncResult[any]
-	ReusableFuture(messageHash any) *Future
+	Future(messageHash string) <-chan AsyncResult[any]
+	ReusableFuture(messageHash string) *Future
 	Reject(err any, messageHash ...any)
 	SendAsync(message any) <-chan AsyncResult[bool]
 	Reset(err any)
@@ -37,18 +38,19 @@ type ClientInterface interface {
 	SubscriptionHas(key any) bool
 	SubscriptionGet(key any) any
 	SubscriptionDict(key any) map[string]any
+	SubscriptionFuture(key string) *Future
 	SubscriptionSet(key any, value any)
 	SubscriptionDel(key any)
-	SubscriptionLoadOrStore(key any, value any) (any, bool)
+	SubscriptionLoadOrStore(key string, value any) (any, bool)
 	SubscriptionKeys() []string
 	SubscriptionValues() []any
 	SubscriptionsSnapshot() map[string]any
 	SubscriptionSafe(key any) any
 	GetRejections() map[string]any
-	GetLastPong() any
+	GetLastPong() *int64
 	SetLastPong(lastPong any)
-	GetKeepAlive() any
-	SetKeepAlive(keepAlive any)
+	GetKeepAlive() int64
+	SetKeepAlive(keepAlive *int64)
 	GetFutures() map[string]*Future
 	FutureHas(key any) bool
 	FutureGet(key any) any
@@ -64,7 +66,8 @@ type Client struct {
 
 	// Futures is the published snapshot of the pending futures: the store owner builds
 	// a whole map and swaps it in, so a reader never sees a map being mutated
-	Futures map[string]*Future
+	Futures   map[string]*Future
+	futuresMu sync.RWMutex // guards the swap of the Futures snapshot, not its contents
 
 	// every piece of shared client state below is owned by exactly one goroutine and
 	// reached only through its request channel: futures/rejections/pong by the store,
@@ -80,77 +83,80 @@ type Client struct {
 
 	ReadLoopClosed chan struct{}
 
-	Error error // last error, nil if connection considered healthy
+	Error SafeBox[error] // last error, nil if connection considered healthy; set by the read loop, read by callers
 
-	Connected             any  // *Future             		// signal channel for connection established
-	Disconnected          any  // *Future             	// future for disconnection
-	KeepAlive             any  // number in milliseconds or seconds
-	ConnectionTimeout     any  // e.g. *time.Timer or context.CancelFunc
-	Verbose               bool // default false
+	Connected             any   // *Future             		// signal channel for connection established
+	Disconnected          any   // *Future             	// future for disconnection
+	KeepAlive             int64 // ping-pong rate in milliseconds, 0 disables it
+	ConnectionTimeout     any   // e.g. *time.Timer or context.CancelFunc
+	Verbose               bool  // default false
 	DecompressBinary      bool
-	IsMock                bool                          // static ws tests: transport is stubbed, sends are recorded
-	MockSentMessages      []any                         // frames recorded in mock mode
-	ConnectionTimer       any                           // e.g. *time.Timer or custom timer
-	MaxPingPongMisses     any                           // int or counter type
-	PingInterval          any                           // time.Duration recommended
-	ConnectionEstablished any                           // signal or state variable
-	Gunzip                any                           // gzip decompressor (e.g. io.Reader)
-	Inflate               any                           // zlib inflater or similar
-	URL                   string                        // URL string
-	IsConnected           any                           // bool or state variable
-	OnConnectedCallback   func(client any, message any) // callback function signature - adjust as needed
-	OnMessageCallback     func(client any, message any) // example callback with message
-	OnErrorCallback       func(client any, err any)     // error callback
-	OnCloseCallback       func(client any, err any)     // connection closed callback
-	Ping                  any                           // e.g. timer or pong/ping state
-	Throttle              any                           // throttling mechanism (rate limiter, etc.)
+	IsMock                bool       // static ws tests: transport is stubbed, sends are recorded
+	MockSentMessages      []any      // frames recorded in mock mode; read via MockSent
+	mockSentMu            sync.Mutex // guards MockSentMessages: each send records on its own goroutine
+	ConnectionTimer       any        // e.g. *time.Timer or custom timer
+	MaxPingPongMisses     any        // int or counter type
+	PingInterval          any        // time.Duration recommended
+	ConnectionEstablished any        // signal or state variable
+	Gunzip                bool
+	Inflate               bool
+	URL                   string // URL string
+	IsConnected           bool
+	OnConnectedCallback   func(client ClientInterface, message any) // callback function signature - adjust as needed
+	OnMessageCallback     func(client any, message any)             // example callback with message
+	OnErrorCallback       func(client ClientInterface, err any)     // error callback
+	OnCloseCallback       func(client ClientInterface, err any)     // connection closed callback
+	Ping                  any                                       // e.g. timer or pong/ping state
+	Throttle              any                                       // throttling mechanism (rate limiter, etc.)
 	// Owner any 											// pointer to the exchange that created the client
 }
 
 func (this *Client) Resolve(data any, subHash any) any {
-	// message hashes are built in generated WS code from Safe* values, so they
-	// arrive pointer-carried; normalize before asserting
-	hash, ok := derefScalar(subHash).(string)
+	hash, ok := subsKey(subHash)
 	if !ok {
 		panic(fmt.Sprintf("subHash must be a string, got %T: %v", subHash, subHash))
 	}
 
 	// the store takes the future out before it is resolved here, so a second
 	// message for the same hash finds no consumer and cannot deliver twice
-	if reply := this.storeCall(storeTake, hash, nil); reply.ok {
+	if reply := this.storeCall(storeSettle, hash, func(f *Future) { f.Resolve(data) }); reply.ok {
 		reply.value.(*Future).Resolve(data)
 	}
 	return data
 }
 
-func (this *Client) Future(messageHash any) <-chan AsyncResult[any] {
+func (this *Client) Future(messageHash string) <-chan AsyncResult[any] {
 	future := this.NewFuture(messageHash)
 	return future.Await()
 }
 
-func (this *Client) ReusableFuture(messageHash any) *Future {
+func (this *Client) ReusableFuture(messageHash string) *Future {
 	future := this.NewFuture(messageHash)
 	return future
 }
 
-func (this *Client) NewFuture(messageHash any) *Future {
-	hash, _ := derefScalar(messageHash).(string)
+func (this *Client) NewFuture(messageHash string) *Future {
 	// a retained rejection fails this consumer fast and is drained once inside the
 	// owner, so the spent future never reaches the map
-	return this.storeCall(storeNewFuture, hash, nil).value.(*Future)
+	return this.storeCall(storeNewFuture, messageHash, nil).value.(*Future)
 }
 
 // Reject rejects specific future or all
 func (this *Client) Reject(err any, messageHash ...any) {
 	if len(messageHash) == 0 {
-		for _, future := range this.storeCall(storeTakeAll, "", nil).value.([]any) {
+		for _, future := range this.storeCall(storeSettleAll, "", func(f *Future) { rejectFuture(f, err) }).value.([]any) {
 			rejectFuture(future, err)
 		}
 		return
 	}
-	hash := derefScalar(messageHash[0]).(string)
-	if reply := this.storeCall(storeTake, hash, nil); reply.ok {
-		rejectFuture(reply.value, err)
+	hash, ok := subsKey(messageHash[0])
+	if !ok {
+		panic(fmt.Sprintf("messageHash must be a string, got %T: %v", messageHash[0], messageHash[0]))
+	}
+	if reply := this.storeCall(storeSettle, hash, func(f *Future) { rejectFuture(f, err) }); reply.ok || reply.count > 0 {
+		if reply.ok {
+			rejectFuture(reply.value, err)
+		}
 		return
 	}
 	// ts parity: an error arriving while no consumer future exists is retained
@@ -183,7 +189,7 @@ func (this *Client) Close() error {
 
 // NewClient creates a new WebSocket client with the given URL and callbacks
 // Matches the TypeScript constructor exactly with all the same properties
-func NewClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client any, err any), onCloseCallback func(client any, err any), onConnectedCallback func(client any, err any), config ...map[string]any) *Client {
+func NewClient(url string, onMessageCallback func(client any, err any), onErrorCallback func(client ClientInterface, err any), onCloseCallback func(client ClientInterface, err any), onConnectedCallback func(client ClientInterface, err any), config ...map[string]any) *Client {
 	// Set up defaults exactly like TypeScript constructor
 	defaults := map[string]any{
 		"Url":                   url,
@@ -205,7 +211,6 @@ func NewClient(url string, onMessageCallback func(client any, err any), onErrorC
 		"ConnectionTimeout":     10000,
 		"PingInterval":          nil,
 		"Ping":                  nil,
-		"keepAlive":             30000,
 		"MaxPingPongMisses":     2.0,
 		"Connection":            nil,
 		"StartedConnecting":     false,
@@ -224,15 +229,18 @@ func NewClient(url string, onMessageCallback func(client any, err any), onErrorC
 		}
 	}
 
+	isConnected, _ := finalConfig["IsConnected"].(bool)
+	gunzip, _ := finalConfig["gunzip"].(bool)
+	inflate, _ := finalConfig["inflate"].(bool)
 	// Create the client with all properties from TypeScript constructor
 	c := &Client{
 		Url:                   url,
 		Futures:               finalConfig["Futures"].(map[string]*Future),
 		subscriptions:         newSubscriptionMap(),
-		Verbose:               derefScalar(finalConfig["Verbose"]).(bool),
-		KeepAlive:             ParseInt(finalConfig["keepAlive"]),
+		Verbose:               finalConfig["Verbose"].(bool),
+		KeepAlive:             30000,
 		MaxPingPongMisses:     finalConfig["MaxPingPongMisses"],
-		IsConnected:           finalConfig["IsConnected"],
+		IsConnected:           isConnected,
 		OnConnectedCallback:   onConnectedCallback,
 		OnMessageCallback:     onMessageCallback,
 		OnErrorCallback:       onErrorCallback,
@@ -242,13 +250,13 @@ func NewClient(url string, onMessageCallback func(client any, err any), onErrorC
 		PingInterval:          finalConfig["PingInterval"],
 		Ping:                  finalConfig["Ping"],
 		ConnectionEstablished: finalConfig["ConnectionEstablished"],
-		Gunzip:                finalConfig["gunzip"],
-		Inflate:               finalConfig["inflate"],
+		Gunzip:                gunzip,
+		Inflate:               inflate,
 		Throttle:              finalConfig["Throttle"],
 		ReadLoopClosed:        make(chan struct{}),
 		Connected:             NewFuture(),
 		Disconnected:          NewFuture(),
-		DecompressBinary:      derefScalar(finalConfig["DecompressBinary"]).(bool),
+		DecompressBinary:      finalConfig["DecompressBinary"].(bool),
 	}
 	c.store = newClientStore(c)
 	c.connState = newConnOwner()
@@ -286,7 +294,7 @@ func (this *Client) Log(args ...any) {
 }
 
 func (this *Client) OnConnectionTimeout() {
-	if !derefScalar(this.IsConnected).(bool) {
+	if !this.IsConnected {
 		err := RequestTimeout("Connection to " + this.Url + " failed due to a connection timeout")
 		this.OnError(err)
 		// the conn owner drops the handle; a client without one is a no-op
@@ -320,10 +328,11 @@ func (this *Client) OnError(err any) {
 	if errStr, ok := err.(string); ok {
 		err = NetworkError(errStr)
 	}
-	this.Error = err.(error)
-	this.Reset(this.Error)
+	failure := err.(error)
+	this.Error.Set(failure)
+	this.Reset(failure)
 	if this.OnErrorCallback != nil {
-		this.OnErrorCallback(this, this.Error)
+		this.OnErrorCallback(this, failure)
 	}
 }
 
@@ -331,7 +340,7 @@ func (this *Client) OnClose(event any) {
 	if this.Verbose {
 		this.Log(time.Now(), "onClose", event)
 	}
-	if this.Error == nil {
+	if this.Error.Get() == nil {
 		// todo: exception types for server-side disconnects
 		// this.Reset(NetworkError("connection closed by remote server, closing code " + event.code)) // TODO: what type is event?
 		eventStr := fmt.Sprintf("%v", event)
@@ -368,9 +377,13 @@ func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
 			// non-json text frames (e.g. interactivebrokers 'sbd+...') are kept as the raw string
 			var parsed any
 			if err := json.Unmarshal([]byte(msgStr), &parsed); err == nil {
+				this.mockSentMu.Lock()
 				this.MockSentMessages = append(this.MockSentMessages, parsed)
+				this.mockSentMu.Unlock()
 			} else {
+				this.mockSentMu.Lock()
 				this.MockSentMessages = append(this.MockSentMessages, msgStr)
+				this.mockSentMu.Unlock()
 			}
 			future.Resolve(true)
 			ch <- AsyncResult[bool]{Value: true}
@@ -394,6 +407,13 @@ func (this *Client) SendAsync(message any) <-chan AsyncResult[bool] {
 	}()
 
 	return ch
+}
+
+// MockSent returns a copy of the frames recorded in mock mode.
+func (this *Client) MockSent() []any {
+	this.mockSentMu.Lock()
+	defer this.mockSentMu.Unlock()
+	return append([]any(nil), this.MockSentMessages...)
 }
 
 func gunzipData(data []byte) ([]byte, error) {
@@ -435,11 +455,11 @@ func (this *Client) OnMessage(messageEvent any) {
 		messageStr = str
 	} else if bytes, ok := message.([]byte); ok {
 		// Handle binary data
-		if this.Gunzip != nil && derefScalar(this.Gunzip).(bool) {
+		if this.Gunzip {
 			// Would need to implement gzip decompression
 			gunzipOut, _ := gunzipData(bytes)
 			messageStr = string(gunzipOut)
-		} else if this.Inflate != nil && derefScalar(this.Inflate).(bool) {
+		} else if this.Inflate {
 			// Would need to implement zlib inflation
 			messageStr = string(bytes)
 		} else {
@@ -464,7 +484,7 @@ func (this *Client) OnMessage(messageEvent any) {
 		re := regexp.MustCompile(`:(\d{15,}),`)
 		messageStr = re.ReplaceAllString(messageStr, `:"$1",`)
 
-		parsedMessage = ParseJSON(messageStr)
+		parsedMessage = (*BaseExchange)(nil).ParseJson(messageStr)
 		if parsedMessage == nil {
 			if this.Verbose {
 				this.Log(time.Now(), "onMessage JSON.parse", "failed to parse message")
@@ -485,11 +505,11 @@ func (this *Client) OnMessage(messageEvent any) {
 		// this.Log(time.Now(), "onMessage", JSON.stringify(message, null, 4))
 	}
 	if messageIsBinary && !this.DecompressBinary {
-		this.OnMessageCallback(this, messageBytes)
+		this.DispatchMessage(this, messageBytes)
 	} else if parsedMessage != nil {
-		this.OnMessageCallback(this, parsedMessage)
+		this.DispatchMessage(this, parsedMessage)
 	} else {
-		this.OnMessageCallback(this, messageStr)
+		this.DispatchMessage(this, messageStr)
 
 	}
 }
@@ -501,11 +521,11 @@ func (this *Client) IsJsonEncodedObject(str string) bool {
 }
 
 func (this *Client) GetError() error {
-	return this.Error
+	return this.Error.Get()
 }
 
 func (this *Client) SetError(err error) {
-	this.Error = err
+	this.Error.Set(err)
 }
 
 func (this *Client) GetUrl() string {
@@ -639,6 +659,14 @@ func (this *Client) SubscriptionDict(key any) map[string]any {
 	return nil
 }
 
+// SubscriptionFuture reads a subscription that holds a *Future, nil otherwise.
+func (this *Client) SubscriptionFuture(key string) *Future {
+	if fut, ok := this.SubscriptionGet(key).(*Future); ok {
+		return fut
+	}
+	return nil
+}
+
 // SubscriptionSet stores a subscription; a nil or non-string key stores nothing.
 func (this *Client) SubscriptionSet(key any, value any) {
 	keyStr, ok := subsKey(key)
@@ -650,7 +678,7 @@ func (this *Client) SubscriptionSet(key any, value any) {
 
 // SubscriptionDel removes a subscription, panicking on a non-string key like Remove.
 func (this *Client) SubscriptionDel(key any) {
-	keyStr, ok := derefScalar(key).(string)
+	keyStr, ok := subsKey(key)
 	if !ok {
 		panic("provided key is not a string")
 	}
@@ -658,12 +686,8 @@ func (this *Client) SubscriptionDel(key any) {
 }
 
 // SubscriptionLoadOrStore registers a subscription, reporting whether it was already there.
-func (this *Client) SubscriptionLoadOrStore(key any, value any) (any, bool) {
-	keyStr, ok := derefScalar(key).(string)
-	if !ok {
-		panic("provided key is not a string")
-	}
-	reply := this.subsTable().call(subsLoadOrStore, keyStr, value)
+func (this *Client) SubscriptionLoadOrStore(key string, value any) (any, bool) {
+	reply := this.subsTable().call(subsLoadOrStore, key, value)
 	return reply.value, reply.ok
 }
 
@@ -687,11 +711,11 @@ func (this *Client) SubscriptionsSnapshot() map[string]any {
 
 // SubscriptionSafe reads a subscription like SafeValue: nil and the empty string are absent.
 func (this *Client) SubscriptionSafe(key any) any {
-	key = derefScalar(key)
-	if key == nil {
+	keyStr, ok := subsKey(key)
+	if !ok {
 		return nil
 	}
-	value := this.subsTable().call(subsGet, fmt.Sprintf("%v", key), nil).value
+	value := this.subsTable().call(subsGet, keyStr, nil).value
 	if value == nil || value == "" {
 		return nil
 	}
@@ -704,23 +728,29 @@ func (this *Client) GetRejections() map[string]any {
 	return rejections
 }
 
-func (this *Client) GetLastPong() any {
-	return this.storeCall(storePongGet, "", nil).value
+func (this *Client) GetLastPong() *int64 {
+	lp, _ := this.storeCall(storePongGet, "", nil).value.(*int64)
+	return lp
 }
 func (this *Client) SetLastPong(lastPong any) {
 	this.storeCall(storePongSet, "", lastPong)
 }
-func (this *Client) SetKeepAlive(keepAlive any) {
-	this.KeepAlive = keepAlive
+func (this *Client) SetKeepAlive(keepAlive *int64) {
+	if keepAlive == nil {
+		this.KeepAlive = 0
+		return
+	}
+	this.KeepAlive = *keepAlive
 }
-func (this *Client) GetKeepAlive() any {
+func (this *Client) GetKeepAlive() int64 {
 	return this.KeepAlive
 }
 
 // GetFutures is the published snapshot of the pending futures; the map is never
 // mutated after publication, so generated ws code can read it without a lock.
 func (this *Client) GetFutures() map[string]*Future {
-	this.storeTable()
+	this.futuresMu.RLock()
+	defer this.futuresMu.RUnlock()
 	return this.Futures
 }
 
@@ -766,9 +796,8 @@ func (this *Client) FutureKeys() []string {
 }
 
 // AwaitExistingFuture is the pending consumer channel for a hash, nil when none.
-func (this *Client) AwaitExistingFuture(messageHash any) <-chan AsyncResult[any] {
-	hash, _ := derefScalar(messageHash).(string)
-	reply := this.storeCall(storePeek, hash, nil)
+func (this *Client) AwaitExistingFuture(messageHash string) <-chan AsyncResult[any] {
+	reply := this.storeCall(storePeek, messageHash, nil)
 	if !reply.ok {
 		return nil
 	}
@@ -778,6 +807,22 @@ func (this *Client) AwaitExistingFuture(messageHash any) <-chan AsyncResult[any]
 // PendingFutureCount reports how many futures are waiting for a message.
 func (this *Client) PendingFutureCount() int {
 	return this.storeCall(storePending, "", nil).count
+}
+
+// DispatchMessage runs the frame handler; futures it settles complete after it returns
+// (js resolves on a microtask), so a waiter woken by one hash cannot re-watch and take
+// a sibling future the same frame is about to settle.
+func (this *Client) DispatchMessage(client any, message any) {
+	if !this.storeCall(storeDispatchBegin, "", nil).ok {
+		this.OnMessageCallback(client, message)
+		return
+	}
+	defer func() {
+		for _, settle := range this.storeCall(storeDispatchEnd, "", nil).value.([]func()) {
+			settle()
+		}
+	}()
+	this.OnMessageCallback(client, message)
 }
 
 type wsMessageHandler interface {
@@ -797,14 +842,16 @@ type storeKind int
 
 const (
 	storeNewFuture storeKind = iota
-	storeTake
-	storeTakeAll
 	storeRetain
 	storePeek
 	storeRejections
 	storePending
 	storePongGet
 	storePongSet
+	storeSettle
+	storeSettleAll
+	storeDispatchBegin
+	storeDispatchEnd
 )
 
 type storeOp struct {
@@ -842,7 +889,9 @@ func (this *clientStore) publish(futures map[string]*Future) {
 	for hash, future := range futures {
 		snapshot[hash] = future
 	}
+	this.client.futuresMu.Lock()
 	this.client.Futures = snapshot
+	this.client.futuresMu.Unlock()
 }
 
 // own is the only function that reads or writes the futures, rejections or pong
@@ -851,7 +900,10 @@ func (this *clientStore) own() {
 	futures := this.initial
 	this.initial = nil
 	rejections := map[string]any{}
-	var lastPong any
+	var lastPong *int64
+	// while a frame handler runs, settles are queued here and handed back when it ends
+	dispatching := false
+	var deferred []func()
 	for op := range this.req {
 		switch op.kind {
 		case storeNewFuture:
@@ -869,21 +921,6 @@ func (this *clientStore) own() {
 				this.publish(futures)
 			}
 			op.reply <- storeReply{value: futures[op.hash]}
-		case storeTake:
-			future, ok := futures[op.hash]
-			if ok {
-				delete(futures, op.hash)
-				this.publish(futures)
-			}
-			op.reply <- storeReply{value: future, ok: ok}
-		case storeTakeAll:
-			pending := make([]any, 0, len(futures))
-			for hash, future := range futures {
-				pending = append(pending, future)
-				delete(futures, hash)
-			}
-			this.publish(futures)
-			op.reply <- storeReply{value: pending}
 		case storeRetain:
 			rejections[op.hash] = op.value
 			op.reply <- storeReply{}
@@ -901,8 +938,56 @@ func (this *clientStore) own() {
 		case storePongGet:
 			op.reply <- storeReply{value: lastPong}
 		case storePongSet:
-			lastPong = op.value
+			switch v := op.value.(type) {
+			case int64:
+				lp := v
+				lastPong = &lp
+			case *int64:
+				lastPong = v
+			case nil:
+				lastPong = nil
+			}
 			op.reply <- storeReply{}
+		case storeSettle:
+			// take the future; inside a handler queue its settle instead (count 1)
+			future, ok := futures[op.hash]
+			if ok {
+				delete(futures, op.hash)
+				this.publish(futures)
+				if dispatching {
+					settle := op.value.(func(*Future))
+					deferred = append(deferred, func() { settle(future) })
+					op.reply <- storeReply{count: 1}
+					continue
+				}
+			}
+			op.reply <- storeReply{value: future, ok: ok}
+		case storeSettleAll:
+			pending := make([]any, 0, len(futures))
+			for hash, future := range futures {
+				pending = append(pending, future)
+				delete(futures, hash)
+			}
+			this.publish(futures)
+			if dispatching {
+				settle := op.value.(func(*Future))
+				for _, future := range pending {
+					taken := future.(*Future)
+					deferred = append(deferred, func() { settle(taken) })
+				}
+				pending = pending[:0]
+			}
+			op.reply <- storeReply{value: pending}
+		case storeDispatchBegin:
+			// a nested dispatch joins the outer one
+			began := !dispatching
+			dispatching = true
+			op.reply <- storeReply{ok: began}
+		case storeDispatchEnd:
+			queued := deferred
+			deferred = nil
+			dispatching = false
+			op.reply <- storeReply{value: queued}
 		}
 	}
 }

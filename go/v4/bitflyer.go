@@ -12,7 +12,6 @@ type Bitflyer struct {
 
 func newBitflyer() *Bitflyer {
 	p := &Bitflyer{}
-	setDefaults(p)
 	return p
 }
 
@@ -405,7 +404,7 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 	markets = this.ArrayConcat(markets, this.ToArray(eu_markets))
 	var result []any = []any{}
 	for i := 0; i < len(markets); i++ {
-		var market any = markets[i]
+		var market, _ = markets[i].(map[string]any)
 		var id *string = this.SafeString(market, "product_code")
 		var currencies []string = strings.Split(*id, "_")
 		var marketType *string = this.SafeString(market, "market_type")
@@ -414,78 +413,59 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 		var spot bool = !swap && !future
 		var typeVar string = "spot"
 		var settle *string = nil
-		var baseId any = nil
-		var quoteId any = nil
+		var baseId *string = nil
+		var quoteId *string = nil
 		var expiry *int64 = nil
 		if spot {
-			if derefPtr := this.SafeString(currencies, 0); derefPtr != nil {
-				baseId = *derefPtr
-			} else {
-				baseId = nil
-			}
-			if derefPtr := this.SafeString(currencies, 1); derefPtr != nil {
-				quoteId = *derefPtr
-			} else {
-				quoteId = nil
-			}
+			baseId = this.SafeString(currencies, 0)
+			quoteId = this.SafeString(currencies, 1)
 		} else if swap {
 			typeVar = "swap"
-			if derefPtr := this.SafeString(currencies, 1); derefPtr != nil {
-				baseId = *derefPtr
-			} else {
-				baseId = nil
-			}
-			if derefPtr := this.SafeString(currencies, 2); derefPtr != nil {
-				quoteId = *derefPtr
-			} else {
-				quoteId = nil
-			}
+			baseId = this.SafeString(currencies, 1)
+			quoteId = this.SafeString(currencies, 2)
 		} else if future {
 			var alias *string = this.SafeString(market, "alias")
 			if alias == nil {
 				// no alias:
 				// { product_code: 'BTCJPY11MAR2022', market_type: 'Futures' }
 				// TODO this will break if there are products with 4 chars
-				baseId = func() string {
-					if id == nil {
-						return ""
-					}
+				var idPart string
+				if id != nil {
 					str := *id
-					return str[0:min(3, len(str))]
-				}()
-				quoteId = func() string {
-					if id == nil {
-						return ""
-					}
+					idPart = str[0:min(3, len(str))]
+				}
+				baseIdStr := idPart
+				baseId = &baseIdStr
+				var idPart2 string
+				if id != nil {
 					str := *id
-					return str[3:min(6, len(str))]
-				}()
+					idPart2 = str[3:min(6, len(str))]
+				}
+				quoteIdStr := idPart2
+				quoteId = &quoteIdStr
 				// last 9 chars are expiry date
-				var expiryDate string = func() string {
-					if id == nil {
-						return ""
-					}
+				var expiryDate string
+				if id != nil {
 					str := *id
-					return str[max(len(str)-9, 0):]
-				}()
+					expiryDate = str[max(len(str)-9, 0):]
+				}
 				expiry = this.ParseExpiryDate(expiryDate)
 			} else {
 				var splitAlias []string = strings.Split(*alias, "_")
 				var currencyIds *string = this.SafeString(splitAlias, 0)
-				baseId = func() string {
-					if currencyIds == nil {
-						return ""
-					}
+				var currencyIdsPart string
+				if currencyIds != nil {
 					str := *currencyIds
-					return str[0 : len(str)-3]
-				}()
-				quoteId = func() string {
-					if currencyIds == nil {
-						return ""
-					}
+					currencyIdsPart = str[0 : len(str)-3]
+				}
+				baseIdStr2 := currencyIdsPart
+				baseId = &baseIdStr2
+				var quoteIdStr2 string
+				if currencyIds != nil {
 					str := *currencyIds
-					return str[max(len(str)-3, 0):]
-				}()
+					quoteIdStr2 = str[max(len(str)-3, 0):]
+				}
+				quoteId = &quoteIdStr2
 				var splitId []string = strings.Split(*id, *currencyIds)
 				var expiryDate *string = this.SafeString(splitId, 1)
 				if expiryDate == nil {
@@ -504,47 +484,38 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			continue
 		}
 		var symbol string = *base + "/" + *quote
-		var taker any = DerefScalar(this.SafeNumber(this.Fees["trading"], "taker"))
-		var maker any = DerefScalar(this.SafeNumber(this.Fees["trading"], "maker"))
+		var taker *float64 = this.SafeNumber(this.Fees["trading"], "taker")
+		var maker *float64 = this.SafeNumber(this.Fees["trading"], "maker")
 		var contract bool = swap || future
 		if contract {
-			maker = 0
-			taker = 0
-			settle = SafeStringPtr("JPY")
+			makerVal := float64(0)
+			maker = &makerVal
+			takerVal := float64(0)
+			taker = &takerVal
+			settleStr := "JPY"
+			settle = &settleStr
 			symbol = symbol + ":" + *settle
 			if future {
 				symbol = symbol + "-" + this.Yymmdd(expiry)
 			}
 		}
-		result = append(result, map[string]any{
-			"id":       id,
-			"symbol":   symbol,
-			"base":     base,
-			"quote":    quote,
-			"settle":   settle,
-			"baseId":   baseId,
-			"quoteId":  quoteId,
-			"settleId": nil,
-			"type":     typeVar,
-			"spot":     spot,
-			"margin":   false,
-			"swap":     swap,
-			"future":   future,
-			"option":   false,
-			"active":   true,
-			"contract": contract,
-			"linear": func() any {
-				if spot {
-					return nil
-				}
-				return true
-			}(),
-			"inverse": func() any {
-				if spot {
-					return nil
-				}
-				return false
-			}(),
+		var literal36925 map[string]any = map[string]any{
+			"id":             id,
+			"symbol":         symbol,
+			"base":           base,
+			"quote":          quote,
+			"settle":         settle,
+			"baseId":         baseId,
+			"quoteId":        quoteId,
+			"settleId":       nil,
+			"type":           typeVar,
+			"spot":           spot,
+			"margin":         false,
+			"swap":           swap,
+			"future":         future,
+			"option":         false,
+			"active":         true,
+			"contract":       contract,
 			"taker":          taker,
 			"maker":          maker,
 			"contractSize":   nil,
@@ -576,18 +547,29 @@ func (this *Bitflyer) fetchMarketsBody(ch chan AsyncResult[[]MarketInterface], o
 			},
 			"created": nil,
 			"info":    market,
-		})
+		}
+		if spot {
+			literal36925["linear"] = nil
+		} else {
+			literal36925["linear"] = true
+		}
+		if spot {
+			literal36925["inverse"] = nil
+		} else {
+			literal36925["inverse"] = false
+		}
+		result = append(result, literal36925)
 	}
 
 	ch <- AsyncResult[[]MarketInterface]{Value: MarketInterfacesFromList(result)}
 	return nil
 }
-func (this *Bitflyer) ParseBalanceList(response any) map[string]any {
+func (this *Bitflyer) ParseBalanceList(response []any) map[string]any {
 	var result map[string]any = map[string]any{
 		"info": response,
 	}
-	for i := 0; i < GetArrayLength(response); i++ {
-		var balance map[string]any = SafeMapTyped(response, i)
+	for i := 0; i < len(response); i++ {
+		var balance, _ = response[i].(map[string]any)
 		var currencyId *string = this.SafeString(balance, "currency_code")
 		var code *string = this.SafeCurrencyCode(currencyId)
 		var account map[string]any = this.Account()
@@ -618,9 +600,9 @@ func (this *Bitflyer) fetchBalanceBody(ch chan AsyncResult[Balances], optionalAr
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -677,16 +659,19 @@ func (this *Bitflyer) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market MarketInterface = MarketInterfaceFromMap(this.Market(&symbol))
 	var request map[string]any = map[string]any{
-		"product_code": market["id"],
+		"product_code": nil,
+	}
+	if market.Id != nil {
+		request["product_code"] = *market.Id
 	}
 
 	r1 := <-this.PublicGetGetboard(this.Extend(request, params))
@@ -695,10 +680,10 @@ func (this *Bitflyer) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol 
 	}
 	var orderbook map[string]any = r1.Value
 
-	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderbook, market["symbol"], nil, "bids", "asks", "price", "size"))}
+	ch <- AsyncResult[OrderBook]{Value: OrderBookFromMap(this.ParseOrderBook(orderbook, market.Symbol, nil, "bids", "asks", "price", "size"))}
 	return nil
 }
-func (this *Bitflyer) ParseTicker(ticker any, optionalArgs ...any) Ticker {
+func (this *Bitflyer) ParseTicker(ticker map[string]any, optionalArgs ...any) Ticker {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var symbol *string = this.SafeSymbol(nil, market)
@@ -747,14 +732,14 @@ func (this *Bitflyer) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_code": market["id"],
 	}
@@ -815,13 +800,13 @@ func (this *Bitflyer) ParseTrade(trade any, optionalArgs ...any) Trade {
 	var amountString *string = this.SafeString(trade, "size")
 	var id *string = this.SafeString(trade, "id")
 	var marketResolved map[string]any = this.SafeMarket(nil, market)
-	return this.SafeTrade(map[string]any{
+	var literal59131 map[string]any = map[string]any{
 		"id":           id,
 		"info":         trade,
 		"timestamp":    timestamp,
 		"datetime":     this.Iso8601(timestamp),
 		"symbol":       marketResolved["symbol"],
-		"order":        order,
+		"order":        nil,
 		"type":         nil,
 		"side":         side,
 		"takerOrMaker": nil,
@@ -829,7 +814,11 @@ func (this *Bitflyer) ParseTrade(trade any, optionalArgs ...any) Trade {
 		"amount":       amountString,
 		"cost":         nil,
 		"fee":          nil,
-	}, marketResolved)
+	}
+	if order != nil {
+		literal59131["order"] = *order
+	}
+	return this.SafeTrade(literal59131, marketResolved)
 }
 
 /**
@@ -843,33 +832,30 @@ func (this *Bitflyer) ParseTrade(trade any, optionalArgs ...any) Trade {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
  */
-func (this *Bitflyer) FetchTradesAsync(symbol any, optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Bitflyer) FetchTradesAsync(symbol string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchTradesBody(ch, symbol, optionalArgs...)
+	go this.fetchTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bitflyer) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol any, optionalArgs ...any) any {
+func (this *Bitflyer) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 0, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
-	_ = params
-	if this.Markets == nil {
+	if params == nil {
+		params = map[string]any{}
+	}
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_code": market["id"],
 	}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
 
 	responseRecv := <-this.PublicGetGetexecutions(this.Extend(request, params))
@@ -914,23 +900,23 @@ func (this *Bitflyer) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_code": market["id"],
 	}
 
-	r1 := <-this.PrivateGetGettradingcommission(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	responseReply := <-this.PrivateGetGettradingcommission(this.Extend(request, params))
+	if responseReply.Err != nil {
+		panic(responseReply.Err)
 	}
-	response := r1.Raw
+	var response map[string]any = responseReply.Value
 	//
 	//   {
 	//       commission_rate: '0.0020'
@@ -939,7 +925,7 @@ func (this *Bitflyer) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
 	var fee *float64 = this.SafeNumber(response, "commission_rate")
 
 	ch <- AsyncResult[TradingFeeInterface]{Value: TradingFeeInterfaceFromMap(map[string]any{
-		"info":       response,
+		"info":       responseReply.Raw,
 		"symbol":     market["symbol"],
 		"maker":      fee,
 		"taker":      fee,
@@ -962,44 +948,44 @@ func (this *Bitflyer) fetchTradingFeeBody(ch chan AsyncResult[TradingFeeInterfac
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {object} an [order structure]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitflyer) CreateOrderAsync(symbol string, typeVar string, side string, amount any, optionalArgs ...any) <-chan AsyncResult[Order] {
+func (this *Bitflyer) CreateOrderAsync(symbol string, typeVar string, side string, amount float64, optionalArgs ...any) <-chan AsyncResult[Order] {
 	ch := make(chan AsyncResult[Order], 1)
 	go this.createOrderBody(ch, symbol, typeVar, side, amount, optionalArgs...)
 	return ch
 }
-func (this *Bitflyer) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount any, optionalArgs ...any) any {
+func (this *Bitflyer) createOrderBody(ch chan AsyncResult[Order], symbol string, typeVar string, side string, amount float64, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
 	var request map[string]any = map[string]any{
-		"product_code":     this.MarketId(symbol),
+		"product_code":     this.MarketId(&symbol),
 		"child_order_type": strings.ToUpper(typeVar),
 		"side":             strings.ToUpper(side),
 		"price":            price,
 		"size":             amount,
 	}
 
-	r1 := <-this.PrivatePostSendchildorder(this.Extend(request, params))
-	if r1.Err != nil {
-		panic(r1.Err)
+	resultReply := <-this.PrivatePostSendchildorder(this.Extend(request, params))
+	if resultReply.Err != nil {
+		panic(resultReply.Err)
 	}
-	result := r1.Raw
+	var result map[string]any = resultReply.Value
 	// { "status": - 200, "error_message": "Insufficient funds", "data": null }
 	var id *string = this.SafeString(result, "child_order_acceptance_id")
 
 	ch <- AsyncResult[Order]{Value: this.SafeOrder(map[string]any{
 		"id":   id,
-		"info": result,
+		"info": resultReply.Raw,
 	})}
 	return nil
 }
@@ -1029,9 +1015,9 @@ func (this *Bitflyer) cancelOrderBody(ch chan AsyncResult[Order], id string, opt
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " cancelOrder() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1065,7 +1051,7 @@ func (this *Bitflyer) ParseOrderStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Bitflyer) ParseOrder(order any, optionalArgs ...any) Order {
+func (this *Bitflyer) ParseOrder(order map[string]any, optionalArgs ...any) Order {
 	var market map[string]any = GetArgMap(optionalArgs, 0, nil)
 	_ = market
 	var timestamp *int64 = this.Parse8601(this.SafeString(order, "child_order_date"))
@@ -1124,28 +1110,28 @@ func (this *Bitflyer) ParseOrder(order any, optionalArgs ...any) Order {
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitflyer) FetchOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bitflyer) FetchOrdersAsync(symbol *string, since *int64, limitArg *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOrdersBody(ch, optionalArgs...)
+	go this.fetchOrdersBody(ch, symbol, since, limitArg, params)
 	return ch
 }
-func (this *Bitflyer) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bitflyer) fetchOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limitArg *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	symbol := GetArg(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit int64 = GetArgInt64(optionalArgs, 2, 100)
+	var limit int64 = 100
+	if limitArg != nil {
+		limit = *limitArg
+	}
 	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchOrders() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1161,13 +1147,9 @@ func (this *Bitflyer) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
 		panic(responseRecv.Err)
 	}
 	var response []any = responseRecv.Value
-	if symbol != nil {
+	var marketSymbol *string = this.SafeString(market, "symbol")
 
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(this.ParseOrders(response, market, since, limit), "symbol", symbol))}
-		return nil
-	}
-
-	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.ParseOrders(response, market, since, limit))}
+	ch <- AsyncResult[[]Order]{Value: OrdersFromList(this.FilterBy(this.ParseOrders(response, market, since, limit), "symbol", marketSymbol))}
 	return nil
 }
 
@@ -1182,35 +1164,35 @@ func (this *Bitflyer) fetchOrdersBody(ch chan AsyncResult[[]Order], optionalArgs
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitflyer) FetchOpenOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bitflyer) FetchOpenOrdersAsync(symbol *string, since *int64, limitArg *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchOpenOrdersBody(ch, optionalArgs...)
+	go this.fetchOpenOrdersBody(ch, symbol, since, limitArg, params)
 	return ch
 }
-func (this *Bitflyer) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bitflyer) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limitArg *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit int64 = GetArgInt64(optionalArgs, 2, 100)
+	var limit int64 = 100
+	if limitArg != nil {
+		limit = *limitArg
+	}
 	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"child_order_state": "ACTIVE",
 	}
 
-	r := <-this.FetchOrdersAsync(symbol, since, limit, this.Extend(request, params))
+	r := <-this.FetchOrdersAsync(symbol, since, &limit, this.Extend(request, params))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes84615 []any = OrdersToList(r.Value)
-	if retRes84615 == nil {
+	var retRes84415 []any = OrdersToList(r.Value)
+	if retRes84415 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes84615)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes84415)}
 	}
 	return nil
 }
@@ -1226,35 +1208,35 @@ func (this *Bitflyer) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], optional
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Order[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
  */
-func (this *Bitflyer) FetchClosedOrdersAsync(optionalArgs ...any) <-chan AsyncResult[[]Order] {
+func (this *Bitflyer) FetchClosedOrdersAsync(symbol *string, since *int64, limitArg *int64, params map[string]any) <-chan AsyncResult[[]Order] {
 	ch := make(chan AsyncResult[[]Order], 1)
-	go this.fetchClosedOrdersBody(ch, optionalArgs...)
+	go this.fetchClosedOrdersBody(ch, symbol, since, limitArg, params)
 	return ch
 }
-func (this *Bitflyer) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], optionalArgs ...any) any {
+func (this *Bitflyer) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol *string, since *int64, limitArg *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit int64 = GetArgInt64(optionalArgs, 2, 100)
+	var limit int64 = 100
+	if limitArg != nil {
+		limit = *limitArg
+	}
 	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	var request map[string]any = map[string]any{
 		"child_order_state": "COMPLETED",
 	}
 
-	r := <-this.FetchOrdersAsync(symbol, since, limit, this.Extend(request, params))
+	r := <-this.FetchOrdersAsync(symbol, since, &limit, this.Extend(request, params))
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var retRes86415 []any = OrdersToList(r.Value)
-	if retRes86415 == nil {
+	var retRes86215 []any = OrdersToList(r.Value)
+	if retRes86215 == nil {
 		ch <- AsyncResult[[]Order]{Value: nil}
 	} else {
-		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes86415)}
+		ch <- AsyncResult[[]Order]{Value: OrdersFromList(retRes86215)}
 	}
 	return nil
 }
@@ -1285,16 +1267,13 @@ func (this *Bitflyer) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
 		panic(ArgumentsRequired(this.Id + " fetchOrder() requires a symbol argument"))
 	}
 
-	r := <-this.FetchOrdersAsync(symbol)
+	r := <-this.FetchOrdersAsync(symbol, nil, nil, map[string]any{})
 	if r.Err != nil {
 		panic(r.Err)
 	}
-	var orders any = nil
-	if r.Value != nil {
-		orders = OrdersToList(r.Value)
-	}
+	var orders []any = OrdersToList(r.Value)
 	var ordersById map[string]any = this.IndexBy(orders, "id")
-	var found map[string]any = SafeMapTyped(ordersById, id)
+	var found, _ = ordersById[id].(map[string]any)
 	if found != nil {
 
 		ch <- AsyncResult[Order]{Value: OrderFromMap(found)}
@@ -1314,28 +1293,23 @@ func (this *Bitflyer) fetchOrderBody(ch chan AsyncResult[Order], id string, opti
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
  */
-func (this *Bitflyer) FetchMyTradesAsync(optionalArgs ...any) <-chan AsyncResult[[]Trade] {
+func (this *Bitflyer) FetchMyTradesAsync(symbol *string, since *int64, limit *int64, params map[string]any) <-chan AsyncResult[[]Trade] {
 	ch := make(chan AsyncResult[[]Trade], 1)
-	go this.fetchMyTradesBody(ch, optionalArgs...)
+	go this.fetchMyTradesBody(ch, symbol, since, limit, params)
 	return ch
 }
-func (this *Bitflyer) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalArgs ...any) any {
+func (this *Bitflyer) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *string, since *int64, limit *int64, params map[string]any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
-	var symbol *string = GetArgStringPtr(optionalArgs, 0, nil)
-	_ = symbol
-	var since *int64 = GetArgInt64Ptr(optionalArgs, 1, nil)
-	_ = since
-	var limit *int64 = GetArgInt64Ptr(optionalArgs, 2, nil)
-	_ = limit
-	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
-	_ = params
+	if params == nil {
+		params = map[string]any{}
+	}
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchMyTrades() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1345,7 +1319,7 @@ func (this *Bitflyer) fetchMyTradesBody(ch chan AsyncResult[[]Trade], optionalAr
 		"product_code": market["id"],
 	}
 	if limit != nil {
-		request["count"] = limit
+		request["count"] = *limit
 	}
 
 	responseRecv := <-this.PrivateGetGetexecutions(this.Extend(request, params))
@@ -1396,9 +1370,9 @@ func (this *Bitflyer) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	if symbols == nil {
 		panic(ArgumentsRequired(this.Id + " fetchPositions() requires a `symbols` argument, exactly one symbol in an array"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1411,7 +1385,7 @@ func (this *Bitflyer) fetchPositionsBody(ch chan AsyncResult[[]Position], option
 	if r1.Err != nil {
 		panic(r1.Err)
 	}
-	response := r1.Value
+	var response []any = r1.Value
 
 	//
 	//     [
@@ -1447,20 +1421,20 @@ func (this *Bitflyer) fetchPositionsBody(ch chan AsyncResult[[]Position], option
  * @param {string} [params.tag] memo / destination tag, required for currencies in options['withdrawTagRequiredCurrencies']
  * @returns {object} a [transaction structure]{@link https://docs.ccxt.com/?id=transaction-structure}
  */
-func (this *Bitflyer) WithdrawAsync(code string, amount any, address any, optionalArgs ...any) <-chan AsyncResult[Transaction] {
+func (this *Bitflyer) WithdrawAsync(code string, amount float64, address string, optionalArgs ...any) <-chan AsyncResult[Transaction] {
 	ch := make(chan AsyncResult[Transaction], 1)
 	go this.withdrawBody(ch, code, amount, address, optionalArgs...)
 	return ch
 }
-func (this *Bitflyer) withdrawBody(ch chan AsyncResult[Transaction], code string, amount any, address any, optionalArgs ...any) any {
+func (this *Bitflyer) withdrawBody(ch chan AsyncResult[Transaction], code string, amount float64, address string, optionalArgs ...any) any {
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
 	this.CheckAddress(address)
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1468,7 +1442,7 @@ func (this *Bitflyer) withdrawBody(ch chan AsyncResult[Transaction], code string
 	if (code != "JPY") && (code != "USD") && (code != "EUR") {
 		panic(ExchangeError(this.Id + " allows withdrawing JPY, USD, EUR only, " + code + " is not supported"))
 	}
-	var currency map[string]any = this.Currency(code)
+	var currency map[string]any = this.Currency(&code)
 	var request map[string]any = map[string]any{
 		"currency_code": currency["id"],
 		"amount":        amount,
@@ -1516,9 +1490,9 @@ func (this *Bitflyer) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1529,7 +1503,7 @@ func (this *Bitflyer) fetchDepositsBody(ch chan AsyncResult[[]Transaction], opti
 		currency = this.Currency(code)
 	}
 	if limit != nil {
-		request["count"] = limit // default 100
+		request["count"] = *limit // default 100
 	}
 
 	responseRecv := <-this.PrivateGetGetcoinins(this.Extend(request, params))
@@ -1583,9 +1557,9 @@ func (this *Bitflyer) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
@@ -1596,7 +1570,7 @@ func (this *Bitflyer) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], o
 		currency = this.Currency(code)
 	}
 	if limit != nil {
-		request["count"] = limit // default 100
+		request["count"] = *limit // default 100
 	}
 
 	responseRecv := <-this.PrivateGetGetcoinouts(this.Extend(request, params))
@@ -1638,7 +1612,7 @@ func (this *Bitflyer) ParseWithdrawalStatus(status *string) *string {
 	}
 	return this.SafeString(statuses, status, status)
 }
-func (this *Bitflyer) ParseTransaction(transaction any, optionalArgs ...any) Transaction {
+func (this *Bitflyer) ParseTransaction(transaction map[string]any, optionalArgs ...any) Transaction {
 	//
 	// fetchDeposits
 	//
@@ -1687,10 +1661,10 @@ func (this *Bitflyer) ParseTransaction(transaction any, optionalArgs ...any) Tra
 	var typeVar string
 	var status *string = nil
 	var fee map[string]any = nil
-	if InOp(transaction, "fee") {
+	var feeCost *string = this.SafeString(transaction, "fee")
+	if feeCost != nil {
 		typeVar = "withdrawal"
 		status = this.ParseWithdrawalStatus(rawStatus)
-		var feeCost *string = this.SafeString(transaction, "fee")
 		var additionalFee *string = this.SafeString(transaction, "additional_fee")
 		fee = map[string]any{
 			"currency": code,
@@ -1743,14 +1717,14 @@ func (this *Bitflyer) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sym
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
-		r := <-this.LoadMarketsAsync()
+		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var market map[string]any = this.Market(symbol)
+	var market map[string]any = this.Market(&symbol)
 	var request map[string]any = map[string]any{
 		"product_code": market["id"],
 	}
@@ -1770,7 +1744,7 @@ func (this *Bitflyer) fetchFundingRateBody(ch chan AsyncResult[FundingRate], sym
 	ch <- AsyncResult[FundingRate]{Value: this.ParseFundingRate(response, market)}
 	return nil
 }
-func (this *Bitflyer) ParseFundingRate(contract any, optionalArgs ...any) FundingRate {
+func (this *Bitflyer) ParseFundingRate(contract map[string]any, optionalArgs ...any) FundingRate {
 	//
 	//    {
 	//        "current_funding_rate": -0.003750000000
@@ -1807,11 +1781,11 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 	_ = api
 	var method string = GetArgString(optionalArgs, 1, "GET")
 	_ = method
-	params := GetArg(optionalArgs, 2, map[string]any{})
+	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	var apiName string = api[0]
 	var bodySigned *string = nil
-	var headersSigned any = nil
+	var headersSigned map[string]any = nil
 	var request string = "/" + this.Version + "/"
 	if apiName == "private" {
 		request += "me/"
@@ -1829,13 +1803,14 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 	}
 	var url string = this.ImplodeHostname(apiUrl) + request
 	if apiName == "private" {
-		this.CheckRequiredCredentials()
+		this.CheckRequiredCredentials(true)
 		var nonce string = strconv.FormatInt(this.Nonce(), 10)
 		var auth string = nonce + method + request
-		if paramsMap, _ := params.(map[string]any); len(paramsMap) > 0 {
+		if len(params) > 0 {
 			if method != "GET" {
 				var body string = this.Json(params)
-				bodySigned = SafeStringPtr(body)
+				bodySignedStr := body
+				bodySigned = &bodySignedStr
 				auth += body
 			}
 		}
@@ -1846,7 +1821,7 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 			"Content-Type":     "application/json",
 		}
 	}
-	var headersResolved any = headersSigned
+	var headersResolved map[string]any = headersSigned
 	var bodyResolved *string = bodySigned
 	return map[string]any{
 		"url":     url,
@@ -1855,7 +1830,7 @@ func (this *Bitflyer) Sign(path string, optionalArgs ...any) map[string]any {
 		"headers": headersResolved,
 	}
 }
-func (this *Bitflyer) HandleErrors(code int64, reason string, url string, method string, headers any, body string, response any, requestHeaders any, requestBody any) any {
+func (this *Bitflyer) HandleErrors(code int64, reason string, url string, method string, headers map[string]any, body string, response any, requestHeaders map[string]any, requestBody *string) *bool {
 	if response == nil {
 		return nil // fallback to the default error handler
 	}
@@ -1864,7 +1839,7 @@ func (this *Bitflyer) HandleErrors(code int64, reason string, url string, method
 	var errorMessage *string = this.SafeString(response, "error_message")
 	var statusCode *string = this.SafeString(response, "status")
 	if errorMessage != nil {
-		this.ThrowExactlyMatchedException(this.Exceptions["exact"], statusCode, feedback)
+		this.ThrowExactlyMatchedException(this.ExceptionsExact, statusCode, feedback)
 		panic(ExchangeError(feedback))
 	}
 	return nil
@@ -1985,7 +1960,11 @@ func (this *Bitflyer) FetchTrades(symbol string, options ...FetchTradesOptions) 
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchTradesAsync(symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2088,7 +2067,11 @@ func (this *Bitflyer) FetchOrders(options ...FetchOrdersOptions) ([]Order, error
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2114,7 +2097,11 @@ func (this *Bitflyer) FetchOpenOrders(options ...FetchOpenOrdersOptions) ([]Orde
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchOpenOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2140,7 +2127,11 @@ func (this *Bitflyer) FetchClosedOrders(options ...FetchClosedOrdersOptions) ([]
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchClosedOrdersAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}
@@ -2191,7 +2182,11 @@ func (this *Bitflyer) FetchMyTrades(options ...FetchMyTradesOptions) ([]Trade, e
 	for _, opt := range options {
 		opt(&opts)
 	}
-	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, opts.Params)
+	paramsArg := map[string]any{}
+	if opts.Params != nil {
+		paramsArg = *opts.Params
+	}
+	r := <-this.FetchMyTradesAsync(opts.Symbol, opts.Since, opts.Limit, paramsArg)
 	if r.Err != nil {
 		return nil, r.Err
 	}

@@ -791,12 +791,131 @@
                         }
                     }
                 ]
+            },
+            {
+                "description": "spot all-market tickers, json array frames",
+                "input": [],
+                "url": "wss://stream.binance.com:9443/ws/0",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    },
+                    [
+                        {
+                            "e": "24hrMiniTicker",
+                            "E": 1786539510015,
+                            "s": "BTCUSDT",
+                            "c": "64117.99000000",
+                            "o": "64330.60000000",
+                            "h": "64500.00000000",
+                            "l": "63238.00000000",
+                            "v": "14724.65375000",
+                            "q": "940099726.82861850"
+                        }
+                    ],
+                    [
+                        {
+                            "e": "24hrMiniTicker",
+                            "E": 1786539511015,
+                            "s": "BTCUSDT",
+                            "c": "64117.99000000",
+                            "o": "64330.60000000",
+                            "h": "64500.00000000",
+                            "l": "63238.00000000",
+                            "v": "14724.52358000",
+                            "q": "940091352.07886040"
+                        }
+                    ]
+                ],
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIBE",
+                        "params": [
+                            "!miniTicker@arr"
+                        ],
+                        "id": 1
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "BTC/USDT": {
+                            "symbol": "BTC/USDT",
+                            "timestamp": 1786539510015,
+                            "datetime": "2026-08-12T12:58:30.015Z",
+                            "high": 64500,
+                            "low": 63238,
+                            "bid": null,
+                            "bidVolume": null,
+                            "ask": null,
+                            "askVolume": null,
+                            "vwap": 63845.28579007289,
+                            "open": 64330.6,
+                            "close": 64117.99,
+                            "last": 64117.99,
+                            "previousClose": null,
+                            "change": -212.61,
+                            "percentage": -0.3304959070799899,
+                            "average": 64224.29,
+                            "baseVolume": 14724.65375,
+                            "quoteVolume": 940099726.8286185,
+                            "info": {
+                                "e": "24hrMiniTicker",
+                                "E": 1786539510015,
+                                "s": "BTCUSDT",
+                                "c": "64117.99000000",
+                                "o": "64330.60000000",
+                                "h": "64500.00000000",
+                                "l": "63238.00000000",
+                                "v": "14724.65375000",
+                                "q": "940099726.82861850"
+                            },
+                            "indexPrice": null,
+                            "markPrice": null
+                        }
+                    },
+                    {
+                        "BTC/USDT": {
+                            "symbol": "BTC/USDT",
+                            "timestamp": 1786539511015,
+                            "datetime": "2026-08-12T12:58:31.015Z",
+                            "high": 64500,
+                            "low": 63238,
+                            "bid": null,
+                            "bidVolume": null,
+                            "ask": null,
+                            "askVolume": null,
+                            "vwap": 63845.28144297762,
+                            "open": 64330.6,
+                            "close": 64117.99,
+                            "last": 64117.99,
+                            "previousClose": null,
+                            "change": -212.61,
+                            "percentage": -0.3304959070799899,
+                            "average": 64224.29,
+                            "baseVolume": 14724.52358,
+                            "quoteVolume": 940091352.0788604,
+                            "info": {
+                                "e": "24hrMiniTicker",
+                                "E": 1786539511015,
+                                "s": "BTCUSDT",
+                                "c": "64117.99000000",
+                                "o": "64330.60000000",
+                                "h": "64500.00000000",
+                                "l": "63238.00000000",
+                                "v": "14724.52358000",
+                                "q": "940091352.07886040"
+                            },
+                            "indexPrice": null,
+                            "markPrice": null
+                        }
+                    }
+                ]
             }
         ],
         "unWatchTicker": [
             {
                 "description": "spot ticker unsubscribe acknowledged for the symbol",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USDT"
                 ],
@@ -6859,6 +6978,111 @@
                 "sentSkipKeys": [
                     "timestamp",
                     "signature"
+                ]
+            }
+        ],
+        "watchMarkPrices": [
+            {
+                "description": "option mark prices by underlying, json array frames",
+                "disabledRS": "the option id is not in the static markets, so the symbol comes from the binance safeMarket override (createExpiredOptionMarket); the rust base safeSymbol calls the base safeMarket and returns the raw id - enable once rust dispatches venue overrides of safeMarket",
+                "options": {
+                    "defaultType": "option"
+                },
+                "input": [
+                    null,
+                    {
+                        "underlying": "btcusdt"
+                    }
+                ],
+                "url": "wss://fstream.binance.com/market/ws/0",
+                "messages": [
+                    {
+                        "result": null,
+                        "id": 1
+                    },
+                    [
+                        {
+                            "s": "BTC-261225-92000-C",
+                            "mp": "6.476",
+                            "E": 1796728535971,
+                            "e": "markPrice",
+                            "i": "47808.15586957",
+                            "P": "0.000",
+                            "bo": "0.000",
+                            "ao": "15.000",
+                            "bq": "0.00",
+                            "aq": "13.79",
+                            "b": "-1.0",
+                            "a": "1.11235738",
+                            "hl": "750.000",
+                            "ll": "5.000",
+                            "vo": "1.028",
+                            "rf": "0.0267",
+                            "d": "0.00221145",
+                            "t": "-2.28783102",
+                            "g": "0.00000063",
+                            "v": "0.7137093"
+                        }
+                    ]
+                ],
+                "sentMessages": [
+                    {
+                        "method": "SUBSCRIBE",
+                        "params": [
+                            "btcusdt@optionMarkPrice"
+                        ],
+                        "id": 1,
+                        "underlying": "btcusdt"
+                    }
+                ],
+                "parsedResponses": [
+                    {
+                        "BTC/USDT:USDT-261225-92000-C": {
+                            "symbol": "BTC/USDT:USDT-261225-92000-C",
+                            "timestamp": 1796728535971,
+                            "datetime": "2026-12-08T11:15:35.971Z",
+                            "info": {
+                                "s": "BTC-261225-92000-C",
+                                "mp": "6.476",
+                                "E": 1796728535971,
+                                "e": "markPrice",
+                                "i": "47808.15586957",
+                                "P": "0.000",
+                                "bo": "0.000",
+                                "ao": "15.000",
+                                "bq": "0.00",
+                                "aq": "13.79",
+                                "b": "-1.0",
+                                "a": "1.11235738",
+                                "hl": "750.000",
+                                "ll": "5.000",
+                                "vo": "1.028",
+                                "rf": "0.0267",
+                                "d": "0.00221145",
+                                "t": "-2.28783102",
+                                "g": "0.00000063",
+                                "v": "0.7137093"
+                            },
+                            "markPrice": 6.476,
+                            "indexPrice": 47808.15586957,
+                            "bid": null,
+                            "bidVolume": null,
+                            "ask": null,
+                            "askVolume": null,
+                            "high": null,
+                            "low": null,
+                            "open": null,
+                            "close": null,
+                            "last": null,
+                            "change": null,
+                            "percentage": null,
+                            "average": null,
+                            "vwap": null,
+                            "baseVolume": null,
+                            "quoteVolume": null,
+                            "previousClose": null
+                        }
+                    }
                 ]
             }
         ]

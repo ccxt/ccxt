@@ -3,12 +3,11 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub fn testStatus(mut exchange: Value, mut skippedProperties: Value, mut method: Value, mut entry: Value, mut now: Value) {
-    assert!(ccxt::runtime::is_true(&((true))));
+    assert!((true));
 }

@@ -250,7 +250,8 @@ class btcbox extends Exchange {
         list($response1, $response2) = Async\await(Promise\all(array( $promise1, $promise2 )));
         //
         $result2Data = $this->safe_dict($response2, 'data', array());
-        $marketIds = is_array($response1) ? array_keys($response1) : array();
+        $tickersById = $this->extend(array(), $response1);
+        $marketIds = is_array($tickersById) ? array_keys($tickersById) : array();
         $markets = array();
         for ($i = 0; $i < count($marketIds); $i++) {
             $marketId = $marketIds[$i];
@@ -259,7 +260,7 @@ class btcbox extends Exchange {
             $quote = $this->safe_string($symbolParts, 1, '');
             $quoteId = strtolower($quote);
             $id = strtolower($baseCurr);
-            $res = $this->safe_dict($response1, $marketId, array());
+            $res = $this->safe_dict($tickersById, $marketId, array());
             $symbol = $baseCurr . '/' . $quote;
             $fee = ($id === 'BTC') ? $this->parse_number('0.0005') : $this->parse_number('0.0010');
             $details = $this->safe_dict($result2Data, $id, array());
@@ -389,10 +390,11 @@ class btcbox extends Exchange {
             $currency = $this->currency($code);
             $currencyId = $this->safe_string($currency, 'id', '');
             $free = $currencyId . '_balance';
-            if (is_array($response) && array_key_exists($free ?? '', $response)) {
+            $freeValue = $this->safe_string($response, $free);
+            if ($freeValue !== null) {
                 $account = $this->account();
                 $used = $currencyId . '_lock';
-                $account['free'] = $this->safe_string($response, $free);
+                $account['free'] = $freeValue;
                 $account['used'] = $this->safe_string($response, $used);
                 $result[$code] = $account;
             }
@@ -537,7 +539,6 @@ class btcbox extends Exchange {
         $id = $this->safe_string($trade, 'tid');
         $priceString = $this->safe_string($trade, 'price');
         $amountString = $this->safe_string($trade, 'amount');
-        $type = null;
         $side = $this->safe_string($trade, 'type');
         return $this->safe_trade(array(
             'info' => $trade,
@@ -546,7 +547,7 @@ class btcbox extends Exchange {
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $priceString,
@@ -891,7 +892,7 @@ class btcbox extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // resort to defaultErrorHandler
         }

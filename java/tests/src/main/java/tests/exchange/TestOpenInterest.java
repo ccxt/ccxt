@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -16,7 +15,7 @@ import java.util.Map;
 
 
 public class TestOpenInterest extends BaseTest {
-    public static void testOpenInterest(BaseExchange exchange, Object skippedProperties, String method, Object entry)
+    public static void testOpenInterest(BaseExchange exchange, Map<String, Object> skippedProperties, String method, Object entry)
     {
         Map<String, Object> format = new HashMap<String, Object>() {{
             put( "symbol", "BTC/USDT" );
@@ -27,12 +26,12 @@ public class TestOpenInterest extends BaseTest {
             put( "info", new HashMap<String, Object>() {{}} );
         }};
         List<String> emptyAllowedFor = new ArrayList<String>(Arrays.asList("symbol", "timestamp", "openInterestAmount", "openInterestValue", "datetime"));
-        TestSharedMethods.AssertStructure(exchange, skippedProperties, (String) (method), entry, format, emptyAllowedFor);
-        TestSharedMethods.AssertSymbol(exchange, skippedProperties, (String) (method), entry, "symbol");
-        TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, (String) (method), entry);
+        TestSharedMethods.AssertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
+        TestSharedMethods.AssertSymbol(exchange, skippedProperties, method, entry, "symbol");
+        TestSharedMethods.AssertTimestampAndDatetime(exchange, skippedProperties, method, entry);
         //
-        TestSharedMethods.AssertGreater(exchange, skippedProperties, (String) (method), entry, "openInterestAmount", "0");
-        TestSharedMethods.AssertGreater(exchange, skippedProperties, (String) (method), entry, "openInterestValue", "0");
+        TestSharedMethods.AssertGreater(exchange, skippedProperties, method, entry, "openInterestAmount", "0");
+        TestSharedMethods.AssertGreater(exchange, skippedProperties, method, entry, "openInterestValue", "0");
     }
 
 }

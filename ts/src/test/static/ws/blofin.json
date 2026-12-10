@@ -72,7 +72,7 @@
                         "change": -1055.3,
                         "percentage": -1.633593860052415,
                         "average": 64072.2,
-                        "baseVolume": 6371988.2,
+                        "baseVolume": 6371.9882,
                         "quoteVolume": null,
                         "indexPrice": null,
                         "markPrice": null,
@@ -279,7 +279,6 @@
         "unWatchTrades": [
             {
                 "description": "swap trades unsubscribe acknowledged for the symbol; frame shape from a live public channel unsubscribe",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USDT:USDT"
                 ],
@@ -310,7 +309,6 @@
         "unWatchTradesForSymbols": [
             {
                 "description": "swap trades unsubscribe for two symbols in one request, blofin acknowledges each topic separately",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     [
                         "BTC/USDT:USDT",
@@ -355,7 +353,6 @@
         "unWatchOHLCV": [
             {
                 "description": "swap ohlcv 1h unsubscribe, the channel carries blofin's interval name (candle1H)",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "input": [
                     "BTC/USDT:USDT",
                     "1h"
@@ -387,7 +384,6 @@
         "unWatchOHLCVForSymbols": [
             {
                 "description": "swap ohlcv unsubscribe for two symbol/timeframe pairs in one request, acknowledged per topic",
-                "disabledCS": "the c# base leaves the unsubscribe future unresolved - cs/ccxt/base/Exchange.BaseMethods.cs cleanUnsubscription ends with a commented-out `// client.resolve(true, unsubHash);` while ts/src/base/Exchange.ts resolves, so every unWatch* fixture hangs in c# only - pre-existing on master, see lighter.json",
                 "disabledPHP": "the php __call camelCase to snake_case fallback splits only on [a-z0-9][A-Z], so unWatchOHLCVForSymbols is looked up as un_watch_ohlcvfor_symbols instead of the transpiled un_watch_ohlcv_for_symbols - pre-existing harness limitation, no other ws fixture covers *OHLCVForSymbols",
                 "input": [
                     [
@@ -1022,7 +1018,6 @@
         "watchOrdersForSymbols": [
             {
                 "description": "updates for an unrequested symbol do not bring back already-returned orders",
-                "disabledRS": "the rust client keeps the results stored for the other hashes of a multi-hash watch, so a frame that updates two requested symbols is returned again by the next read in place of the following frame - needs a rust runtime fix (take_settled), not a blofin one",
                 "input": [
                     [
                         "BTC/USDT:USDT",

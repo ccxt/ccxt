@@ -32,6 +32,7 @@ public partial class polymarket : PredictionExchange
                 { "createMarketBuyOrderWithCost", true },
                 { "createOrder", true },
                 { "createOrders", true },
+                { "deposit", true },
                 { "fetchBalance", true },
                 { "fetchCurrencies", false },
                 { "fetchDeposits", false },
@@ -56,6 +57,9 @@ public partial class polymarket : PredictionExchange
                 { "fetchTradingFee", true },
                 { "fetchWithdrawals", false },
                 { "prediction", true },
+                { "redeemPosition", true },
+                { "redeemPositions", true },
+                { "transfer", true },
                 { "watchMyTrades", true },
                 { "watchOrderBook", true },
                 { "watchOrders", true },
@@ -75,6 +79,9 @@ public partial class polymarket : PredictionExchange
                     { "gamma", "https://gamma-api.polymarket.com" },
                     { "clob", "https://clob.polymarket.com" },
                     { "data", "https://data-api.polymarket.com" },
+                    { "relayer", "https://relayer-v2.polymarket.com" },
+                    { "perps", "https://api.perpetuals.polymarket.com/v1" },
+                    { "rpc", "https://polygon.drpc.org" },
                     { "ws", "wss://ws-subscriptions-clob.polymarket.com/ws/market" },
                     { "wsUser", "wss://ws-subscriptions-clob.polymarket.com/ws/user" },
                 } },
@@ -479,7 +486,52 @@ public partial class polymarket : PredictionExchange
                             { "v1/positions/combos", new Dictionary<string, object>() {
                                 { "cost", 1 },
                             } },
+                            { "v2/positions", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
                             { "value", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                        } },
+                    } },
+                } },
+                { "perps", new Dictionary<string, object>() {
+                    { "public", new Dictionary<string, object>() {
+                        { "post", new Dictionary<string, object>() {
+                            { "account/internal-transfer", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                        } },
+                    } },
+                } },
+                { "rpc", new Dictionary<string, object>() {
+                    { "public", new Dictionary<string, object>() {
+                        { "post", new Dictionary<string, object>() {
+                            { "call", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                        } },
+                    } },
+                } },
+                { "relayer", new Dictionary<string, object>() {
+                    { "public", new Dictionary<string, object>() {
+                        { "get", new Dictionary<string, object>() {
+                            { "deployed", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                            { "v1/account/transactions/params", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                        } },
+                    } },
+                    { "private", new Dictionary<string, object>() {
+                        { "get", new Dictionary<string, object>() {
+                            { "v1/account/transactions/{id}", new Dictionary<string, object>() {
+                                { "cost", 1 },
+                            } },
+                        } },
+                        { "post", new Dictionary<string, object>() {
+                            { "submit", new Dictionary<string, object>() {
                                 { "cost", 1 },
                             } },
                         } },
@@ -513,6 +565,8 @@ public partial class polymarket : PredictionExchange
                     { "not enough balance / allowance", typeof(InsufficientFunds) },
                     { "invalid signature", typeof(AuthenticationError) },
                     { "api key not found", typeof(AuthenticationError) },
+                    { "invalid authorization", typeof(AuthenticationError) },
+                    { "quota exceeded", typeof(RateLimitExceeded) },
                 } },
                 { "broad", new Dictionary<string, object>() {
                     { "No orderbook exists", typeof(BadSymbol) },
@@ -559,6 +613,21 @@ public partial class polymarket : PredictionExchange
                 { "builder", "0xea409de8b037bb6ac664b6d12d6831b03cb04a37" },
                 { "builderFee", true },
                 { "feeRate", 0 },
+                { "relayerApiKey", null },
+                { "relayerApiKeyAddress", null },
+                { "builderApiKey", null },
+                { "builderSecret", null },
+                { "builderPassphrase", null },
+                { "collateralAddress", "0xC011a7E12a19f7B1f670d46F03B03f3342E82DFB" },
+                { "conditionalTokensAddress", "0x4D97DCd97eC945f40cF65F87097ACe5EA0476045" },
+                { "ctfCollateralAdapter", "0xAdA100Db00Ca00073811820692005400218FcE1f" },
+                { "negRiskCtfCollateralAdapter", "0xadA2005600Dec949baf300f4C6120000bDB6eAab" },
+                { "depositWalletFactory", "0x00000000000Fb5C9ADea0298D729A0CB3823Cc07" },
+                { "safeMultiSend", "0xA238CBeb142c10Ef7Ad8442C6D1f9E89e07e7761" },
+                { "protocolV2Router", "0x12121212006e4CD160D18e3f00711DA5c3372600" },
+                { "positionManager", "0x006F54F7f9A22e0000CC2AB60031000000ae9fEF" },
+                { "perpsDepositContract", "0xDCa4af75705dbB50f62437045afF9921947917d2" },
+                { "redeemBatchSize", 20 },
             } },
         });
     }
@@ -580,28 +649,28 @@ public partial class polymarket : PredictionExchange
     public async override Task<List<ccxt.MarketInterface>> FetchMarkets(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        IList<object> queries = (IList<object>)(this.parseSearchQueries(parameters));
+        List<object> queries = this.parseSearchQueries(parameters);
         Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"query", "queries"});
         int queriesLength = (queries?.Count ?? 0);
-        List<object> rawEvents = new List<object>() {};
+        IReadOnlyList<object> rawEvents = new List<object>() {};
         if (queriesLength > 0)
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsBySearch(queries, rest));
+            rawEvents = await this.FetchRawEventsBySearch(queries, rest);
         } else
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsList(rest));
+            rawEvents = await this.FetchRawEventsList(rest);
         }
         List<object> flatMarkets = new List<object>() {};
         Dictionary<string, object> eventsDict = new Dictionary<string, object>() {};
         for (int rei = 0; rei < (rawEvents?.Count ?? 0); rei++)
         {
-            object rawEvent = rawEvents[rei];
+            IDictionary<string, object> rawEvent = this.safeDict(rawEvents, rei);
             List<object> ccxtMarkets = this.parseEventToMarkets(rawEvent);
             for (int mi = 0; mi < (ccxtMarkets?.Count ?? 0); mi++)
             {
                 flatMarkets.Add(ccxtMarkets[mi]);
             }
-            Dictionary<string, object> parsedEvent = this.parseEvent(rawEvent);
+            Dictionary<string, object> parsedEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawEvent));
             string? eventSlug = this.safeString(rawEvent, "slug");
             if (((eventSlug != null)) && (eventSlug != ""))
             {
@@ -652,12 +721,12 @@ public partial class polymarket : PredictionExchange
         {
             eventsStatus = null;
         }
-        IDictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages"});
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"limit", "sort", "status", "searchIn", "eventId", "slug", "query", "queries", "searchPageSize", "maxSearchPages"});
         Dictionary<string, object> seen = new Dictionary<string, object>() {};
-        List<object> rawEvents = new List<object>() {};
+        List<Dictionary<string, object>> rawEvents = new List<Dictionary<string, object>>() {};
         for (int qi = 0; qi < (queries?.Count ?? 0); qi++)
         {
-            string? q = ((string)(queries != null && qi < queries.Count ? queries[qi] : null));
+            string? q = ((string)queries[qi]);
             Dictionary<string, object> baseRequest = new Dictionary<string, object>() {
                 { "q", q },
                 { "limit_per_type", pageSize },
@@ -683,21 +752,21 @@ public partial class polymarket : PredictionExchange
             if ((resultLimit != null))
             {
                 Int64? limitPages = this.parseToInt(Math.Ceiling(Convert.ToDouble(((double?)resultLimit / pageSize))));
-                if ((totalPages != null && (limitPages == null || limitPages < totalPages)))
+                if (limitPages.GetValueOrDefault() < totalPages)
                 {
                     totalPages = limitPages;
                 }
             } else
             {
                 Int64? optionMaxPages = this.safeInteger(this.options, "maxSearchPages", 5);
-                Int64? maxSearchPages = this.safeInteger(parameters, "maxSearchPages", optionMaxPages);
+                Int64? maxSearchPages = this.parseToInt(this.safeInteger(parameters, "maxSearchPages", optionMaxPages));
                 if ((totalPages != null && (maxSearchPages == null || maxSearchPages < totalPages)))
                 {
                     totalPages = maxSearchPages;
                 }
             }
             List<object> remainingPages = new List<object>() {};
-            for (int p = 2; (p <= totalPages); p++)
+            for (int p = 2; p <= totalPages; p++)
             {
                 remainingPages.Add(p);
             }
@@ -726,7 +795,7 @@ public partial class polymarket : PredictionExchange
             }
             for (int ei = 0; ei < (allEvents?.Count ?? 0); ei++)
             {
-                object rawEvent = allEvents[ei];
+                Dictionary<string, object> rawEvent = ((Dictionary<string, object>)allEvents[ei]);
                 string? eventId = this.safeString(rawEvent, "id");
                 if (((eventId != null) && eventId != "") && !(((eventId != null) && seen.ContainsKey(eventId))))
                 {
@@ -735,7 +804,7 @@ public partial class polymarket : PredictionExchange
                 }
             }
         }
-        return ccxt.BaseExchange.ToDictList(rawEvents);
+        return rawEvents;
     }
 
     /**
@@ -809,7 +878,7 @@ public partial class polymarket : PredictionExchange
         {
             order = "startDate";
         }
-        IDictionary<string, object> rest = this.omit(parameters, new List<object>() {"status", "limit", "sort", "searchIn", "eventId", "slug", "query", "queries", "tags"});
+        Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"status", "limit", "sort", "searchIn", "eventId", "slug", "query", "queries", "tags"});
         Dictionary<string, object> baseRequest = new Dictionary<string, object>() {
             { "limit", pageSize },
             { "order", order },
@@ -824,7 +893,7 @@ public partial class polymarket : PredictionExchange
         if (requestedTagsLength > 1)
         {
             Dictionary<string, object> seen = new Dictionary<string, object>() {};
-            List<object> unioned = new List<object>() {};
+            List<Dictionary<string, object>> unioned = new List<Dictionary<string, object>>() {};
             for (int ti = 0; ti < requestedTagsLength; ti++)
             {
                 Dictionary<string, object> singleTagParams = this.extend(new Dictionary<string, object>() {}, parameters);
@@ -832,7 +901,7 @@ public partial class polymarket : PredictionExchange
                 List<Dictionary<string, object>> tagEvents = await this.FetchRawEventsList(singleTagParams);
                 for (int ei = 0; ei < (tagEvents?.Count ?? 0); ei++)
                 {
-                    object rawEvent = tagEvents[ei];
+                    Dictionary<string, object> rawEvent = tagEvents[ei];
                     string? eventId = this.safeString(rawEvent, "id");
                     if (((eventId != null)) && !(((eventId != null) && seen.ContainsKey(eventId))))
                     {
@@ -841,7 +910,7 @@ public partial class polymarket : PredictionExchange
                     }
                 }
             }
-            return ccxt.BaseExchange.ToDictList(unioned);
+            return unioned;
         }
         if (requestedTagsLength > 0)
         {
@@ -865,15 +934,18 @@ public partial class polymarket : PredictionExchange
         };
         firstPageRequest = this.extend(firstPageRequest, baseRequest);
         List<object> firstPageResponse = await this.gammaPublicGetEvents(firstPageRequest);
-        bool firstPageIsArray = ((firstPageResponse is IList<object>) || (firstPageResponse.GetType().IsGenericType && firstPageResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-        List<object> firstPage = firstPageIsArray ? firstPageResponse : new List<object>() {};
+        List<object> firstPage = new List<object>() {};
+        if (((firstPageResponse is IList<object>) || (firstPageResponse is not null && firstPageResponse.GetType().IsGenericType && firstPageResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        {
+            firstPage = firstPageResponse;
+        }
         int firstPageLength = (firstPage?.Count ?? 0);
         List<object> allRawEvents = new List<object>() {};
         for (int fi = 0; fi < firstPageLength; fi++)
         {
             allRawEvents.Add((firstPage != null && fi < firstPage.Count ? firstPage[fi] : null));
         }
-        if ((pageSize == null || firstPageLength >= pageSize))
+        if (firstPageLength >= pageSize.GetValueOrDefault())
         {
             List<object> offsets = new List<object>() {};
             for (int p = 1; (maxPages > p); p++)
@@ -1001,7 +1073,7 @@ public partial class polymarket : PredictionExchange
         //
         for (int mi = 0; mi < rawMarkets.Count; mi++)
         {
-            object market = rawMarkets[mi];
+            IDictionary<string, object> market = ((IDictionary<string, object>)rawMarkets[mi]);
             string? conditionId = this.safeString(market, "conditionId");
             string? marketId = this.safeString(market, "id");
             string? marketSlug = this.safeString(market, "slug", conditionId);
@@ -1020,34 +1092,19 @@ public partial class polymarket : PredictionExchange
             // Gamma API returns these arrays as JSON-encoded strings
             IList<object> outcomeLabels = new List<object>() {};
             IList<object> clobTokenIds = new List<object>() {};
-            object outcomePrices = new List<object>() {};
-            object parsedOutcomes = JsonHelper.Deserialize(this.safeString(market, "outcomes", "[]"));
-            object parsedTokenIds = JsonHelper.Deserialize(this.safeString(market, "clobTokenIds", "[]"));
-            object parsedPrices = JsonHelper.Deserialize(this.safeString(market, "outcomePrices", "[]"));
-            int? parsedOutcomesLength = null;
+            List<object> outcomePrices = new List<object>() {};
+            List<object> parsedOutcomes = JsonHelper.DeserializeList(this.safeString(market, "outcomes", "[]"));
+            List<object> parsedTokenIds = JsonHelper.DeserializeList(this.safeString(market, "clobTokenIds", "[]"));
+            List<object> parsedPrices = JsonHelper.DeserializeList(this.safeString(market, "outcomePrices", "[]"));
             if ((parsedOutcomes != null))
-            {
-                parsedOutcomesLength = (((IList<object>)(parsedOutcomes))?.Count ?? 0);
-            }
-            int? parsedTokenIdsLength = null;
-            if ((parsedTokenIds != null))
-            {
-                parsedTokenIdsLength = (((IList<object>)(parsedTokenIds))?.Count ?? 0);
-            }
-            int? parsedPricesLength = null;
-            if ((parsedPrices != null))
-            {
-                parsedPricesLength = (((IList<object>)(parsedPrices))?.Count ?? 0);
-            }
-            if (((parsedOutcomes != null)) && ((parsedOutcomesLength != null)))
             {
                 outcomeLabels = (IList<object>)(parsedOutcomes);
             }
-            if (((parsedTokenIds != null)) && ((parsedTokenIdsLength != null)))
+            if ((parsedTokenIds != null))
             {
                 clobTokenIds = (IList<object>)(parsedTokenIds);
             }
-            if (((parsedPrices != null)) && ((parsedPricesLength != null)))
+            if ((parsedPrices != null))
             {
                 outcomePrices = parsedPrices;
             }
@@ -1063,10 +1120,10 @@ public partial class polymarket : PredictionExchange
             List<object> outcomes = new List<object>() {};
             for (int oi = 0; oi < (outcomeLabels?.Count ?? 0); oi++)
             {
-                object outcomeLabel = outcomeLabels[oi];
-                object clobTokenId = (clobTokenIds != null && oi < clobTokenIds.Count ? clobTokenIds[oi] : null);
+                string? outcomeLabel = this.safeString(outcomeLabels, oi);
+                string? clobTokenId = this.safeString(clobTokenIds, oi);
                 double? outcomePrice = this.safeNumber(outcomePrices, oi);
-                if (((clobTokenId == null)) || ((clobTokenId is "")))
+                if (((clobTokenId == null)) || (clobTokenId == ""))
                 {
                     continue;
                 }
@@ -1079,12 +1136,12 @@ public partial class polymarket : PredictionExchange
                     // that is only closed-for-trading (not yet UMA-resolved) still has fractional
                     // prices — don't report a fractional mid as a final settleFraction; leave the
                     // outcome-level fields undefined until a decisive price exists
-                    if ((outcomePrice >= 0.99))
+                    if (outcomePrice >= 0.99)
                     {
                         winnerRaw = true;
                         settleFractionRaw = 1;
                         resolvedOutcome = outcomeHandle;
-                    } else if (isGreaterThanOrEqual(0.01, outcomePrice))
+                    } else if (0.01 >= outcomePrice.Value)
                     {
                         winnerRaw = false;
                         settleFractionRaw = 0;
@@ -1191,7 +1248,7 @@ public partial class polymarket : PredictionExchange
      * @param {string} outcomeSymbol the outcome token id or handle
      * @returns {object} the resolved outcome object
      */
-    public async override Task<Dictionary<string, object>> FetchOutcome(object outcomeSymbol)
+    public async override Task<IDictionary<string, object>> FetchOutcome(string? outcomeSymbol)
     {
         // a bare CLOB token id has no ':' (an outcome handle is always "MARKET:LABEL") and no
         // searchable words — outcomeSearchQuery returns undefined only for id-like inputs, so
@@ -1199,12 +1256,16 @@ public partial class polymarket : PredictionExchange
         // non-ids) and falls through to the search path and its local BadSymbol below.
         // absence must be `< 0` — the php transpiler maps that to `=== false`, while a literal
         // `=== -1` passes through and never matches mb_strpos's false return
-        if ((((string)outcomeSymbol).IndexOf(":", StringComparison.Ordinal) < 0) && ((this.outcomeSearchQuery(outcomeSymbol) == null)))
+        if ((outcomeSymbol.IndexOf(":", StringComparison.Ordinal) < 0) && ((this.outcomeSearchQuery(outcomeSymbol) == null)))
         {
             List<object> response = await this.gammaPublicGetMarkets(new Dictionary<string, object>() {
                 { "clob_token_ids", outcomeSymbol },
             });
-            List<object> rawMarkets = ((response != null)) ? response : new List<object>() {};
+            List<object> rawMarkets = new List<object>() {};
+            if ((response != null))
+            {
+                rawMarkets = response;
+            }
             int rawMarketsLength = (rawMarkets?.Count ?? 0);
             if (rawMarketsLength > 0)
             {
@@ -1218,17 +1279,17 @@ public partial class polymarket : PredictionExchange
                 int ccxtMarketsLength = (ccxtMarkets?.Count ?? 0);
                 for (int i = 0; i < ccxtMarketsLength; i++)
                 {
-                    object mkt = (ccxtMarkets != null && i < ccxtMarkets.Count ? ccxtMarkets[i] : null);
+                    IDictionary<string, object> mkt = this.safeDict(ccxtMarkets, i);
                     if ((mkt == null))
                     {
                         throw new ExchangeError ((this.id + " fetchOutcome() could not resolve mkt")) ;
                     }
-                    this.markets[(string)getValue(mkt, "market")] = mkt;
+                    this.markets[(string)(mkt != null && mkt.ContainsKey("market") ? mkt["market"] : null)] = mkt;
                 }
                 this.populateOutcomes();
                 if ((this.safeDict(this.outcomes_by_id, outcomeSymbol) != null))
                 {
-                    return ccxt.BaseExchange.ToDict(this.safeDict(this.outcomes_by_id, outcomeSymbol));
+                    return this.safeDict(this.outcomes_by_id, outcomeSymbol);
                 }
             }
         }
@@ -1249,7 +1310,7 @@ public partial class polymarket : PredictionExchange
         List<object> tokenIds = new List<object>() {};
         for (int i = 0; i < (outcomeSymbols?.Count ?? 0); i++)
         {
-            string? outcomeSymbol = ((string)(outcomeSymbols != null && i < outcomeSymbols.Count ? outcomeSymbols[i] : null));
+            string? outcomeSymbol = this.safeString(outcomeSymbols, i, "");
             // only id-like symbols (no ':', no searchable words) belong in the by-id batch —
             // see the same gate in fetchOutcome. absence must be `< 0` — the php transpiler
             // maps that to `=== false`, while a literal `=== -1` passes through and never
@@ -1269,9 +1330,9 @@ public partial class polymarket : PredictionExchange
             // token ids are ~78 chars each, so cap the batch to keep the URL under common limits
             Int64? chunkSize = this.safeInteger(this.options, "fetchOutcomesBatchSize", 50);
             Int64 startIndex = 0;
-            while ((startIndex < tokenIdsLength))
+            while (startIndex < tokenIdsLength)
             {
-                Int64 endIndex = this.sum(startIndex, chunkSize);
+                Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
                 if (endIndex > tokenIdsLength)
                 {
                     endIndex = tokenIdsLength;
@@ -1279,7 +1340,8 @@ public partial class polymarket : PredictionExchange
                 List<object> chunk = new List<object>() {};
                 for (Int64 i = startIndex; (i < endIndex); i++)
                 {
-                    chunk.Add((tokenIds != null && i < tokenIds.Count ? tokenIds[(int)i] : null));
+                    string? chunkId = this.safeString(tokenIds, i, "");
+                    chunk.Add(chunkId);
                 }
                 // gamma matches repeated clob_token_ids params — comma-joined ids are rejected
                 // with a validation error, so the list rides through urlencodeWithArrayRepeat
@@ -1293,12 +1355,12 @@ public partial class polymarket : PredictionExchange
                 });
                 for (int i = 0; i < (ccxtMarkets?.Count ?? 0); i++)
                 {
-                    object mkt = ccxtMarkets[i];
+                    IDictionary<string, object> mkt = this.safeDict(ccxtMarkets, i);
                     if ((mkt == null))
                     {
                         throw new ExchangeError ((this.id + " fetchOutcomes() could not resolve mkt")) ;
                     }
-                    this.markets[(string)getValue(mkt, "market")] = mkt;
+                    this.markets[(string)(mkt != null && mkt.ContainsKey("market") ? mkt["market"] : null)] = mkt;
                 }
                 startIndex = this.sum(startIndex, chunkSize);
             }
@@ -1306,12 +1368,13 @@ public partial class polymarket : PredictionExchange
         }
         for (int i = 0; i < (outcomeSymbols?.Count ?? 0); i++)
         {
-            if (!this.hasOutcome((outcomeSymbols != null && i < outcomeSymbols.Count ? outcomeSymbols[i] : null)))
+            string? pendingSymbol = this.safeString(outcomeSymbols, i, "");
+            if (!this.hasOutcome(pendingSymbol))
             {
-                await this.FetchOutcome((outcomeSymbols != null && i < outcomeSymbols.Count ? outcomeSymbols[i] : null));
+                await this.FetchOutcome(pendingSymbol);
             }
         }
-        return ccxt.BaseExchange.ToDict(this.outcomes);
+        return this.outcomes;
     }
 
     /**
@@ -1337,7 +1400,7 @@ public partial class polymarket : PredictionExchange
 }), this.clobPublicGetLastTradePrice(new Dictionary<string, object>() {
     { "token_id", tokenId },
 })};
-        var midpointResponsebookResponselastTradeResponseVariable = new List<object>(await Task.WhenAll(promises));
+        Dictionary<string, object>[] midpointResponsebookResponselastTradeResponseVariable = await Task.WhenAll(promises);
         var midpointResponse = midpointResponsebookResponselastTradeResponseVariable[0];
         var bookResponse = midpointResponsebookResponselastTradeResponseVariable[1];
         var lastTradeResponse = midpointResponsebookResponselastTradeResponseVariable[2];
@@ -1379,7 +1442,7 @@ public partial class polymarket : PredictionExchange
         //         }
         //     }
         //
-        return ccxt.BaseExchange.ToPredictionTicker(this.parsePredictionTicker(response, outcomeObj));
+        return new ccxt.PredictionTicker(this.parsePredictionTicker(response, outcomeObj));
     }
 
     /**
@@ -1401,17 +1464,12 @@ public partial class polymarket : PredictionExchange
             throw new ArgumentsRequired ((this.id + " fetchTickers() requires an outcomes argument — the venue has no all-tickers endpoint; pass the outcome handles or token ids to fetch (discover them via fetchEvents ())")) ;
         }
         // batch-resolve the uncached outcomes (one gamma request per 50 token ids)
-        await this.loadOutcomes(this.toArray(outcomes));
-        List<object> targets = new List<object>() {};
-        for (int oi = 0; oi < (outcomes?.Count ?? 0); oi++)
-        {
-            targets.Add((outcomes != null && oi < outcomes.Count ? outcomes[oi] : null));
-        }
+        await this.loadOutcomes(outcomes);
         Dictionary<string, object> outcomesByTokenId = new Dictionary<string, object>() {};
         List<object> tokenIds = new List<object>() {};
-        for (int i = 0; i < (targets?.Count ?? 0); i++)
+        for (int i = 0; i < (outcomes?.Count ?? 0); i++)
         {
-            IDictionary<string, object> outcomeObj = this.outcome(targets[i]);
+            IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
             string? tokenId = this.safeString(outcomeObj, "outcomeId");
             if (((tokenId != null)) && !(((tokenId != null) && outcomesByTokenId.ContainsKey(tokenId))))
             {
@@ -1423,9 +1481,9 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> result = new Dictionary<string, object>() {};
         int tokenIdsLength = (tokenIds?.Count ?? 0);
         Int64 startIndex = 0;
-        while ((startIndex < tokenIdsLength))
+        while (startIndex < tokenIdsLength)
         {
-            Int64 endIndex = this.sum(startIndex, chunkSize);
+            Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
             if (endIndex > tokenIdsLength)
             {
                 endIndex = tokenIdsLength;
@@ -1434,39 +1492,28 @@ public partial class polymarket : PredictionExchange
             for (Int64 i = startIndex; (i < endIndex); i++)
             {
                 bookParams.Add(new Dictionary<string, object>() {
-                    { "token_id", (tokenIds != null && i < tokenIds.Count ? tokenIds[(int)i] : null) },
+                    { "token_id", this.safeString(tokenIds, i) },
                 });
             }
-            List<object> promises = new List<object> {this.clobPublicPostBooks(bookParams), this.clobPublicPostMidpoints(bookParams), this.clobPublicPostLastTradesPrices(bookParams)};
-            List<object> responses = await promiseAll(promises);
-            object booksResponse = (responses != null && 0 < responses.Count ? responses[0] : null);
-            object midpoints = (responses != null && 1 < responses.Count ? responses[1] : null);
-            object lastTradesResponse = (responses != null && 2 < responses.Count ? responses[2] : null);
-            bool booksIsArray = ((booksResponse is IList<object>) || (booksResponse.GetType().IsGenericType && booksResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            object books = booksIsArray ? booksResponse : new List<object>() {};
-            bool lastTradesIsArray = ((lastTradesResponse is IList<object>) || (lastTradesResponse.GetType().IsGenericType && lastTradesResponse.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            object lastTrades = lastTradesIsArray ? lastTradesResponse : new List<object>() {};
-            Dictionary<string, object> lastTradesByTokenId = new Dictionary<string, object>() {};
-            int lastTradesLength = getArrayLength(lastTrades);
-            for (int li = 0; li < lastTradesLength; li++)
-            {
-                object lastTradeEntry = getValue(lastTrades, li);
-                string? lastTradeTokenId = this.safeString(lastTradeEntry, "token_id");
-                if ((lastTradeTokenId != null))
-                {
-                    lastTradesByTokenId[(string)lastTradeTokenId] = lastTradeEntry;
-                }
-            }
-            int booksLength = getArrayLength(books);
+
+            var hxauTask62594_0 = this.clobPublicPostBooks(bookParams);
+            var hxauTask62594_1 = this.clobPublicPostMidpoints(bookParams);
+            var hxauTask62594_2 = this.clobPublicPostLastTradesPrices(bookParams);
+            await Task.WhenAll(hxauTask62594_0, hxauTask62594_1, hxauTask62594_2);
+            List<object> responses = new List<object> { hxauTask62594_0.Result, hxauTask62594_1.Result, hxauTask62594_2.Result };
+            IDictionary<string, object> midpoints = this.safeDict(responses, 1);
+            List<object> books = this.safeList(responses, 0, new List<object>() {});
+            Dictionary<string, object> lastTradesByTokenId = this.indexBy(this.safeList(responses, 2, new List<object>() {}), "token_id");
+            int booksLength = books.Count;
             for (int i = 0; i < booksLength; i++)
             {
-                object book = getValue(books, i);
+                IDictionary<string, object> book = ((IDictionary<string, object>)(books != null && i < books.Count ? books[i] : null));
                 string? tokenId = this.safeString(book, "asset_id");
                 if (((tokenId == null)) || !(((tokenId != null) && outcomesByTokenId.ContainsKey(tokenId))))
                 {
                     continue;
                 }
-                object outcomeObj = (outcomesByTokenId.ContainsKey(tokenId) ? outcomesByTokenId[tokenId] : null);
+                IDictionary<string, object> outcomeObj = this.safeDict(outcomesByTokenId, tokenId);
                 string? mid = this.safeString(midpoints, tokenId);
                 Dictionary<string, object> tickerInput = new Dictionary<string, object>() {
                     { "midpoint", new Dictionary<string, object>() {
@@ -1481,7 +1528,7 @@ public partial class polymarket : PredictionExchange
             }
             startIndex = this.sum(startIndex, chunkSize);
         }
-        return ccxt.BaseExchange.ToPredictionTickers(result);
+        return new ccxt.PredictionTickers(result);
     }
 
     /**
@@ -1493,7 +1540,7 @@ public partial class polymarket : PredictionExchange
      * @param {object} [market] the outcome object the ticker belongs to
      * @returns {object} a [prediction ticker structure](https://docs.ccxt.com/#/?id=prediction-ticker-structure)
      */
-    public override Dictionary<string, object> parsePredictionTicker(object ticker, object market = null)
+    public override Dictionary<string, object> parsePredictionTicker(IDictionary<string, object> ticker, IDictionary<string, object> market = null)
     {
         //
         //     {
@@ -1536,8 +1583,8 @@ public partial class polymarket : PredictionExchange
         int bidsLength = (bids?.Count ?? 0);
         int asksLength = (asks?.Count ?? 0);
         // the CLOB book endpoint returns levels sorted away from the touch (bids ascending, asks descending), so the best level is the last entry
-        object bestBid = (bidsLength > 0) ? (bids != null && (bidsLength - 1) < bids.Count ? bids[(bidsLength - 1)] : null) : null;
-        object bestAsk = (asksLength > 0) ? (asks != null && (asksLength - 1) < asks.Count ? asks[(asksLength - 1)] : null) : null;
+        IDictionary<string, object> bestBid = (bidsLength > 0) ? this.safeDict(bids, (bidsLength - 1)) : null;
+        IDictionary<string, object> bestAsk = (asksLength > 0) ? this.safeDict(asks, (asksLength - 1)) : null;
         // book.last_trade_price is market-level and denominated in whichever token traded last —
         // on the complementary token it is the OTHER side's price, so only the per-token
         // last-trade-price endpoint value is usable here; that endpoint reports "0" for a
@@ -1553,7 +1600,7 @@ public partial class polymarket : PredictionExchange
         double? quoteVolume = null;
         if ((market != null))
         {
-            quoteVolume = this.safeNumber2(getValue(market, "info"), "volume24hr", "volume");
+            quoteVolume = this.safeNumber2(this.safeDict(market, "info"), "volume24hr", "volume");
         }
         return this.safePredictionTicker(new Dictionary<string, object>() {
             { "outcome", outcome },
@@ -1623,7 +1670,7 @@ public partial class polymarket : PredictionExchange
         //
         Int64? timestamp = this.safeInteger(response, "timestamp");
         ccxt.OrderBook orderbook = this.parseOrderBook(response, this.safeOutcomeSymbol(outcome, outcomeObj), timestamp, "bids", "asks", "price", "size");
-        return ccxt.BaseExchange.ToPredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
+        return new ccxt.PredictionOrderBook(this.safePredictionOrderBook(ccxt.BaseExchange.FromOrderBook(orderbook), outcomeObj));
     }
 
     /**
@@ -1641,7 +1688,7 @@ public partial class polymarket : PredictionExchange
     public async override Task<List<ccxt.OHLCV>> FetchOHLCV(string outcome, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
-        object limitVar = limit;
+        Int64? limitVar = limit;
         // hoisted keys list: chaining join onto Object.keys breaks the python transpiler
         timeframeVar ??= "1m";
         parameters ??= new Dictionary<string, object>();
@@ -1654,34 +1701,39 @@ public partial class polymarket : PredictionExchange
         string? tokenId = this.safeString(outcomeObj, "outcomeId");
         Int64? fidelityMin = this.safeInteger(this.timeframes, timeframeVar, 1); // fidelity in minutes
         Int64 nowS = this.seconds();
-        object startS = null;
-        object endS = nowS;
+        Int64? startS = this.parseToInt(0);
+        Int64? endS = this.parseToInt(nowS);
         if ((since != null))
         {
             startS = this.parseToInt(((double?)since / 1000));
             if ((limitVar != null))
             {
-                object endBound = this.sum(startS, ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(limitVar, fidelityMin), 60));
-                endS = (isLessThan(endBound, nowS)) ? endBound : nowS;
+                Int64? endBound = this.parseToInt(this.sum(startS, ((limitVar * fidelityMin) * 60)));
+                endS = (((endBound == null || endBound < nowS))) ? endBound : nowS;
             }
         } else
         {
-            object barCount = ((limitVar != null)) ? limitVar : 100;
-            startS = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(nowS, (((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(barCount, fidelityMin), 60)));
+            if ((limitVar != null))
+            {
+                startS = this.parseToInt((nowS - (((limitVar * fidelityMin) * 60))));
+            } else
+            {
+                startS = this.parseToInt((nowS - (((100 * fidelityMin) * 60))));
+            }
         }
         // the venue rejects startTs/endTs spans over 15 days ("interval is too long")
         // regardless of fidelity, so clamp the window to the cap: keep the requested
         // `since` anchor (oldest chunk first, consistent with since/limit paging),
         // or the most recent window when no `since` was given
         Int64? maxWindow = this.safeInteger(this.options, "maxPricesHistoryWindow", 1296000);
-        if (isGreaterThan((((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(endS, startS)), maxWindow))
+        if ((endS - startS) > maxWindow.GetValueOrDefault())
         {
             if ((since != null))
             {
-                endS = this.sum(startS, maxWindow);
+                endS = this.parseToInt(this.sum(startS, maxWindow));
             } else
             {
-                startS = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? (hx4x.GetType() == typeof(Int64) ? (object)((Int64)hx4x - (Int64)hx4y) : hx4x.GetType() == typeof(double) ? (object)((double)hx4x - Convert.ToDouble(hx4y)) : null) : null))(endS, maxWindow);
+                startS = this.parseToInt((endS - maxWindow));
             }
         }
         Dictionary<string, object> request = new Dictionary<string, object>() {
@@ -1702,6 +1754,10 @@ public partial class polymarket : PredictionExchange
         // Client-side bucket aggregation: snap each tick to its candle boundary and
         // build open/high/low/close/volume. Assumes history is sorted ascending by time.
         Int64? resolutionMs = ((fidelityMin * 60) * 1000);
+        if ((resolutionMs == null || resolutionMs <= 0))
+        {
+            throw new BadRequest ((this.id + " fetchOHLCV() invalid timeframe resolution")) ;
+        }
         Dictionary<string, object> buckets = new Dictionary<string, object>() {};
         for (int i = 0; i < (history?.Count ?? 0); i++)
         {
@@ -1727,16 +1783,33 @@ public partial class polymarket : PredictionExchange
                 buckets[(string)bucketKey] = new List<object>() {snappedMs, price, price, price, price, vol};
             } else
             {
-                List<object> candle = this.safeList(buckets, bucketKey, new List<object>() {});
-                ((List<object>)candle)[Convert.ToInt32(2)] = mathMax((candle != null && 2 < candle.Count ? candle[2] : null), price); // high
-                ((List<object>)candle)[Convert.ToInt32(3)] = mathMin((candle != null && 3 < candle.Count ? candle[3] : null), price); // low
-                ((List<object>)candle)[Convert.ToInt32(4)] = price; // close (last tick wins)
+                double? prevVol = this.safeNumber((bucketKey != null && buckets.ContainsKey(bucketKey) ? buckets[bucketKey] : null), 5);
+                object candleVol = prevVol;
                 if ((vol != null))
                 {
-                    object prevVol = (candle != null && 5 < candle.Count ? candle[5] : null);
-                    ((List<object>)candle)[Convert.ToInt32(5)] = ((prevVol == null)) ? vol : this.sum(prevVol, vol); // volume
+                    if ((prevVol == null))
+                    {
+                        candleVol = vol;
+                    } else
+                    {
+                        candleVol = this.sum(prevVol, vol);
+                    }
                 }
-                buckets[(string)bucketKey] = candle; // reassign after mutation, php arrays are value types
+                double? open = this.safeNumber((bucketKey != null && buckets.ContainsKey(bucketKey) ? buckets[bucketKey] : null), 1);
+                double? high = price;
+                double? prevHigh = this.safeNumber((bucketKey != null && buckets.ContainsKey(bucketKey) ? buckets[bucketKey] : null), 2);
+                if (((prevHigh != null)) && ((price != null)) && (prevHigh.Value > price.Value))
+                {
+                    high = prevHigh;
+                }
+                double? low = price;
+                double? prevLow = this.safeNumber((bucketKey != null && buckets.ContainsKey(bucketKey) ? buckets[bucketKey] : null), 3);
+                if (((prevLow != null)) && ((price != null)) && (price.Value > prevLow.Value))
+                {
+                    low = prevLow;
+                }
+                // close is the last tick
+                buckets[(string)bucketKey] = new List<object>() {snappedMs, open, high, low, price, candleVol};
             }
         }
         List<object> bucketKeys = new List<object>(buckets.Keys);
@@ -1747,14 +1820,14 @@ public partial class polymarket : PredictionExchange
         }
         List<object> candles = this.sortBy(unsortedCandles, 0);
         int candlesLength = (candles?.Count ?? 0);
-        if (((limitVar != null)) && (isGreaterThan(candlesLength, limitVar)))
+        if (((limitVar != null)) && (((limitVar == null || candlesLength > limitVar))))
         {
             return ccxt.BaseExchange.ToOHLCVList(this.arraySlice(candles, (-limit)));
         }
         return ccxt.BaseExchange.ToOHLCVList(candles);
     }
 
-    public override IList<object> parseOHLCV(object ohlcv, object market = null)
+    public override IList<object> parseOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         // Unused: fetchOHLCV performs client-side bucket aggregation directly.
         //
@@ -1804,7 +1877,7 @@ public partial class polymarket : PredictionExchange
         //     OK
         //
         bool ok = (response == "OK") || (response == "ok");
-        return ccxt.BaseExchange.ToStatus(new Dictionary<string, object>() {             { "status", ok ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
+        return new ccxt.Status(new Dictionary<string, object>() {             { "status", ok ? "ok" : "maintenance" },             { "updated", null },             { "eta", null },             { "url", null },             { "info", response },         });
     }
 
     /**
@@ -1834,10 +1907,10 @@ public partial class polymarket : PredictionExchange
         //     [ { "market": "0x7976b8...92", "value": 4925662.470476 } ]
         //
         IDictionary<string, object> first = this.safeDict(response, 0, new Dictionary<string, object>() {});
-        return ccxt.BaseExchange.ToPredictionOpenInterest(this.parsePredictionOpenInterest(first, ((object)outcomeObj)));
+        return new ccxt.PredictionOpenInterest(this.parsePredictionOpenInterest(first, ((object)outcomeObj)));
     }
 
-    public override object parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
+    public override Dictionary<string, object> parsePredictionOpenInterest(IDictionary<string, object> interest, object market = null)
     {
         //
         //     { "market": "0x7976b8...92", "value": 4925662.470476 }
@@ -1856,7 +1929,7 @@ public partial class polymarket : PredictionExchange
         openInterest["outcomeId"] = this.safeString(market, "outcomeId");
         openInterest["market"] = this.safeString(market, "market");
         openInterest.Remove("symbol");
-        return ((object)openInterest);
+        return openInterest;
     }
 
     /**
@@ -1882,7 +1955,16 @@ public partial class polymarket : PredictionExchange
         //
         string? baseFeeBps = this.safeString(response, "base_fee");
         double? rate = ((baseFeeBps != null)) ? this.parseNumber(Precise.stringDiv(baseFeeBps, "10000")) : null;
-        return ccxt.BaseExchange.ToPredictionTradingFee(((object)new Dictionary<string, object>() {             { "info", response },             { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },             { "outcomeId", this.safeString(outcomeObj, "outcomeId") },             { "market", this.safeString(outcomeObj, "market") },             { "maker", rate },             { "taker", rate },             { "percentage", true },             { "tierBased", false },         }));
+        return new ccxt.PredictionTradingFee(new Dictionary<string, object>() {
+            { "info", response },
+            { "outcome", this.safeOutcomeSymbol(null, ((object)outcomeObj)) },
+            { "outcomeId", this.safeString(outcomeObj, "outcomeId") },
+            { "market", this.safeString(outcomeObj, "market") },
+            { "maker", rate },
+            { "taker", rate },
+            { "percentage", true },
+            { "tierBased", false },
+        });
     }
 
     /**
@@ -1917,7 +1999,7 @@ public partial class polymarket : PredictionExchange
         };
         request["limit"] = this.safeInteger(this.options, "tradesPageSize", 500);
         List<object> response = await this.dataPublicGetTrades(this.extend(request, parameters));
-        List<object> rawTrades = ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? response : this.safeList(response, "data", new List<object>() {});
+        List<object> rawTrades = ((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? response : this.safeList(response, "data", new List<object>() {});
         List<object> filteredTrades = new List<object>() {};
         for (int i = 0; i < (rawTrades?.Count ?? 0); i++)
         {
@@ -1930,7 +2012,7 @@ public partial class polymarket : PredictionExchange
         }
         // the trades are already narrowed to this outcome by asset id above;
         // parsePredictionTrade resolves the outcome from each trade's asset id
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(filteredTrades, null, since, limit));
+        return this.parsePredictionTrades(filteredTrades, null, since, limit);
     }
 
     /**
@@ -1956,8 +2038,8 @@ public partial class polymarket : PredictionExchange
             request["asset_id"] = this.safeString(outcomeObj, "outcomeId");
         }
         Dictionary<string, object> response = await this.clobPrivateGetDataTrades(this.extend(request, parameters));
-        object rawTrades = ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))) ? response : this.safeList(response, "data", new List<object>() {});
-        return ccxt.BaseExchange.ToPredictionTradeList(this.parsePredictionTrades(this.toArray(rawTrades), outcomeObj, since, limit));
+        IList<object> rawTrades = (response is IList<object> hxList86653) ? hxList86653 : this.safeList(response, "data", new List<object>() {});
+        return this.parsePredictionTrades(rawTrades, outcomeObj, since, limit);
     }
 
     /**
@@ -1977,13 +2059,13 @@ public partial class polymarket : PredictionExchange
         // the /data/trades endpoint has no order filter, so fetch the user's trades and keep
         // the ones where this order was the taker or one of the matched makers
         parameters ??= new Dictionary<string, object>();
-        List<object> trades = ccxt.BaseExchange.FromPredictionTradeList(await this.FetchMyTrades(outcome, null, null, parameters));
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionTrade> trades = await this.FetchMyTrades(outcome, null, null, parameters);
+        List<ccxt.PredictionTrade> result = new List<ccxt.PredictionTrade>() {};
         for (int i = 0; i < (trades?.Count ?? 0); i++)
         {
-            IDictionary<string, object> trade = ((IDictionary<string, object>)trades[i]);
-            IDictionary<string, object> info = this.safeDict(trade, "info", new Dictionary<string, object>() {});
-            bool belongs = ((this.safeString(trade, "order") == id)) || ((this.safeString(info, "taker_order_id") == id));
+            ccxt.PredictionTrade trade = trades[i];
+            IDictionary<string, object> info = (trade.info ?? new Dictionary<string, object>() {});
+            bool belongs = (((!string.IsNullOrEmpty(trade.order) ? trade.order : null) == id)) || ((this.safeString(info, "taker_order_id") == id));
             List<object> makerOrders = this.safeList(info, "maker_orders", new List<object>() {});
             for (int j = 0; j < makerOrders.Count; j++)
             {
@@ -1998,7 +2080,7 @@ public partial class polymarket : PredictionExchange
                 result.Add(trade);
             }
         }
-        return ccxt.BaseExchange.ToPredictionTradeList(this.filterBySinceLimit(result, since, limit));
+        return this.filterBySinceLimit(result, since, limit);
     }
 
     /**
@@ -2010,7 +2092,7 @@ public partial class polymarket : PredictionExchange
      * @param {object} [market] the outcome object the trade belongs to
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
-    public override Dictionary<string, object> parsePredictionTrade(object trade, object market = null)
+    public override Dictionary<string, object> parsePredictionTrade(IDictionary<string, object> trade, IDictionary<string, object> market = null)
     {
         // public data-api trades use 'asset'/'orderId'/'transactionHash'/'timestamp';
         // the private CLOB /data/trades use 'asset_id'/'taker_order_id'/'transaction_hash'/'match_time'
@@ -2029,7 +2111,7 @@ public partial class polymarket : PredictionExchange
             side = rawSide;
         }
         string? assetId = this.safeString2(trade, "asset", "asset_id");
-        object mkt = null;
+        IDictionary<string, object> mkt = null;
         if ((market != null))
         {
             mkt = market;
@@ -2105,7 +2187,7 @@ public partial class polymarket : PredictionExchange
      * @param {object} response the raw balance-allowance response
      * @returns {object} a [balance structure](https://docs.ccxt.com/#/?id=balance-structure)
      */
-    public override Dictionary<string, object> parseBalance(object response)
+    public override Dictionary<string, object> parseBalance(IDictionary<string, object> response)
     {
         Dictionary<string, object> result = new Dictionary<string, object>() {
             { "info", response },
@@ -2141,7 +2223,7 @@ public partial class polymarket : PredictionExchange
         if ((outcomes != null))
         {
             outcomesLength = outcomes?.Count ?? 0;
-            await this.loadOutcomes(this.toArray(outcomes));
+            await this.loadOutcomes(outcomes);
         }
         // no bulk warm-up on the unfiltered path: the positions request is self-contained and
         // labels resolve cache-only via safeOutcome (raw token ids when the cache is cold)
@@ -2158,9 +2240,9 @@ public partial class polymarket : PredictionExchange
         // then filter by the requested outcomes' token ids ourselves
         if ((outcomesLength == 0))
         {
-            return ccxt.BaseExchange.ToPredictionPositionList(this.parsePredictionPositions(positions));
+            return this.parsePredictionPositions(positions);
         }
-        List<object> parsed = this.parsePredictionPositions(positions);
+        List<ccxt.PredictionPosition> parsed = this.parsePredictionPositions(positions);
         Dictionary<string, object> wantedIds = new Dictionary<string, object>() {};
         if ((outcomes == null))
         {
@@ -2169,20 +2251,21 @@ public partial class polymarket : PredictionExchange
         for (int i = 0; i < (outcomes?.Count ?? 0); i++)
         {
             IDictionary<string, object> outcomeObj = this.outcome((outcomes != null && i < outcomes.Count ? outcomes[i] : null));
-            wantedIds[(string)(outcomeObj != null && outcomeObj.ContainsKey("outcomeId") ? outcomeObj["outcomeId"] : null)] = true;
+            string? outcomeId = this.safeString(outcomeObj, "outcomeId", "");
+            wantedIds[(string)outcomeId] = true;
         }
-        List<object> result = new List<object>() {};
+        List<ccxt.PredictionPosition> result = new List<ccxt.PredictionPosition>() {};
         for (int i = 0; i < (parsed?.Count ?? 0); i++)
         {
-            IDictionary<string, object> position = ((IDictionary<string, object>)parsed[i]);
-            IDictionary<string, object> info = this.safeDict(position, "info", new Dictionary<string, object>() {});
+            ccxt.PredictionPosition position = parsed[i];
+            IDictionary<string, object> info = (position.info ?? new Dictionary<string, object>() {});
             string? assetId = this.safeString(info, "asset");
             if (((assetId != null)) && (((assetId != null) && wantedIds.ContainsKey(assetId))))
             {
                 result.Add(position);
             }
         }
-        return ccxt.BaseExchange.ToPredictionPositionList(result);
+        return result;
     }
 
     /**
@@ -2197,8 +2280,8 @@ public partial class polymarket : PredictionExchange
     public async override Task<ccxt.PredictionPosition> FetchPosition(string outcome, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        List<object> positions = ccxt.BaseExchange.FromPredictionPositionList(await this.FetchPositions(new List<object>() {outcome}, parameters));
-        return ccxt.BaseExchange.ToPredictionPosition(this.safeDict(positions, 0));
+        List<ccxt.PredictionPosition> positions = await this.FetchPositions(new List<object>() {outcome}, parameters);
+        return (positions != null && positions.Count > 0) ? positions[0] : default(ccxt.PredictionPosition);
     }
 
     /**
@@ -2210,17 +2293,17 @@ public partial class polymarket : PredictionExchange
      * @param {object} [market] the outcome object the position belongs to
      * @returns {object} a [prediction position structure](https://docs.ccxt.com/#/?id=prediction-position-structure)
      */
-    public override Dictionary<string, object> parsePredictionPosition(object position, object market = null)
+    public override Dictionary<string, object> parsePredictionPosition(IDictionary<string, object> position, IDictionary<string, object> market = null)
     {
         string? tokenId = this.safeString(position, "asset");
         IDictionary<string, object> marketData = this.safeOutcome(tokenId, market);
         double? size = this.safeNumber(position, "size");
         double? entryPrice = this.safeNumber(position, "avgPrice");
         double? curPrice = this.safeNumber(position, "currentPrice");
-        object notional = null;
+        double? notional = null;
         if (((size != null)) && ((curPrice != null)))
         {
-            notional = ((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))(size, curPrice);
+            notional = (size * curPrice);
         }
         return this.safePredictionPosition(new Dictionary<string, object>() {
             { "id", this.safeString(position, "id") },
@@ -2257,6 +2340,844 @@ public partial class polymarket : PredictionExchange
 
     /**
      * @method
+     * @name polymarket#redeemPosition
+     * @description claims a resolved position back to collateral (pUSD) through the gasless relayer
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} [outcome] the outcome token id (or an already-loaded unified outcome) of the resolved position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.conditionId] the market condition id (bytes32 hex) to redeem directly, instead of looking the position up
+     * @param {boolean} [params.negRisk] whether params.conditionId is a negative-risk market, default false
+     * @param {string} [params.version] the protocol of params.conditionId, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    public async virtual Task<Dictionary<string, object>> redeemPosition(object outcome = null, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string? conditionId = this.safeString2(parameters, "conditionId", "condition_id");
+        if ((conditionId != null))
+        {
+            Dictionary<string, object> rest = this.omit(parameters, new List<object>() {"conditionId", "condition_id"});
+            return await this.redeemPositions(null, this.extend(rest, new Dictionary<string, object>() {
+                { "conditionIds", new List<object>() {conditionId} },
+            }));
+        }
+        if ((outcome == null))
+        {
+            throw new ArgumentsRequired ((this.id + " redeemPosition() requires an outcome or a params.conditionId")) ;
+        }
+        Dictionary<string, object> result = await this.redeemPositions(new List<object>() {outcome}, parameters);
+        if ((this.safeString(result, "id") == null))
+        {
+            throw new BadRequest (((this.id + " redeemPosition() found nothing to claim for this outcome (the market is unresolved, the position lost, it was already redeemed, or it was skipped): ") + this.json(result))) ;
+        }
+        return result;
+    }
+
+    /**
+     * @method
+     * @name polymarket#redeemPositions
+     * @description claims every resolved winning position of the wallet back to collateral (pUSD) in one gasless relayer transaction
+     * @see https://docs.polymarket.com/trading/positions/manage
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the redemption to, default is every redeemable position
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string[]} [params.conditionIds] market condition ids (bytes32 hex) to redeem directly, instead of looking the positions up
+     * @param {boolean} [params.negRisk] whether params.conditionIds are negative-risk markets, default false
+     * @param {string} [params.version] the protocol of params.conditionIds, 'v1' (default) or 'v2'
+     * @param {boolean} [params.approve] also approve the redeeming contract for the wallet's outcome tokens in the same transaction, default false
+     * @param {int} [params.maxConditions] the most markets to redeem in this transaction, defaults to options.redeemBatchSize (20); skipped markets do not count towards it, and the markets not yet looked at are counted in the result's remaining
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the positions; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} the relayer transaction: { info, id, status, conditionIds, skipped, remaining }
+     */
+    public async virtual Task<Dictionary<string, object>> redeemPositions(IList<object>? outcomes = null, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.privateKey == null))
+        {
+            throw new ArgumentsRequired ((this.id + " redeemPositions() requires a privateKey")) ;
+        }
+        // the wallet that holds the positions: the deposit wallet or safe, not the signing key's address
+        string? holder = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        if ((holder == null))
+        {
+            throw new ArgumentsRequired ((this.id + " redeemPositions() requires a walletAddress")) ;
+        }
+        string walletAddr = this.ethChecksumAddress(holder);
+        Int64? signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        Int64? sigType = this.parseToInt(signatureType);
+        if (((sigType != 3)) && ((sigType != 2)))
+        {
+            throw new NotSupported ((this.id + " redeemPositions() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to redeem on-chain")) ;
+        }
+        bool? approve = this.safeBool(parameters, "approve", false);
+        Int64? maxConditions = this.safeInteger(parameters, "maxConditions", this.safeInteger(this.options, "redeemBatchSize", 20));
+        // typed lists filled by push: the typed transpilers lose the element type on a reassignment
+        List<object> directIds = this.safeList(parameters, "conditionIds", new List<object>() {});
+        int directIdsLength = directIds.Count;
+        List<object> targets = new List<object>() {};
+        List<object> skipped = new List<object>() {};
+        if (directIdsLength > 0)
+        {
+            bool? directNegRisk = this.safeBool(parameters, "negRisk", false);
+            string? directVersion = this.safeString(parameters, "version", "v1");
+            for (int i = 0; i < directIdsLength; i++)
+            {
+                targets.Add(new Dictionary<string, object>() {
+                    { "conditionId", (directIds != null && i < directIds.Count ? directIds[i] : null) },
+                    { "negRisk", directNegRisk },
+                    { "version", directVersion },
+                });
+            }
+        } else
+        {
+            Dictionary<string, object> found = await this.fetchRedeemableConditions(holder, outcomes);
+            List<object> foundTargets = this.safeList(found, "targets", new List<object>() {});
+            for (int i = 0; i < foundTargets.Count; i++)
+            {
+                targets.Add(foundTargets[i]);
+            }
+            List<object> foundSkipped = this.safeList(found, "skipped", new List<object>() {});
+            for (int i = 0; i < foundSkipped.Count; i++)
+            {
+                skipped.Add(foundSkipped[i]);
+            }
+        }
+        int targetsLength = (targets?.Count ?? 0);
+        List<object> calls = new List<object>() {};
+        List<object> submitted = new List<object>() {};
+        // the cap counts markets that are actually redeemed: a skipped market does not use up a slot.
+        // examined is how many targets were looked at, so the rest is what a later call still has to do
+        Int64 examined = 0;
+        for (int i = 0; i < targetsLength; i++)
+        {
+            int submittedCount = (submitted?.Count ?? 0);
+            if ((maxConditions == null || submittedCount >= maxConditions))
+            {
+                break;
+            }
+            examined = this.sum(examined, 1);
+            IDictionary<string, object> target = ((IDictionary<string, object>)(targets != null && i < targets.Count ? targets[i] : null));
+            string? targetId = this.safeString(target, "conditionId", "");
+            if ((this.safeString(target, "version") == "v2"))
+            {
+                // a protocol v2 redemption names the exact token amount, read from the chain
+                List<object> v2Calls = await this.buildRedeemCallsV2(targetId, walletAddr);
+                int v2CallsLength = (v2Calls?.Count ?? 0);
+                if ((v2CallsLength == 0))
+                {
+                    skipped.Add(new Dictionary<string, object>() {
+                        { "conditionId", targetId },
+                        { "reason", "the wallet holds no tokens of this market" },
+                    });
+                    continue;
+                }
+                if ((approve == true))
+                {
+                    // the router moves the wallet's positions out of the position manager
+                    Dictionary<string, object> v2Approval = this.buildApprovalCall(this.safeString(this.options, "positionManager", ""), this.safeString(this.options, "protocolV2Router", ""));
+                    calls.Add(v2Approval);
+                }
+                for (int j = 0; j < v2CallsLength; j++)
+                {
+                    IDictionary<string, object> v2Call = this.safeDict(v2Calls, j, new Dictionary<string, object>() {});
+                    calls.Add(v2Call);
+                }
+            } else
+            {
+                string adapterKey = "ctfCollateralAdapter";
+                if ((this.safeBool(target, "negRisk", false) == true))
+                {
+                    adapterKey = "negRiskCtfCollateralAdapter";
+                }
+                string? adapterAddr = this.safeString(this.options, adapterKey, "");
+                if ((approve == true))
+                {
+                    // the adapter moves the wallet's outcome tokens out of the conditional tokens contract
+                    Dictionary<string, object> v1Approval = this.buildApprovalCall(this.safeString(this.options, "conditionalTokensAddress", ""), adapterAddr);
+                    calls.Add(v1Approval);
+                }
+                Dictionary<string, object> v1Call = this.buildRedeemCall(targetId, adapterAddr);
+                calls.Add(v1Call);
+            }
+            submitted.Add(targetId);
+        }
+        int submittedLength = (submitted?.Count ?? 0);
+        Int64 remaining = (targetsLength - examined);
+        if ((submittedLength == 0))
+        {
+            return new Dictionary<string, object>() {
+                { "info", null },
+                { "id", null },
+                { "status", null },
+                { "conditionIds", submitted },
+                { "skipped", skipped },
+                { "remaining", remaining },
+            };
+        }
+        Dictionary<string, object> response = await this.submitRelayerCalls(calls, walletAddr, sigType, "Redeem positions", parameters);
+        //
+        //     { "transactionID": "0190b317-a1d3-7bec-9b91-eeb6dcd3a620", "state": "STATE_NEW" }
+        //
+        return new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString(response, "transactionID") },
+            { "status", this.safeString(response, "state") },
+            { "conditionIds", submitted },
+            { "skipped", skipped },
+            { "remaining", remaining },
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#submitRelayerCalls
+     * @description signs a batch of contract calls for the wallet and submits it to the gasless relayer
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {object[]} calls a list of { target, value, data } calls
+     * @param {string} walletAddr the wallet (deposit wallet or safe) that executes the calls
+     * @param {int} sigType 3 for a deposit wallet, 2 for a safe
+     * @param {string} defaultMetadata the note stored with the relayer transaction unless params.metadata is set
+     * @param {object} [params] extra parameters: nonce, deadline, metadata
+     * @returns {object} the raw relayer response
+     */
+    public async virtual Task<Dictionary<string, object>> submitRelayerCalls(IList<object> calls, string walletAddr, Int64? sigType, string defaultMetadata, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        string signerAddr = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
+        string relayerType = ((sigType == 3)) ? "WALLET" : "SAFE";
+        Int64? nonceValue = this.safeInteger(parameters, "nonce");
+        if ((nonceValue == null))
+        {
+            Dictionary<string, object> executeParams = await this.relayerPublicGetV1AccountTransactionsParams(new Dictionary<string, object>() {
+                { "address", signerAddr },
+                { "type", relayerType },
+            });
+            nonceValue = this.safeInteger(executeParams, "nonce");
+        }
+        if ((nonceValue == null))
+        {
+            throw new ExchangeError ((this.id + " could not read the wallet nonce from the relayer")) ;
+        }
+        string? metadata = this.safeString(parameters, "metadata", defaultMetadata);
+        string zeroAddress = "0x0000000000000000000000000000000000000000";
+        Dictionary<string, object> request = new Dictionary<string, object>() {};
+        if ((sigType == 3))
+        {
+            Int64? deadlineValue = this.safeInteger(parameters, "deadline", this.sum(this.seconds(), 600));
+            request = new Dictionary<string, object>() {
+                { "type", relayerType },
+                { "from", signerAddr },
+                { "to", this.safeString(this.options, "depositWalletFactory") },
+                { "nonce", ((object)nonceValue).ToString() },
+                { "signature", this.signDepositWalletBatch(walletAddr, calls, nonceValue, deadlineValue) },
+                { "metadata", metadata },
+                { "depositWalletParams", new Dictionary<string, object>() {
+                    { "depositWallet", walletAddr },
+                    { "deadline", ((object)deadlineValue).ToString() },
+                    { "calls", calls },
+                } },
+            };
+        } else
+        {
+            // a safe runs one call directly, several through a MultiSend delegatecall
+            int callsLength = calls?.Count ?? 0;
+            IDictionary<string, object> firstCall = this.safeDict(calls, 0, new Dictionary<string, object>() {});
+            string safeTo = this.safeString(firstCall, "target");
+            object safeData = this.safeString(firstCall, "data");
+            int safeOperation = 0;
+            if (callsLength > 1)
+            {
+                safeTo = this.safeString(this.options, "safeMultiSend");
+                safeData = this.encodeSafeMultiSend(calls);
+                safeOperation = 1;
+            }
+            request = new Dictionary<string, object>() {
+                { "type", relayerType },
+                { "from", signerAddr },
+                { "to", safeTo },
+                { "proxyWallet", walletAddr },
+                { "data", safeData },
+                { "nonce", ((object)nonceValue).ToString() },
+                { "signature", this.signSafeTransaction(walletAddr, safeTo, safeData, safeOperation, nonceValue) },
+                { "signatureParams", new Dictionary<string, object>() {
+                    { "gasPrice", "0" },
+                    { "operation", safeOperation.ToString() },
+                    { "safeTxnGas", "0" },
+                    { "baseGas", "0" },
+                    { "gasToken", zeroAddress },
+                    { "refundReceiver", zeroAddress },
+                } },
+                { "metadata", metadata },
+            };
+        }
+        Dictionary<string, object> response = await this.relayerPrivatePostSubmit(request);
+        return response;
+    }
+
+    /**
+     * @method
+     * @name polymarket#deposit
+     * @description deposits collateral (pUSD) from the polymarket wallet into the perps account of the same key. this is an on-chain call of the perps deposit contract, signed by the privateKey and sent through the gasless relayer
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @see https://docs.polymarket.com/api-spec/relayer-openapi.yaml
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to deposit
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {boolean} [params.approve] also approve the deposit contract for exactly this amount of collateral in the same transaction, default false
+     * @param {int} [params.signatureType] 2=GNOSIS_SAFE, 3=POLY_1271 (deposit wallet); defaults to options.signatureType
+     * @param {string} [params.funder] the wallet that holds the collateral; defaults to options.funder or walletAddress
+     * @param {string} [params.metadata] a note stored with the relayer transaction
+     * @returns {object} a [transaction structure](https://docs.ccxt.com/#/?id=transaction-structure)
+     */
+    public async virtual Task<Dictionary<string, object>> deposit(string code, double amount, IDictionary<string, object>? parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.privateKey == null))
+        {
+            throw new ArgumentsRequired ((this.id + " deposit() requires a privateKey")) ;
+        }
+        string? holder = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        if ((holder == null))
+        {
+            throw new ArgumentsRequired ((this.id + " deposit() requires a walletAddress")) ;
+        }
+        string walletAddr = this.ethChecksumAddress(holder);
+        Int64? signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3));
+        // parseToInt: php types the value as float, and 3.0 !== 3 is true under strict comparison
+        Int64? sigType = this.parseToInt(signatureType);
+        if (((sigType != 3)) && ((sigType != 2)))
+        {
+            throw new NotSupported ((this.id + " deposit() supports deposit wallets (signatureType 3) and safe wallets (signatureType 2) only, an EOA or a legacy proxy wallet has to deposit on-chain")) ;
+        }
+        // the contract takes raw base units of the collateral token (6 decimals)
+        string precised = this.decimalToPrecision(this.numberToString(amount), TRUNCATE, 6, DECIMAL_PLACES);
+        Int64? baseUnits = this.parseToInt(Precise.stringMul(precised, "1000000"));
+        if ((baseUnits == null || baseUnits <= 0))
+        {
+            throw new BadRequest ((this.id + " deposit() amount must be greater than zero")) ;
+        }
+        string? amountWord = this.intToAbiWord(baseUnits);
+        string signerAddr = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
+        string tokenAddr = this.safeString(this.options, "collateralAddress");
+        string depositContract = this.safeString(this.options, "perpsDepositContract");
+        List<object> calls = new List<object>() {};
+        if ((this.safeBool(parameters, "approve", false) == true))
+        {
+            // approve(address spender, uint256 amount) on the collateral token
+            calls.Add(new Dictionary<string, object>() {
+                { "target", tokenAddr },
+                { "value", "0" },
+                { "data", (("0x095ea7b3" + (this.hexToAbiWord(depositContract))) + amountWord) },
+            });
+        }
+        // deposit(address token, uint256 amount, address to): credits the perps account of the signing key
+        calls.Add(new Dictionary<string, object>() {
+            { "target", depositContract },
+            { "value", "0" },
+            { "data", ((("0xf45346dc" + (this.hexToAbiWord(tokenAddr))) + amountWord) + (this.hexToAbiWord(signerAddr))) },
+        });
+        Dictionary<string, object> response = await this.submitRelayerCalls(calls, walletAddr, sigType, "Deposit to perps", parameters);
+        //
+        //     { "transactionID": "01a24f34-216d-77a7-b731-4cc03bd9f27a", "transactionHash": "0xf427...", "state": "STATE_EXECUTED" }
+        //
+        Int64 timestamp = this.milliseconds();
+        return new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString(response, "transactionID") },
+            { "txid", this.safeString(response, "transactionHash") },
+            { "timestamp", timestamp },
+            { "datetime", this.iso8601(timestamp) },
+            { "network", null },
+            { "address", null },
+            { "addressTo", signerAddr },
+            { "addressFrom", walletAddr },
+            { "tag", null },
+            { "tagTo", null },
+            { "tagFrom", null },
+            { "type", "deposit" },
+            { "amount", this.parseNumber(precised) },
+            { "currency", code },
+            { "status", "pending" },
+            { "updated", null },
+            { "comment", null },
+            { "internal", false },
+            { "fee", null },
+        };
+    }
+
+    /**
+     * @method
+     * @name polymarket#transfer
+     * @description transfers collateral (pUSD) from the perps account of the privateKey to another perps account, the request is signed by the privateKey
+     * @see https://docs.polymarket.com/perps/fund-your-account
+     * @param {string} code the collateral currency code, polymarket only moves pUSD
+     * @param {float} amount the amount to transfer
+     * @param {string} fromAccount not used by polymarket.transfer, the collateral always leaves the perps account of the privateKey
+     * @param {string} toAccount the main address of the receiving perps account
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.label] a reconciliation label, up to 64 bytes
+     * @returns {object} a [transfer structure](https://docs.ccxt.com/#/?id=transfer-structure)
+     */
+    public async override Task<ccxt.TransferEntry> Transfer(string code, double amount, string fromAccount, string toAccount, IDictionary<string, object> parameters = null)
+    {
+        parameters ??= new Dictionary<string, object>();
+        if ((this.privateKey == null))
+        {
+            throw new ArgumentsRequired ((this.id + " transfer() requires a privateKey")) ;
+        }
+        if ((toAccount == null))
+        {
+            throw new ArgumentsRequired ((this.id + " transfer() requires the address of the receiving account as toAccount")) ;
+        }
+        string ownerAddr = this.ethGetAddressFromPrivateKey(this.privateKey);
+        if ((toAccount.ToLower() == ownerAddr.ToLower()))
+        {
+            throw new BadRequest ((this.id + " transfer() cannot send collateral to the account it comes from")) ;
+        }
+        string? tokenAddr = this.safeString(this.options, "collateralAddress");
+        // the amount travels decimalized, truncated to the token precision
+        string precised = this.decimalToPrecision(this.numberToString(amount), TRUNCATE, 6, DECIMAL_PLACES);
+        // the perps api signs operations as an EIP-712 Op over the keccak hash of the msgpack-encoded
+        // positional operation; the label is not part of the signed operation
+        List<object> signable = new List<object>() {"internalTransfer", new List<object>() {ownerAddr, tokenAddr, precised, toAccount}};
+        string? dataHash = this.hashMessage(this.packb(signable));
+        Int64? opTimestamp = this.safeInteger(parameters, "ts", this.milliseconds());
+        Int64? opSalt = this.safeInteger(parameters, "salt", this.randNumber(9));
+        Dictionary<string, object> opDomain = new Dictionary<string, object>() {
+            { "name", "Polymarket" },
+            { "version", "1" },
+            { "chainId", this.safeInteger(this.options, "chainId", 137) },
+        };
+        Dictionary<string, object> opTypes = new Dictionary<string, object>() {
+            { "Op", new List<object>() {new Dictionary<string, object>() {
+    { "name", "data" },
+    { "type", "bytes32" },
+}, new Dictionary<string, object>() {
+    { "name", "salt" },
+    { "type", "uint64" },
+}, new Dictionary<string, object>() {
+    { "name", "ts" },
+    { "type", "uint64" },
+}} },
+        };
+        Dictionary<string, object> opMessage = new Dictionary<string, object>() {
+            { "data", dataHash },
+            { "salt", opSalt },
+            { "ts", opTimestamp },
+        };
+        byte[] encoded = this.ethEncodeStructuredData(opDomain, opTypes, opMessage);
+        Dictionary<string, object> sig = this.signMessage(encoded, this.privateKey);
+        string opSignature = ((("0x" + this.remove0xPrefix((sig != null && sig.ContainsKey("r") ? sig["r"] : null))) + this.remove0xPrefix((sig != null && sig.ContainsKey("s") ? sig["s"] : null))) + this.intToBase16((sig != null && sig.ContainsKey("v") ? sig["v"] : null)));
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "op", new Dictionary<string, object>() {
+                { "type", "internalTransfer" },
+                { "args", new Dictionary<string, object>() {
+                    { "account", ownerAddr },
+                    { "token", tokenAddr },
+                    { "amount", precised },
+                    { "to", toAccount },
+                } },
+            } },
+            { "sig", opSignature.ToLower() },
+            { "salt", opSalt },
+            { "ts", opTimestamp },
+        };
+        string? label = this.safeString(parameters, "label");
+        if ((label != null))
+        {
+            request["label"] = label;
+        }
+        Dictionary<string, object> response = await this.perpsPublicPostAccountInternalTransfer(request);
+        //
+        //     { "status": "ok", "transfer_id": 123 }
+        //
+        return new ccxt.TransferEntry(new Dictionary<string, object>() {
+            { "info", response },
+            { "id", this.safeString(response, "transfer_id") },
+            { "timestamp", opTimestamp },
+            { "datetime", this.iso8601(opTimestamp) },
+            { "currency", code },
+            { "amount", this.parseNumber(precised) },
+            { "fromAccount", ownerAddr },
+            { "toAccount", toAccount },
+            { "status", "ok" },
+        });
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#fetchRedeemableConditions
+     * @description lists the resolved markets where the wallet holds a position that pays out
+     * @see https://docs.polymarket.com/api-reference/wallet/list-positions-for-a-user-or-market
+     * @param {string} holder the wallet that holds the positions
+     * @param {string[]} [outcomes] outcome token ids (or already-loaded unified outcomes) to restrict the list to
+     * @returns {object} { targets: [ { conditionId, negRisk } ], skipped: [ { conditionId, reason } ] }
+     */
+    public async virtual Task<Dictionary<string, object>> fetchRedeemableConditions(object holder, IList<object>? outcomes = null)
+    {
+        Dictionary<string, object> wantedIds = new Dictionary<string, object>() {};
+        int outcomesLength = 0;
+        if ((outcomes != null))
+        {
+            outcomesLength = (outcomes?.Count ?? 0);
+            for (int i = 0; i < outcomesLength; i++)
+            {
+                string? wanted = ((string)(outcomes != null && i < outcomes.Count ? outcomes[i] : null));
+                // gamma only lists closed markets on request, so a resolved outcome that is not in the
+                // cache cannot be loaded by its unified name: a bare token id is taken as it is
+                if (!this.hasOutcome(wanted) && ((wanted?.IndexOf(":", StringComparison.Ordinal) ?? -1) < 0))
+                {
+                    wantedIds[(string)wanted] = true;
+                } else
+                {
+                    IDictionary<string, object> outcomeObj = await this.loadOutcome(wanted);
+                    string wantedId = this.safeString(outcomeObj, "outcomeId", "");
+                    wantedIds[(string)wantedId] = true;
+                }
+            }
+        }
+        Dictionary<string, object> request = new Dictionary<string, object>() {
+            { "user", holder },
+            { "status", "REDEEMABLE" },
+            { "limit", 500 },
+        };
+        Dictionary<string, object> negRiskById = new Dictionary<string, object>() {};
+        List<object> conditionIds = new List<object>() {};
+        Int64? maxPages = this.safeInteger(this.options, "redeemMaxPages", 10);
+        for (int i = 0; i < maxPages.GetValueOrDefault(); i++)
+        {
+            Dictionary<string, object> response = await this.dataPublicGetV2Positions(request);
+            //
+            //     {
+            //         "data": [
+            //             {
+            //                 "proxy_wallet": "0x0346afae2603313d2bbee96b628536c8cbe352a5",
+            //                 "token_id": "82817987717838060565598545003612915467411907641028160465593544124037866683611",
+            //                 "condition_id": "0x76e7094eb23ada51bcd63dda84a344c8729edda41a62f09f289ba1c170434cf8",
+            //                 "current_size": 99.954,
+            //                 "current_price": 0.0,
+            //                 "current_value": 0.0,
+            //                 "status": "REDEEMABLE",
+            //                 "redeemable": true,
+            //                 "negative_risk": true,
+            //                 "outcome": "No",
+            //                 "outcome_index": 1
+            //             }
+            //         ],
+            //         "pagination": { "limit": 500, "offset": 0, "has_more": false, "next_cursor": null }
+            //     }
+            //
+            List<object> rows = this.safeList(response, "data", new List<object>() {});
+            for (int j = 0; j < rows.Count; j++)
+            {
+                IDictionary<string, object> row = this.safeDict(rows, j, new Dictionary<string, object>() {});
+                string tokenId = this.safeString(row, "token_id", "");
+                if ((outcomesLength > 0) && !(((tokenId != null) && (wantedIds?.ContainsKey(tokenId) == true))))
+                {
+                    continue;
+                }
+                // the losing side of a resolved market is listed as redeemable too, but pays nothing
+                double? payout = this.safeNumber(row, "current_value", 0);
+                string? rowConditionId = this.safeString(row, "condition_id");
+                if (((!(payout > 0))) || ((rowConditionId == null)) || (((rowConditionId != null) && negRiskById.ContainsKey(rowConditionId))))
+                {
+                    continue;
+                }
+                negRiskById[(string)rowConditionId] = this.safeBool(row, "negative_risk", false);
+                conditionIds.Add(rowConditionId);
+            }
+            IDictionary<string, object> pagination = this.safeDict(response, "pagination", new Dictionary<string, object>() {});
+            string? nextCursor = this.safeString(pagination, "next_cursor");
+            if (((nextCursor == null)) || (nextCursor == ""))
+            {
+                break;
+            }
+            request["cursor"] = nextCursor;
+        }
+        // the position rows do not say which protocol a market lives on, gamma does
+        Dictionary<string, object> versions = new Dictionary<string, object>() {};
+        int conditionIdsLength = (conditionIds?.Count ?? 0);
+        Int64? chunkSize = this.safeInteger(this.options, "redeemLookupBatchSize", 20);
+        Int64 startIndex = 0;
+        while (startIndex < conditionIdsLength)
+        {
+            Int64? endIndex = this.parseToInt(this.sum(startIndex, chunkSize));
+            if (endIndex > conditionIdsLength)
+            {
+                endIndex = conditionIdsLength;
+            }
+            List<object> chunk = new List<object>() {};
+            for (Int64 i = startIndex; (i < endIndex); i++)
+            {
+                string? chunkId = this.safeString(conditionIds, i, "");
+                chunk.Add(chunkId);
+            }
+            // 'true' as a string: the repeat encoder capitalizes booleans under the C# base
+            List<object> rawMarkets = await this.gammaPublicGetMarkets(new Dictionary<string, object>() {
+                { "condition_ids", chunk },
+                { "closed", "true" },
+                { "limit", chunkSize },
+            });
+            Dictionary<string, object> marketsWrap = new Dictionary<string, object>() {
+                { "markets", rawMarkets },
+            };
+            List<object> marketsList = this.safeList(marketsWrap, "markets", new List<object>() {});
+            for (int i = 0; i < marketsList.Count; i++)
+            {
+                IDictionary<string, object> rawMarket = ((IDictionary<string, object>)marketsList[i]);
+                string? rawConditionId = this.safeString(rawMarket, "conditionId", "");
+                versions[(string)rawConditionId] = this.safeString(rawMarket, "version");
+            }
+            startIndex = this.sum(startIndex, chunkSize);
+        }
+        List<object> targets = new List<object>() {};
+        List<object> skipped = new List<object>() {};
+        for (int i = 0; i < conditionIdsLength; i++)
+        {
+            string? foundId = ((string)(conditionIds != null && i < conditionIds.Count ? conditionIds[i] : null));
+            string? version = this.safeString(versions, foundId);
+            if ((version == "v1") || (version == "v2"))
+            {
+                targets.Add(new Dictionary<string, object>() {
+                    { "conditionId", foundId },
+                    { "negRisk", (foundId != null && negRiskById.ContainsKey(foundId) ? negRiskById[foundId] : null) },
+                    { "version", version },
+                });
+            } else
+            {
+                skipped.Add(new Dictionary<string, object>() {
+                    { "conditionId", foundId },
+                    { "reason", "unknown market version" },
+                });
+            }
+        }
+        return new Dictionary<string, object>() {
+            { "targets", targets },
+            { "skipped", skipped },
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildApprovalCall
+     * @description builds the setApprovalForAll(address operator, bool approved) call that lets a polymarket contract move the wallet's tokens
+     * @param {string} tokenContract the ERC-1155 contract that holds the tokens
+     * @param {string} operatorAddr the contract to approve
+     * @returns {object} a { target, value, data } call
+     */
+    public virtual Dictionary<string, object> buildApprovalCall(string tokenContract, string operatorAddr)
+    {
+        return new Dictionary<string, object>() {
+            { "target", tokenContract },
+            { "value", "0" },
+            { "data", (("0xa22cb465" + (this.hexToAbiWord(operatorAddr))) + (this.intToAbiWord(1))) },
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCall
+     * @description builds the contract call that redeems one resolved CTF market through its collateral adapter
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id (bytes32 hex)
+     * @param {string} adapterAddr the collateral adapter of the market, the negative-risk one for a negative-risk market
+     * @returns {object} a { target, value, data } call
+     */
+    public virtual Dictionary<string, object> buildRedeemCall(string conditionId, string adapterAddr)
+    {
+        string conditionWord = ((string)this.remove0xPrefix(conditionId)).ToLower();
+        if (((conditionId.IndexOf("0x", StringComparison.Ordinal) != 0)) || ((conditionWord.Length != 64)))
+        {
+            throw new BadRequest (((this.id + " redeemPositions() expects a bytes32 hex condition id, got ") + conditionId)) ;
+        }
+        // redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)
+        // with indexSets [1, 2]; the adapter redeems the wallet's whole balance and pays pUSD
+        return new Dictionary<string, object>() {
+            { "target", adapterAddr },
+            { "value", "0" },
+            { "data", ((((((("0x01b7037c" + (this.hexToAbiWord(this.safeString(this.options, "collateralAddress", "")))) + (this.intToAbiWord(0))) + conditionWord) + (this.intToAbiWord(128))) + (this.intToAbiWord(2))) + (this.intToAbiWord(1))) + (this.intToAbiWord(2))) },
+        };
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name polymarket#buildRedeemCallsV2
+     * @description builds the contract calls that redeem one resolved protocol v2 market through the router, one call per outcome the wallet holds
+     * @see https://docs.polymarket.com/migrate/polymarket-v2/contract-integrations
+     * @param {string} conditionId the market condition id as gamma and the data api give it (a bytes31 id in a bytes32 hex word)
+     * @param {string} holder the wallet that holds the positions
+     * @returns {object[]} a list of { target, value, data } calls, empty when the wallet holds nothing
+     */
+    public async virtual Task<List<object>> buildRedeemCallsV2(object conditionId, string holder)
+    {
+        string conditionWord = ((string)this.remove0xPrefix(conditionId)).ToLower();
+        if (((((string)conditionId).IndexOf("0x", StringComparison.Ordinal) != 0)) || ((conditionWord.Length != 64)) || ((((conditionWord == null) ? null : conditionWord.Substring(Math.Min(62, conditionWord.Length))) != "00")))
+        {
+            throw new BadRequest ((string)((this.id + " redeemPositions() expects a protocol v2 condition id (a bytes32 hex word ending in 00), got ") + (conditionId))) ;
+        }
+        // a position id is the condition id with the outcome index (0 = yes, 1 = no) in its last byte
+        string? idPrefix = ((conditionWord == null) ? null : conditionWord.Substring(0, Math.Min(62, conditionWord.Length)));
+        string? holderWord = this.hexToAbiWord(holder);
+        string manager = this.safeString(this.options, "positionManager");
+        string router = this.safeString(this.options, "protocolV2Router");
+        // balanceOfBatch(address[] accounts, uint256[] ids) for both outcomes of the market
+        string balanceCall = (((((((((("0x4e1273f4" + (this.intToAbiWord(64))) + (this.intToAbiWord(160))) + (this.intToAbiWord(2))) + holderWord) + holderWord) + (this.intToAbiWord(2))) + idPrefix) + "00") + idPrefix) + "01");
+        Dictionary<string, object> response = await this.rpcPublicPostCall(new Dictionary<string, object>() {
+            { "jsonrpc", "2.0" },
+            { "id", 1 },
+            { "method", "eth_call" },
+            { "params", new List<object>() {new Dictionary<string, object>() {
+    { "to", manager },
+    { "data", balanceCall },
+}, "latest"} },
+        });
+        //
+        //     { "id": 1, "jsonrpc": "2.0", "result": "0x" + offset word + length word + balance of yes + balance of no }
+        //
+        string resultHex = this.remove0xPrefix(this.safeString(response, "result", ""));
+        if ((resultHex.Length != 256))
+        {
+            throw new ExchangeError (((this.id + " redeemPositions() could not read the position balances from the Polygon node: ") + this.json(response))) ;
+        }
+        string? zeroWord = this.intToAbiWord(0);
+        // the last two words are the balances; slices start at 0 or run to the end, the only
+        // forms that mean the same in every target language
+        string? balancesHex = ((resultHex == null) ? null : resultHex.Substring(Math.Min(128, resultHex.Length)));
+        string? yesBalanceWord = ((balancesHex == null) ? null : balancesHex.Substring(0, Math.Min(64, balancesHex.Length)));
+        string? noBalanceWord = ((balancesHex == null) ? null : balancesHex.Substring(Math.Min(64, balancesHex.Length)));
+        List<object> redeemCalls = new List<object>() {};
+        // redeem(bytes31 conditionId, uint256 outcomeIndex, uint256 amount), one call per outcome held
+        if ((yesBalanceWord != zeroWord))
+        {
+            redeemCalls.Add(new Dictionary<string, object>() {
+                { "target", router },
+                { "value", "0" },
+                { "data", ((("0xd217a3cc" + conditionWord) + (this.intToAbiWord(0))) + yesBalanceWord) },
+            });
+        }
+        if ((noBalanceWord != zeroWord))
+        {
+            redeemCalls.Add(new Dictionary<string, object>() {
+                { "target", router },
+                { "value", "0" },
+                { "data", ((("0xd217a3cc" + conditionWord) + (this.intToAbiWord(1))) + noBalanceWord) },
+            });
+        }
+        return redeemCalls;
+    }
+
+    public virtual string? hexToAbiWord(string hexValue)
+    {
+        // left-pads a hex value (an address or a number already in hex) to one 32-byte abi word
+        string cleaned = ((string)this.remove0xPrefix(hexValue)).ToLower();
+        return ((string?)((object)((cleaned as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0")))));
+    }
+
+    public virtual string? intToAbiWord(object value)
+    {
+        string hexValue = this.intToBase16(value);
+        return this.hexToAbiWord(hexValue);
+    }
+
+    public virtual string? keccakHex(object hexData)
+    {
+        return ((string?)((object)(this.hash(this.base16ToBinary(hexData), keccak, "hex"))));
+    }
+
+    public virtual string? signDigest(string? digestHex, Int64? vOffset)
+    {
+        Dictionary<string, object> sig = this.signHash(("0x" + digestHex), this.privateKey);
+        string signature = ((("0x" + this.remove0xPrefix((sig != null && sig.ContainsKey("r") ? sig["r"] : null))) + this.remove0xPrefix((sig != null && sig.ContainsKey("s") ? sig["s"] : null))) + this.intToBase16(this.sum((sig != null && sig.ContainsKey("v") ? sig["v"] : null), vOffset)));
+        return signature.ToLower();
+    }
+
+    public virtual string? signDepositWalletBatch(string walletAddr, IList<object> calls, Int64? nonceValue, Int64? deadlineValue)
+    {
+        // EIP-712 signature of the deposit wallet owner over a batch of calls. the struct is hashed
+        // by hand from hex words, a nested struct array is not portable across the language codecs.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   Call(address target,uint256 value,bytes data)
+        //   Batch(address wallet,uint256 nonce,uint256 deadline,Call[] calls)Call(address target,uint256 value,bytes data)
+        //   EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)
+        // and the domain is { name: "DepositWallet", version: "1", chainId, verifyingContract: the wallet }
+        string callTypeHash = "84fa2cf05cd88e992eae77e851af68a4ee278dcff6ef504e487a55b3baadfbe5";
+        string batchTypeHash = "712ef66e8362c387e862cabf0923c209db0fa24cfc97d25eccba7c86f3ee1dd3";
+        string domainTypeHash = "8b73c3c69bb8fe3d512ecc4cf759cc79239f7b179b0ffacaa9a75d522b39400f";
+        string nameHash = "d682b529a17cda19aa275f3a050608f9e9401fadd1b0d233d81519972295828b";
+        string versionHash = "c89efdaa54c0f20c7adf612882df0950f5a951637e0307cdcb4c672f298b8bc6";
+        string callHashes = "";
+        for (int i = 0; i < (calls?.Count ?? 0); i++)
+        {
+            IDictionary<string, object> call = this.safeDict(calls, i, new Dictionary<string, object>() {});
+            string? callDataHash = this.keccakHex(this.remove0xPrefix(this.safeString(call, "data")));
+            callHashes = (callHashes + (this.keccakHex((((callTypeHash + (this.hexToAbiWord(this.safeString(call, "target")))) + (this.intToAbiWord(0))) + callDataHash))));
+        }
+        string? structHash = this.keccakHex(((((batchTypeHash + (this.hexToAbiWord(walletAddr))) + (this.intToAbiWord(nonceValue))) + (this.intToAbiWord(deadlineValue))) + (this.keccakHex(callHashes))));
+        Int64? chainIdValue = this.safeInteger(this.options, "chainId", 137);
+        string? domainSeparator = this.keccakHex(((((domainTypeHash + nameHash) + versionHash) + (this.intToAbiWord(chainIdValue))) + (this.hexToAbiWord(walletAddr))));
+        return this.signDigest(this.keccakHex((("1901" + domainSeparator) + structHash)), 0);
+    }
+
+    public virtual string? signSafeTransaction(string safeAddr, string toAddr, object callData, Int64? operationValue, Int64? nonceValue)
+    {
+        // Safe transaction signature of the safe owner: the EIP-712 SafeTx digest is signed as an
+        // eth_sign message (prefixed), which the safe marks by a v of 31/32 instead of 27/28.
+        // the type hashes are keccak256 of these type strings, precomputed:
+        //   EIP712Domain(uint256 chainId,address verifyingContract)
+        //   SafeTx(address to,uint256 value,bytes data,uint8 operation,uint256 safeTxGas,uint256 baseGas,uint256 gasPrice,address gasToken,address refundReceiver,uint256 nonce)
+        string domainTypeHash = "47e79534a245952e8b16893a336b85a3d9ea9fa8c573f3d803afb92a79469218";
+        string safeTxTypeHash = "bb8310d486368db6bd6f849402fdd73ad53d316b5a4b2644ad6efe0f941286d8";
+        string? zeroWord = this.intToAbiWord(0);
+        // value, safeTxGas, baseGas, gasPrice, gasToken and refundReceiver are all zero
+        string? structHash = this.keccakHex(((((((((((safeTxTypeHash + (this.hexToAbiWord(toAddr))) + zeroWord) + (this.keccakHex(this.remove0xPrefix(callData)))) + (this.intToAbiWord(operationValue))) + zeroWord) + zeroWord) + zeroWord) + zeroWord) + zeroWord) + (this.intToAbiWord(nonceValue))));
+        Int64? chainIdValue = this.safeInteger(this.options, "chainId", 137);
+        string? domainSeparator = this.keccakHex(((domainTypeHash + (this.intToAbiWord(chainIdValue))) + (this.hexToAbiWord(safeAddr))));
+        string? digest = this.keccakHex((("1901" + domainSeparator) + structHash));
+        // 0x19 + "Ethereum Signed Message:\n32" in hex
+        string messagePrefix = "19457468657265756d205369676e6564204d6573736167653a0a3332";
+        return this.signDigest(this.keccakHex((messagePrefix + digest)), 4);
+    }
+
+    public virtual string? encodeSafeMultiSend(IList<object> calls)
+    {
+        // multiSend(bytes transactions): each transaction is packed as
+        // uint8 operation (0 = call) | address to | uint256 value | uint256 dataLength | data
+        string packed = "";
+        for (int i = 0; i < (calls?.Count ?? 0); i++)
+        {
+            IDictionary<string, object> call = this.safeDict(calls, i, new Dictionary<string, object>() {});
+            string callData = this.remove0xPrefix(this.safeString(call, "data"));
+            string callTarget = ((string)this.remove0xPrefix(this.safeString(call, "target"))).ToLower();
+            Int64? callDataBytes = this.parseToInt(((double)callData.Length / 2));
+            packed = (((((packed + "00") + callTarget) + (this.intToAbiWord(0))) + (this.intToAbiWord(callDataBytes))) + callData);
+        }
+        Int64? packedBytes = this.parseToInt(((double)packed.Length / 2));
+        // the bytes argument is right-padded to a whole number of 32-byte words (64 hex characters each)
+        Int64? wordCount = this.parseToInt(((double?)((packedBytes + 31)) / 32));
+        Int64? missingBytes = (((wordCount * 32)) - packedBytes);
+        // appended one zero byte at a time: padEnd / a computed padStart are not available in every target language
+        for (int i = 0; i < missingBytes; i++)
+        {
+            packed = (packed + "00");
+        }
+        return ((("0x8d80ff0a" + (this.intToAbiWord(32))) + (this.intToAbiWord(packedBytes))) + packed);
+    }
+
+    /**
+     * @method
      * @name polymarket#fetchOpenOrders
      * @description fetches open resting orders for the authenticated user, optionally filtered by outcome token
      * @see https://docs.polymarket.com/api-reference/trade/get-user-orders
@@ -2279,7 +3200,7 @@ public partial class polymarket : PredictionExchange
         }
         Dictionary<string, object> response = await this.clobPrivateGetDataOrders(this.extend(request, parameters));
         IList<object> orders = (IList<object>)(this.safeList(response, "data", new List<object>() {}));
-        return ccxt.BaseExchange.ToPredictionOrderList(this.parsePredictionOrders(orders, outcomeObj, since, limit));
+        return this.parsePredictionOrders(orders, outcomeObj, since, limit);
     }
 
     /**
@@ -2302,7 +3223,7 @@ public partial class polymarket : PredictionExchange
             { "id", id },
         };
         Dictionary<string, object> response = await this.clobPrivateGetDataOrderId(this.extend(request, parameters));
-        return ccxt.BaseExchange.ToPredictionOrder(this.parsePredictionOrder(response));
+        return new ccxt.PredictionOrder(this.parsePredictionOrder(response));
     }
 
     /**
@@ -2314,7 +3235,7 @@ public partial class polymarket : PredictionExchange
      * @param {object} [market] the outcome object the order belongs to
      * @returns {object} a [prediction order structure](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
-    public override Dictionary<string, object> parsePredictionOrder(object order, object market = null)
+    public override Dictionary<string, object> parsePredictionOrder(IDictionary<string, object> order, IDictionary<string, object> market = null)
     {
         //
         // {
@@ -2423,9 +3344,9 @@ public partial class polymarket : PredictionExchange
         Dictionary<string, object> response = await this.clobPrivatePostOrder(this.safeDict(built, "body"));
         // request echo first so the response's real orderID/status/success win on overlap
         Dictionary<string, object> enriched = this.extend(this.safeDict(built, "request"), response);
-        Dictionary<string, object> order = this.parsePredictionOrder(enriched, ((object)this.safeDict(built, "outcome")));
+        Dictionary<string, object> order = this.parsePredictionOrder(enriched, this.safeDict(built, "outcome"));
         order["info"] = response; // keep info the raw exchange response, not the request echo
-        return ccxt.BaseExchange.ToPredictionOrder(order);
+        return new ccxt.PredictionOrder(order);
     }
 
     /**
@@ -2475,23 +3396,23 @@ public partial class polymarket : PredictionExchange
             requests.Add(this.safeDict(built, "request", new Dictionary<string, object>() {}));
         }
         List<object> response = await this.clobPrivatePostOrders(bodies);
-        List<object> result = new List<object>() {};
-        if (((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        List<ccxt.PredictionOrder> result = new List<ccxt.PredictionOrder>() {};
+        if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
             for (int i = 0; i < (response?.Count ?? 0); i++)
             {
                 // request echo first so the response's real orderID/status win on overlap
-                object rawItem = response[i];
-                Dictionary<string, object> enriched = this.extend((requests != null && i < requests.Count ? requests[i] : null), rawItem);
-                Dictionary<string, object> parsedItem = this.parsePredictionOrder(enriched, ((object)(outcomes != null && i < outcomes.Count ? outcomes[i] : null)));
+                IDictionary<string, object> rawItem = this.safeDict(response, i);
+                Dictionary<string, object> enriched = this.extend(this.safeDict(requests, i), rawItem);
+                Dictionary<string, object> parsedItem = this.parsePredictionOrder(enriched, this.safeDict(outcomes, i));
                 parsedItem["info"] = rawItem; // keep info the raw exchange response
-                result.Add(parsedItem);
+                result.Add(new ccxt.PredictionOrder(parsedItem));
             }
         } else
         {
-            result.Add(this.parsePredictionOrder(response));
+            result.Add(new ccxt.PredictionOrder(this.parsePredictionOrder(this.safeDict(response, 0, new Dictionary<string, object>() {}))));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(result);
+        return result;
     }
 
     /**
@@ -2501,7 +3422,7 @@ public partial class polymarket : PredictionExchange
      * @description builds and signs a single CLOB order request body (shared by createOrder and createOrders)
      * @returns {object} an object with 'body' (the signed order request) and 'outcome' (the resolved outcome)
      */
-    public virtual Dictionary<string, object> buildClobOrderBody(string? outcome, string? type, string? side, double? amount, object price = null, IDictionary<string, object> parameters = null)
+    public virtual Dictionary<string, object> buildClobOrderBody(string? outcome, string? type, string? side, double? amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         // pure builder, no network I/O — intentionally synchronous. a no-op async method
         // transpiles in php to a promise-typed wrapper around a body that returns a plain
@@ -2537,7 +3458,7 @@ public partial class polymarket : PredictionExchange
         {
             orderTypeStr = isMarket ? "FOK" : "GTC";
         }
-        object priceResolved = price;
+        double? priceResolved = price;
         if ((priceResolved == null))
         {
             if (!isMarket)
@@ -2562,7 +3483,8 @@ public partial class polymarket : PredictionExchange
         Int64? signatureType = this.safeInteger2(parameters, "signatureType", "signature_type", this.safeInteger(this.options, "signatureType", 3));
         // the signer/owner is the EOA behind the privateKey; the funder/maker is the proxy or deposit wallet (walletAddress)
         string eoa = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
-        string funder = this.ethChecksumAddress(this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress)));
+        string? funderAddress = this.safeString2(parameters, "funder", "maker", this.safeString(this.options, "funder", this.walletAddress));
+        string funder = this.ethChecksumAddress(funderAddress);
         // the salt defaults to a strictly-increasing millisecond value and the timestamp to the current time; both can be pinned via params for idempotency
         Int64? defaultSalt = this.incrementingNonce(); // hoisted to a named local: nesting the &mut self call inside numberToString breaks the Rust borrow checker
         string? salt = this.safeString(parameters, "salt", this.numberToString(defaultSalt));
@@ -2700,7 +3622,7 @@ public partial class polymarket : PredictionExchange
         return await this.CreateOrder(outcome, "market", "buy", cost, null, request);
     }
 
-    public virtual Dictionary<string, object> polymarketOrderRawAmounts(string? side, object size, object price, string? tickSize, object cost = null)
+    public virtual Dictionary<string, object> polymarketOrderRawAmounts(string? side, object size, object price, string? tickSize, double? cost = null)
     {
         Dictionary<string, object> configs = new Dictionary<string, object>() {
             { "0.1", new Dictionary<string, object>() {
@@ -2760,7 +3682,7 @@ public partial class polymarket : PredictionExchange
         };
     }
 
-    public virtual string? signClobOrder(IDictionary<string, object> message, string exchangeAddress, string domainVersion, object sigType)
+    public virtual string? signClobOrder(IDictionary<string, object> message, string exchangeAddress, string domainVersion, Int64? sigType)
     {
         // param is sigType, not signatureType: the php regex transpiler would rewrite the
         // substring "signatureType" inside the orderTypeString literal below into the local
@@ -2822,18 +3744,44 @@ public partial class polymarket : PredictionExchange
             Dictionary<string, object> eoaSig = this.signMessage(encoded, this.privateKey);
             // lowercase: intToBase16 emits uppercase hex in some target languages, but the
             // signature is case-insensitive bytes and the rest of the hex is lowercase
-            string eoaSignature = ((("0x" + this.remove0xPrefix((eoaSig != null && eoaSig.ContainsKey("r") ? eoaSig["r"] : null))) + this.remove0xPrefix((eoaSig != null && eoaSig.ContainsKey("s") ? eoaSig["s"] : null))) + this.intToBase16((eoaSig != null && eoaSig.ContainsKey("v") ? eoaSig["v"] : null)));
+            string eoaSignature = ((("0x" + this.remove0xPrefix(this.safeString(eoaSig, "r"))) + this.remove0xPrefix(this.safeString(eoaSig, "s"))) + this.intToBase16((eoaSig != null && eoaSig.ContainsKey("v") ? eoaSig["v"] : null)));
             return eoaSignature.ToLower();
         }
         // POLY_1271 — ERC-7739 wrapped signature validated on-chain by the deposit wallet.
         // ethAbiEncode needs portable value types: bytes32 as binary, uint256 as bigint
         // raw hex/decimal strings encode in ethers/JS but throw in the python/php codecs
-        byte[] orderTypeHash = ((byte[])this.hash(this.encode(orderTypeString), keccak, "binary"));
-        byte[] contentsData = this.ethAbiEncode(new List<object>() {"bytes32", "uint256", "address", "address", "uint256", "uint256", "uint256", "uint8", "uint8", "uint256", "bytes32", "bytes32"}, new List<object>() {orderTypeHash, this.convertToBigInt((message != null && message.ContainsKey("salt") ? message["salt"] : null)), (message != null && message.ContainsKey("maker") ? message["maker"] : null), (message != null && message.ContainsKey("signer") ? message["signer"] : null), this.convertToBigInt((message != null && message.ContainsKey("tokenId") ? message["tokenId"] : null)), this.convertToBigInt((message != null && message.ContainsKey("makerAmount") ? message["makerAmount"] : null)), this.convertToBigInt((message != null && message.ContainsKey("takerAmount") ? message["takerAmount"] : null)), (message != null && message.ContainsKey("side") ? message["side"] : null), (message != null && message.ContainsKey("signatureType") ? message["signatureType"] : null), this.convertToBigInt((message != null && message.ContainsKey("timestamp") ? message["timestamp"] : null)), this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("metadata") ? message["metadata"] : null))), this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("builder") ? message["builder"] : null)))});
+        byte[] orderTypeHash = ((byte[])this.hash(orderTypeString, keccak, "binary"));
+        byte[] contentsData = this.ethAbiEncode(new List<object>() {
+            "bytes32",
+            "uint256",
+            "address",
+            "address",
+            "uint256",
+            "uint256",
+            "uint256",
+            "uint8",
+            "uint8",
+            "uint256",
+            "bytes32",
+            "bytes32"
+        }, new List<object>() {
+            orderTypeHash,
+            this.convertToBigInt((message != null && message.ContainsKey("salt") ? message["salt"] : null)),
+            (message != null && message.ContainsKey("maker") ? message["maker"] : null),
+            (message != null && message.ContainsKey("signer") ? message["signer"] : null),
+            this.convertToBigInt((message != null && message.ContainsKey("tokenId") ? message["tokenId"] : null)),
+            this.convertToBigInt((message != null && message.ContainsKey("makerAmount") ? message["makerAmount"] : null)),
+            this.convertToBigInt((message != null && message.ContainsKey("takerAmount") ? message["takerAmount"] : null)),
+            (message != null && message.ContainsKey("side") ? message["side"] : null),
+            (message != null && message.ContainsKey("signatureType") ? message["signatureType"] : null),
+            this.convertToBigInt((message != null && message.ContainsKey("timestamp") ? message["timestamp"] : null)),
+            this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("metadata") ? message["metadata"] : null))),
+            this.base16ToBinary(this.remove0xPrefix((message != null && message.ContainsKey("builder") ? message["builder"] : null)))
+        });
         string contentsHash = ("0x" + (this.hash(contentsData, keccak, "hex")));
-        byte[] domainTypeHash = ((byte[])this.hash(this.encode("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)"), keccak, "binary"));
-        byte[] nameHash = ((byte[])this.hash(this.encode(domainName), keccak, "binary"));
-        byte[] versionHash = ((byte[])this.hash(this.encode(domainVersion), keccak, "binary"));
+        byte[] domainTypeHash = ((byte[])this.hash("EIP712Domain(string name,string version,uint256 chainId,address verifyingContract)", keccak, "binary"));
+        byte[] nameHash = ((byte[])this.hash(domainName, keccak, "binary"));
+        byte[] versionHash = ((byte[])this.hash(domainVersion, keccak, "binary"));
         byte[] appDomainData = this.ethAbiEncode(new List<object>() {"bytes32", "bytes32", "bytes32", "uint256", "address"}, new List<object>() {domainTypeHash, nameHash, versionHash, this.convertToBigInt(this.numberToString(chainIdValue)), exchangeAddress});
         string appDomainSep = ("0x" + (this.hash(appDomainData, keccak, "hex")));
         List<object> typedDataSignStruct = new List<object>() {new Dictionary<string, object>() {
@@ -2877,7 +3825,7 @@ public partial class polymarket : PredictionExchange
         // assign before padStart so the PHP transpiler's str_pad regex (which only matches a
         // simple identifier) picks it up instead of leaking a padStart() function call
         string lenHex = (ctLenHex as String).PadLeft(Convert.ToInt32(4), Convert.ToChar("0"));
-        string orderTypeStringHex = this.binaryToBase16(this.encode(orderTypeString));
+        string orderTypeStringHex = this.binaryToBase16(orderTypeString);
         string wrappedSignature = ((((("0x" + innerSig) + this.remove0xPrefix(appDomainSep)) + this.remove0xPrefix(contentsHash)) + orderTypeStringHex) + lenHex);
         // lowercase for byte-stable output across languages (intToBase16/binaryToBase16 emit
         // uppercase hex in some targets); the signature is case-insensitive bytes
@@ -2912,7 +3860,7 @@ public partial class polymarket : PredictionExchange
         {
             status = "canceled";
         }
-        return ccxt.BaseExchange.ToPredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
+        return new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {             { "id", id },             { "status", status },             { "info", response },         }));
     }
 
     /**
@@ -2932,16 +3880,16 @@ public partial class polymarket : PredictionExchange
         // the request body is the bare array of order ids (DELETE /orders), so params are not merged
         Dictionary<string, object> response = await this.clobPrivateDeleteOrders(ids);
         List<object> canceled = this.safeList(response, "canceled", new List<object>() {});
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < canceled.Count; i++)
         {
-            orders.Add(this.safePredictionOrder(new Dictionary<string, object>() {
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
                 { "id", this.safeString(canceled, i) },
                 { "status", "canceled" },
                 { "info", response },
-            }));
+            })));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**
@@ -2973,16 +3921,16 @@ public partial class polymarket : PredictionExchange
             response = await this.clobPrivateDeleteCancelAll(parameters);
         }
         List<object> canceled = this.safeList(response, "canceled", new List<object>() {});
-        List<object> orders = new List<object>() {};
+        List<ccxt.PredictionOrder> orders = new List<ccxt.PredictionOrder>() {};
         for (int i = 0; i < canceled.Count; i++)
         {
-            orders.Add(this.safePredictionOrder(new Dictionary<string, object>() {
+            orders.Add(new ccxt.PredictionOrder(this.safePredictionOrder(new Dictionary<string, object>() {
                 { "id", this.safeString(canceled, i) },
                 { "status", "canceled" },
                 { "info", response },
-            }));
+            })));
         }
-        return ccxt.BaseExchange.ToPredictionOrderList(orders);
+        return orders;
     }
 
     /**
@@ -3018,7 +3966,7 @@ public partial class polymarket : PredictionExchange
             throw new ExchangeError ((this.id + " fetchEvents() missing queries")) ;
         }
         int queriesLength = (queries?.Count ?? 0);
-        List<object> rawEvents = new List<object>() {};
+        IReadOnlyList<object> rawEvents = new List<object>() {};
         if (((requestedEventId != null)) || ((requestedSlug != null)))
         {
             // direct lookup by event id or slug via the events endpoint (returns a list)
@@ -3031,14 +3979,18 @@ public partial class polymarket : PredictionExchange
                 lookup["slug"] = requestedSlug;
             }
             List<object> response = await this.gammaPublicGetEvents(lookup);
-            bool responseIsArray = ((response is IList<object>) || (response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))));
-            rawEvents = responseIsArray ? response : new List<object>() {};
+            List<object> lookupPage = new List<object>() {};
+            if (((response is IList<object>) || (response is not null && response.GetType().IsGenericType && response.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+            {
+                lookupPage = response;
+            }
+            rawEvents = this.arrayConcat(rawEvents, lookupPage);
         } else if (queriesLength > 0)
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsBySearch(queries, rest));
+            rawEvents = await this.FetchRawEventsBySearch(queries, rest);
         } else
         {
-            rawEvents = ccxt.BaseExchange.FromDictList(await this.FetchRawEventsList(rest));
+            rawEvents = await this.FetchRawEventsList(rest);
         }
         // Parse and merge into class-level caches
         if ((this.events == null))
@@ -3052,8 +4004,8 @@ public partial class polymarket : PredictionExchange
         List<object> result = new List<object>() {};
         for (int rei = 0; rei < (rawEvents?.Count ?? 0); rei++)
         {
-            object rawEvent = rawEvents[rei];
-            object eventForParsing = rawEvent;
+            IDictionary<string, object> rawEvent = this.safeDict(rawEvents, rei);
+            IDictionary<string, object> eventForParsing = rawEvent;
             List<object> ccxtMarkets = this.parseEventToMarkets(eventForParsing);
             int ccxtMarketsLength = (ccxtMarkets?.Count ?? 0);
             if ((ccxtMarketsLength == 0))
@@ -3081,14 +4033,14 @@ public partial class polymarket : PredictionExchange
             }
             for (int mi = 0; mi < (ccxtMarkets?.Count ?? 0); mi++)
             {
-                object m = ccxtMarkets[mi];
+                IDictionary<string, object> m = this.safeDict(ccxtMarkets, mi);
                 if ((m == null))
                 {
                     throw new ExchangeError ((this.id + " fetchEvents() missing m")) ;
                 }
-                this.markets[(string)getValue(m, "market")] = m;
+                this.markets[(string)(m != null && m.ContainsKey("market") ? m["market"] : null)] = m;
             }
-            Dictionary<string, object> parsedEvent = this.parseEvent(eventForParsing);
+            Dictionary<string, object> parsedEvent = this.parseEvent(this.extend(new Dictionary<string, object>() {}, eventForParsing));
             result.Add(parsedEvent);
         }
         // populateOutcomes rebuilds the outcome cache from the markets registered above; the
@@ -3102,11 +4054,13 @@ public partial class polymarket : PredictionExchange
             // title match (the caller can override); the other venues search exactly and need no
             // such default. inject the defaults as explicit params so the shared pipeline stays
             // the single behaviour definition
-            effectiveParams = this.extend(new Dictionary<string, object>() {}, parameters);
-            effectiveParams["status"] = this.safeString(parameters, "status", "active");
-            effectiveParams["searchIn"] = this.safeString(parameters, "searchIn", "title");
+            Dictionary<string, object> defaults = new Dictionary<string, object>() {
+                { "status", this.safeString(parameters, "status", "active") },
+                { "searchIn", this.safeString(parameters, "searchIn", "title") },
+            };
+            effectiveParams = this.extend(parameters, defaults);
         }
-        return ccxt.BaseExchange.ToPredictionEventList(this.applyEventFetchParams(result, effectiveParams, queries));
+        return this.applyEventFetchParams(result, effectiveParams, queries);
     }
 
     /**
@@ -3139,12 +4093,12 @@ public partial class polymarket : PredictionExchange
         {
             eventForParsing = new Dictionary<string, object>() {};
         }
-        Dictionary<string, object> eventVar = this.parseEvent(eventForParsing);
+        Dictionary<string, object> eventVar = this.parseEvent(this.extend(new Dictionary<string, object>() {}, eventForParsing));
         this.indexEventOutcomes(eventVar);
-        return ccxt.BaseExchange.ToPredictionEvent(eventVar);
+        return new ccxt.PredictionEvent(eventVar);
     }
 
-    public virtual Dictionary<string, object> parseEvent(object rawEvent)
+    public virtual Dictionary<string, object> parseEvent(IDictionary<string, object> rawEvent)
     {
         // {
         //     "id": "73113",
@@ -3270,29 +4224,28 @@ public partial class polymarket : PredictionExchange
         List<object> result = new List<object>() {};
         for (int i = 0; i < (rawEvents?.Count ?? 0); i++)
         {
-            object rawEvent = (rawEvents != null && i < rawEvents.Count ? rawEvents[i] : null);
-            result.Add(this.parseEvent(rawEvent));
+            result.Add(this.parseEvent(this.extend(new Dictionary<string, object>() {}, rawEvents[i])));
         }
         return result;
     }
 
-    public override object handleErrors(Int64? code, string reason, string url, string method, object headers, object body, object response, Dictionary<string, object> requestHeaders, object requestBody)
+    public override bool? handleErrors(Int64? code, string reason, string url, string method, IDictionary<string, object> headers, string body, object response, Dictionary<string, object> requestHeaders, string requestBody)
     {
         // the CLOB api returns { "error": "..." } (and createOrder variants use "errorMsg");
         // map the known messages so callers can distinguish a dead book or a rejected order
         // from a transport outage (the base otherwise maps a bare 404 to a retryable error)
         if ((response == null))
         {
-            return null;
+            return ((bool?)((object)(null)));
         }
         string? errorMessage = this.safeString2(response, "error", "errorMsg");
         if ((errorMessage != null))
         {
-            string feedback = ((this.id + " ") + (body));
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorMessage, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            string feedback = ((this.id + " ") + body);
+            this.throwExactlyMatchedException(this.exceptionsExact, errorMessage, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
         }
-        return null;
+        return ((bool?)((object)(null)));
     }
 
     public override Int64 nonce()
@@ -3320,22 +4273,28 @@ public partial class polymarket : PredictionExchange
         parameters ??= new Dictionary<string, object>();
         string? apiGroup = ((string)(api != null && 0 < api.Count ? api[0] : null));
         string? access = ((string)(api != null && 1 < api.Count ? api[1] : null));
-        object baseUrls = (this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null);
-        string? baseUrl = this.safeString(baseUrls, apiGroup, getValue(baseUrls, "gamma"));
-        object url = (baseUrl == null ? null : baseUrl + "/" + this.implodeParams(path, parameters));
+        IDictionary<string, object> baseUrls = this.urlsApi;
+        string? baseUrl = this.safeString(baseUrls, apiGroup, (baseUrls != null && baseUrls.ContainsKey("gamma") ? baseUrls["gamma"] : null));
+        // a JSON-RPC node has a single url, without a path
+        string pathPart = ("/" + this.implodeParams(path, parameters));
+        if (apiGroup == "rpc")
+        {
+            pathPart = "";
+        }
+        string? url = (baseUrl == null ? null : baseUrl + pathPart);
         // an empty params container must not become a body: in PHP an empty array is
         // indistinguishable from an empty dict, so a bare Array.isArray check would json it to "[]"
         bool isArrayBody = false;
-        if (((parameters is IList<object>) || (parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if (((parameters is IList<object>) || (parameters is not null && parameters.GetType().IsGenericType && parameters.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
         {
             IList<object> paramsList = (IList<object>)(parameters);
             int paramsListLength = (paramsList?.Count ?? 0);
             isArrayBody = paramsListLength > 0;
         }
-        object query = new Dictionary<string, object>() {};
+        Dictionary<string, object> query = new Dictionary<string, object>() {};
         if (!isArrayBody)
         {
-            query = this.omit(parameters, this.extractParams(path));
+            query = this.extend(new Dictionary<string, object>() {}, this.omit(parameters, this.extractParams(path)));
         }
         string? bodyValue = null;
         if ((method == "GET"))
@@ -3344,10 +4303,10 @@ public partial class polymarket : PredictionExchange
             // comma-joined ids); scalar-only queries keep the plain encoder — the repeat
             // encoder capitalizes booleans ("False") under the C# base
             bool hasArrayParam = false;
-            List<object> queryKeys = new List<object>(((IDictionary<string,object>)query).Keys);
+            List<object> queryKeys = new List<object>(query.Keys);
             for (int i = 0; i < queryKeys.Count; i++)
             {
-                if (((getValue(query, queryKeys[i]) is IList<object>) || (getValue(query, queryKeys[i]).GetType().IsGenericType && getValue(query, queryKeys[i]).GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+                if ((((query != null && queryKeys[i] != null && query.ContainsKey((string)queryKeys[i]) ? query[(string)queryKeys[i]] : null)) is var hxArr197076 && ((hxArr197076 is IList<object>) || (hxArr197076 is not null && hxArr197076.GetType().IsGenericType && hxArr197076.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
                 {
                     hasArrayParam = true;
                 }
@@ -3362,14 +4321,14 @@ public partial class polymarket : PredictionExchange
             }
             if (querystring != "")
             {
-                url = ((object)(url == null ? null : url + ("?" + querystring)));
+                url = (url == null ? null : url + ("?" + querystring));
             }
         } else if (isArrayBody)
         {
             bodyValue = this.json(parameters);
         } else
         {
-            List<object> queryKeys = new List<object>(((IDictionary<string,object>)query).Keys);
+            List<object> queryKeys = new List<object>(query.Keys);
             int queryKeysLength = queryKeys.Count;
             if (queryKeysLength > 0)
             {
@@ -3389,7 +4348,59 @@ public partial class polymarket : PredictionExchange
             // would corrupt the literal to 'auth/derive-$api-key' and break this check
             string deriveApiKeyPath = ("auth/derive-" + "api-key");
             bool isL1Auth = ((path == "auth/api-key")) || ((path == deriveApiKeyPath)) || ((path == "auth/api-keys"));
-            if (isL1Auth)
+            if (apiGroup == "relayer")
+            {
+                // the relayer takes a static relayer api key, or a builder api key with an HMAC
+                string? relayerKey = this.safeString(this.options, "relayerApiKey");
+                string? builderKey = this.safeString(this.options, "builderApiKey");
+                if ((relayerKey != null))
+                {
+                    string? keyOwner = this.safeString(this.options, "relayerApiKeyAddress");
+                    if ((keyOwner == null))
+                    {
+                        if ((this.privateKey == null))
+                        {
+                            throw new ArgumentsRequired ((((this.id + " ") + path) + " requires a privateKey or options[\"relayerApiKeyAddress\"]")) ;
+                        }
+                        keyOwner = this.ethChecksumAddress(this.ethGetAddressFromPrivateKey(this.privateKey));
+                    }
+                    headersValue = this.extend(headersValue, new Dictionary<string, object>() {
+                        { "RELAYER_API_KEY", relayerKey },
+                        { "RELAYER_API_KEY_ADDRESS", keyOwner },
+                    });
+                } else if ((builderKey != null))
+                {
+                    string? builderSecretValue = this.safeString(this.options, "builderSecret");
+                    string? builderPassValue = this.safeString(this.options, "builderPassphrase");
+                    if (((builderSecretValue == null)) || ((builderPassValue == null)))
+                    {
+                        throw new ArgumentsRequired ((((this.id + " ") + path) + " requires options[\"builderSecret\"] and options[\"builderPassphrase\"] next to options[\"builderApiKey\"]")) ;
+                    }
+                    string builderTimestamp = this.seconds().ToString();
+                    string builderAuth = (((builderTimestamp + method) + "/") + this.implodeParams(path, parameters));
+                    if ((bodyValue != null))
+                    {
+                        builderAuth = (builderAuth + bodyValue);
+                    }
+                    string builderPlusSecret = builderSecretValue.Replace("-", (string)"+");
+                    string builderNormalizedSecret = builderPlusSecret.Replace("_", (string)"/");
+                    string builderSignature = this.hmac(builderAuth, this.base64ToBinary(builderNormalizedSecret), sha256, "base64");
+                    builderSignature = builderSignature.Replace("+", (string)"-");
+                    builderSignature = builderSignature.Replace("/", (string)"_");
+                    headersValue = this.extend(headersValue, new Dictionary<string, object>() {
+                        { "POLY_BUILDER_API_KEY", builderKey },
+                        { "POLY_BUILDER_PASSPHRASE", builderPassValue },
+                        { "POLY_BUILDER_SIGNATURE", builderSignature },
+                        { "POLY_BUILDER_TIMESTAMP", builderTimestamp },
+                    });
+                } else
+                {
+                    throw new AuthenticationError ((this.id
+                        + (" redeeming a position is an on-chain contract call that the Polymarket REST API (CLOB) cannot make, so it is sent through the Polymarket relayer, which does not accept the trading credentials (apiKey, secret, password) and needs "
+                            + "credentials of its own. Set options[\"relayerApiKey\"] to a Relayer API Key created at polymarket.com > Settings > API Keys > Relayer API Keys by the same account as the privateKey, or set options[\"builderApiKey\"], "
+                            + "options[\"builderSecret\"] and options[\"builderPassphrase\"] to a Builder API Key (Settings > Builders)"))) ;
+                }
+            } else if (isL1Auth)
             {
                 // L1 (private-key / EIP-712) auth used to create or derive the L2 api credentials
                 if ((this.privateKey == null))
@@ -3439,7 +4450,7 @@ public partial class polymarket : PredictionExchange
                 string plusSecret = secret.Replace("-", (string)"+");
                 string normalizedSecret = plusSecret.Replace("_", (string)"/");
                 byte[] secretBytes = this.base64ToBinary(normalizedSecret);
-                string signature = this.hmac(this.encode(auth), secretBytes, sha256, "base64");
+                string signature = this.hmac(auth, secretBytes, sha256, "base64");
                 // url-safe base64, preserving '=' padding (matches the reference client)
                 signature = signature.Replace("+", (string)"-");
                 signature = signature.Replace("/", (string)"_");
@@ -3470,7 +4481,7 @@ public partial class polymarket : PredictionExchange
         // EIP-55 mixed-case checksum; the CLOB compares the order signer to the api-key owner
         // case-sensitively and stores addresses checksummed, so every address we send must be checksummed
         string cleaned = ((string)this.remove0xPrefix(address)).ToLower();
-        string hashHex = ((string)this.hash(this.encode(cleaned), keccak, "hex"));
+        string hashHex = ((string)this.hash(cleaned, keccak, "hex"));
         List<object> addrChars = this.stringToCharsArray(cleaned);
         List<object> hashChars = this.stringToCharsArray(hashHex);
         string upperNibbles = "89abcdef";
@@ -3490,12 +4501,12 @@ public partial class polymarket : PredictionExchange
         return ("0x" + result);
     }
 
-    public virtual Dictionary<string, object> signHash(object hash, object privateKey)
+    public virtual Dictionary<string, object> signHash(string? hash, string? privateKey)
     {
-        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : ((string)hash).Substring(Math.Max(((string)hash).Length - 64, 0))), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))), secp256k1, null);
+        Dictionary<string, object> signature = ecdsa(((hash == null) ? null : hash.Substring(Math.Max(hash.Length - 64, 0))), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))), secp256k1, null);
         // assign before padStart so the PHP str_pad regex matches (it only handles a bare identifier)
-        string? rRaw = ((string)(signature != null && signature.ContainsKey("r") ? signature["r"] : null));
-        string? sRaw = ((string)(signature != null && signature.ContainsKey("s") ? signature["s"] : null));
+        string? rRaw = this.safeString(signature, "r", "");
+        string? sRaw = this.safeString(signature, "s", "");
         string r = (rRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         string s = (sRaw as String).PadLeft(Convert.ToInt32(64), Convert.ToChar("0"));
         return new Dictionary<string, object>() {
@@ -3505,12 +4516,12 @@ public partial class polymarket : PredictionExchange
         };
     }
 
-    public virtual Dictionary<string, object> signMessage(object message, object privateKey)
+    public virtual Dictionary<string, object> signMessage(object message, string privateKey)
     {
-        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : ((string)privateKey).Substring(Math.Max(((string)privateKey).Length - 64, 0))));
+        return this.signHash(this.hashMessage(message), ((privateKey == null) ? null : privateKey.Substring(Math.Max(privateKey.Length - 64, 0))));
     }
 
-    public virtual string? signClobAuth(string? address, string? timestamp, object nonce)
+    public virtual string? signClobAuth(string? address, string? timestamp, Int64? nonce)
     {
         // EIP-712 ClobAuth signature used for L1 auth (creating/deriving L2 api credentials)
         Dictionary<string, object> domain = new Dictionary<string, object>() {
@@ -3541,7 +4552,7 @@ public partial class polymarket : PredictionExchange
         };
         byte[] encoded = this.ethEncodeStructuredData(domain, messageTypes, messageData);
         Dictionary<string, object> sig = this.signMessage(encoded, this.privateKey);
-        return ((("0x" + this.remove0xPrefix((sig != null && sig.ContainsKey("r") ? sig["r"] : null))) + this.remove0xPrefix((sig != null && sig.ContainsKey("s") ? sig["s"] : null))) + this.intToBase16((sig != null && sig.ContainsKey("v") ? sig["v"] : null)));
+        return ((("0x" + this.remove0xPrefix(this.safeString(sig, "r"))) + this.remove0xPrefix(this.safeString(sig, "s"))) + this.intToBase16((sig != null && sig.ContainsKey("v") ? sig["v"] : null)));
     }
 
     /**
@@ -3587,7 +4598,7 @@ public partial class polymarket : PredictionExchange
     public async virtual Task<Dictionary<string, object>> CreateOrDeriveApiKey(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        object creds = null;
+        Dictionary<string, object> creds = null;
         try
         {
             creds = await this.deriveApiKey(parameters);
@@ -3599,7 +4610,7 @@ public partial class polymarket : PredictionExchange
         {
             throw new ExchangeError ((this.id + " createOrDeriveApiKey() returned no credentials")) ;
         }
-        return ccxt.BaseExchange.ToDict(creds);
+        return creds;
     }
 
     public virtual Dictionary<string, object> setApiCredentials(IDictionary<string, object> response)
@@ -3641,14 +4652,7 @@ public partial class polymarket : PredictionExchange
             return;
         }
         string? apiKey = ((this.apiKey != null)) ? this.apiKey : this.safeString(this.options, "l2ApiKey");
-        string? secret = null;
-        if ((this.secret != null))
-        {
-            secret = this.secret;
-        } else
-        {
-            secret = this.safeString(this.options, "l2Secret");
-        }
+        string? secret = ((this.secret != null)) ? this.secret : this.safeString(this.options, "l2Secret");
         string? passphrase = ((this.password != null)) ? this.password : this.safeString(this.options, "l2Passphrase");
         bool hasL2 = ((apiKey != null)) && ((secret != null)) && ((passphrase != null));
         if (hasL2)
@@ -3665,7 +4669,7 @@ public partial class polymarket : PredictionExchange
         return "PING";
     }
 
-    public override void handleTextMessage(WebSocketClient client, object message)
+    public override void handleTextMessage(WebSocketClient client, string message)
     {
         // Polymarket keeps the ws alive with text PING/PONG (not protocol ping-pong frames), so the
         // client's onPong never fires; refresh client.lastPong here on the "PONG" reply, otherwise the
@@ -3673,21 +4677,17 @@ public partial class polymarket : PredictionExchange
         client.lastPong = this.milliseconds();
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         this.handleMessageEvent(client, message);
     }
 
-    public override void handleListMessage(WebSocketClient client, object message)
+    public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
-        for (int i = 0; i < getArrayLength(message); i++)
+        for (int i = 0; i < (message?.Count ?? 0); i++)
         {
-            object eventVar = getValue(message, i);
-            if (((eventVar == null)) || ((eventVar == null)) || (!(eventVar is IDictionary<string, object>)))
-            {
-                continue;
-            }
-            this.handleMessageEvent(client, eventVar);
+            // a non-object element reads as {}, which carries no event_type and is ignored
+            this.handleMessageEvent(client, this.safeDict(message, i, new Dictionary<string, object>() {}));
         }
     }
 
@@ -3720,13 +4720,13 @@ public partial class polymarket : PredictionExchange
         {
             return;
         }
-        if (!(((outcome != null) && (this.orderbooks != null && outcome != null && this.orderbooks.ContainsKey(outcome)))))
+        if (!((this.orderbooks != null && outcome != null && this.orderbooks.ContainsKey(outcome))))
         {
             ccxt.pro.OrderBook seededBook = this.orderBook(new Dictionary<string, object>() {});
             ((IDictionary<string,object>)this.orderbooks)[(string)outcome] = seededBook;
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, outcome);
-        Int64? timestamp = ((Int64)this.parsePolyTimestamp(this.safeString(eventVar, "timestamp")));
+        Int64? timestamp = this.parsePolyTimestamp(this.safeString(eventVar, "timestamp"));
         List<object> rawBids = this.safeList(eventVar, "bids", new List<object>() {});
         List<object> rawAsks = this.safeList(eventVar, "asks", new List<object>() {});
         List<object> bids = new List<object>() {};
@@ -3741,7 +4741,7 @@ public partial class polymarket : PredictionExchange
             IDictionary<string, object> a = this.safeDict(rawAsks, j);
             asks.Add(new List<object> {this.safeNumber(a, "price"), this.safeNumber(a, "size")});
         }
-        IDictionary<string, object> outcomeObj = this.safeOutcome(outcome);
+        IDictionary<string, object> outcomeObj = this.safeOutcome(tokenId);
         (orderbook as IOrderBook).reset(new Dictionary<string, object>() {
             { "bids", bids },
             { "asks", asks },
@@ -3757,7 +4757,7 @@ public partial class polymarket : PredictionExchange
 
     public virtual void handleOrderBookDelta(WebSocketClient client, object eventVar)
     {
-        Int64? timestamp = ((Int64)this.parsePolyTimestamp(this.safeString(eventVar, "timestamp")));
+        Int64? timestamp = this.parsePolyTimestamp(this.safeString(eventVar, "timestamp"));
         List<object> changes = this.safeList(eventVar, "price_changes", new List<object>() {});
         Dictionary<string, object> updated = new Dictionary<string, object>() {};
         for (int i = 0; i < changes.Count; i++)
@@ -3773,7 +4773,7 @@ public partial class polymarket : PredictionExchange
             double? price = this.safeNumber(change, "price");
             double? size = this.safeNumber(change, "size");
             bool isBuy = (this.safeStringUpper(change, "side", "") == "BUY");
-            object side = isBuy ? (orderbook != null && orderbook.ContainsKey("bids") ? orderbook["bids"] : null) : (orderbook != null && orderbook.ContainsKey("asks") ? orderbook["asks"] : null);
+            ccxt.pro.IOrderBookSide side = isBuy ? this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "bids") : this.safeValue<ccxt.pro.IOrderBookSide>(orderbook, "asks");
             // storeArray([price, size]) inserts/updates or removes (size=0) the level
             object sideRef = side;
             (sideRef as IOrderBookSide).storeArray(new List<object>() {price, size});
@@ -3799,7 +4799,7 @@ public partial class polymarket : PredictionExchange
         {
             return;
         }
-        Int64? timestamp = ((Int64)this.parsePolyTimestamp(this.safeString(eventVar, "timestamp")));
+        Int64? timestamp = this.parsePolyTimestamp(this.safeString(eventVar, "timestamp"));
         double? price = this.safeNumber(eventVar, "price");
         double? amount = this.safeNumber(eventVar, "size");
         IDictionary<string, object> market = this.safeOutcome(tokenId);
@@ -3857,9 +4857,9 @@ public partial class polymarket : PredictionExchange
             { "assets_ids", new List<object>() {tokenId} },
             { "type", "market" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
+        string? url = this.safeString(this.urlsApi, "ws");
         ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watch(url, messageHash, subscribeMsg, subscribeHash));
-        return ccxt.BaseExchange.ToPredictionOrderBookSnapshot((orderbook as IOrderBook).limit());
+        return new ccxt.PredictionOrderBook(orderbook.limit().Copy());
     }
 
     /**
@@ -3884,9 +4884,9 @@ public partial class polymarket : PredictionExchange
             { "assets_ids", new List<object>() {tokenId} },
             { "type", "market" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
-        object trades = await this.watch(url, messageHash, subscribeMsg, subscribeHash);
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limit, "timestamp", true));
+        string? url = this.safeString(this.urlsApi, "ws");
+        ccxt.pro.ArrayCache trades = await this.watch<ccxt.pro.ArrayCache>(url, messageHash, subscribeMsg, subscribeHash);
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limit, "timestamp", true));
     }
 
     /**
@@ -3921,33 +4921,27 @@ public partial class polymarket : PredictionExchange
                 ((IDictionary<string,object>)this.orderbooks)[(string)outcomeValue] = seededBook;
             }
         }
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null);
-        object orderbook = await this.watch(url, messageHash, subscribeMsg, subscribeHash);
-        object bids = getValue(orderbook, "bids");
-        object asks = getValue(orderbook, "asks");
+        string? url = this.safeString(this.urlsApi, "ws");
+        await this.watch(url, messageHash, subscribeMsg, subscribeHash);
+        // the watch resolves with the book cached under this outcome
+        ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, outcomeValue);
+        ccxt.pro.IBids bids = orderbook?.bids;
+        ccxt.pro.IAsks asks = orderbook?.asks;
         double? bestBid = null;
         double? bestBidVolume = null;
-        int bidsLength = 0;
-        if ((bids != null))
+        int bidsLength = (bids?.Count ?? 0);
+        if (bidsLength > 0)
         {
-            bidsLength = getArrayLength(bids);
-        }
-        if (((bids != null)) && (bidsLength > 0))
-        {
-            bestBid = this.safeNumber(getValue(bids, 0), 0);
-            bestBidVolume = this.safeNumber(getValue(bids, 0), 1);
+            bestBid = this.safeNumber((bids != null && 0 < bids.Count ? bids[0] : null), 0);
+            bestBidVolume = this.safeNumber((bids != null && 0 < bids.Count ? bids[0] : null), 1);
         }
         double? bestAsk = null;
         double? bestAskVolume = null;
-        int asksLength = 0;
-        if ((asks != null))
+        int asksLength = (asks?.Count ?? 0);
+        if (asksLength > 0)
         {
-            asksLength = getArrayLength(asks);
-        }
-        if (((asks != null)) && (asksLength > 0))
-        {
-            bestAsk = this.safeNumber(getValue(asks, 0), 0);
-            bestAskVolume = this.safeNumber(getValue(asks, 0), 1);
+            bestAsk = this.safeNumber((asks != null && 0 < asks.Count ? asks[0] : null), 0);
+            bestAskVolume = this.safeNumber((asks != null && 0 < asks.Count ? asks[0] : null), 1);
         }
         double? mid = null;
         if (((bestBid != null)) && ((bestAsk != null)))
@@ -3962,7 +4956,31 @@ public partial class polymarket : PredictionExchange
             mid = bestAsk;
         }
         IDictionary<string, object> market = this.safeOutcome(outcomeValue);
-        return ccxt.BaseExchange.ToTicker(this.safePredictionTicker(new Dictionary<string, object>() {             { "outcome", outcomeValue },             { "outcomeId", this.safeString(market, "outcomeId") },             { "label", this.safeString(market, "label") },             { "market", this.safeString(market, "market") },             { "timestamp", getValue(orderbook, "timestamp") },             { "datetime", getValue(orderbook, "datetime") },             { "high", null },             { "low", null },             { "bid", bestBid },             { "bidVolume", bestBidVolume },             { "ask", bestAsk },             { "askVolume", bestAskVolume },             { "vwap", null },             { "open", null },             { "close", mid },             { "last", mid },             { "previousClose", null },             { "change", null },             { "percentage", null },             { "average", mid },             { "baseVolume", null },             { "quoteVolume", null },             { "info", orderbook },         }, market));
+        return ccxt.BaseExchange.ToTicker(this.safePredictionTicker(new Dictionary<string, object>() {
+            { "outcome", outcomeValue },
+            { "outcomeId", this.safeString(market, "outcomeId") },
+            { "label", this.safeString(market, "label") },
+            { "market", this.safeString(market, "market") },
+            { "timestamp", this.safeInteger(orderbook, "timestamp") },
+            { "datetime", this.safeString(orderbook, "datetime") },
+            { "high", null },
+            { "low", null },
+            { "bid", bestBid },
+            { "bidVolume", bestBidVolume },
+            { "ask", bestAsk },
+            { "askVolume", bestAskVolume },
+            { "vwap", null },
+            { "open", null },
+            { "close", mid },
+            { "last", mid },
+            { "previousClose", null },
+            { "change", null },
+            { "percentage", null },
+            { "average", mid },
+            { "baseVolume", null },
+            { "quoteVolume", null },
+            { "info", orderbook },
+        }, market));
     }
 
     /**
@@ -3993,9 +5011,9 @@ public partial class polymarket : PredictionExchange
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)orders.getLimit(outcomeResolved, limitResolved));
+            limitResolved = orders.getLimit(outcomeResolved, limitResolved);
         }
-        return ccxt.BaseExchange.ToOrderList(this.filterByOutcomeSinceLimit(this.toArray(orders), outcomeResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToOrderList(this.filterByOutcomeSinceLimit(orders, outcomeResolved, since, limitResolved, true));
     }
 
     /**
@@ -4026,9 +5044,9 @@ public partial class polymarket : PredictionExchange
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)trades.getLimit(outcomeResolved, limitResolved));
+            limitResolved = trades.getLimit(outcomeResolved, limitResolved);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterByOutcomeSinceLimit(this.toArray(trades), outcomeResolved, since, limitResolved, true));
+        return ccxt.BaseExchange.ToTradeList(this.filterByOutcomeSinceLimit(trades, outcomeResolved, since, limitResolved, true));
     }
 
     public async virtual Task<object> subscribeUserChannel(string? messageHash, IDictionary<string, object> parameters = null)
@@ -4056,7 +5074,7 @@ public partial class polymarket : PredictionExchange
             { "markets", new List<object>() {} },
             { "type", "user" },
         };
-        object url = (this.urlsApi != null && this.urlsApi.ContainsKey("wsUser") ? this.urlsApi["wsUser"] : null);
+        string? url = this.safeString(this.urlsApi, "wsUser");
         string subscribeHash = "user";
         return await this.watch(url, messageHash, this.extend(subscribeMsg, parameters), subscribeHash);
     }
@@ -4069,7 +5087,7 @@ public partial class polymarket : PredictionExchange
             this.orders = new ArrayCacheByOutcomeById(limit);
         }
         ccxt.pro.ArrayCache stored = this.orders;
-        Dictionary<string, object> parsed = this.parsePredictionOrder(eventVar);
+        Dictionary<string, object> parsed = this.parsePredictionOrder(this.extend(new Dictionary<string, object>() {}, eventVar));
         stored.append(parsed);
         client.resolve(stored, "orders");
         string? outcome = this.safeString(parsed, "outcome");
@@ -4087,7 +5105,7 @@ public partial class polymarket : PredictionExchange
             this.myTrades = new ArrayCacheByOutcomeById(limit);
         }
         ccxt.pro.ArrayCache stored = this.myTrades;
-        Dictionary<string, object> parsed = this.parsePredictionTrade(eventVar);
+        Dictionary<string, object> parsed = this.parsePredictionTrade(this.extend(new Dictionary<string, object>() {}, eventVar));
         stored.append(parsed);
         client.resolve(stored, "myTrades");
         string? outcome = this.safeString(parsed, "outcome");
@@ -4116,7 +5134,7 @@ public partial class polymarket : PredictionExchange
         return this.safeString2(market, "market", "symbol");
     }
 
-    public virtual object parsePolyTimestamp(string? raw)
+    public virtual Int64? parsePolyTimestamp(string? raw)
     {
         if ((raw == null))
         {

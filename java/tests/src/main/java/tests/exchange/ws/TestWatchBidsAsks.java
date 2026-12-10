@@ -1,6 +1,5 @@
 package tests.exchange.ws;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -9,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -17,49 +17,49 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestWatchBidsAsks extends BaseTest {
-    public CompletableFuture<Void> testWatchBidsAsks(Exchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Void> testWatchBidsAsks(Exchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
-        Object withoutSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, null);
-        Object withSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, new ArrayList<Object>(Arrays.asList(symbol)));
+        Object withoutSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, null, new HashMap<String, Object>() {{}});
+        Object withSymbol = testWatchBidsAsksHelper(exchange, skippedProperties, new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}});
         (CompletableFuture.allOf(((CompletableFuture<?>) withSymbol), ((CompletableFuture<?>) withoutSymbol))).join();
             return null;
         });
 
     }
-    public CompletableFuture<Object> testWatchBidsAsksHelper(Exchange exchange, Object skippedProperties, Object argSymbols2, Object... optionalArgs)
+    public CompletableFuture<Object> testWatchBidsAsksHelper(Exchange exchange, Map<String, Object> skippedProperties, List<String> argSymbols2, Map<String, Object> argParams)
     {
-        final Object argSymbols3 = argSymbols2;
+        final List<String> argSymbols3 = argSymbols2;
         return BaseExchange.supplyAsync(() -> {
-            Object argSymbols = argSymbols3;
-        Object argParams = optionalArgs != null && optionalArgs.length > 0 ? optionalArgs[0] : new HashMap<String, Object>() {{}};
+            List<String> argSymbols = argSymbols3;
         String method = "watchBidsAsks";
-        Object now = exchange.milliseconds();
-        Object ends = Helpers.add(now, 15000);
+        Long now = exchange.milliseconds();
+        Long ends = (now + 15000L);
         Integer maxIdleTime = 5000;
         Boolean idle = false;
-        while ((Helpers.isLessThan(now, ends)) && !Boolean.TRUE.equals(idle))
+        while (((ends != null && (now == null || now < ends))) && !Boolean.TRUE.equals(idle))
         {
             Boolean success = true;
             Boolean shouldReturn = false;
-            Object response = new HashMap<String, Object>() {{}};
-            Object startTime = exchange.milliseconds();
+            Map<String, Object> response = new HashMap<String, Object>() {{}};
+            Long startTime = exchange.milliseconds();
             try
             {
-                response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "watchBidsAsks", new Object[]{Helpers.toStringListArg(argSymbols), Helpers.toMapArg(argParams)})).join();
+                response = (exchange.watchBidsAsks(argSymbols, new HashMap<String, Object>() {{}})).join();
             } catch(Exception e)
             {
+                Throwable eCause = (e instanceof java.util.concurrent.CompletionException && e.getCause() != null) ? e.getCause() : e;
                 // for some exchanges, multi symbol methods might require symbols array to be present, so
                 // so, if method throws "arguments-required" exception, we don't fail test, but just skip silently,
                 // because tests will make a second call of this method with symbols array
-                if ((Helpers.isInstance(e, ArgumentsRequired.class)) && (java.util.Objects.equals(argSymbols, null) || (((List<?>)argSymbols).size() == 0)))
+                if (((eCause instanceof ArgumentsRequired)) && (java.util.Objects.equals(argSymbols, null) || (argSymbols.size() == 0)))
                 {
                     // todo: provide random symbols to try
                     // return false;
                     shouldReturn = true;
-                } else if (!Helpers.isTrue(TestSharedMethods.isTemporaryFailure(e)))
+                } else if (!TestSharedMethods.isTemporaryFailure(eCause))
                 {
                     throw (e instanceof RuntimeException ? (RuntimeException)e : new RuntimeException(e));
                 }
@@ -73,19 +73,19 @@ public class TestWatchBidsAsks extends BaseTest {
             if (Boolean.TRUE.equals(success))
             {
                 Assert(exchange.isDictionary(response), ((((((exchange.id + " ") + method) + " ") + exchange.json(argSymbols)) + " must return a dictionary. ") + exchange.json(response)));
-                List<Object> values = Helpers.objectValues(response);
-                Object checkedSymbol = null;
-                if (!java.util.Objects.equals(argSymbols, null) && (((List<?>)argSymbols).size() == 1))
+                List<Object> values = (response == null ? new ArrayList<Object>() : new ArrayList<Object>(response.values()));
+                String checkedSymbol = null;
+                if (!java.util.Objects.equals(argSymbols, null) && (argSymbols.size() == 1))
                 {
-                    checkedSymbol = (argSymbols == null || 0 >= ((List<?>)argSymbols).size() ? null : ((List<?>)argSymbols).get(0));
+                    checkedSymbol = (argSymbols == null || 0 >= argSymbols.size() ? null : argSymbols.get(0));
                 }
                 TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
                 for (var i = 0; i < values.size(); i++)
                 {
                     Object ticker = (values == null || i < 0 || i >= values.size() ? null : values.get(i));
-                    TestTicker.testTicker(exchange, skippedProperties, method, ticker, (String) (checkedSymbol));
+                    TestTicker.testTicker(exchange, skippedProperties, method, ticker, checkedSymbol);
                 }
-                if (Helpers.isGreaterThan((Helpers.subtract(now, startTime)), maxIdleTime))
+                if (((maxIdleTime == null || ((now - startTime)) > maxIdleTime)))
                 {
                     idle = true;
                 }

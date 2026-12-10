@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById, ArrayCacheByTimestamp
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, Ticker, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, Ticker, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
@@ -103,7 +103,7 @@ class alpaca(ccxt.async_support.alpaca):
         #    ]
         #
         ticker = self.parse_ticker(message)
-        symbol = ticker['symbol']
+        symbol = self.safe_string(ticker, 'symbol')
         tickerSymbol = self.safe_string(ticker, 'symbol', '')
         messageHash = 'ticker:' + tickerSymbol
         if symbol is not None:
@@ -602,7 +602,8 @@ class alpaca(ccxt.async_support.alpaca):
                 'key': self.apiKey,
                 'secret': self.secret,
             }
-            if url == self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading'):
+            tradingUrl = self.safe_string(self.safe_dict(self.urls['api'], 'ws'), 'trading')
+            if url == tradingUrl:
                 # this auth request is being deprecated in test environment
                 request = {
                     'action': 'authenticate',
@@ -614,7 +615,7 @@ class alpaca(ccxt.async_support.alpaca):
             self.watch(url, messageHash, request, messageHash, future)
         return await future
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         #
         #    {
         #        "T": "error",
