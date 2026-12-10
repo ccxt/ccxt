@@ -93,12 +93,15 @@ assert.throws (() => deribit.market ('BTC/USD:BTC-250328-39000-C'), /ambiguous/)
 assert.equal (deribit.market ('BTC/USD:BTC-250328').symbol, 'BTC/USD:BTC-250328-W');
 deribit.setMarkets ([ deribitMarkets[0] ]);
 assert.equal (deribit.market ('BTC/USD:BTC-250328-39000-C').symbol, deribitMarkets[0].symbol);
+deribit.setMarkets ([ deribitMarkets[1] ]);
+assert.equal (deribit.market ('BTC/USD:BTC-250328-39000-C-M').symbol, deribitMarkets[1].symbol);
 assert.equal (deribit.market ('BTC/USD:BTC-240126-39000-C-M').id, 'BTC-26JAN24-39000-C');
 assert.equal (deribit.market ('BTC/USD:BTC-240126-39000-C').id, 'BTC-26JAN24-39000-C');
 
 const coinbase = new CoinbaseInternational ();
 const coinbaseInstrument = { 'instrument_name': 'BTC-28MAR25-39000-C', 'kind': 'option', 'base_currency': 'BTC', 'counter_currency': 'USD', 'settlement_currency': 'BTC', 'expiration_timestamp': expiry, 'strike': 39000, 'option_type': 'call' };
 const coinbaseOption = coinbase.parseMarket ({ ...coinbaseInstrument, 'settlement_period': 'month' });
+const coinbaseOptionWithoutPeriod = coinbase.parseMarket (coinbaseInstrument);
 const coinbaseFuture = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-28MAR25', 'kind': 'future', 'settlement_period': 'week' });
 const coinbaseDaily = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-DAILY', 'kind': 'future', 'settlement_period': 'day' });
 const coinbaseUnknown = coinbase.parseMarket ({ ...coinbaseInstrument, 'instrument_name': 'BTC-UNKNOWN', 'kind': 'future', 'settlement_period': 'other' });
@@ -112,6 +115,8 @@ assert.equal (coinbaseCombo.symbol, 'BTC-COMBO');
 coinbase.setMarkets ([ coinbaseOption, coinbaseFuture ]);
 assert.equal (coinbase.market ('BTC/USD:BTC-250328-39000-C').symbol, coinbaseOption.symbol);
 assert.equal (coinbase.market ('BTC/USD:BTC-250328').symbol, coinbaseFuture.symbol);
+coinbase.setMarkets ([ coinbaseOptionWithoutPeriod ]);
+assert.equal (coinbase.market ('BTC/USD:BTC-250328-39000-C-M').symbol, coinbaseOptionWithoutPeriod.symbol);
 
 const gate = new Gate ();
 const gateCycles = [ 'WEEKLY', 'BI-WEEKLY', 'QUARTERLY', 'BI-QUARTERLY' ];
@@ -123,6 +128,7 @@ assert.deepEqual (gateMarkets.map ((market) => market.symbol), gatePeriods.map (
 assert.deepEqual (gateMarkets.map ((market) => market.period), gatePeriods);
 gate.setMarkets ([ gateMarkets[1] ]);
 assert.equal (gate.market ('BTC/USDT:USDT-250328').symbol, gateMarkets[1].symbol);
+assert.equal (gate.market ('BTC/USDT:USDT-250328-W').symbol, gateMarkets[1].symbol);
 gate.setMarkets ([ gateMarkets[1], gateMarkets[3] ]);
 assert.throws (() => gate.market ('BTC/USDT:USDT-250328'), /ambiguous/);
 const gateSwap = gate.parseContractMarket ({ 'name': 'BTC_USDT', 'cycle': 'WEEKLY', 'quanto_multiplier': '1' }, 'USDT');
@@ -169,6 +175,8 @@ assert.deepEqual (htxMarkets.map ((market) => market.symbol), [
 ]);
 htx.setMarkets ([ htxMarkets[1] ]);
 assert.equal (htx.market ('BTC/USD:BTC-250328').symbol, htxMarkets[1].symbol);
+htx.setMarkets ([ htxMarkets[2] ]);
+assert.equal (htx.market ('BTC/USD:BTC-250328-W').symbol, htxMarkets[2].symbol);
 
 const okx = new Okx ();
 const okxInstrument = { 'instId': 'BTC-USD-250328', 'instType': 'FUTURES', 'uly': 'BTC-USD', 'settleCcy': 'BTC', 'expTime': expiry, 'ctVal': '1' };
@@ -187,7 +195,11 @@ okx.setMarkets ([ okxMarkets[5] ]);
 assert.equal (okx.market ('BTC/USD:BTC-250328').symbol, okxMarkets[5].symbol);
 okx.setMarkets ([ okxMarkets[2] ]);
 assert.equal (okx.market ('BTC/USD:BTC-250328').symbol, 'BTC/USD:BTC-250328-M');
-assert.throws (() => okx.market ('BTC/USD:BTC-250328-Q'), /does not have market symbol/);
+assert.equal (okx.market ('BTC/USD:BTC-250328-Q').symbol, 'BTC/USD:BTC-250328-M');
+okx.setMarkets ([ okxMarkets[2], okxMarkets[5] ]);
+assert.throws (() => okx.market ('BTC/USD:BTC-250328-W'), /ambiguous/);
+okx.setMarkets ([ okxMarkets[8] ]);
+assert.equal (okx.market ('BTC/USD:BTC-250328-Q').symbol, okxMarkets[8].symbol);
 okx.setMarkets ([ okxWeeklyOption ]);
 assert.equal (okx.market ('BTC/USD:BTC-250328-39000-C').symbol, okxWeeklyOption.symbol);
 console.log ('Expiry symbol regression tests passed');
