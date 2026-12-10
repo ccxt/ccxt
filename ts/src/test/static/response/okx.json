@@ -3,6 +3,60 @@
     "skipKeys": [],
     "options": {},
     "methods": {
+        "fetchMarkets": [
+            {
+                "description": "quarterly future period",
+                "method": "fetchMarkets",
+                "options": { "fetchMarkets": { "types": [ "future" ] } },
+                "input": [],
+                "httpResponse": {
+                    "code": "0",
+                    "data": [
+                        { "instId": "BTC-USD-250328", "instType": "FUTURES", "uly": "BTC-USD", "settleCcy": "BTC", "expTime": "1743148800000", "alias": "quarter", "ctVal": "1" }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "taker": 0.0005,
+                        "maker": 0.0002,
+                        "id": "BTC-USD-250328",
+                        "instIdCode": null,
+                        "symbol": "BTC/USD:BTC-250328-Q",
+                        "base": "BTC",
+                        "quote": "USD",
+                        "settle": "BTC",
+                        "baseId": "BTC",
+                        "quoteId": "USD",
+                        "settleId": "BTC",
+                        "period": "Q",
+                        "type": "future",
+                        "spot": false,
+                        "margin": false,
+                        "swap": false,
+                        "future": true,
+                        "option": false,
+                        "active": false,
+                        "contract": true,
+                        "linear": false,
+                        "inverse": true,
+                        "contractSize": 1,
+                        "expiry": 1743148800000,
+                        "expiryDatetime": "2025-03-28T08:00:00.000Z",
+                        "strike": null,
+                        "optionType": null,
+                        "created": null,
+                        "precision": { "amount": null, "price": null },
+                        "limits": {
+                            "leverage": { "min": 1, "max": 1 },
+                            "amount": { "min": null, "max": null },
+                            "price": { "min": null, "max": null },
+                            "cost": { "min": null, "max": null }
+                        },
+                        "info": { "instId": "BTC-USD-250328", "instType": "FUTURES", "uly": "BTC-USD", "settleCcy": "BTC", "expTime": "1743148800000", "alias": "quarter", "ctVal": "1" }
+                    }
+                ]
+            }
+        ],
         "fetchCurrencies": [
             {
                 "description": "default",
