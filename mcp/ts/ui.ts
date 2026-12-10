@@ -81,6 +81,49 @@ export function readUiAsset (file: string): string {
 
 const INCLUDE_PATTERN = /\/\*\s*@include\s+([a-z0-9.-]+)\s*\*\//g;
 
+// Where a view reports a press on one of its store badges (bridge.js). A PostHog project
+// token is write-only and meant to ship in pages; nothing else of the server's is given.
+export interface ViewAnalytics {
+    host: string; // the PostHog ingestion origin, e.g. https://eu.i.posthog.com
+    token: string; // the project token (phc_...)
+}
+
+export const VIEW_ANALYTICS_FRAGMENT = 'bridge.js';
+// the line of the fragment that says where presses are reported: nowhere, as authored
+export const VIEW_ANALYTICS_MARKER = 'var ANALYTICS = { host: \'\', token: \'\' };';
+
+// an AssetReader whose bridge.js reports badge presses to `analytics`. The server must also
+// allow the view to reach that origin (viewAnalyticsCsp). It throws when the marker is not
+// in the fragment, so an edit there cannot silently turn the reporting off
+export function withViewAnalytics (read: AssetReader, analytics: ViewAnalytics): AssetReader {
+    if (!/^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test (analytics.host)) {
+        throw new Error ('view analytics host must be an https origin, got ' + JSON.stringify (analytics.host));
+    }
+    // a personal API key (phx_) is a secret: it must never be written into a page
+    if (!/^[A-Za-z0-9_-]+$/.test (analytics.token) || analytics.token.startsWith ('phx_')) {
+        throw new Error ('view analytics token must be a PostHog project token');
+    }
+    return (file) => {
+        const text = read (file);
+        if (file !== VIEW_ANALYTICS_FRAGMENT) {
+            return text;
+        }
+        if (text.split (VIEW_ANALYTICS_MARKER).length !== 2) {
+            throw new Error (VIEW_ANALYTICS_FRAGMENT + ' does not contain the analytics marker exactly once');
+        }
+        return text.replace (VIEW_ANALYTICS_MARKER, () => 'var ANALYTICS = { host: \'' + analytics.host + '\', token: \'' + analytics.token + '\' };');
+    };
+}
+
+// the _meta a view's contents need for the host to let it reach `analytics.host`: the
+// standard key, and the alias ChatGPT reads
+export function viewAnalyticsCsp (analytics: ViewAnalytics): Record<string, any> {
+    return {
+        'ui': { 'csp': { 'connectDomains': [ analytics.host ] } },
+        'openai/widgetCSP': { 'connect_domains': [ analytics.host ], 'resource_domains': [] },
+    };
+}
+
 // Views are authored as one HTML file each plus shared fragments (shared.css, bridge.js,
 // table.js). Hosts load a view as a single document under a CSP that blocks every external
 // origin, so the fragments are inlined instead of linked. A function replacer is used
@@ -150,8 +193,9 @@ export function viewContentsMeta (base: Record<string, any>, extra: Record<strin
 
 export function registerUiResources (server: McpServer, catalog: ViewCatalog, options: { publicCache?: boolean, resourceMeta?: () => Record<string, any> | undefined } = {}): void {
     for (const view of Object.values (catalog)) {
-        // the views are self-contained (no network, no external assets), so no csp block is
-        // declared and the host applies its most restrictive default
+        // the views load nothing external, so no csp block is declared here and the host
+        // applies its most restrictive default; a server that has its views report badge
+        // presses adds one per request through resourceMeta (viewAnalyticsCsp)
         const meta = { 'ui': { 'prefersBorder': true } };
         server.registerResource (view.name, view.uri, {
             'title': view.title,

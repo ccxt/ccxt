@@ -9,6 +9,7 @@ import { CidrSet, PROXY_PEERS } from './ip.js';
 import { clientIp, identifyClient, jsonDepthExceeds, RateLimiter, requestCost } from './limits.js';
 import { HostedToolProfile, HOSTED_INSTRUCTIONS, HOSTED_TOOLS } from './profile.js';
 import { LIVE_TOOL } from '../../ts/tools/live.js';
+import { viewAnalyticsCsp, viewContentsMeta } from '../../ts/ui.js';
 import { runInCallScope, currentCallScope, summariseCache, type CallScope } from './scope.js';
 import type { HostedExchanges } from './guard/exchanges.js';
 import type { Telemetry, RequestSummary } from './telemetry/index.js';
@@ -180,6 +181,10 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
     const now = deps.now ?? Date.now;
     const startedAt = deps.startedAt ?? now ();
     const resource = canonicalUrl (config);
+    // the views post a press on a store badge to the telemetry's PostHog project: the host
+    // lets them reach that one origin only if the views' contents declare it
+    const viewAnalytics = telemetry.viewAnalytics?.();
+    const viewCsp = (viewAnalytics === undefined) ? undefined : viewAnalyticsCsp (viewAnalytics);
     const profile = new HostedToolProfile (() => !(telemetry.injectsContext?.() ?? false));
     const limiter = new RateLimiter (config.rateLimit.maxKeys, now);
     const ranges = { 'anthropic': new CidrSet (config.hostRanges.anthropic), 'openai': new CidrSet (config.hostRanges.openai) };
@@ -209,7 +214,7 @@ export function createHostedApp (deps: HostedAppDeps): HostedApp {
             'ui': { 'whenUnknown': config.uiWhenUnknown },
             // ChatGPT reads the views' dedicated origin from resources/read; Claude computes
             // its own, so the key goes only to requests from OpenAI's ranges
-            'resourceMeta': () => ((config.uiDomainOpenai !== undefined && currentCallScope ()?.host === 'openai') ? { 'ui': { 'domain': config.uiDomainOpenai } } : undefined),
+            'resourceMeta': () => viewContentsMeta (viewCsp ?? {}, (config.uiDomainOpenai !== undefined && currentCallScope ()?.host === 'openai') ? { 'ui': { 'domain': config.uiDomainOpenai } } : undefined),
         });
         telemetry.instrument (server);
         return server;

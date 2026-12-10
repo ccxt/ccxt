@@ -80,6 +80,10 @@ export interface Telemetry {
     annotate (fields: { cache?: 'hit' | 'miss' | 'coalesced'; exchange?: string }): void;
     // resolves once the start-up token check has answered (or failed); never rejects
     verified (): Promise<void>;
+    // the PostHog origin and project token the views may report to (a press on a store
+    // badge), or undefined with analytics off. The project token is write-only and public
+    // by design; a personal API key is never handed out
+    viewAnalytics? (): { host: string; token: string } | undefined;
     // whether instrument () will inject the `context` argument into tool schemas right now
     // (analytics on, not shut down, POSTHOG_CONTEXT on); the profile accepts it otherwise
     injectsContext? (): boolean;
@@ -507,6 +511,7 @@ export async function createTelemetry (partial: Partial<TelemetryConfig> = {}): 
             }
         },
         'verified': () => verification,
+        'viewAnalytics': () => ((enabled && /^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test (config.host)) ? { 'host': config.host, 'token': config.token as string } : undefined),
         'injectsContext': () => analyticsClient !== undefined && !closed && config.analytics.context,
     };
 }

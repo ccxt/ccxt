@@ -101,3 +101,43 @@ test ('directory: listing/ANNOTATIONS.md matches every hosted tool\'s annotation
         await harness.close ();
     }
 });
+
+// ---- the views' store badges report to PostHog: token in the page, origin in the CSP ---------
+
+const VIEW_ANALYTICS = { 'host': 'https://eu.i.posthog.com', 'token': 'phc_testProjectToken123' };
+
+test ('directory: with telemetry on, every view names the PostHog project and its contents allow that one origin', async () => {
+    const harness = await startHarness ({ 'TRUSTED_PROXY': 'nginx-x-real-ip' }, { 'viewAnalytics': VIEW_ANALYTICS });
+    try {
+        const listed = await rpc (harness.url, 'resources/list', {}, { 'x-real-ip': OTHER_ADDRESS });
+        const resources = listed.body.result.resources;
+        assert.equal (resources.length, 4);
+        for (const resource of resources) {
+            const read = await rpc (harness.url, 'resources/read', { 'uri': resource.uri }, { 'x-real-ip': OTHER_ADDRESS });
+            const contents = read.body.result.contents[0];
+            assert.ok (contents.text.includes ('var ANALYTICS = { host: \'https://eu.i.posthog.com\', token: \'phc_testProjectToken123\' };'), resource.uri);
+            assert.deepEqual (contents._meta.ui.csp, { 'connectDomains': [ 'https://eu.i.posthog.com' ] }, resource.uri);
+            assert.deepEqual (contents._meta['openai/widgetCSP'], { 'connect_domains': [ 'https://eu.i.posthog.com' ], 'resource_domains': [] }, resource.uri);
+            assert.equal (contents._meta.ui.prefersBorder, true, resource.uri);
+        }
+        // ChatGPT still gets its dedicated origin next to the CSP
+        const openai = await readView (harness.url, OPENAI_ADDRESS);
+        assert.equal (openai.contents._meta.ui.domain, harness.config.uiDomainOpenai);
+        assert.deepEqual (openai.contents._meta.ui.csp, { 'connectDomains': [ 'https://eu.i.posthog.com' ] });
+    } finally {
+        await harness.close ();
+    }
+});
+
+test ('directory: with telemetry off, the views name no project and declare no CSP', async () => {
+    const harness = await startHarness ();
+    try {
+        const view = await readView (harness.url, OTHER_ADDRESS);
+        assert.ok (view.contents.text.includes ('var ANALYTICS = { host: \'\', token: \'\' };'));
+        assert.ok (!view.contents.text.includes ('posthog'));
+        assert.equal (view.contents._meta.ui.csp, undefined);
+        assert.equal (view.contents._meta['openai/widgetCSP'], undefined);
+    } finally {
+        await harness.close ();
+    }
+});

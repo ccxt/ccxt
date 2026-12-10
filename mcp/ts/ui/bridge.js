@@ -1,8 +1,10 @@
 // Shared runtime for the ccxt-mcp views (inlined into each view by ts/ui.ts).
 //
 // Implements the view side of MCP Apps (spec 2026-01-26) by hand: JSON-RPC 2.0 over
-// window.parent.postMessage. No dependencies, no network — the view only ever talks to
-// its host, and through the host to the ccxt-mcp server that produced it.
+// window.parent.postMessage. No dependencies. The view talks to its host, and through the
+// host to the ccxt-mcp server that produced it; the store badges (mountApps below) are the
+// one exception: a press asks the host to open a link and, on a server that set ANALYTICS,
+// is reported to that server's PostHog project.
 //
 //   view -> host   ui/initialize (request), ui/notifications/initialized,
 //                  ui/notifications/size-changed, tools/call (request), ui/open-link (request)
@@ -18,6 +20,7 @@
     var listeners = { teardown: [] };
     var hostContext = {};
     var hostCapabilities = {};
+    var hostName = null; // the host's own name (hostInfo.name), when it gave one
     var initialized = false;
     var openaiInput = null; // the window.openai.toolInput / toolOutput already handed to the view
     var openaiOutput = null;
@@ -304,6 +307,7 @@
         window.addEventListener ('openai:set_globals', openaiFallback);
         if (!embedded) {
             // opened directly in a browser tab (development) — nothing to handshake with
+            mountApps ();
             return Promise.resolve (hostContext);
         }
         // a window.openai-only host never answers ui/initialize: read what it has already
@@ -316,15 +320,19 @@
         }, timeouts.handshake).then (function (result) {
             result = result || {};
             hostCapabilities = result.hostCapabilities || {};
+            hostName = (result.hostInfo && typeof result.hostInfo.name === 'string') ? result.hostInfo.name.slice (0, 64) : null;
             initialized = true;
             applyContext (result.hostContext || {});
             notify ('ui/notifications/initialized', {});
+            mountApps ();
             reportSize ();
             return hostContext;
         }, function (error) {
             if (window.openai) {
                 // no standard bridge, but the view is served through window.openai
+                hostName = 'openai';
                 openaiFallback ();
+                mountApps ();
                 return hostContext;
             }
             throw error;
@@ -369,6 +377,158 @@
             refetched = true;
             return result.structuredContent;
         });
+    }
+
+    // ---- store badges ----------------------------------------------------------------
+
+    // The CCXT Terminal apps (ts/ui.ts and the tests name the same two pages).
+    var APP_LINKS = {
+        ios: 'https://apps.apple.com/app/ccxt-terminal/id6810760684',
+        android: 'https://play.google.com/store/apps/details?id=com.ccxt.android'
+    };
+    // Where a press on a badge is reported. Empty as authored (the local server reports
+    // nothing); a server that counts presses writes its PostHog origin and project token
+    // here when it renders the view, and allows the origin in the view's CSP.
+    var ANALYTICS = { host: '', token: '' };
+    var APP_BADGES = [
+        {
+            platform: 'ios',
+            label: 'Download CCXT Terminal on the App Store',
+            small: 'Download on the',
+            big: 'App Store',
+            paths: [ [ 'M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701', '#ffffff' ] ]
+        },
+        {
+            platform: 'android',
+            label: 'Get CCXT Terminal on Google Play',
+            small: 'GET IT ON',
+            big: 'Google Play',
+            paths: [
+                [ 'M1.337.924a1.486 1.486 0 0 0-.112.568v21.017c0 .217.045.419.124.6l11.155-11.087L1.337.924z', '#4285f4' ],
+                [ 'M13.544 10.989l3.258-3.238L3.45.195a1.466 1.466 0 0 0-.946-.179l11.04 10.973z', '#34a853' ],
+                [ 'M13.544 13.056l-11 10.933c.298.036.612-.016.906-.183l13.324-7.54-3.23-3.21z', '#ea4335' ],
+                [ 'M22.018 13.298l-3.919 2.218-3.515-3.493 3.543-3.521 3.891 2.202a1.49 1.49 0 0 1 0 2.594z', '#fbbc04' ]
+            ]
+        }
+    ];
+
+    // whether the host has said how a view may open a link. A sandboxed frame cannot open
+    // one itself, so without a host that does there is nothing a badge could do
+    function canOpenLinks () {
+        if (!embedded) {
+            return true;
+        }
+        if (initialized) {
+            return hostCapabilities.openLinks !== undefined;
+        }
+        return !!(window.openai && typeof window.openai.openExternal === 'function');
+    }
+
+    // asks the host to open a URL outside the view; resolves once it has been asked
+    function openLink (url) {
+        if (!embedded) {
+            // opened directly in a browser tab (development): there is no host to ask
+            if (window.console) {
+                console.log ('[ccxt view] a host would open ' + url);
+            }
+            return Promise.resolve ();
+        }
+        if (initialized && hostCapabilities.openLinks !== undefined) {
+            return request ('ui/open-link', { url: url }, timeouts.request).then (function (result) {
+                if (result && result.isError) {
+                    throw tagged ('the host did not open the link', { rpc: true });
+                }
+            });
+        }
+        if (window.openai && typeof window.openai.openExternal === 'function') {
+            return Promise.resolve (window.openai.openExternal ({ href: url })).then (function () {});
+        }
+        return Promise.reject (tagged ('this host does not let the view open links', { rpc: true }));
+    }
+
+    // the view's short name ("chart")
+    function viewName () {
+        return String (handlers.name || 'view').replace (/^ccxt-/, '').replace (/[^a-z0-9_-]/gi, '').slice (0, 32) || 'view';
+    }
+
+    function appLink (platform) {
+        var url = APP_LINKS[platform];
+        return url + ((url.indexOf ('?') === -1) ? '?' : '&') + 'utm_source=ccxt_mcp&utm_medium=referral&utm_campaign=mcp_view&utm_content=' + encodeURIComponent (viewName ());
+    }
+
+    // one random id per view on screen: a sandboxed view has no storage to keep one in, and
+    // the events are anonymous anyway
+    var analyticsId = '';
+    function anonymousId () {
+        if (!analyticsId) {
+            analyticsId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+                ? window.crypto.randomUUID ()
+                : 'view-' + Math.random ().toString (36).slice (2) + Date.now ().toString (36);
+        }
+        return analyticsId;
+    }
+
+    // Reports one event to the server's PostHog project, if it named one. Fire and forget: a
+    // host that does not apply the view's CSP blocks the request, and that must never get
+    // in the way of the press itself.
+    function track (event, properties) {
+        if (!ANALYTICS.host || !ANALYTICS.token) {
+            return false;
+        }
+        try {
+            var all = { '$process_person_profile': false, '$geoip_disable': true, '$lib': 'ccxt-mcp-view' };
+            for (var key in properties) {
+                if (Object.prototype.hasOwnProperty.call (properties, key)) {
+                    all[key] = properties[key];
+                }
+            }
+            var body = JSON.stringify ({ api_key: ANALYTICS.token, event: event, distinct_id: anonymousId (), timestamp: new Date ().toISOString (), properties: all });
+            var url = ANALYTICS.host + '/i/v0/e/';
+            // a string body goes out as text/plain, so the browser makes no preflight request
+            return !!(window.navigator && typeof window.navigator.sendBeacon === 'function' && window.navigator.sendBeacon (url, body));
+        } catch (error) {
+            // blocked or unsupported: the press still opens the link
+        }
+        return false;
+    }
+
+    // The two store badges, in the right corner of the view's header. Mounted once, and only
+    // where a press can do something (canOpenLinks).
+    function mountApps () {
+        var head = document.querySelector ('.head');
+        if (!head || document.getElementById ('apps') || !canOpenLinks ()) {
+            return;
+        }
+        var apps = element ('div', 'apps');
+        apps.id = 'apps';
+        apps.setAttribute ('role', 'group');
+        apps.setAttribute ('aria-label', 'CCXT Terminal mobile apps');
+        APP_BADGES.forEach (function (badge) {
+            var button = element ('button', 'badge');
+            button.type = 'button';
+            button.setAttribute ('data-platform', badge.platform);
+            button.setAttribute ('aria-label', badge.label);
+            button.title = badge.label;
+            var icon = svg ('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+            badge.paths.forEach (function (path) { icon.appendChild (svg ('path', { d: path[0], fill: path[1] })); });
+            button.appendChild (icon);
+            var text = element ('span', 'badge-text');
+            text.appendChild (element ('span', 'badge-small', badge.small));
+            text.appendChild (element ('span', 'badge-big', badge.big));
+            button.appendChild (text);
+            button.addEventListener ('click', function () {
+                track ('app_badge_clicked', { platform: badge.platform, view: viewName (), host_name: hostName });
+                openLink (appLink (badge.platform)).catch (function (error) {
+                    if (window.console) {
+                        console.error ('[ccxt view] the store link was not opened', error);
+                    }
+                });
+            });
+            apps.appendChild (button);
+        });
+        var controls = head.querySelector ('.controls');
+        head.insertBefore (apps, controls || null);
+        head.classList.add ('has-apps');
     }
 
     function canCallTools () {
@@ -579,6 +739,8 @@
         connect: connect,
         callTool: callTool,
         canCallTools: canCallTools,
+        canOpenLinks: canOpenLinks,
+        openLink: openLink,
         // on ('teardown', fn): the host is about to remove the view
         on: function (event, listener) {
             if (listeners[event]) {

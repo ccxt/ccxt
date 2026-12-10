@@ -42,6 +42,29 @@ The events come from [`@posthog/mcp`](https://posthog.com/docs/mcp-analytics), p
 | `$mcp_tool_call` | Every tool call, successful or not. |
 | `$mcp_unknown_tool` | A call to a tool this server does not list (for example `get_balance` from a host that remembers the local server's tools). The SDK answers it with a JSON-RPC error; the event carries the requested name and no arguments. |
 | `$exception` | An *unexpected* tool failure only, for PostHog Error Tracking. See "Errors" below. |
+| `app_badge_clicked` | A press on a store badge (CCXT Terminal on the App Store or Google Play) in a view. Sent by the view itself, not by this server. See "Events sent by the views" below. |
+
+### Events sent by the views
+
+A view runs in the user's browser, inside the host's sandbox, and has no network access unless the server's `resources/read` answer allows an origin. With telemetry on, the server:
+
+- writes `POSTHOG_HOST` and the project token into each view (`withViewAnalytics` in `mcp/ts/ui.ts`). The project token is write-only and meant to ship in pages; a personal API key (`phx_`) is never written;
+- allows that one origin in the views' CSP: `_meta.ui.csp.connectDomains` and the `openai/widgetCSP` alias (`viewAnalyticsCsp`). A host that does not apply it blocks the request, and the press still opens the store page.
+
+The view then posts one `app_badge_clicked` event per press to `<POSTHOG_HOST>/i/v0/e/` with `navigator.sendBeacon`:
+
+| Property | Value |
+|---|---|
+| `platform` | `ios` or `android` |
+| `view` | `chart`, `orderbook`, `tickers` or `table` |
+| `host_name` | The host's own name from the MCP Apps handshake, when it gave one |
+| `$process_person_profile` | `false`: no person profile |
+| `$geoip_disable` | `true` |
+| `$lib` | `ccxt-mcp-view` |
+
+Its `distinct_id` is a random id made for that view on screen; it is not stored and does not match `client_hash` or any server event. These events are not sampled and carry none of the "Properties on every event" below.
+
+**The request goes from the user's browser to PostHog, so PostHog sees the user's IP address**, unlike every server event. Turn on "Discard client IP data" in the PostHog project if addresses must not be stored. Nothing is sent when telemetry is off, when `POSTHOG_HOST` is not an `https` origin, or on the local server.
 
 ### Properties on every event
 

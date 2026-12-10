@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { DOM_SKIP, firstColumn, openView, openViewWith, plain, rowsOf, viewHtml } from '../helpers/dom.js';
+import { VIEW_SOURCES, readUiAsset, renderView, withViewAnalytics } from '../../ts/ui.js';
 // @ts-ignore — plain .mjs shared with the preview script, no type declarations
 import { tickersPayload } from '../../scripts/preview-payloads.mjs';
 
@@ -319,6 +320,144 @@ test ('bridge: opened directly (no host) it connects to nothing and the developm
         assert.equal (rowsOf (host.document).length, 7);
         assert.equal (host.document.getElementById ('refresh').hidden, true, 'there is no host to call a tool through');
         assert.deepEqual (host.errors, []);
+    } finally {
+        await host.close ();
+    }
+});
+
+// ---- store badges ------------------------------------------------------------------------
+
+const STORE = {
+    'ios': 'https://apps.apple.com/app/ccxt-terminal/id6810760684',
+    'android': 'https://play.google.com/store/apps/details?id=com.ccxt.android',
+};
+const CAMPAIGN = 'utm_source=ccxt_mcp&utm_medium=referral&utm_campaign=mcp_view&utm_content=';
+const LINKS = { 'serverTools': {}, 'openLinks': {} };
+
+test ('badges: a host that opens links gets the two store badges in the header, before the controls', { 'skip': DOM_SKIP }, async () => {
+    for (const view of [ 'chart', 'orderbook', 'tickers', 'table' ]) {
+        const host = await openView (viewHtml (view));
+        try {
+            assert.equal (host.document.getElementById ('apps'), null, view + ': nothing before the host has said what it can do');
+            await host.initialize ({ 'theme': 'light' }, LINKS);
+            const apps = host.document.getElementById ('apps');
+            assert.ok (apps !== null, view);
+            const head = host.document.querySelector ('.head');
+            assert.equal (apps.parentNode, head, view);
+            assert.equal (apps.nextElementSibling, head.querySelector ('.controls'), view);
+            assert.ok (head.classList.contains ('has-apps'), view);
+            const badges = [ ...apps.querySelectorAll ('button.badge') ];
+            assert.deepEqual (badges.map ((badge: any) => badge.getAttribute ('data-platform')), [ 'ios', 'android' ], view);
+            assert.deepEqual (badges.map ((badge: any) => badge.getAttribute ('aria-label')), [ 'Download CCXT Terminal on the App Store', 'Get CCXT Terminal on Google Play' ], view);
+            assert.deepEqual (badges.map ((badge: any) => badge.querySelector ('.badge-big').textContent), [ 'App Store', 'Google Play' ], view);
+            assert.deepEqual (host.errors, [], view);
+        } finally {
+            await host.close ();
+        }
+    }
+});
+
+test ('badges: a press asks the host to open the store page, tagged with the view; as authored nothing is reported', { 'skip': DOM_SKIP }, async () => {
+    const beacons: any[] = [];
+    const host = await openView (viewHtml ('tickers'), { 'before': (window: any) => { window.navigator.sendBeacon = (url: string, body: string) => { beacons.push ({ url, body }); return true; }; } });
+    try {
+        await host.initialize ({ 'theme': 'light' }, LINKS);
+        const [ ios, android ] = [ ...host.document.querySelectorAll ('#apps button.badge') ] as any[];
+        ios.click ();
+        await host.settle ();
+        android.click ();
+        await host.settle ();
+        const opened = host.requests ('ui/open-link');
+        assert.deepEqual (opened.map ((request) => request.params), [
+            { 'url': STORE.ios + '?' + CAMPAIGN + 'tickers' },
+            { 'url': STORE.android + '&' + CAMPAIGN + 'tickers' },
+        ]);
+        assert.deepEqual (beacons, [], 'the view names no analytics project unless a server writes one in');
+        // a host that refuses is not an error the view shows: the data stays as it is
+        await host.fail (opened[0], 'links are not allowed');
+        await host.respond (opened[1], {});
+        assert.equal (host.document.getElementById ('status').className, 'status');
+    } finally {
+        await host.close ();
+    }
+});
+
+test ('badges: on a server that named its PostHog project, a press posts one anonymous event there and still opens the link', { 'skip': DOM_SKIP }, async () => {
+    const html = renderView (VIEW_SOURCES['chart'].file, withViewAnalytics (readUiAsset, { 'host': 'https://eu.i.posthog.com', 'token': 'phc_testProjectToken123' }));
+    const beacons: any[] = [];
+    const host = await openView (html, { 'before': (window: any) => { window.navigator.sendBeacon = (url: string, body: string) => { beacons.push ({ url, 'type': typeof body, 'json': JSON.parse (body) }); return true; }; } });
+    try {
+        await host.initialize ({ 'theme': 'light' }, LINKS);
+        const android = host.document.querySelector ('#apps button.badge[data-platform="android"]');
+        android.click ();
+        await host.settle ();
+        android.click ();
+        await host.settle ();
+        assert.equal (beacons.length, 2);
+        assert.equal (beacons[0].url, 'https://eu.i.posthog.com/i/v0/e/');
+        assert.equal (beacons[0].type, 'string', 'a string body is sent as text/plain: no preflight');
+        const event = beacons[0].json;
+        assert.deepEqual (Object.keys (event).sort (), [ 'api_key', 'distinct_id', 'event', 'properties', 'timestamp' ]);
+        assert.equal (event.api_key, 'phc_testProjectToken123');
+        assert.equal (event.event, 'app_badge_clicked');
+        assert.ok (!Number.isNaN (Date.parse (event.timestamp)));
+        assert.match (event.distinct_id, /^[0-9a-f-]{36}$|^view-/);
+        assert.equal (beacons[1].json.distinct_id, event.distinct_id, 'one id per view on screen');
+        assert.deepEqual (event.properties, { '$process_person_profile': false, '$geoip_disable': true, '$lib': 'ccxt-mcp-view', 'platform': 'android', 'view': 'chart', 'host_name': 'dom-test' });
+        assert.equal (host.requests ('ui/open-link').length, 2);
+        assert.deepEqual (host.errors, []);
+    } finally {
+        await host.close ();
+    }
+});
+
+test ('badges: a blocked or failing report never stops the link from opening', { 'skip': DOM_SKIP }, async () => {
+    const html = renderView (VIEW_SOURCES['tickers'].file, withViewAnalytics (readUiAsset, { 'host': 'https://eu.i.posthog.com', 'token': 'phc_testProjectToken123' }));
+    const host = await openView (html, { 'before': (window: any) => {
+        window.navigator.sendBeacon = () => { throw new Error ('blocked by CSP'); };
+    } });
+    try {
+        await host.initialize ({ 'theme': 'light' }, LINKS);
+        host.document.querySelector ('#apps button.badge[data-platform="ios"]').click ();
+        await host.settle ();
+        assert.deepEqual (host.requests ('ui/open-link').map ((request) => request.params.url), [ STORE.ios + '?' + CAMPAIGN + 'tickers' ]);
+        assert.deepEqual (host.errors, []);
+    } finally {
+        await host.close ();
+    }
+});
+
+test ('badges: a host that does not open links gets none; opened directly, the view has them', { 'skip': DOM_SKIP }, async () => {
+    const host = await openView (viewHtml ('tickers'));
+    try {
+        await host.initialize ({ 'theme': 'light' }, { 'serverTools': {} });
+        assert.equal (host.window.ccxtApp.canOpenLinks (), false);
+        assert.equal (host.document.getElementById ('apps'), null);
+        assert.equal (host.document.querySelector ('.head').classList.contains ('has-apps'), false);
+        assert.deepEqual (host.requests ('ui/open-link'), []);
+    } finally {
+        await host.close ();
+    }
+    const direct = await openView (viewHtml ('tickers'), { 'embedded': false });
+    try {
+        assert.equal (direct.document.querySelectorAll ('#apps button.badge').length, 2);
+    } finally {
+        await direct.close ();
+    }
+});
+
+test ('badges: a window.openai-only host opens the link through openExternal', { 'skip': DOM_SKIP }, async () => {
+    const opened: any[] = [];
+    const host = await openView (viewHtml ('tickers'), { 'openai': { 'openExternal': (target: any) => { opened.push (plain (target)); } } });
+    try {
+        // no standard handshake: the bridge falls back once ui/initialize is refused
+        await host.fail (host.requests ('ui/initialize')[0], 'unknown method');
+        const badge = host.document.querySelector ('#apps button.badge[data-platform="android"]');
+        assert.ok (badge !== null);
+        badge.click ();
+        await host.settle ();
+        assert.deepEqual (opened, [ { 'href': STORE.android + '&' + CAMPAIGN + 'tickers' } ]);
+        assert.deepEqual (host.requests ('ui/open-link'), []);
     } finally {
         await host.close ();
     }

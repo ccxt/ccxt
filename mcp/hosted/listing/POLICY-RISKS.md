@@ -134,7 +134,7 @@ A unified layer over many exchanges' APIs is close to the plain meaning of "pass
 - §1.3: "Do not append "MCP," "MCP Server," or "Plugin" to a company or product name." The display name is `CCXT`, pinned by `mcp/test/schema/hosted-plugin.test.ts`.
 - §6.2.b: "Do not use discovery, operation selection, or schema fetching with a generic executor to enable operations not individually exposed for review." The hosted profile drops `call_read_method`, `call_implicit_get` and `describe_method`.
 - §6.3: explicit `readOnlyHint`, `destructiveHint` and `openWorldHint` on every tool. Pinned by `mcp/hosted/test/protocol.test.ts`.
-- §5.4: no advertising.
+- §5.4: no advertising. **Open question:** the views now show two store badges for the CCXT Terminal apps (CCXT's own product, no third-party ads). Check whether a reviewer reads that as advertising before submitting; the badges are mounted in one place (`mountApps` in `mcp/ts/ui/bridge.js`).
 - App review: "For now, projects with EU data residency cannot submit plugins with MCP servers for review." This concerns the OpenAI Platform project used to submit, not where analytics are stored.
 
 ### Recommended next step (OpenAI)

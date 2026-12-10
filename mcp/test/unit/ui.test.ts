@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { cleanCandles, summarizeCandles, summarizeBook, amountUnitOf, tickerRow, CHART_OUTPUT, ORDERBOOK_OUTPUT, TICKERS_OUTPUT, TABLE_OUTPUT, TABLE_DATASETS, buildTable, summarizeTable } from '../../ts/tools/ui.js';
 import { joinNotices, missingTickersNotice } from '../../ts/tools/common.js';
-import { VIEW_SOURCES, UI_MIME_TYPE, UI_EXTENSION_ID, UI_STATUSES, renderView, readUiAsset, viewUri, buildViewCatalog, defaultViewCatalog, uiToolMeta, isUiPayload, toUiContent, uiNotice, uiModeFromEnv, parseUiMode, parseUiWhenUnknown, uiSupport, decideUiStatus, attachesView, requestClientCapabilities, type UiMode, type UiSupport, type UiWhenUnknown } from '../../ts/ui.js';
+import { VIEW_SOURCES, UI_MIME_TYPE, UI_EXTENSION_ID, UI_STATUSES, renderView, readUiAsset, viewUri, buildViewCatalog, defaultViewCatalog, uiToolMeta, isUiPayload, toUiContent, uiNotice, uiModeFromEnv, parseUiMode, parseUiWhenUnknown, uiSupport, decideUiStatus, attachesView, requestClientCapabilities, withViewAnalytics, viewAnalyticsCsp, viewContentsMeta, VIEW_ANALYTICS_FRAGMENT, VIEW_ANALYTICS_MARKER, type UiMode, type UiSupport, type UiWhenUnknown } from '../../ts/ui.js';
 import { CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/server';
 import { registerSecret, clearSecrets } from '../../ts/redact.js';
 // @ts-ignore - a plain .mjs module shared with the preview script
@@ -297,6 +297,40 @@ test ('defaultViewCatalog: rendered once, each URI hashes its own document', () 
     for (const key of Object.keys (catalog) as (keyof typeof VIEW_SOURCES)[]) {
         assert.equal (again[key].uri, catalog[key].uri, key);
     }
+});
+
+test ('withViewAnalytics: a rendered view names the PostHog project its badge presses go to', () => {
+    assert.equal (readUiAsset (VIEW_ANALYTICS_FRAGMENT).split (VIEW_ANALYTICS_MARKER).length, 2, 'the fragment holds the marker exactly once');
+    const analytics = { 'host': 'https://eu.i.posthog.com', 'token': 'phc_testProjectToken123' };
+    const read = withViewAnalytics (readUiAsset, analytics);
+    assert.equal (read ('shared.css'), readUiAsset ('shared.css'), 'other fragments are untouched');
+    for (const source of Object.values (VIEW_SOURCES)) {
+        const html = renderView (source.file, read);
+        assert.ok (html.includes ('var ANALYTICS = { host: \'https://eu.i.posthog.com\', token: \'phc_testProjectToken123\' };'), source.file);
+        assert.ok (!html.includes (VIEW_ANALYTICS_MARKER), source.file);
+        assert.notEqual (viewUri (source.slug, html), defaultViewCatalog ()[source.slug as keyof typeof VIEW_SOURCES].uri, 'a different document is a different URI');
+        // as authored (the local server) a view names no project at all
+        assert.ok (renderView (source.file).includes (VIEW_ANALYTICS_MARKER) && !renderView (source.file).includes ('posthog'), source.file);
+    }
+    assert.throws (() => withViewAnalytics (() => 'var nothing = 1;', analytics) (VIEW_ANALYTICS_FRAGMENT), /analytics marker/);
+    // only an https origin and a project token are ever written into a page
+    for (const host of [ 'http://eu.i.posthog.com', 'https://eu.i.posthog.com/path', 'https://x\';alert(1);\'', 'javascript:alert(1)', '' ]) {
+        assert.throws (() => withViewAnalytics (readUiAsset, { ...analytics, host }), /https origin/, host);
+    }
+    for (const token of [ 'phx_personalApiKey', 'a\'b', 'a b', '' ]) {
+        assert.throws (() => withViewAnalytics (readUiAsset, { ...analytics, token }), /project token/, token);
+    }
+});
+
+test ('viewAnalyticsCsp: the one origin, under the standard key and the openai alias, merged with other contents _meta', () => {
+    const csp = viewAnalyticsCsp ({ 'host': 'https://eu.i.posthog.com', 'token': 'phc_x' });
+    assert.deepEqual (csp, {
+        'ui': { 'csp': { 'connectDomains': [ 'https://eu.i.posthog.com' ] } },
+        'openai/widgetCSP': { 'connect_domains': [ 'https://eu.i.posthog.com' ], 'resource_domains': [] },
+    });
+    assert.ok (!JSON.stringify (csp).includes ('phc_x'), 'the token is not part of the metadata');
+    const merged = viewContentsMeta (viewContentsMeta ({ 'ui': { 'prefersBorder': true } }, viewContentsMeta (csp, { 'ui': { 'domain': 'https://mcp.example' } })), undefined);
+    assert.deepEqual (merged['ui'], { 'prefersBorder': true, 'csp': { 'connectDomains': [ 'https://eu.i.posthog.com' ] }, 'domain': 'https://mcp.example' });
 });
 
 test ('readUiAsset refuses anything but a plain file name', () => {

@@ -665,3 +665,18 @@ test ('sessions: one client\'s calls share a session until a 30-minute gap; shar
         await h.stop ();
     }
 });
+
+test ('view analytics: the project token and an https host are handed to the views; nothing without a token or with a personal key', async () => {
+    const on = await createTelemetry ({ 'token': FAKE_TOKEN, 'host': 'https://eu.i.posthog.com', 'fetch': (async () => new Response ('{}', { 'status': 200 })) as any, 'stdout': () => {} });
+    const off = await createTelemetry ({ 'token': undefined, 'host': 'https://eu.i.posthog.com', 'stdout': () => {} });
+    const personal = await createTelemetry ({ 'token': 'phx_personalApiKey', 'host': 'https://eu.i.posthog.com', 'stdout': () => {} });
+    const plain = await createTelemetry ({ 'token': FAKE_TOKEN, 'host': 'http://127.0.0.1:9', 'fetch': (async () => new Response ('{}', { 'status': 200 })) as any, 'stdout': () => {} });
+    try {
+        assert.deepEqual (on.viewAnalytics?.(), { 'host': 'https://eu.i.posthog.com', 'token': FAKE_TOKEN });
+        assert.equal (off.viewAnalytics?.(), undefined);
+        assert.equal (personal.viewAnalytics?.(), undefined);
+        assert.equal (plain.viewAnalytics?.(), undefined, 'a page cannot post to a plain-http origin');
+    } finally {
+        await Promise.all ([ on, off, personal, plain ].map ((telemetry) => telemetry.shutdown (500)));
+    }
+});

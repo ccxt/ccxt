@@ -58,7 +58,8 @@ Sources: [submission](https://claude.com/docs/connectors/building/submission), [
 | Every tool run by the submitter (MCP Inspector or a custom connector) | submission, step 8 | TODO | The server is deployed: add it as a custom connector and run every tool once. |
 | Seven compliance acknowledgments (incl. "first-party API usage", "financial transactions", "conversation data collection") | submission, step 9 | BLOCKED (policy) | |
 | MCP Apps carousel: PNG, ≥ 1000 px wide, 3–5 images, cropped to the app response, prompts supplied separately, no video or GIF | submission | TODO | SCREENSHOTS.md. |
-| Allowed link URIs | submission | N/A | The views do not call `ui/open-link`. |
+| Allowed link URIs | submission | TODO | The views call `ui/open-link` for two fixed pages only (the store badges): `https://apps.apple.com/app/ccxt-terminal/id6810760684` and `https://play.google.com/store/apps/details?id=com.ccxt.android`, each with `utm_*` parameters. Declare both. |
+| View CSP domains | submission | TODO | With telemetry on, the views declare one `connectDomains` origin, `POSTHOG_HOST`, to report a press on a store badge. Declare it and say what is sent (telemetry README, "Events sent by the views"). |
 | `_meta.ui.domain` = first 32 hex of sha256(connector URL) + `.claudemcpcontent.com` | mcp-apps/getting-started | N/A for now | Only needed if a view runs its own OAuth or needs a stable origin; the views are self-contained. |
 | Submitter on a paid plan (Pro, Max, Ultra, Team or Enterprise Owner) | directory/publish: "Free accounts can't submit" | TODO | |
 | Review outcome | submission-status | — | Listed as "Community" by default. "embedded websites and entry points are available only under a Verified listing"; inline views work on Community listings. |

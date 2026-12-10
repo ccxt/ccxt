@@ -167,7 +167,8 @@ export function createRuntime (config: HostedConfig, ccxt: any, telemetry: Telem
         'version': config.version,
         'pools': exchanges,
         'journal': NULL_JOURNAL,
-        'views': loadViewCatalog (),
+        // with telemetry on, the views report a press on a store badge to the same project
+        'views': loadViewCatalog (telemetry.viewAnalytics?.()),
         live,
         router,
     });

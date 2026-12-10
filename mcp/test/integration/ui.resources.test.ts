@@ -155,16 +155,22 @@ function assertSelfContained (html: string, label: string): void {
         'a fetch call': /\bfetch\s*\(/,
         'XMLHttpRequest': /\bXMLHttpRequest\b/,
         'a WebSocket/EventSource': /\bnew\s+(?:WebSocket|EventSource|Worker|SharedWorker)\b/,
-        'sendBeacon': /\bsendBeacon\b/,
         'a window.open / location navigation': /\bwindow\.open\s*\(|\blocation\.(?:href|assign|replace)\b/,
     };
     for (const [ what, pattern ] of Object.entries (checks)) {
         const match = html.match (pattern);
         assert.equal (match, null, label + ' contains ' + what + ': ' + JSON.stringify (match?.[0]) + ' at offset ' + match?.index);
     }
+    // The one exception is the store badges (bridge.js): the two store pages a press asks
+    // the host to open, and one sendBeacon that reports the press to the PostHog project a
+    // server wrote in. As served here no project is named, so nothing is ever sent.
     for (const match of html.matchAll (/\b(?:https?|wss?|ftp):\/\/[^\s'"`<>)\\]+/gi)) {
-        assert.match (match[0], /^http:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xhtml|1999\/xlink|XML\/1998\/namespace)$/, label + ' contains a non-namespace absolute URL: ' + match[0]);
+        assert.match (match[0], /^http:\/\/www\.w3\.org\/(?:2000\/svg|1999\/xhtml|1999\/xlink|XML\/1998\/namespace)$|^https:\/\/apps\.apple\.com\/app\/ccxt-terminal\/id6810760684$|^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.ccxt\.android$/, label + ' contains an absolute URL that is neither a namespace nor a store page: ' + match[0]);
     }
+    const beacons = [ ...html.matchAll (/\bsendBeacon\b/g) ];
+    assert.equal (beacons.length, 2, label + ': sendBeacon is named by the badge report only (its guard and its one call)');
+    assert.equal (count (html, /window\.navigator\.sendBeacon \(url, body\)/g), 1, label);
+    assert.ok (html.includes ('var ANALYTICS = { host: \'\', token: \'\' };'), label + ' names an analytics project');
 }
 
 for (const toolName of Object.keys (UI_TOOLS)) {

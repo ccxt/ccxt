@@ -75,7 +75,7 @@ Every caller shares the server's IP addresses at each exchange. One abusive clie
 
 ## Interactive views (MCP Apps)
 
-- Same views as the stdio server: candlestick chart, order-book depth and ladder, price board. They are self-contained HTML with no network access and no external assets.
+- Same views as the stdio server: candlestick chart, order-book depth and ladder, price board. They are self-contained HTML with no external assets. Their one network request is the report of a press on a store badge (the CCXT Terminal apps): with telemetry on, the server writes its PostHog origin and project token into the views and allows that origin in their CSP (`_meta.ui.csp.connectDomains` on `resources/read`). With telemetry off the views are byte-for-byte the local server's and send nothing.
 - **Versioned URIs** (`ui://ccxt/chart.<content-hash>.html`), because hosts cache views by URI; ChatGPT for up to an hour.
 - **Capability detection.** Current-revision requests carry the client's capabilities; 2025-era stateless requests do not. When capabilities are unknown, the hosted server attaches the view payload (config `UI_WHEN_UNKNOWN`, default on). The payload is kept compact, because a host that does not render views may pass it to the model instead of the text summary.
 - `_meta.ui.domain` differs per host: Claude derives it from a hash of the exact connector URL, and ChatGPT requires its own unique value for directory submission. It is set per host once tested in each.

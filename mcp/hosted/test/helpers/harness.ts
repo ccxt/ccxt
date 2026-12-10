@@ -15,7 +15,7 @@ export interface RecordingTelemetry extends Telemetry {
     shutdownDone: boolean;
 }
 
-export function recordingTelemetry (shutdownDelayMs = 0): RecordingTelemetry {
+export function recordingTelemetry (shutdownDelayMs = 0, viewAnalytics?: { host: string, token: string }): RecordingTelemetry {
     const telemetry: RecordingTelemetry = {
         'summaries': [],
         'infos': [],
@@ -46,6 +46,7 @@ export function recordingTelemetry (shutdownDelayMs = 0): RecordingTelemetry {
         'hashClient': (key) => 'h-' + key.length,
         'annotate': () => {},
         'verified': async () => {},
+        'viewAnalytics': () => viewAnalytics,
     };
     return telemetry;
 }
@@ -60,7 +61,7 @@ export interface Harness {
     close: () => Promise<void>;
 }
 
-export async function startHarness (env: Record<string, string> = {}, options: { ids?: string[], warm?: boolean, venue?: ReturnType<typeof createVenue>, shutdownDelayMs?: number } = {}): Promise<Harness> {
+export async function startHarness (env: Record<string, string> = {}, options: { ids?: string[], warm?: boolean, venue?: ReturnType<typeof createVenue>, shutdownDelayMs?: number, viewAnalytics?: { host: string, token: string } } = {}): Promise<Harness> {
     const venue = options.venue ?? createVenue (options.ids ?? [ 'alpha', 'beta' ]);
     const config = loadConfig ({
         'PORT': '0',
@@ -69,7 +70,7 @@ export async function startHarness (env: Record<string, string> = {}, options: {
         'MARKETS_REFRESH_MINUTES': '0',
         ...env,
     }, 'test');
-    const telemetry = recordingTelemetry (options.shutdownDelayMs ?? 0);
+    const telemetry = recordingTelemetry (options.shutdownDelayMs ?? 0, options.viewAnalytics);
     const server = await startHostedServer ({ config, 'ccxt': venue.module, telemetry });
     if (options.warm !== false) {
         await waitFor (() => server.hosted.ready (), 5000);

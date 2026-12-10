@@ -72,6 +72,16 @@ body {
 .delta.up { color: var(--up); }
 .delta.down { color: var(--down); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+/* store badges (bridge.js mountApps): the stores' own black badge in both themes, in the
+   header's right corner; the controls then take the row below */
+.apps { display: flex; flex: none; gap: 5px; margin-left: auto; margin-top: 6px; align-self: flex-start; }
+.head.has-apps .controls { flex-basis: 100%; justify-content: flex-end; }
+button.badge { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px 0 6px; background: #000; color: #fff; border: 1px solid #a6a6a6; border-radius: 5px; text-align: left; line-height: 1; white-space: nowrap; }
+button.badge:hover:not(:disabled) { background: #1c1c1e; color: #fff; }
+.badge svg { flex: none; width: 15px; height: 15px; }
+.badge-text { display: flex; flex-direction: column; gap: 1px; }
+.badge-small { font-size: 7px; letter-spacing: 0.02em; }
+.badge-big { font-size: 11px; font-weight: 600; letter-spacing: -0.01em; }
 .segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 button {
     font: inherit;
