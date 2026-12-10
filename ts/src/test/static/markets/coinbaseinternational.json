@@ -148,16 +148,17 @@
             "block_trade_min_trade_amount": 200000
         }
     },
-    "BTC/USD:BTC-270625": {
+    "BTC/USD:BTC-270625-M": {
         "id": "BTC-25JUN27",
         "lowercaseId": "btc-25jun27",
-        "symbol": "BTC/USD:BTC-270625",
+        "symbol": "BTC/USD:BTC-270625-M",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",
         "baseId": "BTC",
         "quoteId": "USD",
         "settleId": "BTC",
+        "period": "M",
         "type": "future",
         "spot": false,
         "margin": false,
@@ -225,16 +226,17 @@
             "block_trade_min_trade_amount": 200000
         }
     },
-    "BTC/USD:BTC-270625-30000-C": {
+    "BTC/USD:BTC-270625-30000-C-M": {
         "id": "BTC-25JUN27-30000-C",
         "lowercaseId": "btc-25jun27-30000-c",
-        "symbol": "BTC/USD:BTC-270625-30000-C",
+        "symbol": "BTC/USD:BTC-270625-30000-C-M",
         "base": "BTC",
         "quote": "USD",
         "settle": "BTC",
         "baseId": "BTC",
         "quoteId": "USD",
         "settleId": "BTC",
+        "period": "M",
         "type": "option",
         "spot": false,
         "margin": false,
