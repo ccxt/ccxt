@@ -3869,6 +3869,15 @@ public class Deribit extends DeribitApi
         String account = this.safeString(transfer, "other_side");
         String direction = this.safeString(transfer, "direction");
         String currencyId = this.safeString(transfer, "currency");
+        String fromAccount = null;
+        String toAccount = null;
+        if (java.util.Objects.equals(direction, "payment"))
+        {
+            toAccount = account;
+        } else
+        {
+            fromAccount = account;
+        }
         {
             HashMap<String, Object> h2kMap2 = new HashMap<String, Object>();
             h2kMap2.put("info", transfer);
@@ -3876,8 +3885,8 @@ public class Deribit extends DeribitApi
             h2kMap2.put("status", this.parseTransferStatus(status));
             h2kMap2.put("amount", this.safeNumber(transfer, "amount", null));
             h2kMap2.put("currency", this.safeCurrencyCode(currencyId, currency));
-            h2kMap2.put("fromAccount", ((!java.util.Objects.equals(direction, "payment"))) ? account : null);
-            h2kMap2.put("toAccount", ((java.util.Objects.equals(direction, "payment"))) ? account : null);
+            h2kMap2.put("fromAccount", fromAccount);
+            h2kMap2.put("toAccount", toAccount);
             h2kMap2.put("timestamp", timestamp);
             h2kMap2.put("datetime", this.iso8601(timestamp));
             return h2kMap2;

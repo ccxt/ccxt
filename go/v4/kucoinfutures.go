@@ -97,7 +97,7 @@ func (this *Kucoinfutures) transferBody(ch chan AsyncResult[TransferEntry], code
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

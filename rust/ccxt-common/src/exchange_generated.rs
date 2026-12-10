@@ -1052,6 +1052,11 @@ pub trait ExchangeBase:
  * @param {boolean} enabled true to enable sandbox mode, false to disable it
  */
     fn set_sandbox_mode(&mut self, enabled: bool) -> crate::Result<()> {
+        // virtual-dispatch (static: DerivedExchange::set_sandbox_mode(self, ...))
+        crate::exchange::DerivedExchange::set_sandbox_mode(self, enabled)
+    }
+
+    fn set_sandbox_mode_non_virtual(&mut self, enabled: bool) -> crate::Result<()> {
         let __args: Vec<Value> = vec![Value::from(enabled)];
         let mut __it = __args.into_iter();
         let enabled = __it.next().unwrap_or_default();
@@ -2319,11 +2324,11 @@ pub trait ExchangeBase:
         // sanbox mode
         let isSandbox: bool = self.safe_bool2_opt(&self.options, Value::Str("sandbox".into()), Value::Str("testnet".into()), &[Value::Bool(false)]).unwrap_or(false);
         if isSandbox {
-            if let Err(__e) = self.set_sandbox_mode(true) { panic!("{}", __e) }
+            if let Err(__e) = <Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, true) { panic!("{}", __e) }
         }
         // compatibility for sandbox/testnet options in userConfig
         if matches!(((match userConfig.get("sandbox") { Some(Value::Bool(__b)) => Value::Bool(*__b), _ => Value::Bool(false) })), Value::Bool(true)) || matches!(((match userConfig.get("testnet") { Some(Value::Bool(__b)) => Value::Bool(*__b), _ => Value::Bool(false) })), Value::Bool(true)) {
-            if let Err(__e) = self.set_sandbox_mode(true) { panic!("{}", __e) }
+            if let Err(__e) = <Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, true) { panic!("{}", __e) }
         }
 }
 
@@ -13818,7 +13823,8 @@ match _try_result { Ok(__try_ok) => { if !matches!(__try_ok, Value::Null) { retu
             "set_margin_mode" => crate::types::IntoRaw::into_raw(self.set_margin_mode(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
             "set_markets" => self.set_markets(args.get(0).cloned().unwrap_or(crate::Value::Null), &args[1.min(args.len())..]),
             "set_position_mode" => crate::types::IntoRaw::into_raw(self.set_position_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
-            "set_sandbox_mode" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
+            "set_sandbox_mode" => crate::types::IntoRaw::into_raw(<Self as crate::exchange_generated::ExchangeBase>::set_sandbox_mode(self, args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
+            "set_sandbox_mode_non_virtual" => crate::types::IntoRaw::into_raw(self.set_sandbox_mode_non_virtual(args.get(0).and_then(crate::Value::as_bool).unwrap_or(false))),
             "set_take_profit_and_stop_loss_params" => Value::Dict(self.set_take_profit_and_stop_loss_params(args.get(0).cloned().unwrap_or(crate::Value::Null), args.get(1).cloned().unwrap_or(crate::Value::Null), args.get(2).cloned().unwrap_or(crate::Value::Null), args.get(3).cloned().unwrap_or(crate::Value::Null), &args[4.min(args.len())..])),
             "sign" => Value::Dict(<Self as crate::exchange_generated::ExchangeBase>::sign(self, args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), &args[1.min(args.len())..])),
             "sign_in" => self.sign_in(&args[..]).await,

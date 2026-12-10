@@ -3621,14 +3621,23 @@ public partial class deribit : Exchange
         string? account = this.safeString(transfer, "other_side");
         string? direction = this.safeString(transfer, "direction");
         string? currencyId = this.safeString(transfer, "currency");
+        string? fromAccount = null;
+        string? toAccount = null;
+        if (direction == "payment")
+        {
+            toAccount = account;
+        } else
+        {
+            fromAccount = account;
+        }
         return new Dictionary<string, object>() {
             { "info", transfer },
             { "id", this.safeString(transfer, "id") },
             { "status", this.parseTransferStatus(status) },
             { "amount", this.safeNumber(transfer, "amount") },
             { "currency", this.safeCurrencyCode(currencyId, currency) },
-            { "fromAccount", direction != "payment" ? account : null },
-            { "toAccount", direction == "payment" ? account : null },
+            { "fromAccount", fromAccount },
+            { "toAccount", toAccount },
             { "timestamp", timestamp },
             { "datetime", this.iso8601(timestamp) },
         };

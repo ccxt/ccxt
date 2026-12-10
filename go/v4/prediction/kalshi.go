@@ -568,8 +568,8 @@ func (this *Kalshi) fetchOutcomeBody(ch chan ccxt.AsyncResult[ccxt.PredictionOut
 				rawMarket, _ = response.(map[string]any)
 			}
 			var parsed map[string]any = this.ParseMarket(rawMarket)
-			if this.Markets == nil {
-				this.Markets = map[string]any{}
+			if ccxt.SafeMapIsNil(this.Markets) {
+				ccxt.SafeMapReplace(this.Markets, map[string]any{})
 			}
 			if parsed == nil {
 				panic(ccxt.ExchangeError(this.Id + " fetchOutcome() could not resolve parsed"))
@@ -678,8 +678,8 @@ func (this *Kalshi) fetchOutcomesBody(ch chan ccxt.AsyncResult[map[string]ccxt.P
 			tickers = append(tickers, baseTicker)
 		}
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var chunkSize *int64 = this.SafeInteger(this.Options, "fetchOutcomesBatchSize", 100)
 	var tickersLength int = len(tickers)
@@ -1733,7 +1733,7 @@ func (this *Kalshi) fetchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], outco
 	}
 	// kalshi candles carry only the period-END timestamp; thread the candle duration through so
 	// parseOHLCV can stamp each candle at its OPEN (the CCXT convention)
-	this.Options["ohlcvCandleDurationSeconds"] = tf
+	this.Options.Store("ohlcvCandleDurationSeconds", tf)
 
 	ch <- ccxt.AsyncResult[[]ccxt.OHLCV]{Value: ccxt.OHLCVsFromList(this.ParseOHLCVs(usableCandles, outcomeObj, timeframe, since, limit, false))}
 	return nil
@@ -3116,8 +3116,8 @@ func (this *Kalshi) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEv
 	}
 	// anything beyond the unified keys is forwarded verbatim to the events endpoint (kalshi filters)
 	var rest map[string]any = this.OmitDict(paramsOmitted, []any{"status", "limit", "maxPages", "sort", "searchIn", "eventId", "slug", "tags", "category", "series_ticker"})
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var eventId *string = this.SafeString2(paramsOmitted, "eventId", "slug")
 	var rawEvents []any = []any{}

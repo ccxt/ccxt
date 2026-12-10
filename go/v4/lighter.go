@@ -504,7 +504,7 @@ func (this *Lighter) loadAccountBody(ch chan AsyncResult[LighterSigner], chainId
 	_ = params
 	this.InitAuthObject(*accountIndex, *apiKeyIndex)
 	var cachedAuths map[string]any
-	if m1, ok1 := this.Options["auths"].(map[string]any); ok1 {
+	if m1, ok1 := SafeMapGet(this.Options, "auths").(map[string]any); ok1 {
 		if accountIndex != nil {
 			if m2, ok2 := m1[*accountIndex].(map[string]any); ok2 {
 				if apiKeyIndex != nil {
@@ -575,7 +575,7 @@ func (this *Lighter) SetAuthEntry(accIdx string, keyIdx string, entry map[string
 	updated[keyIdx] = this.Extend(this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), accIdx, map[string]any{}), keyIdx, map[string]any{}), entry)
 	var auths map[string]any = map[string]any{}
 	auths[accIdx] = this.Extend(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), accIdx, map[string]any{}), updated)
-	this.Options["auths"] = this.Extend(this.SafeDict(this.Options, "auths", map[string]any{}), auths)
+	this.Options.Store("auths", this.Extend(this.SafeDict(this.Options, "auths", map[string]any{}), auths))
 }
 func (this *Lighter) InitAuthObject(strAccountIndex string, strApiKeyIndex string) {
 	if this.SafeDict(this.SafeDict(this.SafeDict(this.Options, "auths", map[string]any{}), strAccountIndex, map[string]any{}), strApiKeyIndex) == nil {
@@ -588,7 +588,7 @@ func (this *Lighter) InitAuthObject(strAccountIndex string, strApiKeyIndex strin
 	}
 }
 func (this *Lighter) GetLighterPrivateKey(strAccountIndex string, strApiKeyIndex string) *string {
-	var auths, _ = this.Options["auths"].(map[string]any)
+	var auths, _ = SafeMapGet(this.Options, "auths").(map[string]any)
 	var accountAuths, _ = auths[strAccountIndex].(map[string]any)
 	var apiKeyAuths, _ = accountAuths[strApiKeyIndex].(map[string]any)
 	return this.SafeString(apiKeyAuths, "lighterPrivateKey")
@@ -624,7 +624,7 @@ func (this *Lighter) preLoadLighterLibraryBody(ch chan AsyncResult[bool], option
 	var strApiKeyIndex *string = this.NumberToString(apiKeyIndex)
 	this.InitAuthObject(*strAccountIndex, *strApiKeyIndex)
 	var cachedSigner map[string]any
-	if m1, ok1 := this.Options["auths"].(map[string]any); ok1 {
+	if m1, ok1 := SafeMapGet(this.Options, "auths").(map[string]any); ok1 {
 		if strAccountIndex != nil {
 			if m2, ok2 := m1[*strAccountIndex].(map[string]any); ok2 {
 				if strApiKeyIndex != nil {
@@ -666,7 +666,7 @@ func (this *Lighter) HandleApiKeyIndex(params any, methodName1 string, optionNam
 	}
 	// apiKeyIndex = this.randNumber (2);
 	var defaultApiKeyIndex int = 254
-	this.Options["apiKeyIndex"] = defaultApiKeyIndex // default to a value to avoid overriding other keys
+	this.Options.Store("apiKeyIndex", defaultApiKeyIndex) // default to a value to avoid overriding other keys
 	return int64(defaultApiKeyIndex), paramsApiKeyIndex
 }
 func (this *Lighter) HandleAccountIndexAsync(params any, methodName1 string, optionName1 string, optionName2 string, optionalArgs ...any) <-chan AsyncResult[MapPair[int64]] {
@@ -734,7 +734,7 @@ func (this *Lighter) handleAccountIndexBody(ch chan AsyncResult[MapPair[int64]],
 				panic(ArgumentsRequired(this.Id + " " + methodName1 + "() requires an " + optionName1 + " or " + optionName2 + " parameter"))
 			}
 			accountIndex = account["index"]
-			this.Options["accountIndex"] = accountIndex
+			this.Options.Store("accountIndex", accountIndex)
 		}
 	}
 
@@ -806,7 +806,7 @@ func (this *Lighter) CreateAuth(optionalArgs ...any) any {
 		var res []any = TupleSlice(this.HandleOptionAndParams2(map[string]any{}, "createAuth", "accountIndex", "account_index"))
 		accountIndex = this.SafeString(res, 0)
 	}
-	var auths, _ = this.Options["auths"].(map[string]any)
+	var auths, _ = SafeMapGet(this.Options, "auths").(map[string]any)
 	var accountAuths map[string]any
 	if accountIndex != nil {
 		accountAuths, _ = auths[*accountIndex].(map[string]any)
@@ -912,7 +912,7 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 					}
 					ret_ = func(this *Lighter) any {
 						// catch block:
-						this.Options["builderFee"] = false
+						this.Options.Store("builderFee", false)
 						return nil
 					}(this)
 				}
@@ -926,7 +926,7 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 			var isStandardTier bool = r.Value
 			if isStandardTier == true {
 				standardTier = true
-				this.Options["builderFee"] = false
+				this.Options.Store("builderFee", false)
 			} else {
 				var builder *int64 = this.SafeInteger(this.Options, "integratorAccountIndex", 718718)
 				var takerFeeRate *int64 = this.SafeInteger(this.Options, "integratorTakerFee", 1000)
@@ -936,7 +936,7 @@ func (this *Lighter) handleBuilderFeeApprovalBody(ch chan AsyncResult[bool], acc
 				if r1.Err != nil {
 					panic(r1.Err)
 				}
-				this.Options["approvedBuilderFee"] = true
+				this.Options.Store("approvedBuilderFee", true)
 			}
 			return nil
 		}(this)
@@ -960,7 +960,7 @@ func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountI
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	var tiersForAccountIndexes map[string]any
-	tiersForAccountIndexes, _ = this.Options["tiersForAccountIndexes"].(map[string]any)
+	tiersForAccountIndexes, _ = SafeMapGet(this.Options, "tiersForAccountIndexes").(map[string]any)
 	if tiersForAccountIndexes == nil {
 		tiersForAccountIndexes = map[string]any{}
 	}
@@ -1000,7 +1000,7 @@ func (this *Lighter) checkIfStandardTierBody(ch chan AsyncResult[bool], accountI
 	if accountIndexStr != nil {
 		tiersForAccountIndexes[*accountIndexStr] = isStandard
 	}
-	this.Options["tiersForAccountIndexes"] = tiersForAccountIndexes
+	this.Options.Store("tiersForAccountIndexes", tiersForAccountIndexes)
 
 	ch <- AsyncResult[bool]{Value: isStandard}
 	return nil
@@ -1130,13 +1130,13 @@ func (this *Lighter) changeApiKeyBody(ch chan AsyncResult[LighterSigner], option
 }
 func (this *Lighter) SetSandboxMode(enable bool) {
 	this.Exchange.SetSandboxMode(enable)
-	this.Options["sandboxMode"] = enable
-	this.Options["chainId"] = func() int {
+	this.Options.Store("sandboxMode", enable)
+	this.Options.Store("chainId", func() int {
 		if enable {
 			return 300
 		}
 		return 304
-	}()
+	}())
 }
 func (this *Lighter) CreateOrderRequest(symbol *string, typeVar string, side string, amount any, optionalArgs ...any) []any {
 	var price *float64 = GetArgFloat64Ptr(optionalArgs, 0, nil)
@@ -1390,7 +1390,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1424,7 +1424,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 					}
 					ret_ = func(this *Lighter) any {
 						// catch block:
-						this.Options["builderFee"] = false
+						this.Options.Store("builderFee", false)
 						return nil
 					}(this)
 				}
@@ -1437,7 +1437,7 @@ func (this *Lighter) signAndCreateOrderBody(ch chan AsyncResult[[]map[string]any
 			}
 			var isStandardTier bool = r2.Value
 			if isStandardTier == true {
-				this.Options["builderFee"] = false
+				this.Options.Store("builderFee", false)
 			}
 			return nil
 		}(this)
@@ -1592,7 +1592,7 @@ func (this *Lighter) editOrderBody(ch chan AsyncResult[Order], id string, symbol
 	_ = price
 	var params map[string]any = GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2103,7 +2103,7 @@ func (this *Lighter) fetchOrderBookBody(ch chan AsyncResult[OrderBook], symbol s
 	if false {
 		panic(ArgumentsRequired(this.Id + " fetchOrderBook() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2281,7 +2281,7 @@ func (this *Lighter) fetchTickerBody(ch chan AsyncResult[Ticker], symbol string,
 	if false {
 		panic(ArgumentsRequired(this.Id + " fetchTicker() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2386,7 +2386,7 @@ func (this *Lighter) fetchTickersBody(ch chan AsyncResult[map[string]Ticker], op
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2469,7 +2469,7 @@ func (this *Lighter) fetchOHLCVBody(ch chan AsyncResult[[]OHLCV], symbol string,
 	if false {
 		panic(ArgumentsRequired(this.Id + " fetchOHLCV() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -2610,7 +2610,7 @@ func (this *Lighter) fetchFundingRatesBody(ch chan AsyncResult[map[string]Fundin
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2671,7 +2671,7 @@ func (this *Lighter) fetchBalanceBody(ch chan AsyncResult[Balances], optionalArg
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2835,7 +2835,7 @@ func (this *Lighter) fetchPositionsBody(ch chan AsyncResult[[]Position], optiona
 	_ = symbols
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3032,7 +3032,7 @@ func (this *Lighter) fetchAccountsBody(ch chan AsyncResult[[]Account], optionalA
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3160,7 +3160,7 @@ func (this *Lighter) fetchOpenOrdersBody(ch chan AsyncResult[[]Order], symbol *s
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchOpenOrders() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3270,7 +3270,7 @@ func (this *Lighter) fetchClosedOrdersBody(ch chan AsyncResult[[]Order], symbol 
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " fetchClosedOrders() requires a symbol argument"))
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3585,7 +3585,7 @@ func (this *Lighter) transferBody(ch chan AsyncResult[TransferEntry], code strin
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3699,7 +3699,7 @@ func (this *Lighter) fetchTransfersBody(ch chan AsyncResult[[]TransferEntry], op
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -3862,7 +3862,7 @@ func (this *Lighter) fetchDepositsBody(ch chan AsyncResult[[]Transaction], optio
 	_ = limit
 	var params map[string]any = GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4007,7 +4007,7 @@ func (this *Lighter) fetchWithdrawalsBody(ch chan AsyncResult[[]Transaction], op
 	}
 	var accountIndex int64 = accountIndexparamsAccountIndexPair.Value.V
 	var paramsAccountIndex map[string]any = accountIndexparamsAccountIndexPair.Value.P
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -4167,7 +4167,7 @@ func (this *Lighter) withdrawBody(ch chan AsyncResult[Transaction], code string,
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4257,7 +4257,7 @@ func (this *Lighter) fetchTradesBody(ch chan AsyncResult[[]Trade], symbol string
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4334,7 +4334,7 @@ func (this *Lighter) fetchMyTradesBody(ch chan AsyncResult[[]Trade], symbol *str
 	if params == nil {
 		params = map[string]any{}
 	}
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4654,7 +4654,7 @@ func (this *Lighter) modifyLeverageAndMarginModeBody(ch chan AsyncResult[map[str
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4733,7 +4733,7 @@ func (this *Lighter) signAndCancelOrderBody(ch chan AsyncResult[[]map[string]any
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4846,7 +4846,7 @@ func (this *Lighter) signAndCancelAllOrdersBody(ch chan AsyncResult[[]map[string
 	_ = symbol
 	var params map[string]any = GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -4956,7 +4956,7 @@ func (this *Lighter) cancelAllOrdersAfterBody(ch chan AsyncResult[map[string]any
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -5105,7 +5105,7 @@ func (this *Lighter) setMarginBody(ch chan AsyncResult[MarginModification], symb
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

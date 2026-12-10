@@ -4328,6 +4328,8 @@ public partial class hyperliquid : Exchange
         Dictionary<string, object> statuses = new Dictionary<string, object>() {
             { "stop limit", "limit" },
             { "stop market", "market" },
+            { "take profit limit", "limit" },
+            { "take profit market", "market" },
             { "trailing stop market", "market" },
         };
         return this.safeString(statuses, status, status);
@@ -7439,9 +7441,9 @@ public partial class hyperliquid : Exchange
     public virtual List<object> infoList(object response)
     {
         IList<object> result = new List<object>() {};
-        if ((response is IList<object> hxList311081))
+        if ((response is IList<object> hxList311167))
         {
-            result = hxList311081;
+            result = hxList311167;
         }
         return ((List<object>)((object)(result)));
     }

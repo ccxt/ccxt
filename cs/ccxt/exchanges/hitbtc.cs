@@ -13,6 +13,7 @@ public partial class hitbtc : Exchange
             { "countries", new List<object>() {"HK"} },
             { "rateLimit", 3.333 },
             { "version", "3" },
+            { "userAgent", (this.userAgents != null && this.userAgents.ContainsKey("chrome") ? this.userAgents["chrome"] : null) },
             { "has", new Dictionary<string, object>() {
                 { "CORS", false },
                 { "spot", true },

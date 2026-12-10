@@ -222,11 +222,16 @@ class binance extends \ccxt\async\binance {
     }
 
     public function request_id(string $url): int {
-        $options = $this->safe_dict($this->options, 'requestId', array());
-        $previousValue = $this->safe_integer($options, $url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        $this->lock_id();
+        $previousIds = $this->safe_dict($this->options, 'requestId', array());
+        $previousValue = $this->safe_integer($previousIds, $url, 0);
         $newValue = $this->sum($previousValue, 1);
+        $options = $this->extend($previousIds, array());
         $options[$url] = $newValue;
         $this->options['requestId'] = $options;
+        $this->unlock_id();
         return $newValue;
     }
 
@@ -235,33 +240,49 @@ class binance extends \ccxt\async\binance {
     }
 
     public function stream(?string $type, ?string $subscriptionHash, ?int $numSubscriptions = 1): string {
-        $streamBySubscriptionsHash = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
-        $stream = $this->safe_string($streamBySubscriptionsHash, $subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        $assignedStreams = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
+        $stream = $this->safe_string($assignedStreams, $subscriptionHash);
         if ($stream === null) {
+            $limitReached = false;
+            $this->lock_id();
+            // read again: another thread may have assigned it while this one waited for the lock
+            $previousStreams = $this->safe_dict($this->options, 'streamBySubscriptionsHash', array());
+            $existingIndex = $this->safe_integer($previousStreams, $subscriptionHash, -1);
             $previousStreamIndex = $this->safe_integer($this->options, 'streamIndex', -1);
             $streamLimits = $this->safe_dict($this->options, 'streamLimits');
             $streamLimit = $this->safe_integer($streamLimits, $type, 50);
             $streamIndex = $previousStreamIndex + 1;
-            $normalizedIndex = fmod($streamIndex, $streamLimit);
-            $this->options['streamIndex'] = $streamIndex;
+            $newIndex = fmod($streamIndex, $streamLimit);
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            $reusedIndex = fmod($existingIndex, $streamLimit);
+            $normalizedIndex = ($existingIndex < 0) ? $newIndex : $reusedIndex;
+            if ($existingIndex < 0) {
+                $this->options['streamIndex'] = $streamIndex;
+                $newStream = $this->number_to_string($normalizedIndex);
+                if ($subscriptionHash !== null) {
+                    $streamBySubscriptionsHash = $this->extend($previousStreams, array());
+                    $streamBySubscriptionsHash[$subscriptionHash] = $newStream;
+                    $this->options['streamBySubscriptionsHash'] = $streamBySubscriptionsHash;
+                }
+                $previousSubscriptions = $this->safe_dict($this->options, 'numSubscriptionsByStream', array());
+                $subscriptionsByStream = $this->safe_integer($previousSubscriptions, $newStream, 0);
+                $newNumSubscriptions = $subscriptionsByStream . $numSubscriptions;
+                $subscriptionLimitByStream = $this->safe_integer($this->options['subscriptionLimitByStream'], $type, 200);
+                if ($newNumSubscriptions > $subscriptionLimitByStream) {
+                    $limitReached = true;
+                } else {
+                    $numSubscriptionsByStream = $this->extend($previousSubscriptions, array());
+                    $numSubscriptionsByStream[$newStream] = $newNumSubscriptions;
+                    $this->options['numSubscriptionsByStream'] = $numSubscriptionsByStream;
+                }
+            }
             $stream = $this->number_to_string($normalizedIndex);
-            if ($subscriptionHash !== null) {
-                $streamBySubscriptionsHash[$subscriptionHash] = $stream;
-                $this->options['streamBySubscriptionsHash'] = $streamBySubscriptionsHash;
-            }
-            $subscriptionsByStreams = $this->safe_dict($this->options, 'numSubscriptionsByStream');
-            if ($subscriptionsByStreams === null) {
-                $this->options['numSubscriptionsByStream'] = $this->create_safe_dictionary();
-            }
-            $subscriptionsByStream = $this->safe_integer($this->options['numSubscriptionsByStream'], $stream, 0);
-            $newNumSubscriptions = $subscriptionsByStream . $numSubscriptions;
-            $subscriptionLimitByStream = $this->safe_integer($this->options['subscriptionLimitByStream'], $type, 200);
-            if ($newNumSubscriptions > $subscriptionLimitByStream) {
+            $this->unlock_id();
+            if ($limitReached) {
                 throw new BadRequest($this->id . ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            $numSubscriptionsByStream = $this->safe_dict($this->options, 'numSubscriptionsByStream', array());
-            $numSubscriptionsByStream[$stream] = $newNumSubscriptions;
-            $this->options['numSubscriptionsByStream'] = $numSubscriptionsByStream;
         }
         return $stream;
     }

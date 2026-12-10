@@ -37,6 +37,7 @@ class hitbtc(Exchange, ImplicitAPI):
             # 20 requests per second => ( 1000ms / rateLimit ) / 20 = cost = 15 (All Other)
             'rateLimit': 3.333,  # TODO: optimize https://api.hitbtc.com/#rate-limiting
             'version': '3',
+            'userAgent': self.userAgents['chrome'],  # the public API rejects the default Python User-Agent
             'has': {
                 'CORS': False,
                 'spot': True,

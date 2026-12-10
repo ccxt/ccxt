@@ -67,7 +67,7 @@ func (this *Bitfinex) subscribeBody(ch chan ccxt.AsyncResult[any], channel strin
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -124,7 +124,7 @@ func (this *Bitfinex) unSubscribeBody(ch chan ccxt.AsyncResult[bool], channel st
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -183,7 +183,7 @@ func (this *Bitfinex) SubscribePrivateAsync(messageHash string) <-chan ccxt.Asyn
 func (this *Bitfinex) subscribePrivateBody(ch chan ccxt.AsyncResult[any], messageHash string) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -232,7 +232,7 @@ func (this *Bitfinex) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], sym
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -292,7 +292,7 @@ func (this *Bitfinex) unWatchOHLCVBody(ch chan ccxt.AsyncResult[bool], symbol st
 	_ = timeframe
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -412,18 +412,18 @@ func (this *Bitfinex) HandleOHLCV(client ccxt.ClientInterface, message []any, su
 	var timeframe *string = this.FindTimeframe(interval)
 	var symbol string = *this.SafeString(market, "symbol", "")
 	var messageHash string = channel + ":" + *interval + ":" + marketId
-	if this.Ohlcvs[symbol] == nil {
-		this.Ohlcvs[symbol] = map[string]any{}
+	if this.Ohlcvs.Get(symbol) == nil {
+		this.Ohlcvs.Store(symbol, map[string]any{})
 	}
 	var stored ccxt.WsArrayCache
 	if timeframe != nil {
-		stored, _ = this.Ohlcvs[symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
-		if timeframe != nil && this.Ohlcvs[symbol] != nil {
-			this.Ohlcvs[symbol][*timeframe] = stored
+		if timeframe != nil && this.Ohlcvs.Get(symbol) != nil {
+			this.Ohlcvs.Get(symbol)[*timeframe] = stored
 		}
 	}
 	if first != nil {
@@ -532,7 +532,7 @@ func (this *Bitfinex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], 
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -703,10 +703,10 @@ func (this *Bitfinex) HandleTrades(client ccxt.ClientInterface, message []any, s
 	var market map[string]any = this.SafeMarket(marketId)
 	var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var stored ccxt.WsArrayCache = this.Trades[symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if stored == nil {
 		stored = ccxt.NewArrayCache(tradesLimit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
 	var messageLength int = len(message)
 	if messageLength == 2 {
@@ -937,7 +937,7 @@ func (this *Bitfinex) HandleTicker(client ccxt.ClientInterface, message []any, s
 	var channel string = "ticker"
 	var messageHash string = channel + ":" + marketId
 	if symbol != nil {
-		this.Tickers[*symbol] = ccxt.TickerFromMap(parsed)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(parsed))
 	}
 	client.Resolve(parsed, messageHash)
 }
@@ -1012,7 +1012,7 @@ func (this *Bitfinex) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBook
 			panic(ccxt.ExchangeError(this.Id + " watchOrderBook limit argument must be undefined, 25 or 100"))
 		}
 	}
-	var options, _ = this.Options["watchOrderBook"].(map[string]any)
+	var options, _ = ccxt.SafeMapGet(this.Options, "watchOrderBook").(map[string]any)
 	var prec *string = this.SafeString(options, "prec", "P0")
 	var freq *string = this.SafeString(options, "freq", "F0")
 	var request map[string]any = map[string]any{
@@ -1066,20 +1066,20 @@ func (this *Bitfinex) HandleOrderBook(client ccxt.ClientInterface, message []any
 	var prec string = *this.SafeString(subscription, "prec", "P0")
 	var isRaw bool = (prec == "R0")
 	// if it is an initial snapshot
-	if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+	if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 		var limit *int64 = this.SafeInteger(subscription, "len")
 		if isRaw {
 			// raw order books
 			if symbol != nil {
-				this.Orderbooks[*symbol] = this.IndexedOrderBook(map[string]any{}, limit)
+				this.Orderbooks.Store(*symbol, this.IndexedOrderBook(map[string]any{}, limit))
 			}
 		} else {
 			// P0, P1, P2, P3, P4
 			if symbol != nil {
-				this.Orderbooks[*symbol] = this.CountedOrderBook(map[string]any{}, limit)
+				this.Orderbooks.Store(*symbol, this.CountedOrderBook(map[string]any{}, limit))
 			}
 		}
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 		if isRaw {
 			var deltas []any
 			if 1 < len(message) {
@@ -1143,12 +1143,12 @@ func (this *Bitfinex) HandleOrderBook(client ccxt.ClientInterface, message []any
 		orderbook.SetSymbol(symbol)
 		client.Resolve(orderbook, messageHash)
 	} else {
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 		var deltas []any
 		if 1 < len(message) {
 			deltas, _ = message[1].([]any)
 		}
-		var orderbookItem ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+		var orderbookItem ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 		if isRaw {
 			var price *string = this.SafeString(deltas, 1)
 			var deltas2 *float64 = this.SafeNumber(deltas, 2)
@@ -1212,7 +1212,7 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 	var messageHash string = channel + ":" + marketId
 	var book ccxt.OrderBookInterface
 	if symbol != nil {
-		book = this.Orderbooks[*symbol]
+		book = this.Orderbooks.Get(*symbol)
 	}
 	if book == nil {
 		return
@@ -1273,7 +1273,7 @@ func (this *Bitfinex) HandleChecksum(client ccxt.ClientInterface, message []any,
 	if responseChecksum == nil || *responseChecksum != localChecksum {
 		client.SubscriptionDel(messageHash)
 		if symbol != nil {
-			delete(this.Orderbooks, *symbol)
+			this.Orderbooks.Delete(*symbol)
 		}
 		var checksum bool = this.HandleOption("watchOrderBook", "checksum", true) == true
 		if checksum == true {
@@ -1301,7 +1301,7 @@ func (this *Bitfinex) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1418,7 +1418,7 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 		var balanceType *string = this.SafeString(rawBalance, 0)
 		var oldBalance map[string]any
 		if balanceType != nil {
-			oldBalance, _ = this.Balance[*balanceType].(map[string]any)
+			oldBalance, _ = ccxt.SafeMapGet(this.Balance, *balanceType).(map[string]any)
 		}
 		if oldBalance == nil {
 			oldBalance = map[string]any{}
@@ -1428,7 +1428,7 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 		}
 		oldBalance["info"] = message
 		if balanceType != nil {
-			this.Balance[*balanceType] = this.SafeBalance(oldBalance)
+			this.Balance.Store(*balanceType, this.SafeBalance(oldBalance))
 		}
 		if balanceType != nil {
 			updatedTypes[*balanceType] = true
@@ -1444,7 +1444,7 @@ func (this *Bitfinex) HandleBalance(client ccxt.ClientInterface, message []any, 
 	for i := 0; i < len(updatesKeys); i++ {
 		var typeVar string = updatesKeys[i]
 		var messageHash string = "balance:" + typeVar
-		client.Resolve(this.Balance[typeVar], messageHash)
+		client.Resolve(ccxt.SafeMapGet(this.Balance, typeVar), messageHash)
 	}
 }
 func (this *Bitfinex) ParseWsBalance(balance any) any {
@@ -1645,7 +1645,7 @@ func (this *Bitfinex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

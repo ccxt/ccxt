@@ -1721,8 +1721,8 @@ func (this *Polymarket) fetchTradingFeesBody(ch chan AsyncResult[map[string]Trad
 		fallback = map[string]any{}
 	}
 	var result map[string]any = map[string]any{}
-	for i := 0; i < len(this.Symbols); i++ {
-		var symbol *string = this.SafeString(this.Symbols, i, "")
+	for i := 0; i < len(this.Symbols.Get()); i++ {
+		var symbol *string = this.SafeString(this.Symbols.Get(), i, "")
 		var market map[string]any = this.Market(symbol)
 		var category *string = this.SafeString(market["info"], "category")
 		var entry map[string]any
@@ -3411,7 +3411,7 @@ func (this *Polymarket) withdrawBody(ch chan AsyncResult[Transaction], code stri
 	}
 	var currency map[string]any = this.Currency(&code)
 	var owner string = this.EthGetAddressFromPrivateKey(this.PrivateKey)
-	var collateral, _ = this.Options["collateral"].(map[string]any)
+	var collateral, _ = SafeMapGet(this.Options, "collateral").(map[string]any)
 	var tokenAddress *string = this.SafeString(collateral, "address")
 	var decimals *string = this.SafeString(collateral, "decimals", "6")
 	var precision *string = this.ParsePrecision(decimals)
@@ -3758,7 +3758,7 @@ func (this *Polymarket) modifyMarginHelperBody(ch chan AsyncResult[map[string]an
 	}
 	var market map[string]any = this.Market(&symbol)
 	var instrumentId int64 = this.ParseToInt(market["id"])
-	var collateral, _ = this.Options["collateral"].(map[string]any)
+	var collateral, _ = SafeMapGet(this.Options, "collateral").(map[string]any)
 	var decimals *string = this.SafeString(collateral, "decimals", "6")
 	var precision *string = this.ParsePrecision(decimals)
 	var amountString string = this.DecimalToPrecision(this.NumberToString(amount), TRUNCATE, this.ParseNumber(precision), TICK_SIZE)
@@ -3973,7 +3973,7 @@ func (this *Polymarket) createProxyCredentialsBody(ch chan AsyncResult[map[strin
 		"secret":     this.SafeString(response, "secret"),
 		"expires":    expiry,
 	}
-	this.Options["proxyCredentials"] = credentials
+	this.Options.Store("proxyCredentials", credentials)
 
 	ch <- AsyncResult[map[string]any]{Value: credentials}
 	return nil
@@ -3997,7 +3997,7 @@ func (this *Polymarket) loadProxyCredentialsBody(ch chan AsyncResult[map[string]
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var credentials, _ = this.Options["proxyCredentials"].(map[string]any)
+	var credentials, _ = SafeMapGet(this.Options, "proxyCredentials").(map[string]any)
 	if credentials != nil {
 		var expires *int64 = this.SafeInteger(credentials, "expires")
 		var margin int64 = *this.SafeInteger(this.Options, "proxyRefreshMargin", 3600000)
@@ -4204,7 +4204,7 @@ func (this *Polymarket) Sign(path string, optionalArgs ...any) map[string]any {
 			}
 		}
 		if apiType == "private" {
-			var credentials, _ = this.Options["proxyCredentials"].(map[string]any)
+			var credentials, _ = SafeMapGet(this.Options, "proxyCredentials").(map[string]any)
 			headersResolved["POLYMARKET-PROXY"] = this.SafeString(credentials, "proxy")
 			headersResolved["POLYMARKET-SECRET"] = this.SafeString(credentials, "secret")
 		}

@@ -208,11 +208,16 @@ public partial class binance : ccxt.binance
 
     public virtual Int64 requestId(string url)
     {
-        IDictionary<string, object> options = this.safeDict(this.options, "requestId", new Dictionary<string, object>() {});
-        Int64? previousValue = this.safeInteger(options, url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        this.lockId();
+        IDictionary<string, object> previousIds = this.safeDict(this.options, "requestId", new Dictionary<string, object>() {});
+        Int64? previousValue = this.safeInteger(previousIds, url, 0);
         Int64 newValue = this.sum(previousValue, 1);
+        Dictionary<string, object> options = this.extend(previousIds, new Dictionary<string, object>() {});
         options[(string)url] = newValue;
         this.options["requestId"] = options;
+        this.unlockId();
         return newValue;
     }
 
@@ -223,38 +228,56 @@ public partial class binance : ccxt.binance
 
     public virtual string? stream(string? type, object subscriptionHash, Int64? numSubscriptions = null)
     {
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
         numSubscriptions ??= 1;
-        IDictionary<string, object> streamBySubscriptionsHash = this.safeDict(this.options, "streamBySubscriptionsHash", new Dictionary<string, object>() {});
-        string? stream = this.safeString(streamBySubscriptionsHash, subscriptionHash);
+        IDictionary<string, object> assignedStreams = this.safeDict(this.options, "streamBySubscriptionsHash", new Dictionary<string, object>() {});
+        string? stream = this.safeString(assignedStreams, subscriptionHash);
         if ((stream == null))
         {
+            bool limitReached = false;
+            this.lockId();
+            // read again: another thread may have assigned it while this one waited for the lock
+            IDictionary<string, object> previousStreams = this.safeDict(this.options, "streamBySubscriptionsHash", new Dictionary<string, object>() {});
+            Int64? existingIndex = this.safeInteger(previousStreams, subscriptionHash, -1);
             Int64? previousStreamIndex = this.safeInteger(this.options, "streamIndex", -1);
             IDictionary<string, object> streamLimits = this.safeDict(this.options, "streamLimits");
             Int64? streamLimit = this.safeInteger(streamLimits, type, 50);
             Int64? streamIndex = (previousStreamIndex + 1);
-            Int64? normalizedIndex = (streamIndex % streamLimit);
-            this.options["streamIndex"] = streamIndex;
+            Int64? newIndex = (streamIndex % streamLimit);
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            Int64? reusedIndex = (existingIndex % streamLimit);
+            Int64? normalizedIndex = (existingIndex.GetValueOrDefault() < 0) ? newIndex : reusedIndex;
+            if (existingIndex.GetValueOrDefault() < 0)
+            {
+                this.options["streamIndex"] = streamIndex;
+                string? newStream = this.numberToString(normalizedIndex);
+                if ((subscriptionHash != null))
+                {
+                    Dictionary<string, object> streamBySubscriptionsHash = this.extend(previousStreams, new Dictionary<string, object>() {});
+                    streamBySubscriptionsHash[(string)subscriptionHash] = newStream;
+                    this.options["streamBySubscriptionsHash"] = streamBySubscriptionsHash;
+                }
+                IDictionary<string, object> previousSubscriptions = this.safeDict(this.options, "numSubscriptionsByStream", new Dictionary<string, object>() {});
+                Int64? subscriptionsByStream = this.safeInteger(previousSubscriptions, newStream, 0);
+                Int64 newNumSubscriptions = (subscriptionsByStream.GetValueOrDefault() + numSubscriptions.GetValueOrDefault());
+                Int64? subscriptionLimitByStream = this.safeInteger((this.options != null && this.options.ContainsKey("subscriptionLimitByStream") ? this.options["subscriptionLimitByStream"] : null), type, 200);
+                if (newNumSubscriptions > subscriptionLimitByStream.GetValueOrDefault())
+                {
+                    limitReached = true;
+                } else
+                {
+                    Dictionary<string, object> numSubscriptionsByStream = this.extend(previousSubscriptions, new Dictionary<string, object>() {});
+                    numSubscriptionsByStream[(string)newStream] = newNumSubscriptions;
+                    this.options["numSubscriptionsByStream"] = numSubscriptionsByStream;
+                }
+            }
             stream = this.numberToString(normalizedIndex);
-            if ((subscriptionHash != null))
-            {
-                streamBySubscriptionsHash[(string)subscriptionHash] = stream;
-                this.options["streamBySubscriptionsHash"] = streamBySubscriptionsHash;
-            }
-            IDictionary<string, object> subscriptionsByStreams = this.safeDict(this.options, "numSubscriptionsByStream");
-            if ((subscriptionsByStreams == null))
-            {
-                this.options["numSubscriptionsByStream"] = this.createSafeDictionary();
-            }
-            Int64? subscriptionsByStream = this.safeInteger((this.options != null && this.options.ContainsKey("numSubscriptionsByStream") ? this.options["numSubscriptionsByStream"] : null), stream, 0);
-            Int64 newNumSubscriptions = (subscriptionsByStream.GetValueOrDefault() + numSubscriptions.GetValueOrDefault());
-            Int64? subscriptionLimitByStream = this.safeInteger((this.options != null && this.options.ContainsKey("subscriptionLimitByStream") ? this.options["subscriptionLimitByStream"] : null), type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream.GetValueOrDefault())
+            this.unlockId();
+            if (limitReached)
             {
                 throw new BadRequest ((this.id + " reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.")) ;
             }
-            IDictionary<string, object> numSubscriptionsByStream = this.safeDict(this.options, "numSubscriptionsByStream", new Dictionary<string, object>() {});
-            numSubscriptionsByStream[(string)stream] = newNumSubscriptions;
-            this.options["numSubscriptionsByStream"] = numSubscriptionsByStream;
         }
         return stream;
     }
@@ -3232,9 +3255,9 @@ public partial class binance : ccxt.binance
         List<object> resolvedMessageHashes = new List<object>() {};
         IList<object> rawTickers = new List<object>() {};
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        if ((message is IList<object> hxList158875))
+        if ((message is IList<object> hxList160284))
         {
-            rawTickers = hxList158875;
+            rawTickers = hxList160284;
         } else
         {
             rawTickers.Add(message);

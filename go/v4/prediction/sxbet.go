@@ -623,8 +623,8 @@ func (this *Sxbet) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionEve
 		}
 		grouped[*sportXeventId] = append(grouped[*sportXeventId], raw)
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var result []any = []any{}
 	var orderLength int = len(order)
@@ -825,7 +825,7 @@ func (this *Sxbet) LoadSxObv3MetadataAsync() <-chan ccxt.AsyncResult[map[string]
 func (this *Sxbet) loadSxObv3MetadataBody(ch chan ccxt.AsyncResult[map[string]any]) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	var cached, _ = this.Options["sxObv3Metadata"].(map[string]any)
+	var cached, _ = ccxt.SafeMapGet(this.Options, "sxObv3Metadata").(map[string]any)
 	if cached != nil {
 
 		ch <- ccxt.AsyncResult[map[string]any]{Value: cached}
@@ -842,7 +842,7 @@ func (this *Sxbet) loadSxObv3MetadataBody(ch chan ccxt.AsyncResult[map[string]an
 	if data == nil {
 		data = map[string]any{}
 	}
-	this.Options["sxObv3Metadata"] = data
+	this.Options.Store("sxObv3Metadata", data)
 
 	ch <- ccxt.AsyncResult[map[string]any]{Value: data}
 	return nil
@@ -1063,7 +1063,7 @@ func (this *Sxbet) approveBody(ch chan ccxt.AsyncResult[map[string]any], optiona
 	if spender == nil {
 		panic(ccxt.BadRequest(this.Id + " approve() could not resolve the transfer-to-proxy executor from /metadata/obv3 - pass params.spender"))
 	}
-	var chains, _ = this.Options["chains"].(map[string]any)
+	var chains, _ = ccxt.SafeMapGet(this.Options, "chains").(map[string]any)
 	var chainConfig map[string]any
 	if k := this.NumberToString(chainId); k != nil {
 		chainConfig, _ = chains[*k].(map[string]any)
@@ -3038,15 +3038,15 @@ func (this *Sxbet) ParseSxbetV3BookSides(snapshot map[string]any, isOutcomeOne b
 func (this *Sxbet) SetWsOption(group string, key string, value any) {
 	var entry map[string]any = map[string]any{}
 	entry[key] = value
-	this.Options[group] = this.Extend(this.SafeDict(this.Options, group, map[string]any{}), entry)
+	this.Options.Store(group, this.Extend(this.SafeDict(this.Options, group, map[string]any{}), entry))
 }
 func (this *Sxbet) RequestId(url *string) int64 {
 	var existing bool = this.SafeValue(this.Options, "requestId") != nil
 	if !existing {
-		this.Options["requestId"] = this.CreateSafeDictionary()
+		this.Options.Store("requestId", this.CreateSafeDictionary())
 	}
 	var options map[string]any
-	options, _ = this.Options["requestId"].(map[string]any)
+	options, _ = ccxt.SafeMapGet(this.Options, "requestId").(map[string]any)
 	if options == nil {
 		options = map[string]any{}
 	}
@@ -3054,7 +3054,7 @@ func (this *Sxbet) RequestId(url *string) int64 {
 	var newValue int64 = previousValue + 1
 	if url != nil {
 		options[*url] = newValue
-		this.Options["requestId"] = options
+		this.Options.Store("requestId", options)
 	}
 	return newValue
 }
@@ -3120,7 +3120,7 @@ func (this *Sxbet) connectSxbetCentrifugoBody(ch chan ccxt.AsyncResult[bool], ur
 	var client ccxt.ClientInterface = this.Client(url)
 	var connectSent bool = this.SafeValue(client.SubscriptionsSnapshot(), "connect") != nil
 	if !connectSent {
-		this.Options["wsConnected"] = false
+		this.Options.Store("wsConnected", false)
 
 		r := <-this.FetchSxbetRealtimeTokenAsync()
 		if r.Err != nil {
@@ -3259,7 +3259,7 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 	}
 	var requestIdString *string = this.SafeString(msg, "id")
 	var pendingRequests map[string]any
-	pendingRequests, _ = this.Options["wsPendingRequests"].(map[string]any)
+	pendingRequests, _ = ccxt.SafeMapGet(this.Options, "wsPendingRequests").(map[string]any)
 	if pendingRequests == nil {
 		pendingRequests = map[string]any{}
 	}
@@ -3278,12 +3278,12 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 			var failedHash *string = this.SafeString(pendingEntry, "messageHash")
 			var subscription *string = this.SafeString(pendingEntry, "subscription")
 			if subscription != nil && *subscription == "connect" {
-				this.Options["wsConnected"] = false
+				this.Options.Store("wsConnected", false)
 			}
 			if (subscription != nil) && (client.SubscriptionHas(subscription)) {
 				client.SubscriptionDel(subscription)
 			}
-			this.Options["wsPendingRequests"] = this.Omit(pendingRequests, requestIdString)
+			this.Options.Store("wsPendingRequests", this.Omit(pendingRequests, requestIdString))
 			client.Reject(error, failedHash)
 		} else {
 			// an error that cannot be correlated to one command fails the whole connection
@@ -3293,12 +3293,12 @@ func (this *Sxbet) HandleCentrifugoFrame(client ccxt.ClientInterface, msg map[st
 	}
 	if pendingEntry != nil {
 		// a successful command ack - the tracked request has served its purpose
-		this.Options["wsPendingRequests"] = this.Omit(pendingRequests, requestIdString)
+		this.Options.Store("wsPendingRequests", this.Omit(pendingRequests, requestIdString))
 	}
 	var connectReply, _ = msg["connect"].(map[string]any)
 	if connectReply != nil {
 		// connect acknowledged - unblock connectSxbetCentrifugo so channel subscribes can be sent
-		this.Options["wsConnected"] = true
+		this.Options.Store("wsConnected", true)
 		client.Resolve(true, "centrifugoConnected")
 		return
 	}
@@ -3380,7 +3380,7 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	}
 	var client ccxt.ClientInterface = this.Client(url)
 	var isNewSubscription bool = client.SubscriptionSafe(channel) == nil
-	if this.Orderbooks[sym] == nil {
+	if this.Orderbooks.Get(sym) == nil {
 		// seed from the REST snapshot so the book is served before the first publication
 		this.SetWsOption("wsWatchedBooks", sym, marketHash)
 
@@ -3394,9 +3394,9 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 		}
 		snapshotMap235039, _ := snapshot.(map[string]any)
 		this.ApplySxbetWsSnapshot(snapshotMap235039)
-		if this.Orderbooks[sym] == nil {
+		if this.Orderbooks.Get(sym) == nil {
 			var emptyBook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
-			this.Orderbooks[sym] = emptyBook
+			this.Orderbooks.Store(sym, emptyBook)
 		}
 	}
 	var requestId int64 = this.RequestId(url)
@@ -3410,7 +3410,7 @@ func (this *Sxbet) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInt
 	var future any = this.Watch(url, messageHash, subscribeMsg, channel)
 	if isNewSubscription {
 		// return the freshly-seeded book immediately instead of blocking until the next publication
-		client.Resolve(this.Orderbooks[sym], messageHash)
+		client.Resolve(this.Orderbooks.Get(sym), messageHash)
 	}
 
 	r3 := <-future.(*ccxt.Future).Await()
@@ -3444,7 +3444,7 @@ func (this *Sxbet) ApplySxbetWsSnapshot(snapshot map[string]any) []any {
 		return refreshed
 	}
 	this.SetWsOption("wsBookVersions", *marketHash, version)
-	var watchedBooks, _ = this.Options["wsWatchedBooks"].(map[string]any)
+	var watchedBooks, _ = ccxt.SafeMapGet(this.Options, "wsWatchedBooks").(map[string]any)
 	var watchedSyms []string = nil
 	if watchedBooks != nil {
 		watchedSyms = make([]string, 0, len(watchedBooks))
@@ -3463,10 +3463,10 @@ func (this *Sxbet) ApplySxbetWsSnapshot(snapshot map[string]any) []any {
 		var outcomeId *string = this.SafeString(outcomeObj, "outcomeId")
 		var isOutcomeOne bool = (outcomeId != nil && *outcomeId == *marketHash)
 		var sides map[string]any = this.ParseSxbetV3BookSides(snapshot, isOutcomeOne)
-		var orderbook ccxt.OrderBookInterface = this.Orderbooks[sym]
+		var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(sym)
 		if orderbook == nil {
 			orderbook = this.OrderBook(map[string]any{})
-			this.Orderbooks[sym] = orderbook
+			this.Orderbooks.Store(sym, orderbook)
 		}
 		var bookSnapshot map[string]any = map[string]any{
 			"bids":      this.SafeList(sides, "bids", []any{}),
@@ -3496,7 +3496,7 @@ func (this *Sxbet) HandleOrderBook(client ccxt.ClientInterface, rows []any) {
 		var refreshedLength int = len(refreshed)
 		for j := 0; j < refreshedLength; j++ {
 			var sym string = *this.SafeString(refreshed, j, "")
-			client.Resolve(this.Orderbooks[sym], "orderbook::"+sym)
+			client.Resolve(this.Orderbooks.Get(sym), "orderbook::"+sym)
 		}
 	}
 }
@@ -3539,7 +3539,7 @@ func (this *Sxbet) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.PredictionTicke
 	var client ccxt.ClientInterface = this.Client(url)
 	var channel string = "best_odds_v3:global"
 	var hydrated bool = false
-	var cachedTickers, _ = this.Options["wsTickers"].(map[string]any)
+	var cachedTickers, _ = ccxt.SafeMapGet(this.Options, "wsTickers").(map[string]any)
 	var cachedTicker, _ = cachedTickers[sym].(map[string]any)
 	if cachedTicker == nil {
 		// hydrate from the REST snapshot so the first call does not hang until the
@@ -3586,7 +3586,7 @@ func (this *Sxbet) HandleTicker(client ccxt.ClientInterface, rows []any) {
 	//         "outcomeTwo": null
 	//     }
 	//
-	var watchedTickers, _ = this.Options["wsWatchedTickers"].(map[string]any)
+	var watchedTickers, _ = ccxt.SafeMapGet(this.Options, "wsWatchedTickers").(map[string]any)
 	var watchedSyms []string = nil
 	if watchedTickers != nil {
 		watchedSyms = make([]string, 0, len(watchedTickers))
@@ -3741,14 +3741,14 @@ func (this *Sxbet) HandleTrades(client ccxt.ClientInterface, rows []any) {
 		if sym == nil {
 			continue
 		}
-		if this.Trades == nil {
-			this.Trades = map[string]ccxt.WsArrayCache{}
+		if this.Trades.IsNil() {
+			this.Trades.Replace(map[string]ccxt.WsArrayCache{})
 		}
-		if this.Trades[*sym] == nil {
+		if this.Trades.Get(*sym) == nil {
 			var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-			this.Trades[*sym] = ccxt.NewArrayCache(tradesLimit)
+			this.Trades.Store(*sym, ccxt.NewArrayCache(tradesLimit))
 		}
-		var stored ccxt.WsArrayCache = this.Trades[*sym]
+		var stored ccxt.WsArrayCache = this.Trades.Get(*sym)
 		stored.Append(trade)
 		client.Resolve(stored, "trades::"+*sym)
 	}

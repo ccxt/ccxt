@@ -211,12 +211,12 @@ func (this *Bit2me) HandleOrderBook(client ccxt.ClientInterface, message map[str
 	var timestamp *int64 = this.SafeInteger(data, "nonce")
 	var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "bids", "asks", 0, 1)
 	snapshot["nonce"] = timestamp
-	if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+	if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 		if symbol != nil {
-			this.Orderbooks[*symbol] = this.OrderBook(map[string]any{})
+			this.Orderbooks.Store(*symbol, this.OrderBook(map[string]any{}))
 		}
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	orderbook.Reset(snapshot)
 	client.Resolve(orderbook, "orderbook:"+*symbol)
 }
@@ -289,11 +289,11 @@ func (this *Bit2me) HandleTrades(client ccxt.ClientInterface, message map[string
 		data = map[string]any{}
 	}
 	var trade map[string]any = this.ParseWsTrade(data, market)
-	if _, ok := this.Trades[symbol]; !ok {
+	if _, ok := this.Trades.Load(symbol); !ok {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		this.Trades[symbol] = ccxt.NewArrayCache(limit)
+		this.Trades.Store(symbol, ccxt.NewArrayCache(limit))
 	}
-	var tradesArray ccxt.WsArrayCache = this.Trades[symbol]
+	var tradesArray ccxt.WsArrayCache = this.Trades.Get(symbol)
 	tradesArray.Append(trade)
 	client.Resolve(tradesArray, "trades:"+symbol)
 }
@@ -672,8 +672,8 @@ func (this *Bit2me) HandleBalance(client ccxt.ClientInterface, message map[strin
 	if balances == nil {
 		balances = []any{}
 	}
-	this.Balance = this.ParseBalanceList(balances)
-	client.Resolve(this.Balance, "balance")
+	ccxt.SafeMapReplace(this.Balance, this.ParseBalanceList(balances))
+	client.Resolve(ccxt.SafeMapToMap(this.Balance), "balance")
 }
 
 /**
@@ -728,14 +728,14 @@ func (this *Bit2me) createOrderWsBody(ch chan ccxt.AsyncResult[ccxt.Order], symb
 	request["clientOrderId"] = clientOrderId
 	// the response carries no request id, it is matched by the client order id, and an error only by the symbol
 	var pending map[string]any
-	pending, _ = this.Options["pendingWsOrders"].(map[string]any)
+	pending, _ = ccxt.SafeMapGet(this.Options, "pendingWsOrders").(map[string]any)
 	if pending == nil {
 		pending = map[string]any{}
 	}
 	if clientOrderId != nil {
 		pending[*clientOrderId] = market["id"]
 	}
-	this.Options["pendingWsOrders"] = pending
+	this.Options.Store("pendingWsOrders", pending)
 	var url *string = this.UrlsApiStrings["ws"]
 	var messageHash string = "added-order:" + *clientOrderId
 
@@ -806,11 +806,11 @@ func (this *Bit2me) HandleCreateOrder(client ccxt.ClientInterface, message map[s
 	var clientOrderId *string = this.SafeString(data, "clientOrderId")
 	if clientOrderId != nil {
 		var pending map[string]any
-		pending, _ = this.Options["pendingWsOrders"].(map[string]any)
+		pending, _ = ccxt.SafeMapGet(this.Options, "pendingWsOrders").(map[string]any)
 		if pending == nil {
 			pending = map[string]any{}
 		}
-		this.Options["pendingWsOrders"] = this.Omit(pending, clientOrderId)
+		this.Options.Store("pendingWsOrders", this.Omit(pending, clientOrderId))
 		this.SettleRequest(client, "added-order:"+*clientOrderId, order)
 	}
 }
@@ -1171,7 +1171,7 @@ func (this *Bit2me) HandleErrorMessage(client ccxt.ClientInterface, message map[
 	if event != nil && *event == "added-order" {
 		// the error carries no client order id, reject every order of the symbol still waiting for a response
 		var marketId *string = this.SafeString(message, "symbol")
-		var pending, _ = this.Options["pendingWsOrders"].(map[string]any)
+		var pending, _ = ccxt.SafeMapGet(this.Options, "pendingWsOrders").(map[string]any)
 		var clientOrderIds []string = nil
 		if pending != nil {
 			clientOrderIds = make([]string, 0, len(pending))
@@ -1184,7 +1184,7 @@ func (this *Bit2me) HandleErrorMessage(client ccxt.ClientInterface, message map[
 			var pendingMarketId *string = this.SafeString(pending, clientOrderId)
 			if pendingMarketId == marketId || (pendingMarketId != nil && marketId != nil && *pendingMarketId == *marketId) {
 				this.SettleRequest(client, "added-order:"+clientOrderId, nil, exception)
-				this.Options["pendingWsOrders"] = this.Omit(this.Options["pendingWsOrders"], clientOrderId)
+				this.Options.Store("pendingWsOrders", this.Omit(ccxt.SafeMapGet(this.Options, "pendingWsOrders"), clientOrderId))
 			}
 		}
 	} else if event != nil && *event == "canceled-order" {

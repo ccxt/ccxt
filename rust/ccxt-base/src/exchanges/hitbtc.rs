@@ -1001,6 +1001,7 @@ impl Hitbtc {
         m.insert("countries".to_string(), Value::from(vec![Value::Str("HK".into())]));
         m.insert("rateLimit".to_string(), Value::Float(3.333));
         m.insert("version".to_string(), Value::Str("3".into()));
+        m.insert("userAgent".to_string(), self.userAgents.get("chrome").cloned().unwrap_or(Value::Null));
         m.insert("has".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
         m.insert("CORS".to_string(), Value::Bool(false));

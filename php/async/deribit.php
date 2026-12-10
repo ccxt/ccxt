@@ -3277,14 +3277,21 @@ class deribit extends Exchange {
         $account = $this->safe_string($transfer, 'other_side');
         $direction = $this->safe_string($transfer, 'direction');
         $currencyId = $this->safe_string($transfer, 'currency');
+        $fromAccount = null;
+        $toAccount = null;
+        if ($direction === 'payment') {
+            $toAccount = $account;
+        } else {
+            $fromAccount = $account;
+        }
         return array(
             'info' => $transfer,
             'id' => $this->safe_string($transfer, 'id'),
             'status' => $this->parse_transfer_status($status),
             'amount' => $this->safe_number($transfer, 'amount'),
             'currency' => $this->safe_currency_code($currencyId, $currency),
-            'fromAccount' => $direction !== 'payment' ? $account : null,
-            'toAccount' => $direction === 'payment' ? $account : null,
+            'fromAccount' => $fromAccount,
+            'toAccount' => $toAccount,
             'timestamp' => $timestamp,
             'datetime' => $this->iso8601($timestamp),
         );

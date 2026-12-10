@@ -11789,7 +11789,7 @@ class kucoin extends Exchange {
     public function is_uta_enabled($params = array()): bool {
         /**
          *
-         * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+         * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
          *
          * returns true or false so the user can check if unified account is enabled
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
@@ -11845,7 +11845,8 @@ class kucoin extends Exchange {
         }
         $isUtaPrivate = false;
         if (($apiName === 'uta') || ($apiName === 'utaPrivate')) {
-            $endpoint = '/api/ua/v1/' . $this->implode_params($path, $paramsOmitted);
+            $utaVersion = (($apiName === 'utaPrivate') && ($path === 'account/mode')) ? 'v2' : 'v1';
+            $endpoint = '/api/ua/' . $utaVersion . '/' . $this->implode_params($path, $paramsOmitted);
             if ($apiName === 'utaPrivate') {
                 $isUtaPrivate = true;
             }

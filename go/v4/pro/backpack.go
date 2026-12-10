@@ -86,7 +86,7 @@ func (this *Backpack) prepareWsStockParamsBody(ch chan ccxt.AsyncResult[map[stri
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
 	stock, query := this.HandleOptionBoolAndParamsNullable(params, methodName, "stock", nil)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -244,9 +244,9 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 			var unsubHash string = "unsubscribe:" + messageHash
 			this.CleanUnsubscription(ccxt.AsClient(client), &messageHash, &unsubHash, false)
 			if bidAsk {
-				delete(this.Bidsasks, symbol)
+				this.Bidsasks.Delete(symbol)
 			} else {
-				delete(this.Tickers, symbol)
+				this.Tickers.Delete(symbol)
 			}
 		} else {
 			var added map[string]any = map[string]any{}
@@ -300,11 +300,11 @@ func (this *Backpack) subscribeWsTickersBody(ch chan ccxt.AsyncResult[map[string
 	}
 	if bidAsk {
 
-		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks, symbolsResolved)}
+		ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Bidsasks.ToMap(), symbolsResolved)}
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsResolved)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsResolved)}
 	return nil
 }
 func (this *Backpack) WatchPublicAsync(topics any, messageHashes []string, params any, unwatch bool) <-chan ccxt.AsyncResult[any] {
@@ -315,7 +315,7 @@ func (this *Backpack) WatchPublicAsync(topics any, messageHashes []string, param
 func (this *Backpack) watchPublicBody(ch chan ccxt.AsyncResult[any], topics any, messageHashes []string, params any, unwatch bool) any {
 	defer close(ch)
 	defer ccxt.ReturnPanicError(ch)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -398,32 +398,32 @@ func (this *Backpack) HandleUnsubscriptions(url string, messageHashes []string, 
 		this.CleanUnsubscription(ccxt.AsClient(client), &subMessageHash, &messageHash, false)
 		if strings.Index(messageHash, "ticker") >= 0 {
 			var symbol string = strings.Replace(messageHash, "unsubscribe:ticker:", "", 1)
-			if _, ok := this.Tickers[symbol]; ok {
-				delete(this.Tickers, symbol)
+			if _, ok := this.Tickers.Load(symbol); ok {
+				this.Tickers.Delete(symbol)
 			}
 		} else if strings.Index(messageHash, "bidask") >= 0 {
 			var symbol string = strings.Replace(messageHash, "unsubscribe:bidask:", "", 1)
-			if _, ok := this.Bidsasks[symbol]; ok {
-				delete(this.Bidsasks, symbol)
+			if _, ok := this.Bidsasks.Load(symbol); ok {
+				this.Bidsasks.Delete(symbol)
 			}
 		} else if strings.Index(messageHash, "candles") >= 0 {
 			var splitHashes []string = strings.Split(messageHash, ":")
 			var symbol *string = this.SafeString(splitHashes, 2)
 			var timeframe *string = this.SafeString(splitHashes, 3)
-			if _, ok := this.Ohlcvs[*symbol]; (symbol != nil) && (timeframe != nil) && ok {
-				if _, ok := this.Ohlcvs[*symbol][*timeframe]; ok {
-					delete(this.Ohlcvs[*symbol], *timeframe)
+			if _, ok := this.Ohlcvs.Load(*symbol); (symbol != nil) && (timeframe != nil) && ok {
+				if _, ok := this.Ohlcvs.Get(*symbol)[*timeframe]; ok {
+					delete(this.Ohlcvs.Get(*symbol), *timeframe)
 				}
 			}
 		} else if strings.Index(messageHash, "orderbook") >= 0 {
 			var symbol string = strings.Replace(messageHash, "unsubscribe:orderbook:", "", 1)
-			if this.Orderbooks[symbol] != nil {
-				delete(this.Orderbooks, symbol)
+			if this.Orderbooks.Get(symbol) != nil {
+				this.Orderbooks.Delete(symbol)
 			}
 		} else if strings.Index(messageHash, "trades") >= 0 {
 			var symbol string = strings.Replace(messageHash, "unsubscribe:trades:", "", 1)
-			if _, ok := this.Trades[symbol]; ok {
-				delete(this.Trades, symbol)
+			if _, ok := this.Trades.Load(symbol); ok {
+				this.Trades.Delete(symbol)
 			}
 		} else if strings.Index(messageHash, "orders") >= 0 {
 			if messageHash == "unsubscribe:orders" {
@@ -618,7 +618,7 @@ func (this *Backpack) HandleTicker(client ccxt.ClientInterface, message map[stri
 		})
 		var parsedTicker map[string]any = this.ParseWsTicker(mappedTicker, market)
 		parsedTicker["info"] = ticker
-		this.Tickers[*symbol] = ccxt.TickerFromMap(parsedTicker)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(parsedTicker))
 		client.Resolve(parsedTicker, messageHash)
 	}
 	if hashesLength > 0 {
@@ -630,7 +630,7 @@ func (this *Backpack) HandleTicker(client ccxt.ClientInterface, message map[stri
 	var fallbackTicker map[string]any = this.ParseWsTicker(ticker, fallbackMarket)
 	var fallbackHash string = "ticker" + ":" + *fallbackSymbol
 	if fallbackSymbol != nil {
-		this.Tickers[*fallbackSymbol] = ccxt.TickerFromMap(fallbackTicker)
+		this.Tickers.Store(*fallbackSymbol, ccxt.TickerFromMap(fallbackTicker))
 	}
 	client.Resolve(fallbackTicker, fallbackHash)
 }
@@ -725,9 +725,9 @@ func (this *Backpack) HandleStockTicker(client ccxt.ClientInterface, message map
 			"info":      data,
 		}, market))
 		if *this.SafeBool(subscription, "bidAsk", false) {
-			this.Bidsasks[*symbol] = ccxt.TickerFromMap(parsed)
+			this.Bidsasks.Store(*symbol, ccxt.TickerFromMap(parsed))
 		} else {
-			this.Tickers[*symbol] = ccxt.TickerFromMap(parsed)
+			this.Tickers.Store(*symbol, ccxt.TickerFromMap(parsed))
 		}
 		client.Resolve(parsed, messageHash)
 	}
@@ -840,7 +840,7 @@ func (this *Backpack) HandleBidAsk(client ccxt.ClientInterface, message map[stri
 		}
 		var market map[string]any = this.Market(symbol)
 		var parsedBidAsk map[string]any = this.ParseWsBidAsk(data, market)
-		this.Bidsasks[*symbol] = ccxt.TickerFromMap(parsedBidAsk)
+		this.Bidsasks.Store(*symbol, ccxt.TickerFromMap(parsedBidAsk))
 		client.Resolve(parsedBidAsk, messageHash)
 	}
 	if hashesLength > 0 {
@@ -852,7 +852,7 @@ func (this *Backpack) HandleBidAsk(client ccxt.ClientInterface, message map[stri
 	var fallbackBidAsk map[string]any = this.ParseWsBidAsk(data, fallbackMarket)
 	var fallbackHash string = "bidask" + ":" + *fallbackSymbol
 	if fallbackSymbol != nil {
-		this.Bidsasks[*fallbackSymbol] = ccxt.TickerFromMap(fallbackBidAsk)
+		this.Bidsasks.Store(*fallbackSymbol, ccxt.TickerFromMap(fallbackBidAsk))
 	}
 	client.Resolve(fallbackBidAsk, fallbackHash)
 }
@@ -1015,7 +1015,7 @@ func (this *Backpack) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[stri
 	if (symbolsLength == 0) || !(len(symbolsAndTimeframes) > 0 && symbolsAndTimeframes[0] != nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " watchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"))
 	}
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1082,7 +1082,7 @@ func (this *Backpack) unWatchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[bool],
 	if (symbolsLength == 0) || !(len(symbolsAndTimeframes) > 0 && symbolsAndTimeframes[0] != nil) {
 		panic(ccxt.ArgumentsRequired(this.Id + " unWatchOHLCVForSymbols() requires a an array of symbols and timeframes, like  ['ETH/USDC', '1m']"))
 	}
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1151,18 +1151,18 @@ func (this *Backpack) HandleOHLCV(client ccxt.ClientInterface, message map[strin
 	var stream string = *this.SafeString(message, "stream", "")
 	var parts []string = strings.Split(stream, ".")
 	var timeframe *string = this.SafeString(parts, 1, "")
-	if _, ok := this.Ohlcvs[symbol]; !ok {
-		this.Ohlcvs[symbol] = map[string]any{}
+	if _, ok := this.Ohlcvs.Load(symbol); !ok {
+		this.Ohlcvs.Store(symbol, map[string]any{})
 	}
-	if _, ok := this.Ohlcvs[symbol][*timeframe]; !ok {
+	if _, ok := this.Ohlcvs.Get(symbol)[*timeframe]; !ok {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored := ccxt.NewArrayCacheByTimestamp(limit)
-		if this.Ohlcvs[symbol] != nil {
-			this.Ohlcvs[symbol][*timeframe] = stored
+		if this.Ohlcvs.Get(symbol) != nil {
+			this.Ohlcvs.Get(symbol)[*timeframe] = stored
 		}
 	}
 	var ohlcv ccxt.WsArrayCache
-	ohlcv, _ = this.Ohlcvs[symbol][*timeframe].(ccxt.WsArrayCache)
+	ohlcv, _ = this.Ohlcvs.Get(symbol)[*timeframe].(ccxt.WsArrayCache)
 	var parsed []any = ccxt.OHLCVToList(this.ParseWsOHLCV(data))
 	ohlcv.Append(parsed)
 	var messageHash string = "candles:" + symbol + ":" + *timeframe
@@ -1301,7 +1301,7 @@ func (this *Backpack) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1373,7 +1373,7 @@ func (this *Backpack) unWatchTradesForSymbolsBody(ch chan ccxt.AsyncResult[bool]
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1440,12 +1440,12 @@ func (this *Backpack) HandleTrades(client ccxt.ClientInterface, message map[stri
 	var marketId *string = this.SafeString(data, "s")
 	var market map[string]any = this.Market(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	if _, ok := this.Trades[symbol]; !ok {
+	if _, ok := this.Trades.Load(symbol); !ok {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		var stored *ccxt.ArrayCache = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
-	var cache ccxt.WsArrayCache = this.Trades[symbol]
+	var cache ccxt.WsArrayCache = this.Trades.Get(symbol)
 	var trade map[string]any = this.ParseWsTrade(data, market)
 	cache.Append(trade)
 	var messageHash string = "trades:" + symbol
@@ -1593,7 +1593,7 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1609,8 +1609,8 @@ func (this *Backpack) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt
 		var market map[string]any = this.Market(&symbol)
 		this.WsVenueMarketId("watchOrderBookForSymbols", market, query)
 		topics = append(topics, "depth."+*this.SafeString(market, "id", ""))
-		if !(this.Orderbooks[symbol] != nil) {
-			this.Orderbooks[symbol] = this.OrderBook(map[string]any{}, limit)
+		if !(this.Orderbooks.Get(symbol) != nil) {
+			this.Orderbooks.Store(symbol, this.OrderBook(map[string]any{}, limit))
 		}
 	}
 
@@ -1686,7 +1686,7 @@ func (this *Backpack) unWatchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[bo
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1749,12 +1749,12 @@ func (this *Backpack) HandleOrderBook(client ccxt.ClientInterface, message map[s
 	}
 	var marketId *string = this.SafeString(data, "s")
 	var symbol *string = this.SafeSymbol(marketId)
-	if !(symbol != nil && this.Orderbooks[*symbol] != nil) {
+	if !(symbol != nil && this.Orderbooks.Get(*symbol) != nil) {
 		if symbol != nil {
-			this.Orderbooks[*symbol] = this.OrderBook()
+			this.Orderbooks.Store(*symbol, this.OrderBook())
 		}
 	}
-	var storedOrderBook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var storedOrderBook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	var nonce *int64 = this.SafeInteger(storedOrderBook, "nonce")
 	var deltaNonce *int64 = this.SafeInteger(data, "u")
 	var messageHash string = "orderbook:" + *symbol
@@ -1881,7 +1881,7 @@ func (this *Backpack) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], op
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -1961,7 +1961,7 @@ func (this *Backpack) unWatchOrdersBody(ch chan ccxt.AsyncResult[bool], optional
 		panic(r.Err)
 	}
 	var query map[string]any = r.Value
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r1 := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r1.Err != nil {
@@ -2128,7 +2128,7 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 	}
 	var query map[string]any = r.Value
 	var stock *bool = this.SafeBool(query, "stock", false)
-	var securitiesList, _ = this.Options["securities"].([]any)
+	var securitiesList, _ = ccxt.SafeMapGet(this.Options, "securities").([]any)
 	if (stock != nil && *stock) && (securitiesList == nil) {
 
 		r1 := <-this.FetchSecuritiesAsync()
@@ -2147,7 +2147,7 @@ func (this *Backpack) watchBalanceBody(ch chan ccxt.AsyncResult[ccxt.Balances], 
 		"balances": response,
 	}["balances"].(map[string]any)
 	if stock != nil && *stock {
-		var securities, _ = this.Options["securities"].([]any)
+		var securities, _ = ccxt.SafeMapGet(this.Options, "securities").([]any)
 		var result map[string]any = map[string]any{
 			"timestamp": this.SafeInteger(balances, "timestamp"),
 			"datetime":  this.SafeString(balances, "datetime"),
@@ -2238,7 +2238,7 @@ func (this *Backpack) HandleBalance(client ccxt.ClientInterface, message map[str
 		return false
 	}
 	var assets map[string]any
-	assets, _ = this.Options["wsBalanceAssets"].(map[string]any)
+	assets, _ = ccxt.SafeMapGet(this.Options, "wsBalanceAssets").(map[string]any)
 	if assets == nil {
 		assets = map[string]any{}
 	}
@@ -2247,7 +2247,7 @@ func (this *Backpack) HandleBalance(client ccxt.ClientInterface, message map[str
 		"locked":    this.SafeString(data, "L"),
 		"staked":    this.SafeString(data, "S"),
 	}
-	this.Options["wsBalanceAssets"] = assets
+	this.Options.Store("wsBalanceAssets", assets)
 	var response map[string]any = this.ParseBalance(assets)
 	var parsed map[string]any = response
 	if parsed == nil {
@@ -2266,7 +2266,7 @@ func (this *Backpack) HandleBalance(client ccxt.ClientInterface, message map[str
 	if parsed != nil {
 		parsed["info"] = assets
 	}
-	this.Balance = parsed
+	ccxt.SafeMapReplace(this.Balance, parsed)
 	client.Resolve(parsed, "balance")
 	return true
 }
@@ -2396,7 +2396,7 @@ func (this *Backpack) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Positio
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -2464,7 +2464,7 @@ func (this *Backpack) unWatchPositionsBody(ch chan ccxt.AsyncResult[bool], optio
 	_ = symbols
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

@@ -3677,12 +3677,14 @@ impl Kraken {
             std::sync::Arc::make_mut(&mut batch).push(Value::from(tradeId));
             let batchLength: i64 = batch.len() as i64;
             if batchLength >= batchSize {
-                batches.push(Value::Str(batch.iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
+                let fullBatch: String = batch.iter().map(Value::to_string).collect::<Vec<String>>().join(",");
+                batches.push(Value::from(fullBatch));
                 batch = std::sync::Arc::new(Vec::new());
             }
         }
         }
-        batches.push(Value::Str(batch.iter().map(Value::to_string).collect::<Vec<String>>().join(",").into()));
+        let lastBatch: String = batch.iter().map(Value::to_string).collect::<Vec<String>>().join(",");
+        batches.push(Value::from(lastBatch));
         let mut result: crate::value::List = std::sync::Arc::new(Vec::new());
         {
                         let mut j: i64 = 0;

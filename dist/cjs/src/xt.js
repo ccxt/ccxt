@@ -4027,7 +4027,7 @@ class xt extends xt$1["default"] {
         const marketId = this.safeString(order, 'symbol');
         const resultId = this.safeString(order, 'result');
         const orderPositionSide = this.safeString(order, 'positionSide');
-        const marketType = (resultId !== undefined) || (orderPositionSide !== undefined) ? 'contract' : 'spot';
+        const marketType = ((resultId !== undefined) || (orderPositionSide !== undefined)) ? 'contract' : 'spot';
         const marketResolved = this.safeMarket(marketId, market, undefined, marketType);
         const symbol = this.safeSymbol(marketId, marketResolved, undefined, marketType);
         const timestamp = this.safeInteger2(order, 'time', 'createdTime');

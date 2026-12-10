@@ -3845,6 +3845,8 @@ class hyperliquid extends hyperliquid$1["default"] {
         const statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market',
         };
         return this.safeString(statuses, status, status);

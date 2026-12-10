@@ -113,7 +113,7 @@ func HelperTestInitMarket() {
 			"BTC/USD": sampleMarket,
 		},
 	}, map[string]any{}, exchange2)
-	Assert((!IsEqual(exchange2.Markets, nil)) && (!IsEqual(exchange2.Markets["BTC/USD"], nil)))
+	Assert((!IsEqual(ccxt.SafeMapView(exchange2.Markets), nil)) && (!IsEqual(ccxt.SafeMapGet(exchange2.Markets, "BTC/USD"), nil)))
 }
 func HelperTestProperties() {
 	exchange := ccxt.NewExchange().(*ccxt.Exchange)
@@ -132,7 +132,7 @@ func HelperTestProperties() {
 	//
 	// options
 	//
-	Assert(!IsEqual(exchange.Options, nil))
+	Assert(!IsEqual(ccxt.SafeMapToMap(exchange.Options), nil))
 	//
 	// credentials: the Go port declares them as plain strings, so unset is '' there
 	//

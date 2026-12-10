@@ -586,8 +586,8 @@ func (this *Opinion) fetchEventsBody(ch chan ccxt.AsyncResult[[]ccxt.PredictionE
 	}
 	var rawEventsLength int = len(rawEvents)
 	var parsedEvents []any = []any{}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	for i := 0; i < rawEventsLength; i++ {
 		var event map[string]any = this.ParseEvent(this.Extend(map[string]any{}, rawEvents[i]))
@@ -1186,7 +1186,7 @@ func (this *Opinion) loadQuoteTokenBody(ch chan ccxt.AsyncResult[map[string]any]
 		panic(ccxt.ArgumentsRequired(this.Id + " loadQuoteToken() requires a quoteTokenAddress"))
 	}
 	var cacheKey string = strings.ToLower(*quoteTokenAddress)
-	var cached, _ = this.Options["quoteTokens"].(map[string]any)
+	var cached, _ = ccxt.SafeMapGet(this.Options, "quoteTokens").(map[string]any)
 	var existing, _ = cached[cacheKey].(map[string]any)
 	if existing != nil {
 
@@ -1211,7 +1211,7 @@ func (this *Opinion) loadQuoteTokenBody(ch chan ccxt.AsyncResult[map[string]any]
 			quoteTokens[*address] = entry
 		}
 	}
-	this.Options["quoteTokens"] = quoteTokens
+	this.Options.Store("quoteTokens", quoteTokens)
 	var quoteToken, _ = quoteTokens[cacheKey].(map[string]any)
 	if quoteToken == nil {
 		panic(ccxt.ExchangeError(this.Id + " loadQuoteToken() could not find quote token " + *quoteTokenAddress))
@@ -1252,9 +1252,9 @@ func (this *Opinion) loadMultiSignAddressBody(ch chan ccxt.AsyncResult[*string])
 	var walletUsers, _ = result["walletUsers"].(map[string]any)
 	var multiSignAddress *string = this.SafeString(walletUsers, "56", this.WalletAddress)
 	if multiSignAddress != nil {
-		this.Options["multiSignAddress"] = *multiSignAddress
+		this.Options.Store("multiSignAddress", *multiSignAddress)
 	} else {
-		this.Options["multiSignAddress"] = nil
+		this.Options.Store("multiSignAddress", nil)
 	}
 
 	ch <- ccxt.AsyncResult[*string]{Value: multiSignAddress}
@@ -1955,7 +1955,7 @@ func (this *Opinion) loadTradeMarketBody(ch chan ccxt.AsyncResult[ccxt.MarketInt
 	defer ccxt.ReturnPanicError(ch)
 	var cacheKey string = "tradeMarketsById"
 	var cached map[string]any
-	cached, _ = this.Options[cacheKey].(map[string]any)
+	cached, _ = ccxt.SafeMapGet(this.Options, cacheKey).(map[string]any)
 	if cached == nil {
 		cached = map[string]any{}
 	}
@@ -1984,14 +1984,14 @@ func (this *Opinion) loadTradeMarketBody(ch chan ccxt.AsyncResult[ccxt.MarketInt
 	if market == nil {
 		panic(ccxt.ExchangeError(this.Id + " loadTradeMarket() could not parse market " + idStr))
 	}
-	if this.Markets == nil {
-		this.Markets = map[string]any{}
+	if ccxt.SafeMapIsNil(this.Markets) {
+		ccxt.SafeMapReplace(this.Markets, map[string]any{})
 	}
 	var marketHandle string = *this.SafeString(market, "market", "")
 	this.AddMarketsEntry(marketHandle, market)
 	this.IndexMarketOutcomes(market)
 	cached[idStr] = market
-	this.Options[cacheKey] = cached
+	this.Options.Store(cacheKey, cached)
 
 	ch <- ccxt.AsyncResult[ccxt.MarketInterface]{Value: ccxt.MarketInterfaceFromMap(market)}
 	return nil
@@ -2376,7 +2376,7 @@ func (this *Opinion) deleteApiKeyBody(ch chan ccxt.AsyncResult[map[string]any], 
 		panic(r.Err)
 	}
 	var response map[string]any = r.Value
-	this.Options["apiKey"] = nil
+	this.Options.Store("apiKey", nil)
 	// sign() prefers this.apiKey over options['apiKey'] - clear it too, or a directly-set
 	// exchange.apiKey would keep being used for private calls after the key is revoked.
 	// an empty string, not undefined: the strict base types the credential as string, and
@@ -2466,7 +2466,7 @@ func (this *Opinion) SetApiCredentials(response map[string]any) map[string]any {
 		"apiKey":        this.SafeString(response, "apiKey"),
 		"walletAddress": this.SafeString(response, "walletAddress"),
 	}
-	this.Options["apiKey"] = creds["apiKey"]
+	this.Options.Store("apiKey", creds["apiKey"])
 	// checkRequiredCredentials() (called by createOrder()) checks this.apiKey, not
 	// options['apiKey'] - keep both in sync, same as deleteApiKey() clearing both
 	// an empty string, not undefined: the strict base types the credential as string
@@ -2571,20 +2571,20 @@ func (this *Opinion) HandleMessage(client ccxt.ClientInterface, message map[stri
  * @returns {object} the outcome object, or undefined
  */
 func (this *Opinion) OpinionOutcomeByMarketIdSide(marketId *int64, outcomeSide *int64) map[string]any {
-	if (marketId == nil) || (this.Markets == nil) {
+	if (marketId == nil) || (ccxt.SafeMapIsNil(this.Markets)) {
 		return nil
 	}
 	var marketKeys []string = nil
-	if this.Markets != nil {
-		marketKeys = make([]string, 0, len(this.Markets))
-		for objectKey := range this.Markets {
+	if !ccxt.SafeMapIsNil(this.Markets) {
+		marketKeys = make([]string, 0, ccxt.SafeMapLen(this.Markets))
+		for objectKey := range ccxt.SafeMapView(this.Markets) {
 			marketKeys = append(marketKeys, objectKey)
 		}
 	}
 	var marketKeysLength int = len(marketKeys)
 	for i := 0; i < marketKeysLength; i++ {
 		var market map[string]any
-		market, _ = this.Markets[marketKeys[i]].(map[string]any)
+		market, _ = ccxt.SafeMapGet(this.Markets, marketKeys[i]).(map[string]any)
 		var info, _ = market["info"].(map[string]any)
 		if this.SafeInteger(info, "marketId") == marketId || (this.SafeInteger(info, "marketId") != nil && marketId != nil && *this.SafeInteger(info, "marketId") == *marketId) {
 			var outcomes, _ = market["outcomes"].([]any)
@@ -2668,7 +2668,7 @@ func (this *Opinion) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookI
 	var future any = this.Watch(url, messageHash, subscribeMsg, subscriptionKey)
 	if isNewSubscription {
 		// return the freshly-seeded book immediately instead of blocking until the next delta
-		client.Resolve(this.Orderbooks[*sym], messageHash)
+		client.Resolve(this.Orderbooks.Get(*sym), messageHash)
 	}
 
 	r3 := <-future.(*ccxt.Future).Await()
@@ -2700,7 +2700,7 @@ func (this *Opinion) seedOrderBookBody(ch chan ccxt.AsyncResult[bool], outcome s
 	var orderbook ccxt.OrderBookInterface = this.OrderBook(map[string]any{})
 	orderbook.Reset(snapshot)
 	if sym != nil {
-		this.Orderbooks[*sym] = orderbook
+		this.Orderbooks.Store(*sym, orderbook)
 	}
 	return nil
 }
@@ -2725,11 +2725,11 @@ func (this *Opinion) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	if sym == nil {
 		return
 	}
-	if !(this.Orderbooks[*sym] != nil) {
+	if !(this.Orderbooks.Get(*sym) != nil) {
 		// the delta belongs to the market's other token, whose book is not being watched
 		return
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*sym]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*sym)
 	var sideStr *string = this.SafeString(message, "side")
 	var bookSide ccxt.IOrderBookSide
 	if sideStr != nil && *sideStr == "bids" {
@@ -2740,8 +2740,8 @@ func (this *Opinion) HandleOrderBook(client ccxt.ClientInterface, message map[st
 	var price *float64 = this.SafeNumber(message, "price")
 	var size *float64 = this.SafeNumber(message, "size")
 	bookSide.(ccxt.IOrderBookSide).StoreArray([]any{price, size})
-	orderbook.Fields().Timestamp = nil
-	orderbook.Fields().Datetime = nil
+	orderbook.ClearTimestamp()
+	orderbook.ClearDatetime()
 	client.Resolve(orderbook, "orderbook::"+*sym)
 }
 
@@ -2821,12 +2821,12 @@ func (this *Opinion) HandleTicker(client ccxt.ClientInterface, message map[strin
 		"info":      message,
 	}, outcomeObj)
 	var cachedTickers map[string]any
-	cachedTickers, _ = this.Options["wsTickers"].(map[string]any)
+	cachedTickers, _ = ccxt.SafeMapGet(this.Options, "wsTickers").(map[string]any)
 	if cachedTickers == nil {
 		cachedTickers = map[string]any{}
 	}
 	cachedTickers[*sym] = ticker
-	this.Options["wsTickers"] = cachedTickers
+	this.Options.Store("wsTickers", cachedTickers)
 	client.Resolve(ticker, "ticker::"+*sym)
 }
 
@@ -2922,14 +2922,14 @@ func (this *Opinion) HandleTrades(client ccxt.ClientInterface, message map[strin
 		"cost":         this.SafeNumber(message, "amount"),
 		"fee":          nil,
 	}, outcomeObj)
-	if this.Trades == nil {
-		this.Trades = map[string]ccxt.WsArrayCache{}
+	if this.Trades.IsNil() {
+		this.Trades.Replace(map[string]ccxt.WsArrayCache{})
 	}
-	if this.Trades[*sym] == nil {
+	if this.Trades.Get(*sym) == nil {
 		var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
-		this.Trades[*sym] = ccxt.NewArrayCache(tradesLimit)
+		this.Trades.Store(*sym, ccxt.NewArrayCache(tradesLimit))
 	}
-	var stored ccxt.WsArrayCache = this.Trades[*sym]
+	var stored ccxt.WsArrayCache = this.Trades.Get(*sym)
 	stored.Append(trade)
 	client.Resolve(stored, "trades::"+*sym)
 }

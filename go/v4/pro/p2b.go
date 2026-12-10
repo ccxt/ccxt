@@ -135,14 +135,14 @@ func (this *P2b) watchOHLCVBody(ch chan ccxt.AsyncResult[[]ccxt.OHLCV], symbol s
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var timeframes, _ = this.Options["timeframes"].(map[string]any)
+	var timeframes, _ = ccxt.SafeMapGet(this.Options, "timeframes").(map[string]any)
 	var channel *int64 = this.SafeInteger(timeframes, timeframe)
 	if channel == nil {
 		panic(ccxt.BadRequest(this.Id + " watchOHLCV cannot take a timeframe of " + timeframe))
@@ -187,19 +187,19 @@ func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
 			panic(r.Err)
 		}
 	}
-	var watchTickerOptions, _ = this.Options["watchTicker"].(map[string]any)
+	var watchTickerOptions, _ = ccxt.SafeMapGet(this.Options, "watchTicker").(map[string]any)
 	var name string = *this.SafeString(watchTickerOptions, "name", "state") // or price
 	nameOption, paramsName := this.HandleOptionStringAndParams(params, "watchTicker", "name", name)
 	var market map[string]any = this.Market(&symbol)
 	var tickerSubs map[string]any
-	tickerSubs, _ = this.Options["tickerSubs"].(map[string]any)
+	tickerSubs, _ = ccxt.SafeMapGet(this.Options, "tickerSubs").(map[string]any)
 	if tickerSubs == nil {
 		tickerSubs = map[string]any{}
 	}
@@ -212,7 +212,7 @@ func (this *P2b) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol s
 			request = append(request, objectKey)
 		}
 	}
-	this.Options["tickerSubs"] = tickerSubs
+	this.Options.Store("tickerSubs", tickerSubs)
 
 	r1 := <-this.SubscribeAsync(*nameOption+".subscribe", *nameOption+"::"+*this.SafeString(market, "symbol", ""), request, paramsName)
 	if r1.Err != nil {
@@ -245,7 +245,7 @@ func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticke
 	_ = symbols
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -253,7 +253,7 @@ func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticke
 		}
 	}
 	var symbolsNormalized []string = this.MarketSymbols(symbols, nil, false, false, false)
-	var watchTickerOptions, _ = this.Options["watchTicker"].(map[string]any)
+	var watchTickerOptions, _ = ccxt.SafeMapGet(this.Options, "watchTicker").(map[string]any)
 	var name string = *this.SafeString(watchTickerOptions, "name", "state") // or price
 	nameOption, paramsName := this.HandleOptionStringAndParams(params, "watchTickers", "name", name)
 	var messageHashes []string = []string{}
@@ -275,7 +275,7 @@ func (this *P2b) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Ticke
 		panic(r1.Err)
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 	return nil
 }
 
@@ -338,7 +338,7 @@ func (this *P2b) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trade
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -406,7 +406,7 @@ func (this *P2b) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInter
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -465,26 +465,26 @@ func (this *P2b) HandleOHLCV(client ccxt.ClientInterface, message map[string]any
 	var marketId *string = this.SafeString(data, 7)
 	var market map[string]any = this.SafeMarket(marketId)
 	var timeframes map[string]any
-	timeframes, _ = this.Options["timeframes"].(map[string]any)
+	timeframes, _ = ccxt.SafeMapGet(this.Options, "timeframes").(map[string]any)
 	if timeframes == nil {
 		timeframes = map[string]any{}
 	}
 	var timeframe *string = this.FindTimeframe(channel, timeframes)
 	var symbol *string = this.SafeString(market, "symbol")
 	var parsed []any = ccxt.OHLCVToList(this.ParseOHLCV(data, market))
-	if symbol != nil && this.Ohlcvs[*symbol] == nil {
-		this.Ohlcvs[*symbol] = map[string]any{}
+	if symbol != nil && this.Ohlcvs.Get(*symbol) == nil {
+		this.Ohlcvs.Store(*symbol, map[string]any{})
 	}
 	var stored ccxt.WsArrayCache
 	if symbol != nil && timeframe != nil {
-		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if symbol != nil {
 		if stored == nil {
 			var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 			stored = ccxt.NewArrayCacheByTimestamp(limit)
-			if timeframe != nil && this.Ohlcvs[*symbol] != nil {
-				this.Ohlcvs[*symbol][*timeframe] = stored
+			if timeframe != nil && this.Ohlcvs.Get(*symbol) != nil {
+				this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 			}
 		}
 		stored.Append(parsed)
@@ -523,11 +523,11 @@ func (this *P2b) HandleTrade(client ccxt.ClientInterface, message map[string]any
 	var marketId *string = this.SafeString(data, 0)
 	var market map[string]any = this.SafeMarket(marketId)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var tradesArray ccxt.WsArrayCache = this.Trades[symbol]
+	var tradesArray ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if tradesArray == nil {
 		var tradesLimit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		tradesArray = ccxt.NewArrayCache(tradesLimit)
-		this.Trades[symbol] = tradesArray
+		this.Trades.Store(symbol, tradesArray)
 	}
 	for i := 0; i < len(trades); i++ {
 		var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(this.SafeDict(trades, i, map[string]any{}), market))
@@ -592,7 +592,7 @@ func (this *P2b) HandleTicker(client ccxt.ClientInterface, message map[string]an
 		ticker = ccxt.TickerToMap(this.ParseTicker(tickerData, market))
 	}
 	var symbol string = *this.SafeString(ticker, "symbol", "")
-	this.Tickers[symbol] = ccxt.TickerFromMap(ticker)
+	this.Tickers.Store(symbol, ccxt.TickerFromMap(ticker))
 	if messageHashStart != nil {
 		var messageHash string = *messageHashStart + "::" + symbol
 		client.Resolve(ticker, messageHash)
@@ -634,10 +634,10 @@ func (this *P2b) HandleOrderBook(client ccxt.ClientInterface, message map[string
 	var messageHash string = "orderbook::" + *symbol
 	var subscription map[string]any = client.SubscriptionDict(messageHash)
 	var limit *int64 = this.SafeInteger(subscription, "limit")
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if orderbook == nil {
-		this.Orderbooks[*symbol] = this.OrderBook(map[string]any{}, limit)
-		orderbook = this.Orderbooks[*symbol]
+		this.Orderbooks.Store(*symbol, this.OrderBook(map[string]any{}, limit))
+		orderbook = this.Orderbooks.Get(*symbol)
 	}
 	if isFullUpdate != nil && *isFullUpdate {
 		// the first parameter signals whether the message carries all
@@ -731,11 +731,11 @@ func (this *P2b) HandlePong(client ccxt.ClientInterface, message map[string]any)
 	return message
 }
 func (this *P2b) OnError(client ccxt.ClientInterface, error any) {
-	this.Options["tickerSubs"] = this.CreateSafeDictionary()
+	this.Options.Store("tickerSubs", this.CreateSafeDictionary())
 	this.base.OnError(client, error)
 }
 func (this *P2b) OnClose(client ccxt.ClientInterface, error any) {
-	this.Options["tickerSubs"] = this.CreateSafeDictionary()
+	this.Options.Store("tickerSubs", this.CreateSafeDictionary())
 	this.base.OnClose(client, error)
 }
 

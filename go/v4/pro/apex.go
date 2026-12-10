@@ -124,7 +124,7 @@ func (this *Apex) watchTradesForSymbolsBody(ch chan ccxt.AsyncResult[[]ccxt.Trad
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -196,11 +196,11 @@ func (this *Apex) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	var marketId *string = this.SafeString(parts, 2)
 	var market map[string]any = this.SafeMarket(marketId, nil, nil)
 	var symbol string = *this.SafeString(market, "symbol", "")
-	var stored ccxt.WsArrayCache = this.Trades[symbol]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbol)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[symbol] = stored
+		this.Trades.Store(symbol, stored)
 	}
 	var length int = len(trades)
 	for j := 0; j < length; j++ {
@@ -305,7 +305,7 @@ func (this *Apex) watchOrderBookForSymbolsBody(ch chan ccxt.AsyncResult[ccxt.Ord
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -393,7 +393,7 @@ func (this *Apex) GetWsPublicUrl() string {
 	if url == nil {
 		var timeStamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		var wsEndpoint string = *this.SafeString(this.UrlsApi["ws"], "public", "")
-		this.Options["wsPublicUrl"] = wsEndpoint + "&timestamp=" + timeStamp
+		this.Options.Store("wsPublicUrl", wsEndpoint+"&timestamp="+timeStamp)
 		url = this.SafeString(this.Options, "wsPublicUrl", "")
 	}
 	return *url
@@ -403,7 +403,7 @@ func (this *Apex) GetWsPrivateUrl() string {
 	if url == nil {
 		var timeStamp string = strconv.FormatInt(this.Milliseconds(), 10)
 		var wsEndpoint string = *this.SafeString(this.UrlsApi["ws"], "private", "")
-		this.Options["wsPrivateUrl"] = wsEndpoint + "&timestamp=" + timeStamp
+		this.Options.Store("wsPrivateUrl", wsEndpoint+"&timestamp="+timeStamp)
 		url = this.SafeString(this.Options, "wsPrivateUrl", "")
 	}
 	return *url
@@ -453,10 +453,10 @@ func (this *Apex) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	var market map[string]any = this.SafeMarket(marketId, nil, nil)
 	var symbol *string = this.SafeString(market, "symbol", "")
 	var timestamp *int64 = this.SafeIntegerProduct(message, "ts", 0.001)
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.OrderBook()
+	if !(this.Orderbooks.Get(*symbol) != nil) {
+		this.Orderbooks.Store(*symbol, this.OrderBook())
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	if isSnapshot {
 		var snapshot map[string]any = this.ParseOrderBook(data, symbol, timestamp, "b", "a")
 		orderbook.Reset(snapshot)
@@ -477,7 +477,7 @@ func (this *Apex) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 		orderbook.SetDatetime(this.Iso8601(timestamp))
 	}
 	var messageHash string = "orderbook" + ":" + *symbol
-	this.Orderbooks[*symbol] = orderbook
+	this.Orderbooks.Store(*symbol, orderbook)
 	client.Resolve(orderbook, messageHash)
 }
 func (this *Apex) HandleDelta(bookside ccxt.IOrderBookSide, delta any) {
@@ -509,7 +509,7 @@ func (this *Apex) watchTickerBody(ch chan ccxt.AsyncResult[ccxt.Ticker], symbol 
 	defer ccxt.ReturnPanicError(ch)
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -552,7 +552,7 @@ func (this *Apex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 	_ = symbols
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -588,7 +588,7 @@ func (this *Apex) watchTickersBody(ch chan ccxt.AsyncResult[map[string]ccxt.Tick
 		return nil
 	}
 
-	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers, symbolsNormalized)}
+	ch <- ccxt.AsyncResult[map[string]ccxt.Ticker]{Value: this.FilterTickersBySymbol(this.Tickers.ToMap(), symbolsNormalized)}
 	return nil
 }
 func (this *Apex) HandleTicker(client ccxt.ClientInterface, message map[string]any) {
@@ -631,7 +631,7 @@ func (this *Apex) HandleTicker(client ccxt.ClientInterface, message map[string]a
 		var marketId *string = this.SafeString(topicParts, topicLength-1)
 		var market map[string]any = this.SafeMarket(marketId, nil, nil)
 		symbol = this.SafeString(market, "symbol")
-		var ticker map[string]any = ccxt.TickerToMap(this.Tickers[*symbol])
+		var ticker map[string]any = ccxt.TickerToMap(this.Tickers.Get(*symbol))
 		var rawTicker map[string]any
 		rawTicker, _ = ticker["info"].(map[string]any)
 		if rawTicker == nil {
@@ -646,14 +646,14 @@ func (this *Apex) HandleTicker(client ccxt.ClientInterface, message map[string]a
 	parsed["timestamp"] = timestamp
 	parsed["datetime"] = this.Iso8601(timestamp)
 	if symbol != nil {
-		this.Tickers[*symbol] = ccxt.TickerFromMap(parsed)
+		this.Tickers.Store(*symbol, ccxt.TickerFromMap(parsed))
 	}
 	var messageHash *string = nil
 	if symbol != nil {
 		messageHashValue := "ticker:" + *symbol
 		messageHash = &messageHashValue
 	}
-	client.Resolve(ccxt.TickerToMap(this.Tickers[*symbol]), messageHash)
+	client.Resolve(ccxt.TickerToMap(this.Tickers.Get(*symbol)), messageHash)
 }
 
 /**
@@ -720,7 +720,7 @@ func (this *Apex) watchOHLCVForSymbolsBody(ch chan ccxt.AsyncResult[map[string]m
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -794,18 +794,18 @@ func (this *Apex) HandleOHLCV(client ccxt.ClientInterface, message map[string]an
 	}
 	var market map[string]any = this.SafeMarket(marketId, nil, nil, marketType)
 	var symbol *string = this.SafeString(market, "symbol", "")
-	if this.Ohlcvs[*symbol] == nil {
-		this.Ohlcvs[*symbol] = map[string]any{}
+	if this.Ohlcvs.Get(*symbol) == nil {
+		this.Ohlcvs.Store(*symbol, map[string]any{})
 	}
 	var stored ccxt.WsArrayCache
 	if timeframe != nil {
-		stored, _ = this.Ohlcvs[*symbol][*timeframe].(ccxt.WsArrayCache)
+		stored, _ = this.Ohlcvs.Get(*symbol)[*timeframe].(ccxt.WsArrayCache)
 	}
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "OHLCVLimit", 1000)
 		stored = ccxt.NewArrayCacheByTimestamp(limit)
-		if timeframe != nil && this.Ohlcvs[*symbol] != nil {
-			this.Ohlcvs[*symbol][*timeframe] = stored
+		if timeframe != nil && this.Ohlcvs.Get(*symbol) != nil {
+			this.Ohlcvs.Get(*symbol)[*timeframe] = stored
 		}
 	}
 	for i := 0; i < len(data); i++ {
@@ -870,7 +870,7 @@ func (this *Apex) watchMyTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], opti
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
 	var messageHash string = "myTrades"
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -931,7 +931,7 @@ func (this *Apex) watchPositionsBody(ch chan ccxt.AsyncResult[[]ccxt.Position], 
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -1018,7 +1018,7 @@ func (this *Apex) watchOrdersBody(ch chan ccxt.AsyncResult[[]ccxt.Order], option
 	_ = limit
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 3, map[string]any{})
 	_ = params
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {

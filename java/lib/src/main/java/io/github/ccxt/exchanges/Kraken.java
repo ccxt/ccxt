@@ -2994,11 +2994,13 @@ public class Kraken extends KrakenApi
             Integer batchLength = batch.size();
             if ((batchSize == null || (batchLength != null && batchLength >= batchSize)))
             {
-                batches.add(String.join(",", (List<String>)batch));
+                String fullBatch = String.join(",", (List<String>)batch);
+                batches.add(fullBatch);
                 batch = new ArrayList<String>(Arrays.asList());
             }
         }
-        batches.add(String.join(",", (List<String>)batch));
+        String lastBatch = String.join(",", (List<String>)batch);
+        batches.add(lastBatch);
         List<Object> result = new ArrayList<Object>(Arrays.asList());
         for (var j = 0; j < batches.size(); j++)
         {

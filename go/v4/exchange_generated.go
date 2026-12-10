@@ -373,14 +373,14 @@ func (this *BaseExchange) Describe() map[string]any {
 	}
 }
 func (this *BaseExchange) CleanRestData() {
-	this.Ids = nil
-	this.Markets = nil
-	this.Markets_by_id = nil
-	this.Symbols = []string{}
-	this.Codes = nil
-	this.Currencies = map[string]any{}
+	this.Ids.Set(nil)
+	SafeMapReplace(this.Markets, nil)
+	SafeMapReplace(this.Markets_by_id, nil)
+	this.Symbols.Set([]string{})
+	this.Codes.Set(nil)
+	SafeMapReplace(this.Currencies, map[string]any{})
 	this.RefreshCurrenciesViews()
-	this.Currencies_by_id = nil
+	SafeMapReplace(this.Currencies_by_id, nil)
 	this.RefreshCurrenciesViews()
 	this.PublishBaseCurrencies(nil)
 	this.PublishQuoteCurrencies(nil)
@@ -388,18 +388,18 @@ func (this *BaseExchange) CleanRestData() {
 	// this.last_json_response = undefined; // not unified prop
 }
 func (this *BaseExchange) CleanWsData() {
-	this.Balance = map[string]any{}
-	this.Orderbooks = map[string]OrderBookInterface{}
-	this.Tickers = map[string]Ticker{}
+	SafeMapReplace(this.Balance, map[string]any{})
+	this.Orderbooks.Replace(map[string]OrderBookInterface{})
+	this.Tickers.Replace(map[string]Ticker{})
 	this.Liquidations = nil
 	this.MyLiquidations = nil
 	this.Orders = nil
-	this.Trades = map[string]WsArrayCache{}
+	this.Trades.Replace(map[string]WsArrayCache{})
 	this.PublishTransactions(map[string]any{})
-	this.Ohlcvs = map[string]map[string]any{}
+	this.Ohlcvs.Replace(map[string]map[string]any{})
 	this.MyTrades = nil
 	this.Positions = nil
-	this.PositionsByType = map[string]WsArrayCache{}
+	this.PositionsByType.Replace(map[string]WsArrayCache{})
 }
 func (this *BaseExchange) BeforeClose() any {
 	// called first by close (), a derived exchange overrides it to stop its own background loops
@@ -724,7 +724,7 @@ func (this *BaseExchange) CheckAddress(optionalArgs ...any) *string {
 	}
 	if code != nil {
 		var tagRequiredCurrencies []any
-		tagRequiredCurrencies, _ = this.Options["withdrawTagRequiredCurrencies"].([]any)
+		tagRequiredCurrencies, _ = SafeMapGet(this.Options, "withdrawTagRequiredCurrencies").([]any)
 		if tagRequiredCurrencies == nil {
 			tagRequiredCurrencies = []any{}
 		}
@@ -895,7 +895,7 @@ func (this *BaseExchange) EnableDemoTrading(enable bool) {
 		this.Urls = newUrls
 		this.RefreshUrlsViews()
 	}
-	this.Options["enableDemoTrading"] = enable
+	this.Options.Store("enableDemoTrading", enable)
 }
 func (this *BaseExchange) Sign(path string, optionalArgs ...any) map[string]any {
 	var api []string = GetArgStringSlice(optionalArgs, 0, []string{"public"})
@@ -1790,17 +1790,17 @@ func (this *BaseExchange) AfterConstruct(optionalArgs ...any) {
 	// networksById: inverse of options.networks, explicit options.networksById entries win
 	var userConfig map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = userConfig
-	optionsDict418876, _ := this.Options["networks"].(map[string]any)
+	optionsDict418876, _ := SafeMapGet(this.Options, "networks").(map[string]any)
 	if optionsDict418876 == nil {
 		optionsDict418876 = map[string]any{}
 	}
 	var networkIdsToCodesGenerated map[string]any = this.InvertFlatStringDictionary(optionsDict418876)
-	this.Options["networksById"] = this.Extend(networkIdsToCodesGenerated, this.SafeDict(this.Options, "networksById", map[string]any{}))
+	this.Options.Store("networksById", this.Extend(networkIdsToCodesGenerated, this.SafeDict(this.Options, "networksById", map[string]any{})))
 	this.FeaturesGenerator()
 	this.HasAutocorrect()
 	// init predefined markets if any
-	if this.Markets != nil {
-		this.SetMarkets(this.Markets)
+	if !SafeMapIsNil(this.Markets) {
+		this.SetMarkets(SafeMapView(this.Markets))
 	}
 	// init the request rate limiter
 	this.InitRestRateLimiter()
@@ -2418,24 +2418,26 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 		}
 		values = append(values, market)
 	}
-	this.Markets = this.IndexBy(values, "symbol")
-	this.Markets_by_id = marketsById
-	var marketsSortedBySymbol map[string]any = this.Keysort(this.Markets)
-	var marketsSortedById map[string]any = this.Keysort(this.Markets_by_id)
-	this.Symbols = nil
+	SafeMapReplace(this.Markets, this.IndexBy(values, "symbol"))
+	SafeMapReplace(this.Markets_by_id, marketsById)
+	var marketsSortedBySymbol map[string]any = this.Keysort(SafeMapView(this.Markets))
+	var marketsSortedById map[string]any = this.Keysort(SafeMapView(this.Markets_by_id))
+	var nextSymbols []string
 	if marketsSortedBySymbol != nil {
-		this.Symbols = make([]string, 0, len(marketsSortedBySymbol))
+		nextSymbols = make([]string, 0, len(marketsSortedBySymbol))
 		for objectKey := range marketsSortedBySymbol {
-			this.Symbols = append(this.Symbols, objectKey)
+			nextSymbols = append(nextSymbols, objectKey)
 		}
 	}
-	this.Ids = nil
+	this.Symbols.Set(nextSymbols)
+	var nextIds []string
 	if marketsSortedById != nil {
-		this.Ids = make([]string, 0, len(marketsSortedById))
+		nextIds = make([]string, 0, len(marketsSortedById))
 		for objectKey := range marketsSortedById {
-			this.Ids = append(this.Ids, objectKey)
+			nextIds = append(nextIds, objectKey)
 		}
 	}
+	this.Ids.Set(nextIds)
 	var numCurrencies int = 0
 	if currencies != nil {
 		var currenciesDict map[string]any = this.Extend(map[string]any{}, currencies)
@@ -2450,7 +2452,7 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 	}
 	if numCurrencies > 0 {
 		// currencies is always undefined when called in constructor but not when called from loadMarkets
-		this.Currencies = this.DeepExtend(this.Currencies, currencies)
+		SafeMapReplace(this.Currencies, this.DeepExtend(SafeMapView(this.Currencies), currencies))
 		this.RefreshCurrenciesViews()
 	} else {
 		var baseCurrencies []any = []any{}
@@ -2524,23 +2526,24 @@ func (this *BaseExchange) SetMarkets(markets any, optionalArgs ...any) map[strin
 			}
 			resultingCurrencies = append(resultingCurrencies, highestPrecisionCurrency)
 		}
-		this.Currencies = this.DeepExtend(this.Currencies, this.IndexBy(this.SortBy(resultingCurrencies, "code"), "code"))
+		SafeMapReplace(this.Currencies, this.DeepExtend(SafeMapView(this.Currencies), this.IndexBy(this.SortBy(resultingCurrencies, "code"), "code")))
 		this.RefreshCurrenciesViews()
 	}
-	this.Currencies_by_id = this.IndexBy(this.Currencies, "id")
+	SafeMapReplace(this.Currencies_by_id, this.IndexBy(SafeMapView(this.Currencies), "id"))
 	this.RefreshCurrenciesViews()
-	var currenciesSortedByCode map[string]any = this.Keysort(this.Currencies)
-	this.Codes = nil
+	var currenciesSortedByCode map[string]any = this.Keysort(SafeMapView(this.Currencies))
+	var nextCodes []string
 	if currenciesSortedByCode != nil {
-		this.Codes = make([]string, 0, len(currenciesSortedByCode))
+		nextCodes = make([]string, 0, len(currenciesSortedByCode))
 		for objectKey := range currenciesSortedByCode {
-			this.Codes = append(this.Codes, objectKey)
+			nextCodes = append(nextCodes, objectKey)
 		}
 	}
-	if this.Markets == nil {
+	this.Codes.Set(nextCodes)
+	if SafeMapIsNil(this.Markets) {
 		panic(ExchangeError(this.Id + " setMarkets() markets not set"))
 	}
-	return this.Markets
+	return SafeMapView(this.Markets)
 }
 func (this *BaseExchange) SetMarketsFromExchange(sourceExchange *BaseExchange) any {
 	// Validate that both exchanges are of the same type
@@ -2548,27 +2551,27 @@ func (this *BaseExchange) SetMarketsFromExchange(sourceExchange *BaseExchange) a
 		panic(ArgumentsRequired(this.Id + " shareMarkets() can only share markets with exchanges of the same type (got " + sourceExchange.Id + ")"))
 	}
 	// Validate that source exchange has loaded markets
-	if sourceExchange.Markets == nil {
+	if SafeMapIsNil(sourceExchange.Markets) {
 		panic(ExchangeError("setMarketsFromExchange() source exchange must have loaded markets first. Can call by using loadMarkets function"))
 	}
 	// Set all market-related data
-	this.Markets = sourceExchange.Markets
-	this.Markets_by_id = sourceExchange.Markets_by_id
-	this.Symbols = sourceExchange.Symbols
-	this.Ids = sourceExchange.Ids
-	this.Currencies = sourceExchange.Currencies
+	SafeMapReplace(this.Markets, SafeMapView(sourceExchange.Markets))
+	SafeMapReplace(this.Markets_by_id, SafeMapView(sourceExchange.Markets_by_id))
+	this.Symbols.Set(sourceExchange.Symbols.Get())
+	this.Ids.Set(sourceExchange.Ids.Get())
+	SafeMapReplace(this.Currencies, SafeMapView(sourceExchange.Currencies))
 	this.RefreshCurrenciesViews()
-	this.Currencies_by_id = sourceExchange.Currencies_by_id
+	SafeMapReplace(this.Currencies_by_id, SafeMapView(sourceExchange.Currencies_by_id))
 	this.RefreshCurrenciesViews()
 	this.PublishBaseCurrencies(sourceExchange.BaseCurrenciesTable())
 	this.PublishQuoteCurrencies(sourceExchange.QuoteCurrenciesTable())
-	this.Codes = sourceExchange.Codes
+	this.Codes.Set(sourceExchange.Codes.Get())
 	// check marketHelperProps
-	var sourceExchangeHelpers, _ = sourceExchange.Options["marketHelperProps"].([]any)
+	var sourceExchangeHelpers, _ = SafeMapGet(sourceExchange.Options, "marketHelperProps").([]any)
 	for i := 0; i < len(sourceExchangeHelpers); i++ {
 		var helper string = *this.SafeString(sourceExchangeHelpers, i, "")
-		if sourceExchange.Options[helper] != nil {
-			this.Options[helper] = sourceExchange.Options[helper]
+		if SafeMapGet(sourceExchange.Options, helper) != nil {
+			this.Options.Store(helper, SafeMapGet(sourceExchange.Options, helper))
 		}
 	}
 	return this
@@ -3007,7 +3010,7 @@ func (this *BaseExchange) CalculateFeeWithRate(symbol string, typeVar string, si
 	if (typeVar == "market") && (takerOrMaker == "maker") {
 		panic(ArgumentsRequired(this.Id + " calculateFee() - you have provided incompatible arguments - \"market\" type order can not be \"maker\". Change either the \"type\" or the \"takerOrMaker\" argument to calculate the fee."))
 	}
-	var markets map[string]any = this.Markets
+	var markets map[string]any = SafeMapView(this.Markets)
 	if markets == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))
 	}
@@ -3762,7 +3765,7 @@ func (this *BaseExchange) fetchWebEndpointBody(ch chan AsyncResult[any], method 
 	var endRegex *string = GetArgStringPtr(optionalArgs, 1, nil)
 	_ = endRegex
 	var options map[string]any
-	options, _ = this.Options[method].(map[string]any)
+	options, _ = SafeMapGet(this.Options, method).(map[string]any)
 	if options == nil {
 		options = map[string]any{}
 	}
@@ -3999,7 +4002,7 @@ func (this *BaseExchange) NetworkCodeToId(networkCode *string, optionalArgs ...a
 		return nil
 	}
 	var unifiedCode *string = this.SafeString(this.NetworkAliases, networkCode, networkCode)
-	var networkIdsByCodes, _ = this.Options["networks"].(map[string]any)
+	var networkIdsByCodes, _ = SafeMapGet(this.Options, "networks").(map[string]any)
 	var networkId *string = this.SafeString(networkIdsByCodes, unifiedCode)
 	if networkId != nil {
 		return networkId
@@ -4053,7 +4056,7 @@ func (this *BaseExchange) NetworkIdToCode(optionalArgs ...any) *string {
 	if networkId == nil {
 		return nil
 	}
-	var networkCodesByIds, _ = this.Options["networksById"].(map[string]any)
+	var networkCodesByIds, _ = SafeMapGet(this.Options, "networksById").(map[string]any)
 	var mappedCode *string = this.SafeString(networkCodesByIds, networkId)
 	var networkCode *string
 	if mappedCode == nil {
@@ -4251,7 +4254,7 @@ func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]a
 	defer close(ch)
 	defer ReturnPanicError(ch)
 	if (this.Has["fetchTradingLimits"] != nil) && (this.Has["fetchTradingLimits"] != false) {
-		if _, ok := this.Options["limitsLoaded"]; reload || !ok {
+		if _, ok := this.Options.Load("limitsLoaded"); reload || !ok {
 
 			r := <-this.FetchTradingLimitsAsync(symbols)
 			if r.Err != nil {
@@ -4261,7 +4264,7 @@ func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]a
 			if symbols == nil {
 				panic(ArgumentsRequired(this.Id + " loadTradingLimits() requires a symbols argument"))
 			}
-			var markets map[string]any = this.Markets
+			var markets map[string]any = SafeMapView(this.Markets)
 			if markets == nil {
 				panic(ExchangeError(this.Id + " markets not loaded"))
 			}
@@ -4269,11 +4272,11 @@ func (this *BaseExchange) loadTradingLimitsBody(ch chan AsyncResult[map[string]a
 				var symbol string = symbols[i]
 				this.AddMarketsEntry(symbol, this.DeepExtend(markets[symbol], response[symbol], map[string]any{}))
 			}
-			this.Options["limitsLoaded"] = this.Milliseconds()
+			this.Options.Store("limitsLoaded", this.Milliseconds())
 		}
 	}
 
-	ch <- AsyncResult[map[string]any]{Value: this.Markets}
+	ch <- AsyncResult[map[string]any]{Value: SafeMapView(this.Markets)}
 	return nil
 }
 func (this *BaseExchange) SafePosition(position map[string]any) Position {
@@ -4811,7 +4814,7 @@ func (this *BaseExchange) CurrencyId(code *string) any {
 	if code == nil {
 		return code
 	}
-	var currencyById, _ = this.Currencies[*code].(map[string]any)
+	var currencyById, _ = SafeMapGet(this.Currencies, *code).(map[string]any)
 	if currencyById != nil {
 		return currencyById["id"]
 	}
@@ -4918,7 +4921,7 @@ func (this *BaseExchange) GetListFromArrayIndex(rows any, index any) []any {
 	return results
 }
 func (this *BaseExchange) GetSymbolsForMarketType(marketType *string, subType *string, symbolWithActiveStatus bool, symbolWithUnknownStatus bool) any {
-	var filteredMarkets []any = this.ToArray(this.Markets)
+	var filteredMarkets []any = this.ToArray(SafeMapView(this.Markets))
 	if marketType != nil {
 		filteredMarkets = this.FilterBy(filteredMarkets, "type", marketType)
 	}
@@ -5152,7 +5155,7 @@ func (this *BaseExchange) BuildOHLCVC(trades []any, timeframe string, since int6
 	var i_count int = 6
 	var tradesLength int = len(trades)
 	var oldest int64 = min(int64(tradesLength), limit)
-	var options, _ = this.Options["buildOHLCVC"].(map[string]any)
+	var options, _ = SafeMapGet(this.Options, "buildOHLCVC").(map[string]any)
 	var skipZeroPrices *bool = this.SafeBool(options, "skipZeroPrices", true)
 	for i := 0; int64(i) < oldest; i++ {
 		var trade map[string]any
@@ -5344,10 +5347,10 @@ func (this *BaseExchange) SafeCurrency(optionalArgs ...any) map[string]any {
 	if (currencyId == nil) && (currency != nil) {
 		return currency
 	}
-	if (currencyId != nil) && (this.CurrenciesByIdMap != nil) {
-		if _, ok := this.CurrenciesByIdMap[*currencyId]; ok {
-			if this.CurrenciesByIdMap[*currencyId] != nil {
-				return this.CurrenciesByIdMap[*currencyId]
+	if (currencyId != nil) && (this.CurrenciesByIdMap.Get() != nil) {
+		if _, ok := this.CurrenciesByIdMap.Get()[*currencyId]; ok {
+			if this.CurrenciesByIdMap.Get()[*currencyId] != nil {
+				return this.CurrenciesByIdMap.Get()[*currencyId]
 			}
 		}
 	}
@@ -5372,8 +5375,8 @@ func (this *BaseExchange) SafeMarket(optionalArgs ...any) map[string]any {
 	var marketType *string = GetArgStringPtr(optionalArgs, 3, nil)
 	_ = marketType
 	if marketId != nil {
-		if _, ok := this.Markets_by_id[*marketId]; ok {
-			var markets, _ = this.Markets_by_id[*marketId].([]any)
+		if _, ok := this.Markets_by_id.Load(*marketId); ok {
+			var markets, _ = SafeMapGet(this.Markets_by_id, *marketId).([]any)
 			var numMarkets int = len(markets)
 			if numMarkets == 1 {
 				if 0 >= 0 && 0 < len(markets) {
@@ -6567,9 +6570,9 @@ func (this *BaseExchange) Currency(code *string) map[string]any {
 		panic(ArgumentsRequired(this.Id + " currency() requires a code argument"))
 	}
 	var keys []string = nil
-	if this.Currencies != nil {
-		keys = make([]string, 0, len(this.Currencies))
-		for objectKey := range this.Currencies {
+	if !SafeMapIsNil(this.Currencies) {
+		keys = make([]string, 0, SafeMapLen(this.Currencies))
+		for objectKey := range SafeMapView(this.Currencies) {
 			keys = append(keys, objectKey)
 		}
 	}
@@ -6577,8 +6580,8 @@ func (this *BaseExchange) Currency(code *string) map[string]any {
 	if numCurrencies == 0 {
 		panic(ExchangeError(this.Id + " currencies not loaded"))
 	}
-	var currencies map[string]map[string]any = this.CurrenciesMap
-	var currenciesById map[string]map[string]any = this.CurrenciesByIdMap
+	var currencies map[string]map[string]any = this.CurrenciesMap.Get()
+	var currenciesById map[string]map[string]any = this.CurrenciesByIdMap.Get()
 	if _, ok := currencies[*code]; ok {
 		return currencies[*code]
 	} else if _, ok := currenciesById[*code]; (currenciesById != nil) && ok {
@@ -6590,11 +6593,11 @@ func (this *BaseExchange) Market(symbol *string) map[string]any {
 	if symbol == nil {
 		panic(ArgumentsRequired(this.Id + " market() requires a symbol argument"))
 	}
-	var markets map[string]any = this.Markets
+	var markets map[string]any = SafeMapView(this.Markets)
 	if markets == nil {
 		panic(ExchangeError(this.Id + " markets not loaded"))
 	}
-	var marketsById map[string]any = this.Markets_by_id
+	var marketsById map[string]any = SafeMapView(this.Markets_by_id)
 	if _, ok := markets[*symbol]; ok {
 		var foundMarket, _ = markets[*symbol].(map[string]any)
 		return foundMarket
@@ -6700,7 +6703,7 @@ func (this *BaseExchange) CurrencyToPrecision(code *string, fee any, optionalArg
 	if code == nil {
 		panic(ArgumentsRequired(this.Id + " currencyToPrecision() requires a code argument"))
 	}
-	var currency, _ = this.Currencies[*code].(map[string]any)
+	var currency, _ = SafeMapGet(this.Currencies, *code).(map[string]any)
 	var precision any = this.SafeValue(currency, "precision")
 	if networkCode != nil {
 		var networks, _ = currency["networks"].(map[string]any)
@@ -6814,9 +6817,9 @@ func (this *BaseExchange) loadTimeDifferenceBody(ch chan AsyncResult[int64], opt
 	if serverTime == nil {
 		panic(ExchangeError(this.Id + " loadTimeDifference() missing serverTime"))
 	}
-	this.Options["timeDifference"] = (after - *serverTime)
+	this.Options.Store("timeDifference", (after - *serverTime))
 
-	ch <- AsyncResult[int64]{Value: this.ParseToInt(this.Options["timeDifference"])}
+	ch <- AsyncResult[int64]{Value: this.ParseToInt(SafeMapGet(this.Options, "timeDifference"))}
 	return nil
 }
 func (this *BaseExchange) FetchMarketLeverageTiersAsync(symbol string, optionalArgs ...any) <-chan AsyncResult[[]LeverageTier] {
@@ -7555,7 +7558,7 @@ func (this *BaseExchange) HandleTimeInForce(optionalArgs ...any) *string {
 	_ = params
 	var timeInForce *string = this.SafeStringUpper(params, "timeInForce") // supported values GTC, IOC, PO
 	if timeInForce != nil {
-		var exchangeValue *string = this.SafeString(this.Options["timeInForce"], timeInForce)
+		var exchangeValue *string = this.SafeString(SafeMapGet(this.Options, "timeInForce"), timeInForce)
 		if exchangeValue == nil {
 			panic(ExchangeError(this.Id + " does not support timeInForce \"" + *timeInForce + "\""))
 		}
@@ -7571,13 +7574,13 @@ func (this *BaseExchange) ConvertTypeToAccount(account string) string {
 	 * @param {string} account key for account name in this.options['accountsByType']
 	 * @returns the exchange specific account name or the isolated margin id for transfers
 	 */
-	var accountsByType, _ = this.Options["accountsByType"].(map[string]any)
+	var accountsByType, _ = SafeMapGet(this.Options, "accountsByType").(map[string]any)
 	var lowercaseAccount string = strings.ToLower(account)
 	if _, ok := accountsByType[lowercaseAccount]; ok {
 		return *this.SafeString(accountsByType, lowercaseAccount, account)
 	}
-	var markets map[string]any = this.Markets
-	var marketsById map[string]any = this.Markets_by_id
+	var markets map[string]any = SafeMapView(this.Markets)
+	var marketsById map[string]any = SafeMapView(this.Markets_by_id)
 	_, has2 := markets[account]
 	_, has3 := marketsById[account]
 	if ((markets != nil) && has2) || ((marketsById != nil) && has3) {
@@ -9163,9 +9166,9 @@ func (this *BaseExchange) CleanCache(subscription any) {
 			if timeframe == nil {
 				panic(ArgumentsRequired(this.Id + " cleanCache() requires a timeframe argument"))
 			}
-			if _, ok := this.Ohlcvs[*symbol]; ok {
-				if _, ok := this.Ohlcvs[*symbol][*timeframe]; ok {
-					delete(this.Ohlcvs[*symbol], *timeframe)
+			if _, ok := this.Ohlcvs.Load(*symbol); ok {
+				if _, ok := this.Ohlcvs.Get(*symbol)[*timeframe]; ok {
+					delete(this.Ohlcvs.Get(*symbol), *timeframe)
 				}
 			}
 		}
@@ -9173,20 +9176,20 @@ func (this *BaseExchange) CleanCache(subscription any) {
 		for i := 0; i < len(symbols); i++ {
 			var symbol *string = this.SafeString(symbols, i, "")
 			if topic != nil && *topic == "trades" {
-				if this.Trades[*symbol] != nil {
-					delete(this.Trades, *symbol)
+				if this.Trades.Get(*symbol) != nil {
+					this.Trades.Delete(*symbol)
 				}
 			} else if topic != nil && *topic == "orderbook" {
-				if this.Orderbooks[*symbol] != nil {
-					delete(this.Orderbooks, *symbol)
+				if this.Orderbooks.Get(*symbol) != nil {
+					this.Orderbooks.Delete(*symbol)
 				}
 			} else if topic != nil && *topic == "ticker" {
-				if _, ok := this.Tickers[*symbol]; ok {
-					delete(this.Tickers, *symbol)
+				if _, ok := this.Tickers.Load(*symbol); ok {
+					this.Tickers.Delete(*symbol)
 				}
 			} else if topic != nil && *topic == "bidsasks" {
-				if _, ok := this.Bidsasks[*symbol]; ok {
-					delete(this.Bidsasks, *symbol)
+				if _, ok := this.Bidsasks.Load(*symbol); ok {
+					this.Bidsasks.Delete(*symbol)
 				}
 			}
 		}
@@ -9210,20 +9213,20 @@ func (this *BaseExchange) CleanCache(subscription any) {
 					delete((client.(Client)).Futures, "fetchPositionsSnapshot")
 				}
 			}
-		} else if ((topic != nil && *topic == "ticker") || (topic != nil && *topic == "markPrice")) && (this.Tickers != nil) {
-			var tickerSymbols []string = slices.Collect(maps.Keys(this.Tickers))
+		} else if ((topic != nil && *topic == "ticker") || (topic != nil && *topic == "markPrice")) && (!this.Tickers.IsNil()) {
+			var tickerSymbols []string = slices.Collect(maps.Keys(this.Tickers.ToMap()))
 			for i := 0; i < len(tickerSymbols); i++ {
 				var tickerSymbol string = tickerSymbols[i]
-				if _, ok := this.Tickers[tickerSymbol]; ok {
-					delete(this.Tickers, tickerSymbol)
+				if _, ok := this.Tickers.Load(tickerSymbol); ok {
+					this.Tickers.Delete(tickerSymbol)
 				}
 			}
-		} else if (topic != nil && *topic == "bidsasks") && (this.Bidsasks != nil) {
-			var bidsaskSymbols []string = slices.Collect(maps.Keys(this.Bidsasks))
+		} else if (topic != nil && *topic == "bidsasks") && (!this.Bidsasks.IsNil()) {
+			var bidsaskSymbols []string = slices.Collect(maps.Keys(this.Bidsasks.ToMap()))
 			for i := 0; i < len(bidsaskSymbols); i++ {
 				var bidsaskSymbol string = bidsaskSymbols[i]
-				if _, ok := this.Bidsasks[bidsaskSymbol]; ok {
-					delete(this.Bidsasks, bidsaskSymbol)
+				if _, ok := this.Bidsasks.Load(bidsaskSymbol); ok {
+					this.Bidsasks.Delete(bidsaskSymbol)
 				}
 			}
 		}

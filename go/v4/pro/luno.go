@@ -72,7 +72,7 @@ func (this *Luno) watchTradesBody(ch chan ccxt.AsyncResult[[]ccxt.Trade], symbol
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 2, map[string]any{})
 	_ = params
 	this.CheckRequiredCredentials(true)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -139,18 +139,18 @@ func (this *Luno) HandleTrades(client ccxt.ClientInterface, message map[string]a
 	var market map[string]any = this.Market(&symbol)
 	var symbolValue string = *this.SafeString(market, "symbol", "")
 	var messageHash string = "trades:" + symbolValue
-	var stored ccxt.WsArrayCache = this.Trades[symbolValue]
+	var stored ccxt.WsArrayCache = this.Trades.Get(symbolValue)
 	if stored == nil {
 		var limit *int64 = this.SafeInteger(this.Options, "tradesLimit", 1000)
 		stored = ccxt.NewArrayCache(limit)
-		this.Trades[symbolValue] = stored
+		this.Trades.Store(symbolValue, stored)
 	}
 	for i := 0; i < len(rawTrades); i++ {
 		var rawTrade, _ = rawTrades[i].(map[string]any)
 		var trade map[string]any = ccxt.TradeToMap(this.ParseTrade(rawTrade, market))
 		stored.Append(trade)
 	}
-	this.Trades[symbolValue] = stored
+	this.Trades.Store(symbolValue, stored)
 	client.Resolve(stored, messageHash)
 }
 func (this *Luno) ParseTrade(trade any, optionalArgs ...any) ccxt.Trade {
@@ -209,7 +209,7 @@ func (this *Luno) watchOrderBookBody(ch chan ccxt.AsyncResult[ccxt.OrderBookInte
 	var params map[string]any = ccxt.GetArgMap(optionalArgs, 1, map[string]any{})
 	_ = params
 	this.CheckRequiredCredentials(true)
-	if this.Markets == nil {
+	if ccxt.SafeMapIsNil(this.Markets) {
 
 		r := <-this.LoadMarketsAsync(false, map[string]any{})
 		if r.Err != nil {
@@ -283,10 +283,10 @@ func (this *Luno) HandleOrderBook(client ccxt.ClientInterface, message map[strin
 	var symbol *string = this.SafeString(subscription, "symbol", "")
 	var messageHash string = "orderbook:" + *symbol
 	var timestamp *int64 = this.SafeInteger(message, "timestamp")
-	if !(this.Orderbooks[*symbol] != nil) {
-		this.Orderbooks[*symbol] = this.IndexedOrderBook(map[string]any{})
+	if !(this.Orderbooks.Get(*symbol) != nil) {
+		this.Orderbooks.Store(*symbol, this.IndexedOrderBook(map[string]any{}))
 	}
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[*symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(*symbol)
 	var asks, _ = message["asks"].([]any)
 	if asks == nil {
 		var inSequence bool = this.IsOrderBookDeltaInSequence(client, message, *symbol)
@@ -488,7 +488,7 @@ func (this *Luno) ReduceOrderVolume(orderSide ccxt.IOrderBookSide, orderId strin
  * @returns {boolean} true if the delta can be applied to the stored book, false if it must be discarded
  */
 func (this *Luno) IsOrderBookDeltaInSequence(client ccxt.ClientInterface, message map[string]any, symbol string) bool {
-	var orderbook ccxt.OrderBookInterface = this.Orderbooks[symbol]
+	var orderbook ccxt.OrderBookInterface = this.Orderbooks.Get(symbol)
 	var storedNonce *int64 = this.SafeInteger(orderbook, "nonce")
 	if storedNonce == nil {
 		// no snapshot was received yet, deltas cannot be applied to an
@@ -518,7 +518,7 @@ func (this *Luno) IsOrderBookDeltaInSequence(client ccxt.ClientInterface, messag
 		// watchOrderBook calls stay live: clearing its nonce discards
 		// deltas until the fresh snapshot resets the book in place
 		if orderbook != nil {
-			orderbook.Fields().Nonce = nil
+			orderbook.ClearNonce()
 		}
 		var market ccxt.MarketInterface = ccxt.MarketInterfaceFromMap(this.Market(&symbol))
 		var symbolValue string = market.Symbol

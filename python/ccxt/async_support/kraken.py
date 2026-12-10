@@ -2371,9 +2371,11 @@ class kraken(Exchange, ImplicitAPI):
             batch.append(tradeId)
             batchLength = len(batch)
             if batchLength >= batchSize:
-                ','.join(batches.append(batch))
+                fullBatch = ','.join(batch)
+                batches.append(fullBatch)
                 batch = []
-        ','.join(batches.append(batch))
+        lastBatch = ','.join(batch)
+        batches.append(lastBatch)
         result = []
         for j in range(0, len(batches)):
             request = {

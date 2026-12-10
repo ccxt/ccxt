@@ -828,7 +828,7 @@ func (this *Nado) editOrderRequestBody(ch chan AsyncResult[map[string]any], id s
 	if side == "sell" {
 		amountX18 = Precise.StringMul(amountX18, "-1")
 	}
-	var editOrderOptions, _ = this.Options["editOrder"].(map[string]any)
+	var editOrderOptions, _ = SafeMapGet(this.Options, "editOrder").(map[string]any)
 	subaccount, paramsSubaccount := this.HandleOptionStringAndParams(params, "editOrder", "subaccount", "default")
 	expiration, paramsExpiration := this.HandleOptionStringAndParams(paramsSubaccount, "editOrder", "expiration", "4294967295")
 	recvWindow, paramsRecvWindow := this.HandleOptionIntegerAndParams(paramsExpiration, "editOrder", "recvWindow", 5000)
@@ -4091,7 +4091,7 @@ func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], option
 	defer ReturnPanicError(ch)
 	var params map[string]any = GetArgMap(optionalArgs, 0, map[string]any{})
 	_ = params
-	var gatewayContracts, _ = this.Options["gatewayContracts"].(map[string]any)
+	var gatewayContracts, _ = SafeMapGet(this.Options, "gatewayContracts").(map[string]any)
 	if gatewayContracts == nil {
 		var request map[string]any = map[string]any{
 			"type": "contracts",
@@ -4102,10 +4102,10 @@ func (this *Nado) queryContractsBody(ch chan AsyncResult[map[string]any], option
 			panic(r.Err)
 		}
 		var response map[string]any = r.Value
-		this.Options["gatewayContracts"] = this.SafeDict(response, "data", map[string]any{})
+		this.Options.Store("gatewayContracts", this.SafeDict(response, "data", map[string]any{}))
 	}
 
-	optionsDict, _ := this.Options["gatewayContracts"].(map[string]any)
+	optionsDict, _ := SafeMapGet(this.Options, "gatewayContracts").(map[string]any)
 	if optionsDict == nil {
 		optionsDict = map[string]any{}
 	}

@@ -187539,7 +187539,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.96');
+_define_property(BaseExchange, "ccxtVersion", '4.5.97');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -234834,6 +234834,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
+                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -235353,7 +235354,7 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
             'precisionMode': (/* inlined export .SIGNIFICANT_DIGITS */3),
             'options': {
                 'fetchOrderBook': {
-                    'precision': 'R0'
+                    'precision': 'P0'
                 },
                 'fetchCurrencies': {
                     'defaultPrecision': 8
@@ -236170,6 +236171,19 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
     }
     /**
      * @method
+     * @name bitfinex#fetchL3OrderBook
+     * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+     * @see https://docs.bitfinex.com/reference/rest-public-book
+     * @param {string} symbol unified market symbol
+     * @param {int} [limit] max number of orders to return, default is undefined
+     * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+     */ async fetchL3OrderBook(symbol, limit = undefined, params = {}) {
+        const orderbook = await this.fetchOrderBookHelper('R0', symbol, limit, this.omit(params, 'precision'));
+        return orderbook;
+    }
+    /**
+     * @method
      * @name bitfinex#fetchOrderBook
      * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
      * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -236178,46 +236192,52 @@ class bitfinex extends _abstract_bitfinex_js__rspack_import_0/* ["default"] */.A
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */ async fetchOrderBook(symbol, limit = undefined, params = {}) {
+        const [precision, paramsWithoutPrecision] = this.handleOptionAndParams(params, 'fetchOrderBook', 'precision', 'P0');
+        const orderbook = await this.fetchOrderBookHelper(precision, symbol, limit, paramsWithoutPrecision);
+        return orderbook;
+    }
+    async fetchOrderBookHelper(precision, symbol, limit = undefined, params = {}) {
         if (this.markets === undefined) {
             await this.loadMarkets();
         }
-        const precision = this.handleOption('fetchOrderBook', 'precision', 'R0');
         const market = this.market(symbol);
         const request = {
             'symbol': market['id'],
             'precision': precision
         };
+        const isL3 = this.safeString(request, 'precision') === 'R0'; // go transpiler fix
         if (limit !== undefined) {
             request['len'] = limit;
         }
         const fullRequest = this.extend(request, params);
         const orderbook = await this.publicGetBookSymbolPrecision(fullRequest);
-        const timestamp = this.milliseconds();
         const bids = [];
         const asks = [];
         const result = {
             'symbol': market['symbol'],
-            'timestamp': timestamp,
-            'datetime': this.iso8601(timestamp),
+            'timestamp': undefined,
+            'datetime': undefined,
             'nonce': undefined
         };
-        const priceIndex = this.safeString(fullRequest, 'precision') === 'R0' ? 1 : 0;
+        const priceIndex = isL3 ? 1 : 0;
         const orders = this.toArray(orderbook);
         for(let i = 0; i < orders.length; i++){
             const order = orders[i];
             const price = this.safeNumber(order, priceIndex);
             const signedAmount = this.safeString(order, 2);
             const amount = _base_Precise_js__rspack_import_3/* .Precise.stringAbs */.Y.stringAbs(signedAmount);
+            const line = isL3 ? [
+                price,
+                this.parseNumber(amount),
+                this.safeString(order, 0)
+            ] : [
+                price,
+                this.parseNumber(amount)
+            ];
             if (_base_Precise_js__rspack_import_3/* .Precise.stringGt */.Y.stringGt(signedAmount, '0')) {
-                bids.push([
-                    price,
-                    this.parseNumber(amount)
-                ]);
+                bids.push(line);
             } else {
-                asks.push([
-                    price,
-                    this.parseNumber(amount)
-                ]);
+                asks.push(line);
             }
         }
         result['bids'] = this.sortBy(bids, 0, true);
@@ -342570,14 +342590,21 @@ class deribit extends _abstract_deribit_js__rspack_import_0/* ["default"] */.A {
         const account = this.safeString(transfer, 'other_side');
         const direction = this.safeString(transfer, 'direction');
         const currencyId = this.safeString(transfer, 'currency');
+        let fromAccount = undefined;
+        let toAccount = undefined;
+        if (direction === 'payment') {
+            toAccount = account;
+        } else {
+            fromAccount = account;
+        }
         return {
             'info': transfer,
             'id': this.safeString(transfer, 'id'),
             'status': this.parseTransferStatus(status),
             'amount': this.safeNumber(transfer, 'amount'),
             'currency': this.safeCurrencyCode(currencyId, currency),
-            'fromAccount': direction !== 'payment' ? account : undefined,
-            'toAccount': direction === 'payment' ? account : undefined,
+            'fromAccount': fromAccount,
+            'toAccount': toAccount,
             'timestamp': timestamp,
             'datetime': this.iso8601(timestamp)
         };
@@ -385104,6 +385131,7 @@ class hitbtc extends _abstract_hitbtc_js__rspack_import_0/* ["default"] */.A {
             // 20 requests per second => ( 1000ms / rateLimit ) / 20 = cost = 15 (All Other)
             'rateLimit': 3.333,
             'version': '3',
+            'userAgent': this.userAgents['chrome'],
             'has': {
                 'CORS': false,
                 'spot': true,
@@ -406507,6 +406535,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market'
         };
         return this.safeString(statuses, status, status);
@@ -419973,11 +420003,13 @@ class kraken extends _abstract_kraken_js__rspack_import_0/* ["default"] */.A {
             batch.push(tradeId);
             const batchLength = batch.length;
             if (batchLength >= batchSize) {
-                batches.push(batch.join(','));
+                const fullBatch = batch.join(',');
+                batches.push(fullBatch);
                 batch = [];
             }
         }
-        batches.push(batch.join(','));
+        const lastBatch = batch.join(',');
+        batches.push(lastBatch);
         let result = [];
         for(let j = 0; j < batches.length; j++){
             const request = {
@@ -437983,7 +438015,7 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
     /**
      * @method
      * @name kucoin#isUTAEnabled
-     * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+     * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
      * @description returns true or false so the user can check if unified account is enabled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {boolean} true if unified account is enabled, false otherwise
@@ -438037,7 +438069,8 @@ class kucoin extends _abstract_kucoin_js__rspack_import_0/* ["default"] */.A {
         }
         let isUtaPrivate = false;
         if (apiName === 'uta' || apiName === 'utaPrivate') {
-            endpoint = '/api/ua/v1/' + this.implodeParams(path, paramsOmitted);
+            const utaVersion = apiName === 'utaPrivate' && path === 'account/mode' ? 'v2' : 'v1';
+            endpoint = '/api/ua/' + utaVersion + '/' + this.implodeParams(path, paramsOmitted);
             if (apiName === 'utaPrivate') {
                 isUtaPrivate = true;
             }
@@ -541642,44 +541675,65 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
         };
     }
     requestId(url) {
-        const options = this.safeDict(this.options, 'requestId', {});
-        const previousValue = this.safeInteger(options, url, 0);
+        // called concurrently in the threaded languages: reading the counter and storing its
+        // successor is one step, and the stored dictionary is replaced, never written in place
+        this.lockId();
+        const previousIds = this.safeDict(this.options, 'requestId', {});
+        const previousValue = this.safeInteger(previousIds, url, 0);
         const newValue = this.sum(previousValue, 1);
+        const options = this.extend(previousIds, {});
         options[url] = newValue;
         this.options['requestId'] = options;
+        this.unlockId();
         return newValue;
     }
     isSpotUrl(client) {
         return client.url.indexOf('/stream') > -1 || client.url.indexOf('demo-stream') > -1;
     }
     stream(type, subscriptionHash, numSubscriptions = 1) {
-        const streamBySubscriptionsHash = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
-        let stream = this.safeString(streamBySubscriptionsHash, subscriptionHash);
+        // called concurrently in the threaded languages: a hash that has no stream yet gets one between lockId () and
+        // unlockId (), where the dictionaries stored in the options are replaced, never written in place, and nothing throws
+        const assignedStreams = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
+        let stream = this.safeString(assignedStreams, subscriptionHash);
         if (stream === undefined) {
+            let limitReached = false;
+            this.lockId();
+            // read again: another thread may have assigned it while this one waited for the lock
+            const previousStreams = this.safeDict(this.options, 'streamBySubscriptionsHash', {});
+            const existingIndex = this.safeInteger(previousStreams, subscriptionHash, -1);
             const previousStreamIndex = this.safeInteger(this.options, 'streamIndex', -1);
             const streamLimits = this.safeDict(this.options, 'streamLimits');
             const streamLimit = this.safeInteger(streamLimits, type, 50);
             const streamIndex = previousStreamIndex + 1;
-            const normalizedIndex = streamIndex % streamLimit;
-            this.options['streamIndex'] = streamIndex;
+            const newIndex = streamIndex % streamLimit;
+            // the stored index is below the limit already: the modulo only keeps both branches of the choice below the same type
+            const reusedIndex = existingIndex % streamLimit;
+            const normalizedIndex = existingIndex < 0 ? newIndex : reusedIndex;
+            if (existingIndex < 0) {
+                this.options['streamIndex'] = streamIndex;
+                const newStream = this.numberToString(normalizedIndex);
+                if (subscriptionHash !== undefined) {
+                    const streamBySubscriptionsHash = this.extend(previousStreams, {});
+                    streamBySubscriptionsHash[subscriptionHash] = newStream;
+                    this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
+                }
+                const previousSubscriptions = this.safeDict(this.options, 'numSubscriptionsByStream', {});
+                const subscriptionsByStream = this.safeInteger(previousSubscriptions, newStream, 0);
+                const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
+                const subscriptionLimitByStream = this.safeInteger(this.options['subscriptionLimitByStream'], type, 200);
+                if (newNumSubscriptions > subscriptionLimitByStream) {
+                    limitReached = true;
+                } else {
+                    const numSubscriptionsByStream = this.extend(previousSubscriptions, {});
+                    numSubscriptionsByStream[newStream] = newNumSubscriptions;
+                    this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
+                }
+            }
             stream = this.numberToString(normalizedIndex);
-            if (subscriptionHash !== undefined) {
-                streamBySubscriptionsHash[subscriptionHash] = stream;
-                this.options['streamBySubscriptionsHash'] = streamBySubscriptionsHash;
-            }
-            const subscriptionsByStreams = this.safeDict(this.options, 'numSubscriptionsByStream');
-            if (subscriptionsByStreams === undefined) {
-                this.options['numSubscriptionsByStream'] = this.createSafeDictionary();
-            }
-            const subscriptionsByStream = this.safeInteger(this.options['numSubscriptionsByStream'], stream, 0);
-            const newNumSubscriptions = subscriptionsByStream + numSubscriptions;
-            const subscriptionLimitByStream = this.safeInteger(this.options['subscriptionLimitByStream'], type, 200);
-            if (newNumSubscriptions > subscriptionLimitByStream) {
+            this.unlockId();
+            if (limitReached) {
                 throw new _base_errors_js__rspack_import_1.BadRequest(this.id + ' reached the limit of subscriptions by stream. Increase the number of streams, or increase the stream limit or subscription limit by stream if the exchange allows.');
             }
-            const numSubscriptionsByStream = this.safeDict(this.options, 'numSubscriptionsByStream', {});
-            numSubscriptionsByStream[stream] = newNumSubscriptions;
-            this.options['numSubscriptionsByStream'] = numSubscriptionsByStream;
         }
         return stream;
     }
@@ -705815,7 +705869,7 @@ SOFTWARE.
 
 //-----------------------------------------------------------------------------
 // this is updated by vss.js when building
-const version = '4.5.96';
+const version = '4.5.97';
 //-----------------------------------------------------------------------------
 
 

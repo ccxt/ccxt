@@ -1405,7 +1405,8 @@ if _try_result.is_err() {
         }
         let mut isUtaPrivate: bool = false;
         if (apiName.as_deref() == Some("uta")) || (apiName.as_deref() == Some("utaPrivate")) {
-            endpoint = format!("{}{}", Value::Str("/api/ua/v1/".into()), self.implode_params(Value::from(path), &paramsOmitted));
+            let utaVersion: String = (if ((apiName.as_deref() == Some("utaPrivate")) && (path == "account/mode")) { "v2".to_string() } else { "v1".to_string() });
+            endpoint = format!("{}{}", Value::Str(format!("{}{}", Value::Str(format!("{}{}", "/api/ua/", utaVersion).into()), "/").into()), self.implode_params(Value::from(path), &paramsOmitted));
             if (apiName.as_deref() == Some("utaPrivate")) {
                 isUtaPrivate = true;
             }
@@ -15414,7 +15415,7 @@ impl Kucoin {
 /*
  * @method
  * @name kucoin#isUTAEnabled
- * @see https://www.kucoin.com/docs-new/rest/ua/get-account-mode
+ * @see https://www.kucoin.com/docs-new/v2/rest/ua/get-account-mode
  * @description returns true or false so the user can check if unified account is enabled
  * @param {object} [params] extra parameters specific to the exchange API endpoint
  * @returns {boolean} true if unified account is enabled, false otherwise
