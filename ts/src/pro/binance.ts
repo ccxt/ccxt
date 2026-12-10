@@ -3464,6 +3464,7 @@ export default class binance extends binanceRest {
         };
         const subscription: Dict = {
             'method': this.handleBalanceWs,
+            'type': type,
         };
         if (method === 'account.status') {
             subscription['method'] = this.handleAccountStatusWs;
@@ -3475,16 +3476,18 @@ export default class binance extends binanceRest {
         //
         //
         const messageHash = this.safeString (message, 'id');
+        const subscription = this.safeDict (client.subscriptions, messageHash, {});
+        const marketType = this.safeString (subscription, 'type');
         const result = this.safeDict (message, 'result');
         if (result === undefined) {
             // account.balance
             const rawBalance = this.safeList (message, 'result', []);
-            client.resolve (this.parseBalanceList (rawBalance), messageHash);
+            client.resolve (this.parseBalanceList (rawBalance, marketType), messageHash);
             return;
         }
         // account.status
         const assets = this.safeList (result, 'assets', []);
-        client.resolve (this.parseBalanceList (assets), messageHash);
+        client.resolve (this.parseBalanceList (assets, marketType), messageHash);
     }
 
     handleAccountStatusWs (client: Client, message: Dict) {
@@ -3535,8 +3538,11 @@ export default class binance extends binanceRest {
         // swap
         //
         const messageHash = this.safeString (message, 'id');
+        const subscription = this.safeDict (client.subscriptions, messageHash, {});
+        const marketType = this.safeString (subscription, 'type');
         const result = this.safeDict (message, 'result', {});
-        const parsedBalances = this.parseBalanceCustom (result);
+        // spot passes no type, so its output is unchanged
+        const parsedBalances = this.parseBalanceCustom (result, (marketType === 'spot') ? undefined : marketType);
         client.resolve (parsedBalances, messageHash);
     }
 

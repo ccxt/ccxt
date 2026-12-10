@@ -7362,6 +7362,282 @@
                 }
             },
             {
+                "description": "Linear swap balance, Multi-Assets account: a never-moved asset (updateTime 0) is kept when it settles a linear market (USDT), other never-moved assets are still skipped (BNB)",
+                "method": "fetchBalance",
+                "input": [
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "httpResponse": {
+                    "totalInitialMargin": "0.00000000",
+                    "totalMaintMargin": "0.00000000",
+                    "totalWalletBalance": "1000.00000000",
+                    "totalUnrealizedProfit": "0.00000000",
+                    "totalMarginBalance": "1000.00000000",
+                    "totalPositionInitialMargin": "0.00000000",
+                    "totalOpenOrderInitialMargin": "0.00000000",
+                    "totalCrossWalletBalance": "1000.00000000",
+                    "totalCrossUnPnl": "0.00000000",
+                    "availableBalance": "1000.00000000",
+                    "maxWithdrawAmount": "1000.00000000",
+                    "assets": [
+                        {
+                            "asset": "USDT",
+                            "walletBalance": "0.00000000",
+                            "unrealizedProfit": "0.00000000",
+                            "marginBalance": "0.00000000",
+                            "maintMargin": "0.00000000",
+                            "initialMargin": "0.00000000",
+                            "positionInitialMargin": "0.00000000",
+                            "openOrderInitialMargin": "0.00000000",
+                            "crossWalletBalance": "0.00000000",
+                            "crossUnPnl": "0.00000000",
+                            "availableBalance": "1000.00000000",
+                            "maxWithdrawAmount": "0.00000000",
+                            "updateTime": 0
+                        },
+                        {
+                            "asset": "BNB",
+                            "walletBalance": "0.00000000",
+                            "unrealizedProfit": "0.00000000",
+                            "marginBalance": "0.00000000",
+                            "maintMargin": "0.00000000",
+                            "initialMargin": "0.00000000",
+                            "positionInitialMargin": "0.00000000",
+                            "openOrderInitialMargin": "0.00000000",
+                            "crossWalletBalance": "0.00000000",
+                            "crossUnPnl": "0.00000000",
+                            "availableBalance": "2.00000000",
+                            "maxWithdrawAmount": "0.00000000",
+                            "updateTime": 0
+                        },
+                        {
+                            "asset": "USDC",
+                            "walletBalance": "1000.00000000",
+                            "unrealizedProfit": "0.00000000",
+                            "marginBalance": "1000.00000000",
+                            "maintMargin": "0.00000000",
+                            "initialMargin": "0.00000000",
+                            "positionInitialMargin": "0.00000000",
+                            "openOrderInitialMargin": "0.00000000",
+                            "crossWalletBalance": "1000.00000000",
+                            "crossUnPnl": "0.00000000",
+                            "availableBalance": "1000.00000000",
+                            "maxWithdrawAmount": "1000.00000000",
+                            "updateTime": 1700000000000
+                        }
+                    ],
+                    "positions": []
+                },
+                "parsedResponse": {
+                    "info": {
+                        "totalInitialMargin": "0.00000000",
+                        "totalMaintMargin": "0.00000000",
+                        "totalWalletBalance": "1000.00000000",
+                        "totalUnrealizedProfit": "0.00000000",
+                        "totalMarginBalance": "1000.00000000",
+                        "totalPositionInitialMargin": "0.00000000",
+                        "totalOpenOrderInitialMargin": "0.00000000",
+                        "totalCrossWalletBalance": "1000.00000000",
+                        "totalCrossUnPnl": "0.00000000",
+                        "availableBalance": "1000.00000000",
+                        "maxWithdrawAmount": "1000.00000000",
+                        "assets": [
+                            {
+                                "asset": "USDT",
+                                "walletBalance": "0.00000000",
+                                "unrealizedProfit": "0.00000000",
+                                "marginBalance": "0.00000000",
+                                "maintMargin": "0.00000000",
+                                "initialMargin": "0.00000000",
+                                "positionInitialMargin": "0.00000000",
+                                "openOrderInitialMargin": "0.00000000",
+                                "crossWalletBalance": "0.00000000",
+                                "crossUnPnl": "0.00000000",
+                                "availableBalance": "1000.00000000",
+                                "maxWithdrawAmount": "0.00000000",
+                                "updateTime": 0
+                            },
+                            {
+                                "asset": "BNB",
+                                "walletBalance": "0.00000000",
+                                "unrealizedProfit": "0.00000000",
+                                "marginBalance": "0.00000000",
+                                "maintMargin": "0.00000000",
+                                "initialMargin": "0.00000000",
+                                "positionInitialMargin": "0.00000000",
+                                "openOrderInitialMargin": "0.00000000",
+                                "crossWalletBalance": "0.00000000",
+                                "crossUnPnl": "0.00000000",
+                                "availableBalance": "2.00000000",
+                                "maxWithdrawAmount": "0.00000000",
+                                "updateTime": 0
+                            },
+                            {
+                                "asset": "USDC",
+                                "walletBalance": "1000.00000000",
+                                "unrealizedProfit": "0.00000000",
+                                "marginBalance": "1000.00000000",
+                                "maintMargin": "0.00000000",
+                                "initialMargin": "0.00000000",
+                                "positionInitialMargin": "0.00000000",
+                                "openOrderInitialMargin": "0.00000000",
+                                "crossWalletBalance": "1000.00000000",
+                                "crossUnPnl": "0.00000000",
+                                "availableBalance": "1000.00000000",
+                                "maxWithdrawAmount": "1000.00000000",
+                                "updateTime": 1700000000000
+                            }
+                        ],
+                        "positions": []
+                    },
+                    "USDT": {
+                        "free": 1000,
+                        "used": 0,
+                        "total": 0
+                    },
+                    "USDC": {
+                        "free": 1000,
+                        "used": 0,
+                        "total": 1000
+                    },
+                    "timestamp": null,
+                    "datetime": null,
+                    "free": {
+                        "USDT": 1000,
+                        "USDC": 1000
+                    },
+                    "used": {
+                        "USDT": 0,
+                        "USDC": 0
+                    },
+                    "total": {
+                        "USDT": 0,
+                        "USDC": 1000
+                    }
+                }
+            },
+            {
+                "description": "Linear swap balance, single-asset account: a never-moved settle asset with availableBalance 0 is skipped (USDT)",
+                "method": "fetchBalance",
+                "input": [
+                    {
+                        "type": "swap"
+                    }
+                ],
+                "httpResponse": {
+                    "totalInitialMargin": "0.00000000",
+                    "totalMaintMargin": "0.00000000",
+                    "totalWalletBalance": "500.00000000",
+                    "totalUnrealizedProfit": "0.00000000",
+                    "totalMarginBalance": "500.00000000",
+                    "totalPositionInitialMargin": "0.00000000",
+                    "totalOpenOrderInitialMargin": "0.00000000",
+                    "totalCrossWalletBalance": "500.00000000",
+                    "totalCrossUnPnl": "0.00000000",
+                    "availableBalance": "500.00000000",
+                    "maxWithdrawAmount": "500.00000000",
+                    "assets": [
+                        {
+                            "asset": "USDC",
+                            "walletBalance": "500.00000000",
+                            "unrealizedProfit": "0.00000000",
+                            "marginBalance": "500.00000000",
+                            "maintMargin": "0.00000000",
+                            "initialMargin": "0.00000000",
+                            "positionInitialMargin": "0.00000000",
+                            "openOrderInitialMargin": "0.00000000",
+                            "crossWalletBalance": "500.00000000",
+                            "crossUnPnl": "0.00000000",
+                            "availableBalance": "500.00000000",
+                            "maxWithdrawAmount": "500.00000000",
+                            "updateTime": 1700000000000
+                        },
+                        {
+                            "asset": "USDT",
+                            "walletBalance": "0.00000000",
+                            "unrealizedProfit": "0.00000000",
+                            "marginBalance": "0.00000000",
+                            "maintMargin": "0.00000000",
+                            "initialMargin": "0.00000000",
+                            "positionInitialMargin": "0.00000000",
+                            "openOrderInitialMargin": "0.00000000",
+                            "crossWalletBalance": "0.00000000",
+                            "crossUnPnl": "0.00000000",
+                            "availableBalance": "0.00000000",
+                            "maxWithdrawAmount": "0.00000000",
+                            "updateTime": 0
+                        }
+                    ],
+                    "positions": []
+                },
+                "parsedResponse": {
+                    "info": {
+                        "totalInitialMargin": "0.00000000",
+                        "totalMaintMargin": "0.00000000",
+                        "totalWalletBalance": "500.00000000",
+                        "totalUnrealizedProfit": "0.00000000",
+                        "totalMarginBalance": "500.00000000",
+                        "totalPositionInitialMargin": "0.00000000",
+                        "totalOpenOrderInitialMargin": "0.00000000",
+                        "totalCrossWalletBalance": "500.00000000",
+                        "totalCrossUnPnl": "0.00000000",
+                        "availableBalance": "500.00000000",
+                        "maxWithdrawAmount": "500.00000000",
+                        "assets": [
+                            {
+                                "asset": "USDC",
+                                "walletBalance": "500.00000000",
+                                "unrealizedProfit": "0.00000000",
+                                "marginBalance": "500.00000000",
+                                "maintMargin": "0.00000000",
+                                "initialMargin": "0.00000000",
+                                "positionInitialMargin": "0.00000000",
+                                "openOrderInitialMargin": "0.00000000",
+                                "crossWalletBalance": "500.00000000",
+                                "crossUnPnl": "0.00000000",
+                                "availableBalance": "500.00000000",
+                                "maxWithdrawAmount": "500.00000000",
+                                "updateTime": 1700000000000
+                            },
+                            {
+                                "asset": "USDT",
+                                "walletBalance": "0.00000000",
+                                "unrealizedProfit": "0.00000000",
+                                "marginBalance": "0.00000000",
+                                "maintMargin": "0.00000000",
+                                "initialMargin": "0.00000000",
+                                "positionInitialMargin": "0.00000000",
+                                "openOrderInitialMargin": "0.00000000",
+                                "crossWalletBalance": "0.00000000",
+                                "crossUnPnl": "0.00000000",
+                                "availableBalance": "0.00000000",
+                                "maxWithdrawAmount": "0.00000000",
+                                "updateTime": 0
+                            }
+                        ],
+                        "positions": []
+                    },
+                    "USDC": {
+                        "free": 500,
+                        "used": 0,
+                        "total": 500
+                    },
+                    "timestamp": null,
+                    "datetime": null,
+                    "free": {
+                        "USDC": 500
+                    },
+                    "used": {
+                        "USDC": 0
+                    },
+                    "total": {
+                        "USDC": 500
+                    }
+                }
+            },
+            {
                 "description": "fetch papi balance",
                 "method": "fetchBalance",
                 "input": [
