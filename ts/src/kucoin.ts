@@ -1948,9 +1948,10 @@ export default class kucoin extends Exchange {
         for (let i = 0; i < data.length; i++) {
             const market = data[i];
             const id = this.safeString (market, 'symbol');
-            const expiry = this.safeInteger (market, 'expireDate');
-            const future = this.safeString (market, 'nextFundingRateTime') === undefined;
+            const contractType = this.safeString (market, 'type');
+            const future = (contractType === 'FFICSX') || ((contractType !== 'FFWCSX') && (this.safeString (market, 'nextFundingRateTime') === undefined));
             const swap = !future;
+            let expiry: Int = undefined;
             const baseId = this.safeString (market, 'baseCurrency');
             const quoteId = this.safeString (market, 'quoteCurrency');
             const settleId = this.safeString (market, 'settleCurrency');
@@ -1962,9 +1963,16 @@ export default class kucoin extends Exchange {
             const settle = this.safeCurrencyCode (settleId);
             let symbol = base + '/' + quote + ':' + settle;
             let type = 'swap';
+            let period: Str = undefined;
             if (future) {
-                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry, '');
+                expiry = this.safeInteger (market, 'expireDate');
                 type = 'future';
+                let periodSuffix: string = '';
+                if (contractType === 'FFICSX') {
+                    period = 'Q';
+                    periodSuffix = '-Q';
+                }
+                symbol = base + '/' + quote + ':' + settle + '-' + this.yymmdd (expiry, '') + periodSuffix;
             }
             const inverse = this.safeBool (market, 'isInverse');
             const status = this.safeString (market, 'status');
@@ -1994,6 +2002,7 @@ export default class kucoin extends Exchange {
                 'baseId': baseId,
                 'quoteId': quoteId,
                 'settleId': settleId,
+                'period': period,
                 'type': type,
                 'spot': false,
                 'margin': false,
