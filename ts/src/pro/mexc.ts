@@ -456,7 +456,10 @@ export default class mexc extends mexcRest {
             'method': 'SUBSCRIPTION',
             'params': topics,
         };
-        const ticker = await this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        const subscription: Dict = {
+            'topics': topics,
+        };
+        const ticker = await this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes, subscription);
         if (this.newUpdates) {
             const tickers: Dict = {};
             const tickerSymbol = this.safeString (ticker, 'symbol');
@@ -1779,22 +1782,30 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
-        let url: Str = undefined;
+        const isSpot = this.safeBool (market, 'spot', false);
+        let urlKey = 'swap';
+        if (isSpot) {
+            urlKey = 'spot';
+        }
+        const url = this.safeString (this.urls['api']['ws'], urlKey);
+        const client = this.client (url);
         let channel: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (isSpot) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            url = this.safeString (this.urls['api']['ws'], 'spot');
-            params['unsubscribed'] = true;
-            this.spawn (this.watchSpotPublic, channel, messageHash, params);
+            const bidsAsksHash = 'bidask:' + this.safeString (market, 'symbol', '');
+            const bidsAsksSubscription = this.safeDict (client.subscriptions, bidsAsksHash);
+            if (bidsAsksSubscription === undefined) {
+                // watchBidsAsks reads the same channel, unsubscribing would stop it too
+                params['unsubscribed'] = true;
+                this.spawn (this.watchSpotPublic, channel, messageHash, params);
+            }
         } else {
             channel = 'unsub.ticker';
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            url = this.safeString (this.urls['api']['ws'], 'swap');
             this.spawn (this.watchSwapPublic, channel, messageHash, requestParams, params);
         }
-        const client = this.client (url);
         this.handleUnsubscriptions (client, [ messageHash ]);
         return undefined;
     }
@@ -1889,20 +1900,26 @@ export default class mexc extends mexcRest {
         }
         const messageHashes: List = [];
         const topics: List = [];
+        const url = this.urls['api']['ws']['spot'];
+        const client = this.client (url);
         for (let i = 0; i < symbolsNormalized.length; i++) {
-            if (isSpot) {
+            const tickerHash = 'ticker:' + symbolsNormalized[i];
+            const tickerSubscription = this.safeDict (client.subscriptions, tickerHash);
+            if (tickerSubscription === undefined) {
+                // watchTicker reads the same channel, unsubscribing would stop it too
                 const market = this.market (symbolsNormalized[i]);
                 topics.push ('spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', ''));
             }
             messageHashes.push ('unsubscribe:bidask:' + symbolsNormalized[i]);
         }
-        const url = this.urls['api']['ws']['spot'];
-        const request: Dict = {
-            'method': 'UNSUBSCRIPTION',
-            'params': topics,
-        };
-        const client = this.client (url);
-        this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        const topicsLength = topics.length;
+        if (topicsLength > 0) {
+            const request: Dict = {
+                'method': 'UNSUBSCRIPTION',
+                'params': topics,
+            };
+            this.watchMultiple (url, messageHashes, this.extend (request, paramsMarketType), messageHashes);
+        }
         this.handleUnsubscriptions (client, messageHashes);
         return undefined;
     }
