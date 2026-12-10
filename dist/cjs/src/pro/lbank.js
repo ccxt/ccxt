@@ -96,7 +96,8 @@ class lbank extends lbank$1["default"] {
         // lbank does not acknowledge an unsubscribe, it just stops streaming the channel,
         // so the subscription is cleaned up as soon as the request is sent
         this.cleanCache(subscription);
-        this.cleanUnsubscription(client, subHash, 'unsubscribe:' + subHash);
+        const unsubHash = 'unsubscribe:' + subHash;
+        this.cleanUnsubscription(client, subHash, unsubHash);
         return true;
     }
     /**
@@ -208,7 +209,8 @@ class lbank extends lbank$1["default"] {
             'topic': 'ohlcv',
             'symbolsAndTimeframes': [[market['symbol'], timeframe]],
         };
-        return await this.unSubscribe('ohlcv:' + market['symbol'] + ':' + timeframeId, request, subscription, params);
+        const symbolValue = this.safeString(market, 'symbol', '');
+        return await this.unSubscribe('ohlcv:' + symbolValue + ':' + timeframeId, request, subscription, params);
     }
     handleOHLCV(client, message) {
         //
@@ -267,7 +269,29 @@ class lbank extends lbank$1["default"] {
         const watchOHLCVOptions = this.safeDict(this.options, 'watchOHLCV', {});
         const timeframes = this.safeDict(watchOHLCVOptions, 'timeframes', {});
         const records = this.safeList(message, 'records');
-        if (records !== undefined) { // from request
+        let timeframeId = '';
+        let messageHash = '';
+        if (records !== undefined) {
+            timeframeId = this.safeString(message, 'kbar', '');
+            messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId;
+        }
+        else { // from subscription
+            timeframeId = this.safeString(this.safeDict(message, 'kbar', {}), 'slot', '');
+            messageHash = 'ohlcv:' + symbol + ':' + timeframeId;
+            if (!(messageHash in client.subscriptions)) {
+                // a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
+                return;
+            }
+        }
+        const timeframe = this.findTimeframe(timeframeId, timeframes);
+        this.ohlcvs[symbol] = this.safeDict(this.ohlcvs, symbol, {});
+        let stored = this.safeValue(this.safeDict(this.ohlcvs, symbol), timeframe);
+        if (stored === undefined) {
+            const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
+            stored = new Cache.ArrayCacheByTimestamp(limit);
+            this.ohlcvs[symbol][timeframe] = stored;
+        }
+        if (records !== undefined) {
             const rawOHLCV = this.safeList(records, 0, []);
             const parsed = [
                 this.safeInteger(rawOHLCV, 0),
@@ -277,23 +301,10 @@ class lbank extends lbank$1["default"] {
                 this.safeNumber(rawOHLCV, 4),
                 this.safeNumber(rawOHLCV, 5),
             ];
-            const timeframeId = this.safeString(message, 'kbar', '');
-            const timeframe = this.findTimeframe(timeframeId, timeframes);
-            const ohlcvsForSymbol = this.safeDict(this.ohlcvs, symbol, {});
-            this.ohlcvs[symbol] = ohlcvsForSymbol;
-            let stored = this.safeValue(ohlcvsForSymbol, timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                ohlcvsForSymbol[timeframe] = stored;
-            }
             stored.append(parsed);
-            const messageHash = 'fetchOHLCV:' + symbol + ':' + timeframeId;
-            client.resolve(stored, messageHash);
         }
-        else { // from subscription
+        else {
             const rawOHLCV = this.safeDict(message, 'kbar', {});
-            const timeframeId = this.safeString(rawOHLCV, 'slot', '');
             const datetime = this.safeString(rawOHLCV, 't');
             const parsed = [
                 this.parse8601(datetime),
@@ -303,23 +314,9 @@ class lbank extends lbank$1["default"] {
                 this.safeNumber(rawOHLCV, 'c'),
                 this.safeNumber(rawOHLCV, 'v'),
             ];
-            const messageHash = 'ohlcv:' + symbol + ':' + timeframeId;
-            if (!(messageHash in client.subscriptions)) {
-                // a candle lbank pushed before it processed an unWatchOHLCV, which it does not acknowledge
-                return;
-            }
-            const timeframe = this.findTimeframe(timeframeId, timeframes);
-            const ohlcvsForSymbol = this.safeDict(this.ohlcvs, symbol, {});
-            this.ohlcvs[symbol] = ohlcvsForSymbol;
-            let stored = this.safeValue(ohlcvsForSymbol, timeframe);
-            if (stored === undefined) {
-                const limit = this.safeInteger(this.options, 'OHLCVLimit', 1000);
-                stored = new Cache.ArrayCacheByTimestamp(limit);
-                ohlcvsForSymbol[timeframe] = stored;
-            }
             stored.append(parsed);
-            client.resolve(stored, messageHash);
         }
+        client.resolve(stored, messageHash);
     }
     /**
      * @method
@@ -536,7 +533,8 @@ class lbank extends lbank$1["default"] {
             'topic': 'trades',
             'symbols': [market['symbol']],
         };
-        return await this.unSubscribe('trades:' + market['symbol'], request, subscription, params);
+        const symbolValue = this.safeString(market, 'symbol', '');
+        return await this.unSubscribe('trades:' + symbolValue, request, subscription, params);
     }
     handleTrades(client, message) {
         //
@@ -659,22 +657,21 @@ class lbank extends lbank$1["default"] {
         const key = await this.authenticate(params);
         const url = this.urls['api']['ws'];
         let messageHash = undefined;
-        let pair = 'all';
         const symbolResolved = (symbol === undefined) ? undefined : this.symbol(symbol);
+        const message = {
+            'action': 'subscribe',
+            'subscribe': 'orderUpdate',
+            'subscribeKey': key,
+            'pair': 'all',
+        };
         if (symbol === undefined) {
             messageHash = 'orders:all';
         }
         else {
             const market = this.market(symbol);
             messageHash = 'orders:' + market['symbol'];
-            pair = market['id'];
+            message['pair'] = market['id'];
         }
-        const message = {
-            'action': 'subscribe',
-            'subscribe': 'orderUpdate',
-            'subscribeKey': key,
-            'pair': pair,
-        };
         const request = this.deepExtend(message, params);
         const orders = await this.watch(url, messageHash, request, messageHash, request);
         return this.filterBySymbolSinceLimit(orders, symbolResolved, since, limit, true);
@@ -979,7 +976,7 @@ class lbank extends lbank$1["default"] {
         //
         const marketId = this.safeString(message, 'pair');
         const symbol = this.safeSymbol(marketId);
-        const orderBook = this.safeValue(message, 'depth', message);
+        const orderBook = this.safeDict(message, 'depth', message);
         const datetime = this.safeString(message, 'TS');
         const timestamp = this.parse8601(datetime);
         // let orderbook = this.safeValue (this.orderbooks, symbol);
@@ -1006,6 +1003,7 @@ class lbank extends lbank$1["default"] {
         const errMsg = this.safeString(message, 'message', '');
         const error = new errors.ExchangeError(this.id + ' ' + errMsg);
         client.reject(error);
+        return false;
     }
     async handlePing(client, message) {
         //
@@ -1097,7 +1095,10 @@ class lbank extends lbank$1["default"] {
                     if (result !== 'true') {
                         throw new errors.ExchangeError(this.id + ' failed to refresh the SubscribeKey');
                     }
-                    client.subscriptions['authenticated']['expires'] = this.sum(now, 3300000); // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    client.subscriptions['authenticated'] = {
+                        'key': this.safeString(authenticated, 'key'),
+                        'expires': this.sum(now, 3300000), // SubscribeKey lasts one hour, refresh it 5 minutes before it expires
+                    };
                 }
             }
             // settle the flight through the client so that every write to the

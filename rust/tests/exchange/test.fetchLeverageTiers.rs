@@ -3,36 +3,33 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchLeverageTiers(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchLeverageTiers".into());
-    let mut tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::from(vec![symbol.clone()])]).await;
+    let method: Value = Value::Str("fetchLeverageTiers".into());
+    let tiers: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_leverage_tiers", vec![Value::from(vec![symbol.clone()])]).await;
     // const format = {
     //     'RAY/USDT': [
     //       {},
     //     ],
     // }
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), tiers.clone(), symbol.clone()]);
-    let mut tierKeys: Value = object_keys(&tiers);
+    let tierKeys: Value = Value::Array(tiers.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect());
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tierKeys.clone(), symbol.clone()]);
     {
-                let mut i: Value = Value::Int(0);
-        let mut __for_first_1574: bool = true;
-        while { if !__for_first_1574 { i = (match (&(i), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-            } __for_first_1574 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(tierKeys.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-        let mut tiersForSymbol: Value = get_value(&tiers, &tierKeys.as_array().and_then(|__arr| match &i { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
+                let mut i: i64 = 0;
+        let mut __for_first_1: bool = true;
+        while { if !__for_first_1 { i += 1; } __for_first_1 = false; i < (tierKeys.len() as i64) } {
+        let tiersForSymbol: Value = exchange.safe_list(&tiers, tierKeys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null), &[Value::from(vec![])]);
         crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), tiersForSymbol.clone(), symbol.clone()]);
         {
-                        let mut j: Value = Value::Int(0);
-            let mut __for_first_1573: bool = true;
-            while { if !__for_first_1573 { j = (match (&(j), &(Value::Int(1))) { (Value::Int(x), Value::Int(y)) => Value::Int(x + y), (Value::Int(x), Value::Float(y)) => Value::Float(*x as f64 + *y), (Value::Float(x), Value::Int(y)) => Value::Float(*x + *y as f64), (Value::Float(x), Value::Float(y)) => Value::Float(x + y), _ => Value::Null });
-                } __for_first_1573 = false; j.as_f64().unwrap_or(f64::NAN) < Value::Int(tiersForSymbol.len() as i64).as_f64().unwrap_or(f64::NAN) } {
-            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.as_array().and_then(|__arr| match &j { Value::Int(__n) => __arr.get(*__n as usize), Value::Str(__s) => __s.parse::<usize>().ok().and_then(|__n| __arr.get(__n)), _ => None }).cloned().unwrap_or(Value::Null));
+                        let mut j: i64 = 0;
+            let mut __for_first_0: bool = true;
+            while { if !__for_first_0 { j += 1; } __for_first_0 = false; j < (tiersForSymbol.len() as i64) } {
+            testLeverageTier(exchange.clone(), skippedProperties.clone(), method.clone(), tiersForSymbol.as_array().map(Vec::as_slice).unwrap_or_default().get(j as usize).cloned().unwrap_or(Value::Null));
         }
         }
     }

@@ -5,7 +5,7 @@
 
 import ccxt.async_support
 from ccxt.async_support.base.ws.cache import ArrayCache, ArrayCacheBySymbolById
-from ccxt.base.types import Bool, Int, Market, Order, OrderBook, Str, FundingRate, Trade
+from ccxt.base.types import Int, Market, Order, OrderBook, Str, FundingRate, Trade
 from ccxt.async_support.base.ws.client import Client
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -765,11 +765,13 @@ class bitstamp(ccxt.async_support.bitstamp):
         if (topic == 'orders') and (self.orders is not None):
             limit = self.safe_integer(self.options, 'ordersLimit', 1000)
             freshOrdersCache = ArrayCacheBySymbolById(limit)
-            self.orders = self.prune_cached_by_symbols(freshOrdersCache, self.orders, symbols)
+            self.prune_cached_by_symbols(freshOrdersCache, self.orders, symbols)
+            self.orders = freshOrdersCache
         elif (topic == 'myTrades') and (self.myTrades is not None):
             limit = self.safe_integer(self.options, 'tradesLimit', 1000)
             freshTradesCache = ArrayCacheBySymbolById(limit)
-            self.myTrades = self.prune_cached_by_symbols(freshTradesCache, self.myTrades, symbols)
+            self.prune_cached_by_symbols(freshTradesCache, self.myTrades, symbols)
+            self.myTrades = freshTradesCache
         else:
             self.clean_cache(subscription)
         self.clean_unsubscription(client, subHash, unsubHash)
@@ -846,7 +848,7 @@ class bitstamp(ccxt.async_support.bitstamp):
                 method = methods[key]
                 method(client, message)
 
-    def handle_error_message(self, client: Client, message: dict) -> Bool:
+    def handle_error_message(self, client: Client, message: dict) -> bool:
         # {
         #     "event": "bts:error",
         #     "channel": '',

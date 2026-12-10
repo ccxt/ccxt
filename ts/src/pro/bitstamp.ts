@@ -4,10 +4,11 @@
 import bitstampRest from '../bitstamp.js';
 import { ArgumentsRequired, AuthenticationError } from '../base/errors.js';
 import { ArrayCache, ArrayCacheBySymbolById } from '../base/ws/Cache.js';
-import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, Bool, FundingRate } from '../base/types.js';
+import type { Int, Str, OrderBook, Order, Trade, Dict, NullableDict, Market, FundingRate } from '../base/types.js';
 import Client from '../base/ws/Client.js';
 import { Precise } from '../base/Precise.js';
 import type { WsOrderBook } from '../base/ws/OrderBook.js';
+import type { OrderBookSide } from '../base/ws/OrderBookSide.js';
 
 //  ---------------------------------------------------------------------------
 
@@ -199,7 +200,7 @@ export default class bitstamp extends bitstampRest {
         this.handleBidAsks (orderbook['asks'], asks);
     }
 
-    handleBidAsks (bookSide: any, bidAsks: any[]) {
+    handleBidAsks (bookSide: OrderBookSide, bidAsks: any[]) {
         for (let i = 0; i < bidAsks.length; i++) {
             const bidAsk = this.parseOrderBookBidAsk (bidAsks[i]);
             bookSide.storeArray (bidAsk);
@@ -840,11 +841,13 @@ export default class bitstamp extends bitstampRest {
         if ((topic === 'orders') && (this.orders !== undefined)) {
             const limit = this.safeInteger (this.options, 'ordersLimit', 1000);
             const freshOrdersCache = new ArrayCacheBySymbolById (limit);
-            this.orders = this.pruneCachedBySymbols (freshOrdersCache, this.orders, symbols);
+            this.pruneCachedBySymbols (freshOrdersCache, this.orders, symbols);
+            this.orders = freshOrdersCache;
         } else if ((topic === 'myTrades') && (this.myTrades !== undefined)) {
             const limit = this.safeInteger (this.options, 'tradesLimit', 1000);
             const freshTradesCache = new ArrayCacheBySymbolById (limit);
-            this.myTrades = this.pruneCachedBySymbols (freshTradesCache, this.myTrades, symbols);
+            this.pruneCachedBySymbols (freshTradesCache, this.myTrades, symbols);
+            this.myTrades = freshTradesCache;
         } else {
             this.cleanCache (subscription);
         }
@@ -861,7 +864,7 @@ export default class bitstamp extends bitstampRest {
      * @returns {object} the new cache holding the remaining entries
      */
     pruneCachedBySymbols (newCache: ArrayCacheBySymbolById, cache: ArrayCache, symbols: string[]): ArrayCache {
-        const entries = this.toArray (cache);
+        const entries: Dict[] = this.toArray (cache);
         for (let i = 0; i < entries.length; i++) {
             const entry = entries[i];
             const entrySymbol = this.safeString (entry, 'symbol');
@@ -931,7 +934,7 @@ export default class bitstamp extends bitstampRest {
         }
     }
 
-    handleErrorMessage (client: Client, message: Dict): Bool {
+    handleErrorMessage (client: Client, message: Dict): boolean {
         // {
         //     "event": "bts:error",
         //     "channel": '',

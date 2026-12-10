@@ -3,6 +3,7 @@
 
 package io.github.ccxt.types;
 
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class MarginModification extends TypedMap {
@@ -20,16 +21,20 @@ public final class MarginModification extends TypedMap {
     @SuppressWarnings("unchecked")
     public MarginModification(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.symbol = TypeHelper.safeString(data, "symbol");
-        this.type = TypeHelper.safeString(data, "type");
-        this.marginMode = TypeHelper.safeString(data, "marginMode");
-        this.amount = TypeHelper.safeFloat(data, "amount");
-        this.total = TypeHelper.safeFloat(data, "total");
-        this.code = TypeHelper.safeString(data, "code");
-        this.status = TypeHelper.safeString(data, "status");
-        this.timestamp = TypeHelper.safeInteger(data, "timestamp");
-        this.datetime = TypeHelper.safeString(data, "datetime");
-        this.info = TypeHelper.getInfo(data);
+        this.symbol = this.raw.get("symbol") instanceof String s && !s.isEmpty() ? s : null;
+        this.type = this.raw.get("type") instanceof String s && !s.isEmpty() ? s : null;
+        this.marginMode = this.raw.get("marginMode") instanceof String s && !s.isEmpty() ? s : null;
+        this.amount = TypeHelper.safeFloat(this.raw, "amount");
+        this.total = TypeHelper.safeFloat(this.raw, "total");
+        this.code = this.raw.get("code") instanceof String s && !s.isEmpty() ? s : null;
+        this.status = this.raw.get("status") instanceof String s && !s.isEmpty() ? s : null;
+        this.timestamp = TypeHelper.safeInteger(this.raw, "timestamp");
+        this.datetime = this.raw.get("datetime") instanceof String s && !s.isEmpty() ? s : null;
+        if (this.raw.get("info") instanceof Map<?, ?> infoMap) {
+            this.info = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> entry : infoMap.entrySet()) {
+                this.info.put(entry.getKey() == null ? null : String.valueOf(entry.getKey()), entry.getValue());
+            }
+        }
     }
 }

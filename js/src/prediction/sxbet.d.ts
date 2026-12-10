@@ -1,6 +1,6 @@
 import Exchange from '../abstract/prediction/sxbet.js';
 import type Client from '../base/ws/Client.js';
-import type { OrderSide, OrderType, Balances, Dict, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams } from '../base/types.js';
+import type { OrderSide, OrderType, Balances, Dict, Int, int, Market, NullableDict, Num, PredictionEvent, PredictionOrder, PredictionOrderBook, PredictionPosition, PredictionSettlement, PredictionTicker, PredictionTickers, PredictionTrade, Str, Strings, fetchEventsParams, Bool } from '../base/types.js';
 /**
  * @class sxbet
  * @augments Exchange
@@ -26,7 +26,7 @@ export default class sxbet extends Exchange {
      * @param {int} [userLimit] stop collecting once this many raw markets have been gathered
      * @returns {object[]} the raw (unparsed) sx.bet market objects
      */
-    fetchRawMarketsPaged(extra?: Dict, userLimit?: Int): Promise<any[]>;
+    fetchRawMarketsPaged(extra?: Dict, userLimit?: Int): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -36,7 +36,7 @@ export default class sxbet extends Exchange {
      * @param {string} sportXeventId the fixture id to keep
      * @returns {object[]} the raw markets of that fixture only
      */
-    filterRawMarketsByFixture(rawMarkets: any[], sportXeventId: string): any[];
+    filterRawMarketsByFixture(rawMarkets: Dict[], sportXeventId: string): Dict[];
     /**
      * @ignore
      * @method
@@ -92,7 +92,7 @@ export default class sxbet extends Exchange {
      * @param {object[]} rawMarkets the raw sx.bet market objects belonging to this fixture
      * @returns {object} an event structure
      */
-    parseEvent(fixtureId: string, rawMarkets: any[]): PredictionEvent;
+    parseEvent(fixtureId: string, rawMarkets: Dict[]): PredictionEvent;
     /**
      * @ignore
      * @method
@@ -406,7 +406,7 @@ export default class sxbet extends Exchange {
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} the raw bestOdds rows ({marketHash, outcomeOne, outcomeTwo})
      */
-    fetchSxbetBestOdds(marketHashes: string[], params?: Dict): Promise<any[]>;
+    fetchSxbetBestOdds(marketHashes: string[], params?: Dict): Promise<Dict[]>;
     /**
      * @ignore
      * @method
@@ -468,7 +468,7 @@ export default class sxbet extends Exchange {
      */
     parseSxbetV3BookSides(snapshot: Dict, isOutcomeOne: boolean): Dict;
     setWsOption(group: string, key: string, value: Str | Dict): void;
-    requestId(url: Str): number;
+    requestId(url: Str): int;
     /**
      * @ignore
      * @method
@@ -489,7 +489,7 @@ export default class sxbet extends Exchange {
      */
     fetchSxbetRealtimeToken(): Promise<Str>;
     connectSxbetCentrifugo(url: Str): Promise<any>;
-    pong(client: Client, message?: any): Promise<void>;
+    pong(client: Client): Promise<void>;
     subscribeSxbetChannel(messageHash: string, channel: string): Promise<any>;
     handleTextMessage(client: Client, message: string): void;
     handleMessage(client: Client, message: Dict): void;
@@ -514,7 +514,7 @@ export default class sxbet extends Exchange {
      * @returns {string[]} the outcome handles whose books were refreshed
      */
     applySxbetWsSnapshot(snapshot: Dict): string[];
-    handleOrderBook(client: Client, rows: any[]): void;
+    handleOrderBook(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchTicker
@@ -547,7 +547,7 @@ export default class sxbet extends Exchange {
      * @returns {object} a [prediction trade structure](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     parseSxbetV3PublicTrade(trade: Dict): PredictionTrade;
-    handleTrades(client: Client, rows: any[]): void;
+    handleTrades(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchMyTrades
@@ -560,7 +560,7 @@ export default class sxbet extends Exchange {
      * @returns {object[]} a list of [prediction trade structures](https://docs.ccxt.com/#/?id=prediction-trade-structure)
      */
     watchMyTrades(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionTrade[]>;
-    handleMyTrade(client: Client, rows: any[]): void;
+    handleMyTrade(client: Client, rows: Dict[]): void;
     /**
      * @method
      * @name sxbet#watchOrders
@@ -573,8 +573,8 @@ export default class sxbet extends Exchange {
      * @returns {object[]} a list of [prediction order structures](https://docs.ccxt.com/#/?id=prediction-order-structure)
      */
     watchOrders(outcome?: Str, since?: Int, limit?: Int, params?: Dict): Promise<PredictionOrder[]>;
-    handleOrder(client: Client, rows: any[]): void;
-    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): undefined;
+    handleOrder(client: Client, rows: Dict[]): void;
+    handleErrors(code: int, reason: string, url: string, method: string, headers: Dict, body: string, response: any, requestHeaders: NullableDict, requestBody: Str): Bool;
     /**
      * @ignore
      * @method

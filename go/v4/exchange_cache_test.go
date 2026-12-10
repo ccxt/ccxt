@@ -90,22 +90,22 @@ func TestArrayCacheGetLimitTyped(t *testing.T) {
 	if got := ToGetsLimit([]any{}).GetLimit("BTC/USDT", nil); got != nil {
 		t.Fatalf("a plain list answers the absent limit")
 	}
-	if got := AsArrayCache([]any{}).GetLimit(nil, 7); got == nil || *got != 7 {
+	var seven int64 = 7
+	if got := AsArrayCache([]any{}).GetLimit(nil, &seven); got == nil || *got != 7 {
 		t.Fatalf("a plain list answers the caller's limit")
 	}
 }
 
-// The update scan compares the raw, post-merge id and key values, not the
-// string-normalized Hashmap keys. Each is read once, before the scan; reading
-// the normalized key instead would miss non-string ids and leave the row where
-// it was.
-func TestArrayCacheUpdateScanUsesRawKeys(t *testing.T) {
+// An update to an existing (key, id) row must move that row to the end, for
+// non-string ids too: the scan compares the same string-normalized keys the
+// Hashmap uses, so 1, int64(1), 1.5 and "1" all find their stored row.
+func TestArrayCacheUpdateScanMatchesNormalizedKeys(t *testing.T) {
 	for _, field := range []string{"symbol", "outcome"} {
 		for _, raw := range []any{1, int64(1), 1.5, "1"} {
 			var cache interface {
 				Append(any)
 				ToArray() []any
-				GetLimit(any, any) *int64
+				GetLimit(any, *int64) *int64
 			}
 			if field == "outcome" {
 				cache = NewArrayCacheByOutcomeById(3)
@@ -139,5 +139,29 @@ func TestArrayCacheUpdateScanUsesRawKeys(t *testing.T) {
 				t.Fatalf("%s/%T: symbol count = %v, want 2", field, raw, got)
 			}
 		}
+	}
+}
+
+func TestTypedSliceBoxingAndParseJson(t *testing.T) {
+	if got := AsArrayCache([]map[string]any{{"id": "1"}}).ToArray(); len(got) != 1 {
+		t.Fatalf("AsArrayCache([]map[string]any): got len %d, want 1", len(got))
+	}
+	if got := AsArrayCache([][]any{{1.0, 2.0}}).ToArray(); len(got) != 1 {
+		t.Fatalf("AsArrayCache([][]any): got len %d, want 1", len(got))
+	}
+	if got := listValueToTypedSlice([]string{"a", "b"}); len(got) != 2 || got[0] != "a" || got[1] != "b" {
+		t.Fatalf("listValueToTypedSlice([]string): got %#v", got)
+	}
+	if got := listValueToTypedSlice([]int64{3, 4}); len(got) != 2 || got[0] != int64(3) {
+		t.Fatalf("listValueToTypedSlice([]int64): got %#v", got)
+	}
+	cache := NewArrayCache(nil)
+	cache.Append(map[string]any{"id": "x"})
+	if got := listValueToTypedSlice(cache); len(got) != 1 {
+		t.Fatalf("listValueToTypedSlice(IArrayCache): got len %d, want 1", len(got))
+	}
+	parsed, ok := (*BaseExchange)(nil).ParseJson(`{"n":42,"f":1.5}`).(map[string]any)
+	if !ok || parsed["n"] != int64(42) || parsed["f"] != 1.5 {
+		t.Fatalf("ParseJson normalized numbers: got %#v", parsed)
 	}
 }

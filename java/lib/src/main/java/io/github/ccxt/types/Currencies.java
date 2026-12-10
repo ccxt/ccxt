@@ -13,9 +13,8 @@ public final class Currencies extends TypedMap {
     @SuppressWarnings("unchecked")
     public Currencies(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
         this.currencies = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : data.entrySet()) {
+        for (Map.Entry<String, Object> entry : this.raw.entrySet()) {
             if (!"info".equals(entry.getKey())) {
                 this.currencies.put(entry.getKey(), new CurrencyInterface(entry.getValue()));
             }

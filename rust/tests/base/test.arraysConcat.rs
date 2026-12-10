@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -14,6 +13,5 @@ pub fn testArraysConcat() {
             m.insert("id".to_string(), Value::Str("sampleexchange".into()));
         m
     }));
-    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null.clone(), Value::Str("testArraysConcat".into()).clone(), exchange.arrays_concat(Value::from(vec![Value::from(vec![Value::Str("b".into())]), Value::from(vec![Value::Str("a".into()), Value::Str("c".into())])])).clone(), Value::from(vec![Value::Str("b".into()),
-        Value::Str("a".into()), Value::Str("c".into())]).clone()]);
+    crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Null, Value::Str("testArraysConcat".into()), Value::Arr(exchange.arrays_concat(Value::from(vec![Value::from(vec![Value::Str("b".into())]), Value::from(vec![Value::Str("a".into()), Value::Str("c".into())])]))).clone(), Value::from(vec![Value::Str("b".into()), Value::Str("a".into()), Value::Str("c".into())])]);
 }

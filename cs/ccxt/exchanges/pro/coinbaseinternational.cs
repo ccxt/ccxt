@@ -113,16 +113,18 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         if (isPrivate == true)
         {
-            return ((string?)((object)((this.urlsApi != null && this.urlsApi.ContainsKey("wsPrivate") ? this.urlsApi["wsPrivate"] : null))));
+            return this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "wsPrivate", "");
+        } else
+        {
+            return this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", "");
         }
-        return ((string?)((object)((this.urlsApi != null && this.urlsApi.ContainsKey("ws") ? this.urlsApi["ws"] : null))));
     }
 
     public override object ping(WebSocketClient client)
     {
         Int64? refreshAt = this.safeInteger(this.options, "wsAuthRefreshAt");
-        bool isPrivateClient = (isEqual(client.url, this.getWsUrl(true)));
-        if (isPrivateClient && ((refreshAt != null)) && ((refreshAt == null || this.milliseconds() >= refreshAt)))
+        bool isPrivateClient = ((client.url == this.getWsUrl(true)));
+        if (isPrivateClient && ((refreshAt != null)) && (this.milliseconds() >= refreshAt.Value))
         {
             // re-authenticate in-band before the session expires, also while no watch call is pending
             // retry in 60s if this attempt fails; a successful reply reschedules via handleAuthenticationMessage
@@ -171,7 +173,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the subscription result
      */
-    public async virtual Task<object> subscribe(object channels, object messageHashes, bool? isPrivate = null, object parameters = null)
+    public async virtual Task<T> subscribe<T>(IList<object> channels, IList<object> messageHashes, bool? isPrivate = null, object parameters = null)
     {
         isPrivate ??= false;
         parameters ??= new Dictionary<string, object>();
@@ -197,12 +199,12 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             { "id", this.requestId() },
         };
         Dictionary<string, object> extendedRequest = this.deepExtend(request, paramsResolved);
-        int channelsLength = getArrayLength(channels);
+        int channelsLength = channels?.Count ?? 0;
         if ((channelsLength == 1))
         {
-            return await this.watch(url, this.safeString(messageHashes, 0, ""), extendedRequest, this.safeString(channels, 0, ""), extendedRequest);
+            return await this.watch<T>(url, this.safeString(messageHashes, 0, ""), extendedRequest, this.safeString(channels, 0, ""), extendedRequest);
         }
-        return await this.watchMultiple(url, messageHashes, extendedRequest, channels, extendedRequest);
+        return await this.watchMultiple<T>(url, messageHashes, extendedRequest, channels, extendedRequest);
     }
 
     /**
@@ -218,7 +220,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {boolean} true when unsubscription has been requested
      */
-    public async virtual Task<object> unSubscribe(object channels, bool? isPrivate = null, object parameters = null)
+    public async virtual Task<object> unSubscribe(IList<object> channels, bool? isPrivate = null, IDictionary<string, object> parameters = null)
     {
         isPrivate ??= false;
         parameters ??= new Dictionary<string, object>();
@@ -232,7 +234,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.authenticate();
         }
         List<object> unWatchMessageHashes = new List<object>() {};
-        int channelsLength = getArrayLength(channels);
+        int channelsLength = (channels?.Count ?? 0);
         for (int i = 0; i < channelsLength; i++)
         {
             unWatchMessageHashes.Add(("unsubscribe:" + this.safeString(channels, i, "")));
@@ -249,7 +251,9 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         this.watchMultiple(url, unWatchMessageHashes, this.deepExtend(request, paramsResolved), unWatchMessageHashes);
         for (int i = 0; i < channelsLength; i++)
         {
-            this.cleanUnsubscription(client, this.safeString(channels, i, ""), this.safeString(unWatchMessageHashes, i, ""));
+            string? channel = this.safeString(channels, i, "");
+            string? unWatchHash = this.safeString(unWatchMessageHashes, i, "");
+            this.cleanUnsubscription(client, channel, unWatchHash);
         }
         return true;
     }
@@ -265,22 +269,22 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.currency] currency code to watch, default is any
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchBalance", parameters);
-        (string?, object) currencyparamsCurrencyVariable = this.handleOptionStringAndParams(paramsResolved, "watchBalance", "currency", "any");
+        (string?, IDictionary<string, object>) currencyparamsCurrencyVariable = this.handleOptionStringAndParams(paramsResolved, "watchBalance", "currency", "any");
         string? currency = currencyparamsCurrencyVariable.Item1;
-        IDictionary<string, object> paramsCurrency = ((IDictionary<string, object>)currencyparamsCurrencyVariable.Item2);
+        IDictionary<string, object> paramsCurrency = (currencyparamsCurrencyVariable.Item2);
         string channel = ("user.portfolio." + currency);
-        return ccxt.BaseExchange.ToBalances(await this.subscribe(new List<object>() {channel}, new List<object>() {"balance"}, true, paramsCurrency));
+        return ccxt.BaseExchange.ToBalances(await this.subscribe<object>(new List<object>() {channel}, new List<object>() {"balance"}, true, paramsCurrency));
     }
 
     public virtual void handleBalance(WebSocketClient client, Dictionary<string, object> message)
     {
         IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
-        Dictionary<string, object> parsed = this.parseBalanceList(data);
+        Dictionary<string, object> parsed = this.parseBalanceList(data, new List<object>() {data});
         this.balance = this.deepExtend(this.balance, parsed);
         client.resolve(this.balance, "balance");
     }
@@ -299,7 +303,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default raw
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchMyTrades", parameters);
@@ -307,18 +311,18 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchMyTrades", "interval", "raw");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchMyTrades", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         string channel = ("user.trades.any.any." + interval);
-        object symbolResolved = null;
+        string? symbolResolved = null;
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            symbolResolved = (market.ContainsKey("symbol") ? market["symbol"] : null);
+            symbolResolved = this.safeString(market, "symbol");
             channel = ((("user.trades." + this.safeString(market, "id", "")) + ".") + interval);
         }
-        object trades = await this.subscribe(new List<object>() {channel}, new List<object>() {channel}, true, paramsInterval);
+        ccxt.pro.ArrayCache trades = await this.subscribe<ccxt.pro.ArrayCache>(new List<object>() {channel}, new List<object>() {channel}, true, paramsInterval);
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limit, true));
     }
 
@@ -333,13 +337,13 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchMyTrades(string? symbol = null, object parameters = null)
+    public async override Task<object> unWatchMyTrades(string? symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchMyTrades", parameters);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchMyTrades", "interval", "raw");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchMyTrades", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         string channel = ("user.trades.any.any." + interval);
         if ((symbol != null))
         {
@@ -385,7 +389,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default raw
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOrders", parameters);
@@ -393,22 +397,22 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         string channel = ("user.orders.any.any." + interval);
-        object symbolResolved = null;
+        string? symbolResolved = null;
         if ((symbol != null))
         {
             Dictionary<string, object> market = this.market(symbol);
-            symbolResolved = (market.ContainsKey("symbol") ? market["symbol"] : null);
+            symbolResolved = this.safeString(market, "symbol");
             channel = ((("user.orders." + this.safeString(market, "id", "")) + ".") + interval);
         }
-        object orders = await this.subscribe(new List<object>() {channel}, new List<object>() {channel}, true, paramsInterval);
+        ccxt.pro.ArrayCache orders = await this.subscribe<ccxt.pro.ArrayCache>(new List<object>() {channel}, new List<object>() {channel}, true, paramsInterval);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
@@ -426,7 +430,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrdersForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrdersForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOrdersForSymbols", parameters);
@@ -434,21 +438,21 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols), null, false);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
+        IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
         for (int i = 0; i < symbolsLength; i++)
         {
             channels.Add(((("user.orders." + this.safeString(this.market(this.safeString(symbolsResolved, i, "")), "id", "")) + ".") + interval));
         }
-        object orders = await this.subscribe(channels, channels, true, paramsInterval);
+        ccxt.pro.ArrayCache orders = await this.subscribe<ccxt.pro.ArrayCache>(channels, channels, true, paramsInterval);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, null, limit));
+            limitResolved = orders.getLimit(null, limit);
         }
         IList<object> ordersForSymbols = ((IList<object>)this.filterByArray(orders, "symbol", symbolsResolved, false));
         return ccxt.BaseExchange.ToOrderList(this.filterBySinceLimit(ordersForSymbols, since, limitResolved, "timestamp", true));
@@ -465,13 +469,13 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchOrders(string? symbol = null, object parameters = null)
+    public async override Task<object> unWatchOrders(string? symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchOrders", parameters);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrders", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         string channel = ("user.orders.any.any." + interval);
         if ((symbol != null))
         {
@@ -493,13 +497,14 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
         string? channel = this.safeString(parameters, "channel");
-        object data = this.safeValue(parameters, "data", new Dictionary<string, object>() {});
+        List<object> dataList = this.safeList(parameters, "data");
         IList<object> orders = new List<object>() {};
-        if (((data is IList<object>) || (data.GetType().IsGenericType && data.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((dataList != null))
         {
-            orders = ccxt.BaseExchange.FromOrderList(this.parseOrders(data));
+            orders = ccxt.BaseExchange.FromOrderList(this.parseOrders(dataList));
         } else
         {
+            IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
             orders = new List<object> {ccxt.BaseExchange.FromOrder(this.parseOrder(data))};
         }
         int ordersLength = (orders?.Count ?? 0);
@@ -524,7 +529,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default raw
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> WatchPositions(IList<object> symbols = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchPositions", parameters);
@@ -532,10 +537,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols));
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchPositions", "interval", "raw");
+        IList<object> symbolsResolved = this.marketSymbols(symbols);
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchPositions", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         List<object> channels = new List<object>() {};
         int symbolsLength = 0;
         if ((symbolsResolved != null))
@@ -552,7 +557,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             channels.Add(("user.changes.any.any." + interval));
         }
-        object positions = await this.subscribe(channels, channels, true, paramsInterval);
+        IList<object> positions = await this.subscribe<IList<object>>(channels, channels, true, paramsInterval);
         if (this.newUpdates)
         {
             return ccxt.BaseExchange.ToPositionList(positions);
@@ -571,7 +576,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchPositions(IList<object> symbols = null, object parameters = null)
+    public async override Task<object> unWatchPositions(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchPositions", parameters);
@@ -580,9 +585,9 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchPositions", "interval", "raw");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchPositions", "interval", "raw");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         List<object> channels = new List<object>() {};
         int symbolsLength = 0;
         if ((symbolsResolved != null))
@@ -617,13 +622,18 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         for (int i = 0; i < positionsLength; i++)
         {
             IDictionary<string, object> position = ((IDictionary<string, object>)(positions != null && i < positions.Count ? positions[i] : null));
-            if (((position != null && position.ContainsKey("side") ? position["side"] : null) == null))
+            if ((this.safeString(position, "side") == null))
             {
                 // flat (direction: zero) position, the cache is keyed by side so reset both sides
-                position["side"] = "long";
-                object shortPosition = this.clone(position);
-                ((IDictionary<string,object>)shortPosition)["side"] = "short";
+                Dictionary<string, object> shortPosition = this.extend(position, new Dictionary<string, object>() {
+                    { "side", "short" },
+                });
                 ccxt.pro.BaseCache.appendTo(this.positions, shortPosition);
+                Dictionary<string, object> longPosition = this.extend(position, new Dictionary<string, object>() {
+                    { "side", "long" },
+                });
+                ccxt.pro.BaseCache.appendTo(this.positions, longPosition);
+                continue;
             }
             ccxt.pro.BaseCache.appendTo(this.positions, position);
         }
@@ -641,12 +651,12 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a [funding rate structure]{@link https://docs.ccxt.com/?id=funding-rate-structure}
      */
-    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, object parameters = null)
+    public async override Task<ccxt.FundingRate> WatchFundingRate(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchFundingRate", parameters);
         Dictionary<string, object> ticker = ccxt.BaseExchange.FromTicker(await this.WatchTicker(symbol, paramsResolved));
-        return ccxt.BaseExchange.ToFundingRate(this.parseFundingRate((ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null), this.market(symbol)));
+        return new ccxt.FundingRate(this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, (ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null)), this.market(symbol)));
     }
 
     /**
@@ -660,7 +670,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a dictionary of [funding rates structures]{@link https://docs.ccxt.com/?id=funding-rates-structure}, indexe by market symbols
      */
-    public async override Task<ccxt.FundingRates> WatchFundingRates(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.FundingRates> WatchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchFundingRates", parameters);
@@ -680,9 +690,9 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             string? symbol = ((string)(tickerSymbols != null && i < tickerSymbols.Count ? tickerSymbols[i] : null));
             IDictionary<string, object> ticker = ((IDictionary<string, object>)(tickers != null && symbol != null && tickers.ContainsKey(symbol) ? tickers[symbol] : null));
-            result[(string)symbol] = this.parseFundingRate((ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null), this.market(symbol));
+            result[(string)symbol] = this.parseFundingRate(this.extend(new Dictionary<string, object>() {}, (ticker != null && ticker.ContainsKey("info") ? ticker["info"] : null)), this.market(symbol));
         }
-        return ccxt.BaseExchange.ToFundingRates(result);
+        return new ccxt.FundingRates(result);
     }
 
     /**
@@ -696,7 +706,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchFundingRate(string? symbol, object parameters = null)
+    public async override Task<object> unWatchFundingRate(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchFundingRate", parameters);
@@ -714,7 +724,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchFundingRates(IList<object> symbols = null, object parameters = null)
+    public async override Task<object> unWatchFundingRates(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchFundingRates", parameters);
@@ -733,7 +743,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default 100ms
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchTicker(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchTicker(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchTicker", parameters);
@@ -742,12 +752,12 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         Dictionary<string, object> market = this.market(symbol);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTicker", "interval", "100ms");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTicker", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         bool isPrivate = (interval == "raw");
         string channel = ((("ticker." + this.safeString(market, "id", "")) + ".") + interval);
-        return ccxt.BaseExchange.ToTicker(await this.subscribe(new List<object>() {channel}, new List<object>() {channel}, isPrivate, paramsInterval));
+        return ccxt.BaseExchange.ToTicker(await this.subscribe<object>(new List<object>() {channel}, new List<object>() {channel}, isPrivate, paramsInterval));
     }
 
     /**
@@ -761,7 +771,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchTicker(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTicker(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchTicker", parameters);
@@ -780,7 +790,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default 100ms
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchTickers(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchTickers", parameters);
@@ -788,10 +798,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols), null, false);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTickers", "interval", "100ms");
+        IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTickers", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         bool isPrivate = (interval == "raw");
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
@@ -800,7 +810,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.Add(((("ticker." + this.safeString(market, "id", "")) + ".") + interval));
         }
-        object ticker = await this.subscribe(channels, channels, isPrivate, paramsInterval);
+        Dictionary<string, object> ticker = await this.subscribe<Dictionary<string, object>>(channels, channels, isPrivate, paramsInterval);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
@@ -825,7 +835,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchTickers(IList<object> symbols = null, object parameters = null)
+    public async override Task<object> unWatchTickers(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchTickers", parameters);
@@ -834,9 +844,9 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTickers", "interval", "100ms");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTickers", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
         for (int i = 0; i < symbolsLength; i++)
@@ -858,7 +868,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default 100ms
      * @returns {object} a [ticker structure]{@link https://docs.ccxt.com/?id=ticker-structure}
      */
-    public async override Task<ccxt.Ticker> WatchMarkPrice(string symbol, object parameters = null)
+    public async override Task<ccxt.Ticker> WatchMarkPrice(string symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchMarkPrice", parameters);
@@ -877,7 +887,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.interval] notification interval, default 100ms
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchMarkPrices(IList<object> symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchMarkPrices(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchMarkPrices", parameters);
@@ -895,7 +905,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchMarkPrice(string? symbol, object parameters = null)
+    public async override Task<object> unWatchMarkPrice(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchMarkPrice", parameters);
@@ -913,7 +923,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchMarkPrices(IList<object> symbols = null, object parameters = null)
+    public async override Task<object> unWatchMarkPrices(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchMarkPrices", parameters);
@@ -931,7 +941,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a dictionary of [ticker structures]{@link https://docs.ccxt.com/#/?id=ticker-structure}
      */
-    public async override Task<ccxt.Tickers> WatchBidsAsks(object symbols = null, object parameters = null)
+    public async override Task<ccxt.Tickers> WatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchBidsAsks", parameters);
@@ -939,7 +949,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols), null, false);
+        IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
         for (int i = 0; i < symbolsLength; i++)
@@ -947,11 +957,15 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.Add(("quote." + this.safeString(market, "id", "")));
         }
-        object ticker = await this.subscribe(channels, channels, false, paramsResolved);
+        Dictionary<string, object> ticker = await this.subscribe<Dictionary<string, object>>(channels, channels, false, paramsResolved);
         if (this.newUpdates)
         {
             Dictionary<string, object> result = new Dictionary<string, object>() {};
-            result[(string)getValue(ticker, "symbol")] = ticker;
+            string? tickerSymbol = this.safeString(ticker, "symbol");
+            if ((tickerSymbol != null))
+            {
+                result[(string)tickerSymbol] = ticker;
+            }
             return ccxt.BaseExchange.ToTickers(result);
         }
         return ccxt.BaseExchange.ToTickers(this.filterByArray(this.bidsasks, "symbol", symbolsResolved));
@@ -968,7 +982,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchBidsAsks(IList<object> symbols = null, object parameters = null)
+    public async override Task<object> unWatchBidsAsks(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchBidsAsks", parameters);
@@ -1039,7 +1053,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
-    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1051,7 +1065,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
         string? symbolResolved = this.symbol(symbol);
         Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> ohlcvs = await this.WatchOHLCVForSymbols(new List<object>() {new List<object>() {symbolResolved, timeframeVar}}, since, limit, paramsResolved);
-        return ccxt.BaseExchange.ToOHLCVList(getValue((ohlcvs != null && symbolResolved != null && ohlcvs.ContainsKey(symbolResolved) ? ohlcvs[symbolResolved] : null), timeframeVar));
+
+        return (ohlcvs != null && symbolResolved != null && ohlcvs.ContainsKey(symbolResolved) && ohlcvs[symbolResolved] != null && timeframeVar != null && ohlcvs[symbolResolved].ContainsKey(timeframeVar) ? ohlcvs[symbolResolved][timeframeVar] : null);
     }
 
     /**
@@ -1067,12 +1082,12 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a dictionary of OHLCV arrays indexed by symbol and timeframe
      */
-    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object since = null, object limit = null, object parameters = null)
+    public async override Task<Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>>> WatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOHLCVForSymbols", parameters);
         int symbolsAndTimeframesLength = symbolsAndTimeframes?.Count ?? 0;
-        if ((symbolsAndTimeframesLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null) is IList<object>) || ((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null).GetType().IsGenericType && (symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null).GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>)))))
+        if ((symbolsAndTimeframesLength == 0) || !(((symbolsAndTimeframes != null && 0 < symbolsAndTimeframes.Count ? symbolsAndTimeframes[0] : null)) is var hxArr50181 && ((hxArr50181 is IList<object>) || (hxArr50181 is not null && hxArr50181.GetType().IsGenericType && hxArr50181.GetType().GetGenericTypeDefinition().IsAssignableFrom(typeof(List<>))))))
         {
             throw new ArgumentsRequired ((this.id + " watchOHLCVForSymbols() requires an array of symbols and timeframes, like [['BTC/USDC', '1m']]")) ;
         }
@@ -1083,23 +1098,23 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         List<object> channels = new List<object>() {};
         for (int i = 0; i < symbolsAndTimeframesLength; i++)
         {
-            object current = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
-            string? currentTimeframe = this.safeString(current, 1);
+            List<object> current = this.safeList(symbolsAndTimeframes, i);
+            string? currentTimeframe = this.safeString(current, 1, "");
             string? resolution = this.safeString(this.timeframes, currentTimeframe, currentTimeframe);
             Dictionary<string, object> market = this.market(this.safeString(current, 0));
             channels.Add(((("chart.trades." + this.safeString(market, "id", "")) + ".") + resolution));
         }
-        object resolved = await this.subscribe(channels, channels, false, paramsResolved);
-        string? symbol = this.safeString(resolved, 0);
-        string? timeframe = this.safeString(resolved, 1);
-        object ohlcv = this.safeValue(resolved, 2);
-        object limitResolved = limit;
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolved = await this.subscribe<(string, string, ccxt.pro.ArrayCacheByTimestamp)>(channels, channels, false, paramsResolved);
+        string? symbol = resolved.Item1;
+        string? timeframe = resolved.Item2;
+        ccxt.pro.ArrayCacheByTimestamp ohlcv = resolved.Item3;
+        Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ccxt.pro.BaseCache.getLimitOf(ohlcv, symbol, limit);
+            limitResolved = ohlcv.getLimit(symbol, limit);
         }
-        IList<object> filtered = this.filterBySinceLimit(this.toArray(ohlcv), since, limitResolved, 0, true);
-        return ccxt.BaseExchange.ToOHLCVDict(this.createOHLCVObject(symbol, timeframe, filtered));
+        IList<object> filtered = this.filterBySinceLimit(ohlcv, since, limitResolved, 0, true);
+        return this.createOHLCVObject(symbol, timeframe, filtered);
     }
 
     /**
@@ -1114,7 +1129,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchOHLCV(object symbol, string timeframe = null, object parameters = null)
+    public async override Task<object> unWatchOHLCV(string? symbol, string timeframe = null, IDictionary<string, object> parameters = null)
     {
         string timeframeVar = timeframe;
         timeframeVar ??= "1m";
@@ -1134,7 +1149,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, object parameters = null)
+    public async override Task<object> unWatchOHLCVForSymbols(IList<object> symbolsAndTimeframes, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchOHLCVForSymbols", parameters);
@@ -1146,8 +1161,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         int symbolsAndTimeframesLength = symbolsAndTimeframes?.Count ?? 0;
         for (int i = 0; i < symbolsAndTimeframesLength; i++)
         {
-            object current = (symbolsAndTimeframes != null && i < symbolsAndTimeframes.Count ? symbolsAndTimeframes[i] : null);
-            string? timeframe = this.safeString(current, 1);
+            List<object> current = this.safeList(symbolsAndTimeframes, i);
+            string? timeframe = this.safeString(current, 1, "");
             string? resolution = this.safeString(this.timeframes, timeframe, timeframe);
             Dictionary<string, object> market = this.market(this.safeString(current, 0));
             channels.Add(((("chart.trades." + this.safeString(market, "id", "")) + ".") + resolution));
@@ -1171,17 +1186,17 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         if ((this.safeValue((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe) == null))
         {
             Int64? limit = this.safeInteger(this.options, "OHLCVLimit", 1000);
-            ((IDictionary<string,object>)(this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null))[timeframe] = new ArrayCacheByTimestamp(limit);
+            (this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null)[timeframe] = new ArrayCacheByTimestamp(limit);
         }
-        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)getValue((this.ohlcvs != null && symbol != null && this.ohlcvs.ContainsKey(symbol) ? this.ohlcvs[symbol] : null), timeframe));
+        ccxt.pro.ArrayCacheByTimestamp stored = ((ccxt.pro.ArrayCacheByTimestamp)(this.ohlcvs != null && symbol != null && this.ohlcvs.TryGetValue(symbol, out var ohlcvsRow1) && ohlcvsRow1 != null && timeframe != null && ohlcvsRow1.TryGetValue(timeframe, out var ohlcvsValue1) ? ohlcvsValue1 : null));
         IDictionary<string, object> data = this.safeDict(parameters, "data", new Dictionary<string, object>() {});
         List<object> parsed = this.parseWsOHLCV(data, market);
         stored.append(parsed);
-        List<object> resolved = new List<object>() {symbol, timeframe, stored};
+        (string, string, ccxt.pro.ArrayCacheByTimestamp) resolved = (symbol, timeframe, stored);
         client.resolve(resolved, messageHash);
     }
 
-    public override List<object> parseWsOHLCV(object ohlcv, object market = null)
+    public override List<object> parseWsOHLCV(object ohlcv, IDictionary<string, object> market = null)
     {
         return new List<object> {this.safeInteger(ohlcv, "tick"), this.safeNumber(ohlcv, "open"), this.safeNumber(ohlcv, "high"), this.safeNumber(ohlcv, "low"), this.safeNumber(ohlcv, "close"), this.safeNumber(ohlcv, "volume")};
     }
@@ -1199,7 +1214,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchTrades", parameters);
@@ -1219,7 +1234,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTradesForSymbols(IList<object> symbols, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchTradesForSymbols", parameters);
@@ -1227,10 +1242,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols), null, false);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTradesForSymbols", "interval", "100ms");
+        IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTradesForSymbols", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         bool isPrivate = (interval == "raw");
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
@@ -1239,15 +1254,15 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbolsResolved, i, ""));
             channels.Add(((("trades." + this.safeString(market, "id", "")) + ".") + interval));
         }
-        object trades = await this.subscribe(channels, channels, isPrivate, paramsInterval);
+        ccxt.pro.ArrayCache trades = await this.subscribe<ccxt.pro.ArrayCache>(channels, channels, isPrivate, paramsInterval);
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
             IDictionary<string, object> first = this.safeDict(trades, 0);
             string? tradeSymbol = this.safeString(first, "symbol");
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, tradeSymbol, limit));
+            limitResolved = trades.getLimit(tradeSymbol, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     /**
@@ -1261,7 +1276,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchTrades(string? symbol, object parameters = null)
+    public async override Task<object> unWatchTrades(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchTrades", parameters);
@@ -1279,7 +1294,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchTradesForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchTradesForSymbols", parameters);
@@ -1288,9 +1303,9 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             await this.loadMarkets();
         }
         IList<object> symbolsResolved = this.marketSymbols(symbols, null, false);
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTradesForSymbols", "interval", "100ms");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchTradesForSymbols", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         List<object> channels = new List<object>() {};
         int symbolsLength = (symbolsResolved?.Count ?? 0);
         for (int i = 0; i < symbolsLength; i++)
@@ -1300,7 +1315,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         return await this.unSubscribe(channels, (interval == "raw"), paramsInterval);
     }
 
-    public virtual object handleTrades(WebSocketClient client, Dictionary<string, object> message)
+    public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
     {
         IDictionary<string, object> parameters = this.safeDict(message, "params", new Dictionary<string, object>() {});
         string? channel = this.safeString(parameters, "channel", "");
@@ -1319,12 +1334,11 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         int dataLength = data.Count;
         for (int i = 0; i < dataLength; i++)
         {
-            ccxt.Trade trade = this.parseTrade((data != null && i < data.Count ? data[i] : null), market);
+            ccxt.Trade trade = this.parseTrade(this.safeDict(data, i, new Dictionary<string, object>() {}), market);
             tradesArray.append(ccxt.BaseExchange.FromTrade(trade));
         }
         this.trades[(string)symbol] = tradesArray;
         client.resolve(tradesArray, channel);
-        return message;
     }
 
     /**
@@ -1340,7 +1354,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOrderBook", parameters);
@@ -1360,7 +1374,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} A dictionary of [order book structures]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBookForSymbols(IList<object> symbols, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("watchOrderBookForSymbols", parameters);
@@ -1368,23 +1382,23 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrderBookForSymbols", "interval", "100ms");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrderBookForSymbols", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
         bool isPrivate = (interval == "raw");
-        (bool?, object) useDepthEndpointparamsDepthEndpointVariable = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
+        (bool?, IDictionary<string, object>) useDepthEndpointparamsDepthEndpointVariable = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
         bool? useDepthEndpoint = useDepthEndpointparamsDepthEndpointVariable.Item1;
-        IDictionary<string, object> paramsDepthEndpoint = ((IDictionary<string, object>)useDepthEndpointparamsDepthEndpointVariable.Item2);
+        IDictionary<string, object> paramsDepthEndpoint = (useDepthEndpointparamsDepthEndpointVariable.Item2);
         IDictionary<string, object> paramsChannel = paramsDepthEndpoint;
         string descriptor = ("." + interval);
         if ((useDepthEndpoint == true))
         {
-            (string?, object) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
+            (string?, IDictionary<string, object>) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
             string? depth = depthparamsDepthVariable.Item1;
-            IDictionary<string, object> paramsDepth = ((IDictionary<string, object>)depthparamsDepthVariable.Item2);
-            (string?, object) groupKeyparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
+            IDictionary<string, object> paramsDepth = (depthparamsDepthVariable.Item2);
+            (string?, IDictionary<string, object>) groupKeyparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
             string? groupKey = groupKeyparamsGroupVariable.Item1;
-            IDictionary<string, object> paramsGroup = ((IDictionary<string, object>)groupKeyparamsGroupVariable.Item2);
+            IDictionary<string, object> paramsGroup = (groupKeyparamsGroupVariable.Item2);
             paramsChannel = paramsGroup;
             descriptor = ((((("." + groupKey) + ".") + depth) + ".") + interval);
         }
@@ -1395,7 +1409,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             Dictionary<string, object> market = this.market(this.safeString(symbols, i, ""));
             channels.Add((("book." + this.safeString(market, "id", "")) + descriptor));
         }
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.subscribe(channels, channels, isPrivate, paramsChannel));
+        ccxt.pro.IOrderBook orderbook = await this.subscribe<ccxt.pro.IOrderBook>(channels, channels, isPrivate, paramsChannel);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -1410,7 +1424,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchOrderBook(object symbol, object parameters = null)
+    public async override Task<object> unWatchOrderBook(string? symbol, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchOrderBook", parameters);
@@ -1428,7 +1442,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} the exchange response
      */
-    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, object parameters = null)
+    public async override Task<object> unWatchOrderBookForSymbols(IList<object> symbols, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("unWatchOrderBookForSymbols", parameters);
@@ -1436,22 +1450,22 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        (string?, object) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrderBookForSymbols", "interval", "100ms");
+        (string?, IDictionary<string, object>) intervalparamsIntervalVariable = this.handleOptionStringAndParams(paramsResolved, "watchOrderBookForSymbols", "interval", "100ms");
         string? interval = intervalparamsIntervalVariable.Item1;
-        IDictionary<string, object> paramsInterval = ((IDictionary<string, object>)intervalparamsIntervalVariable.Item2);
-        (bool?, object) useDepthEndpointparamsDepthEndpointVariable = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
+        IDictionary<string, object> paramsInterval = (intervalparamsIntervalVariable.Item2);
+        (bool?, IDictionary<string, object>) useDepthEndpointparamsDepthEndpointVariable = this.handleOptionBoolAndParams(paramsInterval, "watchOrderBookForSymbols", "useDepthEndpoint", false);
         bool? useDepthEndpoint = useDepthEndpointparamsDepthEndpointVariable.Item1;
-        IDictionary<string, object> paramsDepthEndpoint = ((IDictionary<string, object>)useDepthEndpointparamsDepthEndpointVariable.Item2);
-        object paramsChannel = paramsDepthEndpoint;
+        IDictionary<string, object> paramsDepthEndpoint = (useDepthEndpointparamsDepthEndpointVariable.Item2);
+        IDictionary<string, object> paramsChannel = paramsDepthEndpoint;
         string descriptor = ("." + interval);
         if ((useDepthEndpoint == true))
         {
-            (string?, object) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
+            (string?, IDictionary<string, object>) depthparamsDepthVariable = this.handleOptionStringAndParams(paramsDepthEndpoint, "watchOrderBookForSymbols", "depth", "20");
             string? depth = depthparamsDepthVariable.Item1;
-            IDictionary<string, object> paramsDepth = ((IDictionary<string, object>)depthparamsDepthVariable.Item2);
-            (string?, object) groupKeyparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
+            IDictionary<string, object> paramsDepth = (depthparamsDepthVariable.Item2);
+            (string?, IDictionary<string, object>) groupKeyparamsGroupVariable = this.handleOptionStringAndParams(paramsDepth, "watchOrderBookForSymbols", "group", "none");
             string? groupKey = groupKeyparamsGroupVariable.Item1;
-            IDictionary<string, object> paramsGroup = ((IDictionary<string, object>)groupKeyparamsGroupVariable.Item2);
+            IDictionary<string, object> paramsGroup = (groupKeyparamsGroupVariable.Item2);
             paramsChannel = paramsGroup;
             descriptor = ((((("." + groupKey) + ".") + depth) + ".") + interval);
         }
@@ -1473,13 +1487,23 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         string? symbol = this.safeSymbol(marketId);
         Int64? timestamp = this.safeInteger(data, "timestamp");
         string? channel = this.safeString(parameters, "channel");
+        if ((channel == null))
+        {
+            throw new ExchangeError ((this.id + " order book update has no channel")) ;
+        }
         List<object> channelParts = channel.Split(new [] {"."}, StringSplitOptions.None).ToList<object>();
         int channelPartsLength = channelParts.Count;
         bool isGrouped = (channelPartsLength == 5);
-        if (!(((symbol != null) && (this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol)))))
+        if (!((this.orderbooks != null && symbol != null && this.orderbooks.ContainsKey(symbol))))
         {
             Int64? limit = this.safeInteger(this.options, "watchOrderBookLimit", 1000);
-            ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = isGrouped ? this.orderBook(new Dictionary<string, object>() {}, limit) : this.countedOrderBook(new Dictionary<string, object>() {}, limit);
+            if (isGrouped)
+            {
+                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.orderBook(new Dictionary<string, object>() {}, limit);
+            } else
+            {
+                ((IDictionary<string,object>)this.orderbooks)[(string)symbol] = this.countedOrderBook(new Dictionary<string, object>() {}, limit);
+            }
         }
         ccxt.pro.IOrderBook orderbook = this.getOrderBook(this.orderbooks, symbol);
         Int64? nonce = this.safeInteger(orderbook, "nonce");
@@ -1543,10 +1567,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             ((IDictionary<string,object>)client.subscriptions).Remove(channel);
         }
-        await this.subscribe(new List<object>() {channel}, new List<object>() {channel}, isPrivate, new Dictionary<string, object>() {});
+        await this.subscribe<object>(new List<object>() {channel}, new List<object>() {channel}, isPrivate, new Dictionary<string, object>() {});
     }
 
-    public override void handleDelta(object bookside, object delta)
+    public override void handleDelta(ccxt.pro.IOrderBookSide bookside, object delta)
     {
         string? action = this.safeString(delta, 0);
         double? price = this.safeNumber(delta, 1);
@@ -1560,16 +1584,16 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
     }
 
-    public override void handleDeltas(object bookside, IList<object> deltas)
+    public override void handleDeltas(ccxt.pro.IOrderBookSide bookside, IList<object> deltas)
     {
         int deltasLength = deltas?.Count ?? 0;
         for (int i = 0; i < deltasLength; i++)
         {
-            this.handleDelta(bookside, this.safeValue(deltas, i));
+            this.handleDelta(bookside, this.safeList(deltas, i));
         }
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool? handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         IDictionary<string, object> error = this.safeDict(message, "error");
         if ((error == null))
@@ -1581,15 +1605,15 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         string feedback = ((this.id + " ") + this.json(message));
         try
         {
-            this.throwExactlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("exact") ? this.exceptions["exact"] : null), errorCode, feedback);
-            this.throwBroadlyMatchedException((this.exceptions != null && this.exceptions.ContainsKey("broad") ? this.exceptions["broad"] : null), errorMessage, feedback);
+            this.throwExactlyMatchedException(this.exceptionsExact, errorCode, feedback);
+            this.throwBroadlyMatchedException(this.exceptionsBroad, errorMessage, feedback);
             throw new ExchangeError (feedback) ;
         } catch(Exception e)
         {
             string? requestId = this.safeString(message, "id");
             string? authRequestId = this.safeString(this.options, "wsAuthRequestId");
             string? messageHash = ((requestId == authRequestId)) ? "authenticated" : requestId;
-            if ((messageHash == "authenticated") && (((messageHash != null) && (client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash)))))
+            if ((messageHash == "authenticated") && ((client.subscriptions != null && messageHash != null && client.subscriptions.ContainsKey(messageHash))))
             {
                 // allow the next authenticate () call to retry
                 ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);
@@ -1614,7 +1638,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         }
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         if ((this.handleErrorMessage(client, message) == true))
         {
@@ -1648,7 +1672,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
                 { "chart", this.handleOHLCV },
                 { "user", this.safeValue(userHandlers, userChannel) },
             };
-            object handler = this.safeValue(handlers, channelId);
+            Delegate handler = this.safeValue<Delegate>(handlers, channelId);
             if ((handler == null))
             {
                 throw new NotSupported (((this.id + " no handler found for websocket channel ") + channel)) ;
@@ -1670,11 +1694,17 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
                 this.handleAuthenticationMessage(client, message);
                 return;
             }
-            client.resolve(this.safeValue(message, "result", message), requestId);
+            if ((message != null && message.ContainsKey("result")))
+            {
+                client.resolve(this.safeValue(message, "result"), requestId);
+            } else
+            {
+                client.resolve(message, requestId);
+            }
         }
     }
 
-    public virtual void handleAuthenticationMessage(WebSocketClient client, object message)
+    public virtual void handleAuthenticationMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     {
@@ -1693,7 +1723,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         double? ratio = this.safeNumber(this.options, "wsAuthRefreshRatio");
         double? refreshRatio = ((ratio == null)) ? 0.8 : ratio;
         Int64 now = this.milliseconds();
-        this.options["wsAuthRefreshAt"] = this.sum(now, this.parseToInt(((Func<object, object, object>)(static (object hx4a, object hx4b) => ((hx4a is int hx4ai ? (object)(Int64)hx4ai : hx4a is uint hx4au ? (object)(Int64)hx4au : hx4a) is var hx4x && (hx4b is int hx4bi ? (object)(Int64)hx4bi : hx4b is uint hx4bu ? (object)(Int64)hx4bu : hx4b) is var hx4y) ? ((hx4x == null || hx4y == null) ? null : (hx4x is Int64 hx4xi && hx4y is Int64 hx4yi) ? (object)(hx4xi * hx4yi) : (Convert.ToDouble(hx4x) * Convert.ToDouble(hx4y)) is var hx4r && Convert.ToDecimal(hx4r) is var hx4d && hx4d == Math.Floor(hx4d) ? (object)Convert.ToInt64(hx4r) : (object)hx4r) : null))((expiresIn * 1000), refreshRatio)));
+        this.options["wsAuthRefreshAt"] = this.sum(now, this.parseToInt(((expiresIn * 1000) * refreshRatio)));
         client.lastPong = now;
         client.resolve(result, "authenticated");
     }
@@ -1717,16 +1747,17 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         var client = this.client(url);
         string messageHash = "authenticated";
         var future = this.safeValue(client.subscriptions, messageHash);
-        if ((future != null))
+        bool subscribed = ((future != null));
+        if (subscribed)
         {
             Int64? refreshAt = this.safeInteger(this.options, "wsAuthRefreshAt");
-            if (((refreshAt != null)) && ((refreshAt == null || this.milliseconds() >= refreshAt)) && !((client.futures != null && client.futures.ContainsKey(messageHash))))
+            if (((refreshAt != null)) && (this.milliseconds() >= refreshAt.Value) && !((client.futures != null && client.futures.ContainsKey(messageHash))))
             {
                 ((IDictionary<string,object>)client.subscriptions).Remove(messageHash);
-                future = null;
+                subscribed = false;
             }
         }
-        if ((future == null))
+        if (!subscribed)
         {
             this.checkRequiredCredentials();
             Int64 requestId = this.requestId();
@@ -1767,7 +1798,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {boolean} [isPrivate] whether to authenticate before sending the request
      * @returns {object} the exchange response
      */
-    public async virtual Task<object> requestWs(object method, IDictionary<string, object>? parameters = null, bool? isPrivate = null)
+    public async virtual Task<object> requestWs(string method, IDictionary<string, object>? parameters = null, bool? isPrivate = null)
     {
         parameters ??= new Dictionary<string, object>();
         isPrivate ??= false;
@@ -1788,6 +1819,11 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         return await this.watch(url, messageHash, request, messageHash);
     }
 
+    private async Task<T> requestWsTyped<T>(string method, IDictionary<string, object>? parameters = null, bool? isPrivate = null)
+    {
+        return (T)(await this.requestWs(method, parameters, isPrivate));
+    }
+
     /**
      * @method
      * @name coinbaseinternational#createOrderWs
@@ -1799,13 +1835,13 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} symbol unified symbol of the market to create an order in
      * @param {string} type 'market' or 'limit'
      * @param {string} side 'buy' or 'sell'
-     * @param {float} amount number of contracts for native Deribit derivatives, otherwise the exchange order amount (base currency for spot)
+     * @param {float} amount number of contracts for derivatives, the base currency amount for spot
      * @param {float} [price] the price at which the order is to be fulfilled
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> CreateOrderWs(string symbol, string type, string side, double amount, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("createOrderWs", parameters);
@@ -1819,11 +1855,12 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             { "amount", this.parseNumber(this.getOrderAmount(market, amount)) },
             { "type", type },
         };
-        double? triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price"});
+        double? triggerPrice = this.safeNumberN(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price", "trigger_price"});
         if ((triggerPrice != null))
         {
             request["type"] = ((type == "limit")) ? "stop_limit" : "stop_market";
             request["trigger_price"] = triggerPrice;
+            request["trigger"] = this.safeString(paramsResolved, "trigger", "last_price");
         }
         if ((type == "limit"))
         {
@@ -1834,13 +1871,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             request["price"] = this.parseNumber(this.priceToPrecision(symbol, price));
         }
         bool? postOnly = this.safeBool2(paramsResolved, "postOnly", "post_only");
-        if ((this.isNativeDeribitCredentials() == true))
+        bool? reduceOnly = this.safeBool2(paramsResolved, "reduceOnly", "reduce_only");
+        if ((reduceOnly != null))
         {
-            bool? reduceOnly = this.safeBool2(paramsResolved, "reduceOnly", "reduce_only");
-            if ((reduceOnly != null))
-            {
-                request["reduce_only"] = reduceOnly;
-            }
+            request["reduce_only"] = reduceOnly;
         }
         if ((postOnly != null))
         {
@@ -1870,12 +1904,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
                 request["label"] = ((brokerId + "-") + this.uuid22());
             }
         }
-        Dictionary<string, object> paramsRequest = this.omit(paramsResolved, new List<object>() {"clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price"});
-        if ((this.isNativeDeribitCredentials() == true))
-        {
-            paramsRequest = this.omit(paramsRequest, new List<object>() {"reduceOnly", "reduce_only"});
-        }
-        object result = await this.requestWs(("private/" + side), this.extend(request, paramsRequest), true);
+        Dictionary<string, object> paramsRequest = this.omit(paramsResolved, new List<object>() {"clientOrderId", "client_order_id", "postOnly", "post_only", "timeInForce", "tif", "triggerPrice", "stopPrice", "stop_price", "reduceOnly", "reduce_only"});
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>(("private/" + side), this.extend(request, paramsRequest), true);
         IDictionary<string, object> order = this.safeDict(result, "order", new Dictionary<string, object>() {});
         order["trades"] = this.safeList(result, "trades", new List<object>() {});
         return this.parseOrder(order, market);
@@ -1891,13 +1921,13 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} symbol unified market symbol
      * @param {string} type not used by coinbaseinternational editOrderWs
      * @param {string} side not used by coinbaseinternational editOrderWs
-     * @param {float} [amount] new order amount, in contracts for native Deribit derivatives
+     * @param {float} [amount] new order amount, in contracts for derivatives
      * @param {float} [price] new order price
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, object parameters = null)
+    public async override Task<ccxt.Order> EditOrderWs(string id, string symbol, string type, string side, double? amount = null, double? price = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("editOrderWs", parameters);
@@ -1923,7 +1953,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             request["trigger_price"] = triggerPrice;
         }
         Dictionary<string, object> paramsRequest = this.omit(paramsResolved, new List<object>() {"triggerPrice", "stopPrice", "stop_price"});
-        object result = await this.requestWs("private/edit", this.extend(request, paramsRequest), true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/edit", this.extend(request, paramsRequest), true);
         IDictionary<string, object> order = this.safeDict(result, "order", new Dictionary<string, object>() {});
         order["trades"] = this.safeList(result, "trades", new List<object>() {});
         return this.parseOrder(order, market);
@@ -1941,7 +1971,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> CancelOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("cancelOrderWs", parameters);
@@ -1954,10 +1984,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             market = this.market(symbol);
         }
-        object result = await this.requestWs("private/cancel", this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/cancel", this.extend(new Dictionary<string, object>() {
             { "order_id", id },
         }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, result), market);
     }
 
     /**
@@ -1973,7 +2003,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> CancelAllOrdersWs(string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("cancelAllOrdersWs", parameters);
@@ -2007,7 +2037,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} an [order structure]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<ccxt.Order> FetchOrderWs(string id, string symbol = null, object parameters = null)
+    public async override Task<ccxt.Order> FetchOrderWs(string id, string symbol = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchOrderWs", parameters);
@@ -2020,10 +2050,10 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             }
             market = this.market(symbol);
         }
-        object result = await this.requestWs("private/get_order_state", this.extend(new Dictionary<string, object>() {
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_order_state", this.extend(new Dictionary<string, object>() {
             { "order_id", id },
         }, paramsResolved), true);
-        return this.parseOrder(result, market);
+        return this.parseOrder(this.extend(new Dictionary<string, object>() {}, result), market);
     }
 
     /**
@@ -2039,7 +2069,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOpenOrdersWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOpenOrdersWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchOpenOrdersWs", parameters);
@@ -2059,7 +2089,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             request["count"] = limit;
         }
-        object result = await this.requestWs("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true);
+        List<object> result = await this.requestWsTyped<List<object>>("private/get_open_orders_by_instrument", this.extend(request, paramsResolved), true);
         return this.parseOrders(result, market, since, limit);
     }
 
@@ -2076,7 +2106,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/#/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> FetchOrdersWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> FetchOrdersWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchOrdersWs", parameters);
@@ -2112,11 +2142,11 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/#/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> FetchBalanceWs(object parameters = null)
+    public async override Task<ccxt.Balances> FetchBalanceWs(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchBalanceWs", parameters);
-        object result = await this.requestWs("private/get_account_summaries", paramsResolved, true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_account_summaries", paramsResolved, true);
         List<object> summaries = this.safeList(result, "summaries", new List<object>() {});
         Dictionary<string, object> balance = new Dictionary<string, object>() {
             { "info", result },
@@ -2124,7 +2154,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         int summariesLength = summaries.Count;
         for (int i = 0; i < summariesLength; i++)
         {
-            balance = this.deepExtend(balance, this.parseBalanceList((summaries != null && i < summaries.Count ? summaries[i] : null)));
+            IDictionary<string, object> summary = this.safeDict(summaries, i, new Dictionary<string, object>() {});
+            balance = this.deepExtend(balance, this.parseBalanceList(summary, new List<object>() {summary}));
         }
         return ccxt.BaseExchange.ToBalances(this.safeBalance(balance));
     }
@@ -2143,7 +2174,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/#/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> FetchMyTradesWs(string symbol = null, object since = null, object limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> FetchMyTradesWs(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchMyTradesWs", parameters);
@@ -2164,7 +2195,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             request["count"] = limit;
         }
-        object result = await this.requestWs("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true);
+        Dictionary<string, object> result = await this.requestWsTyped<Dictionary<string, object>>("private/get_user_trades_by_instrument", this.extend(request, paramsResolved), true);
         List<object> trades = this.safeList(result, "trades", new List<object>() {});
         return this.parseTrades(trades, market, since, limit);
     }
@@ -2180,7 +2211,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {string} [params.route] auto (default), deribit, or coinbase; overrides options.route
      * @returns {object[]} a list of [position structures]{@link https://docs.ccxt.com/#/?id=position-structure}
      */
-    public async override Task<List<ccxt.Position>> FetchPositionsWs(IList<object> symbols = null, object parameters = null)
+    public async override Task<List<ccxt.Position>> FetchPositionsWs(IList<object> symbols = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("fetchPositionsWs", parameters);
@@ -2188,8 +2219,8 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
         {
             await this.loadMarkets();
         }
-        IList<object> symbolsResolved = this.marketSymbols(this.toArray(symbols));
-        object result = await this.requestWs("private/get_positions", paramsResolved, true);
+        IList<object> symbolsResolved = this.marketSymbols(symbols);
+        IList<object> result = await this.requestWsTyped<IList<object>>("private/get_positions", paramsResolved, true);
         IList<object> positions = this.parsePositions(result);
         return ccxt.BaseExchange.ToPositionList(this.filterByArrayPositions(positions, "symbol", symbolsResolved));
     }
@@ -2312,7 +2343,7 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
      * @param {bool} [params.invalidate_token] whether to invalidate session tokens, default true
      * @returns {object} the exchange response
      */
-    public async virtual Task<object> logoutWs(IDictionary<string, object>? parameters = null)
+    public async virtual Task logoutWs(IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         Dictionary<string, object> paramsResolved = this.handleRouteAndParams("logoutWs", parameters);
@@ -2326,6 +2357,5 @@ public partial class coinbaseinternational : ccxt.coinbaseinternational
             { "params", paramsResolved },
         };
         await client.send(request);
-        return null;
     }
 }

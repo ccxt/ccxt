@@ -58,7 +58,7 @@ public partial class hollaex : ccxt.hollaex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
      */
-    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, object parameters = null)
+    public async override Task<ccxt.pro.IOrderBook> WatchOrderBook(string symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -68,7 +68,7 @@ public partial class hollaex : ccxt.hollaex
         Dictionary<string, object> market = this.market(symbol);
         string? marketId = this.safeString(market, "id", "");
         string messageHash = (("orderbook" + ":") + marketId);
-        ccxt.pro.IOrderBook orderbook = ((ccxt.pro.IOrderBook)await this.watchPublic(messageHash, parameters));
+        ccxt.pro.IOrderBook orderbook = await this.watchPublic<ccxt.pro.IOrderBook>(messageHash, parameters);
         return (orderbook as IOrderBook).limit().Copy();
     }
 
@@ -106,7 +106,7 @@ public partial class hollaex : ccxt.hollaex
             string? timestamp = this.safeString(data, "timestamp");
             Int64? timestampMs = this.parse8601(timestamp);
             ccxt.OrderBook snapshot = this.parseOrderBook(data, symbol, timestampMs);
-            object orderbook = null;
+            ccxt.pro.IOrderBook orderbook = null;
             if (!(((symbol != null) && (this.orderbooks != null && this.orderbooks.ContainsKey(symbol)))))
             {
                 orderbook = this.orderBook(ccxt.BaseExchange.FromOrderBook(snapshot));
@@ -139,7 +139,7 @@ public partial class hollaex : ccxt.hollaex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
-    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchTrades(string symbol, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -150,13 +150,13 @@ public partial class hollaex : ccxt.hollaex
         string? symbolValue = this.safeString(market, "symbol", "");
         string? marketId = this.safeString(market, "id", "");
         string messageHash = (("trade" + ":") + marketId);
-        object trades = await this.watchPublic(messageHash, parameters);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPublic<object>(messageHash, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbolValue, limit));
+            limitResolved = trades.getLimit(symbolValue, limit);
         }
-        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(this.toArray(trades), since, limitResolved, "timestamp", true));
+        return ccxt.BaseExchange.ToTradeList(this.filterBySinceLimit(trades, since, limitResolved, "timestamp", true));
     }
 
     public virtual void handleTrades(WebSocketClient client, Dictionary<string, object> message)
@@ -192,7 +192,7 @@ public partial class hollaex : ccxt.hollaex
         IList<object> parsedTrades = ccxt.BaseExchange.FromTradeList(this.parseTrades(data, market));
         for (int i = 0; i < (parsedTrades?.Count ?? 0); i++)
         {
-            stored.append(this.safeValue(parsedTrades, i));
+            stored.append(this.safeDict(parsedTrades, i));
         }
         if ((channel != null))
         {
@@ -213,7 +213,7 @@ public partial class hollaex : ccxt.hollaex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=trade-structure}
      */
-    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Trade>> WatchMyTrades(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -229,16 +229,16 @@ public partial class hollaex : ccxt.hollaex
             string? marketId = this.safeString(market, "id", "");
             messageHash = ((messageHash + ":") + marketId);
         }
-        object trades = await this.watchPrivate(messageHash, parameters);
+        ccxt.pro.ArrayCache trades = ((ccxt.pro.ArrayCache)await this.watchPrivate(messageHash, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(trades, symbolResolved, limit));
+            limitResolved = trades.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToTradeList(this.filterBySymbolSinceLimit(trades, symbolResolved, since, limitResolved, true));
     }
 
-    public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message, object subscription = null)
+    public virtual void handleMyTrades(WebSocketClient client, Dictionary<string, object> message, IDictionary<string, object>? subscription = null)
     {
         //
         // {
@@ -280,7 +280,7 @@ public partial class hollaex : ccxt.hollaex
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
         for (int i = 0; i < rawTrades.Count; i++)
         {
-            object trade = rawTrades[i];
+            IDictionary<string, object> trade = ((IDictionary<string, object>)rawTrades[i]);
             ccxt.Trade parsed = this.parseTrade(trade);
             stored.append(ccxt.BaseExchange.FromTrade(parsed));
             string? symbol = this.safeString(trade, "symbol");
@@ -316,7 +316,7 @@ public partial class hollaex : ccxt.hollaex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} a list of [order structures]{@link https://docs.ccxt.com/?id=order-structure}
      */
-    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, object parameters = null)
+    public async override Task<List<ccxt.Order>> WatchOrders(string symbol = null, Int64? since = null, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         if ((this.markets == null))
@@ -332,11 +332,11 @@ public partial class hollaex : ccxt.hollaex
             string? marketId = this.safeString(market, "id", "");
             messageHash = ((messageHash + ":") + marketId);
         }
-        object orders = await this.watchPrivate(messageHash, parameters);
+        ccxt.pro.ArrayCache orders = ((ccxt.pro.ArrayCache)await this.watchPrivate(messageHash, parameters));
         Int64? limitResolved = limit;
         if (this.newUpdates)
         {
-            limitResolved = ((Int64?)ccxt.pro.BaseCache.getLimitOf(orders, symbolResolved, limit));
+            limitResolved = orders.getLimit(symbolResolved, limit);
         }
         return ccxt.BaseExchange.ToOrderList(this.filterBySymbolSinceLimit(orders, symbolResolved, since, limitResolved, true));
     }
@@ -408,7 +408,8 @@ public partial class hollaex : ccxt.hollaex
             rawOrders = new List<object>() {dataDict};
         }
         // usually the first message is an empty array
-        if (((rawOrders?.Count ?? 0) == 0))
+        int rawOrdersLength = (rawOrders?.Count ?? 0);
+        if ((rawOrdersLength == 0))
         {
             return;
         }
@@ -421,7 +422,7 @@ public partial class hollaex : ccxt.hollaex
         Dictionary<string, object> marketIds = new Dictionary<string, object>() {};
         for (int i = 0; i < (rawOrders?.Count ?? 0); i++)
         {
-            object order = this.safeValue(rawOrders, i);
+            IDictionary<string, object> order = this.safeDict(rawOrders, i, new Dictionary<string, object>() {});
             ccxt.Order parsed = this.parseOrder(order);
             stored.append(ccxt.BaseExchange.FromOrder(parsed));
             string? symbol = this.safeString(order, "symbol");
@@ -454,7 +455,7 @@ public partial class hollaex : ccxt.hollaex
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object} a [balance structure]{@link https://docs.ccxt.com/?id=balance-structure}
      */
-    public async override Task<ccxt.Balances> WatchBalance(object parameters = null)
+    public async override Task<ccxt.Balances> WatchBalance(IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string messageHash = "wallet";
@@ -492,14 +493,10 @@ public partial class hollaex : ccxt.hollaex
             List<object> parts = key.Split(new [] {"_"}, StringSplitOptions.None).ToList<object>();
             string? currencyId = this.safeString(parts, 0);
             string? code = this.safeCurrencyCode(currencyId);
-            object account = this.account();
-            if (((code != null)) && (((code != null) && (this.balance != null && this.balance.ContainsKey(code)))))
-            {
-                account = (this.balance != null && code != null && this.balance.ContainsKey(code) ? this.balance[code] : null);
-            }
+            IDictionary<string, object> account = this.safeDict(this.balance, code, this.account());
             string? second = this.safeString(parts, 1);
             string freeOrTotal = (second == "available") ? "free" : "total";
-            ((IDictionary<string,object>)account)[freeOrTotal] = this.safeString(data, key);
+            account[(string)freeOrTotal] = this.safeString(data, key);
             if ((code != null))
             {
                 this.balance[(string)code] = account;
@@ -509,7 +506,7 @@ public partial class hollaex : ccxt.hollaex
         client.resolve(this.balance, messageHash);
     }
 
-    public async virtual Task<object> watchPublic(object messageHash, object parameters = null)
+    public async virtual Task<T> watchPublic<T>(string messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         string? url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws");
@@ -518,10 +515,10 @@ public partial class hollaex : ccxt.hollaex
             { "args", new List<object>() {messageHash} },
         };
         Dictionary<string, object> message = this.extend(request, parameters);
-        return await this.watch(url, messageHash, message, messageHash);
+        return await this.watch<T>(url, messageHash, message, messageHash);
     }
 
-    public async virtual Task<object> watchPrivate(object messageHash, object parameters = null)
+    public async virtual Task<object> watchPrivate(string messageHash, IDictionary<string, object>? parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
         this.checkRequiredCredentials();
@@ -537,7 +534,7 @@ public partial class hollaex : ccxt.hollaex
         }
         string url = this.safeString((this.urls != null && this.urls.ContainsKey("api") ? this.urls["api"] : null), "ws", "");
         string auth = (("CONNECT" + "/stream") + expires);
-        string signature = this.hmac(this.encode(auth), this.encode(this.secret), sha256);
+        string signature = this.hmac(auth, this.secret, sha256);
         Dictionary<string, object> authParams = new Dictionary<string, object>() {
             { "api-key", this.apiKey },
             { "api-signature", signature },
@@ -552,7 +549,7 @@ public partial class hollaex : ccxt.hollaex
         return await this.watch(signedUrl, messageHash, message, messageHash);
     }
 
-    public virtual bool? handleErrorMessage(WebSocketClient client, object message)
+    public virtual bool handleErrorMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         //     { error: "Bearer or HMAC authentication required" }
@@ -564,19 +561,19 @@ public partial class hollaex : ccxt.hollaex
             if ((error != null))
             {
                 string feedback = ((this.id + " ") + this.json(message));
-                this.throwExactlyMatchedException(getValue((this.exceptions != null && this.exceptions.ContainsKey("ws") ? this.exceptions["ws"] : null), "exact"), this.safeString(message, "error"), feedback);
+                this.throwExactlyMatchedException(this.exceptionsWsExact, this.safeString(message, "error"), feedback);
             }
         } catch(Exception e)
         {
             if (e is AuthenticationError)
             {
-                return ((bool?)((object)(false)));
+                return false;
             }
         }
-        return ((bool?)((object)(true)));
+        return true;
     }
 
-    public override void handleMessage(WebSocketClient client, object message)
+    public override void handleMessage(WebSocketClient client, IDictionary<string, object> message)
     {
         //
         // pong
@@ -663,7 +660,7 @@ public partial class hollaex : ccxt.hollaex
         //         }
         //     }
         //
-        if (!(this.handleErrorMessage(client, message) == true))
+        if ((this.handleErrorMessage(client, message) != true))
         {
             return;
         }
@@ -696,7 +693,7 @@ public partial class hollaex : ccxt.hollaex
         };
     }
 
-    public virtual object handlePong(WebSocketClient client, Dictionary<string, object> message)
+    public virtual Dictionary<string, object> handlePong(WebSocketClient client, Dictionary<string, object> message)
     {
         client.lastPong = this.milliseconds();
         return message;

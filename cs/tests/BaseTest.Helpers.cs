@@ -33,6 +33,7 @@ public partial class testMainClass : BaseTest
     public static string httpsAgent = "";
     //public bool loadKeys = false;
     public static int TICK_SIZE = Exchange.TICK_SIZE;
+    public static int SIGNIFICANT_DIGITS = Exchange.SIGNIFICANT_DIGITS;
 
     // public static object AuthenticationError = typeof(Exchange.AuthenticationError);
     public static BaseExchange initExchange(object exchangeId, object exchangeArgs = null, object isWs2 = null)
@@ -99,7 +100,7 @@ public partial class testMainClass : BaseTest
         return testFiles;
     }
 
-    public object jsonStringify(object a)
+    public string jsonStringify(object a)
     {
         return JsonConvert.SerializeObject(a);
     }
@@ -112,6 +113,12 @@ public partial class testMainClass : BaseTest
         //     return JsonConvert.DeserializeObject<List<dict>>(jsonString);
         // }
         return JsonHelper.Deserialize((string)a);
+    }
+
+    public Dictionary<string, object> jsonParseDict(object a)
+    {
+        var parsed = JsonHelper.Deserialize((string)a);
+        return parsed as Dictionary<string, object> ?? (parsed is IDictionary<string, object> d ? new Dictionary<string, object>(d) : null);
     }
 
     void initEnv()
@@ -168,7 +175,15 @@ public partial class testMainClass : BaseTest
         return JsonHelper.Deserialize(text);
     }
 
-    public static object ioDirRead(object path2)
+    public static List<object> ioFileReadList(object path2)
+    {
+        var path = path2 as string;
+        var text = System.IO.File.ReadAllText(path);
+        var parsed = JsonHelper.Deserialize(text);
+        return parsed as List<object> ?? (parsed is IList<object> list ? new List<object>(list) : null);
+    }
+
+    public static List<string> ioDirRead(object path2)
     {
         var path = path2 as string;
         var filesInDir = System.IO.Directory.GetFiles(path);
@@ -219,6 +234,34 @@ public partial class testMainClass : BaseTest
         return await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
     }
 
+    public static async Task<List<object>> invokeExchangeDynamicallyList(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        return res as List<object> ?? (res is IList<object> list ? new List<object>(list) : null);
+    }
+
+    public static async Task<Dictionary<string, object>> invokeExchangeDynamicallyDict(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        return res as Dictionary<string, object> ?? (res is IDictionary<string, object> dict ? new Dictionary<string, object>(dict) : null);
+    }
+
+    public static async Task<List<Dictionary<string, object>>> invokeExchangeDynamicallyDictList(object exchange, string methodName, params object[] args)
+    {
+        var res = await callExchangeMethodDynamicallyImpl(exchange, methodName, new List<object>(args ?? new object[] { }));
+        if (res is List<Dictionary<string, object>> typed) return typed;
+        if (res is IList<object> list)
+        {
+            var outList = new List<Dictionary<string, object>>(list.Count);
+            foreach (var item in list)
+            {
+                outList.Add(item as Dictionary<string, object> ?? (item is IDictionary<string, object> d ? new Dictionary<string, object>(d) : null));
+            }
+            return outList;
+        }
+        return null;
+    }
+
     public async Task<object> callExchangeMethodDynamically(object exchange, object methodName, params object[] args)
     {
         var realArgs = (args.Length == 0) ? new List<object> { } : args[0] as List<object>;
@@ -263,7 +306,7 @@ public partial class testMainClass : BaseTest
         {
             return value;
         }
-        var live = ccxt.BaseExchange.GetValue(ex.orderbooks, book.symbol);
+        var live = (ex.orderbooks != null && book.symbol != null && ex.orderbooks.ContainsKey(book.symbol)) ? ex.orderbooks[book.symbol] : null;
         return (live != null) ? live : value;
     }
 
@@ -330,6 +373,35 @@ public partial class testMainClass : BaseTest
     // null instead of vanishing -- which is exactly what the stored fixture holds.
     // Strictly type-driven: a value that is not a unified struct (or a collection of
     // them) is returned as-is, so nothing outside the typed-core surface is disturbed.
+    public static List<object> detypeForComparison<T>(List<T> value)
+    {
+        if (value == null) return null;
+        if (value is List<object> already) return already;
+        var outList = new List<object>(value.Count);
+        foreach (var item in value)
+        {
+            outList.Add(detypeForComparison(item));
+        }
+        return outList;
+    }
+
+    public static Dictionary<string, object> detypeForComparison<T>(Dictionary<string, T> value)
+    {
+        if (value == null) return null;
+        if (value is Dictionary<string, object> already) return already;
+        var outDict = new dict();
+        foreach (var kv in value)
+        {
+            outDict[kv.Key] = detypeForComparison(kv.Value);
+        }
+        return outDict;
+    }
+
+    public static Dictionary<string, object> detypeForComparison(Balances value)
+    {
+        return detypeStruct(value, typeof(Balances)) as Dictionary<string, object>;
+    }
+
     public static object detypeForComparison(object value)
     {
         if (value == null)
@@ -494,11 +566,6 @@ public partial class testMainClass : BaseTest
         throw new Exception("This functions shouldn't be used in C#");
     }
 
-    public static void addProxy(object exchange, object proxy)
-    {
-        exchange.GetType().GetProperty("httpProxy").SetValue(exchange, proxy);
-    }
-
     public static void exitScript(int exit = 0)
     {
         Environment.Exit(exit);
@@ -536,17 +603,6 @@ public partial class testMainClass : BaseTest
         {
             // do nothing
         }
-    }
-
-    public void add_proxy(Exchange exchange, object http_proxy)
-    {
-        exchange.proxy = http_proxy as string;
-    }
-
-    public string getTestName(object str2)
-    {
-        var str = (string)str2;
-        return "test" + char.ToUpper(str[0]) + str.Substring(1);
     }
 
     public string exceptionMessage(object exc)
@@ -613,10 +669,10 @@ public partial class testMainClass : BaseTest
         // handler - the same entry point the real transport invokes
         var exchange = exchange2 as BaseExchange;
         var client = exchange.client((string)url);
-        client.handleMessage(client, message);
+        client.dispatchMessage(message);
     }
 
-    public object getWsSentMessages(object exchange2, object url)
+    public List<object> getWsSentMessages(object exchange2, object url)
     {
         // the frames the exchange sent over the mocked transport, already parsed
         var exchange = exchange2 as BaseExchange;
@@ -671,11 +727,6 @@ public partial class testMainClass : BaseTest
         }
     }
 
-    public bool isNullValue(object value)
-    {
-        return value == null;
-    }
-
     public bool isSync()
     {
         return false;
@@ -691,7 +742,7 @@ public partial class testMainClass : BaseTest
         return LANG;
     }
 
-    public object getEnvVars()
+    public Dictionary<string, object> getEnvVars()
     {
         return ENV_VARS;
     }
@@ -716,7 +767,7 @@ public partial class testMainClass : BaseTest
         return RuntimeInformation.ProcessArchitecture == Architecture.X64;
     }
 
-    public object convertAscii(object input)
+    public string convertAscii(string input)
     {
         // tmp fix the issue inside ascii-encoded json values
         // "[{\"symbol\":\"BTC-USDT\",\"type\":\"LIMIT\",\"side\":\"BUY\",\"quantity\":0.0002,\"price\":25000.0},{\"symbol\":\"BTC-USDT\",\"type\":\"LIMIT\",\"side\":\"BUY\",\"quantity\":0.0002,\"price\":27000.0}]"
@@ -724,7 +775,7 @@ public partial class testMainClass : BaseTest
         // as you can see the numeric values might be 25 or 25.0
         // so we need to convert them to the same format
         // this is done when the message is a regular json-string or url-encoded string
-        var decodedString = System.Web.HttpUtility.UrlDecode(input as string);
+        var decodedString = System.Web.HttpUtility.UrlDecode(input);
         // decodedString = decodedString.Replace(".0}", "}");
         // decodedString = decodedString.Replace(".0,", ",");
         // string pattern = @"(?<=\.\d*)0+(?!\d)|(?<=\d)\.0+$";
@@ -736,16 +787,5 @@ public partial class testMainClass : BaseTest
         string result1 = Regex.Replace(decodedString, pattern, "");
         return result1;
 
-    }
-
-    public partial class SharedMethods
-    {
-        // ast-transpiler uses "json()" method in transpiled C# content,
-        // which should pre-exist in the language-specific helpers for project
-        // string (not object) so generated `string x = json(...)` locals compile
-        public string json(object a)
-        {
-            return Exchange.Json(a);
-        }
     }
 }

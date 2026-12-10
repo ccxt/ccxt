@@ -14,7 +14,10 @@ use ccxt\Precise;
 use React\Async;
 use React\Promise\PromiseInterface;
 
+use const ccxt\ROUND;
+use const ccxt\DECIMAL_PLACES;
 use const ccxt\TICK_SIZE;
+use const ccxt\PAD_WITH_ZERO;
 
 class mercado extends Exchange {
     public function describe(): array {
@@ -483,16 +486,24 @@ class mercado extends Exchange {
         $timestamp = $this->safe_timestamp_2($trade, 'date', 'executed_timestamp');
         $marketResolved = $this->safe_market(null, $market);
         $id = $this->safe_string_2($trade, 'tid', 'operation_id');
-        $type = null;
         $side = $this->safe_string($trade, 'type');
         $price = $this->safe_string($trade, 'price');
         $amount = $this->safe_string_2($trade, 'amount', 'quantity');
-        $feeCost = $this->safe_string($trade, 'fee_rate');
+        // fee_rate is a percentage ("0.70" means 0.7%), charged in the base currency on buys and in the quote currency on sells
+        $feeRate = $this->safe_string($trade, 'fee_rate');
         $fee = null;
-        if ($feeCost !== null) {
+        if (($feeRate !== null) && ($side !== null)) {
+            $rate = Precise::string_div($feeRate, '100');
+            $isBuy = ($side === 'buy');
+            $feeBase = ($isBuy) ? $amount : Precise::string_mul($amount, $price);
+            $feeCurrency = $this->safe_string($marketResolved, 'quote');
+            if ($isBuy) {
+                $feeCurrency = $this->safe_string($marketResolved, 'base');
+            }
             $fee = array(
-                'cost' => $feeCost,
-                'currency' => null,
+                'cost' => Precise::string_mul($feeBase, $rate),
+                'currency' => $feeCurrency,
+                'rate' => $rate,
             );
         }
         return $this->safe_trade(array(
@@ -502,7 +513,7 @@ class mercado extends Exchange {
             'datetime' => $this->iso8601($timestamp),
             'symbol' => $marketResolved['symbol'],
             'order' => null,
-            'type' => $type,
+            'type' => null,
             'side' => $side,
             'takerOrMaker' => null,
             'price' => $price,
@@ -604,13 +615,14 @@ class mercado extends Exchange {
             Async\await($this->load_markets());
         }
         $market = $this->market($symbol);
+        $precisionSymbol = $this->safe_string($market, 'symbol', '');
         $request = array(
             'coin_pair' => $market['id'],
         );
         $response = null;
         if ($type === 'limit') {
-            $request['limit_price'] = $this->price_to_precision($market['symbol'], $price);
-            $request['quantity'] = $this->amount_to_precision($market['symbol'], $amount);
+            $request['limit_price'] = $this->price_to_precision($precisionSymbol, $price);
+            $request['quantity'] = $this->amount_to_precision($precisionSymbol, $amount);
             if ($side === 'buy') {
                 $response = Async\await($this->privatePostPlaceBuyOrder($this->extend($request, $params)));
             } else {
@@ -623,18 +635,17 @@ class mercado extends Exchange {
                 }
                 $amountString = $this->number_to_string($amount);
                 $priceString = $this->number_to_string($price);
-                $cost = $this->parse_to_numeric(Precise::string_mul($amountString, $priceString));
-                $request['cost'] = $this->price_to_precision($market['symbol'], $cost);
+                $request['cost'] = $this->price_to_precision($precisionSymbol, $this->parse_to_numeric(Precise::string_mul($amountString, $priceString)));
                 $response = Async\await($this->privatePostPlaceMarketBuyOrder($this->extend($request, $params)));
             } else {
-                $request['quantity'] = $this->amount_to_precision($market['symbol'], $amount);
+                $request['quantity'] = $this->amount_to_precision($precisionSymbol, $amount);
                 $response = Async\await($this->privatePostPlaceMarketSellOrder($this->extend($request, $params)));
             }
         }
         // TODO: replace this with a call to parseOrder for unification
         return $this->safe_order(array(
             'info' => $response,
-            'id' => $this->safe_string($this->safe_value($this->safe_value($response, 'response_data'), 'order'), 'order_id'),
+            'id' => $this->safe_string($this->safe_dict($this->safe_dict($response, 'response_data'), 'order'), 'order_id'),
         ), $market);
     }
 
@@ -687,7 +698,7 @@ class mercado extends Exchange {
         //
         $responseData = $this->safe_dict($response, 'response_data', array());
         $order = $this->safe_dict($responseData, 'order', array());
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function parse_order_status(?string $status): ?string {
@@ -735,9 +746,14 @@ class mercado extends Exchange {
         $marketId = $this->safe_string($order, 'coin_pair');
         $marketResolved = $this->safe_market($marketId, $market);
         $timestamp = $this->safe_timestamp($order, 'created_timestamp');
+        // the order fee is charged in the base currency on buys and in the quote currency on sells
+        $feeCurrency = null;
+        if ($side !== null) {
+            $feeCurrency = ($side === 'buy') ? $marketResolved['base'] : $marketResolved['quote'];
+        }
         $fee = array(
             'cost' => $this->safe_string($order, 'fee'),
-            'currency' => $marketResolved['quote'],
+            'currency' => $feeCurrency,
         );
         $price = $this->safe_string($order, 'limit_price');
         // price = this.safeNumber (order, 'executed_price_avg', price);
@@ -745,8 +761,13 @@ class mercado extends Exchange {
         $amount = $this->safe_string($order, 'quantity');
         $filled = $this->safe_string($order, 'executed_quantity');
         $lastTradeTimestamp = $this->safe_timestamp($order, 'updated_timestamp');
-        $rawTrades = $this->safe_list($order, 'operations', array());
-        $symbol = $marketResolved['symbol'];
+        $operations = $this->safe_list($order, 'operations', array());
+        $rawTrades = array();
+        for ($i = 0; $i < count($operations); $i++) {
+            // operations carry no side, parseTrade reads it from 'type' like in public trades
+            $rawTrades[] = $this->extend($operations[$i], array( 'type' => $side ));
+        }
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         return $this->safe_order(array(
             'info' => $order,
             'id' => $id,
@@ -798,7 +819,7 @@ class mercado extends Exchange {
         $response = Async\await($this->privatePostGetOrder($this->extend($request, $params)));
         $responseData = $this->safe_dict($response, 'response_data', array());
         $order = $this->safe_dict($responseData, 'order');
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function withdraw(string $code, float $amount, string $address, $params = array()): PromiseInterface {
@@ -823,7 +844,7 @@ class mercado extends Exchange {
         $currency = $this->currency($code);
         $request = array(
             'coin' => $currency['id'],
-            'quantity' => sprintf('%.10f', $amount),
+            'quantity' => $this->decimal_to_precision($amount, ROUND, 10, DECIMAL_PLACES, PAD_WITH_ZERO),
             'address' => $address,
         );
         if ($code === 'BRL') {
@@ -1053,7 +1074,7 @@ class mercado extends Exchange {
     public function orders_to_trades(array $orders): array {
         $result = array();
         for ($i = 0; $i < count($orders); $i++) {
-            $trades = $this->safe_list($this->safe_value($orders, $i), 'trades', array());
+            $trades = $this->safe_list($this->safe_dict($orders, $i), 'trades', array());
             for ($y = 0; $y < count($trades); $y++) {
                 $result[] = $trades[$y];
             }
@@ -1109,7 +1130,7 @@ class mercado extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $requestBody, 'headers' => $requestHeaders );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }
@@ -1118,7 +1139,7 @@ class mercado extends Exchange {
         //
         //     {"status":503,"message":"Maintenancing, try again later","result":null}
         //
-        $errorMessage = $this->safe_value($response, 'error_message');
+        $errorMessage = $this->safe_string($response, 'error_message');
         if ($errorMessage !== null) {
             throw new ExchangeError($this->id . ' ' . $this->json($response));
         }

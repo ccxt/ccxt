@@ -395,7 +395,7 @@ class p2b extends Exchange {
         if (($base === null) || ($quote === null)) {
             return null;
         }
-        $limits = $this->safe_dict($market, 'limits');
+        $limits = $this->safe_dict($market, 'limits', array());
         $maxAmount = $this->safe_string($limits, 'max_amount');
         $maxPrice = $this->safe_string($limits, 'max_price');
         return array(
@@ -542,7 +542,7 @@ class p2b extends Exchange {
         return $this->parse_ticker($result, $market);
     }
 
-    public function parse_ticker(mixed $ticker, ?array $market = null) {
+    public function parse_ticker(?array $ticker, ?array $market = null): array {
         //
         // parseTickers
         //
@@ -920,7 +920,7 @@ class p2b extends Exchange {
         $keys = is_array($response) ? array_keys($response) : array();
         for ($i = 0; $i < count($keys); $i++) {
             $currencyId = $keys[$i];
-            $balance = $this->safe_dict($response, $currencyId);
+            $balance = $this->safe_dict($response, $currencyId, array());
             $code = $this->safe_currency_code($currencyId);
             $used = $this->safe_string($balance, 'freeze');
             $available = $this->safe_string($balance, 'available');
@@ -988,7 +988,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result, $market);
+        return $this->parse_order($this->extend(array(), $result), $market);
     }
 
     public function cancel_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -1041,7 +1041,7 @@ class p2b extends Exchange {
         //    }
         //
         $result = $this->safe_dict($response, 'result');
-        return $this->parse_order($result);
+        return $this->parse_order($this->extend(array(), $result));
     }
 
     public function fetch_open_orders(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -1193,8 +1193,8 @@ class p2b extends Exchange {
         }
         $untilParam = $this->safe_integer($params, 'until');
         $paramsOmitted = $this->omit($params, 'until');
-        $until = $this->parse_to_int(0);
-        $sinceResolved = $this->parse_to_int(0);
+        $until = 0;
+        $sinceResolved = 0;
         if ($untilParam !== null) {
             $until = $this->parse_to_int($untilParam);
             if ($since !== null) {
@@ -1203,7 +1203,7 @@ class p2b extends Exchange {
                 }
                 $sinceResolved = $this->parse_to_int($since);
             } else {
-                $sinceResolved = $this->parse_to_int($untilParam - 86400000);
+                $sinceResolved = $untilParam - 86400000;
             }
         } elseif ($since !== null) {
             $until = $this->parse_to_int($since + 86400000);
@@ -1211,7 +1211,7 @@ class p2b extends Exchange {
         } else {
             $now = $this->milliseconds();
             $until = $this->parse_to_int($now);
-            $sinceResolved = $this->parse_to_int($now - 86400000);
+            $sinceResolved = $now - 86400000;
         }
         $market = $this->market($symbol);
         $sinceSec = $this->parse_to_int($sinceResolved / 1000);
@@ -1285,8 +1285,8 @@ class p2b extends Exchange {
         if ($symbol !== null) {
             $market = $this->market($symbol);
         }
-        $until = $this->parse_to_int(0);
-        $sinceResolved = $this->parse_to_int(0);
+        $until = 0;
+        $sinceResolved = 0;
         if ($untilParam !== null) {
             $until = $this->parse_to_int($untilParam);
             if ($since !== null) {
@@ -1295,7 +1295,7 @@ class p2b extends Exchange {
                 }
                 $sinceResolved = $this->parse_to_int($since);
             } else {
-                $sinceResolved = $this->parse_to_int($untilParam - 86400000);
+                $sinceResolved = $untilParam - 86400000;
             }
         } elseif ($since !== null) {
             $until = $this->parse_to_int($since + 86400000);
@@ -1303,7 +1303,7 @@ class p2b extends Exchange {
         } else {
             $now = $this->milliseconds();
             $until = $this->parse_to_int($now);
-            $sinceResolved = $this->parse_to_int($now - 86400000);
+            $sinceResolved = $now - 86400000;
         }
         $sinceSec = $this->parse_to_int($sinceResolved / 1000);
         $untilSec = $this->parse_to_int($until / 1000);
@@ -1459,7 +1459,7 @@ class p2b extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => null, 'headers' => null );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null;
         }

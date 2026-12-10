@@ -339,7 +339,7 @@ class independentreserve extends Exchange {
         //     ['Aud', 'Usd', 'Nzd', 'Sgd']
         $limitsPromise = $this->publicGetGetOrderMinimumVolumes($params);
         $responses = Async\await(Promise\all(array( $baseCurrenciesPromise, $quoteCurrenciesPromise, $limitsPromise )));
-        $limits = $this->safe_value($responses, 2);
+        $limits = $this->safe_dict($responses, 2);
         //
         //     {
         //         "Xbt": 0.0001,
@@ -349,8 +349,8 @@ class independentreserve extends Exchange {
         //     }
         //
         $result = array();
-        $baseCurrencyIds = $this->to_array($this->safe_value($responses, 0));
-        $quoteCurrencyIds = $this->to_array($this->safe_value($responses, 1));
+        $baseCurrencyIds = $this->to_array($this->safe_list($responses, 0));
+        $quoteCurrencyIds = $this->to_array($this->safe_list($responses, 1));
         for ($i = 0; $i < count($baseCurrencyIds); $i++) {
             $baseId = $this->safe_string($baseCurrencyIds, $i, '');
             $base = $this->safe_currency_code($baseId);
@@ -497,7 +497,7 @@ class independentreserve extends Exchange {
             $defaultMarketId = $baseId . '/' . $quoteId;
         }
         $marketResolved = $this->safe_market($defaultMarketId, $market, '/');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'LastPrice');
         return $this->safe_ticker(array(
             'symbol' => $symbol,
@@ -786,11 +786,11 @@ class independentreserve extends Exchange {
         return $this->parse_orders($data, $market, $since, $limitResolved);
     }
 
-    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = 50, $params = array()): PromiseInterface {
+    public function fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_my_trades(...))($symbol, $since, $limit, $params);
     }
 
-    private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = 50, $params = array()) {
+    private function do_fetch_my_trades(?string $symbol = null, ?int $since = null, ?int $limit = null, $params = array()) {
         /**
          * fetch all trades made by the user
          * @param {string} $symbol unified $market $symbol
@@ -803,10 +803,7 @@ class independentreserve extends Exchange {
             Async\await($this->load_markets());
         }
         $pageIndex = $this->safe_integer($params, 'pageIndex', 1);
-        $limitResolved = $limit;
-        if ($limitResolved === null) {
-            $limitResolved = 50;
-        }
+        $limitResolved = ($limit === null) ? 50 : $limit;
         $request = array(
             'pageIndex' => $pageIndex,
             'pageSize' => $limitResolved,
@@ -930,7 +927,8 @@ class independentreserve extends Exchange {
         for ($i = 0; $i < count($symbols); $i++) {
             $symbol = $symbols[$i];
             $market = $this->market($symbol);
-            $fee = $this->safe_dict($fees, $market['base'], array());
+            $baseCode = $this->safe_string($market, 'base', '');
+            $fee = $this->safe_dict($fees, $baseCode, array());
             $result[$symbol] = array(
                 'info' => $this->safe_dict($fee, 'info'),
                 'symbol' => $symbol,

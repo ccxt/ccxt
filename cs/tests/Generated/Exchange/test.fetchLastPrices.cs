@@ -7,7 +7,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testFetchLastPrices(BaseExchange exchange, object skippedProperties, object symbol)
+    async static public Task<object> testFetchLastPrices(BaseExchange exchange, IDictionary<string, object> skippedProperties, object symbol)
     {
         string method = "fetchLastprices";
         // log ('fetching all tickers at once...')
@@ -29,9 +29,9 @@ public partial class testMainClass : BaseTest
         {
             // todo: symbol check here
             testLastPrice(exchange, skippedProperties, method, values[i], ((string)checkedSymbol));
-            atLeastOnePassed = atLeastOnePassed || (isGreaterThan(exchange.safeNumber(values[i], "price"), 0));
+            atLeastOnePassed = atLeastOnePassed || ((exchange.safeNumber(values[i], "price") > 0));
         }
-        assert(atLeastOnePassed, add(add(add(add(add(exchange.id, " "), method), " "), checkedSymbol), " at least one symbol should pass the test"));
+        assert(atLeastOnePassed, (((((exchange.id + " ") + method) + " ") + checkedSymbol) + " at least one symbol should pass the test"));
         return true;
     }
 

@@ -88,7 +88,7 @@ impl Params {
     /// Set a nested parameter from a JSON literal, for the rare venue that
     /// wants a structured object. Invalid JSON is stored as a plain string.
     pub fn with_json(mut self, key: &str, json: &str) -> Self {
-        let parsed = crate::runtime::json_parse(&Value::Str(json.to_string().into()));
+        let parsed = serde_json::from_str::<serde_json::Value>(json).map(Value::from).unwrap_or(Value::Null);
         let v = if matches!(parsed, Value::Null) { Value::Str(json.to_string().into()) } else { parsed };
         self.entries.insert(key.to_string(), v);
         self
@@ -109,14 +109,14 @@ impl Params {
     }
 
     /// The entries, for callers that need to embed this object somewhere.
-    pub(crate) fn into_entries(self) -> IndexMap<String, Value> {
+    fn into_entries(self) -> IndexMap<String, Value> {
         self.entries
     }
 
     /// Like [`Params::into_value`] but an empty set stays an empty object
     /// rather than collapsing to `Value::Null` — used when nesting, where the
     /// key should still exist.
-    pub fn into_value_object(self) -> Value {
+    pub(crate) fn into_value_object(self) -> Value {
         Value::Dict(std::sync::Arc::new(self.entries))
     }
 
@@ -247,6 +247,8 @@ mod tests {
 pub struct Config {
     top: IndexMap<String, Value>,
     options: IndexMap<String, Value>,
+    // Dynamic config handed over as-is; returned unchanged when no builder entry was added.
+    raw: Option<Value>,
 }
 
 impl Config {
@@ -359,7 +361,7 @@ impl Config {
             };
             top.insert("options".to_string(), Value::Dict(std::sync::Arc::new(merged)));
         }
-        if top.is_empty() { Value::Null } else { Value::Dict(std::sync::Arc::new(top)) }
+        if top.is_empty() { self.raw.unwrap_or(Value::Null) } else { Value::Dict(std::sync::Arc::new(top)) }
     }
 
     /// `Some(value)` for the generated `new(Option<Value>)` constructors.
@@ -393,6 +395,17 @@ impl From<Config> for Value {
 
 impl From<Config> for Option<Value> {
     fn from(c: Config) -> Option<Value> { c.into_option() }
+}
+
+impl From<Value> for Config {
+    fn from(v: Value) -> Config {
+        let top = match &v { Value::Dict(m) => (**m).clone(), _ => IndexMap::new() };
+        Config { top, options: IndexMap::new(), raw: Some(v) }
+    }
+}
+
+impl From<Option<Value>> for Config {
+    fn from(v: Option<Value>) -> Config { v.map(Config::from).unwrap_or_default() }
 }
 
 #[cfg(test)]
