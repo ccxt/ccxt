@@ -1,0 +1,81 @@
+{
+	"BTC/USDC:USDC": {
+		"id": "BTC-PERP",
+		"lowercaseId": null,
+		"symbol": "BTC/USDC:USDC",
+		"base": "BTC",
+		"quote": "USDC",
+		"settle": "USDC",
+		"baseId": "BTC",
+		"quoteId": "USDC",
+		"settleId": "USDC",
+		"type": "swap",
+		"spot": false,
+		"margin": false,
+		"swap": true,
+		"future": false,
+		"option": false,
+		"index": null,
+		"active": true,
+		"contract": true,
+		"linear": true,
+		"inverse": false,
+		"subType": null,
+		"taker": null,
+		"maker": null,
+		"contractSize": 1,
+		"expiry": null,
+		"expiryDatetime": null,
+		"strike": null,
+		"optionType": null,
+		"precision": {
+			"amount": 0.000001,
+			"price": 0.01
+		},
+		"limits": {
+			"leverage": {
+				"min": null,
+				"max": null
+			},
+			"amount": {
+				"min": 0.000001,
+				"max": null
+			},
+			"price": {
+				"min": null,
+				"max": null
+			},
+			"cost": {
+				"min": 0.1,
+				"max": null
+			}
+		},
+		"marginModes": {
+			"cross": true,
+			"isolated": true
+		},
+		"created": null,
+		"info": {
+			"symbol": "BTC-PERP",
+			"underlying": "BTC",
+			"settlement_asset": "USDC",
+			"contract_multiplier": 1,
+			"price_precision": {
+				"min_decimal_figures": 2,
+				"max_decimal_only_figures": 4,
+				"max_significant_figures": 6
+			},
+			"size_step": "0.000001",
+			"min_notional": "0.1",
+			"status": "open",
+			"next_open_at": null,
+			"next_close_at": null,
+			"close_only": false,
+			"scheduled_delist_at": null,
+			"margin_modes": [
+				"cross",
+				"isolated"
+			]
+		}
+	}
+}

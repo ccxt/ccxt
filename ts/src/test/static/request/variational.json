@@ -1,0 +1,250 @@
+{
+	"exchange": "variational",
+	"skipKeys": [],
+	"outputType": "both",
+	"options": {},
+	"methods": {
+		"fetchStatus": [
+			{
+				"description": "fetch sandbox API status",
+				"method": "fetchStatus",
+				"url": "https://api.omni.testnet.variational.io/v1/status",
+				"input": [],
+				"output": null
+			}
+		],
+		"fetchMarkets": [
+			{
+				"description": "fetch sandbox perpetual instruments",
+				"method": "fetchMarkets",
+				"url": "https://api.omni.testnet.variational.io/v1/instruments",
+				"input": [],
+				"output": null
+			}
+		],
+		"fetchTickers": [
+			{
+				"description": "fetch BTC ticker from the sandbox ticker list",
+				"method": "fetchTickers",
+				"url": "https://api.omni.testnet.variational.io/v1/tickers",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"output": null
+			}
+		],
+		"fetchTicker": [
+			{
+				"description": "fetch a sandbox BTC ticker",
+				"method": "fetchTicker",
+				"url": "https://api.omni.testnet.variational.io/v1/tickers/BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchBalance": [
+			{
+				"description": "fetch sandbox account balance",
+				"method": "fetchBalance",
+				"url": "https://api.omni.testnet.variational.io/v1/account",
+				"input": [],
+				"output": null
+			}
+		],
+		"fetchPositions": [
+			{
+				"description": "fetch BTC positions from the sandbox account",
+				"method": "fetchPositions",
+				"url": "https://api.omni.testnet.variational.io/v1/positions",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"output": null
+			}
+		],
+		"fetchPosition": [
+			{
+				"description": "fetch a sandbox BTC position",
+				"method": "fetchPosition",
+				"url": "https://api.omni.testnet.variational.io/v1/positions/BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"createOrder": [
+			{
+				"description": "prepare a sandbox BTC limit order without sending it",
+				"method": "createOrder",
+				"url": "https://api.omni.testnet.variational.io/v1/orders",
+				"input": [
+					"BTC/USDC:USDC",
+					"limit",
+					"buy",
+					0.0001,
+					40000
+				],
+				"output": "{\"symbol\":\"BTC-PERP\",\"side\":\"buy\",\"size\":\"0.0001\",\"type\":\"limit\",\"price\":\"40000\",\"trigger_by\":\"mark\",\"max_slippage\":null}"
+			},
+			{
+				"description": "prepare a reduce-only sandbox BTC market close without sending it",
+				"method": "createOrder",
+				"url": "https://api.omni.testnet.variational.io/v1/orders",
+				"input": [
+					"BTC/USDC:USDC",
+					"market",
+					"sell",
+					0.000003,
+					null,
+					{
+						"reduceOnly": true
+					}
+				],
+				"output": "{\"symbol\":\"BTC-PERP\",\"side\":\"sell\",\"size\":\"0.000003\",\"type\":\"market\",\"max_slippage\":\"0.01\",\"reduce_only\":true}"
+			}
+		],
+		"cancelOrder": [
+			{
+				"description": "prepare a sandbox order cancellation request",
+				"method": "cancelOrder",
+				"url": "https://api.omni.testnet.variational.io/v1/orders?order_id=ccxt-order-id",
+				"input": [
+					"ccxt-order-id"
+				],
+				"output": null
+			}
+		],
+		"cancelAllOrders": [
+			{
+				"description": "prepare cancellation of BTC sandbox orders",
+				"method": "cancelAllOrders",
+				"url": "https://api.omni.testnet.variational.io/v1/orders/batch?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchOrder": [
+			{
+				"description": "fetch a sandbox BTC order by id",
+				"method": "fetchOrder",
+				"url": "https://api.omni.testnet.variational.io/v1/orders/ccxt-order-id",
+				"input": [
+					"ccxt-order-id"
+				],
+				"output": null
+			}
+		],
+		"fetchOpenOrders": [
+			{
+				"description": "fetch open sandbox BTC orders",
+				"method": "fetchOpenOrders",
+				"url": "https://api.omni.testnet.variational.io/v1/orders?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchOrders": [
+			{
+				"description": "fetch sandbox BTC order history",
+				"method": "fetchOrders",
+				"url": "https://api.omni.testnet.variational.io/v1/orders/history?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchClosedOrders": [
+			{
+				"description": "fetch closed sandbox BTC orders",
+				"method": "fetchClosedOrders",
+				"url": "https://api.omni.testnet.variational.io/v1/orders/history?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchCanceledOrders": [
+			{
+				"description": "fetch canceled sandbox BTC orders",
+				"method": "fetchCanceledOrders",
+				"url": "https://api.omni.testnet.variational.io/v1/orders/history?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchMyTrades": [
+			{
+				"description": "fetch sandbox BTC fills",
+				"method": "fetchMyTrades",
+				"url": "https://api.omni.testnet.variational.io/v1/fills?symbol=BTC-PERP",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchFundingRates": [
+			{
+				"description": "fetch BTC funding rates from the legacy public API",
+				"method": "fetchFundingRates",
+				"url": "https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"output": null
+			}
+		],
+		"fetchFundingRate": [
+			{
+				"description": "fetch an emulated BTC funding rate",
+				"method": "fetchFundingRate",
+				"url": "https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		],
+		"fetchOpenInterests": [
+			{
+				"description": "fetch BTC open interest from the legacy public API",
+				"method": "fetchOpenInterests",
+				"url": "https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats",
+				"input": [
+					[
+						"BTC/USDC:USDC"
+					]
+				],
+				"output": null
+			}
+		],
+		"fetchOpenInterest": [
+			{
+				"description": "fetch an emulated BTC open interest",
+				"method": "fetchOpenInterest",
+				"url": "https://omni-client-api.prod.ap-northeast-1.variational.io/metadata/v2/stats",
+				"input": [
+					"BTC/USDC:USDC"
+				],
+				"output": null
+			}
+		]
+	}
+}
