@@ -612,6 +612,7 @@ impl crate::exchange_generated::ExchangeBase for Bitfinex {
                 "fetch_deposits_withdrawals" => crate::types::IntoRaw::into_raw(self.fetch_deposits_withdrawals(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_funding_rate_history" => crate::types::IntoRaw::into_raw(self.fetch_funding_rate_history(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_funding_rates" => crate::types::IntoRaw::into_raw(self.fetch_funding_rates(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
+                "fetch_l3_order_book" => crate::types::IntoRaw::into_raw(self.fetch_l3_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_ledger" => crate::types::IntoRaw::into_raw(self.fetch_ledger(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_liquidations" => crate::types::IntoRaw::into_raw(self.fetch_liquidations(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_markets" => crate::types::IntoRaw::into_raw(self.fetch_markets(args.get(0).cloned().unwrap_or_default()).await),
@@ -624,6 +625,7 @@ impl crate::exchange_generated::ExchangeBase for Bitfinex {
                 "fetch_open_orders" => crate::types::IntoRaw::into_raw(self.fetch_open_orders(args.get(0).and_then(crate::Value::as_text).as_deref(), args.get(1).and_then(crate::Value::as_i64), args.get(2).and_then(crate::Value::as_i64), args.get(3).cloned().unwrap_or_default()).await),
                 "fetch_order" => crate::types::IntoRaw::into_raw(self.fetch_order(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).cloned().unwrap_or_default()).await),
                 "fetch_order_book" => crate::types::IntoRaw::into_raw(self.fetch_order_book(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_i64), args.get(2).cloned().unwrap_or_default()).await),
+                "fetch_order_book_helper" => crate::Value::Dict(self.fetch_order_book_helper(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(2).and_then(crate::Value::as_i64), &args[3.min(args.len())..]).await),
                 "fetch_order_trades" => crate::types::IntoRaw::into_raw(self.fetch_order_trades(args.get(0).and_then(crate::Value::as_text).as_deref().unwrap_or_default(), args.get(1).and_then(crate::Value::as_text).as_deref(), args.get(2).and_then(crate::Value::as_i64), args.get(3).and_then(crate::Value::as_i64), args.get(4).cloned().unwrap_or_default()).await),
                 "fetch_positions" => crate::types::IntoRaw::into_raw(self.fetch_positions(args.get(0).cloned().unwrap_or_default().to_opt_str_vec(), args.get(1).cloned().unwrap_or_default()).await),
                 "fetch_status" => crate::types::IntoRaw::into_raw(self.fetch_status(args.get(0).cloned().unwrap_or_default()).await),
@@ -759,6 +761,7 @@ impl Bitfinex {
         m.insert("fetchOptionChain".to_string(), Value::Bool(false));
         m.insert("fetchOrder".to_string(), Value::Bool(true));
         m.insert("fetchOrderBook".to_string(), Value::Bool(true));
+        m.insert("fetchL3OrderBook".to_string(), Value::Bool(true));
         m.insert("fetchOrderBooks".to_string(), Value::Bool(false));
         m.insert("fetchOrderTrades".to_string(), Value::Bool(true));
         m.insert("fetchPosition".to_string(), Value::Bool(false));
@@ -1590,7 +1593,7 @@ impl Bitfinex {
     let mut m = indexmap::IndexMap::new();
         m.insert("fetchOrderBook".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
-        m.insert("precision".to_string(), Value::Str("R0".into()));
+        m.insert("precision".to_string(), Value::Str("P0".into()));
     m
 }));
         m.insert("fetchCurrencies".to_string(), Value::Map({
@@ -2416,6 +2419,31 @@ impl Bitfinex {
 
 /*
  * @method
+ * @name bitfinex#fetchL3OrderBook
+ * @description fetches level 3 information on open orders with bid (buy) and ask (sell) prices, volumes and other data
+ * @see https://docs.bitfinex.com/reference/rest-public-book
+ * @param {string} symbol unified market symbol
+ * @param {int} [limit] max number of orders to return, default is undefined
+ * @param {object} [params] extra parameters specific to the exchange API endpoint
+ * @returns {object} an [order book structure]{@link https://docs.ccxt.com/?id=order-book-structure}
+ */
+    pub async fn fetch_l3_order_book(&mut self, symbol: &str, limit: Option<i64>, params: impl Into<crate::Params> + Send) -> crate::Result<crate::types::OrderBookL3> {
+        let __args: Vec<Value> = vec![Value::from(symbol), Value::from(limit), params.into().into_value()];
+        let mut __it = __args.into_iter();
+        let symbol = __it.next().unwrap_or_default();
+        let __optional_args: Vec<Value> = __it.collect();
+        Ok(crate::types::FromRaw::from_raw(crate::runtime::call_typed(async move {
+        let optional_args: &[Value] = &__optional_args;
+        let limit: Option<i64> = limit;
+        let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        let orderbook: crate::value::Dict = self.fetch_order_book_helper("R0", symbol.as_str().unwrap_or_default(), limit, &[self.omit(params, Value::Str("precision".into()), &[])]).await;
+        return Value::from(&orderbook);
+        Value::Null
+        }).await?))
+    }
+
+/*
+ * @method
  * @name bitfinex#fetchOrderBook
  * @description fetches information on open orders with bid (buy) and ask (sell) prices, volumes and other data
  * @see https://docs.bitfinex.com/reference/rest-public-book
@@ -2433,34 +2461,47 @@ impl Bitfinex {
         let optional_args: &[Value] = &__optional_args;
         let limit: Option<i64> = limit;
         let params: crate::value::Dict = get_arg_dict(optional_args, 1);
+        let precisionparamsWithoutPrecisionVariable = self.handle_option_and_params(params, Value::Str("fetchOrderBook".into()), Value::Str("precision".into()), &[Value::Str("P0".into())]);
+        let precision: Option<String> = precisionparamsWithoutPrecisionVariable.0.as_str().map(str::to_owned);
+        let paramsWithoutPrecision: crate::value::Dict = precisionparamsWithoutPrecisionVariable.1;
+        let orderbook: crate::value::Dict = self.fetch_order_book_helper(precision.as_deref().unwrap_or_default(), symbol.as_str().unwrap_or_default(), limit, &[Value::Dict(paramsWithoutPrecision)]).await;
+        return Value::from(&orderbook);
+        Value::Null
+        }).await?))
+    }
+
+    pub async fn fetch_order_book_helper(&mut self, precision: &str, symbol: &str, limit: Option<i64>, optional_args: &[Value]) -> crate::value::Dict {
+        let params = get_arg(optional_args, 0, Value::Map({
+    let m = indexmap::IndexMap::new();
+    m
+}));
         if (self.markets.is_none()) {
             if let Err(__e) = self.load_markets(false, Value::Null).await { panic!("{}", __e) }
         }
-        let precision: Value = self.handle_option(Value::Str("fetchOrderBook".into()), Value::Str("precision".into()), &[Value::Str("R0".into())]);
-        let mut market: crate::types::Market = (match self.market(symbol.as_str().unwrap_or_default()) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
+        let mut market: crate::types::Market = (match self.market(symbol) { Ok(__mk) => __mk, Err(__e) => panic!("{}", __e) });
         let mut request: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).id.as_deref()));
-                m.insert("precision".to_string(), precision);
+                m.insert("precision".to_string(), Value::from(precision));
             m
         });
+        let isL3: bool = self.safe_string_k(&request, "precision", &[]).as_str() == Some("R0"); // go transpiler fix
         if (limit.is_some()) {
             request.insert("len".into(), Value::from(limit));
         }
-        let fullRequest: crate::value::Dict = self.extend_t(Value::Map(request), &[&params]);
-        let orderbook: crate::value::List = self.public_get_book_symbol_precision(&[&Value::from(&fullRequest)]).await.unwrap_or_default();
-        let timestamp: i64 = self.milliseconds();
+        let fullRequest: crate::value::Dict = self.extend_t(Value::Map(request), &[params]);
+        let orderbook: crate::value::List = self.public_get_book_symbol_precision(&[&Value::Dict(fullRequest)]).await.unwrap_or_default();
         let mut bids: Vec<Value> = Vec::new();
         let mut asks: Vec<Value> = Vec::new();
         let mut result: indexmap::IndexMap<String, Value> = ({
             let mut m = indexmap::IndexMap::new();
                 m.insert("symbol".to_string(), Value::from((market).symbol.as_str()));
-                m.insert("timestamp".to_string(), Value::from(timestamp));
-                m.insert("datetime".to_string(), self.iso8601(timestamp));
+                m.insert("timestamp".to_string(), Value::Null);
+                m.insert("datetime".to_string(), Value::Null);
                 m.insert("nonce".to_string(), Value::Null);
             m
         });
-        let priceIndex: i64 = (if (self.safe_string_k(&fullRequest, "precision", &[]).as_str() == Some("R0")) { 1 } else { 0 });
+        let priceIndex: i64 = (if isL3 { 1 } else { 0 });
         let orders: crate::value::List = self.to_array_t(&orderbook);
         {
                         let mut i: i64 = 0;
@@ -2470,19 +2511,18 @@ impl Bitfinex {
             let price: Option<f64> = self.safe_number(&order, Value::from(priceIndex), &[]).as_f64();
             let signedAmount: Option<String> = self.safe_string_opt(&order, Value::Int(2), &[]);
             let amount: Option<String> = crate::precise::Precise::stringAbs(&signedAmount).as_str().map(str::to_owned);
+            let line: crate::value::List = (if isL3 { std::sync::Arc::new(vec![Value::from(price), self.parse_number(Value::from(amount.as_deref()), &[]), self.safe_string(&order, Value::Int(0), &[])]) } else { std::sync::Arc::new(vec![Value::from(price), self.parse_number(Value::from(amount.as_deref()), &[])]) });
             if crate::precise::Precise::stringGt(&signedAmount, &Value::Str("0".into())).as_bool() == Some(true) {
-                bids.push(Value::from(vec![Value::from(price), self.parse_number(Value::from(amount.as_deref()), &[])]));
+                bids.push(Value::from(&line));
             }  else {
-                asks.push(Value::from(vec![Value::from(price), self.parse_number(amount.map(Value::from).unwrap_or(Value::Null), &[])]));
+                asks.push(Value::from(&line));
             }
         }
         }
         result.insert("bids".into(), self.sort_by(Value::from(bids), Value::Int(0), &[Value::Bool(true)]));
         result.insert("asks".into(), self.sort_by(Value::from(asks), Value::Int(0), &[]));
-        return Value::Map(result);
-        Value::Null
-        }).await?))
-    }
+        return std::sync::Arc::new(result);
+}
 
     pub fn parse_ticker_list(&self, ticker: Option<&crate::value::List>, market: Option<&crate::types::Market>) -> Value {
         //
