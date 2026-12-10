@@ -14,11 +14,11 @@ public partial class BaseTest
             });
             string address = "rDsbeomae4FXwgQTJp9Rs64Qg9vDiTCdBv";
             // currencies without a tag requirement pass with or without a tag
-            Assert(isEqual(exchange.checkAddress(address), address));
-            Assert(isEqual(exchange.checkAddress(address, "BTC"), address));
+            Assert((exchange.checkAddress(address) == address));
+            Assert((exchange.checkAddress(address, "BTC") == address));
             // tag-required currencies need a tag
-            Assert(isEqual(exchange.checkAddress(address, "XRP", "123456"), address));
-            Assert(isEqual(exchange.checkAddress(address, "ATOM", "123456"), address));
+            Assert((exchange.checkAddress(address, "XRP", "123456") == address));
+            Assert((exchange.checkAddress(address, "ATOM", "123456") == address));
             bool caught = false;
             try
             {

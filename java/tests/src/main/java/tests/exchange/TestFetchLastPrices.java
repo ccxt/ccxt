@@ -1,6 +1,5 @@
 package tests.exchange;
 import tests.BaseTest;
-import io.github.ccxt.Helpers;
 import io.github.ccxt.Exchange;
 import io.github.ccxt.BaseExchange;
 import io.github.ccxt.errors.*;
@@ -8,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 
@@ -16,32 +16,32 @@ import java.util.concurrent.CompletableFuture;
 
 
 public class TestFetchLastPrices extends BaseTest {
-    public CompletableFuture<Object> testFetchLastPrices(BaseExchange exchange, Object skippedProperties, String symbol)
+    public CompletableFuture<Object> testFetchLastPrices(BaseExchange exchange, Map<String, Object> skippedProperties, String symbol)
     {
 
         return BaseExchange.supplyAsync(() -> {
 
         String method = "fetchLastprices";
         // log ('fetching all tickers at once...')
-        Object response = new HashMap<String, Object>() {{}};
-        Object checkedSymbol = null;
+        Map<String, Object> response = new HashMap<String, Object>() {{}};
+        String checkedSymbol = null;
         try
         {
-            response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLastPrices", new Object[]{(List<String>) null, new HashMap<String, Object>() {{}}})).join();
+            response = (exchange.fetchLastPrices((List<String>) null, new HashMap<String, Object>() {{}})).join();
         } catch(Exception e)
         {
-            response = ((CompletableFuture<Object>)Helpers.callDynamically(exchange, "fetchLastPrices", new Object[]{new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}}})).join();
+            response = (exchange.fetchLastPrices(new ArrayList<String>(Arrays.asList(symbol)), new HashMap<String, Object>() {{}})).join();
             checkedSymbol = symbol;
         }
         TestSharedMethods.AssertDictionaryResponse(exchange, method, response, checkedSymbol);
-        List<Object> values = Helpers.objectValues(response);
+        List<Object> values = (response == null ? new ArrayList<Object>() : new ArrayList<Object>(response.values()));
         TestSharedMethods.AssertNonEmtpyArray(exchange, skippedProperties, method, values, checkedSymbol);
         Boolean atLeastOnePassed = false;
         for (var i = 0; i < values.size(); i++)
         {
             // todo: symbol check here
             TestLastPrice.testLastPrice(exchange, skippedProperties, method, (values == null || i < 0 || i >= values.size() ? null : values.get(i)), (String) (((String)checkedSymbol)));
-            atLeastOnePassed = Boolean.TRUE.equals(atLeastOnePassed) || (Helpers.isGreaterThan(exchange.safeNumber((values == null || i < 0 || i >= values.size() ? null : values.get(i)), "price", (Object) null), 0));
+            atLeastOnePassed = Boolean.TRUE.equals(atLeastOnePassed) || ((java.util.Objects.requireNonNullElse(exchange.safeNumber((values == null || i < 0 || i >= values.size() ? null : values.get(i)), "price", (Object) null), 0.0) > 0));
         }
         Assert(atLeastOnePassed, (((((exchange.id + " ") + method) + " ") + checkedSymbol) + " at least one symbol should pass the test"));
         return true;

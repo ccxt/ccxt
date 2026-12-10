@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
@@ -13,45 +12,52 @@ pub async fn testFetchTickers(mut exchange: Value, mut skippedProperties: Value,
     // prediction venues list thousands of outcome markets, so fetching ALL tickers (no-arg)
     // is impractical and the "every active market has a ticker" check doesn't apply — test
     // fetchTickers by the outcome handle instead
-    if matches!(exchange.safe_bool(get_value(&exchange, &Value::Str("has".into())), Value::Str("prediction".into()), &[Value::Bool(false)]), Value::Bool(true)) {
-        let mut predictionResult: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol.clone()]), &[]).await;
+    if exchange.safe_bool_k_opt(exchange.has(), "prediction", &[Value::Bool(false)]).unwrap_or(false) {
+        let predictionResult: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol.clone()]), &[]).await;
         return Value::from(vec![predictionResult]);
     }
-    let mut withoutSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
-    let mut withSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol]), &[]).await;
-    let mut results: Value = promise_all(&Value::from(vec![withoutSymbol, withSymbol])).await;
+    let withoutSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::Null, &[]).await;
+    let withSymbol: Value = fetchTickersHelperTest(exchange.clone(), skippedProperties.clone(), Value::from(vec![symbol]), &[]).await;
+    let results: Value = Value::from(vec![withoutSymbol, withSymbol]);
     fetchTickersAmountsTest(exchange.clone(), skippedProperties, results.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null));
     return results;
 
     Value::Null
 }
 async fn fetchTickersHelperTest(mut exchange: Value, mut skippedProperties: Value, mut argSymbols: Value, optional_args: &[Value]) -> Value {
-    let mut argParams: Value = get_arg(optional_args, 0, Value::Null);
-    let mut method: Value = Value::Str("fetchTickers".into());
-    let mut response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_tickers", vec![argSymbols.clone(), argParams.clone()]).await;
+    let argParams: Value = get_arg(optional_args, 0, Value::Null);
+    let method: Value = Value::Str("fetchTickers".into());
+    let response: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_tickers", vec![argSymbols.clone(), argParams]).await;
     crate::tests_support::shared::assert_dictionary_response(exchange.clone(), &[method.clone(), response.clone(), exchange.json(argSymbols.clone()).clone()]);
-    let mut values: Value = object_values(&response);
+    let responseDict: Value = exchange.extend(response.clone(), &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let mut values: Value = Value::Array(if let Some(__m) = responseDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
     let mut checkedSymbol: Value = Value::Null;
     if (argSymbols != Value::Null) && (Value::Int(argSymbols.len() as i64).as_f64() == Some(1.0)) {
         checkedSymbol = argSymbols.as_array().and_then(|__arr| __arr.get(0)).cloned().unwrap_or(Value::Null);
     }
     crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), values.clone(), checkedSymbol.clone()]);
     {
-                let mut i: i64 = 0;
-        let mut __for_first_1653: bool = true;
-        while { if !__for_first_1653 { i += 1; } __for_first_1653 = false; i < (values.len() as i64) } {
+                let mut i: Value = Value::Int(0);
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { if let Value::Int(n) = &mut i { *n += 1; } } __for_first_0 = false; i.as_f64().unwrap_or(f64::NAN) < Value::Int(values.len() as i64).as_f64().unwrap_or(f64::NAN) } {
         // todo: symbol check here
-        let mut ticker: Value = values.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+        let ticker: Value = exchange.safe_dict(&values, i.clone(), &[Value::Map({
+            let m = indexmap::IndexMap::new();
+            m
+        })]);
         let _try_result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             testTicker(exchange.clone(), skippedProperties.clone(), method.clone(), ticker.clone(), checkedSymbol.clone());
          #[allow(unreachable_code)] { Value::Null }}));
 if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
             let mut ohlcv: Value = Value::Null;
-            let mut tickerSymbol: Option<String> = ccxt::value::KeyRead::key_read(&&ticker, "symbol").as_str().map(str::to_owned);
+            let tickerSymbol: Option<String> = exchange.safe_string_opt(&ticker, Value::Str("symbol".into()), &[]);
             if (tickerSymbol.is_some()) && crate::tests_support::shared::ticker_exception_needs_ohlcv(ex.clone(), exchange.clone(), ticker.clone()) {
                 ohlcv = crate::live_dispatch::dispatch(&mut exchange, "fetch_ohlcv", vec![tickerSymbol.map(Value::from).unwrap_or(Value::Null), Value::Str("1d".into()), Value::Null, Value::Int(5)]).await;
             }
-            crate::tests_support::shared::validate_ticker_exception_for_percentage(ex.clone(), exchange.clone(), ticker.clone(), ohlcv.clone());
+            crate::tests_support::shared::validate_ticker_exception_for_percentage(ex.clone(), exchange.clone(), ticker, ohlcv);
         }
     }
     }
@@ -60,24 +66,28 @@ if let Err(_try_err) = _try_result { let ex: Value = panic_to_value(_try_err);
     Value::Null
 }
 fn fetchTickersAmountsTest(mut exchange: Value, mut skippedProperties: Value, mut tickers: Value) {
-    let mut tickersValues: Value = object_values(&tickers);
-    if !(in_op(&skippedProperties, &Value::Str("checkActiveSymbols".into()))) {
+    let tickersDict: Value = exchange.extend(tickers, &[Value::Map({
+        let m = indexmap::IndexMap::new();
+        m
+    })]);
+    let tickersValues: Value = Value::Array(if let Some(__m) = tickersDict.as_map() { __m.values().cloned().collect() } else { Vec::new() });
+    if !(matches!(&skippedProperties, Value::Dict(__d) if __d.contains_key("checkActiveSymbols"))) {
         //
         // ensure all "active" symbols have tickers
         //
-        let mut nonInactiveMarkets: Value = crate::tests_support::shared::get_active_markets(exchange.clone());
-        let mut notInactiveSymbolsLength: i64 = get_array_length(&nonInactiveMarkets).as_i64().unwrap_or_default();
-        let mut obtainedTickersLength: i64 = tickersValues.len() as i64;
-        let mut minRatio: f64 = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
-        assert!(ccxt::runtime::is_true(&(((obtainedTickersLength as f64) >= (((notInactiveSymbolsLength as f64) * minRatio))))));
+        let nonInactiveMarkets: Value = crate::tests_support::shared::get_active_markets(exchange.clone());
+        let notInactiveSymbolsLength: i64 = nonInactiveMarkets.len() as i64;
+        let obtainedTickersLength: i64 = tickersValues.len() as i64;
+        let minRatio: f64 = 0.99; // 1.0 - 0.01 = 0.99, hardcoded to avoid C# transpiler type casting issues
+        assert!((obtainedTickersLength as f64) >= (((notInactiveSymbolsLength as f64) * minRatio)));
         //
         // ensure tickers length is less than markets length
         //
-        let mut allMarkets: Value = get_value(&exchange, &Value::Str("markets".into()));
+        let allMarkets: Value = exchange.markets();
         if (allMarkets == Value::Null) {
             return;
         }
-        let mut allMarketsLength: Value = Value::Int(object_keys(&allMarkets).len() as i64);
-        assert!(ccxt::runtime::is_true(&(((obtainedTickersLength as f64) <= allMarketsLength.as_f64().unwrap_or(f64::NAN)))));
+        let allMarketsLength: Value = Value::Int(Value::Array(allMarkets.as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect()).len() as i64);
+        assert!((obtainedTickersLength as f64) <= allMarketsLength.as_f64().unwrap_or(f64::NAN));
     }
 }

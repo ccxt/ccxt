@@ -7,7 +7,7 @@ from ccxt.async_support.base.exchange import Exchange
 from ccxt.abstract.bitopro import ImplicitAPI
 import hashlib
 import math
-from ccxt.base.types import Balances, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, DepositWithdrawFees, Transaction
+from ccxt.base.types import Balances, Bool, Currencies, Currency, CurrencyInterface, Int, Market, Num, Order, OrderBook, OrderSide, OrderType, Str, Strings, Ticker, Tickers, Trade, TradingFees, DepositWithdrawFees, Transaction
 from ccxt.base.errors import ExchangeError
 from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
@@ -883,15 +883,17 @@ class bitopro(Exchange, ImplicitAPI):
         }
         # we need to have a limit argument because "to" and "from" are required
         # supports slightly more than 75k candles atm, but limit here to avoid errors
-        limitResolved = self.parse_to_int(500 if (limit is None) else min(limit, 75000))
+        limitResolved = 500
+        if limit is not None:
+            limitResolved = self.parse_to_int(min(limit, 75000))
         timeframeInSeconds = self.parse_timeframe(timeframe)
+        timeframeInMilliseconds = timeframeInSeconds * 1000
         alignedSince = None
         if since is None:
             toSeconds = self.seconds()
             request['to'] = toSeconds
             request['from'] = toSeconds - (limitResolved * timeframeInSeconds)
         else:
-            timeframeInMilliseconds = timeframeInSeconds * 1000
             alignedSince = self.parse_to_int(int(math.floor(since / timeframeInMilliseconds))) * timeframeInMilliseconds
             fromSeconds = int(math.floor(since / 1000))
             request['from'] = fromSeconds
@@ -913,7 +915,7 @@ class bitopro(Exchange, ImplicitAPI):
         #     }
         #
         sparse = self.parse_ohlcvs(data, market, timeframe, since, limitResolved)
-        return self.insert_missing_candles(sparse, timeframeInSeconds * 1000, alignedSince, limitResolved)
+        return self.insert_missing_candles(sparse, timeframeInMilliseconds, alignedSince, limitResolved)
 
     def insert_missing_candles(self, candles: list[object], distanceInMs: float, since: Int, limit: float) -> list[object]:
         # the exchange doesn't send zero volume candles so we emulate them instead
@@ -924,24 +926,27 @@ class bitopro(Exchange, ImplicitAPI):
         result = []
         firstCandle = self.safe_list(candles, 0, [])
         copyFrom = firstCandle
-        timestamp = None
+        timestamp = 0
         if since is None:
-            timestamp = self.safe_integer(firstCandle, 0)
+            firstTimestamp = self.safe_integer(firstCandle, 0)
+            if firstTimestamp is None:
+                return candles
+            timestamp = self.parse_to_int(firstTimestamp)
         else:
-            timestamp = since
+            timestamp = self.parse_to_int(since)
         i = 0
         candleLength = len(candles)
         resultLength = 0
         while((resultLength < limit) and (i < candleLength)):
-            candle = self.safe_list(candles, i, [])
-            if candle[0] == timestamp:
-                result.append(candle)
-                i = self.sum(i, 1)
+            candleTimestamp = self.safe_integer(self.safe_list(candles, i, []), 0)
+            if candleTimestamp == timestamp:
+                result.append(self.safe_list(candles, i, []))
+                i = i + 1
             else:
                 # set open, high, low to close
                 closeValue = self.safe_value(copyFrom, 4)
                 result.append([timestamp, closeValue, closeValue, closeValue, closeValue, self.parse_number('0')])
-            timestamp = self.sum(timestamp, distanceInMs)
+            timestamp = self.parse_to_int(self.sum(timestamp, distanceInMs))
             resultLength = len(result)
             copyFrom = self.safe_list(result, resultLength - 1)
         return result
@@ -1012,7 +1017,9 @@ class bitopro(Exchange, ImplicitAPI):
             '4': 'canceled',
             '6': 'canceled',
         }
-        return None if (status is None) else self.safe_string(statuses, status)
+        if status is None:
+            return None
+        return self.safe_string(statuses, status)
 
     def parse_order(self, order: dict, market: Market = None) -> Order:
         #
@@ -1143,7 +1150,7 @@ class bitopro(Exchange, ImplicitAPI):
             else:
                 request['condition'] = condition
         paramsOmitted = self.omit(params, ['triggerPrice', 'stopPrice']) if (orderType == 'STOP_LIMIT') else params
-        postOnly = self.is_post_only(orderType == 'MARKET', None, paramsOmitted)
+        postOnly = self.is_post_only(orderType == 'MARKET', False, paramsOmitted)
         if postOnly:
             request['timeInForce'] = 'POST_ONLY'
         response = await self.privatePostOrdersPair(self.extend(request, paramsOmitted))
@@ -1850,7 +1857,7 @@ class bitopro(Exchange, ImplicitAPI):
         fullUrl = apiUrl + url
         return {'url': fullUrl, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if response is None:
             return None  # fallback to the default error handler
         statusCode = self.parse_to_int(code)

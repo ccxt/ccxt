@@ -68,10 +68,12 @@ var packbCases = []struct{ name, id, json, hex string }{
 	{"hyperliquid cancel", "hyperliquid", "{\"type\":\"cancel\",\"cancels\":[{\"a\":0,\"o\":123456789012}]}", "82a474797065a663616e63656ca763616e63656c739182a16100a16fcf0000001cbe991a14"},
 	{"hyperliquid cancelByCloid", "hyperliquid", "{\"type\":\"cancelByCloid\",\"cancels\":[{\"asset\":3,\"cloid\":\"0x1234567890abcdef1234567890abcdef\"}]}", "82a474797065ad63616e63656c4279436c6f6964a763616e63656c739182a5617373657403a5636c6f6964d92230783132333435363738393061626364656631323334353637383930616263646566"},
 	{"hyperliquid batchModify", "hyperliquid", "{\"type\":\"batchModify\",\"modifies\":[{\"oid\":70000,\"order\":{\"a\":1,\"b\":true,\"p\":\"2000\",\"s\":\"0.01\",\"r\":false,\"t\":{\"limit\":{\"tif\":\"Alo\"}}}}]}", "82a474797065ab62617463684d6f64696679a86d6f6469666965739182a36f6964ce00011170a56f7264657286a16101a162c3a170a432303030a173a4302e3031a172c2a17481a56c696d697481a3746966a3416c6f"},
+	{"hyperliquid noop", "hyperliquid", "{\"type\":\"noop\"}", "81a474797065a46e6f6f70"},
+	{"hyperliquid claimRewards", "hyperliquid", "{\"type\":\"claimRewards\"}", "81a474797065ac636c61696d52657761726473"},
 	{"hyperliquid trailingStop pct without activation", "hyperliquid", "{\"type\":\"trailingStop\",\"asset\":5,\"isBuy\":false,\"sz\":\"0.17\",\"reduceOnly\":false,\"retracement\":{\"pct\":\"20%\"},\"activationPx\":null}", "87a474797065ac747261696c696e6753746f70a5617373657405a56973427579c2a2737aa4302e3137aa7265647563654f6e6c79c2ab726574726163656d656e7481a3706374a3323025ac61637469766174696f6e5078c0"},
 	{"hyperliquid trailingStop px with activation", "hyperliquid", "{\"type\":\"trailingStop\",\"asset\":5,\"isBuy\":true,\"sz\":\"0.17\",\"reduceOnly\":true,\"retracement\":{\"px\":\"3.5458\"},\"activationPx\":\"63.825\"}", "87a474797065ac747261696c696e6753746f70a5617373657405a56973427579c3a2737aa4302e3137aa7265647563654f6e6c79c3ab726574726163656d656e7481a27078a6332e35343538ac61637469766174696f6e5078a636332e383235"},
 	{"hyperliquid updateLeverage", "hyperliquid", "{\"type\":\"updateLeverage\",\"asset\":1,\"isCross\":true,\"leverage\":20}", "84a474797065ae7570646174654c65766572616765a5617373657401a7697343726f7373c3a86c6576657261676514"},
-	{"hyperliquid updateIsolatedMargin", "hyperliquid", "{\"type\":\"updateIsolatedMargin\",\"asset\":1,\"isBuy\":true,\"ntli\":-5000000}", "84a474797065b475706461746549736f6c617465644d617267696ea5617373657401a56973427579c3a44e746c69d2ffb3b4c0"},
+	{"hyperliquid updateIsolatedMargin", "hyperliquid", "{\"type\":\"updateIsolatedMargin\",\"asset\":1,\"isBuy\":true,\"ntli\":-5000000}", "84a474797065b475706461746549736f6c617465644d617267696ea5617373657401a56973427579c3a46e746c69d2ffb3b4c0"},
 	{"hyperliquid vaultTransfer", "hyperliquid", "{\"type\":\"vaultTransfer\",\"vaultAddress\":\"0xdfc24b077bc1425ad1dea75bcb6f8158e10df303\",\"isDeposit\":true,\"usd\":5000000}", "84a474797065ad7661756c745472616e73666572ac7661756c7441646472657373d92a307864666332346230373762633134323561643164656137356263623666383135386531306466333033a969734465706f736974c3a3757364ce004c4b40"},
 	{"hyperliquid scheduleCancel", "hyperliquid", "{\"type\":\"scheduleCancel\",\"time\":1700000000000}", "82a474797065ae7363686564756c6543616e63656ca474696d65cf0000018bcfe56800"},
 	{"hyperliquid twapOrder", "hyperliquid", "{\"type\":\"twapOrder\",\"twap\":{\"a\":0,\"b\":true,\"s\":\"1\",\"r\":false,\"m\":30,\"t\":false}}", "82a474797065a9747761704f72646572a47477617086a16100a162c3a173a131a172c2a16d1ea174c2"},
@@ -91,7 +93,7 @@ var packbCases = []struct{ name, id, json, hex string }{
 	{"hl twapCancel", "hyperliquid", "{\"type\":\"twapCancel\",\"a\":3,\"t\":1234567}", "83a474797065aa7477617043616e63656ca16103a174ce0012d687"},
 	{"hl createVault", "hyperliquid", "{\"type\":\"createVault\",\"name\":\"v\",\"description\":\"dddddddddddddddddddddddddddddddddddddddd\",\"initialUsd\":100000000,\"nonce\":1700000000000}", "85a474797065ab6372656174655661756c74a46e616d65a176ab6465736372697074696f6ed92864646464646464646464646464646464646464646464646464646464646464646464646464646464aa696e697469616c557364ce05f5e100a56e6f6e6365cf0000018bcfe56800"},
 	{"hl subAccountSpotTransfer", "hyperliquid", "{\"type\":\"subAccountSpotTransfer\",\"subAccountUser\":\"0xabc\",\"isDeposit\":true,\"token\":\"USDC:0x6d\",\"amount\":\"1.5\"}", "85a474797065b67375624163636f756e7453706f745472616e73666572ae7375624163636f756e7455736572a53078616263a969734465706f736974c3a5746f6b656ea9555344433a30783664a6616d6f756e74a3312e35"},
-	{"hl updateIsolatedMargin exact key", "hyperliquid", "{\"type\":\"updateIsolatedMargin\",\"asset\":1,\"isBuy\":true,\"Ntli\":-33}", "84a474797065b475706461746549736f6c617465644d617267696ea5617373657401a56973427579c3a44e746c69d0df"},
+	{"hl updateIsolatedMargin exact key", "hyperliquid", "{\"type\":\"updateIsolatedMargin\",\"asset\":1,\"isBuy\":true,\"ntli\":-33}", "84a474797065b475706461746549736f6c617465644d617267696ea5617373657401a56973427579c3a46e746c69d0df"},
 	{"hl unknown type", "hyperliquid", "{\"type\":\"nope\",\"x\":1}", ""},
 }
 
@@ -113,8 +115,9 @@ func packbWith(id string, v any) []byte {
 }
 
 func TestPackbBytes(t *testing.T) {
+	ex := newTestExchange()
 	for _, c := range packbCases {
-		got := hex.EncodeToString(packbWith(c.id, ParseJSON(c.json)))
+		got := hex.EncodeToString(packbWith(c.id, ex.ParseJson(c.json)))
 		if got != c.hex {
 			t.Errorf("%s: got %s want %s", c.name, got, c.hex)
 		}

@@ -295,3 +295,228 @@ var ErrorParents = map[ErrorType]ErrorType{
 	"CancelPending":            "OperationFailed",
 	"UnsubscribeError":         "BaseError",
 }
+
+var ExchangeErrorFamily = map[ErrorType]bool{
+	"ExchangeError":            true,
+	"AuthenticationError":      true,
+	"PermissionDenied":         true,
+	"AccountNotEnabled":        true,
+	"AccountSuspended":         true,
+	"ArgumentsRequired":        true,
+	"BadRequest":               true,
+	"BadSymbol":                true,
+	"OperationRejected":        true,
+	"NoChange":                 true,
+	"MarginModeAlreadySet":     true,
+	"MarketClosed":             true,
+	"ManualInteractionNeeded":  true,
+	"RestrictedLocation":       true,
+	"InsufficientFunds":        true,
+	"InvalidAddress":           true,
+	"AddressPending":           true,
+	"InvalidOrder":             true,
+	"OrderNotFound":            true,
+	"OrderNotCached":           true,
+	"OrderImmediatelyFillable": true,
+	"OrderNotFillable":         true,
+	"DuplicateOrderId":         true,
+	"ContractUnavailable":      true,
+	"NotSupported":             true,
+	"InvalidProxySettings":     true,
+	"ExchangeClosedByUser":     true,
+}
+
+var AuthenticationErrorFamily = map[ErrorType]bool{
+	"AuthenticationError": true,
+	"PermissionDenied":    true,
+	"AccountNotEnabled":   true,
+	"AccountSuspended":    true,
+}
+
+var PermissionDeniedFamily = map[ErrorType]bool{
+	"PermissionDenied":  true,
+	"AccountNotEnabled": true,
+}
+
+var AccountNotEnabledFamily = map[ErrorType]bool{
+	"AccountNotEnabled": true,
+}
+
+var AccountSuspendedFamily = map[ErrorType]bool{
+	"AccountSuspended": true,
+}
+
+var ArgumentsRequiredFamily = map[ErrorType]bool{
+	"ArgumentsRequired": true,
+}
+
+var BadRequestFamily = map[ErrorType]bool{
+	"BadRequest": true,
+	"BadSymbol":  true,
+}
+
+var BadSymbolFamily = map[ErrorType]bool{
+	"BadSymbol": true,
+}
+
+var OperationRejectedFamily = map[ErrorType]bool{
+	"OperationRejected":       true,
+	"NoChange":                true,
+	"MarginModeAlreadySet":    true,
+	"MarketClosed":            true,
+	"ManualInteractionNeeded": true,
+	"RestrictedLocation":      true,
+}
+
+var NoChangeFamily = map[ErrorType]bool{
+	"NoChange":             true,
+	"MarginModeAlreadySet": true,
+}
+
+var MarginModeAlreadySetFamily = map[ErrorType]bool{
+	"MarginModeAlreadySet": true,
+}
+
+var MarketClosedFamily = map[ErrorType]bool{
+	"MarketClosed": true,
+}
+
+var ManualInteractionNeededFamily = map[ErrorType]bool{
+	"ManualInteractionNeeded": true,
+}
+
+var RestrictedLocationFamily = map[ErrorType]bool{
+	"RestrictedLocation": true,
+}
+
+var InsufficientFundsFamily = map[ErrorType]bool{
+	"InsufficientFunds": true,
+}
+
+var InvalidAddressFamily = map[ErrorType]bool{
+	"InvalidAddress": true,
+	"AddressPending": true,
+}
+
+var AddressPendingFamily = map[ErrorType]bool{
+	"AddressPending": true,
+}
+
+var InvalidOrderFamily = map[ErrorType]bool{
+	"InvalidOrder":             true,
+	"OrderNotFound":            true,
+	"OrderNotCached":           true,
+	"OrderImmediatelyFillable": true,
+	"OrderNotFillable":         true,
+	"DuplicateOrderId":         true,
+	"ContractUnavailable":      true,
+}
+
+var OrderNotFoundFamily = map[ErrorType]bool{
+	"OrderNotFound": true,
+}
+
+var OrderNotCachedFamily = map[ErrorType]bool{
+	"OrderNotCached": true,
+}
+
+var OrderImmediatelyFillableFamily = map[ErrorType]bool{
+	"OrderImmediatelyFillable": true,
+}
+
+var OrderNotFillableFamily = map[ErrorType]bool{
+	"OrderNotFillable": true,
+}
+
+var DuplicateOrderIdFamily = map[ErrorType]bool{
+	"DuplicateOrderId": true,
+}
+
+var ContractUnavailableFamily = map[ErrorType]bool{
+	"ContractUnavailable": true,
+}
+
+var NotSupportedFamily = map[ErrorType]bool{
+	"NotSupported": true,
+}
+
+var InvalidProxySettingsFamily = map[ErrorType]bool{
+	"InvalidProxySettings": true,
+}
+
+var ExchangeClosedByUserFamily = map[ErrorType]bool{
+	"ExchangeClosedByUser": true,
+}
+
+var OperationFailedFamily = map[ErrorType]bool{
+	"OperationFailed":      true,
+	"NetworkError":         true,
+	"DDoSProtection":       true,
+	"RateLimitExceeded":    true,
+	"ExchangeNotAvailable": true,
+	"OnMaintenance":        true,
+	"InvalidNonce":         true,
+	"ChecksumError":        true,
+	"RequestTimeout":       true,
+	"BadResponse":          true,
+	"NullResponse":         true,
+	"CancelPending":        true,
+}
+
+var NetworkErrorFamily = map[ErrorType]bool{
+	"NetworkError":         true,
+	"DDoSProtection":       true,
+	"RateLimitExceeded":    true,
+	"ExchangeNotAvailable": true,
+	"OnMaintenance":        true,
+	"InvalidNonce":         true,
+	"ChecksumError":        true,
+	"RequestTimeout":       true,
+}
+
+var DDoSProtectionFamily = map[ErrorType]bool{
+	"DDoSProtection": true,
+}
+
+var RateLimitExceededFamily = map[ErrorType]bool{
+	"RateLimitExceeded": true,
+}
+
+var ExchangeNotAvailableFamily = map[ErrorType]bool{
+	"ExchangeNotAvailable": true,
+	"OnMaintenance":        true,
+}
+
+var OnMaintenanceFamily = map[ErrorType]bool{
+	"OnMaintenance": true,
+}
+
+var InvalidNonceFamily = map[ErrorType]bool{
+	"InvalidNonce":  true,
+	"ChecksumError": true,
+}
+
+var ChecksumErrorFamily = map[ErrorType]bool{
+	"ChecksumError": true,
+}
+
+var RequestTimeoutFamily = map[ErrorType]bool{
+	"RequestTimeout": true,
+}
+
+var BadResponseFamily = map[ErrorType]bool{
+	"BadResponse":  true,
+	"NullResponse": true,
+}
+
+var NullResponseFamily = map[ErrorType]bool{
+	"NullResponse": true,
+}
+
+var CancelPendingFamily = map[ErrorType]bool{
+	"CancelPending": true,
+}
+
+var UnsubscribeErrorFamily = map[ErrorType]bool{
+	"UnsubscribeError": true,
+}

@@ -5,6 +5,9 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
   CARGO_PROFILE_TEST_DEBUG: "0"
   CARGO_BUILD_JOBS: "1"
+  # incremental compilation keeps a dependency graph in memory and writes several GB to disk;
+  # a release always builds from scratch, so it buys nothing here
+  CARGO_INCREMENTAL: "0"
 
 on:
   workflow_dispatch:
@@ -94,10 +97,13 @@ jobs:
         # the daemon outlives the Java build and holds memory the Rust build needs;
         # ccxt-base compiles as one huge crate and the hosted runner was being killed mid-build
         run: cd java/ && ./gradlew --stop || true
+      - name: Stop .NET build servers
+        # same reason: the compiler servers stay resident after the C# build
+        run: dotnet build-server shutdown || true
       - name: Add swap for Rust build
         # extra headroom for the ccxt-base compile; /mnt is the runner's large temp disk
         run: |
-          sudo fallocate -l 10G /mnt/ccxt-swapfile
+          sudo fallocate -l 20G /mnt/ccxt-swapfile
           sudo chmod 600 /mnt/ccxt-swapfile
           sudo mkswap /mnt/ccxt-swapfile
           sudo swapon /mnt/ccxt-swapfile
@@ -112,7 +118,12 @@ jobs:
       - name: Transpile Rust
         run: npm run transpileRust
       - name: Build Rust
-        run: npm run buildRust
+        # the monitor shows whether memory, swap or disk ran out if the runner is lost again
+        run: |
+          (while true; do date -u +%T; free -m | sed -n 2,3p; df -h / /mnt | sed 1d; sleep 60; done) &
+          MONITOR_PID=$!
+          trap 'kill "$MONITOR_PID" 2>/dev/null || true' EXIT
+          npm run buildRust
       - name: Check Python syntax
         run: npm run check-python-syntax
       - name: Check PHP syntax

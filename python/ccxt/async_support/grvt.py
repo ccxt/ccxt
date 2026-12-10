@@ -582,7 +582,8 @@ class grvt(Exchange, ImplicitAPI):
         approvedBuilderFee = self.safe_bool(self.options, 'approvedBuilderFee', False)
         if approvedBuilderFee:
             return True  # skip if builder fee is already approved
-        results = await asyncio.gather(*[self.privateTradingPostFullV1GetAuthorizedBuilders(), self.load_account_infos()])
+        await self.load_account_infos()
+        results = await asyncio.gather(*[self.privateTradingPostFullV1GetAuthorizedBuilders()])
         #
         # {
         #     "results": [{
@@ -922,6 +923,8 @@ class grvt(Exchange, ImplicitAPI):
         #
         marketId = self.safe_string(ticker, 'instrument')
         timestamp = self.safe_integer_product(ticker, 'event_time', 0.000001)
+        baseVolume = Precise.string_add(self.safe_string(ticker, 'buy_volume_24h_b'), self.safe_string(ticker, 'sell_volume_24h_b'))
+        quoteVolume = Precise.string_add(self.safe_string(ticker, 'buy_volume_24h_q'), self.safe_string(ticker, 'sell_volume_24h_q'))
         return self.safe_ticker({
             'info': ticker,
             'symbol': self.safe_symbol(marketId, market),
@@ -937,8 +940,8 @@ class grvt(Exchange, ImplicitAPI):
             'askVolume': self.safe_string(ticker, 'best_ask_size'),
             'change': None,
             'percentage': None,
-            'baseVolume': self.safe_string(ticker, 'buy_volume_24h_b'),
-            'quoteVolume': self.safe_string(ticker, 'buy_volume_24h_q'),
+            'baseVolume': baseVolume,
+            'quoteVolume': quoteVolume,
             'markPrice': self.safe_string(ticker, 'mark_price'),
             'indexPrice': self.safe_string(ticker, 'index_price'),
             'vwap': None,
@@ -1256,7 +1259,7 @@ class grvt(Exchange, ImplicitAPI):
         result = self.safe_list(response, 'result', [])
         return self.parse_funding_rate_histories(result, market)
 
-    def parse_funding_rate_history(self, rawItem: object, market: Market = None) -> FundingRateHistory:
+    def parse_funding_rate_history(self, rawItem: dict, market: Market = None) -> FundingRateHistory:
         #
         #            {
         #                "instrument": "BTC_USDT_Perp",
@@ -1696,7 +1699,9 @@ class grvt(Exchange, ImplicitAPI):
         nonMatchedResults = []
         for i in range(0, len(transfers)):
             transfer = transfers[i]
-            if (onlyMainAccount and self.safe_string(transfer, 'fromAccount') == '0' and self.safe_string(transfer, 'toAccount') == '0') or (not onlyMainAccount and (self.safe_string(transfer, 'fromAccount') != '0' or self.safe_string(transfer, 'toAccount') != '0')):
+            fromAccount = self.safe_string(transfer, 'fromAccount', '')
+            toAccount = self.safe_string(transfer, 'toAccount', '')
+            if (onlyMainAccount and fromAccount == '0' and toAccount == '0') or (not onlyMainAccount and (fromAccount != '0' or toAccount != '0')):
                 metadata = self.safe_string(self.safe_dict(transfer, 'info', {}), 'transfer_metadata')
                 parsedMetadata = self.parse_json(metadata)
                 direction = self.safe_string(parsedMetadata, 'direction')
@@ -1723,34 +1728,44 @@ class grvt(Exchange, ImplicitAPI):
         currency = self.currency(code)
         defaultFromAccountId = self.safe_string(self.options, 'userMainAccountId')
         isInternal = self.in_array(fromAccount, ['trading', 'funding']) and self.in_array(toAccount, ['trading', 'funding'])
-        fromSubAccount = fromAccount
-        toSubAccount = toAccount
+        fromSubAccount = None
+        toSubAccount = None
         paramsFundingAccountId = params
         if isInternal:
             tradingAccountId, paramsTradingAccountId = self.handle_option_string_and_params(params, 'transfer', 'tradingAccountId')
             fundingAccountId, paramsFunding = self.handle_option_string_and_params(paramsTradingAccountId, 'transfer', 'fundingAccountId')
             if tradingAccountId is None or fundingAccountId is None:
                 raise ArgumentsRequired(self.id + ' transfer(): you should set (in the options or params) "tradingAccountId" and "fundingAccountId" (you can use "0" as a main funding account id)')
-            fromSubAccount = tradingAccountId if (fromAccount == 'trading') else fundingAccountId
-            toSubAccount = tradingAccountId if (toAccount == 'trading') else fundingAccountId
+            if fromAccount == 'trading':
+                fromSubAccount = tradingAccountId
+            else:
+                fromSubAccount = fundingAccountId
+            if toAccount == 'trading':
+                toSubAccount = tradingAccountId
+            else:
+                toSubAccount = fundingAccountId
             paramsFundingAccountId = paramsFunding
+        isFromFundingAccount = (fromSubAccount == 'funding') or ((fromSubAccount is None) and (fromAccount == 'funding'))
         request = {
             'from_account_id': self.safe_string(paramsFundingAccountId, 'from_account_id', defaultFromAccountId),
-            'from_sub_account_id': self.safe_string(paramsFundingAccountId, 'from_sub_account_id', fromSubAccount),
+            'from_sub_account_id': self.safe_string(paramsFundingAccountId, 'from_sub_account_id', fromAccount),
             'to_account_id': self.safe_string(paramsFundingAccountId, 'to_account_id', defaultFromAccountId),
-            'to_sub_account_id': self.safe_string(paramsFundingAccountId, 'to_sub_account_id', toSubAccount),
+            'to_sub_account_id': self.safe_string(paramsFundingAccountId, 'to_sub_account_id', toAccount),
             'currency': currency['id'],
             'num_tokens': self.currency_to_precision(code, amount),
             'signature': self.default_signature(),
             'transfer_type': 'STANDARD',
             'transfer_metadata': None,
         }
+        if (fromSubAccount is not None) and (self.safe_string(paramsFundingAccountId, 'from_sub_account_id') is None):
+            request['from_sub_account_id'] = fromSubAccount
+        if (toSubAccount is not None) and (self.safe_string(paramsFundingAccountId, 'to_sub_account_id') is None):
+            request['to_sub_account_id'] = toSubAccount
         response = None
         try:
             response = await self.privateTradingPostFullV1Transfer(self.extend(self.create_signed_request(request, 'EIP712_TRANSFER_TYPE', currency), paramsFundingAccountId))
         except Exception as error:
             msg = self.exception_message(error)
-            isFromFundingAccount = fromSubAccount == 'funding'
             if isFromFundingAccount and (msg.find('You are not authorized') >= 0):
                 raise PermissionDenied(self.id + ' transfer() failed. Ensure you use funding api-keys when trying to transfer from Funding accounts: ' + msg)
             raise error
@@ -1951,14 +1966,15 @@ class grvt(Exchange, ImplicitAPI):
         isMarketOrder = (type == 'market')
         subAccountId = self.get_sub_account_id(paramsOmitted3)
         isReduceOnly = self.safe_bool(paramsOmitted3, 'reduceOnly', False)
+        orderMetadata = {
+            'client_order_id': clientOrderId,
+        }
         orderRequest = {
             'sub_account_id': subAccountId,
             'time_in_force': None,
             'legs': [orderLeg],
             'signature': self.default_signature(),
-            'metadata': {
-                'client_order_id': clientOrderId,
-            },
+            'metadata': orderMetadata,
             'is_market': isMarketOrder,
             'post_only': False,
             'reduce_only': isReduceOnly,
@@ -1966,7 +1982,7 @@ class grvt(Exchange, ImplicitAPI):
             # 'state': null,
         }
         timeInForce = self.safe_string_upper(paramsOmitted3, 'timeInForce', 'GOOD_TILL_TIME')
-        postOnly = self.is_post_only(isMarketOrder, None, paramsOmitted3)
+        postOnly = self.is_post_only(isMarketOrder, False, paramsOmitted3)
         if postOnly:
             orderRequest['post_only'] = True
         if timeInForce is None:
@@ -2015,7 +2031,7 @@ class grvt(Exchange, ImplicitAPI):
                         selectedType = 'TAKE_PROFIT' if isBuy else 'STOP_LOSS'
             # trigger by
             triggerPriceType = self.safe_string_upper(paramsTriggerPrices, 'triggerPriceType', 'LAST')
-            orderRequest['metadata']['trigger'] = {
+            orderMetadata['trigger'] = {
                 'trigger_type': selectedType,
                 'tpsl': {
                     'trigger_by': triggerPriceType,
@@ -2023,6 +2039,7 @@ class grvt(Exchange, ImplicitAPI):
                     'close_position': self.safe_bool(paramsTriggerPrices, 'closePosition', False),
                 },
             }
+            orderRequest['metadata'] = orderMetadata
         paramsTrigger = paramsTriggerPrices
         if isTriggerOrder:
             paramsTrigger = self.omit(paramsTriggerPrices, ['triggerDirection', 'triggerPriceType', 'closePosition'])
@@ -2102,7 +2119,7 @@ class grvt(Exchange, ImplicitAPI):
         return self.parse_order(data, market)
 
     def convert_to_big_int_custom(self, x: object) -> int:
-        return int(self.number_to_string(x))
+        return self.parse_to_int(x)
 
     def eip_message_for_order(self, order: dict, structureType: Str) -> dict:
         priceMultiplier = 1000000000
@@ -2110,7 +2127,8 @@ class grvt(Exchange, ImplicitAPI):
         legs = []
         for i in range(0, len(orderLegs)):
             leg = orderLegs[i]
-            market = self.market(leg['instrument'])
+            instrument = self.safe_string(leg, 'instrument')
+            market = self.market(instrument)
             precisionValue = self.precision_from_string(self.safe_string(market['precision'], 'base'))
             sizeMultiplier = math.pow(10, precisionValue)
             size = self.safe_string(leg, 'size')
@@ -2119,9 +2137,9 @@ class grvt(Exchange, ImplicitAPI):
             sizeParts = size.split('.')
             sizeDec = self.safe_string(sizeParts, 1, '')
             sizeDecLength = len(sizeDec) + 0  # php tr
-            sizeDigits = int(size.replace('.', ''))
-            denominator = math.pow(10, sizeDecLength)
-            sizeInteger = sizeDigits * sizeMultiplier / denominator
+            sizeDigits = self.parse_to_int(size.replace('.', ''))
+            sizeDenominator = math.pow(10, sizeDecLength)
+            sizeInteger = sizeDigits * sizeMultiplier / sizeDenominator
             legOrder = {
                 'assetID': self.safe_string(market['info'], 'instrument_hash'),
                 'contractSize': self.parse_to_int(sizeInteger),
@@ -2133,9 +2151,9 @@ class grvt(Exchange, ImplicitAPI):
                 limitParts = price.split('.')
                 limitDec = self.safe_string(limitParts, 1, '')
                 limitDecLength = len(limitDec) + 0  # php tr
-                priceDigits = int(price.replace('.', ''))
-                denominator = math.pow(10, limitDecLength)
-                priceInteger = priceDigits * priceMultiplier / denominator
+                priceDigits = self.parse_to_int(price.replace('.', ''))
+                priceDenominator = math.pow(10, limitDecLength)
+                priceInteger = priceDigits * priceMultiplier / priceDenominator
                 legOrder['limitPrice'] = self.parse_to_int(priceInteger)
             else:
                 legOrder['limitPrice'] = 0  # should be zero to validate type-check
@@ -2153,7 +2171,7 @@ class grvt(Exchange, ImplicitAPI):
         }
         if structureType == 'EIP712_ORDER_WITH_BUILDER_TYPE' and self.safe_bool(self.options, 'builderFee', True):
             returnValue['builder'] = order['builder']
-            returnValue['builderFee'] = self.parse_to_int(self.convert_to_big_int_custom(self.fee_amount_multiplier()) * float(self.safe_string(order, 'builder_fee')))  # the order is matter for Multiply in go, b must be float64 otherwise the value would be 0
+            returnValue['builderFee'] = self.parse_to_int(Precise.string_mul(self.number_to_string(self.fee_amount_multiplier()), self.safe_string(order, 'builder_fee', '0')))
         return returnValue
 
     async def fetch_my_trades(self, symbol: Str = None, since: Int = None, limit: Int = None, params: dict = {}) -> list[Trade]:
@@ -2878,7 +2896,7 @@ class grvt(Exchange, ImplicitAPI):
         #        "ack": true
         #    }
         #
-        if 'ack' in order:
+        if self.safe_bool(order, 'ack') is not None:
             return self.safe_order({
                 'info': order,
                 'id': None,
@@ -2902,10 +2920,12 @@ class grvt(Exchange, ImplicitAPI):
         filledAmounts = self.safe_list(stateObj, 'traded_size', [])
         avgPrices = self.safe_list(stateObj, 'avg_fill_price', [])
         primaryOrderIndex = 0
-        firstLeg = self.safe_dict(legs, primaryOrderIndex)
+        firstLeg = self.safe_dict(legs, 0, {})
+        numLegs = len(legs)
+        hasLeg = numLegs > 0
         legMarketId = self.safe_string(firstLeg, 'instrument')
-        marketResolved = self.safe_market(legMarketId, market) if (firstLeg is not None) else market
-        if firstLeg is not None:
+        marketResolved = self.safe_market(legMarketId, market) if hasLeg else market
+        if hasLeg:
             size = self.safe_string(firstLeg, 'size')
             isBuyingAsset = self.safe_bool(firstLeg, 'is_buying_asset', False)
             side = 'buy' if isBuyingAsset else 'sell'
@@ -3053,7 +3073,7 @@ class grvt(Exchange, ImplicitAPI):
         requestSignature = self.safe_dict(request, 'signature', {})
         if structureType == 'EIP712_TRANSFER_TYPE':
             amountMultiplier = self.convert_to_big_int_custom('1000000')
-            amountInt = request['num_tokens'] * amountMultiplier
+            amountInt = Precise.string_mul(self.safe_string(request, 'num_tokens', '0'), self.number_to_string(amountMultiplier))
             if currencyObj is None:
                 raise ExchangeError(self.id + ' createSignedRequest() missing currencyObj')
             messageData = {
@@ -3074,7 +3094,7 @@ class grvt(Exchange, ImplicitAPI):
                 'fromAccount': request['from_account_id'],
                 'toEthAddress': request['to_eth_address'],
                 'tokenCurrency': currencyObj['numericId'],
-                'numTokens': self.parse_to_int(request['num_tokens'] * amountMultiplier),
+                'numTokens': self.parse_to_int(Precise.string_mul(self.safe_string(request, 'num_tokens', '0'), self.number_to_string(amountMultiplier))),
                 'nonce': requestSignature['nonce'],
                 'expiration': requestSignature['expiration'],
             }
@@ -3085,8 +3105,8 @@ class grvt(Exchange, ImplicitAPI):
             messageData = {
                 'mainAccountID': request['main_account_id'],
                 'builderAccountID': request['builder_account_id'],
-                'maxFutureFeeRate': self.parse_to_int(float(self.safe_string(request, 'max_futures_fee_rate')) * amountMultiplier),
-                'maxSpotFeeRate': self.parse_to_int(float(self.safe_string(request, 'max_spot_fee_rate')) * amountMultiplier),
+                'maxFutureFeeRate': self.parse_to_int(Precise.string_mul(self.safe_string(request, 'max_futures_fee_rate', '0'), self.number_to_string(amountMultiplier))),
+                'maxSpotFeeRate': self.parse_to_int(Precise.string_mul(self.safe_string(request, 'max_spot_fee_rate', '0'), self.number_to_string(amountMultiplier))),
                 'nonce': requestSignature['nonce'],
                 'expiration': requestSignature['expiration'],
             }
@@ -3103,15 +3123,22 @@ class grvt(Exchange, ImplicitAPI):
         secretOrPrivkey = self.privateKey if usesPrivKey else self.secret
         privateKeyWithoutZero = self.remove0x_prefix(secretOrPrivkey)
         signature = self.ecdsa(self.hash(ethEncodedMessage, 'keccak', 'hex'), privateKeyWithoutZero, 'secp256k1', None)
-        request['signature'] = {
-            'signer': self.eth_get_address_from_private_key('0x' + privateKeyWithoutZero) if (signerAddress is None) else signerAddress,
-            'r': self.format_signature_rs(signature['r']),
-            's': self.format_signature_rs(signature['s']),
+        rHex = self.safe_string(signature, 'r', '')
+        sHex = self.safe_string(signature, 's', '')
+        signatureEntry = {
+            'signer': None,
+            'r': self.format_signature_rs(rHex),
+            's': self.format_signature_rs(sHex),
             'v': self.sum(27, signature['v']),
             'expiration': requestSignature['expiration'],
             'nonce': requestSignature['nonce'],
             'chain_id': requestSignature['chain_id'],
         }
+        if signerAddress is None:
+            signatureEntry['signer'] = self.eth_get_address_from_private_key('0x' + privateKeyWithoutZero)
+        else:
+            signatureEntry['signer'] = signerAddress
+        request['signature'] = signatureEntry
         return request
 
     def format_signature_rs(self, value: str) -> str:
@@ -3195,7 +3222,7 @@ class grvt(Exchange, ImplicitAPI):
                 }
         return {'url': url, 'method': method, 'body': requestBody, 'headers': requestHeaders}
 
-    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str):
+    def handle_errors(self, code: int, reason: str, url: str, method: str, headers: dict, body: str, response: object, requestHeaders: dict, requestBody: Str) -> Bool:
         if url.endswith('auth/api_key/login') or url.endswith('auth/wallet/login'):
             accountId = self.safe_string_2(headers, 'X-Grvt-Account-Id', 'x-grvt-account-id')
             self.options['AuthAccountId'] = accountId

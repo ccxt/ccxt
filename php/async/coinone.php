@@ -426,7 +426,7 @@ class coinone extends Exchange {
         $tickers = $this->safe_list($response, 'tickers', array());
         $result = array();
         for ($i = 0; $i < count($tickers); $i++) {
-            $entry = $this->safe_dict($tickers, $i);
+            $entry = $this->safe_dict($tickers, $i, array());
             $id = $this->safe_string($entry, 'id');
             $baseId = $this->safe_string_upper($entry, 'target_currency');
             $quoteId = $this->safe_string_upper($entry, 'quote_currency');
@@ -1390,7 +1390,7 @@ class coinone extends Exchange {
         return array( 'url' => $url, 'method' => $method, 'body' => $bodyResolved, 'headers' => $headersResolved );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }

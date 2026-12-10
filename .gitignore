@@ -112,3 +112,4 @@ PR_RESPONSE.md
 # exchange-changelogs collector (data lives on the changelog-data branch)
 exchange-changelogs/data/
 exchange-changelogs/collector/node_modules/
+/.kilo/kilo.jsonc

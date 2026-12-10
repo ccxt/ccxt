@@ -3,7 +3,6 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::tests_support::{ArrayCache, ArrayCacheByTimestamp, ArrayCacheBySymbolById, ArrayCacheBySymbolBySide};
 use ccxt::exchange_generated::ExchangeBase;
@@ -15,32 +14,32 @@ fn helperTestInitThrottler() {
             m.insert("rateLimit".to_string(), Value::Float(10.8));
         m
     }));
-    // todo: assert!(ccxt::runtime::is_true(&(exchange.MAX_VALUE !== undefined)));
-    let mut tokenBucket: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("tokenBucket".into())); // trick for uncamelcase transpilation
-    assert!(ccxt::runtime::is_true(&(Value::Bool(tokenBucket != Value::Null))));
-    let mut rateLimit: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimit".into()));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&rateLimit, &Value::Float(10.8))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&tokenBucket, &Value::Str("delay".into())), &Value::Float(0.001))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&get_value(&tokenBucket, &Value::Str("refillRate".into())), &(match (&(Value::Int(1)), &(rateLimit)) { (__a, __b) => match (__a.as_f64(), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(),
-        Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) if __y != 0.0 => Value::Float(__x / __y), _ => Value::Null } }))))));
+    // todo: assert!(exchange.MAX_VALUE !== undefined);
+    let tokenBucket: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("tokenBucket".into())); // trick for uncamelcase transpilation
+    assert!((tokenBucket != Value::Null));
+    let rateLimit: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimit".into()));
+    assert!((rateLimit.as_f64() == Some(10.8)));
+    assert!((tokenBucket.as_map().and_then(|__m| __m.get("delay")).cloned().unwrap_or(Value::Null).as_f64() == Some(0.001)));
+    assert!((tokenBucket.as_map().and_then(|__m| __m.get("refillRate")).cloned().unwrap_or(Value::Null) == ((match (&(Value::Int(1)), &(rateLimit)) { (__a, __b) => match (__a.as_f64(), (match __b { Value::Int(__n) => Some(*__n as f64), Value::Float(__f) => Some(*__f), Value::Str(__s) => __s.parse::<f64>().ok(),
+        Value::Bool(__b) => Some(if *__b { 1.0 } else { 0.0 }), _ => None })) { (Some(__x), Some(__y)) if __y != 0.0 => Value::Float(__x / __y), _ => Value::Null } }))));
     // fix decimal/integer issues across langs
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.in_array(get_value(&tokenBucket, &Value::Str("capacity".into())), Value::from(vec![Value::Int(1), Value::Int(1)]))))));
-    let mut cost: Value = exchange.parse_to_numeric(exchange.safe_string2(tokenBucket.clone(), Value::Str("cost".into()), Value::Str("defaultCost".into()), &[])); // python sync, todo fix
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.in_array(cost, Value::from(vec![Value::Int(1), Value::Int(1)]))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&(in_op(&tokenBucket, &Value::Str("maxCapacity".into())))) || is_true(&exchange.in_array(get_value(&tokenBucket, &Value::Str("maxCapacity".into())), Value::from(vec![Value::Int(1000), Value::Int(1000)])))))));
+    assert!(exchange.in_array(tokenBucket.as_map().and_then(|__m| __m.get("capacity")).cloned().unwrap_or(Value::Null), Value::from(vec![Value::Int(1), Value::Int(1)])));
+    let cost: Value = exchange.parse_to_numeric(exchange.safe_string2(&tokenBucket, Value::Str("cost".into()), Value::Str("defaultCost".into()), &[])); // python sync, todo fix
+    assert!(exchange.in_array(cost, Value::from(vec![Value::Int(1), Value::Int(1)])));
+    assert!(!(matches!(&tokenBucket, Value::Dict(__d) if __d.contains_key("maxCapacity"))) || exchange.in_array(tokenBucket.as_map().and_then(|__m| __m.get("maxCapacity")).cloned().unwrap_or(Value::Null), Value::from(vec![Value::Int(1000), Value::Int(1000)])));
 }
 fn helperTestSandboxState(mut exchange: ccxt::exchange::Exchange, mut expectEnabled: Value) {
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.prop(&&Value::Str("urls".into())) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(in_op(&exchange.prop(&&Value::Str("urls".into())), &Value::Str("test".into()))))));
-    let mut isSandboxModeEnabled: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("isSandboxModeEnabled".into()));
+    assert!((exchange.prop(&Value::Str("urls".into())) != Value::Null));
+    assert!((matches!(&exchange.prop(&Value::Str("urls".into())), Value::Dict(__d) if __d.contains_key("test"))));
+    let isSandboxModeEnabled: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("isSandboxModeEnabled".into()));
     if expectEnabled.as_bool() == Some(true) {
-        assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&isSandboxModeEnabled, &Value::Bool(true))))));
-        assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&exchange.prop(&&Value::Str("urls".into())), &Value::Str("api".into())), &Value::Str("public".into())).as_str() == Some("https://testnet.org")))));
-        assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&exchange.prop(&&Value::Str("urls".into())), &Value::Str("apiBackup".into())), &Value::Str("public".into())).as_str() == Some("https://example.com")))));
+        assert!((isSandboxModeEnabled.as_bool() == Some(true)));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("api".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://testnet.org")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("apiBackup".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://example.com")));
     }  else {
-        assert!(ccxt::runtime::is_true(&(Value::Bool(!is_equal(&isSandboxModeEnabled, &Value::Bool(true))))));
-        assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&exchange.prop(&&Value::Str("urls".into())), &Value::Str("api".into())), &Value::Str("public".into())).as_str() == Some("https://example.com")))));
-        assert!(ccxt::runtime::is_true(&(Value::Bool(get_value(&get_value(&exchange.prop(&&Value::Str("urls".into())), &Value::Str("test".into())), &Value::Str("public".into())).as_str() == Some("https://testnet.org")))));
+        assert!((isSandboxModeEnabled.as_bool() != Some(true)));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("api".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://example.com")));
+        assert!((exchange.safe_string(exchange.safe_value(exchange.prop(&Value::Str("urls".into())), Value::Str("test".into()), &[]), Value::Str("public".into()), &[]).as_str() == Some("https://testnet.org")));
     }
 }
 fn helperTestInitSandbox() {
@@ -79,7 +78,7 @@ fn helperTestInitSandbox() {
     //
     // CASE B: when sandbox is enabled
     //
-    add_element_to_object(get_value_mut(&mut opts, &Value::Str("options".into())), &Value::Str("sandbox".into()), Value::Bool(true));
+    if let Value::Dict(__h0) = &mut opts { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("sandbox".to_string(), Value::Bool(true)); } }
     let mut exchange4 = crate::tests_support::make_exchange(opts.clone());
     helperTestSandboxState(exchange4.clone_self(), Value::Bool(true));
     if let Err(__e) = exchange4.set_sandbox_mode(false) { panic!("{}", __e) }
@@ -87,7 +86,7 @@ fn helperTestInitSandbox() {
     //
     // CASE C: passed 'sandbox' within userConfig
     //
-    add_element_to_object(get_value_mut(&mut opts, &Value::Str("options".into())), &Value::Str("sandbox".into()), Value::Bool(false));
+    if let Value::Dict(__h0) = &mut opts { if let Some(Value::Dict(__h1)) = std::sync::Arc::make_mut(__h0).get_mut("options") { std::sync::Arc::make_mut(__h1).insert("sandbox".to_string(), Value::Bool(false)); } }
     // @ts-expect-error
     if let Value::Dict(__d) = &mut opts { std::sync::Arc::make_mut(__d).insert("sandbox".into(), Value::Bool(true)); }
     let mut exchange5 = crate::tests_support::make_exchange(opts.clone());
@@ -97,7 +96,7 @@ fn helperTestInitSandbox() {
 }
 fn helperTestInitMarket() {
     // ############# markets ############# //
-    let mut sampleMarket: indexmap::IndexMap<String, Value> = ({
+    let sampleMarket: indexmap::IndexMap<String, Value> = ({
         let mut m = indexmap::IndexMap::new();
             m.insert("id".to_string(), Value::Str("BtcUsd".into()));
             m.insert("symbol".to_string(), Value::Str("BTC/USD".into()));
@@ -119,44 +118,44 @@ fn helperTestInitMarket() {
 }));
         m
     }));
-    assert!(ccxt::runtime::is_true(&(Value::Bool((exchange2.prop(&&Value::Str("markets".into())) != Value::Null) && (exchange2.prop(&&Value::Str("markets".into())).as_map().and_then(|__m| __m.get("BTC/USD")).cloned().unwrap_or(Value::Null) != Value::Null)))));
+    assert!((exchange2.prop(&Value::Str("markets".into())) != Value::Null) && (exchange2.prop(&Value::Str("markets".into())).as_map().and_then(|__m| __m.get("BTC/USD")).cloned().unwrap_or(Value::Null) != Value::Null));
 }
 fn helperTestProperties() {
     let mut exchange = crate::tests_support::make_exchange(Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
     }));
     //
     // userAgents
     //
     let mut keys: Value = Value::from(vec![Value::Str("chrome".into()), Value::Str("chrome39".into()), Value::Str("chrome100".into())]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("userAgents".into())) != Value::Null))));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("userAgents".into())) != Value::Null));
     {
                 let mut i: i64 = 0;
-        let mut __for_first_1592: bool = true;
-        while { if !__for_first_1592 { i += 1; } __for_first_1592 = false; i < (keys.len() as i64) } {
-        let mut key: Value = keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
-        let mut userAgent: Value = get_value(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("userAgents".into())), &key);
-        assert!(ccxt::runtime::is_true(&(Value::Bool(userAgent != Value::Null))));
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (keys.len() as i64) } {
+        let key: Value = keys.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null);
+        let userAgent: Value = crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("userAgents".into())).as_map().and_then(|__m| key.as_str().and_then(|__k| __m.get(__k)).cloned()).unwrap_or(Value::Null);
+        assert!((userAgent != Value::Null));
     }
     }
     //
     // options
     //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(exchange.prop(&&Value::Str("options".into())) != Value::Null))));
+    assert!((exchange.prop(&Value::Str("options".into())) != Value::Null));
     //
     // credentials: the Go port declares them as plain strings, so unset is '' there
     //
-    assert!(ccxt::runtime::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("apiKey".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("apiKey".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&(((exchange.prop(&&Value::Str("secret".into())) == Value::Null) || (exchange.prop(&&Value::Str("secret".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&(((exchange.prop(&&Value::Str("uid".into())) == Value::Null) || (exchange.prop(&&Value::Str("uid".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("login".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(((exchange.prop(&&Value::Str("password".into())) == Value::Null) || (exchange.prop(&&Value::Str("password".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("twofa".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())).as_str() == Some(""))))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("token".into())) == Value::Null))));
-    let mut requiredCredentials: Value = Value::Map({
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("apiKey".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("apiKey".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("secret".into())) == Value::Null) || (exchange.prop(&Value::Str("secret".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("uid".into())) == Value::Null) || (exchange.prop(&Value::Str("uid".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("login".into())) == Value::Null) || (exchange.prop(&Value::Str("login".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("password".into())) == Value::Null) || (exchange.prop(&Value::Str("password".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("twofa".into())) == Value::Null) || (exchange.prop(&Value::Str("twofa".into())).as_str() == Some("")));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("privateKey".into())).as_str() == Some("")));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("walletAddress".into())).as_str() == Some("")));
+    assert!((exchange.prop(&Value::Str("token".into())) == Value::Null) || (exchange.prop(&Value::Str("token".into())).as_str() == Some("")));
+    let requiredCredentials: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("apiKey".to_string(), Value::Bool(true));
             m.insert("secret".to_string(), Value::Bool(true));
@@ -171,72 +170,72 @@ fn helperTestProperties() {
         m
     });
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("requiredCredentials".into()).clone(), crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("requiredCredentials".into())).clone(), requiredCredentials.clone()]);
+    }).clone(), Value::Str("requiredCredentials".into()), crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("requiredCredentials".into())).clone(), requiredCredentials]);
     //
     // proxies
     //
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("proxyUrl".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("proxy_url".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("proxyUrlCallback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("proxy_url_callback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("http_proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpProxyCallback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("http_proxy_callback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpsProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("https_proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpsProxyCallback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("https_proxy_callback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("socksProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("socks_proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("socksProxyCallback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("socks_proxy_callback".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wsProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("ws_proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wssProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("wss_proxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wsSocksProxy".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("ws_socks_proxy".into())) == Value::Null))));
+    assert!((exchange.prop(&Value::Str("proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("proxyUrl".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("proxy_url".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("proxyUrlCallback".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("proxy_url_callback".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("http_proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpProxyCallback".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("http_proxy_callback".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpsProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("https_proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpsProxyCallback".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("https_proxy_callback".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("socksProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("socks_proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("socksProxyCallback".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("socks_proxy_callback".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wsProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("ws_proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wssProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("wss_proxy".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("wsSocksProxy".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("ws_socks_proxy".into())) == Value::Null));
     //
     // request-response
     //
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("lastRestRequestTimestamp".into())), &Value::Int(0))))));
-    // assert!(ccxt::runtime::is_true(&(exchange.enableLastJsonResponse === false)));
-    // assert!(ccxt::runtime::is_true(&(exchange.enableLastHttpResponse === true)));
-    // assert!(ccxt::runtime::is_true(&(exchange.enableLastResponseHeaders === true)));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("last_http_response".into())) == Value::Null))));
-    // assert!(ccxt::runtime::is_true(&(exchange.last_json_response === undefined)));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("last_response_headers".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("last_request_headers".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("last_request_body".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("last_request_url".into())) == Value::Null))));
-    // assert!(ccxt::runtime::is_true(&(exchange.last_request_path === undefined)));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("returnResponseHeaders".into())), &Value::Bool(false))))));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("lastRestRequestTimestamp".into())).as_f64() == Some(0.0)));
+    // assert!(exchange.enableLastJsonResponse === false);
+    // assert!(exchange.enableLastHttpResponse === true);
+    // assert!(exchange.enableLastResponseHeaders === true);
+    assert!((exchange.prop(&Value::Str("last_http_response".into())) == Value::Null));
+    // assert!(exchange.last_json_response === undefined);
+    assert!((exchange.prop(&Value::Str("last_response_headers".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("last_request_headers".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("last_request_body".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("last_request_url".into())) == Value::Null));
+    // assert!(exchange.last_request_path === undefined);
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("returnResponseHeaders".into())).as_bool() == Some(false)));
     //
     // common props
     //
     // @SKIP_START_GO
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("id".into())).as_str() == Value::Str(format!("{}{}", "Exch", "ange").into()).as_str()))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("has".into())) != Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("api".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("features".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("minFundingAddressLength".into())).as_f64().unwrap_or(f64::NAN) >= Value::Int(1).as_f64().unwrap_or(f64::NAN)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("isSandboxModeEnabled".into())), &Value::Bool(false))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("enableRateLimit".into())), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimiterAlgorithm".into())).as_str() == Some("leakyBucket")))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimit".into())), &Value::Int(2000))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.prop(&&Value::Str("certified".into())))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.prop(&&Value::Str("pro".into())))))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.prop(&&Value::Str("alias".into())))))));
-    let mut httpExceptionKeys: Value = Value::from(vec![Value::Str("400".into()), Value::Str("401".into()), Value::Str("403".into()), Value::Str("404".into()), Value::Str("405".into()), Value::Str("407".into()), Value::Str("408".into()), Value::Str("409".into()), Value::Str("410".into()), Value::Str("418".into()), Value::Str("422".into()),
+    assert!((exchange.prop(&Value::Str("id".into())).as_str() == Value::Str(format!("{}{}", "Exch", "ange").into()).as_str()));
+    assert!((exchange.prop(&Value::Str("has".into())) != Value::Null));
+    assert!((exchange.prop(&Value::Str("api".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("features".into())) == Value::Null));
+    assert!(crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("minFundingAddressLength".into())).as_f64().unwrap_or(f64::NAN) >= Value::Int(1).as_f64().unwrap_or(f64::NAN));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("isSandboxModeEnabled".into())).as_bool() == Some(false)));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("enableRateLimit".into())).as_bool() == Some(true)));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimiterAlgorithm".into())).as_str() == Some("leakyBucket")));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rateLimit".into())).as_f64() == Some(2000.0)));
+    assert!(!(exchange.prop(&Value::Str("certified".into())).as_bool() == Some(true)));
+    assert!(!(exchange.prop(&Value::Str("pro".into())).as_bool() == Some(true)));
+    assert!(!(exchange.prop(&Value::Str("alias".into())).as_bool() == Some(true)));
+    let httpExceptionKeys: Value = Value::from(vec![Value::Str("400".into()), Value::Str("401".into()), Value::Str("403".into()), Value::Str("404".into()), Value::Str("405".into()), Value::Str("407".into()), Value::Str("408".into()), Value::Str("409".into()), Value::Str("410".into()), Value::Str("418".into()), Value::Str("422".into()),
         Value::Str("429".into()), Value::Str("451".into()), Value::Str("500".into()), Value::Str("501".into()), Value::Str("502".into()), Value::Str("503".into()), Value::Str("504".into()), Value::Str("511".into()), Value::Str("520".into()), Value::Str("521".into()), Value::Str("522".into()), Value::Str("525".into()), Value::Str("526".into()), Value::Str("530".into())]);
     // php errors with below, bcz integer key cast
     // testSharedMethods.assertDeepEqual (exchange, {}, 'httpExceptionKeys', Object.keys (testSharedMethods.exchangeProp (exchange, 'httpExceptions')), httpExceptionKeys); // todo: add better deepAssert with error classes
-    assert!(ccxt::runtime::is_true(&((Value::Int((object_keys(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpExceptions".into())))).len() as i64).as_f64() == Value::Int(httpExceptionKeys.len() as i64).as_f64()))));
-    let mut limits: Value = Value::Map({
+    assert!((Value::Int((Value::Array((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("httpExceptions".into()))).as_map().into_iter().flat_map(indexmap::IndexMap::keys).cloned().map(Value::from).collect())).len() as i64).as_f64() == Value::Int(httpExceptionKeys.len() as i64).as_f64()));
+    let limits: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("leverage".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -265,12 +264,12 @@ fn helperTestProperties() {
         m
     });
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("limits".into()).clone(), exchange.prop(&&Value::Str("limits".into())).clone(), limits.clone()]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rollingWindowSize".into())), &Value::Int(60000))))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("countries".into())) == Value::Null))));
-    let mut urls: Value = Value::Map({
+    }).clone(), Value::Str("limits".into()), exchange.prop(&Value::Str("limits".into())).clone(), limits]);
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("rollingWindowSize".into())).as_f64() == Some(60000.0)));
+    assert!((exchange.prop(&Value::Str("countries".into())) == Value::Null));
+    let urls: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("logo".to_string(), Value::Null);
             m.insert("api".to_string(), Value::Null);
@@ -283,26 +282,26 @@ fn helperTestProperties() {
         m
     });
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("urls".into()).clone(), exchange.prop(&&Value::Str("urls".into())).clone(), urls.clone()]);
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("precision".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("hostname".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("precisionMode".into())) == Value::Null) || is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("precisionMode".into())), &Value::Int(4))))));
-    assert!(ccxt::runtime::is_true(&(((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("paddingMode".into())) == Value::Null) || is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("paddingMode".into())), &Value::Int(5))))));
+    }).clone(), Value::Str("urls".into()), exchange.prop(&Value::Str("urls".into())).clone(), urls]);
+    assert!((exchange.prop(&Value::Str("precision".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("hostname".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("precisionMode".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("precisionMode".into())).as_f64() == Some(4.0)));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("paddingMode".into())) == Value::Null) || (crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("paddingMode".into())).as_f64() == Some(5.0)));
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("headers".into()).clone(), exchange.prop(&&Value::Str("headers".into())).clone(), Value::Map({
-        let mut m = indexmap::IndexMap::new();
+    }).clone(), Value::Str("headers".into()), exchange.prop(&Value::Str("headers".into())).clone(), Value::Map({
+        let m = indexmap::IndexMap::new();
         m
     }).clone()]);
-    // assert!(ccxt::runtime::is_true(&(exchange.origin === '*')));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("substituteCommonCurrencyCodes".into())), &Value::Bool(true))))));
-    // assert!(ccxt::runtime::is_true(&(testSharedMethods.exchangeProp (exchange, 'quoteJsonNumbers') === true)));
-    // assert!(ccxt::runtime::is_true(&(testSharedMethods.exchangeProp (exchange, 'handleContentTypeApplicationZip') === false)));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("reduceFees".into())), &Value::Bool(true))))));
-    let mut fees: Value = Value::Map({
+    // assert!(exchange.origin === '*');
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("substituteCommonCurrencyCodes".into())).as_bool() == Some(true)));
+    // assert!(testSharedMethods.exchangeProp (exchange, 'quoteJsonNumbers') === true);
+    // assert!(testSharedMethods.exchangeProp (exchange, 'handleContentTypeApplicationZip') === false);
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("reduceFees".into())).as_bool() == Some(true)));
+    let fees: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("trading".to_string(), Value::Map({
     let mut m = indexmap::IndexMap::new();
@@ -317,11 +316,11 @@ fn helperTestProperties() {
         m.insert("tierBased".to_string(), Value::Null);
         m.insert("percentage".to_string(), Value::Null);
         m.insert("withdraw".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let m = indexmap::IndexMap::new();
     m
 }));
         m.insert("deposit".to_string(), Value::Map({
-    let mut m = indexmap::IndexMap::new();
+    let m = indexmap::IndexMap::new();
     m
 }));
     m
@@ -329,10 +328,10 @@ fn helperTestProperties() {
         m
     });
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("fees".into()).clone(), exchange.prop(&&Value::Str("fees".into())).clone(), fees.clone()]);
-    let mut status: Value = Value::Map({
+    }).clone(), Value::Str("fees".into()), exchange.prop(&Value::Str("fees".into())).clone(), fees]);
+    let status: Value = Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("status".to_string(), Value::Str("ok".into()));
             m.insert("updated".to_string(), Value::Null);
@@ -342,19 +341,19 @@ fn helperTestProperties() {
         m
     });
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("status".into()).clone(), exchange.prop(&&Value::Str("status".into())).clone(), status.clone()]);
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("timeout".into())).as_f64() == Some(10000.0)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_true(&exchange.prop(&&Value::Str("verbose".into())))))));
-    // assert!(ccxt::runtime::is_true(&(testSharedMethods.exchangeProp (exchange, 'newUpdates') === true))); // todo WS
-    assert!(ccxt::runtime::is_true(&(Value::Bool(!is_equal(&crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("reloadingMarkets".into())), &Value::Bool(true))))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("marketsLoading".into())) == Value::Null))));
+    }).clone(), Value::Str("status".into()), exchange.prop(&Value::Str("status".into())).clone(), status]);
+    assert!((exchange.prop(&Value::Str("timeout".into())).as_f64() == Some(10000.0)));
+    assert!(!(exchange.prop(&Value::Str("verbose".into())).as_bool() == Some(true)));
+    // assert!(testSharedMethods.exchangeProp (exchange, 'newUpdates') === true); // todo WS
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("reloadingMarkets".into())).as_bool() != Some(true)));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("marketsLoading".into())) == Value::Null));
     // undefined or false
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("version".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("name".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("exceptions".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("timeframes".into())) == Value::Null))));
+    assert!((exchange.prop(&Value::Str("version".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("name".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("exceptions".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("timeframes".into())) == Value::Null));
     // testSharedMethods.assertDeepEqual (exchange, {}, 'clients', testSharedMethods.exchangeProp (exchange, 'clients'), {}); // todo WS
     // testSharedMethods.assertDeepEqual (exchange, {}, 'streaming', testSharedMethods.exchangeProp (exchange, 'streaming'), {}); // todo WS
     //
@@ -362,71 +361,71 @@ fn helperTestProperties() {
     //
     // todo: remove initialization from GO
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("balance".into()).clone(), exchange.prop(&&Value::Str("balance".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    }).clone(), Value::Str("balance".into()), exchange.prop(&Value::Str("balance".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("bidsasks".into()).clone(), exchange.prop(&&Value::Str("bidsasks".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    }).clone(), Value::Str("bidsasks".into()), exchange.prop(&Value::Str("bidsasks".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("orderbooks".into()).clone(), exchange.prop(&&Value::Str("orderbooks".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    }).clone(), Value::Str("orderbooks".into()), exchange.prop(&Value::Str("orderbooks".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("tickers".into()).clone(), exchange.prop(&&Value::Str("tickers".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.prop(&&Value::Str("liquidations".into())), &Value::Null)))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("myLiquidations".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.prop(&&Value::Str("orders".into())), &Value::Null)))));
+    }).clone(), Value::Str("tickers".into()), exchange.prop(&Value::Str("tickers".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    assert!((exchange.prop(&Value::Str("liquidations".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("myLiquidations".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("orders".into())) == Value::Null));
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("trades".into()).clone(), exchange.prop(&&Value::Str("trades".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    }).clone(), Value::Str("trades".into()), exchange.prop(&Value::Str("trades".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("transactions".into()).clone(), exchange.prop(&&Value::Str("transactions".into())).clone(), exchange.create_safe_dictionary(&[]).clone()]);
+    }).clone(), Value::Str("transactions".into()), exchange.prop(&Value::Str("transactions".into())).clone(), exchange.create_safe_dictionary(&[]).clone()]);
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("ohlcvs".into()).clone(), exchange.prop(&&Value::Str("ohlcvs".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
-    assert!(ccxt::runtime::is_true(&(Value::Bool(crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("myTrades".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&(Value::Bool(is_equal(&exchange.prop(&&Value::Str("positions".into())), &Value::Null)))));
+    }).clone(), Value::Str("ohlcvs".into()), exchange.prop(&Value::Str("ohlcvs".into())).clone(), exchange.create_safe_dictionary(&[Value::Bool(true)]).clone()]);
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("myTrades".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("positions".into())) == Value::Null));
     //
     // common props
     //
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("markets".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((Value::Int(exchange.prop(&&Value::Str("symbols".into())).len() as i64).as_f64() == Some(0.0)))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("markets_by_id".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("ids".into())) == Value::Null))));
+    assert!((exchange.prop(&Value::Str("markets".into())) == Value::Null));
+    assert!((Value::Int(exchange.prop(&Value::Str("symbols".into())).len() as i64).as_f64() == Some(0.0)));
+    assert!((exchange.prop(&Value::Str("markets_by_id".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("ids".into())) == Value::Null));
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("currencies".into()).clone(), exchange.prop(&&Value::Str("currencies".into())).clone(), Value::Map({
-        let mut m = indexmap::IndexMap::new();
+    }).clone(), Value::Str("currencies".into()), exchange.prop(&Value::Str("currencies".into())).clone(), Value::Map({
+        let m = indexmap::IndexMap::new();
         m
     }).clone()]);
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("baseCurrencies".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("quoteCurrencies".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("currencies_by_id".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("codes".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((exchange.prop(&&Value::Str("accounts".into())) == Value::Null))));
-    assert!(ccxt::runtime::is_true(&((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("accountsById".into())) == Value::Null))));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("baseCurrencies".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("quoteCurrencies".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("currencies_by_id".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("codes".into())) == Value::Null));
+    assert!((exchange.prop(&Value::Str("accounts".into())) == Value::Null));
+    assert!((crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("accountsById".into())) == Value::Null));
     // @SKIP_END_GO
     crate::tests_support::shared::assert_deep_equal(&exchange.clone_self(), &[Value::Map({
-        let mut m = indexmap::IndexMap::new();
+        let m = indexmap::IndexMap::new();
         m
-    }).clone(), Value::Str("commonCurrencies".into()).clone(), crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("commonCurrencies".into())).clone(), Value::Map({
+    }).clone(), Value::Str("commonCurrencies".into()), crate::tests_support::shared::exchange_prop(&exchange.clone_self(), Value::Str("commonCurrencies".into())).clone(), Value::Map({
         let mut m = indexmap::IndexMap::new();
             m.insert("XBT".to_string(), Value::Str("BTC".into()));
             m.insert("BCHSV".to_string(), Value::Str("BSV".into()));
         m
     }).clone()]);
     // fetch history
-    let mut fetchHistoryCache: Value = exchange.get_fetch_cache();
-    assert!(ccxt::runtime::is_true(&((Value::Int(fetchHistoryCache.len() as i64).as_f64() == Some(0.0)))));
+    let fetchHistoryCache: Value = exchange.get_fetch_cache();
+    assert!((Value::Int(fetchHistoryCache.len() as i64).as_f64() == Some(0.0)));
 }
 pub fn testAfterConstructor() {
     // here should be added all needed tests

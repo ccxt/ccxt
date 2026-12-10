@@ -19,34 +19,24 @@ func newUuidV4() string {
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:32]
 }
 
-// BaseUID generates a new UUID and returns it as a string without dashes.
-func (this *BaseExchange) BaseUID() string {
-	return strings.ReplaceAll(newUuidV4(), "-", "")
-}
-
-// uuid2 generates a new UUID and returns it as a string.
-func (this *BaseExchange) Uuid2() string {
-	return newUuidV4()
-}
-
-// uuid is a wrapper for uuid2.
+// Uuid generates a new RFC 4122 version 4 UUID string.
 func (this *BaseExchange) Uuid() string {
 	return newUuidV4()
 }
 
-// uuid16 returns the first 16 characters of a UUID without dashes.
+// Uuid16 returns the first 16 characters of a UUID without dashes.
 func (this *BaseExchange) Uuid16() string {
-	return this.BaseUID()[:16]
+	return strings.ReplaceAll(newUuidV4(), "-", "")[:16]
 }
 
-// uuid22 returns the first 22 characters of a UUID without dashes.
+// Uuid22 returns the first 22 characters of a UUID without dashes.
 func (this *BaseExchange) Uuid22() string {
-	return this.BaseUID()[:22]
+	return strings.ReplaceAll(newUuidV4(), "-", "")[:22]
 }
 
 // strip trims whitespace from both ends of a string.
 func (this *BaseExchange) Strip(str any) string {
-	return strings.TrimSpace(derefScalar(str).(string))
+	return strings.TrimSpace(str.(string))
 }
 
 // capitalize capitalizes the first letter of a string.
