@@ -4624,6 +4624,8 @@ public class Hyperliquid extends HyperliquidApi
         Map<String, Object> statuses = new HashMap<String, Object>() {{
             put( "stop limit", "limit" );
             put( "stop market", "market" );
+            put( "take profit limit", "limit" );
+            put( "take profit market", "market" );
             put( "trailing stop market", "market" );
         }};
         return this.safeString(statuses, status, status);
