@@ -1780,6 +1780,12 @@ abstract class okxus extends \ccxt\async\okx {
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>
      */
+    public function private_get_affiliate_invitee_relation($params = array()) {
+        return $this->request('affiliate/invitee/relation', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
     public function private_get_affiliate_link_list($params = array()) {
         return $this->request('affiliate/link/list', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
@@ -4614,6 +4620,12 @@ abstract class okxus extends \ccxt\async\okx {
      */
     public function privateGetAffiliateInviteeList($params = array()) {
         return $this->request('affiliate/invitee/list', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
+    }
+    /**
+     * @return \React\Promise\PromiseInterface<array<string, mixed>>
+     */
+    public function privateGetAffiliateInviteeRelation($params = array()) {
+        return $this->request('affiliate/invitee/relation', array('private'), 'GET', $params, array("cost" => 3.3333333333333335));
     }
     /**
      * @return \React\Promise\PromiseInterface<array<string, mixed>>

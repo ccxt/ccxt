@@ -12,11 +12,16 @@ sys.path.append(root)
 # ----------------------------------------------------------------------------
 # -*- coding: utf-8 -*-
 
-
+from ccxt.base.decimal_to_precision import TICK_SIZE  # noqa E402
+from ccxt.base.decimal_to_precision import SIGNIFICANT_DIGITS  # noqa E402
 
 def test_after_construct(exchange, skipped_properties):
     if not ('networks' in skipped_properties):
         test_options_networks(exchange, skipped_properties)
+    # inArray instead of ===: precisionMode is a nullable int, and comparing it leaves an equality helper
+    # call in java that the test package cannot resolve
+    allowed_modes = [SIGNIFICANT_DIGITS, TICK_SIZE]
+    assert exchange.in_array(exchange.precisionMode, allowed_modes), 'exchange.precisionMode should be either SIGNIFICANT_DIGITS or TICK_SIZE'
     return True
 
 
@@ -38,12 +43,12 @@ def test_options_networks(exchange, skipped_properties):
         assert 'networksById' in exchange.options, 'exchange.options["networksById"] is not set'
         assert exchange.is_dictionary(exchange.options['networksById']), 'exchange.options["networksById"] is not a dict'
         #
-        network_codes = list(exchange.options['networks'].keys())
+        network_codes = list(networks.keys())
         # 3) ensure that the same network-id is not assigned to multiple networkCodes
         collected_network_ids = []
         for i in range(0, len(network_codes)):
             network_code = network_codes[i]
-            network_id = exchange.options['networks'][network_code]
+            network_id = networks[network_code]
             if not exchange.in_array(network_code, allowed_unified_aliases):
                 assert not exchange.in_array(network_id, collected_network_ids), 'exchange.options["networks"] should not contain multiple non-unified networkCodes (in the list of unified-networks) with the same networkId: "' + network_id + '"'
             collected_network_ids.append(network_id)
@@ -56,15 +61,16 @@ def test_options_networks(exchange, skipped_properties):
         # 5) test networkCodeToId & networkIdToCode
         for i in range(0, len(network_codes)):
             network_code = network_codes[i]
-            network_id = exchange.options['networks'][network_code]
+            network_id = networks[network_code]
             # check networkCodeToId
             network_id_converted = exchange.network_code_to_id(network_code)
             assert network_id == network_id_converted, 'exchange.networkCodeToId ("' + network_code + '")="' + network_id_converted + '" does not match exchange.options["networks"]["' + network_code + '"]="' + network_id + '"'
             # ensure it exists in networksById
-            assert network_id in exchange.options['networksById'], 'exchange.options["networksById"] does not contain networkId "' + network_id + '"'
+            networks_by_id = exchange.safe_dict(exchange.options, 'networksById', {})
+            assert network_id in networks_by_id, 'exchange.options["networksById"] does not contain networkId "' + network_id + '"'
             # ensure networkCode matches for networksById (however, it only works if one mapping is set)
             if not exchange.in_array(network_code, allowed_unified_aliases):
-                assert exchange.options['networksById'][network_id] == network_code, 'exchange.options["networksById"]["' + network_id + '"] value is not expected "' + network_code + '", but: "' + exchange.options['networksById'][network_id] + '"'
+                assert networks_by_id[network_id] == network_code, 'exchange.options["networksById"]["' + network_id + '"] value is not expected "' + network_code + '", but: "' + networks_by_id[network_id] + '"'
                 # check networkIdToCode conversion back
-                network_code_converted = exchange.network_id_to_code(network_id)
+                network_code_converted = exchange.network_id_to_code(network_id_converted)
                 assert network_code == network_code_converted, 'exchange.networkIdToCode ("' + network_id + '")="' + network_code_converted + '" does not match key "' + network_code + '" of exchange.options["networks"]'

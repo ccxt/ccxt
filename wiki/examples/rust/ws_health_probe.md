@@ -10,7 +10,13 @@
 use std::panic::AssertUnwindSafe;
 use std::time::Duration;
 
-use ccxt::{get_value, Value};
+use ccxt::value::KeyRead;
+use ccxt::Value;
+
+// the library dropped its untyped `get_value` helper; `KeyRead::read` is the same lookup
+fn get_value(v: &Value, key: &Value) -> Value {
+    v.read(key)
+}
 use ccxt_pro::{ExchangeVisitor, TypedExchange};
 use futures::stream::{self, StreamExt};
 use futures::FutureExt;

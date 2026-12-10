@@ -171,7 +171,7 @@ type UpdateIsolatedMarginMessage struct {
 	Type  string `json:"type" msgpack:"type"`
 	Asset int    `json:"asset" msgpack:"asset"`
 	IsBuy bool   `json:"isBuy" msgpack:"isBuy"`
-	Ntli  int    `json:"Ntli" msgpack:"Ntli"`
+	Ntli  int    `json:"ntli" msgpack:"ntli"`
 }
 
 type ReserveRequestWeightMessage struct {
@@ -215,6 +215,12 @@ type TwapCancelMessage struct {
 	Type string `json:"type" msgpack:"type"`
 	A    int    `json:"a" msgpack:"a"`
 	T    int    `json:"t" msgpack:"t"`
+}
+
+// Actions that only carry their type (noop, claimRewards)
+
+type TypeOnlyMessage struct {
+	Type string `json:"type" msgpack:"type"`
 }
 
 // TrailingStop message
@@ -326,14 +332,12 @@ func (this *BaseExchange) EthEncodeStructuredData(domain2 any, messageTypes2 any
 
 	val, ok := messageData["nonce"]
 	if ok {
-		// messageData["nonce"] = uint64(val.(int64))
-		messageData["nonce"] = (*math.HexOrDecimal256)(big.NewInt(derefScalar(val).(int64)))
+		messageData["nonce"] = (*math.HexOrDecimal256)(big.NewInt(val.(int64)))
 	}
 
 	val, ok = messageData["time"]
 	if ok {
-		// messageData["time"] = uint64(val.(int64))
-		messageData["time"] = (*math.HexOrDecimal256)(big.NewInt(derefScalar(val).(int64)))
+		messageData["time"] = (*math.HexOrDecimal256)(big.NewInt(val.(int64)))
 	}
 
 	domainTyped := apitypes.TypedDataDomain{
@@ -353,8 +357,8 @@ func (this *BaseExchange) EthEncodeStructuredData(domain2 any, messageTypes2 any
 		for i, type_ := range types {
 			typeMap := type_.(map[string]any)
 			messageTypesTyped[key][i] = apitypes.Type{
-				Name: derefScalar(typeMap["name"]).(string),
-				Type: derefScalar(typeMap["type"]).(string),
+				Name: typeMap["name"].(string),
+				Type: typeMap["type"].(string),
 			}
 		}
 	}
@@ -695,6 +699,15 @@ func (this *BaseExchange) Packb(data any) []uint8 {
 		}
 
 		return msgpackEncode(msg)
+	case "noop", "claimRewards":
+		var msg TypeOnlyMessage
+
+		err := decodeHyperliquidMessage(converted, &msg)
+		if err != nil {
+			panic(err)
+		}
+
+		return msgpackEncode(msg)
 	case "trailingStop":
 		var msg TrailingStopMessage
 
@@ -776,17 +789,23 @@ func SafeInt(v any) int64 {
 	}
 }
 
+type LighterSigner = *client.TxClient
+
 // it's necessary to load lighter library in python
 // we create client with the given api credential in this function
-func (this *BaseExchange) LoadLighterLibraryAsync(path any, chainId any, privateKey any, apiKeyIndex any, accountIndex any, createClient bool) <-chan AsyncResult[any] {
-	ch := make(chan AsyncResult[any])
+func (this *BaseExchange) LoadLighterLibraryAsync(path *string, chainId any, privateKey any, apiKeyIndex int64, accountIndex int64, createClient bool) <-chan AsyncResult[LighterSigner] {
+	ch := make(chan AsyncResult[LighterSigner])
 	go func() {
-		ch <- AsyncResult[any]{Value: this.loadLighterLibraryHelper(derefScalar(path).(string), uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)), createClient)}
+		pathStr := ""
+		if path != nil {
+			pathStr = *path
+		}
+		ch <- AsyncResult[LighterSigner]{Value: this.loadLighterLibraryHelper(pathStr, uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(apiKeyIndex), accountIndex, createClient)}
 	}()
 	return ch
 }
 
-func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64, createClient bool) any {
+func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64, createClient bool) LighterSigner {
 	if createClient {
 		txClient := this.lighterCreateClient(nil, chainId, privateKey, apiKeyIndex, accountIndex)
 		return txClient
@@ -794,11 +813,11 @@ func (this *BaseExchange) loadLighterLibraryHelper(path string, chainId uint32, 
 	return nil
 }
 
-func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey any, apiKeyIndex any, accountIndex any) any {
-	return this.lighterCreateClient(signer, uint32(SafeInt(chainId)), derefScalar(privateKey).(string), uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)))
+func (this *BaseExchange) LighterCreateClient(signer any, chainId any, privateKey string, apiKeyIndex any, accountIndex any) LighterSigner {
+	return this.lighterCreateClient(signer, uint32(SafeInt(chainId)), privateKey, uint8(SafeInt(apiKeyIndex)), int64(SafeInt(accountIndex)))
 }
 
-func (this *BaseExchange) lighterCreateClient(signer any, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64) any {
+func (this *BaseExchange) lighterCreateClient(signer any, chainId uint32, privateKey string, apiKeyIndex uint8, accountIndex int64) LighterSigner {
 	url := this.ImplodeHostname(this.UrlsApi["public"])
 
 	httpClient := http.NewClient(url)
@@ -833,11 +852,11 @@ func (this *BaseExchange) lighterL2TxAttr(integratorAccountIndex int64, integrat
 	return l2TxAttr
 }
 
-func (this *BaseExchange) LighterSignCreateGroupedOrders(signer any, request any) any {
+func (this *BaseExchange) LighterSignCreateGroupedOrders(signer any, request any) []any {
 	return this.lighterSignCreateGroupedOrders(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignCreateGroupedOrders(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignCreateGroupedOrders(signer *client.TxClient, request map[string]any) []any {
 	ordersRaw, ok := request["orders"]
 	if !ok {
 		panic("Missing 'orders' in request")
@@ -905,11 +924,11 @@ func (this *BaseExchange) lighterSignCreateGroupedOrders(signer *client.TxClient
 	return res
 }
 
-func (this *BaseExchange) LighterSignCreateOrder(signer any, request any) any {
+func (this *BaseExchange) LighterSignCreateOrder(signer any, request any) []any {
 	return this.lighterSignCreateOrder(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignCreateOrder(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignCreateOrder(signer *client.TxClient, request map[string]any) []any {
 	orderExpiry := int64(SafeInt(request["order_expiry"]))
 	if orderExpiry == -1 {
 		orderExpiry = time.Now().Add(time.Hour * 24 * 28).UnixMilli() // 28 days
@@ -951,11 +970,11 @@ func (this *BaseExchange) lighterSignCreateOrder(signer *client.TxClient, reques
 	return res
 }
 
-func (this *BaseExchange) LighterSignCancelOrder(signer any, request any) any {
+func (this *BaseExchange) LighterSignCancelOrder(signer any, request any) []any {
 	return this.lighterSignCancelOrder(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignCancelOrder(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignCancelOrder(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.CancelOrderTxReq{
 		MarketIndex: int16(SafeInt(request["market_index"])),
 		Index:       int64(SafeInt(request["order_index"])),
@@ -982,11 +1001,11 @@ func (this *BaseExchange) lighterSignCancelOrder(signer *client.TxClient, reques
 	return res
 }
 
-func (this *BaseExchange) LighterSignWithdraw(signer any, request any) any {
+func (this *BaseExchange) LighterSignWithdraw(signer any, request any) []any {
 	return this.lighterSignWithdraw(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignWithdraw(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignWithdraw(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.WithdrawTxReq{
 		AssetIndex: int16(SafeInt(request["asset_index"])),
 		RouteType:  uint8(SafeInt(request["route_type"])),
@@ -1014,11 +1033,11 @@ func (this *BaseExchange) lighterSignWithdraw(signer *client.TxClient, request m
 	return res
 }
 
-func (this *BaseExchange) LighterSignCreateSubAccount(signer any, request any) any {
+func (this *BaseExchange) LighterSignCreateSubAccount(signer any, request any) []any {
 	return this.lighterSignCreateSubAccount(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignCreateSubAccount(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignCreateSubAccount(signer *client.TxClient, request map[string]any) []any {
 	nonce := int64(SafeInt(request["nonce"]))
 	l2TxAttr := this.lighterL2TxAttr(0, uint32(0), uint32(0), uint8(1))
 	ops := &types.TransactOpts{
@@ -1041,11 +1060,11 @@ func (this *BaseExchange) lighterSignCreateSubAccount(signer *client.TxClient, r
 	return res
 }
 
-func (this *BaseExchange) LighterSignCancelAllOrders(signer any, request any) any {
+func (this *BaseExchange) LighterSignCancelAllOrders(signer any, request any) []any {
 	return this.lighterSignCancelAllOrders(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignCancelAllOrders(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignCancelAllOrders(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.CancelAllOrdersTxReq{
 		TimeInForce: uint8(SafeInt(request["time_in_force"])),
 		Time:        int64(SafeInt(request["time"])),
@@ -1072,11 +1091,11 @@ func (this *BaseExchange) lighterSignCancelAllOrders(signer *client.TxClient, re
 	return res
 }
 
-func (this *BaseExchange) LighterSignModifyOrder(signer any, request any) any {
+func (this *BaseExchange) LighterSignModifyOrder(signer any, request any) []any {
 	return this.lighterSignModifyOrder(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignModifyOrder(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignModifyOrder(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.ModifyOrderTxReq{
 		MarketIndex:  int16(SafeInt(request["market_index"])),
 		Index:        int64(SafeInt(request["index"])),
@@ -1106,11 +1125,11 @@ func (this *BaseExchange) lighterSignModifyOrder(signer *client.TxClient, reques
 	return res
 }
 
-func (this *BaseExchange) LighterSignTransfer(signer any, request any) any {
+func (this *BaseExchange) LighterSignTransfer(signer any, request any) []any {
 	return this.lighterSignTransfer(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignTransfer(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignTransfer(signer *client.TxClient, request map[string]any) []any {
 	var memoArr [32]byte
 	bs := []byte(derefScalar(request["memo"]).(string))
 	if len(bs) != 32 {
@@ -1150,11 +1169,11 @@ func (this *BaseExchange) lighterSignTransfer(signer *client.TxClient, request m
 	return res
 }
 
-func (this *BaseExchange) LighterSignUpdateLeverage(signer any, request any) any {
+func (this *BaseExchange) LighterSignUpdateLeverage(signer any, request any) []any {
 	return this.lighterSignUpdateLeverage(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignUpdateLeverage(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignUpdateLeverage(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.UpdateLeverageTxReq{
 		MarketIndex:           int16(SafeInt(request["market_index"])),
 		InitialMarginFraction: uint16(SafeInt(request["initial_margin_fraction"])),
@@ -1197,11 +1216,11 @@ func (this *BaseExchange) lighterCreateAuthToken(signer *client.TxClient, reques
 	return auth
 }
 
-func (this *BaseExchange) LighterSignUpdateMargin(signer any, request any) any {
+func (this *BaseExchange) LighterSignUpdateMargin(signer any, request any) []any {
 	return this.lighterSignUpdateMargin(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignUpdateMargin(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignUpdateMargin(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.UpdateMarginTxReq{
 		MarketIndex: int16(SafeInt(request["market_index"])),
 		USDCAmount:  int64(SafeInt(request["usdc_amount"])),
@@ -1229,11 +1248,11 @@ func (this *BaseExchange) lighterSignUpdateMargin(signer *client.TxClient, reque
 	return res
 }
 
-func (this *BaseExchange) LighterSignApproveIntegrator(signer any, request any) any {
+func (this *BaseExchange) LighterSignApproveIntegrator(signer any, request any) []any {
 	return this.lighterSignApproveIntegrator(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignApproveIntegrator(signer *client.TxClient, request map[string]any) any {
+func (this *BaseExchange) lighterSignApproveIntegrator(signer *client.TxClient, request map[string]any) []any {
 	tx := &types.ApproveIntegratorTxReq{
 		IntegratorAccountIndex: int64(SafeInt(request["integrator_account_index"])),
 		MaxPerpsTakerFee:       uint32(SafeInt(request["integrator_taker_fee"])),
@@ -1265,20 +1284,17 @@ func (this *BaseExchange) lighterSignApproveIntegrator(signer *client.TxClient, 
 	return res
 }
 
-func (this *BaseExchange) LighterGenerateApiKey(signer any) any {
+func (this *BaseExchange) LighterGenerateApiKey(signer any) []string {
 	privateKey, publicKey, _ := client.GenerateAPIKey()
-	res := make([]any, 0)
-	res = append(res, privateKey)
-	res = append(res, publicKey)
-	return res
+	return []string{privateKey, publicKey}
 }
 
-func (this *BaseExchange) LighterSignChangePubkey(signer any, request any) any {
+func (this *BaseExchange) LighterSignChangePubkey(signer any, request any) []any {
 	return this.lighterSignChangePubkey(signer.(*client.TxClient), request.(map[string]any))
 }
 
-func (this *BaseExchange) lighterSignChangePubkey(signer *client.TxClient, request map[string]any) any {
-	decPubkey, err := hexutil.Decode(derefScalar(request["pubkey"]).(string))
+func (this *BaseExchange) lighterSignChangePubkey(signer *client.TxClient, request map[string]any) []any {
+	decPubkey, err := hexutil.Decode(request["pubkey"].(string))
 	if err != nil {
 		panic(err)
 	}
@@ -1369,7 +1385,7 @@ func BuildTypedDataFromJS(primaryType string, domain map[string]any, rawTypes ma
 		return apitypes.TypedData{}, err
 	}
 
-	normalizedMsg, err := normalizeTypedMessage(typedTypes, primaryType, rawMessage)
+	normalizedMsg, err := normalizeStruct(typedTypes, primaryType, rawMessage)
 	if err != nil {
 		return apitypes.TypedData{}, err
 	}
@@ -1484,19 +1500,16 @@ func toTypedDataDomain(domain map[string]any) (apitypes.TypedDataDomain, error) 
 	if domain == nil {
 		return d, nil
 	}
-	// domain fields arrive from generated exchange code, where Safe* now yields
-	// pointer-carried scalars; a raw type assertion would silently drop them and
-	// geth would then report the field as '<nil>' during hashing
-	if v, ok := derefScalar(domain["name"]).(string); ok {
+	if v, ok := SafeValue(domain, "name", nil).(string); ok {
 		d.Name = v
 	}
-	if v, ok := derefScalar(domain["version"]).(string); ok {
+	if v, ok := SafeValue(domain, "version", nil).(string); ok {
 		d.Version = v
 	}
-	if v, ok := derefScalar(domain["verifyingContract"]).(string); ok {
+	if v, ok := SafeValue(domain, "verifyingContract", nil).(string); ok {
 		d.VerifyingContract = v
 	}
-	if v, ok := domain["chainId"]; ok && derefScalar(v) != nil {
+	if v := SafeValue(domain, "chainId", nil); v != nil {
 		bi, err := toBigInt(v)
 		if err != nil {
 			return d, fmt.Errorf("chainId: %w", err)
@@ -1506,17 +1519,9 @@ func toTypedDataDomain(domain map[string]any) (apitypes.TypedDataDomain, error) 
 	return d, nil
 }
 
-func normalizeTypedMessage(types map[string][]apitypes.Type, primaryType string, value any) (apitypes.TypedDataMessage, error) {
-	structVal, err := normalizeStruct(types, primaryType, value)
-	if err != nil {
-		return nil, err
-	}
-	return structVal, nil
-}
-
 func normalizeStruct(types map[string][]apitypes.Type, typeName string, value any) (apitypes.TypedDataMessage, error) {
-	obj, ok := derefScalar(value).(map[string]any)
-	if !ok {
+	obj, ok := value.(map[string]any)
+	if !ok || obj == nil {
 		return nil, fmt.Errorf("value for %s must be object", typeName)
 	}
 	fields, ok := types[typeName]

@@ -163,7 +163,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'trade:' . $market['symbol'];
         }
-        $trades = Async\await($this->watch_public_multiple('trade', $markets, $messageHashes, $params));
+        $trades = Async\await($this->watch_public_multiple('trade', $markets, $messageHashes, null, $params));
         $first = $this->safe_dict($trades, 0);
         $tradeSymbol = $this->safe_string($first, 'symbol');
         $limitResolved = $limit;
@@ -200,7 +200,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'trade:' . $market['symbol'];
         }
-        return Async\await($this->un_watch_public_multiple('trade', $markets, $messageHashes, $params));
+        return Async\await($this->un_watch_public_multiple('trade', $markets, $messageHashes, null, $params));
     }
 
     public function watch_order_book(string $symbol, ?int $limit = null, $params = array()): PromiseInterface {
@@ -281,7 +281,7 @@ class nado extends \ccxt\async\nado {
                 $this->orderbooks[$market['symbol']] = $this->order_book($snapshot, $limit);
             }
         }
-        $orderbook = Async\await($this->watch_public_multiple('book_depth', $markets, $messageHashes, $params));
+        $orderbook = Async\await($this->watch_public_multiple('book_depth', $markets, $messageHashes, null, $params));
         return $orderbook->limit();
     }
 
@@ -312,7 +312,7 @@ class nado extends \ccxt\async\nado {
             $markets[] = $market;
             $messageHashes[] = 'orderbook:' . $market['symbol'];
         }
-        return Async\await($this->un_watch_public_multiple('book_depth', $markets, $messageHashes, $params));
+        return Async\await($this->un_watch_public_multiple('book_depth', $markets, $messageHashes, null, $params));
     }
 
     public function watch_ohlcv(string $symbol, string $timeframe = '1m', ?int $since = null, ?int $limit = null, $params = array()): PromiseInterface {
@@ -382,7 +382,7 @@ class nado extends \ccxt\async\nado {
                 'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
             ), $params);
         }
-        list($resultSymbol, $resultTimeframe, $stored) = Async\await($this->watch_public_multiple('latest_candlestick', $markets, $messageHashes, $params, $subscriptionParams));
+        list($resultSymbol, $resultTimeframe, $stored) = Async\await($this->watch_public_multiple('latest_candlestick', $markets, $messageHashes, $subscriptionParams, $params));
         $limitResolved = $limit;
         if ($this->newUpdates) {
             $limitResolved = $stored->getLimit($resultSymbol, $limit);
@@ -443,7 +443,7 @@ class nado extends \ccxt\async\nado {
                 'granularity' => $this->safe_integer($this->timeframes, $timeframe, $this->parse_timeframe($timeframe)),
             ), $params);
         }
-        return Async\await($this->un_watch_public_multiple('latest_candlestick', $markets, $messageHashes, $params, $subscriptionParams));
+        return Async\await($this->un_watch_public_multiple('latest_candlestick', $markets, $messageHashes, $subscriptionParams, $params));
     }
 
     public function watch_ticker(string $symbol, $params = array()): PromiseInterface {
@@ -1155,7 +1155,7 @@ class nado extends \ccxt\async\nado {
         $stream = array(
             'type' => $streamType,
         );
-        if ($market !== null) {
+        if ($this->safe_string($market, 'id') !== null) {
             $stream['product_id'] = $this->parse_to_int($this->safe_string($market, 'id'));
         }
         $request = array(
@@ -1306,11 +1306,11 @@ class nado extends \ccxt\async\nado {
         );
     }
 
-    public function watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
-        return Async\async(self::do_watch_public_multiple(...))($streamType, $markets, $messageHashes, $params, $subscriptionParams);
+    public function watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()) {
+        return Async\async(self::do_watch_public_multiple(...))($streamType, $markets, $messageHashes, $subscriptionParams, $params);
     }
 
-    private function do_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
+    private function do_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()) {
         $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
         $client = $this->client($url);
         for ($i = 0; $i < count($messageHashes); $i++) {
@@ -1359,11 +1359,11 @@ class nado extends \ccxt\async\nado {
         return Async\await($this->watch($url, $unsubscribeHash, $request, $unsubscribeHash, $subscription));
     }
 
-    public function un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null): PromiseInterface {
-        return Async\async(self::do_un_watch_public_multiple(...))($streamType, $markets, $messageHashes, $params, $subscriptionParams);
+    public function un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()): PromiseInterface {
+        return Async\async(self::do_un_watch_public_multiple(...))($streamType, $markets, $messageHashes, $subscriptionParams, $params);
     }
 
-    private function do_un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, $params = array(), ?array $subscriptionParams = null) {
+    private function do_un_watch_public_multiple(?string $streamType, array $markets, array $messageHashes, ?array $subscriptionParams, $params = array()) {
         $url = $this->safe_string($this->urls['api']['ws'], 'subscriptions');
         $client = $this->client($url);
         for ($i = 0; $i < count($messageHashes); $i++) {
@@ -1541,7 +1541,7 @@ class nado extends \ccxt\async\nado {
         $marketId = $this->safe_string($message, 'product_id');
         $market = $this->safe_market($marketId);
         $symbol = $this->safe_string($market, 'symbol', '');
-        $granularity = $this->safe_integer($message, 'granularity');
+        $granularity = $this->safe_string($message, 'granularity');
         $timeframe = $this->find_timeframe($granularity);
         if ($timeframe === null) {
             return;
@@ -1797,7 +1797,7 @@ class nado extends \ccxt\async\nado {
                     'bid' => $this->parseX18($bid),
                     'info' => $bbo,
                 ), $market);
-                $symbol = $market['symbol'];
+                $symbol = $this->safe_string($market, 'symbol', '');
                 $result[$symbol] = $ticker;
             }
         }
@@ -1948,12 +1948,11 @@ class nado extends \ccxt\async\nado {
         $subscriptions = is_array($client->subscriptions) ? array_keys($client->subscriptions) : array();
         for ($i = 0; $i < count($subscriptions); $i++) {
             $unsubscribeHash = $subscriptions[$i];
-            $subscription = $this->safe_dict($client->subscriptions, $unsubscribeHash);
-            $subscriptionId = $this->safe_string($subscription, 'id');
+            $subscriptionId = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'id');
             if ($subscriptionId !== $id) {
                 continue;
             }
-            $messageHash = $this->safe_string($subscription, 'messageHash');
+            $messageHash = $this->safe_string($this->safe_dict($client->subscriptions, $unsubscribeHash), 'messageHash');
             if ($messageHash !== null) {
                 $this->clean_unsubscription($client, $messageHash, $unsubscribeHash);
                 $this->handle_unsubscription_cache($messageHash);
@@ -1978,8 +1977,12 @@ class nado extends \ccxt\async\nado {
             $parts = explode(':', $messageHash);
             $timeframe = $this->safe_string($parts, 1);
             $symbol = $this->safe_string($parts, 2);
-            if (($symbol !== null) && ($timeframe !== null) && (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) && (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol]))) {
-                unset($this->ohlcvs[$symbol][$timeframe]);
+            if (($symbol !== null) && ($timeframe !== null)) {
+                if (is_array($this->ohlcvs) && array_key_exists($symbol ?? '', $this->ohlcvs)) {
+                    if (is_array($this->ohlcvs[$symbol]) && array_key_exists($timeframe ?? '', $this->ohlcvs[$symbol])) {
+                        unset($this->ohlcvs[$symbol][$timeframe]);
+                    }
+                }
             }
         } elseif (mb_strpos($messageHash, 'ticker:') === 0) {
             $symbol = str_replace('ticker:', '', $messageHash);
@@ -2042,7 +2045,7 @@ class nado extends \ccxt\async\nado {
         return $message;
     }
 
-    public function handle_error_message(Client $client, array $message): ?bool {
+    public function handle_error_message(Client $client, array $message): bool {
         $error = $this->safe_value($message, 'error');
         $status = $this->safe_string($message, 'status');
         if (($error === null) && ($status !== 'failure')) {

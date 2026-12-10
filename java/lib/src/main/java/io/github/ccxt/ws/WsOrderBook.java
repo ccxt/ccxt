@@ -34,8 +34,8 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
     public final List<Object> cache = new ArrayList<>();
 
     // ─── Map view (C# parity) ───
-    // the generated isDictionary() is `instanceof java.util.Map` (see the Helpers.isObject
-    // rationale for why transpiled checks are strict); C#'s OrderBook satisfies IDictionary,
+    // the generated isDictionary() is `instanceof java.util.Map` (transpiled checks are
+    // strict); C#'s OrderBook satisfies IDictionary,
     // Java must too or shared structure tests fail with "entry is not a dict",
     // see https://github.com/ccxt/ccxt/issues/29595 and https://github.com/ccxt/ccxt/pull/29594
     private static final List<String> BASE_KEYS = List.of(
@@ -206,9 +206,7 @@ public class WsOrderBook extends java.util.AbstractMap<String, Object> {
     /** Map view of the orderbook; asks/bids are snapshot copies so callers can iterate
      *  without racing the WsClient thread that keeps applying deltas to the live sides.
      *  Synchronized so the scalar fields (timestamp/datetime/nonce/symbol) are read
-     *  atomically as a group — pairs with Helpers.addElementToObject's reflective
-     *  branch, which takes the same monitor when an exchange handler does e.g.
-     *  `addElementToObject(orderbook, "timestamp", ts)` and then `... "datetime", iso`. */
+     *  atomically as a group — pairs with synchronized Map.put writes on the orderbook. */
     public synchronized Map<String, Object> toMap() {
         Map<String, Object> result = new HashMap<>();
         result.put("asks", this.asks.snapshot());

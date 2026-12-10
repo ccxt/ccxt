@@ -3,8 +3,6 @@
 
 package io.github.ccxt.types;
 
-import java.util.Map;
-
 public final class Balance extends TypedMap {
     public Double free;
     public Double used;
@@ -14,10 +12,9 @@ public final class Balance extends TypedMap {
     @SuppressWarnings("unchecked")
     public Balance(Object raw) {
         super(raw);
-        Map<String, Object> data = TypeHelper.toMap(raw);
-        this.free = TypeHelper.safeFloat(data, "free");
-        this.used = TypeHelper.safeFloat(data, "used");
-        this.total = TypeHelper.safeFloat(data, "total");
-        this.debt = TypeHelper.safeFloat(data, "debt");
+        this.free = TypeHelper.safeFloat(this.raw, "free");
+        this.used = TypeHelper.safeFloat(this.raw, "used");
+        this.total = TypeHelper.safeFloat(this.raw, "total");
+        this.debt = TypeHelper.safeFloat(this.raw, "debt");
     }
 }

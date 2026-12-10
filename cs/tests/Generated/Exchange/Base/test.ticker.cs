@@ -7,13 +7,13 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    public static void testTicker(BaseExchange exchange, object skippedProperties, object method, object entry, object symbol)
+    public static void testTicker(BaseExchange exchange, IDictionary<string, object> skippedProperties, object method, object entry, object symbol)
     {
         // prediction outcomes are keyed by an outcome handle (not a `symbol`) and trade thin 0..1
         // books where bid==ask and a stale `last` far from the median are normal — skip the
         // crypto-oriented price-relationship checks for them. the PredictionTicker type also
         // omits vwap/previousClose entirely, so their presence must not be asserted
-        if (isTrue(exchange.safeBool(exchange.has, "prediction", false)))
+        if ((exchange.safeBool(exchange.has, "prediction", false) == true))
         {
             skippedProperties = exchange.extend(new Dictionary<string, object>() {
                 { "symbol", true },
@@ -49,14 +49,14 @@ public partial class testMainClass : BaseTest
         // todo: atm, many exchanges fail, so temporarily decrease stict mode
         List<object> emptyAllowedFor = new List<object>() {"timestamp", "datetime", "open", "high", "low", "close", "last", "baseVolume", "quoteVolume", "previousClose", "bidVolume", "askVolume", "vwap", "change", "percentage", "average"};
         // trick csharp-transpiler for string
-        if (!isTrue((((object)method).ToString().Contains("BidsAsks"))))
+        if (!(((object)method).ToString().Contains("BidsAsks")))
         {
             emptyAllowedFor.Add("bid");
             emptyAllowedFor.Add("ask");
         }
         testSharedMethods.assertStructure(exchange, skippedProperties, method, entry, format, emptyAllowedFor);
         testSharedMethods.assertTimestampAndDatetime(exchange, skippedProperties, method, entry);
-        object logText = testSharedMethods.logTemplate(exchange, method, entry);
+        string logText = testSharedMethods.logTemplate(exchange, method, entry);
         // check market
         IDictionary<string, object> market = null;
         bool isUnrecognizedSymbol = false;
@@ -64,7 +64,7 @@ public partial class testMainClass : BaseTest
         object symbolForMarket = ((symbol != null)) ? symbol : exchange.safeString(entry, "symbol");
         if ((symbolForMarket != null))
         {
-            if ((!isEqual(exchange.markets, null)) && (inOp(exchange.markets, symbolForMarket)))
+            if (((exchange.markets != null)) && ((exchange.markets != null && symbolForMarket is string inOpKey0 && exchange.markets.ContainsKey(inOpKey0))))
             {
                 market = exchange.market(symbolForMarket);
             } else
@@ -73,14 +73,14 @@ public partial class testMainClass : BaseTest
             }
         }
         // temp todo: skip inactive markets for now, as they sometimes have weird values and causing issues:
-        if (!(inOp(skippedProperties, "checkInactiveMarkets")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("checkInactiveMarkets"))))
         {
             if ((market != null) && (((market.ContainsKey("active") ? market["active"] : null) as bool?) == false))
             {
                 return;
             }
         }
-        if (inOp(skippedProperties, "skipNonActiveMarkets"))
+        if ((skippedProperties != null && skippedProperties.ContainsKey("skipNonActiveMarkets")))
         {
             if ((market == null) || ((((market.ContainsKey("active") ? market["active"] : null) as bool?) != true)))
             {
@@ -88,9 +88,9 @@ public partial class testMainClass : BaseTest
             }
         }
         // only check "above zero" values if exchange is not supposed to have exotic index markets
-        bool isStandardMarket = ((market != null) && isTrue(exchange.inArray((market.ContainsKey("type") ? market["type"] : null), new List<object>() {"spot", "swap", "future", "option"})));
+        bool isStandardMarket = ((market != null) && exchange.inArray((market.ContainsKey("type") ? market["type"] : null), new List<object>() {"spot", "swap", "future", "option"}));
         bool valuesShouldBePositive = isStandardMarket; // || (market === undefined) atm, no check for index markets
-        if (valuesShouldBePositive && !(inOp(skippedProperties, "positiveValues")))
+        if (valuesShouldBePositive && !((skippedProperties != null && skippedProperties.ContainsKey("positiveValues"))))
         {
             testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "open", "0");
             testSharedMethods.assertGreater(exchange, skippedProperties, method, entry, "high", "0");
@@ -122,7 +122,7 @@ public partial class testMainClass : BaseTest
         object low = exchange.omitZero(exchange.safeString(entry, "low"));
         object open = exchange.omitZero(exchange.safeString(entry, "open"));
         object close = exchange.omitZero(exchange.safeString(entry, "close"));
-        if (!(inOp(skippedProperties, "compareQuoteVolumeBaseVolume")))
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("compareQuoteVolumeBaseVolume"))))
         {
             // assert (baseVolumeDefined === quoteVolumeDefined, 'baseVolume or quoteVolume should be either both defined or both undefined' + logText); // No, exchanges might not report both values
             // skip the quoteVolume/baseVolume identity for inverse (coin-margined) contracts: their
@@ -161,7 +161,7 @@ public partial class testMainClass : BaseTest
                 // each side - big enough to forgive rounding, far too small to
                 // hide a real bug like mismatched units or a wrong-field parse
                 int quoteVolumeDecimals = exchange.precisionFromString(quoteVolume);
-                string? quoteQuantum = exchange.parsePrecision(exchange.numberToString(quoteVolumeDecimals));
+                string? quoteQuantum = exchange.parsePrecision(((string)exchange.numberToString(quoteVolumeDecimals)));
                 baseLow = Precise.stringSub(baseLow, quoteQuantum);
                 baseHigh = Precise.stringAdd(baseHigh, quoteQuantum);
                 assert(Precise.stringGe(quoteVolume, baseLow), ("quoteVolume should be => baseVolume * low" + (logText)));
@@ -175,7 +175,7 @@ public partial class testMainClass : BaseTest
         // percentage is `(change/open) * 100`
         string? changeString = exchange.safeString(entry, "change");
         string? percentageString = exchange.safeString(entry, "percentage");
-        if (((changeString != null)) && ((open != null)) && ((close != null)) && !(inOp(skippedProperties, "compareChange")))
+        if (((changeString != null)) && ((open != null)) && ((close != null)) && !((skippedProperties != null && skippedProperties.ContainsKey("compareChange"))))
         {
             // the window is the larger of two roundings: float residue on a change
             // safeTicker derived, which needs a part per million of the price, and an
@@ -189,7 +189,7 @@ public partial class testMainClass : BaseTest
             string? changeWindow = pricePart;
             if (changeDecimals >= 0)
             {
-                string? changeQuantum = exchange.parsePrecision(exchange.numberToString(changeDecimals));
+                string? changeQuantum = exchange.parsePrecision(((string)exchange.numberToString(changeDecimals)));
                 // a change of "0" prints no decimals, so its apparent step is a whole unit
                 // and accepts anything on a micro-priced asset. a per cent of the price
                 // caps it, and covers whole units on a price in the tens of thousands
@@ -200,7 +200,7 @@ public partial class testMainClass : BaseTest
             string? difference = Precise.stringAbs(Precise.stringSub(changeString, Precise.stringSub(close, open)));
             assert(Precise.stringLe(difference, changeWindow), ("`change` should be `last - open`" + (logText)));
         }
-        if (((changeString != null)) && ((percentageString != null)) && ((open != null)) && !(inOp(skippedProperties, "comparePercentage")))
+        if (((changeString != null)) && ((percentageString != null)) && ((open != null)) && !((skippedProperties != null && skippedProperties.ContainsKey("comparePercentage"))))
         {
             string? derived = Precise.stringMul(Precise.stringDiv(changeString, open), "100");
             // exchanges round the percentage, so allow one part in fifty of the derived
@@ -212,7 +212,7 @@ public partial class testMainClass : BaseTest
             assert(Precise.stringLe(gap, allowed), ("`percentage` should be `(change/open) * 100`" + (logText)));
         }
         // open and close should be between High & Low
-        if ((high != null) && (low != null) && !(inOp(skippedProperties, "compareOHLC")))
+        if ((high != null) && (low != null) && !((skippedProperties != null && skippedProperties.ContainsKey("compareOHLC"))))
         {
             if ((open != null))
             {
@@ -248,14 +248,14 @@ public partial class testMainClass : BaseTest
         }
         string? askString = exchange.safeString(entry, "ask");
         string? bidString = exchange.safeString(entry, "bid");
-        if (((askString != null)) && ((bidString != null)) && !(inOp(skippedProperties, "spread")))
+        if (((askString != null)) && ((bidString != null)) && !((skippedProperties != null && skippedProperties.ContainsKey("spread"))))
         {
             // greater-or-equal: a locked book (bid == ask) is legitimate on thin markets, only a crossed book (ask < bid) is anomalous
             testSharedMethods.assertGreaterOrEqual(exchange, skippedProperties, method, entry, "ask", ((string)exchange.safeString(entry, "bid")));
         }
         // last price should be within 1% of the bid/ask median price, but let's check only targeted fetchTicker (where tests use major pair like BTC/USDT) to ensure the precision
         string allowedPercentageVariation = "0.01";
-        if (isFetchTickerCalled && (lastString != null) && (bidString != null) && (askString != null) && !(inOp(skippedProperties, "lastBetweenBidAsk")))
+        if (isFetchTickerCalled && (lastString != null) && (bidString != null) && (askString != null) && !((skippedProperties != null && skippedProperties.ContainsKey("lastBetweenBidAsk"))))
         {
             string? medianPrice = Precise.stringDiv(Precise.stringAdd(bidString, askString), "2");
             string? medianLow = Precise.stringMul(medianPrice, Precise.stringSub("1", allowedPercentageVariation));
@@ -272,7 +272,7 @@ public partial class testMainClass : BaseTest
         // intrinsic). the floors stay: a long option cannot lose more than its
         // premium, so percentage >= -100 and change >= -open hold for options too
         bool? isOptionMarket = exchange.safeBool(market, "option", false);
-        if (!(inOp(skippedProperties, "maxIncrease")) && !isUnrecognizedSymbol)
+        if (!((skippedProperties != null && skippedProperties.ContainsKey("maxIncrease"))) && !isUnrecognizedSymbol)
         {
             //
             // percentage

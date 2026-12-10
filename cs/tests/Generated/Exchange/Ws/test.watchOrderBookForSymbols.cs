@@ -8,7 +8,7 @@ namespace Tests;
 
 public partial class testMainClass : BaseTest
 {
-    async static public Task<object> testWatchOrderBookForSymbols(Exchange exchange, object skippedProperties, IList<object> symbols)
+    async static public Task<object> testWatchOrderBookForSymbols(Exchange exchange, IDictionary<string, object> skippedProperties, IList<object> symbols)
     {
         string method = "watchOrderBookForSymbols";
         // as in `watchOrderBook`, a pending subscription can not be cancelled, so the
@@ -29,7 +29,7 @@ public partial class testMainClass : BaseTest
             } catch(Exception e)
             {
                 // interim workaround for InvalidNonce raised by the c# runtime
-                if (!isTrue(testSharedMethods.isTemporaryFailure(e)) && !(e is InvalidNonce))
+                if (!testSharedMethods.isTemporaryFailure(e) && !(e is InvalidNonce))
                 {
                     throw e;
                 }

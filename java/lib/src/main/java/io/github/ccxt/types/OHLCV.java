@@ -13,11 +13,11 @@ public final class OHLCV extends TypedList {
 
     public OHLCV(Object raw) {
         super(raw);
-        this.timestamp = TypeHelper.safeIntegerAt(raw, 0);
-        this.open = TypeHelper.safeFloatAt(raw, 1);
-        this.high = TypeHelper.safeFloatAt(raw, 2);
-        this.low = TypeHelper.safeFloatAt(raw, 3);
-        this.close = TypeHelper.safeFloatAt(raw, 4);
-        this.volume = TypeHelper.safeFloatAt(raw, 5);
+        this.timestamp = this.raw.size() > 0 && this.raw.get(0) instanceof Number n ? n.longValue() : null;
+        this.open = this.raw.size() > 1 && this.raw.get(1) instanceof Number n ? n.doubleValue() : null;
+        this.high = this.raw.size() > 2 && this.raw.get(2) instanceof Number n ? n.doubleValue() : null;
+        this.low = this.raw.size() > 3 && this.raw.get(3) instanceof Number n ? n.doubleValue() : null;
+        this.close = this.raw.size() > 4 && this.raw.get(4) instanceof Number n ? n.doubleValue() : null;
+        this.volume = this.raw.size() > 5 && this.raw.get(5) instanceof Number n ? n.doubleValue() : null;
     }
 }

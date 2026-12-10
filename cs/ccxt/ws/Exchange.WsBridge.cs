@@ -19,6 +19,22 @@ public partial class BaseExchange
         return new ConcurrentDictionary<string, object>(value);
     }
 
+    private IDictionary<string, IDictionary<string, object>> wrapWsCache(IDictionary<string, IDictionary<string, object>> value)
+    {
+        if (value == null || value is ConcurrentDictionary<string, IDictionary<string, object>>)
+        {
+            return value;
+        }
+        return new ConcurrentDictionary<string, IDictionary<string, object>>(value);
+    }
+
+    // safeDict on a typed-row cache: the row itself (a stored row is never an empty-string box)
+    public IDictionary<string, object> safeDict(IDictionary<string, IDictionary<string, object>> rows, object key, object defaultValue = null)
+    {
+        IDictionary<string, object> row = null;
+        return (rows != null && key != null && rows.TryGetValue(key.ToString(), out row) && row != null) ? row : defaultValue as IDictionary<string, object>;
+    }
+
     // exponential reconnect backoff with rng-free jitter, mirrors ts/src/base/Exchange.ts
     // calculateWsBackoffDelay, see https://github.com/ccxt/ccxt/issues/23525
     public int calculateWsBackoffDelay(string url)
@@ -92,9 +108,9 @@ public partial class BaseExchange
     // map), so a returned slot always holds a ccxt.pro.IOrderBook — the ws transpiler
     // rewrites `this.safeValue(this.orderbooks, symbol)` and `this.orderbooks[symbol]`
     // to these so generated locals can name the type without changing the box.
-    public ccxt.pro.IOrderBook getOrderBook(object orderbooks, object key)
+    public ccxt.pro.IOrderBook getOrderBook(IDictionary<string, object> orderbooks, object key)
     {
-        return getValue(orderbooks, key) as ccxt.pro.IOrderBook;
+        return (orderbooks != null && key is string symbol && orderbooks.TryGetValue(symbol, out var book)) ? book as ccxt.pro.IOrderBook : null;
     }
 
     public ccxt.pro.IOrderBook safeOrderBook(object orderbooks, object key, object defaultValue = null)
@@ -117,7 +133,7 @@ public partial class BaseExchange
         this.CleanupClients(client, error);
     }
 
-    public void CleanupClients(WebSocketClient client, object error = null)
+    private protected void CleanupClients(WebSocketClient client, object error = null)
     {
         // detach the client that errored, by reference: a reconnect may have
         // installed a healthy replacement under the same url in the meantime.
@@ -127,18 +143,18 @@ public partial class BaseExchange
             .Remove(new KeyValuePair<string, WebSocketClient>(client.url, client));
     }
 
-    public virtual void handleMessage(WebSocketClient client, object messageContent)
+    public virtual void handleMessage(WebSocketClient client, IDictionary<string, object> messageContent)
     {
         // Console.WriteLine("handleMessage");
         // Console.WriteLine(messageContent);
     }
 
     // a venue overrides the handler that takes the frame shape it receives, see routeMessage
-    public virtual void handleTextMessage(WebSocketClient client, object messageContent)
+    public virtual void handleTextMessage(WebSocketClient client, string messageContent)
     {
     }
 
-    public virtual void handleListMessage(WebSocketClient client, object messageContent)
+    public virtual void handleListMessage(WebSocketClient client, IList<object> messageContent)
     {
     }
 
@@ -147,15 +163,15 @@ public partial class BaseExchange
     }
 
     // hands a parsed frame to the handler that takes its shape: text, json array, raw bytes or json object
-    public void routeMessage(WebSocketClient client, object messageContent)
+    private void routeMessage(WebSocketClient client, object messageContent)
     {
-        if (messageContent is string)
+        if (messageContent is string textContent)
         {
-            handleTextMessage(client, messageContent);
+            handleTextMessage(client, textContent);
         }
-        else if (messageContent is IList<object>)
+        else if (messageContent is IList<object> listContent)
         {
-            handleListMessage(client, messageContent);
+            handleListMessage(client, listContent);
         }
         else if (messageContent is byte[])
         {
@@ -163,7 +179,7 @@ public partial class BaseExchange
         }
         else
         {
-            handleMessage(client, messageContent);
+            handleMessage(client, messageContent as IDictionary<string, object>);
         }
     }
 
@@ -173,36 +189,14 @@ public partial class BaseExchange
         return null;
     }
 
-    public string getWsProxy(List<object> proxies)
-    {
-
-        if (proxies == null)
-        {
-            return null;
-        }
-        if (proxies[0] != null)
-        {
-            return proxies[0].ToString();
-        }
-        if (proxies[1] != null)
-        {
-            return proxies[1].ToString();
-        }
-        if (proxies[2] != null)
-        {
-            return proxies[2].ToString();
-        }
-        return null;
-    }
-
     public WebSocketClient client(object url2)
     {
         var url = url2.ToString();
         var result = this.checkWsProxySettings() as List<object>;
-        var proxy = this.getWsProxy(result);
+        string proxy = (result != null) ? (result[0] ?? result[1] ?? result[2])?.ToString() : null;
         return this.clients.GetOrAdd(url, (url) =>
         {
-            object ws = this.safeValue(this.options, "ws", new Dictionary<string, object>() { });
+            IDictionary<string, object> ws = this.safeDict(this.options, "ws", new Dictionary<string, object>() { });
             var wsOptions = this.safeValue(ws, "options", new Dictionary<string, object>() { });
             wsOptions = this.deepExtend(this.streaming, wsOptions);
             var keepAliveValue = this.safeInteger(wsOptions, "keepAlive", 30000) ?? 30000;
@@ -294,6 +288,18 @@ public partial class BaseExchange
         return await future;
     }
 
+    // the generator proves T from every resolve that can meet the watched hash
+    public async Task<T> watch<T>(object url2, object messageHash2, object message = null, object subscribeHash2 = null, object subscription = null)
+    {
+        return (T)(await this.watch(url2, messageHash2, message, subscribeHash2, subscription));
+    }
+
+    // the generator proves T from the TypeScript cache annotation of the caller
+    public async Task<T> watchMultiple<T>(object url2, object messageHashes2, object message = null, object subscribeHashes2 = null, object subscription = null)
+    {
+        return (T)(await this.watchMultiple(url2, messageHashes2, message, subscribeHashes2, subscription));
+    }
+
     public async Task<object> watchMultiple(object url2, object messageHashes2, object message = null, object subscribeHashes2 = null, object subscription = null)
     {
         var url = url2.ToString();
@@ -346,26 +352,28 @@ public partial class BaseExchange
 
 public partial class Exchange
 {
-    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, object limit = null, IDictionary<string, object> parameters = null)
+    public async virtual Task loadOrderBook(WebSocketClient client, object messageHash, object symbol, Int64? limit = null, IDictionary<string, object> parameters = null)
     {
         parameters ??= new Dictionary<string, object>();
-        if (!isTrue((inOp(this.orderbooks, symbol))))
+        if (!(this.orderbooks != null && symbol is string symbolKey && this.orderbooks.ContainsKey(symbolKey)))
         {
-            (client).reject(new ExchangeError(add(this.id, " loadOrderBook() orderbook is not initiated")), messageHash);
+            (client).reject(new ExchangeError(this.id + " loadOrderBook() orderbook is not initiated"), messageHash);
             return;
         }
-        object maxRetries = this.handleOption("watchOrderBook", "snapshotMaxRetries", 3);
+        Int64? maxRetries = this.handleOptionInteger("watchOrderBook", "snapshotMaxRetries", 3);
+        Int64 maxTries = maxRetries ?? 3;
         int tries = 0;
         Exception error = null;
         try
         {
-            var stored = getValue(this.orderbooks, symbol) as ccxt.pro.IOrderBook;
-            while (isLessThan(tries, maxRetries))
+            var stored = this.getOrderBook(this.orderbooks, symbol);
+            while (tries < maxTries)
             {
                 var cache = stored.cache;
-                object orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchRestOrderBookSafe(symbol, limit, parameters));
-                object index = this.getCacheIndex(orderBook, cache);
-                if (isTrue(isGreaterThanOrEqual(index, 0)))
+                Dictionary<string, object> orderBook = ccxt.BaseExchange.FromOrderBook(await this.FetchRestOrderBookSafe(symbol, limit, parameters));
+                object indexValue = this.getCacheIndex(orderBook, cache);
+                Int64 index = indexValue == null ? -1 : Convert.ToInt64(indexValue);
+                if (index >= 0)
                 {
                     stored.reset(orderBook);
                     this.handleBookDeltas(stored, (IList<object>)arraySlice(cache, index));
@@ -375,7 +383,7 @@ public partial class Exchange
                 }
                 tries++;
             }
-            error = new ExchangeError(add(add(add(this.id, " nonce is behind the cache after "), ((object)maxRetries).ToString()), " tries."));
+            error = new ExchangeError(this.id + " nonce is behind the cache after " + ((object)maxRetries).ToString() + " tries.");
         }
         catch (Exception e)
         {

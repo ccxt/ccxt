@@ -3,20 +3,19 @@
 
 #![allow(unused, non_snake_case, dead_code, clippy::all)]
 use ccxt::Value;
-use ccxt::get_value;
 use ccxt::runtime::*;
 use crate::test_helpers::*;
 // sibling validators / method tests are re-exported from mod.rs
 use super::*;
 
 pub async fn testFetchOpenInterestHistory(mut exchange: Value, mut skippedProperties: Value, mut symbol: Value) -> Value {
-    let mut method: Value = Value::Str("fetchOpenInterestHistory".into());
-    let mut openInterestHistory: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_interest_history", vec![symbol.clone()]).await;
-    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), openInterestHistory.clone(), symbol.clone()]);
+    let method: Value = Value::Str("fetchOpenInterestHistory".into());
+    let openInterestHistory: Value = crate::live_dispatch::dispatch(&mut exchange, "fetch_open_interest_history", vec![symbol.clone()]).await;
+    crate::tests_support::shared::assert_non_emtpy_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), openInterestHistory.clone(), symbol]);
     {
                 let mut i: i64 = 0;
-        let mut __for_first_1647: bool = true;
-        while { if !__for_first_1647 { i += 1; } __for_first_1647 = false; i < (openInterestHistory.len() as i64) } {
+        let mut __for_first_0: bool = true;
+        while { if !__for_first_0 { i += 1; } __for_first_0 = false; i < (openInterestHistory.len() as i64) } {
         testOpenInterest(exchange.clone(), skippedProperties.clone(), method.clone(), openInterestHistory.as_array().map(Vec::as_slice).unwrap_or_default().get(i as usize).cloned().unwrap_or(Value::Null));
     }
     }

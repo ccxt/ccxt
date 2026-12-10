@@ -662,9 +662,6 @@ class blofin extends Exchange {
         if ($swap) {
             $symbol = $base . '/' . $quote . ':' . $settle;
         }
-        $expiry = null;
-        $strikePrice = null;
-        $optionType = null;
         $tickSize = $this->safe_string($market, 'tickSize');
         $fees = $this->safe_dict_2($this->fees, $type, 'trading', array());
         $taker = $this->safe_number($fees, 'taker');
@@ -675,6 +672,13 @@ class blofin extends Exchange {
         $contractType = $this->safe_string($market, 'contractType');
         $maxLimitAmount = $this->safe_number($market, 'maxLimitSize');
         $maxSpotCost = $this->safe_number($market, 'maxMarketSize'); // for spot, market-buy size is denominated in the quote currency, i.e. cost
+        $costLimits = array(
+            'min' => null,
+            'max' => $maxSpotCost,
+        );
+        if ($contract) {
+            $costLimits['max'] = null;
+        }
         return $this->safe_market_structure(array(
             'id' => $id,
             'symbol' => $symbol,
@@ -697,10 +701,10 @@ class blofin extends Exchange {
             'linear' => $contract ? ($contractType === 'linear') : null,
             'inverse' => $contract ? ($contractType === 'inverse') : null,
             'contractSize' => $contract ? $this->safe_number($market, 'contractValue') : null,
-            'expiry' => $expiry,
-            'expiryDatetime' => $expiry,
-            'strike' => $strikePrice,
-            'optionType' => $optionType,
+            'expiry' => null,
+            'expiryDatetime' => null,
+            'strike' => null,
+            'optionType' => null,
             'created' => $this->safe_integer($market, 'listTime'),
             'precision' => array(
                 'amount' => $this->safe_number($market, 'lotSize'),
@@ -719,10 +723,7 @@ class blofin extends Exchange {
                     'min' => null,
                     'max' => null,
                 ),
-                'cost' => array(
-                    'min' => null,
-                    'max' => $contract ? null : $maxSpotCost,
-                ),
+                'cost' => $costLimits,
             ),
             'info' => $market,
         ));
@@ -803,12 +804,14 @@ class blofin extends Exchange {
         $timestamp = $this->safe_integer($ticker, 'ts');
         $marketId = $this->safe_string($ticker, 'instId');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $last = $this->safe_string($ticker, 'last');
         $open = $this->safe_string($ticker, 'open24h');
         $spot = $this->safe_bool($marketResolved, 'spot', false);
+        $linear = $this->safe_bool($marketResolved, 'linear', false);
         $quoteVolume = ($spot) ? $this->safe_string($ticker, 'volCurrency24h') : null;
-        $baseVolume = $this->safe_string($ticker, 'vol24h');
+        // vol24h is in contracts for swaps, volCurrency24h is in base currency
+        $baseVolume = ($linear) ? $this->safe_string($ticker, 'volCurrency24h') : $this->safe_string($ticker, 'vol24h');
         $high = $this->safe_string($ticker, 'high24h');
         $low = $this->safe_string($ticker, 'low24h');
         return $this->safe_ticker(array(
@@ -961,7 +964,7 @@ class blofin extends Exchange {
         $id = $this->safe_string($trade, 'tradeId');
         $marketId = $this->safe_string($trade, 'instId');
         $marketResolved = $this->safe_market($marketId, $market, '-');
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol');
         $timestamp = $this->safe_integer($trade, 'ts');
         $price = $this->safe_string_2($trade, 'price', 'fillPrice');
         $amount = $this->safe_string_2($trade, 'size', 'fillSize');
@@ -1704,11 +1707,11 @@ class blofin extends Exchange {
         }
         if ($isCombinedSlTp || $isSlOrTp || $isTriggerOrder) {
             $dataDict = $this->safe_dict($response, 'data', array());
-            return $this->parse_order($dataDict, $market);
+            return $this->parse_order($this->extend(array(), $dataDict), $market);
         }
         $data = $this->safe_list($response, 'data', array());
         $first = $this->safe_dict($data, 0);
-        $order = $this->parse_order($first, $market);
+        $order = $this->parse_order($this->extend(array(), $first), $market);
         $order['type'] = $type;
         $order['side'] = $side;
         return $order;
@@ -1823,12 +1826,12 @@ class blofin extends Exchange {
         } elseif ($isTrigger) {
             $triggerResponse = Async\await($this->privatePostTradeCancelAlgo($this->extend($request, $query)));
             $triggerData = $this->safe_dict($triggerResponse, 'data');
-            return $this->parse_order($triggerData, $market);
+            return $this->parse_order($this->extend(array(), $triggerData), $market);
         }
         $response = Async\await($this->privatePostTradeCancelOrder($this->extend($request, $query)));
         $data = $this->safe_list($response, 'data', array());
         $order = $this->safe_dict($data, 0);
-        return $this->parse_order($order, $market);
+        return $this->parse_order($this->extend(array(), $order), $market);
     }
 
     public function create_orders(array $orders, $params = array()): PromiseInterface {
@@ -1918,7 +1921,20 @@ class blofin extends Exchange {
             $request['newSize'] = $this->amount_to_precision($symbol, $amount);
         }
         $query = $this->omit($params, array( 'clientOrderId', 'trigger', 'tpsl', 'TPSL', 'triggerPrice', 'stopLossPrice', 'takeProfitPrice', 'stopLossLimitPrice', 'takeProfitLimitPrice' ));
-        $response = null;
+        //
+        //     {
+        //         "code": "0",
+        //         "msg": "Order modified",
+        //         "data": {
+        //             "orderId": "6000004088576",
+        //             "clientOrderId": "",
+        //             "requestId": "",
+        //             "msg": "Order modified",
+        //             "code": "0",
+        //             "ts": "1795184228537"
+        //         }
+        //     }
+        //
         if ($isTpsl) {
             $stopLossPrice = $this->safe_string($params, 'stopLossPrice');
             if ($stopLossPrice !== null) {
@@ -1940,7 +1956,8 @@ class blofin extends Exchange {
                     $request['newTpOrderPrice'] = $this->price_to_precision($symbol, $tpLimitPrice);
                 }
             }
-            $response = Async\await($this->privatePostTradeAmendTpsl($this->extend($request, $query)));
+            $tpslResponse = Async\await($this->privatePostTradeAmendTpsl($this->extend($request, $query)));
+            return $this->parse_order($this->safe_dict($tpslResponse, 'data', array()), $market);
         } elseif ($isTrigger) {
             $triggerPrice = $this->safe_string($params, 'triggerPrice');
             if ($triggerPrice !== null) {
@@ -1951,29 +1968,15 @@ class blofin extends Exchange {
             } elseif ($price !== null) {
                 $request['newOrderPrice'] = $this->price_to_precision($symbol, $price);
             }
-            $response = Async\await($this->privatePostTradeAmendAlgo($this->extend($request, $query)));
+            $algoResponse = Async\await($this->privatePostTradeAmendAlgo($this->extend($request, $query)));
+            return $this->parse_order($this->safe_dict($algoResponse, 'data', array()), $market);
         } else {
             if ($price !== null) {
                 $request['newPrice'] = $this->price_to_precision($symbol, $price);
             }
             $response = Async\await($this->privatePostTradeAmendOrder($this->extend($request, $query)));
+            return $this->parse_order($this->safe_dict($response, 'data', array()), $market);
         }
-        //
-        //     {
-        //         "code": "0",
-        //         "msg": "Order modified",
-        //         "data": {
-        //             "orderId": "6000004088576",
-        //             "clientOrderId": "",
-        //             "requestId": "",
-        //             "msg": "Order modified",
-        //             "code": "0",
-        //             "ts": "1795184228537"
-        //         }
-        //     }
-        //
-        $data = $this->safe_dict($response, 'data', array());
-        return $this->parse_order($data, $market);
     }
 
     public function fetch_order(string $id, ?string $symbol = null, $params = array()): PromiseInterface {
@@ -2310,12 +2313,12 @@ class blofin extends Exchange {
 
     private function do_fetch_currencies($params = array()) {
         /**
-         * fetches all available $currencies on an exchange
+         * fetches all available currencies on an exchange
          *
-         * @see https://docs.blofin.com/index.html#get-$currencies
+         * @see https://docs.blofin.com/index.html#get-currencies
          *
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @return {array} an associative dictionary of $currencies
+         * @return {array} an associative dictionary of currencies
          */
         // GET /asset/currencies is a private endpoint, while fetchCurrencies
         // is invoked from loadMarkets - skip it when no credentials are set
@@ -2351,63 +2354,67 @@ class blofin extends Exchange {
         // one row per currency + chain pair, group them per currency
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
-        $currencies = is_array($dataByCurrencyId) ? array_values($dataByCurrencyId) : array();
-        return $this->parse_currencies($currencies);
-    }
-
-    public function parse_currency(array $chains): array {
-        $firstChain = $this->safe_dict($chains, 0, array());
-        $currencyId = $this->safe_string($firstChain, 'currency');
-        $code = $this->safe_currency_code($currencyId);
-        $networks = array();
-        $chainsLength = count($chains);
-        for ($i = 0; $i < $chainsLength; $i++) {
-            $chain = $this->safe_dict($chains, $i);
-            $networkId = $this->safe_string($chain, 'chain');
-            $networkCode = $this->chain_id_to_network_code($networkId);
-            if ($networkCode === null) {
-                continue;
+        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $result = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $key = $keys[$i];
+            $chains = $dataByCurrencyId[$key];
+            $firstChain = $this->safe_dict($chains, 0, array());
+            $currencyId = $this->safe_string($firstChain, 'currency');
+            $code = $this->safe_currency_code($currencyId);
+            $networks = array();
+            $chainsLength = count($chains);
+            for ($j = 0; $j < $chainsLength; $j++) {
+                $chain = $this->safe_dict($chains, $j);
+                $networkId = $this->safe_string($chain, 'chain');
+                $networkCode = $this->chain_id_to_network_code($networkId);
+                if ($networkCode === null) {
+                    continue;
+                }
+                $networks[$networkCode] = array(
+                    'id' => $networkId,
+                    'network' => $networkCode,
+                    'active' => null,
+                    'deposit' => $this->safe_integer($chain, 'isDepositAvailable') === 1,
+                    'withdraw' => $this->safe_integer($chain, 'isWithdrawAvailable') === 1,
+                    'fee' => $this->safe_number($chain, 'withdrawFee'),
+                    'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'withdrawPrecision'))),
+                    'limits' => array(
+                        'deposit' => array(
+                            'min' => $this->safe_number($chain, 'depositMinAmount'),
+                            'max' => null,
+                        ),
+                        'withdraw' => array(
+                            'min' => $this->safe_number($chain, 'withdrawMinAmount'),
+                            'max' => null,
+                        ),
+                    ),
+                    'info' => $chain,
+                );
             }
-            $networks[$networkCode] = array(
-                'id' => $networkId,
-                'network' => $networkCode,
-                'active' => null,
-                'deposit' => $this->safe_integer($chain, 'isDepositAvailable') === 1,
-                'withdraw' => $this->safe_integer($chain, 'isWithdrawAvailable') === 1,
-                'fee' => $this->safe_number($chain, 'withdrawFee'),
-                'precision' => $this->parse_number($this->parse_precision($this->safe_string($chain, 'withdrawPrecision'))),
-                'limits' => array(
-                    'deposit' => array(
-                        'min' => $this->safe_number($chain, 'depositMinAmount'),
-                        'max' => null,
+            if ($code !== null) {
+                $result[$code] = $this->safe_currency_structure(array(
+                    'info' => $chains,
+                    'code' => $code,
+                    'id' => $currencyId,
+                    'name' => null,
+                    'active' => null,
+                    'deposit' => null,
+                    'withdraw' => null,
+                    'fee' => null,
+                    'precision' => null,
+                    'limits' => array(
+                        'amount' => array(
+                            'min' => null,
+                            'max' => null,
+                        ),
                     ),
-                    'withdraw' => array(
-                        'min' => $this->safe_number($chain, 'withdrawMinAmount'),
-                        'max' => null,
-                    ),
-                ),
-                'info' => $chain,
-            );
+                    'type' => 'crypto',
+                    'networks' => $networks,
+                ));
+            }
         }
-        return $this->safe_currency_structure(array(
-            'info' => $chains,
-            'code' => $code,
-            'id' => $currencyId,
-            'name' => null,
-            'active' => null,
-            'deposit' => null,
-            'withdraw' => null,
-            'fee' => null,
-            'precision' => null,
-            'limits' => array(
-                'amount' => array(
-                    'min' => null,
-                    'max' => null,
-                ),
-            ),
-            'type' => 'crypto',
-            'networks' => $networks,
-        ));
+        return $result;
     }
 
     public function fetch_deposit_address(string $code, $params = array()): PromiseInterface {
@@ -2468,8 +2475,9 @@ class blofin extends Exchange {
         //     }
         //
         $data = $this->safe_list($response, 'data', array());
-        $first = $this->safe_dict($data, 0);
-        if ($first === null) {
+        $first = $this->safe_dict($data, 0, array());
+        $numAddresses = count($data);
+        if ($numAddresses === 0) {
             throw new InvalidAddress($this->id . ' fetchDepositAddress() returned no address for ' . $code . ' on ' . $this->safe_string($request, 'chain', $chain));
         }
         return $this->parse_deposit_address($first, $currency);
@@ -2503,7 +2511,7 @@ class blofin extends Exchange {
          *
          * @see https://docs.blofin.com/index.html#get-currencies
          *
-         * @param {string[]} [$codes] list of unified currency $codes
+         * @param {string[]} [$codes] list of unified $currency $codes
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
          * @return {array} a list of ~@link https://docs.ccxt.com/#/?id=fee-structure fee structures~
          */
@@ -2511,43 +2519,50 @@ class blofin extends Exchange {
         $response = Async\await($this->privateGetAssetCurrencies($params));
         $data = $this->safe_list($response, 'data', array());
         $dataByCurrencyId = $this->group_by($data, 'currency');
-        return $this->parse_deposit_withdraw_fees($dataByCurrencyId, $codes);
-    }
-
-    public function parse_deposit_withdraw_fee(mixed $fee, ?array $currency = null): mixed {
-        //
-        // a list of GET /asset/currencies rows for one currency, see fetchCurrencies
-        //
-        $result = $this->deposit_withdraw_fee($fee);
-        $chainsLength = count($fee);
-        for ($i = 0; $i < $chainsLength; $i++) {
-            $chain = $this->safe_dict($fee, $i);
-            $networkCode = $this->chain_id_to_network_code($this->safe_string($chain, 'chain'));
-            if ($networkCode === null) {
-                continue;
+        $codesValue = $this->market_codes($codes);
+        $keys = is_array($dataByCurrencyId) ? array_keys($dataByCurrencyId) : array();
+        $depositWithdrawFees = array();
+        for ($i = 0; $i < count($keys); $i++) {
+            $currencyId = $keys[$i];
+            $currency = $this->safe_currency($currencyId);
+            $code = $this->safe_string($currency, 'code');
+            if (($codesValue === null) || ($this->in_array($code, $codesValue))) {
+                $chains = $dataByCurrencyId[$currencyId];
+                $chainsLength = count($chains);
+                $networkFees = array();
+                for ($j = 0; $j < $chainsLength; $j++) {
+                    $chain = $this->safe_dict($chains, $j);
+                    $networkCode = $this->chain_id_to_network_code($this->safe_string($chain, 'chain'));
+                    if ($networkCode === null) {
+                        continue;
+                    }
+                    $networkFees[$networkCode] = array(
+                        'withdraw' => array(
+                            'fee' => $this->safe_number($chain, 'withdrawFee'),
+                            'percentage' => false,
+                        ),
+                        'deposit' => array(
+                            'fee' => null,
+                            'percentage' => null,
+                        ),
+                    );
+                }
+                $feeResult = $this->deposit_withdraw_fee($chains);
+                $feeResult['networks'] = $networkFees;
+                if ($chainsLength === 1) {
+                    // a single network means the currency-level fee is unambiguous
+                    $networks = $this->safe_dict($feeResult, 'networks', array());
+                    $networkKeys = is_array($networks) ? array_keys($networks) : array();
+                    $onlyNetwork = $this->safe_string($networkKeys, 0);
+                    if ($onlyNetwork !== null) {
+                        $networkResolved = $this->safe_dict($networks, $onlyNetwork, array());
+                        $feeResult['withdraw'] = $networkResolved['withdraw'];
+                    }
+                }
+                $depositWithdrawFees[$code] = $feeResult;
             }
-            $result['networks'][$networkCode] = array(
-                'withdraw' => array(
-                    'fee' => $this->safe_number($chain, 'withdrawFee'),
-                    'percentage' => false,
-                ),
-                'deposit' => array(
-                    'fee' => null,
-                    'percentage' => null,
-                ),
-            );
         }
-        if ($chainsLength === 1) {
-            // a single network means the currency-level fee is unambiguous
-            $networks = $this->safe_dict($result, 'networks', array());
-            $networkKeys = is_array($networks) ? array_keys($networks) : array();
-            $onlyNetwork = $this->safe_string($networkKeys, 0);
-            if ($onlyNetwork !== null) {
-                $networkResolved = $this->safe_dict($networks, $onlyNetwork, array());
-                $result['withdraw'] = $networkResolved['withdraw'];
-            }
-        }
-        return $result;
+        return $depositWithdrawFees;
     }
 
     public function fetch_deposit(string $id, ?string $code = null, $params = array()): PromiseInterface {
@@ -2574,6 +2589,7 @@ class blofin extends Exchange {
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
         }
+        $depositId = $this->safe_string($request, 'depositId', '');
         $response = Async\await($this->privateGetAssetDepositHistory($this->extend($request, $params)));
         $data = $this->safe_list($response, 'data', array());
         // only accept a row that matches the requested id, in case the
@@ -2581,18 +2597,18 @@ class blofin extends Exchange {
         $dataLength = count($data);
         for ($i = 0; $i < $dataLength; $i++) {
             $entry = $this->safe_dict($data, $i, array());
-            if ($this->safe_string($entry, 'depositId') === $id) {
+            if ($this->safe_string($entry, 'depositId') === $depositId) {
                 return $this->parse_transaction($entry, $currency);
             }
         }
-        throw new ExchangeError($this->id . ' fetchDeposit() could not find deposit ' . $id);
+        throw new ExchangeError($this->id . ' fetchDeposit() could not find deposit ' . $depositId);
     }
 
-    public function fetch_withdrawal(?string $id, ?string $code = null, $params = array()): PromiseInterface {
+    public function fetch_withdrawal(string $id, ?string $code = null, $params = array()): PromiseInterface {
         return Async\async(self::do_fetch_withdrawal(...))($id, $code, $params);
     }
 
-    private function do_fetch_withdrawal(?string $id, ?string $code = null, $params = array()) {
+    private function do_fetch_withdrawal(string $id, ?string $code = null, $params = array()) {
         /**
          * fetch $data on a $currency withdrawal via the withdrawal $id
          *
@@ -2601,23 +2617,28 @@ class blofin extends Exchange {
          * @param {string} $id withdrawal $id
          * @param {string} [$code] unified $currency $code
          * @param {array} [$params] extra parameters specific to the exchange API endpoint
-         * @param {string} [$params->clientId] look up by the client-supplied $id instead, with $id set to null
+         * @param {string} [$params->clientId] look up by the client-supplied $id instead, with $id set to null or ''
          * @return {array} a ~@link https://docs.ccxt.com/#/?$id=transaction-structure transaction structure~
          */
         $clientId = $this->safe_string($params, 'clientId');
-        if (($id === null) && ($clientId === null)) {
+        // an undefined or empty id looks the withdrawal up by params['clientId']
+        $hasId = ($id !== null) && ($id !== '');
+        if (!$hasId && ($clientId === null)) {
             throw new ArgumentsRequired($this->id . ' fetchWithdrawal() requires an id argument or a params["clientId"]');
         }
         Async\await($this->load_markets());
         $request = array();
-        if ($id !== null) {
-            $request['withdrawId'] = $id;
+        if ($hasId) {
+            $request = array(
+                'withdrawId' => $id,
+            );
         }
         $currency = null;
         if ($code !== null) {
             $currency = $this->currency($code);
             $request['currency'] = $currency['id'];
         }
+        $withdrawId = $this->safe_string($request, 'withdrawId', '');
         $response = Async\await($this->privateGetAssetWithdrawalHistory($this->extend($request, $params)));
         $data = $this->safe_list($response, 'data', array());
         // only accept a row that matches the requested id (or clientId), in
@@ -2626,8 +2647,8 @@ class blofin extends Exchange {
         for ($i = 0; $i < $dataLength; $i++) {
             $entry = $this->safe_dict($data, $i, array());
             $matches = false;
-            if ($id !== null) {
-                $matches = ($this->safe_string($entry, 'withdrawId') === $id);
+            if ($hasId) {
+                $matches = ($this->safe_string($entry, 'withdrawId') === $withdrawId);
             } else {
                 $matches = ($this->safe_string($entry, 'clientId') === $clientId);
             }
@@ -2635,7 +2656,10 @@ class blofin extends Exchange {
                 return $this->parse_transaction($entry, $currency);
             }
         }
-        $reference = ($id !== null) ? $id : $clientId;
+        $reference = $withdrawId;
+        if (!$hasId) {
+            $reference = $this->safe_string($params, 'clientId', '');
+        }
         throw new ExchangeError($this->id . ' fetchWithdrawal() could not find withdrawal ' . $reference);
     }
 
@@ -2940,7 +2964,7 @@ class blofin extends Exchange {
         if (gettype($ids) === 'string') {
             return explode(',', $ids);
         } else {
-            return $ids;
+            return $this->safe_string_list(array( $ids ), array( 0 ));
         }
     }
 
@@ -2977,7 +3001,6 @@ class blofin extends Exchange {
             $method = 'privatePostTradeCancelTpsl';
         }
         if ($clientOrderIds === null) {
-            $orderIds = $this->parse_ids($ids);
             if ($tpslIds !== null) {
                 for ($i = 0; $i < count($tpslIds); $i++) {
                     $request[] = array(
@@ -2986,15 +3009,15 @@ class blofin extends Exchange {
                     );
                 }
             }
-            for ($i = 0; $i < count($orderIds); $i++) {
+            for ($i = 0; $i < count($ids); $i++) {
                 if ($trigger === true) {
                     $request[] = array(
-                        'tpslId' => $this->safe_string($orderIds, $i),
+                        'tpslId' => $this->safe_string($ids, $i),
                         'instId' => $market['id'],
                     );
                 } else {
                     $request[] = array(
-                        'orderId' => $this->safe_string($orderIds, $i),
+                        'orderId' => $this->safe_string($ids, $i),
                         'instId' => $market['id'],
                     );
                 }
@@ -3089,8 +3112,9 @@ class blofin extends Exchange {
         );
         $response = Async\await($this->privateGetAccountPositions($this->extend($request, $params)));
         $data = $this->safe_list($response, 'data', array());
-        $position = $this->safe_dict($data, 0);
-        if ($position === null) {
+        $position = $this->safe_dict($data, 0, array());
+        $numPositions = count($data);
+        if ($numPositions === 0) {
             throw new NullResponse($this->id . ' fetchPosition() returned empty position');
         }
         return $this->parse_position($position, $market);
@@ -3147,7 +3171,7 @@ class blofin extends Exchange {
         $market = null;
         if ($symbols !== null) {
             $symbolsLength = count($symbols);
-            if ($symbolsLength === 0) {
+            if ($symbolsLength > 0) {
                 $market = $this->market($symbols[0]);
                 $request['instId'] = $market['id'];
             }
@@ -3244,7 +3268,7 @@ class blofin extends Exchange {
         //
         $marketId = $this->safe_string($position, 'instId');
         $marketResolved = $this->safe_market($marketId, $market);
-        $symbol = $marketResolved['symbol'];
+        $symbol = $this->safe_string($marketResolved, 'symbol', '');
         $pos = $this->safe_string($position, 'positions');
         $contractsAbs = Precise::string_abs($pos);
         $side = $this->safe_string($position, 'positionSide');
@@ -3447,8 +3471,9 @@ class blofin extends Exchange {
             throw new BadRequest($this->id . ' fetchLeverages() requires a marginMode parameter that must be either cross or isolated');
         }
         $symbolsNormalized = $this->market_symbols($symbols);
+        $marketIds = $this->market_ids($symbolsNormalized);
         $request = array(
-            'instId' => implode(',', $this->market_ids($symbolsNormalized)),
+            'instId' => implode(',', $marketIds),
             'marginMode' => $marginMode,
         );
         $response = Async\await($this->privateGetAccountBatchLeverageInfo($this->extend($request, $query)));
@@ -3774,7 +3799,7 @@ class blofin extends Exchange {
         );
     }
 
-    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()) {
+    public function set_position_mode(bool $hedged, ?string $symbol = null, $params = array()): PromiseInterface {
         return Async\async(self::do_set_position_mode(...))($hedged, $symbol, $params);
     }
 
@@ -3895,7 +3920,7 @@ class blofin extends Exchange {
         );
     }
 
-    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody) {
+    public function handle_errors(int $code, string $reason, string $url, string $method, array $headers, string $body, mixed $response, ?array $requestHeaders, ?string $requestBody): ?bool {
         if ($response === null) {
             return null; // fallback to default error handler
         }
