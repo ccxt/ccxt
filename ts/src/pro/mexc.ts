@@ -1779,15 +1779,19 @@ export default class mexc extends mexcRest {
         }
         const market = this.market (symbol);
         const messageHash = 'unsubscribe:ticker:' + market['symbol'];
-        let url: Str = undefined;
+        const isSpot = this.safeBool (market, 'spot', false);
+        let urlKey = 'swap';
+        if (isSpot) {
+            urlKey = 'spot';
+        }
+        const url = this.safeString (this.urls['api']['ws'], urlKey);
+        const client = this.client (url);
         let channel: Str = undefined;
-        if (this.safeBool (market, 'spot', false)) {
+        if (isSpot) {
             channel = 'spot@public.aggre.bookTicker.v3.api.pb@100ms@' + this.safeString (market, 'id', '');
-            url = this.safeString (this.urls['api']['ws'], 'spot');
-            const spotClient = this.client (url);
-            const spotSubscriptions: Dict = spotClient.subscriptions;
+            const subscriptions: Dict = client.subscriptions;
             const bidsAsksHash = 'bidask:' + this.safeString (market, 'symbol', '');
-            if (!(bidsAsksHash in spotSubscriptions)) {
+            if (!(bidsAsksHash in subscriptions)) {
                 // watchBidsAsks reads the same channel, unsubscribing would stop it too
                 params['unsubscribed'] = true;
                 this.spawn (this.watchSpotPublic, channel, messageHash, params);
@@ -1797,10 +1801,8 @@ export default class mexc extends mexcRest {
             const requestParams: Dict = {
                 'symbol': market['id'],
             };
-            url = this.safeString (this.urls['api']['ws'], 'swap');
             this.spawn (this.watchSwapPublic, channel, messageHash, requestParams, params);
         }
-        const client = this.client (url);
         this.handleUnsubscriptions (client, [ messageHash ]);
         return undefined;
     }
