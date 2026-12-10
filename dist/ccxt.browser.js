@@ -187539,7 +187539,7 @@ const QUOTE_JSON_NUMBERS_REGEX = /":([+.0-9eE-]+)(?=[,}])/g;
     }
 }
 // this is updated by vss.js when building
-_define_property(BaseExchange, "ccxtVersion", '4.5.96');
+_define_property(BaseExchange, "ccxtVersion", '4.5.97');
 class Exchange extends BaseExchange {
     async closePosition(symbol, side = undefined, params = {}) {
         throw new _errors_js__rspack_import_2.NotSupported(this.id + ' closePosition() is not supported yet');
@@ -406515,6 +406515,8 @@ class hyperliquid extends _abstract_hyperliquid_js__rspack_import_0/* ["default"
         const statuses = {
             'stop limit': 'limit',
             'stop market': 'market',
+            'take profit limit': 'limit',
+            'take profit market': 'market',
             'trailing stop market': 'market'
         };
         return this.safeString(statuses, status, status);
