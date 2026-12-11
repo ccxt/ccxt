@@ -384,7 +384,6 @@ type ICoreExchange interface {
 	CheckProxyUrlSettings(optionalArgs ...any) any
 	CheckProxySettings(optionalArgs ...any) []any
 	IsTickPrecision() bool
-	isSignificantPrecision() bool
 	SetProperty(obj any, property any, defaultValue any)
 	Capitalize(value any) string
 	GetProperty(obj any, property any, defaultValue ...any) any
