@@ -77,7 +77,7 @@ export async function ensureMarketsLoaded (exchange: any, refreshTimeout: number
 //   file may name an exchange-specific one) is reduced to a short hash, so it still gets
 //   its own cache entry but contributes no characters of its own to the path.
 const EXCHANGE_ID_PATTERN = /^[a-z][a-z0-9]{0,63}$/;
-const CACHEABLE_MARKET_TYPES = new Set ([ 'spot', 'margin', 'swap', 'future', 'option', 'delivery', 'index', 'prediction' ]);
+const CACHEABLE_MARKET_TYPES = new Set ([ 'spot', 'margin', 'swap', 'cfd', 'future', 'option', 'delivery', 'index', 'prediction' ]);
 
 export function marketsCacheKey (exchangeId: unknown, namespace: 'crypto' | 'prediction', marketType: unknown): string {
     if (typeof exchangeId !== 'string' || !EXCHANGE_ID_PATTERN.test (exchangeId)) {

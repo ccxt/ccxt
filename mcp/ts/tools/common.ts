@@ -28,7 +28,7 @@ export const MAX_SYMBOLS = 50; // symbols per call: get_tickers fans out one req
 // mirrors MarketType in ts/src/base/types.ts (a unit test keeps the two in step). An enum,
 // not a free string: the value becomes options.defaultType and, through it, part of the
 // markets disk-cache file name — a free string there was a path traversal
-export const MARKET_TYPES = [ 'spot', 'margin', 'swap', 'future', 'option', 'delivery', 'index', 'prediction' ] as const;
+export const MARKET_TYPES = [ 'spot', 'margin', 'swap', 'cfd', 'future', 'option', 'delivery', 'index', 'prediction' ] as const;
 export type MarketTypeName = typeof MARKET_TYPES[number];
 
 // These descriptions are repeated in ~30 tool schemas, and a host injects every schema into
@@ -38,7 +38,7 @@ export const exchangeParam = z.string ().min (1).max (MAX_EXCHANGE_ID_LENGTH).de
 export const symbolParam = (description: string) => z.string ().min (1).max (MAX_SYMBOL_LENGTH).describe (description);
 export const methodNameParam = (description: string) => z.string ().min (1).max (MAX_METHOD_NAME_LENGTH).describe (description);
 export const accountNameParam = z.string ().min (1).max (MAX_ACCOUNT_NAME_LENGTH);
-export const marketTypeParam = z.enum (MARKET_TYPES).optional ().describe ('market type, for exchanges with several ("swap" = perpetuals); sets options.defaultType');
+export const marketTypeParam = z.enum (MARKET_TYPES).optional ().describe ('market type, for exchanges with several ("swap" = perpetuals)');
 export const predictionParam = z.boolean ().optional ().describe ('true = the prediction-markets variant of an exchange (e.g. hyperliquid)');
 export const paramsParam = z.record (z.string (), z.any ()).optional ().describe ('extra exchange-specific parameters passed through to ccxt unchanged (e.g. {"until": 1673000000000}) — discover supported keys with describe_method');
 // what a tool carries instead when the tool profile hides describe_method (./profile.ts)

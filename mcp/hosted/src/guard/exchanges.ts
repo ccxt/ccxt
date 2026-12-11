@@ -15,7 +15,7 @@ import { stableKey } from './cache.js';
 //   network method is refused.
 // Accounts and streams do not exist here; asking for one is a bug in the hosted profile.
 
-export const MARKET_TYPE_KEYS = [ 'spot', 'margin', 'swap', 'future', 'option', 'delivery', 'index', 'prediction' ] as const;
+export const MARKET_TYPE_KEYS = [ 'spot', 'margin', 'swap', 'cfd', 'future', 'option', 'delivery', 'index', 'prediction' ] as const;
 
 export interface HostedExchangesOptions {
     ccxt: any; // the real ccxt module (or a test fake with the same shape)

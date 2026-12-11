@@ -99,7 +99,7 @@ for (const variant of VARIANTS) {
                 assert.ok (names.includes (name), name + ' listed');
             }
             const getTickers = tools.find ((tool: any) => tool.name === 'get_tickers');
-            assert.deepEqual (getTickers.inputSchema.properties.marketType.enum, [ 'spot', 'margin', 'swap', 'future', 'option', 'delivery', 'index', 'prediction' ]);
+            assert.deepEqual (getTickers.inputSchema.properties.marketType.enum, [ 'spot', 'margin', 'swap', 'cfd', 'future', 'option', 'delivery', 'index', 'prediction' ]);
             assert.equal (getTickers.annotations.readOnlyHint, true);
             // a successful call that needs no network: describe_exchange reads ccxt metadata only
             const described: any = await client.callTool ({ 'name': 'describe_exchange', 'arguments': { 'exchange': 'kraken' } });
