@@ -1,7 +1,7 @@
 // ==== Imports & Types ====
 import { Transpiler } from 'ast-transpiler';
 import { getProgramBatch } from './worker-program-batch.js';
-import { ts, csharpTypeOfValue, stripParens, installCsharpPrinterHooks } from './csharp-local-types.js';
+import { ts, csharpTypeOfValue, unwrapParens, installCsharpPrinterHooks } from './csharp-local-types.js';
 import log from 'ololog';
 interface CsharpWorkerTask {
     transpilerConfig: any;
@@ -13,7 +13,7 @@ interface CsharpWorkerTask {
 // ==== Printer Setup ====
 const CSHARP_BOOLEAN_RETURN_CALLS = new Set ([ 'isEqual', 'isTrue', 'inOp' ]);
 function booleanReturnValueType (csharp: any, node: any, scope: any): string | undefined {
-    const value = stripParens (node);
+    const value = unwrapParens (node);
     if (value?.kind === ts.SyntaxKind.CallExpression && value.expression?.kind === ts.SyntaxKind.Identifier && CSHARP_BOOLEAN_RETURN_CALLS.has (value.expression.text)) { return csharp.BOOLEAN_KEYWORD; }
     return csharpTypeOfValue (csharp, node, { scope, stack: new Set (), depth: 0 });
 }

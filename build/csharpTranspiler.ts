@@ -32,7 +32,7 @@ const CALL_PRECEDING_KEYWORDS = new Set ([
     'return', 'throw', 'new', 'case', 'else', 'in', 'is', 'as', 'await', 'yield', 'when', 'do', 'if', 'while', 'switch', 'using', 'typeof', 'default', 'checked', 'unchecked', 'ref', 'out', 'params',
     'stackalloc', 'and', 'or', 'not', 'this', 'base', 'null', 'true', 'false', 'void', 'var', 'delegate', 'lock', 'fixed', 'unsafe', 'goto',
 ]);
-const POST_TUPLE_CS_PASSES: Array<(content: string, path: string) => string> = [ csharpTupleReturns, retypeStructBaseFiles, h141C05AfterTuple, h142C03AfterTuple, h142C04AfterTuple, h142C05AfterTuple, (c) => h144C06RestoreMultilineReturns (c), (c) => h145C02WrapLongLines (c) ];
+const POST_TUPLE_CS_PASSES: Array<(content: string, path: string) => string> = [ csharpTupleReturns, retypeStructBaseFiles, lowerTypedCoreConvertersPass1, lowerDepositPredictionConverters, lowerExtraCoreConverters, lowerRemainingCoreConverters, (c) => restoreMultilineReturns (c), (c) => wrapLongCsharpLines (c) ];
 function applyPostTuplePasses (content: string, path: string): string { return POST_TUPLE_CS_PASSES.reduce ((acc, pass) => pass (acc, path), content); }
 function overwriteFileAndFolder (path: string, content: string) { if (!(fs.existsSync(path))) { checkCreateFolder (path); } overwriteFile (path, path.endsWith ('.cs') ? applyPostTuplePasses (content, path) : content); }
 if (platform === 'win32') { if (__dirname[0] === '/') { __dirname = __dirname.substring(1) } }
@@ -1053,7 +1053,7 @@ const VENUE_TYPED_CORES: Record<string, Record<string, string>> = {
     'htx': { 'createSpotOrderRequest': 'Dictionary<string, object>' },
     'nado': { 'cancelAllOrdersRequest': 'Dictionary<string, object>', 'cancelOrdersRequest': 'Dictionary<string, object>', 'createOrderRequest': 'Dictionary<string, object>', 'editOrderRequest': 'Dictionary<string, object>', },
 };
-// ==== venue rows: options-cache readers return the cached safeDict row itself ====
+// --- venue rows: options-cache readers return the cached safeDict row itself ---
 VENUE_TYPED_CORES['extended'] = { 'fetchExtendedAccount': 'IDictionary<string, object>' };
 VENUE_TYPED_CORES['dydx']['fetchDydxAccount'] = 'IDictionary<string, object>';
 VENUE_TYPED_CORES['coinbase'] = { 'fetchCurrenciesFromCache': 'IDictionary<string, object>' };
@@ -1705,7 +1705,7 @@ function csharpNativeCoreConversion (helper: string, value: string, content: str
         if (operand === 'Dictionary<string, object>' || operand === 'IDictionary<string, object>') {
             return 'new ccxt.' + nativeStruct + '(' + value + ')'
         }
-        const dictLit = h141C03NativeDictLiteral (value)
+        const dictLit = lowerNativeDictLiteral (value)
         if (dictLit !== '') {
             return 'new ccxt.' + nativeStruct + '(' + dictLit + ')'
         }
@@ -1862,9 +1862,9 @@ function csharpRetMethodBindings (methodLines: string[]): Map<string, string[]> 
     return bindings
 }
 function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: string, methodLines: string[], prediction = false): boolean {
-    const h140c03 = h140C03ReturnIsTyped (expr, targetType, methodLines); if (h140c03 !== undefined) return h140c03
-    const h30c03 = h30C03OutcomeReturnIsTyped (expr, targetType); if (h30c03 !== undefined) return h30c03
-    const h29c03 = h29C03IDictReturnIsTyped (expr, targetType, methodLines); if (h29c03 !== undefined) return h29c03
+    const structReturnTyped = structReturnIsTyped (expr, targetType, methodLines); if (structReturnTyped !== undefined) return structReturnTyped
+    const outcomeReturnTyped = outcomeReturnIsTyped (expr, targetType); if (outcomeReturnTyped !== undefined) return outcomeReturnTyped
+    const idictReturnTyped = idictReturnIsTyped (expr, targetType, methodLines); if (idictReturnTyped !== undefined) return idictReturnTyped
     if (CSHARP_RET_TARGETS.indexOf (targetType) === -1) { return false }
     const value = expr.trim ()
     if (value === '') { return false }
@@ -1880,7 +1880,7 @@ function csharpReturnIsAlreadyTyped (expr: string, targetType: string, content: 
         const types = csharpRetMethodBindings (methodLines).get (filtered[1])
         if ((types !== undefined) && (types.length === 1) && (types[0] === targetType)) { return true }
     }
-    const h28c03 = h28C03FilteredReturnIsTyped (value, targetType, methodLines); if (h28c03 !== undefined) return h28c03
+    const filteredReturnTyped = filteredReturnIsTyped (value, targetType, methodLines); if (filteredReturnTyped !== undefined) return filteredReturnTyped
     const call = CSHARP_RET_CALL.exec (value) ?? CSHARP_RET_BARE_CALL.exec (value)
     if (call !== null) {
         const awaited = call[1] !== undefined
@@ -2022,13 +2022,13 @@ function csharpTypedCoreConversionSelfTest (): string[] {
         '        return ccxt.BaseExchange.ToOHLCVList(this.safeList(symbolResult, timeframeVar, new List<object>() {}));',
         '    }',
     ].join ('\n');
-    const twoStepOut = ohlcvRunner.h28C05OHLCVDictContent (twoStep);
+    const twoStepOut = ohlcvRunner.ohlcvDictContent (twoStep);
     expect ('ohlcv-two-step-typed-outer', twoStepOut.includes ('Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = '), true);
     expect ('ohlcv-two-step-no-to', twoStepOut.includes ('ToOHLCVList'), false);
     expect ('ohlcv-two-step-typed', twoStepOut.includes ('Dictionary<string, List<ccxt.OHLCV>> symbolResult = '), true);
-    const twoStepBadKey = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('string symbol', 'object symbol'));
+    const twoStepBadKey = ohlcvRunner.ohlcvDictContent (twoStep.replace ('string symbol', 'object symbol'));
     expect ('ohlcv-two-step-bad-key-kept', twoStepBadKey.includes ('object result = '), true);
-    const twoStepEscape = ohlcvRunner.h28C05OHLCVDictContent (twoStep.replace ('return ', 'this.log(result);\n        return '));
+    const twoStepEscape = ohlcvRunner.ohlcvDictContent (twoStep.replace ('return ', 'this.log(result);\n        return '));
     expect ('ohlcv-two-step-escape-kept', twoStepEscape.includes ('object result = '), true);
     const direct = [
         '    public async override Task<List<ccxt.OHLCV>> WatchOHLCV(string symbol, string timeframe = null)',
@@ -2038,7 +2038,7 @@ function csharpTypedCoreConversionSelfTest (): string[] {
         '        return ccxt.BaseExchange.ToOHLCVList(getValue(getValue(result, symbol), timeframeVar));',
         '    }',
     ].join ('\n');
-    const directOut = ohlcvRunner.h28C05OHLCVDictContent (direct);
+    const directOut = ohlcvRunner.ohlcvDictContent (direct);
     expect ('ohlcv-direct-typed-outer', directOut.includes ('Dictionary<string, Dictionary<string, List<ccxt.OHLCV>>> result = '), true);
     expect ('ohlcv-direct-no-to', directOut.includes ('ToOHLCVList'), false);
     return problems
@@ -2099,9 +2099,9 @@ class NewTranspiler {
     setupTranspiler() {
         this.transpiler = new Transpiler (this.getTranspilerConfig())
         setupCsharpPrinter (this.transpiler);
-        this.patchCsharpPropertyTypes ();
+        this.patchPropertyTypes ();
     }
-    patchCsharpPropertyTypes () {
+    patchPropertyTypes () {
         const csharpTranspiler = (this.transpiler as any)?.csharpTranspiler;
         if (!csharpTranspiler || typeof csharpTranspiler.getType !== 'function' || csharpTranspiler._propertyTypesPatched) { return; }
         const originalGetType = csharpTranspiler.getType.bind (csharpTranspiler);
@@ -2154,7 +2154,7 @@ class NewTranspiler {
     // ==== Generated Header & Imports ====
     createGeneratedHeader() { return [ "// PLEASE DO NOT EDIT THIS FILE, IT IS GENERATED AND WILL BE OVERWRITTEN:", "// https://github.com/ccxt/ccxt/blob/master/CONTRIBUTING.md#how-to-contribute-code", "" ] }
     getNamespace(ws = false) { if (this.isPrediction) { return ws ? 'namespace ccxt.prediction.pro;' : 'namespace ccxt.prediction;'; } return ws ? 'namespace ccxt.pro;' : 'namespace ccxt;'; }
-    getCsharpImports(file: any, ws = false) {
+    getImports(file: any, ws = false) {
         const namespace = this.getNamespace (ws);
         const values = [
             namespace,
@@ -2179,8 +2179,8 @@ class NewTranspiler {
         const allWrapperTypes = baseFile.methodsTypes || [];
         const baseTierWrapperTypes = allWrapperTypes.filter ((w: any) => !isExchangeTier (w.name));
         const exchangeTierWrapperTypes = allWrapperTypes.filter ((w: any) => isExchangeTier (w.name));
-        this.createCSharpWrappers('BaseExchange', GLOBAL_WRAPPER_FILE, baseTierWrapperTypes)
-        this.createCSharpWrappers('Exchange', GLOBAL_TRADING_WRAPPER_FILE, exchangeTierWrapperTypes)
+        this.createWrappers('BaseExchange', GLOBAL_WRAPPER_FILE, baseTierWrapperTypes)
+        this.createWrappers('Exchange', GLOBAL_TRADING_WRAPPER_FILE, exchangeTierWrapperTypes)
         baseClass = baseClass.replace("((object)this).number = String;", "this.number = typeof(String);"); // tmp fix for c#
         baseClass = baseClass.replaceAll("((object)this).number = float;", "this.number = typeof(float);"); // tmp fix for c#
         baseClass = baseClass.replaceAll(/(\w+)(\.storeArray\(.+\))/gm, '($1 as ccxt.pro.IOrderBookSide)$2'); // tmp fix for c#
@@ -2207,13 +2207,13 @@ class NewTranspiler {
             baseMethods = this.stripCSharpMethod (baseMethods, 'checkRequiredCredentials').body;
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwExactlyMatchedException').body;
             baseMethods = this.stripCSharpMethod (baseMethods, 'throwBroadlyMatchedException').body;
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
-            const file = fileHeader + h141C04TypedCorePass (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
+            const fileHeader = this.getImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class BaseExchange\n{\n\n" ]).join("\n");
+            const file = fileHeader + lowerCoreReturnsAndConsumers (rewriteCSharpDynamicEndpoints (this.genericFilterFamily (this.baseTierPasses (this.retypeSafeCollectionHelpers (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), false)))))))), 'BaseExchange')), true)) + "\n";
             fs.writeFileSync (csharpExchangeBase, applyPostTuplePasses (file, csharpExchangeBase));
             log.green ('Transpiled base methods to', (csharpExchangeBase as any).yellow)
             if (exchangeClassMatch) {
-                const tradingHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
-                const tradingFile = tradingHeader + h141C04TypedCorePass (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
+                const tradingHeader = this.getImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class Exchange\n{\n\n" ]).join("\n");
+                const tradingFile = tradingHeader + lowerCoreReturnsAndConsumers (this.baseTierPasses (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (exchangeBody), false))))))), 'Exchange')) + "\n}\n";
                 fs.writeFileSync (BASE_TRADING_METHODS_FILE, applyPostTuplePasses (tradingFile, BASE_TRADING_METHODS_FILE));
                 log.green ('Transpiled trading methods to', (BASE_TRADING_METHODS_FILE as any).yellow)
             }
@@ -2239,8 +2239,8 @@ class NewTranspiler {
                 '    public IDictionary<string, object> events_by_slug { get; set; } = null;', '    public bool reloadingEvents { get; set; } = false;',
                 '    public Task<object> eventsLoading { get; set; } = null;', '',
             ].join('\n')
-            const fileHeader = this.getCsharpImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
-            const file = fileHeader + fields + h141C04TypedCorePass (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
+            const fileHeader = this.getImports(undefined).concat([ this.createGeneratedHeader().join('\n'), "public partial class PredictionExchange : BaseExchange\n{\n\n" ]).join("\n");
+            const file = fileHeader + fields + lowerCoreReturnsAndConsumers (nativeDeclaredHelperCalls (this.dropIdentityStringCasts (this.retypeIdentifierCopies (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.retypeParseMarketParams (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (baseMethods), true))))))), 'PredictionExchange')))))))))) + "\n";
             fs.writeFileSync (predictionBase, applyPostTuplePasses (file, predictionBase));
             this._predictionBaseWritten = true;
             log.green ('Transpiled prediction base methods to', (predictionBase as any).yellow)
@@ -2336,7 +2336,7 @@ class NewTranspiler {
                 const transpiled = transpiledFiles[i];
                 const exchangeName = exchangeFiles[i].replace('.ts','');
                 const path = wrapperFolder + exchangeName + '.cs';
-                this.createCSharpWrappers(exchangeName, path, transpiled.methodsTypes)
+                this.createWrappers(exchangeName, path, transpiled.methodsTypes)
             }
         }
         if (ws) {
@@ -2350,8 +2350,8 @@ class NewTranspiler {
         const classes = {}
         return classes
     }
-    createCSharpClass(csharpVersion: any, ws = false, prediction = false) {
-        const csharpImports = this.getCsharpImports(csharpVersion, ws, prediction).join("\n") + "\n\n";
+    createExchange(csharpVersion: any, ws = false, prediction = false) {
+        const csharpImports = this.getImports(csharpVersion, ws, prediction).join("\n") + "\n\n";
         let content = csharpVersion.content;
         const baseWsClassRegex = /class\s(\w+)\s+:\s(\w+)/;
         const baseWsClassExec = baseWsClassRegex.exec(content);
@@ -2383,14 +2383,14 @@ class NewTranspiler {
             if (parent !== 'Exchange' && parent !== 'PredictionExchange' && parent !== this.currentVenue) { this.venueParents[this.currentVenue] = parent; }
         }
         const venueKey = (this.isPrediction ? 'prediction:' : ws ? 'pro:' : '') + this.currentVenue;
-        content = h131C01RewriteSafeDeterministicCallOverride (content);
+        content = rewriteSafeDeterministicCallOverride (content);
         content = nativeDeclaredHelperCalls (this.typeVenueNumericArgs (this.typeVenueStringArgs (this.stripRedundantStringCasts (this.retypePrintedReceiverCasts (this.foldIdentityStringCasts (this.nativeListHelperCalls (this.typeVenueListArgs (this.retypeParseMarketParams (this.retypeWsHandlerSelfReturns (this.retypeWsHandlerMessages (this.retypeDeclaredWsHandlerMessages (this.retypeWsHandlerMessages (this.retypeWsHandlerMessages ((this.dropStringTimeframeCasts ((this.finalizeCoreArgTypes (((this.typeCollectionReturns (this.typeCores (this.typeSyncCores (content)))))))))), true)), ws), true)), venueKey))))), venueKey)), false);
         content = this.dropRedundantObjectBoxCasts (content);
         content = this.retypeIdentifierCopies (content);
         content = this.dropIdentityStringCasts (content);
         content = rewriteCSharpDynamicEndpoints (csharpLiteralApiDispatch (nativeDeclaredHelperCalls (retypeOrderBookCacheLocals (content)), csharpRetApiTable (this.currentVenue, this.isPrediction)), false);
         if (ws || this.isPrediction) { content = nativeWsCacheCalls (content); }
-        content = h141C04TypedCorePass (content);
+        content = lowerCoreReturnsAndConsumers (content);
         this.currentVenue = '';
         content = this.createGeneratedHeader().join('\n') + '\n' + content;
         return csharpImports + content;
@@ -2398,7 +2398,7 @@ class NewTranspiler {
     transpileDerivedExchangeFile (tsFolder: string, filename: string, options: any, csharpResult: any, force = false, ws = false, prediction = false) {
         const { csharpFolder } = options
         const csharpFilename = filename.replace ('.ts', '.cs')
-        const csharp  = this.createCSharpClass (csharpResult, ws, prediction)
+        const csharp  = this.createExchange (csharpResult, ws, prediction)
         if (csharpFolder) { overwriteFileAndFolder (csharpFolder + csharpFilename, csharp) }
     }
     createExchangesWrappers(): string[] {
@@ -2424,7 +2424,7 @@ class NewTranspiler {
         log.magenta ('→', (path as any).yellow)
         overwriteFileAndFolder (path, file);
     }
-    createCSharpWrappers(exchange:string, path: string, wrappers: any[], ws = false, prediction = false) {
+    createWrappers(exchange:string, path: string, wrappers: any[], ws = false, prediction = false) {
         const namespace = this.getNamespace (ws);
         const header = this.createGeneratedHeader().join('\n');
         if (exchange === 'BaseExchange') {
@@ -2512,10 +2512,10 @@ class NewTranspiler {
     async transpileTests(force = true){
         if (!shouldTranspileTests) { log.bright.yellow ('Skipping tests transpilation'); return; }
         const baseTestsOnly = process.argv.includes ('--baseTests')
-        if (baseTestsOnly) { await this.transpileBaseTestsToCSharp(force); return; }
-        await Promise.all ([ this.transpileBaseTestsToCSharp(force), this.transpileExchangeTests(force), this.transpileWsExchangeTests(force), ]);
+        if (baseTestsOnly) { await this.transpileBaseTestFiles(force); return; }
+        await Promise.all ([ this.transpileBaseTestFiles(force), this.transpileExchangeTests(force), this.transpileWsExchangeTests(force), ]);
     }
-    transpileBaseTestFileToCSharp (jsFile: string, csharpFile: string, stage: string, using: string, splitter: string | undefined, regexes: any[], force: boolean) {
+    transpileTestFile (jsFile: string, csharpFile: string, stage: string, using: string, splitter: string | undefined, regexes: any[], force: boolean) {
         if (skipUpToDateStage ('csharp', stage, force, testStageInputs (), [ csharpFile ])) { return; }
         log.magenta ((using === 'using ccxt;' ? '[csharp] ' : '') + 'Transpiling from', (jsFile as any).yellow)
         let content = this.transpiler.transpileCSharpByPath(jsFile).content;
@@ -2529,13 +2529,13 @@ class NewTranspiler {
         log.magenta ('→', (csharpFile as any).yellow)
         overwriteFileAndFolder (csharpFile, file);
     }
-    async transpileBaseTestsToCSharp (force = true) {
+    async transpileBaseTestFiles (force = true) {
         const outDir = BASE_TESTS_FOLDER;
         await this.transpileBaseTests(outDir, force);
         const dashes = '// ' + '-'.repeat (76);
-        this.transpileBaseTestFileToCSharp ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.cs`, 'crypto test', 'using ccxt;', undefined, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/Ws/test.cache.cs`, 'ws cache test', 'using ccxt.pro;', dashes, [], force);
-        this.transpileBaseTestFileToCSharp ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/Ws/test.orderBook.cs`, 'ws orderbook test', 'using ccxt.pro;', dashes + '-'.repeat (40), [
+        this.transpileTestFile ('./ts/src/test/base/test.cryptography.ts', `${outDir}/test.cryptography.cs`, 'crypto test', 'using ccxt;', undefined, [], force);
+        this.transpileTestFile ('./ts/src/pro/test/base/test.cache.ts', `${outDir}/Ws/test.cache.cs`, 'ws cache test', 'using ccxt.pro;', dashes, [], force);
+        this.transpileTestFile ('./ts/src/pro/test/base/test.orderBook.ts', `${outDir}/Ws/test.orderBook.cs`, 'ws orderbook test', 'using ccxt.pro;', dashes + '-'.repeat (40), [
             [/object\s*(\w+)\s=\sgetValue\((\w+),\s*"(bids|asks)".+/g,'var $1 = $2.$3;'], // tmp fix
         ], force);
     }
@@ -2602,15 +2602,15 @@ class NewTranspiler {
             .concat (this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp, false));
         if (skipUpToDateStage ('csharp', 'exchange tests', force, testStageInputs (), [ BASE_TESTS_FILE ].concat (tests.map ((t: any) => t.csharpFile)))) { return; }
         this.transpileMainTest({ 'tsFile': './ts/src/test/tests.ts', 'csharpFile': BASE_TESTS_FILE, });
-        return this.transpileAndSaveCsharpExchangeTests (tests);
+        return this.transpileAndSaveExchangeTests (tests);
     }
     transpileWsExchangeTests(force = true){
         const baseFolders = { ts: './ts/src/pro/test/Exchange/', csharp: EXCHANGE_GENERATED_FOLDER + 'Ws/', };
         const tests = this.exchangeTestEntries (baseFolders.ts, baseFolders.csharp);
         if (skipUpToDateStage ('csharp', 'ws exchange tests', force, testStageInputs (), tests.map ((t: any) => t.csharpFile))) { return; }
-        return this.transpileAndSaveCsharpExchangeTests (tests, true);
+        return this.transpileAndSaveExchangeTests (tests, true);
     }
-    async transpileAndSaveCsharpExchangeTests(tests: any[], isWs = false) {
+    async transpileAndSaveExchangeTests(tests: any[], isWs = false) {
         const paths = tests.map(test => test.tsFile);
         const flatResult = await this.webworkerTranspile (paths, this.getTranspilerConfig());
         flatResult.forEach((file, idx) => {
@@ -2639,7 +2639,7 @@ class NewTranspiler {
                 ]);
             }
             contentIndentend = this.regexAll (contentIndentend, regexes)
-            contentIndentend = h140C01RewriteTestCallDynamically (contentIndentend);
+            contentIndentend = rewriteTestCallDynamically (contentIndentend);
             if (isWs) {
                 contentIndentend = this.detypeWsTypedCoreCalls (contentIndentend);
             }
@@ -2661,7 +2661,7 @@ class NewTranspiler {
             overwriteFileAndFolder (tests[idx].csharpFile, nativeDeclaredHelperCalls (csharp));
         });
     }
-    // ==== Typed Cores, Parameter & Cast Lowering Passes ====
+    // ==== Post-Processing & Lowering Passes ====
     transpiler!: Transpiler;
     pythonStandardLibraries;
     typedCoreType (methodName: string, isPredictionTier = false, venue: string = this.currentVenue): string {
@@ -3440,8 +3440,8 @@ class NewTranspiler {
         return false;
     }
     dropStringTimeframeCasts (content: string): string {
-        content = this.h28C05OHLCVDictContent (content);
-        content = this.h140C05TypedCoreConsumers (content);
+        content = this.ohlcvDictContent (content);
+        content = this.retypeTypedCoreConsumers (content);
         if (!content.includes ('(string)timeframe')) { return content; }
         const names = [ 'timeframe', 'timeframeVar' ];
         return this.csharpPublicMethodBodies (content, (bodyLines, returnType, declared) => {
@@ -4551,18 +4551,18 @@ class NewTranspiler {
         }
         return sites;
     }
-    h28C05OHLCVDictContent (content: string): string {
+    ohlcvDictContent (content: string): string {
         if (!content.includes ('OHLCV>>>') && !content.includes ('WatchOHLCVForSymbols(')) { return content; }
         const lines = content.split ('\n');
         const sigRe = /^(\s*)public async (virtual|override) Task<List<ccxt\.OHLCV>> \w+\(/;
         for (let i = 0; i < lines.length; i++) {
             const sig = sigRe.exec (lines[i]);
             const bounds = (sig === null) ? undefined : this.methodBodyBounds (lines, i, sig[1]);
-            if (bounds !== undefined) { this.h28C05OHLCVDictReads (lines, bounds[0], bounds[1], this.isPrediction); i = bounds[1]; }
+            if (bounds !== undefined) { this.ohlcvDictReads (lines, bounds[0], bounds[1], this.isPrediction); i = bounds[1]; }
         }
         return lines.join ('\n');
     }
-    h28C05OHLCVDictReads (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
+    ohlcvDictReads (lines: string[], bodyStart: number, bodyEnd: number, predictionTier: boolean): void {
         const typed = this.qualifyTypedCoreType (OHLCV_DICT_TYPE);
         const declRe = /^(\s*)(object|Dictionary<string, object>|Dictionary<string, Dictionary<string, List<ccxt\.OHLCV>>>) (\w+) = (await this\.(\w+)\(.*\));$/;
         const body = lines.slice (Math.max (0, bodyStart - 2), bodyEnd).filter ((l) => l !== null);
@@ -4625,7 +4625,7 @@ class NewTranspiler {
             lines[subHits[0]] = `${retM[1]}return (${sub} != null && ${k2} != null && ${sub}.ContainsKey(${k2}) && ${sub}[${k2}] != null ? ${sub}[${k2}] : new List<ccxt.OHLCV>());`;
         }
     }
-    h140C05TypedCoreConsumers (content: string): string {
+    retypeTypedCoreConsumers (content: string): string {
         if (!/ccxt\.BaseExchange\.From(?:LeverageTiers|OpenInterests|TradingFees|MarginModes|PredictionOrder|PredictionPositionList)\(/.test (content)) { return content; }
         const lines = content.split ('\n');
         const sigRe = /^(\s*)public async (?:virtual|override) Task(?:<([\w.<>, ?]+)>)? \w+\(/;
@@ -4786,7 +4786,7 @@ class NewTranspiler {
         return lines.join ('\n');
     }
 }
-function rowWriteElementSnippetChecks84c3 (): string[] {
+function rowWriteElementSnippetChecks (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -5177,7 +5177,7 @@ export function nativeDeclaredHelperCalls (content: string, objectNull = true): 
     const inlineHelperSwitchOut = csharpInlineHelperSwitch (objectNull, baseOut);
     const typedSubMulOut = csharpTypedSubtractMultiply (objectNull, inlineHelperSwitchOut);
     const typedSubMulAgainOut = csharpNativeArithmetic (csharpTypedSubtractMultiply (objectNull, typedSubMulOut));
-    return h141C03TypedCoreLowering (csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut)))));
+    return lowerStructListTypedCores (csharpTypedStringSlice (csharpStringEncodeIdentity (csharpTypedRowCaches (csharpTupleSlotRead (objectNull, typedSubMulAgainOut)))));
 }
 function csharpStringEncodeIdentity (content: string): string {
     const stringFields = [ 'this.secret', 'this.password', 'this.privateKey', 'this.apiKey', 'this.uid', 'this.walletAddress' ];
@@ -7774,7 +7774,7 @@ export function nullSeedParamsSlotChecks (): string[] {
     expect ('bitget fetchMarketLeverageTiers (awaited venue tuple)', method ('./ts/src/bitget.ts', 'fetchMarketLeverageTiers'), [ 'IDictionary<string, object> paramsMarginMode = null;', 'paramsMarginMode = (IDictionary<string, object>)((IList<object>)utaparamsMarginModeVariable)[1];', ]);
     return problems;
 }
-export function copyLocalSnippetChecks77c5 (): string[] {
+export function copyLocalSnippetChecksBasic (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7806,7 +7806,7 @@ export function helperReturnLocalsSnippetChecks (): string[] {
     if (!kept.includes ('object sig = this.buildSendAssetSig(p);')) problems.push (`77c7 helper-return locals: unproven builder retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function copyLocalSnippetChecks84c5 (): string[] {
+export function copyLocalSnippetChecksParamsBag (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { dictParamsMethods: [ 'fetchBalance' ], parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7824,7 +7824,7 @@ export function copyLocalSnippetChecks84c5 (): string[] {
     check ('written params bag keeps object', 'async fetchBalance (params = {}) { params = this.omit (params, "y"); let q = params; return this.safeString (q, "a"); }', 'object q = parameters;');
     return problems;
 }
-export function nonNullStringCallSnippetChecks84c7 (): string[] {
+export function nonNullStringCallSnippetChecks (): string[] {
     const problems: string[] = [];
     const config: any = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7887,7 +7887,7 @@ export function nonNullStringCallSnippetChecks84c7 (): string[] {
     if (!viewPassed.includes ('object c = ')) problems.push (`93c7 currencies view local: hand-off retyped: ${viewPassed.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function nullSeedNativeStringChecks87c4 (): string[] {
+export function nullSeedNativeStringChecks (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7907,7 +7907,7 @@ export function nullSeedNativeStringChecks87c4 (): string[] {
     if (!r4.includes ('IDictionary<string, object> p = null;')) problems.push (`87c4 R4 null-seed self-omit: ${r4.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function nullSeedChecks90c4 (): string[] {
+export function nullSeedConcatSnippetChecks (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7923,7 +7923,7 @@ export function nullSeedChecks90c4 (): string[] {
     if (!r4.includes ('string? x = null;') || !r4.includes ('x == "stop loss"')) problems.push (`90c4 R4 concat write: ${r4.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function copyLocalSnippetChecks87c5 (): string[] {
+export function copyLocalSnippetChecksExtended (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7942,7 +7942,7 @@ export function copyLocalSnippetChecks87c5 (): string[] {
     if (!kept.includes ('object q = o;')) problems.push (`87c5 string copy: untyped source retyped: ${kept.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function nullSeedChecks92c4 (): string[] {
+export function nullSeedLiteralCompareSnippetChecks (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7962,7 +7962,7 @@ export function nullSeedChecks92c4 (): string[] {
     if (!wsu.includes ('string? url = null;') || !wsu.includes ('url = ((string)(wsUrls')) problems.push (`ws url element write: ${wsu.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-export function nullSeedChecks93c4 (): string[] {
+export function nullSeedReaderElementSnippetChecks (): string[] {
     const problems: string[] = [];
     const config = { verbose: false, csharp: { parser: { NUM_LINES_END_FILE: 0, 'ELEMENT_ACCESS_WRAPPER_OPEN': 'getValue(', 'ELEMENT_ACCESS_WRAPPER_CLOSE': ')' } } };
     const transpiler = new Transpiler (config);
@@ -7988,7 +7988,7 @@ export function readerSeedElementWriteChecks (): string[] {
     if (!callee.includes ('string? i = "GTC";') || !callee.includes ('(i != "RPI")')) problems.push (`literal seed written from a string? method: ${callee.replace (/\n/g, ' | ').slice (-400)}`);
     return problems;
 }
-function h28C03FilteredReturnIsTyped (value: string, targetType: string, methodLines: string[]): boolean | undefined {
+function filteredReturnIsTyped (value: string, targetType: string, methodLines: string[]): boolean | undefined {
     const head = /^this\.(?:filterBySinceLimit|filterBySymbolSinceLimit|filterByCurrencySinceLimit)\(([A-Za-z_]\w*),/.exec (value)
     if ((head === null) || (targetType !== 'List<Dictionary<string, object>>')) { return undefined }
     let depth = 0
@@ -8002,7 +8002,7 @@ function h28C03FilteredReturnIsTyped (value: string, targetType: string, methodL
     const types = csharpRetMethodBindings (methodLines).get (head[1])
     return ((types !== undefined) && (types.length === 1) && (types[0] === targetType)) ? true : undefined
 }
-function h29C03IDictReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
+function idictReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
     if (targetType !== 'IDictionary<string, object>') { return undefined }
     const value = expr.trim ()
     if (value === 'null') { return true }
@@ -8015,7 +8015,7 @@ function h29C03IDictReturnIsTyped (expr: string, targetType: string, methodLines
     }
     return false
 }
-function h30C03OutcomeReturnIsTyped (expr: string, targetType: string): boolean | undefined {
+function outcomeReturnIsTyped (expr: string, targetType: string): boolean | undefined {
     if (targetType !== 'IDictionary<string, object>') { return undefined }
     const value = expr.trim ()
     const m = /^(?:await base\.FetchOutcome|this\.outcome|this\.safeOutcome)\(/.exec (value)
@@ -8037,8 +8037,8 @@ export function tupleSlotDictLetChecks (): string[] {
     check ('later write of another kind keeps object', 'f (c, m: Str) { let t: Str = "SPOT"; let q: Dict = {}; if (c) { [ t, q ] = this.getInstType (m, q); } q = (t as any); return this.extend (q, { "a": t }); }', 'object q = new Dictionary<string, object>()');
     return problems;
 }
-// ==== route safeDeterministicCall overrides through the typed endpoint delegates before typeCores ====
-function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
+// --- route safeDeterministicCall overrides through the typed endpoint delegates before typeCores ---
+function rewriteSafeDeterministicCallOverride (content: string): string {
     const marker = 'public async override Task<object> safeDeterministicCall(';
     if (!content.includes (marker)) { return content; }
     const lines = content.split ('\n');
@@ -8060,8 +8060,8 @@ function h131C01RewriteSafeDeterministicCallOverride (content: string): string {
     }
     return lines.join ('\n');
 }
-// ==== route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically ====
-function h140C01RewriteTestCallDynamically (content: string): string {
+// --- route bracket-dispatched exchange calls in generated tests through invokeExchangeDynamically ---
+function rewriteTestCallDynamically (content: string): string {
     if (!content.includes ('callDynamically(exchange, ')) { return content; }
     const fn = content.includes ('string method = "watchLiquidations";') ? 'invokeExchangeDynamicallyList' : 'invokeExchangeDynamically';
     return content
@@ -8069,8 +8069,8 @@ function h140C01RewriteTestCallDynamically (content: string): string {
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{\s*\}\)\)/g, `await ${fn}(exchange, $1)`)
         .replace (/await \(\(Task<object>\)callDynamically\(exchange, ([^,]+), new object\[\] \{ ([^}]+) \}\)\)/g, `await ${fn}(exchange, $1, $2)`);
 }
-// ==== concrete struct / struct-list return identity ====
-function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
+// --- concrete struct / struct-list return identity ---
+function structReturnIsTyped (expr: string, targetType: string, methodLines: string[]): boolean | undefined {
     const trimmed = expr.trim ();
     if (targetType === 'Dictionary<string, object>' && /^(?:this|base)\.extend\(/.test (trimmed) && csharpMatchingClose (trimmed, trimmed.indexOf ('('), '(', ')', '"') === trimmed.length - 1) {
         const arg0 = /^(?:this|base)\.extend\(([A-Za-z_]\w*)\s*,/.exec (trimmed);
@@ -8117,8 +8117,8 @@ function h140C03ReturnIsTyped (expr: string, targetType: string, methodLines: st
     }
     return undefined;
 }
-// ==== concrete struct-list parsers & remaining typed-core consumers ====
-function h141C03NativeDictLiteral (value: string): string {
+// --- concrete struct-list parsers & remaining typed-core consumers ---
+function lowerNativeDictLiteral (value: string): string {
     let inner = value.trim ();
     if (inner.startsWith ('((object)') && inner.endsWith (')') && csharpMatchingClose (inner, 0, '(', ')', '"') === inner.length - 1) {
         inner = inner.slice ('((object)'.length, -1).trim ();
@@ -8127,7 +8127,7 @@ function h141C03NativeDictLiteral (value: string): string {
     const brace = inner.indexOf ('{');
     return (csharpMatchingClose (inner, brace, '{', '}', '"') === inner.length - 1) ? inner : '';
 }
-function h141C03TypedCoreLowering (content: string): string {
+function lowerStructListTypedCores (content: string): string {
     if (!/(?:parseMarginModifications|parseLongShortRatioHistory|ToMarginModificationList|ToLongShortRatioList|ToPredictionSettlementList|FromMarginModes|FromAccountList)\b/.test (content)) {
         return content;
     }
@@ -8166,8 +8166,8 @@ function h141C03TypedCoreLowering (content: string): string {
     );
     return out;
 }
-// ==== concrete typed-core returns and consumers ====
-function h141C04TypedCorePass (content: string): string {
+// --- concrete typed-core returns and consumers ---
+function lowerCoreReturnsAndConsumers (content: string): string {
     const lines = content.split ('\n');
     const findBounds = (sigIdx: number, indent: string): [ number, number ] | undefined => {
         let start = sigIdx + 1;
@@ -8190,7 +8190,7 @@ function h141C04TypedCorePass (content: string): string {
         }
         return bodyEnd;
     };
-    const mentionsIn = (id: string, from: number, end: number) => h141C05MentionsIn (lines, id, from, end);
+    const mentionsIn = (id: string, from: number, end: number) => identifierMentionedInLines (lines, id, from, end);
     const wrapDictLiteral = (startLine: number, openCol: number, bodyEnd: number, structType: string) => wrapMultilineStructExpr (lines, startLine, openCol, bodyEnd, '{', '}', `new ${structType}(`);
     let retypedMyriadOrderToTrade = false;
     for (let i = 0; i < lines.length; i++) {
@@ -8580,7 +8580,7 @@ function h141C04TypedCorePass (content: string): string {
     }
     return lines.join ('\n');
 }
-// ==== concrete typing for 10-15-site TypedCores converters ====
+// --- concrete typing for 10-15-site TypedCores converters ---
 const STRUCT_TO_PASS1: Record<string, string> = {
     'ToDepositAddresses': 'DepositAddresses', 'ToLeverageTiers': 'LeverageTiers', 'ToMarginMode': 'MarginMode', 'ToOpenInterests': 'OpenInterests',
     'ToOrderBook': 'OrderBook', 'ToPositionModeInfo': 'PositionModeInfo', 'ToPredictionOrderBook': 'PredictionOrderBook', 'ToPredictionTickers': 'PredictionTickers',
@@ -8591,13 +8591,13 @@ const STRUCT_TO_PASS4: Record<string, string> = { 'ToDepositAddress': 'DepositAd
 const DICT_RETURNING_PASS1 = new Set ([ 'extend', 'parseContractOrderBook', 'parseLeverageTiers', 'parseMarginMode', 'parseMarginModeFromSetting', 'parseOpenInterests', 'parseSxbetTickersByHash', 'safePredictionOrderBook' ]);
 const DICT_RETURNING_PASS3 = new Set ([ 'parseOpenInterest', 'parseOpenInterestRow', 'safeOpenInterest', 'parseLeverage', 'parseLeverageList', 'parseLeverageFromMarket', 'parseLeverageFromSetting', 'parseTradingFee', 'parsePosition', 'parseOptionPosition', 'safeDict', 'parseAccount', 'parseTransfer', 'parseIncome', 'parseFundingHistory', 'parseLiquidation', 'parseLiquidationRow', 'parsePredictionOrder', 'safePredictionOrder', 'parseAmmEventToOrder' ]);
 const DICT_RETURNING_PASS4 = new Set ([ 'extend', 'parseFundingRates', 'parseFundingRate', 'parseTradingFees', 'parseDepositAddress', 'parseDepositAddressSpecial', 'parseTransfer', 'indexBy' ]);
-const h141C05SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS1[name];
-const h142C03SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS2[name];
-const h142C04SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS3[name];
-const h142C05SingleStructTo = (name: string): string | undefined => STRUCT_TO_PASS4[name];
-const h141C05IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS1.has (fn);
-const h142C04IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS3.has (fn);
-const h142C05IsDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS4.has (fn);
+const CORE_SINGLE_STRUCT_TO = (name: string): string | undefined => STRUCT_TO_PASS1[name];
+const DEPOSIT_PREDICTION_SINGLE_STRUCT_TO = (name: string): string | undefined => STRUCT_TO_PASS2[name];
+const EXTRA_CORE_SINGLE_STRUCT_TO = (name: string): string | undefined => STRUCT_TO_PASS3[name];
+const REMAINING_CORE_SINGLE_STRUCT_TO = (name: string): string | undefined => STRUCT_TO_PASS4[name];
+const isCoreDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS1.has (fn);
+const isExtraCoreDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS3.has (fn);
+const isRemainingCoreDictReturningMethod = (fn: string): boolean => DICT_RETURNING_PASS4.has (fn);
 function wrapMultilineStructExpr (lines: string[], startLine: number, openCol: number, bodyEnd: number, openCh: string, closeCh: string, prefix: string): boolean {
     let depth = 0;
     for (let k = startLine; k < bodyEnd; k++) {
@@ -8735,7 +8735,7 @@ function retypeStructBaseFiles (content: string, path: string): string {
             if (rule.sigReplace) { lines[i] = lines[i].replace (rule.sigReplace[0], rule.sigReplace[1]); }
             continue;
         }
-        const b = h141C05MethodBounds (lines, i, '    ');
+        const b = typedCoreMethodBounds (lines, i, '    ');
         if (b === undefined) { continue; }
         if (rule.replaceWhole) {
             lines.splice (i, b[1] - i + 1, ...rule.replaceWhole);
@@ -8753,7 +8753,7 @@ function retypeStructBaseFiles (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-function h141C05MethodBounds (lines: string[], sigIdx: number, indent: string): [ number, number ] | undefined {
+function typedCoreMethodBounds (lines: string[], sigIdx: number, indent: string): [ number, number ] | undefined {
     let open = -1;
     for (let k = sigIdx + 1; k < Math.min (lines.length, sigIdx + 6); k++) {
         if (lines[k] === indent + '{') { open = k; break; }
@@ -8764,7 +8764,7 @@ function h141C05MethodBounds (lines: string[], sigIdx: number, indent: string): 
     }
     return undefined;
 }
-function h141C05CollectBindings (methodLines: string[]): Map<string, string[]> {
+function collectTypedCoreBindings (methodLines: string[]): Map<string, string[]> {
     const map = new Map<string, string[]> ();
     const add = (name: string, type: string) => {
         const list = map.get (name) ?? [];
@@ -8778,7 +8778,7 @@ function h141C05CollectBindings (methodLines: string[]): Map<string, string[]> {
     }
     return map;
 }
-function h141C05BalancedCall (expr: string, openIdx: number): boolean {
+function extractBalancedCall (expr: string, openIdx: number): boolean {
     return openIdx >= 0 && csharpMatchingClose (expr, openIdx, '(', ')', '"') === expr.length - 1;
 }
 function isBasicConcreteDictExpr (v: string, bindings: Map<string, string[]>, dictMethods?: Set<string>): boolean {
@@ -8788,7 +8788,7 @@ function isBasicConcreteDictExpr (v: string, bindings: Map<string, string[]>, di
     }
     if (dictMethods !== undefined) {
         const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
-        if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1) && dictMethods.has (callM[1])) { return true; }
+        if (callM !== null && extractBalancedCall (v, callM[0].length - 1) && dictMethods.has (callM[1])) { return true; }
     }
     if (/^[A-Za-z_]\w*$/.test (v)) {
         const types = bindings.get (v);
@@ -8796,16 +8796,16 @@ function isBasicConcreteDictExpr (v: string, bindings: Map<string, string[]>, di
     }
     return false;
 }
-function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+function isCoreConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
         const brace = v.indexOf ('{');
         if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
     }
     const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
-    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+    if (callM !== null && extractBalancedCall (v, callM[0].length - 1)) {
         const fn = callM[1];
-        if (h141C05IsDictReturningMethod (fn)) { return v; }
+        if (isCoreDictReturningMethod (fn)) { return v; }
         if (fn === 'indexBy') {
             const arg0 = /^this\.indexBy\(([A-Za-z_]\w*)\s*,/.exec (v);
             const argTypes = (arg0 !== null) ? bindings.get (arg0[1]) : undefined;
@@ -8832,7 +8832,7 @@ function h141C05IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     return undefined;
 }
-function h141C05LowerParadexCursor (content: string): string {
+function lowerParadexCursor (content: string): string {
     if (!content.includes ('filterTransactionsByKind') && !content.includes ('IList<object> pages = await this.fetchPaginatedCallCursor(')) { return content; }
     const lines = content.split ('\n');
     for (let i = 0; i < lines.length; i++) {
@@ -8844,7 +8844,7 @@ function h141C05LowerParadexCursor (content: string): string {
                     .replace ('return ccxt.BaseExchange.ToTransactionList(this.filterBySinceLimit(transactionsOfKind, since, limit));', 'return this.filterBySinceLimit(transactionsOfKind, since, limit);');
             }
         } else if (lines[i] === '    public virtual List<object> filterTransactionsByKind(IList<object> transactions, string kind)') {
-            const bounds = h141C05MethodBounds (lines, i, '    ');
+            const bounds = typedCoreMethodBounds (lines, i, '    ');
             if (bounds !== undefined) {
                 lines[i] = '    public virtual List<ccxt.Transaction> filterTransactionsByKind(IList<ccxt.Transaction> transactions, string kind)';
                 for (let j = bounds[0] + 1; j < bounds[1]; j++) {
@@ -8864,7 +8864,7 @@ function h141C05LowerParadexCursor (content: string): string {
     }
     return lines.join ('\n');
 }
-function h141C05MentionsIn (lines: string[], id: string, from: number, end: number): number[] {
+function identifierMentionedInLines (lines: string[], id: string, from: number, end: number): number[] {
     const re = new RegExp ('\\b' + id + '\\b');
     const hits: number[] = [];
     for (let k = from; k < end; k++) {
@@ -8874,8 +8874,8 @@ function h141C05MentionsIn (lines: string[], id: string, from: number, end: numb
     }
     return hits;
 }
-function h141C05AfterTuple (content: string, path: string): string {
-    content = h141C05LowerParadexCursor (content);
+function lowerTypedCoreConvertersPass1 (content: string, path: string): string {
+    content = lowerParadexCursor (content);
     if (content.includes ('public virtual object parseSxbetTickersByHash(')) {
         content = content
             .replace ('public virtual object parseSxbetTickersByHash(', 'public virtual Dictionary<string, object> parseSxbetTickersByHash(')
@@ -8887,7 +8887,7 @@ function h141C05AfterTuple (content: string, path: string): string {
     for (let i = 0; i < lines.length; i++) {
         const sig = sigRe.exec (lines[i]);
         if (sig === null) { continue; }
-        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        const bounds = typedCoreMethodBounds (lines, i, sig[1]);
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
@@ -8895,7 +8895,7 @@ function h141C05AfterTuple (content: string, path: string): string {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Deterministic|Cursor|CursorSymbols)\(.*)\);$/.exec (lines[j]);
             if (pm !== null) {
                 const inner = pm[2];
-                if (h141C05BalancedCall (inner, inner.indexOf ('('))) {
+                if (extractBalancedCall (inner, inner.indexOf ('('))) {
                     lines[j] = `${pm[1]}${inner};`;
                 }
             }
@@ -8905,7 +8905,7 @@ function h141C05AfterTuple (content: string, path: string): string {
                 const fm = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j]);
                 if (fm === null) { continue; }
                 const [ , pad, v, awaitExpr ] = fm;
-                const hits = h141C05MentionsIn (lines, v, j + 1, bodyEnd);
+                const hits = identifierMentionedInLines (lines, v, j + 1, bodyEnd);
                 if (retType === 'List<ccxt.Transaction>' && hits.length === 1) {
                     const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((?:this\\.toArray\\(' + v + '\\)|' + v + ')\\);$').exec (lines[hits[0]]);
                     if (rm !== null) {
@@ -8921,7 +8921,7 @@ function h141C05AfterTuple (content: string, path: string): string {
                     }
                     const fb = new RegExp ('^(\\s*)(?:List<object>|object) (\\w+) = (this\\.filterBy\\(' + v + ', .+\\));$').exec (lines[hits[0]]);
                     if (fb !== null) {
-                        const fHits = h141C05MentionsIn (lines, fb[2], hits[0] + 1, bodyEnd);
+                        const fHits = identifierMentionedInLines (lines, fb[2], hits[0] + 1, bodyEnd);
                         if (fHits.length === 1) {
                             const fr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((this\\.filterBySinceLimit\\(' + fb[2] + ', .+\\))\\);$').exec (lines[fHits[0]]);
                             if (fr !== null) {
@@ -8936,15 +8936,15 @@ function h141C05AfterTuple (content: string, path: string): string {
                         const fm2 = /^(\s*)(?:List<object>|object) (\w+) = ccxt\.BaseExchange\.FromTransactionList\((await this\.\w+\(.*\))\);$/.exec (lines[j + 1]);
                         if (fm2 !== null) {
                             const v2 = fm2[2];
-                            const hits2 = h141C05MentionsIn (lines, v2, j + 2, bodyEnd);
+                            const hits2 = identifierMentionedInLines (lines, v2, j + 2, bodyEnd);
                             if (hits2.length === 1 && hits[0] === hits2[0]) {
                                 const cm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.arrayConcat\\(' + v + ', ' + v2 + '\\));$').exec (lines[hits[0]]);
                                 if (cm !== null) {
-                                    const allHits = h141C05MentionsIn (lines, cm[2], hits[0] + 1, bodyEnd);
+                                    const allHits = identifierMentionedInLines (lines, cm[2], hits[0] + 1, bodyEnd);
                                     if (allHits.length === 1) {
                                         const sm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + cm[2] + ', "timestamp"\\));$').exec (lines[allHits[0]]);
                                         if (sm !== null) {
-                                            const sHits = h141C05MentionsIn (lines, sm[2], allHits[0] + 1, bodyEnd);
+                                            const sHits = identifierMentionedInLines (lines, sm[2], allHits[0] + 1, bodyEnd);
                                             if (sHits.length === 1) {
                                                 const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransactionList\\((' + sm[2] + '|this\\.filterBySinceLimit\\(' + sm[2] + ', .+\\))\\);$').exec (lines[sHits[0]]);
                                                 if (tr !== null) {
@@ -8966,7 +8966,7 @@ function h141C05AfterTuple (content: string, path: string): string {
                 if (retType === 'ccxt.Transaction' && hits.length === 1) {
                     const dm = new RegExp ('^(\\s*)IDictionary<string, object> (\\w+) = this\\.safeDict\\(' + v + ', 0, new Dictionary<string, object>\\(\\) \\{\\}\\);$').exec (lines[hits[0]]);
                     if (dm !== null) {
-                        const eHits = h141C05MentionsIn (lines, dm[2], hits[0] + 1, bodyEnd);
+                        const eHits = identifierMentionedInLines (lines, dm[2], hits[0] + 1, bodyEnd);
                         if (eHits.length === 1) {
                             const tr = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToTransaction\\(' + dm[2] + '\\);$').exec (lines[eHits[0]]);
                             if (tr !== null) {
@@ -9000,14 +9000,14 @@ function h141C05AfterTuple (content: string, path: string): string {
         if (retType === 'List<ccxt.OpenInterest>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dm = /^(\s*return )ccxt\.BaseExchange\.ToOpenInterestList\((this\.parseOpenInterestsHistory\(.*\))\);$/.exec (lines[j]);
-                if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+                if (dm !== null && extractBalancedCall (dm[2], dm[2].indexOf ('('))) {
                     lines[j] = `${dm[1]}${dm[2]};`;
                     continue;
                 }
                 const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
                 if (am === null) { continue; }
                 const [ , pad, acc ] = am;
-                const hits = h141C05MentionsIn (lines, acc, j + 1, bodyEnd);
+                const hits = identifierMentionedInLines (lines, acc, j + 1, bodyEnd);
                 if (hits.length !== 2) { continue; }
                 const addM = new RegExp ('^(\\s*)' + acc + '\\.Add\\((this\\.parseOpenInterestRow\\(.*\\))\\);$').exec (lines[hits[0]]);
                 if (addM === null) { continue; }
@@ -9020,7 +9020,7 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
                 const sortM = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + acc + ', "timestamp"\\));$').exec (lines[hits[1]]);
                 if (sortM !== null) {
-                    const sHits = h141C05MentionsIn (lines, sortM[2], hits[1] + 1, bodyEnd);
+                    const sHits = identifierMentionedInLines (lines, sortM[2], hits[1] + 1, bodyEnd);
                     if (sHits.length === 1) {
                         const sRet = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToOpenInterestList\\((this\\.filterBySymbolSinceLimit\\(' + sortM[2] + ', .+\\))\\);$').exec (lines[sHits[0]]);
                         if (sRet !== null) {
@@ -9057,7 +9057,7 @@ function h141C05AfterTuple (content: string, path: string): string {
         if (retType === 'List<ccxt.PredictionEvent>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const em = /^(\s*return )ccxt\.BaseExchange\.ToPredictionEventList\((this\.applyEventFetchParams\(.*\))\);$/.exec (lines[j]);
-                if (em !== null && h141C05BalancedCall (em[2], em[2].indexOf ('('))) {
+                if (em !== null && extractBalancedCall (em[2], em[2].indexOf ('('))) {
                     lines[j] = `${em[1]}${em[2]};`;
                 }
             }
@@ -9065,7 +9065,7 @@ function h141C05AfterTuple (content: string, path: string): string {
         if (retType === 'List<ccxt.PredictionPosition>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dr = /^(\s*return )ccxt\.BaseExchange\.ToPredictionPositionList\((this\.parsePredictionPositions\(.*\))\);$/.exec (lines[j]);
-                if (dr !== null && h141C05BalancedCall (dr[2], dr[2].indexOf ('('))) {
+                if (dr !== null && extractBalancedCall (dr[2], dr[2].indexOf ('('))) {
                     lines[j] = `${dr[1]}${dr[2]};`;
                     continue;
                 }
@@ -9101,14 +9101,14 @@ function h141C05AfterTuple (content: string, path: string): string {
                 const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
                 if (am !== null) {
                     const [ , pad, acc ] = am;
-                    const hits = h141C05MentionsIn (lines, acc, j + 1, bodyEnd);
+                    const hits = identifierMentionedInLines (lines, acc, j + 1, bodyEnd);
                     if (hits.length === 2) {
                         const addM = new RegExp ('^(\\s*)' + acc + '\\.Add\\((.+)\\);$').exec (lines[hits[0]]);
                         const retM = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToPredictionPositionList\\(' + acc + '\\);$').exec (lines[hits[1]]);
                         if (addM !== null && retM !== null) {
                             const inner = addM[2].trim ();
-                            const methodBindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
-                            const innerIsDict = (/^this\.(?:parsePredictionPosition|parseSxbetV3Position)\(/.test (inner) && h141C05BalancedCall (inner, inner.indexOf ('(')))
+                            const methodBindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
+                            const innerIsDict = (/^this\.(?:parsePredictionPosition|parseSxbetV3Position)\(/.test (inner) && extractBalancedCall (inner, inner.indexOf ('(')))
                                 || (/^[A-Za-z_]\w*$/.test (inner) && (methodBindings.get (inner)?.length === 1) && methodBindings.get (inner)![0] === 'Dictionary<string, object>');
                             if (innerIsDict) {
                                 lines[j] = `${pad}List<ccxt.PredictionPosition> ${acc} = new List<ccxt.PredictionPosition>() {};`;
@@ -9138,13 +9138,13 @@ function h141C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        const bindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
             if (tm === null) { continue; }
-            const structName = h141C05SingleStructTo (tm[2]);
+            const structName = CORE_SINGLE_STRUCT_TO (tm[2]);
             if (structName === undefined) { continue; }
-            const lowered = h141C05IsConcreteDictExpr (tm[3], tm[2], bindings);
+            const lowered = isCoreConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
             }
@@ -9152,15 +9152,15 @@ function h141C05AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ==== concrete typing for ToDepositAddressList, ToPredictionTradeList, ToPredictionOrder, ToConversion, ToDepositWithdrawFees ====
-function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+// --- concrete typing for ToDepositAddressList, ToPredictionTradeList, ToPredictionOrder, ToConversion, ToDepositWithdrawFees ---
+function isDepositPredictionConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
         const brace = v.indexOf ('{');
         if (brace >= 0 && csharpMatchingClose (v, brace, '{', '}', '"') === v.length - 1) { return v; }
     }
     const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
-    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+    if (callM !== null && extractBalancedCall (v, callM[0].length - 1)) {
         const fn = callM[1];
         if (fn === 'parseConversion' || fn === 'parseDepositWithdrawFees' || fn === 'parsePredictionOrder' || fn === 'safePredictionOrder' || fn === 'parseTradeTx') {
             return v;
@@ -9168,7 +9168,7 @@ function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     if (helperName === 'ToDepositWithdrawFees') {
         const awaitM = /^await this\.(FetchPublicDepositWithdrawFees|FetchPrivateDepositWithdrawFees)\(/.exec (v);
-        if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
+        if (awaitM !== null && extractBalancedCall (v, awaitM[0].length - 1)) { return v; }
     }
     if (/^[A-Za-z_]\w*$/.test (v)) {
         const types = bindings.get (v);
@@ -9179,20 +9179,20 @@ function h142C03IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     return undefined;
 }
-function h142C03AfterTuple (content: string, path: string): string {
+function lowerDepositPredictionConverters (content: string, path: string): string {
     if (!content.includes ('ccxt.BaseExchange.') && !content.includes ('parseDepositAddresses(') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
     const lines = content.split ('\n');
     const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> \w+\(/;
     for (let i = 0; i < lines.length; i++) {
         const sig = sigRe.exec (lines[i]);
         if (sig === null) { continue; }
-        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        const bounds = typedCoreMethodBounds (lines, i, sig[1]);
         if (bounds === undefined) { continue; }
         let [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCallIncremental\(.*)\);$/.exec (lines[j]);
-            if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
+            if (pm !== null && extractBalancedCall (pm[2], pm[2].indexOf ('('))) {
                 lines[j] = `${pm[1]}${pm[2]};`;
                 continue;
             }
@@ -9207,7 +9207,7 @@ function h142C03AfterTuple (content: string, path: string): string {
         }
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const dm = /^(\s*return )ccxt\.BaseExchange\.ToDepositAddressList\((this\.parseDepositAddresses\(.*)\);$/.exec (lines[j]);
-            if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+            if (dm !== null && extractBalancedCall (dm[2], dm[2].indexOf ('('))) {
                 lines[j] = `${dm[1]}${dm[2]};`;
                 continue;
             }
@@ -9291,7 +9291,7 @@ function h142C03AfterTuple (content: string, path: string): string {
         if (retType === 'List<ccxt.PredictionTrade>') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const dm = /^(\s*return )ccxt\.BaseExchange\.ToPredictionTradeList\((this\.parsePredictionTrades\(.*)\);$/.exec (lines[j]);
-                if (dm !== null && h141C05BalancedCall (dm[2], dm[2].indexOf ('('))) {
+                if (dm !== null && extractBalancedCall (dm[2], dm[2].indexOf ('('))) {
                     lines[j] = `${dm[1]}${dm[2]};`;
                     continue;
                 }
@@ -9341,13 +9341,13 @@ function h142C03AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        const bindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
             if (tm === null) { continue; }
-            const structName = h142C03SingleStructTo (tm[2]);
+            const structName = DEPOSIT_PREDICTION_SINGLE_STRUCT_TO (tm[2]);
             if (structName === undefined) { continue; }
-            const lowered = h142C03IsConcreteDictExpr (tm[3], tm[2], bindings);
+            const lowered = isDepositPredictionConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
             }
@@ -9355,8 +9355,8 @@ function h142C03AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ==== concrete typed-core returns and converters ====
-function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+// --- concrete typed-core returns and converters ---
+function isExtraCoreConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (v.startsWith ('new Dictionary<string, object>()')) {
         const brace = v.indexOf ('{');
@@ -9364,12 +9364,12 @@ function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     if (helperName === 'ToTradingFeeInterface') {
         const awaitM = /^await this\.(FetchPrivateTradingFee|FetchPublicTradingFee)\(/.exec (v);
-        if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
+        if (awaitM !== null && extractBalancedCall (v, awaitM[0].length - 1)) { return v; }
     }
     const callM = /^this\.([A-Za-z_]\w*)\(/.exec (v);
-    if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1)) {
+    if (callM !== null && extractBalancedCall (v, callM[0].length - 1)) {
         const fn = callM[1];
-        if (h142C04IsDictReturningMethod (fn)) { return v; }
+        if (isExtraCoreDictReturningMethod (fn)) { return v; }
         if (fn === 'extend') {
             const argStart = callM[0].length;
             let depth = 0;
@@ -9384,7 +9384,7 @@ function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: 
                 else if (ch === ',' && depth === 0) { argEnd = k; break; }
             }
             const arg0 = v.slice (argStart, argEnd).trim ();
-            if (h142C04IsConcreteDictExpr (arg0, helperName, bindings) !== undefined) { return v; }
+            if (isExtraCoreConcreteDictExpr (arg0, helperName, bindings) !== undefined) { return v; }
         }
     }
     if (/^[A-Za-z_]\w*$/.test (v)) {
@@ -9397,12 +9397,12 @@ function h142C04IsConcreteDictExpr (expr: string, helperName: string, bindings: 
     }
     return undefined;
 }
-function h142C04LowerSpecialVenues (content: string, path: string): string {
+function lowerSpecialVenueTypedCores (content: string, path: string): string {
     if (content.includes ('public virtual List<object> filterTransfersByType(IList<object> transfers,')) {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
             if (lines[i].startsWith ('    public async virtual Task<List<object>> internalFetchTransfers(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
+                const b = typedCoreMethodBounds (lines, i, '    ');
                 if (b !== undefined) {
                     lines[i] = lines[i].replace ('Task<List<object>> internalFetchTransfers(', 'Task<List<ccxt.TransferEntry>> internalFetchTransfers(');
                     for (let j = b[0] + 1; j < b[1]; j++) {
@@ -9410,7 +9410,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
                     }
                 }
             } else if (lines[i].startsWith ('    public virtual List<object> filterTransfersByType(IList<object> transfers,')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
+                const b = typedCoreMethodBounds (lines, i, '    ');
                 if (b !== undefined) {
                     lines[i] = lines[i].replace ('public virtual List<object> filterTransfersByType(IList<object> transfers,', 'public virtual (List<ccxt.TransferEntry>, List<ccxt.TransferEntry>) filterTransfersByType(IList<ccxt.TransferEntry> transfers,');
                     for (let j = b[0] + 1; j < b[1]; j++) {
@@ -9458,7 +9458,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
             if (!lines[i].startsWith ('    public virtual IList<object> parseFundingHistories(')) { continue; }
-            const b = h141C05MethodBounds (lines, i, '    ');
+            const b = typedCoreMethodBounds (lines, i, '    ');
             if (b === undefined) { continue; }
             lines[i] = lines[i].replace ('public virtual IList<object> parseFundingHistories(', 'public virtual List<ccxt.FundingHistory> parseFundingHistories(');
             for (let j = b[0] + 1; j < b[1]; j++) {
@@ -9481,7 +9481,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         const lines = content.split ('\n');
         for (let i = 0; i < lines.length; i++) {
             if (lines[i].startsWith ('    public virtual List<object> parseSxbetCancelResponse(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
+                const b = typedCoreMethodBounds (lines, i, '    ');
                 if (b !== undefined) {
                     lines[i] = lines[i].replace ('public virtual List<object> parseSxbetCancelResponse(', 'public virtual List<ccxt.PredictionOrder> parseSxbetCancelResponse(');
                     for (let j = b[0] + 1; j < b[1]; j++) {
@@ -9514,7 +9514,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
                     }
                 }
             } else if (lines[i].startsWith ('    public async override Task<ccxt.PredictionOrder> CancelOrder(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
+                const b = typedCoreMethodBounds (lines, i, '    ');
                 if (b !== undefined) {
                     for (let j = b[0] + 1; j < b[1] - 2; j++) {
                         if (lines[j].trim () === 'List<object> orders = this.parseSxbetCancelResponse(response);'
@@ -9527,7 +9527,7 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
                     }
                 }
             } else if (lines[i].startsWith ('    public async override Task<List<ccxt.PredictionOrder>> CancelOrders(') || lines[i].startsWith ('    public async virtual Task<List<ccxt.PredictionOrder>> CancelAllOrders(') || lines[i].startsWith ('    public async override Task<List<ccxt.PredictionOrder>> CancelAllOrders(')) {
-                const b = h141C05MethodBounds (lines, i, '    ');
+                const b = typedCoreMethodBounds (lines, i, '    ');
                 if (b !== undefined) {
                     for (let j = b[0] + 1; j < b[1]; j++) {
                         lines[j] = lines[j]
@@ -9546,16 +9546,16 @@ function h142C04LowerSpecialVenues (content: string, path: string): string {
         );
     }
     if (content.includes ('ToLiquidationList(') && path.includes ('/pro/')) {
-        content = h142C04LowerProLiquidations (content);
+        content = lowerProLiquidationReturns (content);
     }
     return content;
 }
-function h142C04LowerProLiquidations (content: string): string {
+function lowerProLiquidationReturns (content: string): string {
     const lines = content.split ('\n');
     for (let i = 0; i < lines.length; i++) {
         const line = lines[i];
         if (line.startsWith ('    public async override Task<List<ccxt.Liquidation>> WatchLiquidations') || line.startsWith ('    public async override Task<List<ccxt.Liquidation>> WatchMyLiquidations')) {
-            const b = h141C05MethodBounds (lines, i, '    ');
+            const b = typedCoreMethodBounds (lines, i, '    ');
             if (b === undefined) { continue; }
             for (let j = b[0] + 1; j < b[1]; j++) {
                 lines[j] = lines[j]
@@ -9578,7 +9578,7 @@ function h142C04LowerProLiquidations (content: string): string {
                 }
             }
         } else if (line.startsWith ('    public virtual void handleLiquidation(') || line.startsWith ('    public virtual void handleMyLiquidation(') || line.startsWith ('    public virtual void handleMyLiquidations(')) {
-            const b = h141C05MethodBounds (lines, i, '    ');
+            const b = typedCoreMethodBounds (lines, i, '    ');
             if (b === undefined) { continue; }
             for (let j = b[0] + 1; j < b[1]; j++) {
                 if (lines[j].trim () === 'object stored = this.safeValue(this.liquidations, symbol);' && j + 6 < b[1] && lines[j + 4].trim () === 'this.liquidations = new ArrayCache(limit);') {
@@ -9617,7 +9617,7 @@ function h142C04LowerProLiquidations (content: string): string {
                     .replace ('IList<object> symbolLiquidations = this.filterBySymbol(newLiquidations, symbol);', 'List<ccxt.Liquidation> symbolLiquidations = this.filterBySymbol(newLiquidations, symbol);');
             }
         } else if (line.startsWith ('    public virtual Dictionary<string, object> handleTrade(') && content.includes ('liquidationsBySymbol')) {
-            const b = h141C05MethodBounds (lines, i, '    ');
+            const b = typedCoreMethodBounds (lines, i, '    ');
             if (b === undefined) { continue; }
             for (let j = b[0] + 1; j < b[1] - 10; j++) {
                 if (lines[j].trim () === 'Dictionary<string, object> liquidation = this.parseWsLiquidation(data);'
@@ -9645,8 +9645,8 @@ function h142C04LowerProLiquidations (content: string): string {
     }
     return lines.join ('\n');
 }
-function h142C04AfterTuple (content: string, path: string): string {
-    content = h142C04LowerSpecialVenues (content, path);
+function lowerExtraCoreConverters (content: string, path: string): string {
+    content = lowerSpecialVenueTypedCores (content, path);
     if (!content.includes ('ccxt.BaseExchange.To')) { return content; }
     const lines = content.split ('\n');
     const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> \w+\(/;
@@ -9660,13 +9660,13 @@ function h142C04AfterTuple (content: string, path: string): string {
     for (let i = 0; i < lines.length; i++) {
         const sig = sigRe.exec (lines[i]);
         if (sig === null) { continue; }
-        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        const bounds = typedCoreMethodBounds (lines, i, sig[1]);
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const pm = /^(\s*return )ccxt\.BaseExchange\.To[A-Za-z0-9]+List\((await this\.fetchPaginatedCall(?:Dynamic|Incremental)\(.*)\);$/.exec (lines[j]);
-            if (pm !== null && h141C05BalancedCall (pm[2], pm[2].indexOf ('('))) {
+            if (pm !== null && extractBalancedCall (pm[2], pm[2].indexOf ('('))) {
                 lines[j] = `${pm[1]}${pm[2]};`;
             }
         }
@@ -9695,7 +9695,7 @@ function h142C04AfterTuple (content: string, path: string): string {
                     continue;
                 }
                 for (const prefix of allowed) {
-                    if (inner.startsWith (prefix + '(') && h141C05BalancedCall (inner, inner.indexOf ('('))) {
+                    if (inner.startsWith (prefix + '(') && extractBalancedCall (inner, inner.indexOf ('('))) {
                         lines[j] = `${rm[1]}${inner};`;
                         break;
                     }
@@ -9706,7 +9706,7 @@ function h142C04AfterTuple (content: string, path: string): string {
                     const pm = /^(\s*)IList<object> (\w+) = (this\.parsePredictionOrders\(.*\));$/.exec (lines[j]);
                     if (pm === null) { continue; }
                     const [ , pad, v, callExpr ] = pm;
-                    const hits = h141C05MentionsIn (lines, v, j + 1, bodyEnd);
+                    const hits = identifierMentionedInLines (lines, v, j + 1, bodyEnd);
                     if (hits.length === 1) {
                         const fm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.ToPredictionOrderList\\((this\\.filterByOutcomeSinceLimit\\(' + v + ',.+\\))\\);$').exec (lines[hits[0]]);
                         if (fm !== null) {
@@ -9716,12 +9716,12 @@ function h142C04AfterTuple (content: string, path: string): string {
                     }
                 }
             }
-            const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+            const bindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const am = /^(\s*)List<object> (\w+) = new List<object>\(\) \{\};$/.exec (lines[j]);
                 if (am === null) { continue; }
                 const [ , pad, acc ] = am;
-                const hits = h141C05MentionsIn (lines, acc, j + 1, bodyEnd);
+                const hits = identifierMentionedInLines (lines, acc, j + 1, bodyEnd);
                 if (hits.length < 2) { continue; }
                 const addLines = hits.slice (0, -1);
                 const lastHit = hits[hits.length - 1];
@@ -9731,7 +9731,7 @@ function h142C04AfterTuple (content: string, path: string): string {
                 let retRepl = '';
                 const sm = new RegExp ('^(\\s*)List<object> (\\w+) = (this\\.sortBy\\(' + acc + ', "timestamp"(?:, (?:true|false))?\\));$').exec (lines[lastHit]);
                 if (sm !== null) {
-                    const sHits = h141C05MentionsIn (lines, sm[2], lastHit + 1, bodyEnd);
+                    const sHits = identifierMentionedInLines (lines, sm[2], lastHit + 1, bodyEnd);
                     if (sHits.length === 1) {
                         const rm = new RegExp ('^(\\s*)return ccxt\\.BaseExchange\\.' + toHelper + '\\((' + sm[2] + '|this\\.filterBy(?:Symbol|Currency|Outcome)?SinceLimit\\(' + sm[2] + ',.+\\))\\);$').exec (lines[sHits[0]]);
                         if (rm !== null) {
@@ -9756,7 +9756,7 @@ function h142C04AfterTuple (content: string, path: string): string {
                     const single = new RegExp ('^(\\s*)' + acc + '\\.Add\\((.+)\\);$').exec (t);
                     if (single !== null) {
                         const inner = single[2].trim ();
-                        if (h142C04IsConcreteDictExpr (inner, '', bindings) !== undefined) {
+                        if (isExtraCoreConcreteDictExpr (inner, '', bindings) !== undefined) {
                             addPlans.push ({ line: hLine, kind: 'single', pad: single[1], inner, openCol: 0 });
                             continue;
                         }
@@ -9807,13 +9807,13 @@ function h142C04AfterTuple (content: string, path: string): string {
                 lines[retLine] = retRepl;
             }
         }
-        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        const bindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
             if (tm === null) { continue; }
-            const structName = h142C04SingleStructTo (tm[2]);
+            const structName = EXTRA_CORE_SINGLE_STRUCT_TO (tm[2]);
             if (structName === undefined) { continue; }
-            const lowered = h142C04IsConcreteDictExpr (tm[3], tm[2], bindings);
+            const lowered = isExtraCoreConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
             }
@@ -9821,21 +9821,21 @@ function h142C04AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ==== concrete typing for 7 Exchange.TypedCores To* converters ====
-function h142C05IsConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
+// --- concrete typing for 7 Exchange.TypedCores To* converters ---
+function isRemainingCoreConcreteDictExpr (expr: string, helperName: string, bindings: Map<string, string[]>): string | undefined {
     const v = expr.trim ();
     if (isBasicConcreteDictExpr (v, bindings, DICT_RETURNING_PASS4)) { return v; }
     if (helperName === 'ToFundingRates') {
         const callM = /^this\.filterByArray\(/.exec (v);
-        if (callM !== null && h141C05BalancedCall (v, callM[0].length - 1) && !v.endsWith (', false)')) { return v; }
+        if (callM !== null && extractBalancedCall (v, callM[0].length - 1) && !v.endsWith (', false)')) { return v; }
     }
     if (helperName === 'ToTransferEntry') {
         const awaitM = /^await this\.futuresTransfer\(/.exec (v);
-        if (awaitM !== null && h141C05BalancedCall (v, awaitM[0].length - 1)) { return v; }
+        if (awaitM !== null && extractBalancedCall (v, awaitM[0].length - 1)) { return v; }
     }
     return undefined;
 }
-function h142C05AfterTuple (content: string, path: string): string {
+function lowerRemainingCoreConverters (content: string, path: string): string {
     if (!content.includes ('ccxt.BaseExchange.To') && !content.includes ('fetchPaginatedCallIncremental(')) { return content; }
     const lines = content.split ('\n');
     const sigRe = /^(\s*)public async (?:virtual|override) Task<([\w.<>, ?]+)> (\w+)\(/;
@@ -9844,7 +9844,7 @@ function h142C05AfterTuple (content: string, path: string): string {
     for (let i = 0; i < lines.length; i++) {
         const sig = sigRe.exec (lines[i]);
         if (sig === null) { continue; }
-        const bounds = h141C05MethodBounds (lines, i, sig[1]);
+        const bounds = typedCoreMethodBounds (lines, i, sig[1]);
         if (bounds === undefined) { continue; }
         const [ bodyStart, bodyEnd ] = bounds;
         const retType = sig[2];
@@ -9858,7 +9858,7 @@ function h142C05AfterTuple (content: string, path: string): string {
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             for (const re of unwrapRes) {
                 const um = re.exec (lines[j]);
-                if (um !== null && h141C05BalancedCall (um[2], um[2].indexOf ('('))) { lines[j] = `${um[1]}${um[2]};`; break; }
+                if (um !== null && extractBalancedCall (um[2], um[2].indexOf ('('))) { lines[j] = `${um[1]}${um[2]};`; break; }
             }
         }
         if (retType === 'List<ccxt.Order>') {
@@ -9894,7 +9894,7 @@ function h142C05AfterTuple (content: string, path: string): string {
             }
         }
         if (retType === 'List<ccxt.FundingRateHistory>') {
-            const methodBindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+            const methodBindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 if (lines[j].includes ('IList<object> rates = this.parseFundingRateHistories(')) {
                     let retRes = -1;
@@ -9951,7 +9951,7 @@ function h142C05AfterTuple (content: string, path: string): string {
                 }
                 if (declLine < 0) { continue; }
                 const addPrefix = accName + '.Add(';
-                const hits = h141C05MentionsIn (lines, accName, declLine + 1, j + 1);
+                const hits = identifierMentionedInLines (lines, accName, declLine + 1, j + 1);
                 let allOk = hits.length >= 2;
                 const addLines: number[] = [];
                 for (const h of hits) {
@@ -9990,7 +9990,7 @@ function h142C05AfterTuple (content: string, path: string): string {
         if (retType === 'ccxt.FundingRate' && methodName === 'WatchFundingRate') {
             for (let j = bodyStart + 1; j < bodyEnd; j++) {
                 const wm = /^(\s*return )ccxt\.BaseExchange\.ToFundingRate\((await this\.(watch|subscribePublicUta<object>|watchSwapPublic|subscribeChannels<object>|watchPublic<object>|subscribe<object>)\(.*)\);$/.exec (lines[j]);
-                if (wm === null || !h141C05BalancedCall (wm[2], wm[2].indexOf ('('))) { continue; }
+                if (wm === null || !extractBalancedCall (wm[2], wm[2].indexOf ('('))) { continue; }
                 const callee = wm[3];
                 const typedCallee = (callee === 'watchSwapPublic')
                     ? 'watchSwapPublicTyped<ccxt.FundingRate>'
@@ -10010,13 +10010,13 @@ function h142C05AfterTuple (content: string, path: string): string {
                 }
             }
         }
-        const bindings = h141C05CollectBindings (lines.slice (i, bodyEnd + 1));
+        const bindings = collectTypedCoreBindings (lines.slice (i, bodyEnd + 1));
         for (let j = bodyStart + 1; j < bodyEnd; j++) {
             const tm = /^(\s*return )ccxt\.BaseExchange\.(To[A-Za-z0-9]+)\((.*)\);$/.exec (lines[j]);
             if (tm === null) { continue; }
-            const structName = h142C05SingleStructTo (tm[2]);
+            const structName = REMAINING_CORE_SINGLE_STRUCT_TO (tm[2]);
             if (structName === undefined) { continue; }
-            const lowered = h142C05IsConcreteDictExpr (tm[3], tm[2], bindings);
+            const lowered = isRemainingCoreConcreteDictExpr (tm[3], tm[2], bindings);
             if (lowered !== undefined) {
                 lines[j] = `${tm[1]}new ccxt.${structName}(${lowered});`;
             }
@@ -10026,7 +10026,7 @@ function h142C05AfterTuple (content: string, path: string): string {
         for (let i = 0; i < lines.length; i++) {
             const hm = /^(\s*)public virtual (?:void|Dictionary<string, object>) (handleFundingRate|handleUtaFundingRate)\(/.exec (lines[i]);
             if (hm === null) { continue; }
-            const bounds = h141C05MethodBounds (lines, i, hm[1]);
+            const bounds = typedCoreMethodBounds (lines, i, hm[1]);
             if (bounds === undefined) { continue; }
             for (let k = bounds[0] + 1; k < bounds[1]; k++) {
                 if (path.endsWith ('paradex.cs')) {
@@ -10041,7 +10041,7 @@ function h142C05AfterTuple (content: string, path: string): string {
         for (let i = 0; i < lines.length; i++) {
             const hm = /^(\s*)public virtual void handleTradingFees\(/.exec (lines[i]);
             if (hm === null) { continue; }
-            const bounds = h141C05MethodBounds (lines, i, hm[1]);
+            const bounds = typedCoreMethodBounds (lines, i, hm[1]);
             if (bounds === undefined) { continue; }
             for (let k = bounds[0] + 1; k < bounds[1]; k++) {
                 lines[k] = lines[k].replace ('client.resolve(fees, messageHash);', 'client.resolve(new ccxt.TradingFees(fees), messageHash);');
@@ -10050,8 +10050,8 @@ function h142C05AfterTuple (content: string, path: string): string {
     }
     return lines.join ('\n');
 }
-// ==== restore multi-line layout on struct/dict returns flattened by collectReturnStatement ====
-function h144C06RestoreMultilineReturns (content: string): string {
+// --- restore multi-line layout on struct/dict returns flattened by collectReturnStatement ---
+function restoreMultilineReturns (content: string): string {
     if (!content.includes ('new Dictionary<string, object>() {   ')) { return content; }
     return content.split ('\n').map ((line) => {
         if (line.length <= 400 || !line.trimStart ().startsWith ('return ') || !line.includes ('new Dictionary<string, object>() {   ')) {
@@ -10077,8 +10077,8 @@ function h144C06RestoreMultilineReturns (content: string): string {
         return out;
     }).join ('\n');
 }
-// ==== wrap long generated C# lines over 400 chars ====
-function h145C02ScanStrings (line: string): { codeMask: Uint8Array; plainStrings: Array<{ start: number; end: number }> } {
+// --- wrap long generated C# lines over 400 chars ---
+function scanCsharpLineStrings (line: string): { codeMask: Uint8Array; plainStrings: Array<{ start: number; end: number }> } {
     const n = line.length;
     const codeMask = new Uint8Array (n);
     const plainStrings: Array<{ start: number; end: number }> = [];
@@ -10135,9 +10135,9 @@ function h145C02ScanStrings (line: string): { codeMask: Uint8Array; plainStrings
     }
     return { codeMask, plainStrings };
 }
-function h145C02ExpandListInitializers (line: string): string {
+function expandLongListInitializers (line: string): string {
     if (!line.includes ('new List<')) { return line; }
-    const { codeMask } = h145C02ScanStrings (line);
+    const { codeMask } = scanCsharpLineStrings (line);
     const indent = /^\s*/.exec (line)![0];
     const elemIndent = indent + '    ';
     const re = /new List<[^<>]+>(?:\(\))?\s*\{/g;
@@ -10185,8 +10185,8 @@ function h145C02ExpandListInitializers (line: string): string {
     }
     return out + line.slice (pos);
 }
-function h145C02BreakBinaryOps (line: string, ops: string[], byDepth: boolean, targetLen: number): string {
-    const { codeMask } = h145C02ScanStrings (line);
+function breakLongBinaryOps (line: string, ops: string[], byDepth: boolean, targetLen: number): string {
+    const { codeMask } = scanCsharpLineStrings (line);
     const indent = /^\s*/.exec (line)![0];
     const contIndent = indent + '    ';
     const hits: Array<{ index: number; depth: number }> = [];
@@ -10242,7 +10242,7 @@ function h145C02BreakBinaryOps (line: string, ops: string[], byDepth: boolean, t
     }
     return best.length > 1 ? best.join ('\n') : line;
 }
-function h145C02SplitPlainStringLiteral (lit: string, contIndent: string, maxChunk: number): string {
+function splitLongPlainStringLiteral (lit: string, contIndent: string, maxChunk: number): string {
     const inner = lit.slice (1, -1);
     const cuts: number[] = [];
     let chunkStart = 0;
@@ -10279,25 +10279,25 @@ function h145C02SplitPlainStringLiteral (lit: string, contIndent: string, maxChu
     parts.push ('"' + inner.slice (pos) + '"');
     return '(' + parts.join ('\n' + contIndent + '+ ') + ')';
 }
-function h145C02WrapSingleLine (line: string, recDepth = 0): string {
+function wrapLongCsharpLine (line: string, recDepth = 0): string {
     if (line.length <= 400 || recDepth >= 4) { return line; }
     const trimmed = line.trimStart ();
     if (trimmed.startsWith ('//') || trimmed.startsWith ('/*') || trimmed.startsWith ('*') || trimmed.startsWith ('#')) { return line; }
     const indent = /^\s*/.exec (line)![0];
     const contIndent = indent + '    ';
-    let cur = h145C02ExpandListInitializers (line);
+    let cur = expandLongListInitializers (line);
     if (cur !== line) {
-        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+        return cur.split ('\n').map ((l) => (l.length > 400 ? wrapLongCsharpLine (l, recDepth + 1) : l)).join ('\n');
     }
-    cur = h145C02BreakBinaryOps (line, [ '||', '&&' ], true, 320);
+    cur = breakLongBinaryOps (line, [ '||', '&&' ], true, 320);
     if (cur !== line) {
-        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+        return cur.split ('\n').map ((l) => (l.length > 400 ? wrapLongCsharpLine (l, recDepth + 1) : l)).join ('\n');
     }
-    cur = h145C02BreakBinaryOps (line, [ '+' ], false, 300);
+    cur = breakLongBinaryOps (line, [ '+' ], false, 300);
     if (cur !== line) {
-        return cur.split ('\n').map ((l) => (l.length > 400 ? h145C02WrapSingleLine (l, recDepth + 1) : l)).join ('\n');
+        return cur.split ('\n').map ((l) => (l.length > 400 ? wrapLongCsharpLine (l, recDepth + 1) : l)).join ('\n');
     }
-    const { plainStrings } = h145C02ScanStrings (line);
+    const { plainStrings } = scanCsharpLineStrings (line);
     for (const s of plainStrings) {
         if (s.start > 0 && line[s.start - 1] === '(' && (s.end - s.start) >= 160) {
             const head = line.slice (0, s.start);
@@ -10311,7 +10311,7 @@ function h145C02WrapSingleLine (line: string, recDepth = 0): string {
     for (const s of plainStrings) {
         if ((s.end - s.start) <= 200) { continue; }
         const lit = line.slice (s.start, s.end);
-        const splitLit = h145C02SplitPlainStringLiteral (lit, contIndent, 240);
+        const splitLit = splitLongPlainStringLiteral (lit, contIndent, 240);
         if (splitLit !== lit) {
             out += line.slice (pos, s.start) + splitLit;
             pos = s.end;
@@ -10321,12 +10321,12 @@ function h145C02WrapSingleLine (line: string, recDepth = 0): string {
     if (changed) { return out + line.slice (pos); }
     return line;
 }
-function h145C02WrapLongLines (content: string): string {
+function wrapLongCsharpLines (content: string): string {
     const lines = content.split ('\n');
     let changed = false;
     for (let i = 0; i < lines.length; i++) {
         if (lines[i].length > 400) {
-            const wrapped = h145C02WrapSingleLine (lines[i]);
+            const wrapped = wrapLongCsharpLine (lines[i]);
             if (wrapped !== lines[i]) {
                 lines[i] = wrapped;
                 changed = true;
@@ -10338,7 +10338,7 @@ function h145C02WrapLongLines (content: string): string {
 // ==== CLI & Self-Test ====
 async function runMain () {
     if (process.argv.includes ('--self-test')) {
-        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecks77c5 (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks84c3 (), ...copyLocalSnippetChecks84c5 (), ...nonNullStringCallSnippetChecks84c7 (), ...nullSeedNativeStringChecks87c4 (), ...nullSeedChecks90c4 (), ...nullSeedChecks92c4 (), ...nullSeedChecks93c4 (), ...copyLocalSnippetChecks87c5 (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
+        const problems = [ ...csharpNativeEmissionSelfTest (), ...counterAndGuardedMathSelfTest (), ...pureKeyInOpSelfTest (), ...digitLiteralEqualitySelfTest (), ...nonNullIntCompareSelfTest (), ...stringBoxConcatSelfTest (), ...csharpReturnIdentitySelfTest (), ...csharpTypedCoreConversionSelfTest (), ...tupleSlotReadSnippetChecks (), ...nullSeedParamsSlotChecks (), ...copyLocalSnippetChecksBasic (), ...helperReturnLocalsSnippetChecks (), ...rowWriteElementSnippetChecks (), ...copyLocalSnippetChecksParamsBag (), ...nonNullStringCallSnippetChecks (), ...nullSeedNativeStringChecks (), ...nullSeedConcatSnippetChecks (), ...nullSeedLiteralCompareSnippetChecks (), ...nullSeedReaderElementSnippetChecks (), ...copyLocalSnippetChecksExtended (), ...readerSeedElementWriteChecks (), ...tupleSlotDictLetChecks () ];
         if (problems.length) { console.error ('SELF-TEST FAILED:\n  - ' + problems.join ('\n  - ')); process.exit (3); }
         console.log ('SELF-TEST PASSED');
         return;
