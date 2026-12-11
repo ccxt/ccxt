@@ -4,7 +4,7 @@ import { resolveMarketFields, searchMarketsMaxLimit, marketTypeCounts, zeroMatch
 import type { ServerContext } from '../types.js';
 import { accountSummary } from '../types.js';
 import { ok, project, stripInfo, TICKER_FIELDS, MARKET_FIELDS, TRADE_FIELDS, EVENT_FIELDS } from '../format.js';
-import { run, clampLimit, limitParam, limitClamped, limitClampedNotice, sinceGapNotice, tradesSinceTolerance, timeframeMs, parseSince, marketTypeMismatchNotice, fetchTickerList, normalizeBookSide, badTimeframe, joinNotices, missingTickersNotice, exchangeParam, predictionParam, paramsParam, sinceParam, symbolParam, marketTypeParam, methodNameParam, MAX_EXCHANGE_ID_LENGTH, MAX_TEXT_LENGTH, MAX_CODE_LENGTH, MAX_SYMBOLS, accountNameParam } from './common.js';
+import { run, clampLimit, limitParam, limitClamped, limitClampedNotice, sinceGapNotice, tradesSinceTolerance, timeframeMs, parseSince, marketTypeMismatchNotice, fetchTickerList, normalizeBookSide, badTimeframe, joinNotices, missingTickersNotice, tickerSymbols, exchangeParam, predictionParam, paramsParam, sinceParam, symbolParam, marketTypeParam, methodNameParam, MAX_EXCHANGE_ID_LENGTH, MAX_TEXT_LENGTH, MAX_CODE_LENGTH, MAX_SYMBOLS, accountNameParam } from './common.js';
 import { methodSignature, methodDocs, featuresSlice, unifiedMethods, implicitVerb, isImplicitMethod, listImplicitMethods } from '../introspect.js';
 import { requireTier } from '../safety.js';
 
@@ -172,6 +172,9 @@ export function registerMarketTools (server: McpServer, ctx: ServerContext): voi
             // memory, and a near miss like "perpetual" earns a zero-match notice listing the
             // types this exchange really has, which teaches more than a schema error
             'type': z.string ().max (MAX_CODE_LENGTH).optional ().describe ('market type filter: "spot", "swap" (perpetuals), "future", "option" — on zero matches meta.marketTypes lists the types this exchange has'),
+            // every other market tool names this marketType, and agents carry that name over
+            // here: accepted as the same filter instead of failing the call on an unknown key
+            'marketType': z.string ().max (MAX_CODE_LENGTH).optional ().describe ('alias of type'),
             'base': z.string ().max (MAX_CODE_LENGTH).optional ().describe ('base currency filter, e.g. "BTC"'),
             'quote': z.string ().max (MAX_CODE_LENGTH).optional ().describe ('quote currency filter, e.g. "USDT"'),
             'settle': z.string ().max (MAX_CODE_LENGTH).optional ().describe ('settle currency filter (derivatives)'),
@@ -194,6 +197,7 @@ export function registerMarketTools (server: McpServer, ctx: ServerContext): voi
         const offset = Math.max (0, args.offset ?? 0);
         const activeOnly = args.activeOnly !== false;
         const query = args.query?.toLowerCase ();
+        const typeFilter = args.type ?? args.marketType;
         const matches = [];
         for (const market of Object.values (exchange.markets ?? {}) as any[]) {
             if (market === undefined || market === null) {
@@ -202,7 +206,7 @@ export function registerMarketTools (server: McpServer, ctx: ServerContext): voi
             if (activeOnly && market.active === false) {
                 continue;
             }
-            if (args.type !== undefined && market.type !== args.type) {
+            if (typeFilter !== undefined && market.type !== typeFilter) {
                 continue;
             }
             if (args.base !== undefined && market.base !== args.base.toUpperCase ()) {
@@ -249,7 +253,7 @@ export function registerMarketTools (server: McpServer, ctx: ServerContext): voi
             } else {
                 const counts = marketTypeCounts (exchange.markets);
                 meta['marketTypes'] = counts;
-                notices.push (zeroMatchNotice (exchange.id, args.type, counts, activeOnly));
+                notices.push (zeroMatchNotice (exchange.id, typeFilter, counts, activeOnly));
             }
         } else if (page.length === 0) {
             notices.push ('offset ' + offset + ' is past the last match (available: ' + matches.length + ')');
@@ -268,14 +272,18 @@ export function registerMarketTools (server: McpServer, ctx: ServerContext): voi
         'description': '24h price tickers for one or more unified symbols on an exchange (outcome handles on prediction exchanges).',
         'inputSchema': z.object ({
             'exchange': exchangeParam,
-            'symbols': z.array (symbolParam ('unified symbol')).min (1).max (MAX_SYMBOLS).describe ('unified symbols, e.g. ["BTC/USDT"] — resolve with search_markets'),
+            // optional only so that a single "symbol" (the name every other market tool uses)
+            // can stand in for it; the handler requires one of the two
+            'symbols': z.array (symbolParam ('unified symbol')).min (1).max (MAX_SYMBOLS).optional ().describe ('unified symbols, e.g. ["BTC/USDT"] (search_markets)'),
+            'symbol': symbolParam ('or one symbol').optional (),
             'includeInfo': z.boolean ().optional ().describe ('include the raw exchange payload (single symbol only)'),
             'marketType': marketTypeParam,
             'prediction': predictionParam,
             'params': paramsParam,
         }),
         'annotations': { 'readOnlyHint': true, 'destructiveHint': false, 'openWorldHint': true },
-    }, async ({ exchange: exchangeId, symbols, includeInfo, marketType, prediction, params }) => run ({ 'tool': 'get_tickers', 'exchange': exchangeId }, async () => {
+    }, async ({ exchange: exchangeId, symbols: symbolList, symbol: oneSymbol, includeInfo, marketType, prediction, params }) => run ({ 'tool': 'get_tickers', 'exchange': exchangeId }, async () => {
+        const symbols = tickerSymbols (symbolList, oneSymbol);
         const exchange = await ctx.pools.getPublic (exchangeId, marketType, prediction ?? false);
         const tickers = await fetchTickerList (exchange, symbols, params ?? {});
         const keepInfo = includeInfo === true && symbols.length === 1;

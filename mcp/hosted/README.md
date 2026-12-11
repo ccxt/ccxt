@@ -82,7 +82,7 @@ All configuration comes from environment variables. [`.env.example`](.env.exampl
 | `ALLOWED_HOSTS` | public host + `localhost`, `127.0.0.1`, `[::1]` | `Host` header allowlist. Any other host gets 403 (DNS-rebinding protection). |
 | `TRUSTED_PROXY` | `none` | Where the client IP comes from: `none` (socket peer), `nginx-x-real-ip`, or a hop count `N` for `X-Forwarded-For` (read N entries from the right; the leftmost is never used). Headers are believed only from a loopback or private peer. Compose sets `nginx-x-real-ip`. |
 | `CORS_ALLOWED_ORIGINS` | empty | Browser origins allowed to read responses. Empty means no CORS headers: MCP hosts call from their servers, and the `Origin` header is not used to reject anyone. |
-| `EXCHANGES` | `binance,bitfinex,bitget,bitstamp,bybit,coinbase,gate,kraken,kucoin,okx` | The allowlist. Run the reachability check (below) on the machine first. |
+| `EXCHANGES` | `binance,bitfinex,bitget,bitstamp,bybit,coinbase,gate,kraken,kucoin,lbank,mexc,okx` | The allowlist. Run the reachability check (below) on the machine first. |
 | `MARKETS_REFRESH_MINUTES` | `360` | Background markets refresh, with ±10% jitter. Markets live in memory only. |
 | `READY_GRACE_MS` | `120000` | `/readyz` waits for every exchange. After this long, one warm exchange is enough, and cold ones answer `EXCHANGE_WARMING`. |
 | `REQUEST_DEADLINE_MS` | `20000` | Per-call deadline. Waiting work ends with a `TIMEOUT` tool error, never a hung socket. |

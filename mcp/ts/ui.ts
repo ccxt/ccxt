@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { CLIENT_CAPABILITIES_META_KEY } from '@modelcontextprotocol/server';
+import { CLIENT_CAPABILITIES_META_KEY, ResourceTemplate } from '@modelcontextprotocol/server';
 import type { McpServer, ClientCapabilities, ServerContext as ToolRequestContext } from '@modelcontextprotocol/server';
 import { jsonStringify, type Envelope } from './format.js';
 import { redact } from './redact.js';
@@ -171,9 +171,12 @@ export function uiToolMeta (view: UiView): Record<string, any> {
     };
 }
 
-// Only the current URI of each view is registered, so resources/list and resources/read
-// agree with the tools' _meta, and a URI from before a change is "resource not found"
-// rather than a different document under an old name.
+// Only the current URI of each view is listed, so resources/list agrees with the tools' _meta.
+// A URI from before a change (a host that cached tools/list, or a chat reopened after a
+// redeploy) still reads: each view also answers to ui://ccxt/<slug>.<any hash>.html with its
+// current document. That is safe because every tool result comes from the running server,
+// so the current view is the one that can render it; "resource not found" would only leave
+// the user with an empty frame.
 // A view's URI embeds its content hash, so a document read under it never changes: on the
 // hosted server it may be cached publicly for a day.
 export const VIEW_CACHE_HINT = Object.freeze ({ 'ttlMs': 86400000, 'cacheScope': 'public' as const });
@@ -206,7 +209,23 @@ export function registerUiResources (server: McpServer, catalog: ViewCatalog, op
         }, async (uri) => ({
             'contents': [ { 'uri': uri.href, 'mimeType': UI_MIME_TYPE, 'text': view.html, '_meta': viewContentsMeta (meta, options.resourceMeta?.()) } ],
         }));
+        // the exact URI above wins; this catches the older hashes of the same view. Not
+        // listed (list: undefined), and no public cache hint: the document behind an old
+        // URI changes with every deploy
+        server.registerResource (view.name + '-previous', new ResourceTemplate (viewUriTemplate (view.slug), { 'list': undefined }), {
+            'title': view.title,
+            'description': view.description + ' (any earlier version of this view; serves the current one)',
+            'mimeType': UI_MIME_TYPE,
+            '_meta': meta,
+        }, async (uri) => ({
+            'contents': [ { 'uri': uri.href, 'mimeType': UI_MIME_TYPE, 'text': view.html, '_meta': viewContentsMeta (meta, options.resourceMeta?.()) } ],
+        }));
     }
+}
+
+// every versioned URI viewUri can produce for a slug
+export function viewUriTemplate (slug: string): string {
+    return 'ui://ccxt/' + slug + '.{version}.html';
 }
 
 // ---- what the client can render -----------------------------------------------------------

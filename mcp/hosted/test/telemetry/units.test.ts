@@ -250,6 +250,9 @@ test ('dimensions: error class, and the view status of a show_* result', () => {
     for (const code of [ 'EXCHANGE_UNAVAILABLE', 'EXCHANGE_ERROR', 'EXCHANGE_WARMING', 'TIMEOUT', 'LIVE_UNAVAILABLE' ]) {
         assert.equal (errorClass (code), 'upstream', code);
     }
+    // the client hung up: neither a fault here nor an exchange outage
+    assert.equal (errorClass ('CANCELLED'), 'cancelled');
+    assert.ok (DEFAULT_EXPECTED_ERROR_CODES.includes ('CANCELLED'), 'a hang-up raises no $exception');
     assert.equal (errorClass ('INTERNAL_ERROR'), 'server');
     assert.equal (errorClass ('constructor'), 'server', 'own keys only');
     assert.equal (errorClass (undefined), 'unknown');

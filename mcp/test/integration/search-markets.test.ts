@@ -164,3 +164,19 @@ test ('search_markets: zero matches list the market types the exchange has', asy
     assert.equal (found.meta.marketTypes, undefined);
     await client.close ();
 });
+
+test ('search_markets: marketType is accepted as the type filter (the name the other tools use)', async () => {
+    const { client, ctx } = await connect ();
+    await seedSwaps (ctx, 2);
+    const byAlias = await call (client, { 'marketType': 'swap', 'fields': [ 'symbol' ] });
+    assert.equal (byAlias.ok, true, JSON.stringify (byAlias));
+    assert.deepEqual (byAlias.data.map ((row: any) => row.symbol), [ 'COIN0/USDT:USDT', 'COIN1/USDT:USDT' ]);
+    // type wins when both are given
+    const both = await call (client, { 'type': 'spot', 'marketType': 'swap', 'fields': [ 'symbol' ] });
+    assert.deepEqual (both.data.map ((row: any) => row.symbol), [ MARKET.symbol ]);
+    // the zero-match notice names the alias value too
+    const none = await call (client, { 'marketType': 'perpetual' });
+    assert.equal (none.data.length, 0);
+    assert.ok (none.meta.notice.includes ('"swap"'), none.meta.notice);
+    await client.close ();
+});

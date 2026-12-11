@@ -255,6 +255,8 @@ const ERROR_CLASSES: Record<string, string> = {
     'EXCHANGE_WARMING': 'upstream',
     'TIMEOUT': 'upstream',
     'LIVE_UNAVAILABLE': 'upstream',
+    // the client hung up before the exchange answered: nothing failed on either side
+    'CANCELLED': 'cancelled',
 };
 
 export function errorClass (code: string | undefined): string {

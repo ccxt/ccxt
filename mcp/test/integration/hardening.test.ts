@@ -197,3 +197,18 @@ test ('errors: the hosted server strips URLs and bodies from upstream errors, st
         await client.close ();
     }
 });
+
+test ('get_tickers: a single "symbol" stands in for symbols; neither is a BAD_REQUEST', async () => {
+    const { client } = await connect ();
+    const one = await call (client, 'get_tickers', { 'exchange': 'fakex', 'symbol': 'BTC/USDT' });
+    assert.equal (one.ok, true, JSON.stringify (one));
+    assert.deepEqual (one.data.map ((ticker: any) => ticker.symbol), [ 'BTC/USDT' ]);
+    // the list wins when both are given
+    const both = await call (client, 'get_tickers', { 'exchange': 'fakex', 'symbols': [ 'BTC/USDT' ], 'symbol': 'NOPE/USDT' });
+    assert.deepEqual (both.data.map ((ticker: any) => ticker.symbol), [ 'BTC/USDT' ]);
+    const neither = await call (client, 'get_tickers', { 'exchange': 'fakex' });
+    assert.equal (neither.ok, false);
+    assert.equal (neither.error.code, 'BAD_REQUEST');
+    assert.match (neither.error.hint, /"symbol": "BTC\/USDT"/);
+    await client.close ();
+});

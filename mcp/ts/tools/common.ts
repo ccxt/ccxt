@@ -54,6 +54,18 @@ export class ArgError extends Error {
     }
 }
 
+// get_tickers takes a list, but agents pass the single "symbol" every other market tool uses:
+// accept either (the list wins) and fail with a plain BAD_REQUEST when both are missing
+export function tickerSymbols (symbols: string[] | undefined, symbol: string | undefined): string[] {
+    if (symbols !== undefined) {
+        return symbols;
+    }
+    if (symbol !== undefined) {
+        return [ symbol ];
+    }
+    throw new ArgError ('pass "symbols" (a list) or "symbol" (one)', 'e.g. {"symbols": ["BTC/USDT", "ETH/USDT"]} or {"symbol": "BTC/USDT"} — resolve symbols with search_markets');
+}
+
 export function parseSince (exchange: any, since: number | string | undefined): number | undefined {
     if (since === undefined) {
         return undefined;

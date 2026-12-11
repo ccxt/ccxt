@@ -86,7 +86,7 @@ export interface HostedConfig {
 // keyless by-address reads that the hosted profile does not offer, and both directories
 // scrutinise speculation offerings. Before launch, scripts/check-exchanges.mjs runs from the
 // production machine and any venue it cannot reach (geo-blocks) comes off this list.
-export const DEFAULT_EXCHANGES = [ 'binance', 'bitfinex', 'bitget', 'bitstamp', 'bybit', 'coinbase', 'gate', 'kraken', 'kucoin', 'okx' ];
+export const DEFAULT_EXCHANGES = [ 'binance', 'bitfinex', 'bitget', 'bitstamp', 'bybit', 'coinbase', 'gate', 'kraken', 'kucoin', 'lbank', 'mexc', 'okx' ];
 
 // Anthropic's documented egress range for remote MCP traffic from claude.ai / Claude
 // Desktop / mobile ("originates from 160.79.104.0/21"); 153.61.208.0/20 is listed alongside

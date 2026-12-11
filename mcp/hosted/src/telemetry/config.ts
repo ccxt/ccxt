@@ -71,13 +71,14 @@ export interface TelemetryConfig {
 export const DEFAULT_HOST = 'https://eu.i.posthog.com';
 
 // Codes a tool returns while working as designed: the caller asked for something that does
-// not exist or is not offered here, or an exchange throttled or was unreachable. Counting
-// them as exceptions would bury real faults (INTERNAL_ERROR, EXCHANGE_ERROR, UNKNOWN_OUTCOME,
-// thrown errors, any code not listed) under bot noise and outages. VALIDATION is the
-// pseudo-code for an input-schema rejection by the SDK.
+// not exist or is not offered here, an exchange throttled or was unreachable, or the client
+// hung up before the answer (CANCELLED). Counting them as exceptions would bury real faults
+// (INTERNAL_ERROR, EXCHANGE_ERROR, UNKNOWN_OUTCOME, thrown errors, any code not listed) under
+// bot noise and outages. VALIDATION is the pseudo-code for an input-schema rejection by the SDK.
 export const DEFAULT_EXPECTED_ERROR_CODES: readonly string[] = Object.freeze ([
     'VALIDATION',
     'RATE_LIMITED',
+    'CANCELLED',
     'BAD_SYMBOL',
     'BAD_TIMEFRAME',
     'BAD_REQUEST',

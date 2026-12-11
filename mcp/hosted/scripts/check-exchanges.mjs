@@ -13,7 +13,7 @@
 import * as ccxtNamespace from 'ccxt';
 
 // keep in step with DEFAULT_EXCHANGES in src/config.ts (test/unit.test.ts checks it)
-const DEFAULT_EXCHANGES = [ 'binance', 'bitfinex', 'bitget', 'bitstamp', 'bybit', 'coinbase', 'gate', 'kraken', 'kucoin', 'okx' ];
+const DEFAULT_EXCHANGES = [ 'binance', 'bitfinex', 'bitget', 'bitstamp', 'bybit', 'coinbase', 'gate', 'kraken', 'kucoin', 'lbank', 'mexc', 'okx' ];
 const PREFERRED_SYMBOLS = [ 'BTC/USDT', 'BTC/USD', 'BTC/USDC', 'BTC/EUR' ];
 const TIMEOUT_MS = 15000;
 

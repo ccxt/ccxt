@@ -85,7 +85,7 @@ Its `distinct_id` is a random id made for that view on screen; it is not stored 
 | `session_scope` | `client` or `request`: whether this call's session groups a client's calls (above). |
 | `client_identity` | What `client_hash` is derived from: `openai_subject` (one ChatGPT user), `address` (the caller's own address, e.g. Claude Code calling directly) or `host_shared` (an address of Claude's or ChatGPT's servers, shared by many users and rotating, so it does not count people). Count active clients as distinct `client_hash` per day over `openai_subject` and `address` only, without `internal_test`. |
 | `internal_test` | `true` for this repository's own smoke checks (User-Agent `ccxt-mcp-smoke/...`), so dashboards can leave them out. |
-| `error_class` | Failed calls only: `invalid_input`, `rate_limited`, `upstream` or `server`. Error rates that matter: `server` and `upstream`. |
+| `error_class` | Failed calls only: `invalid_input`, `rate_limited`, `upstream`, `cancelled` (the client hung up before the exchange answered) or `server`. Error rates that matter: `server` and `upstream`. |
 | `ui_status` | Successful `show_*` calls: `displayed`, `attached`, `unsupported`, `unknown` or `off`, as the tool reported it. |
 | `$mcp_parameters` | The JSON-RPC request, after the cleanup below. |
 
@@ -132,7 +132,7 @@ The hosted server also rejects unknown arguments, so a credential sent as an arg
 ### Errors
 
 - **Expected errors produce no `$exception`.** They stay visible on `$mcp_tool_call` through `$mcp_is_error` and `error_code`. These are tool results where the server worked as designed:
-  - `VALIDATION`, `RATE_LIMITED`;
+  - `VALIDATION`, `RATE_LIMITED`, `CANCELLED` (the client hung up first);
   - `BAD_SYMBOL`, `BAD_TIMEFRAME`, `BAD_REQUEST`, `NOT_SUPPORTED`;
   - `UNKNOWN_EXCHANGE`, `UNKNOWN_ACCOUNT`, `UNKNOWN_METHOD`;
   - `TIER_DISABLED`, `USE_GET_TOOL`, `USE_WATCH_TOOLS`;

@@ -92,9 +92,11 @@ test ('resources/list: one versioned ui:// resource per view, with the MCP Apps 
     await client.close ();
 });
 
-// Hosts cache a view by URI. A changed view must therefore be a new URI, and the old URI must
-// stop resolving instead of serving the new document under the old name.
-test ('versioned URIs: changing a view changes its URI, and the old URI is no longer served', async () => {
+// Hosts cache a view by URI. A changed view must therefore be a new URI. The old URI keeps
+// resolving, to the current document and without a public cache hint: a host that kept the old
+// tools/list (or a chat reopened after a deploy) would otherwise show an empty frame, and the
+// tool results it renders come from the running server anyway.
+test ('versioned URIs: changing a view changes its URI; the old URI serves the current view, unlisted', async () => {
     const current = buildViewCatalog ();
     // the same files, with one byte more in the chart template (and only there)
     const edited = buildViewCatalog ((file) => readUiAsset (file) + ((file === 'chart.html') ? ' ' : ''));
@@ -113,8 +115,10 @@ test ('versioned URIs: changing a view changes its URI, and the old URI is no lo
     assert.equal (chart._meta['openai/outputTemplate'], edited.chart.uri);
     const read: any = await client.readResource ({ 'uri': edited.chart.uri });
     assert.equal (read.contents[0].text, edited.chart.html);
-    await assert.rejects (client.readResource ({ 'uri': current.chart.uri }), 'the previous chart URI must not be served');
-    // nor the unversioned name of earlier releases
+    const previous: any = await client.readResource ({ 'uri': current.chart.uri });
+    assert.equal (previous.contents[0].uri, current.chart.uri);
+    assert.equal (previous.contents[0].text, edited.chart.html, 'the previous chart URI serves the current chart');
+    // the unversioned name of earlier releases is not a view URI
     await assert.rejects (client.readResource ({ 'uri': 'ui://ccxt/chart.html' }));
     const { resources } = await client.listResources ();
     assert.ok (!resources.some ((resource: any) => resource.uri === current.chart.uri));
@@ -225,5 +229,33 @@ for (const toolName of Object.keys (UI_TOOLS)) {
 test ('resources/read: an unknown ui:// uri is a protocol error, not a view', async () => {
     const client = await connect ();
     await assert.rejects (client.readResource ({ 'uri': 'ui://ccxt/nope.html' }));
+    await assert.rejects (client.readResource ({ 'uri': 'ui://ccxt/nope.0123456789ab.html' }));
+    await client.close ();
+});
+
+test ('resources/read: a view URI from an earlier deploy serves the current view, unlisted', async () => {
+    const client = await connect ();
+    const { tools } = await client.listTools ();
+    const { resources } = await client.listResources ();
+    const catalog = buildViewCatalog ();
+    for (const view of Object.values (catalog)) {
+        const stale = 'ui://ccxt/' + view.slug + '.0123456789ab.html';
+        assert.notEqual (stale, view.uri);
+        const read: any = await client.readResource ({ 'uri': stale });
+        assert.equal (read.contents.length, 1);
+        assert.equal (read.contents[0].uri, stale, 'answered under the URI the host asked for');
+        assert.equal (read.contents[0].mimeType, UI_MIME);
+        assert.equal (read.contents[0].text, view.html, view.slug + ' serves the current document');
+        // the document behind an old URI changes with each deploy: never cached publicly
+        assert.equal (read.cacheScope, undefined);
+        assert.ok (!resources.some ((resource: any) => resource.uri === stale), 'old URIs are not listed');
+    }
+    // the tools still point at the exact current URIs
+    for (const tool of tools as any[]) {
+        const uri = tool._meta?.ui?.resourceUri;
+        if (uri !== undefined) {
+            assert.ok (Object.values (catalog).some ((view) => view.uri === uri), uri);
+        }
+    }
     await client.close ();
 });
