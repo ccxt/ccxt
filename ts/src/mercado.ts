@@ -178,6 +178,7 @@ export default class mercado extends Exchange {
                 'v4PublicNet': {
                     'get': {
                         'candles': { 'cost': 1 } as Endpoint<Dict>,
+                        'symbols': { 'cost': 1 } as Endpoint<Dict>,
                     },
                 },
                 'v4Private': {
@@ -197,15 +198,7 @@ export default class mercado extends Exchange {
                     'taker': 0.007,
                 },
             },
-            'options': {
-                'limits': {
-                    'BTC': 0.001,
-                    'BCH': 0.001,
-                    'ETH': 0.01,
-                    'LTC': 0.01,
-                    'XRP': 0.1,
-                },
-            },
+            'options': {},
             'features': {
                 'spot': {
                     'sandbox': false,
@@ -283,6 +276,7 @@ export default class mercado extends Exchange {
      * @method
      * @name mercado#fetchMarkets
      * @description retrieves data on all markets for mercado
+     * @see https://api.mercadobitcoin.net/api/v4/docs#tag/Public-Data/paths/~1symbols/get
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @returns {object[]} an array of objects representing market data
      */
@@ -309,8 +303,40 @@ export default class mercado extends Exchange {
         //         "LINK"
         //     ]
         //
+        // trading rules (lot size, min and max amount and cost) come from the v4 symbols endpoint,
+        // a TradingView-style response with one array per field, indexed in the same order:
+        //
+        //     {
+        //         "symbol": [ "BTC-BRL", ... ],
+        //         "base-currency": [ "BTC", ... ],
+        //         "currency": [ "BRL", ... ],
+        //         "min-volume": [ "0.00000150", ... ],
+        //         "max-volume": [ "30.00000000", ... ],
+        //         "min-cost": [ "0.90000000", ... ],
+        //         "max-cost": [ "1000000.00000000", ... ],
+        //         "round-lot": [ "0.00000001", ... ],
+        //         ...
+        //     }
+        //
+        const symbolsResponse = await this.v4PublicNetGetSymbols ();
+        const symbolIds = this.safeList (symbolsResponse, 'symbol', []);
+        const minVolumes = this.safeList (symbolsResponse, 'min-volume', []);
+        const maxVolumes = this.safeList (symbolsResponse, 'max-volume', []);
+        const minCosts = this.safeList (symbolsResponse, 'min-cost', []);
+        const maxCosts = this.safeList (symbolsResponse, 'max-cost', []);
+        const roundLots = this.safeList (symbolsResponse, 'round-lot', []);
+        const rulesBySymbolId: Dict = {};
+        for (let i = 0; i < symbolIds.length; i++) {
+            const symbolId = this.safeString (symbolIds, i, '');
+            rulesBySymbolId[symbolId] = {
+                'minVolume': this.safeString (minVolumes, i),
+                'maxVolume': this.safeString (maxVolumes, i),
+                'minCost': this.safeString (minCosts, i),
+                'maxCost': this.safeString (maxCosts, i),
+                'roundLot': this.safeString (roundLots, i),
+            };
+        }
         const result: Market[] = [];
-        const amountLimits = this.safeDict (this.options, 'limits', {});
         const coins = this.toArray (response);
         for (let i = 0; i < coins.length; i++) {
             const coin = this.safeString (coins, i, '');
@@ -322,6 +348,7 @@ export default class mercado extends Exchange {
                 continue;
             }
             const id = quote + base;
+            const rules = this.safeDict (rulesBySymbolId, baseId + '-' + quoteId, {});
             result.push ({
                 'id': id,
                 'symbol': base + '/' + quote,
@@ -347,7 +374,7 @@ export default class mercado extends Exchange {
                 'strike': undefined,
                 'optionType': undefined,
                 'precision': {
-                    'amount': this.parseNumber ('1e-8'),
+                    'amount': this.parseNumber (this.safeString (rules, 'roundLot', '1e-8')),
                     'price': this.parseNumber ('1e-5'),
                 },
                 'limits': {
@@ -356,16 +383,16 @@ export default class mercado extends Exchange {
                         'max': undefined,
                     },
                     'amount': {
-                        'min': this.safeNumber (amountLimits, baseId),
-                        'max': undefined,
+                        'min': this.safeNumber (rules, 'minVolume'),
+                        'max': this.safeNumber (rules, 'maxVolume'),
                     },
                     'price': {
                         'min': this.parseNumber ('1e-5'),
                         'max': undefined,
                     },
                     'cost': {
-                        'min': undefined,
-                        'max': undefined,
+                        'min': this.safeNumber (rules, 'minCost'),
+                        'max': this.safeNumber (rules, 'maxCost'),
                     },
                 },
                 'created': undefined,
