@@ -30,9 +30,10 @@ public partial class BaseTest
         Assert(Convert.ToInt64(client.lastPong) > beforeRaw, "markAlive must refresh lastPong for the raw-binary route");
 
         // 2. a silent connection is killed at the window with a RequestTimeout,
-        // not a bare Exception
+        // not a bare Exception. the client has a ping delegate here (an exchange with an
+        // application-level ping), so the inbound-frame window is the liveness policy
         object captured = null;
-        var silent = new BaseExchange.WebSocketClient("ws://localhost:1234", null, (c, m) => { }, null, null, (c, e) => { captured = e; }, false, 50);
+        var silent = new BaseExchange.WebSocketClient("ws://localhost:1234", null, (c, m) => { }, (c) => null, null, (c, e) => { captured = e; }, false, 50);
         silent.isConnected = true;
         silent.PingLoop();
         for (var i = 0; i < 100 && captured == null; i++)
@@ -43,9 +44,23 @@ public partial class BaseTest
         Assert(captured != null, "a silent connection must be disconnected by the keepalive window");
         Assert(captured is RequestTimeout, "the keepalive death must be a RequestTimeout, got " + (captured?.GetType()?.Name ?? "null"));
 
+        // 2b. without a ping delegate, on a runtime that tracks PING/PONG itself (.NET 9+),
+        // a silent connection is NOT killed by the window: there is no observable pong, so a
+        // quiet but healthy connection would be dropped, and the runtime aborts a dead socket
+        object quietError = null;
+        var quiet = new BaseExchange.WebSocketClient("ws://localhost:1234", null, (c, m) => { }, null, null, (c, e) => { quietError = e; }, false, 50);
+        if (quiet.runtimeDetectsStale)
+        {
+            quiet.isConnected = true;
+            quiet.PingLoop();
+            await Task.Delay(500); // well past the 150ms window (keepAlive 50 x 3 misses)
+            quiet.isConnected = false;
+            Assert(quietError == null, "a quiet connection must be left to the runtime keepalive when the exchange has no ping");
+        }
+
         // 3. a connection with flowing frames survives well past the window
         object err = null;
-        var busy = new BaseExchange.WebSocketClient("ws://localhost:1234", null, (c, m) => { }, null, null, (c, e) => { err = e; }, false, 200);
+        var busy = new BaseExchange.WebSocketClient("ws://localhost:1234", null, (c, m) => { }, (c) => null, null, (c, e) => { err = e; }, false, 200);
         busy.isConnected = true;
         busy.PingLoop();
         for (var i = 0; i < 12; i++)

@@ -591,6 +591,15 @@ export default class binance extends binanceRest {
      */
     watchBalance(params?: Dict): Promise<Balances>;
     handleBalance(client: Client, message: Dict): void;
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    getAccountTypeFromClient(client: Client): string;
     getAccountTypeFromSubscriptions(subscriptions: string[]): string;
     resolveAuthType(methodName: string, market?: Market, params?: Dict): [string, Str, Dict];
     getMarketType(method: string, market: Market, params?: Dict): string;

@@ -90,6 +90,8 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     let swap: Value = market.as_map().and_then(|__m| __m.get("swap")).cloned().unwrap_or(Value::Null);
     let future: Value = market.as_map().and_then(|__m| __m.get("future")).cloned().unwrap_or(Value::Null);
     let option: Value = market.as_map().and_then(|__m| __m.get("option")).cloned().unwrap_or(Value::Null);
+    let cfd: Value = exchange.safe_bool_k_opt(&market, "cfd", &[]).map_or(Value::Null, Value::Bool); // todo mandatory
+    let isCfd: Value = Value::Bool((cfd != Value::Null) && cfd.as_bool() == Some(true));
     let index: Value = exchange.safe_bool_k_opt(&market, "index", &[]).map_or(Value::Null, Value::Bool); // todo: unify
     let mut isIndex: Value = Value::Bool((index != Value::Null) && index.as_bool() == Some(true));
     let linear: Value = market.as_map().and_then(|__m| __m.get("linear")).cloned().unwrap_or(Value::Null);
@@ -142,13 +144,15 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     crate::tests_support::shared::assert_greater(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("maker".into()), Value::Str("-100".into())]);
     crate::tests_support::shared::assert_less(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("maker".into()), Value::Str("100".into())]);
     // validate type ('prediction' for prediction-market exchanges)
-    let validTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("margin".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into()), Value::Str("prediction".into()), Value::Str("other".into())]);
+    let validTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("margin".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into()), Value::Str("index".into()), Value::Str("prediction".into()), Value::Str("cfd".into()), Value::Str("other".into())]);
     crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("type".into()), validTypes]);
+    let validProducts: Value = Value::from(vec![Value::Str("crypto".into()), Value::Str("forex".into()), Value::Str("stock".into()), Value::Str("etf".into()), Value::Str("bond".into()), Value::Str("commodity".into()), Value::Str("fiat".into()), Value::Str("other".into()), Value::Null]);
+    crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("product".into()), validProducts]);
     // validate subTypes
     let validSubTypes: Value = Value::from(vec![Value::Str("linear".into()), Value::Str("inverse".into()), Value::Str("quanto".into()), Value::Null]);
     crate::tests_support::shared::assert_in_array(exchange.clone(), &[skippedProperties.clone(), method.clone(), market.clone(), Value::Str("subType".into()), validSubTypes]);
     // check if 'type' is consistent
-    let checkedTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]);
+    let checkedTypes: Value = Value::from(vec![Value::Str("spot".into()), Value::Str("swap".into()), Value::Str("future".into()), Value::Str("option".into())]); // todo: cfd
     {
                 let mut i: i64 = 0;
         let mut __for_first_0: bool = true;
@@ -185,12 +189,12 @@ pub fn testMarket(mut exchange: Value, mut skippedProperties: Value, mut method:
     let isPrediction: bool = market.as_map().and_then(|__m| __m.get("type")).cloned().unwrap_or(Value::Null).as_str() == Some("prediction");
     if isPrediction {
         // prediction markets trade outcome shares — neither spot nor a derivative contract
-        assert!((spot.as_bool() != Some(true)) && (contract.as_bool() != Some(true)) && (future.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (option.as_bool() != Some(true)));
+        assert!((spot.as_bool() != Some(true)) && (contract.as_bool() != Some(true)) && (future.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (option.as_bool() != Some(true)) && (cfd.as_bool() != Some(true)));
     }  else if (spot.as_bool() == Some(true)) {
-        assert!((contract.as_bool() != Some(true)) && (linear == Value::Null) && (inverse == Value::Null) && (option.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (future.as_bool() != Some(true)));
+        assert!((contract.as_bool() != Some(true)) && (linear == Value::Null) && (inverse == Value::Null) && (option.as_bool() != Some(true)) && (swap.as_bool() != Some(true)) && (future.as_bool() != Some(true)) && (cfd.as_bool() != Some(true)));
     }  else {
         // if not spot, any of the below should be true
-        assert!((contract.as_bool() == Some(true)) && ((future.as_bool() == Some(true)) || (swap.as_bool() == Some(true)) || (option.as_bool() == Some(true)) || (isIndex).as_bool() == Some(true)));
+        assert!((contract.as_bool() == Some(true)) && ((future.as_bool() == Some(true)) || (swap.as_bool() == Some(true)) || (option.as_bool() == Some(true)) || isIndex.as_bool() == Some(true) || isCfd.as_bool() == Some(true)));
     }
     let contractSize: Option<String> = exchange.safe_string_opt(&market, Value::Str("contractSize".into()), &[]);
     // contract fields

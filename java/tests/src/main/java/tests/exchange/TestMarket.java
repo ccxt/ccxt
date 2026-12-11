@@ -84,6 +84,8 @@ public class TestMarket extends BaseTest {
         boolean swap = Boolean.TRUE.equals(market.get("swap"));
         boolean future = Boolean.TRUE.equals(market.get("future"));
         boolean option = Boolean.TRUE.equals(market.get("option"));
+        Boolean cfd = exchange.safeBool(market, "cfd", (Object) null); // todo mandatory
+        Boolean isCfd = (!java.util.Objects.equals(cfd, null)) && Boolean.TRUE.equals(cfd);
         Boolean index = exchange.safeBool(market, "index", (Object) null); // todo: unify
         Boolean isIndex = (!java.util.Objects.equals(index, null)) && Boolean.TRUE.equals(index);
         Object linear = market.get("linear");
@@ -142,13 +144,15 @@ public class TestMarket extends BaseTest {
         TestSharedMethods.AssertGreater(exchange, skippedProperties, method, market, "maker", "-100");
         TestSharedMethods.AssertLess(exchange, skippedProperties, method, market, "maker", "100");
         // validate type ('prediction' for prediction-market exchanges)
-        List<String> validTypes = new ArrayList<String>(Arrays.asList("spot", "margin", "swap", "future", "option", "index", "prediction", "other"));
+        List<String> validTypes = new ArrayList<String>(Arrays.asList("spot", "margin", "swap", "future", "option", "index", "prediction", "cfd", "other"));
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, market, "type", validTypes);
+        List<String> validProducts = new ArrayList<String>(Arrays.asList("crypto", "forex", "stock", "etf", "bond", "commodity", "fiat", "other", null));
+        TestSharedMethods.AssertInArray(exchange, skippedProperties, method, market, "product", validProducts);
         // validate subTypes
         List<String> validSubTypes = new ArrayList<String>(Arrays.asList("linear", "inverse", "quanto", null));
         TestSharedMethods.AssertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes);
         // check if 'type' is consistent
-        List<String> checkedTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option"));
+        List<String> checkedTypes = new ArrayList<String>(Arrays.asList("spot", "swap", "future", "option")); // todo: cfd
         for (var i = 0; i < checkedTypes.size(); i++)
         {
             Object type = (checkedTypes == null || i < 0 || i >= checkedTypes.size() ? null : checkedTypes.get(i));
@@ -185,14 +189,14 @@ public class TestMarket extends BaseTest {
         if (Boolean.TRUE.equals(isPrediction))
         {
             // prediction markets trade outcome shares — neither spot nor a derivative contract
-            Assert((!spot) && (!contract) && (!future) && (!swap) && (!option), ("for prediction market, none of spot/contract/future/swap/option should be set" + logText));
+            Assert((!spot) && (!contract) && (!future) && (!swap) && (!option) && (!java.util.Objects.equals(cfd, true)), ("for prediction market, none of spot/contract/future/swap/option/cfd should be set" + logText));
         } else if (spot)
         {
-            Assert((!contract) && (java.util.Objects.equals(linear, null)) && (java.util.Objects.equals(inverse, null)) && (!option) && (!swap) && (!future), ("for spot market, none of contract/linear/inverse/option/swap/future should be set" + logText));
+            Assert((!contract) && (java.util.Objects.equals(linear, null)) && (java.util.Objects.equals(inverse, null)) && (!option) && (!swap) && (!future) && (!java.util.Objects.equals(cfd, true)), ("for spot market, none of contract/linear/inverse/option/swap/future should be set" + logText));
         } else
         {
             // if not spot, any of the below should be true
-            Assert((contract) && ((future) || (swap) || (option) || Boolean.TRUE.equals(isIndex)), ("for non-spot markets, any of (future/swap/option/index) should be set" + logText));
+            Assert((contract) && ((future) || (swap) || (option) || Boolean.TRUE.equals(isIndex) || Boolean.TRUE.equals(isCfd)), ("for non-spot markets, any of (future/swap/option/index/cfd) should be set" + logText));
         }
         String contractSize = exchange.safeString(market, "contractSize");
         // contract fields

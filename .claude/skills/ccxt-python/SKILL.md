@@ -21,7 +21,7 @@ pip install ccxt
 
 ### Optional Performance Enhancements
 ```bash
-pip install orjson      # Faster JSON parsing
+pip install "ccxt[orjson]"  # Faster JSON parsing (opt-in, not installed by default)
 pip install coincurve   # Faster ECDSA signing (45ms → 0.05ms)
 ```
 
@@ -1057,7 +1057,7 @@ async def correct():
 
 **8. Slow performance**
 - Solution: Install performance enhancements:
-  - `pip install orjson` (faster JSON)
+  - `pip install "ccxt[orjson]"` (faster JSON, opt-in)
   - `pip install coincurve` (faster signing)
 
 ### Debugging

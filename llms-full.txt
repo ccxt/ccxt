@@ -34,7 +34,7 @@ npm install ccxt
 pip install ccxt
 
 # Optional performance enhancements
-pip install orjson      # Faster JSON parsing
+pip install "ccxt[orjson]"  # Faster JSON parsing (opt-in, not installed by default)
 pip install coincurve   # Faster ECDSA signing (45ms -> 0.05ms)
 ```
 

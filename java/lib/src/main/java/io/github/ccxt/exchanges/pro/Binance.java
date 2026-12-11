@@ -3615,9 +3615,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
             throw new ExchangeError((this.id + " has no websocket url for this endpoint")) ;
         }
         Client client = this.client(url);
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         if (java.util.Objects.equals(accountType, java.util.Objects.requireNonNullElse(marketType, "spot")))
         {
             return null;
@@ -3673,9 +3671,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //   }
         //
         String messageHash = this.safeString(message, "id");
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         Map<String, Object> result = this.safeDict(message, "result", new HashMap<String, Object>() {{}});
         Long subscriptionId = this.safeInteger(result, "subscriptionId");
         if (java.util.Objects.equals(subscriptionId, null))
@@ -4612,9 +4608,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //
         String wallet = this.safeString(this.options, "wallet", "wb"); // cw for cross wallet
         // each account is connected to a different endpoint
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         String messageHash = (accountType + ":balance");
         if (java.util.Objects.equals((this.balance == null ? null : ((Map<?, ?>)this.balance).get(accountType)), null))
         {
@@ -4670,6 +4664,21 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         balance.put("datetime", this.iso8601(timestamp));
         this.balance.put(accountType, this.safeBalance(balance));
         client.resolve((this.balance == null ? null : ((Map<?, ?>)this.balance).get(accountType)), messageHash);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    public String getAccountTypeFromClient(Client client)
+    {
+        Map<String, Object> subscriptions = client.subscriptions;
+        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
+        return this.getAccountTypeFromSubscriptions(subscriptionsKeys);
     }
 
     public String getAccountTypeFromSubscriptions(Object subscriptions)
@@ -6449,9 +6458,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         if (!(this.positionsByType.containsKey(accountType)))
         {
             this.positionsByType.put(accountType, new ArrayCache.ArrayCacheBySymbolBySide());
@@ -7184,9 +7191,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //    }
         //
         String eventVar = this.safeString(message, "e");
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         if (java.util.Objects.equals(eventVar, "eventStreamTerminated"))
         {
             client.subscriptions.remove((String)accountType);
@@ -7205,9 +7210,7 @@ public class Binance extends io.github.ccxt.exchanges.Binance
         //    }
         //
         // drop the dead key so the next authenticate () fetches a fresh one
-        Map<String, Object> subscriptions = client.subscriptions;
-        List<String> subscriptionsKeys = new ArrayList<String>(subscriptions.keySet());
-        String accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        String accountType = this.getAccountTypeFromClient(client);
         if (!java.util.Objects.equals(accountType, ""))
         {
             client.subscriptions.remove((String)accountType);

@@ -3386,9 +3386,7 @@ public partial class binance : ccxt.binance
             throw new ExchangeError ((this.id + " has no websocket url for this endpoint")) ;
         }
         var client = this.client(url);
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string? accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        string? accountType = this.getAccountTypeFromClient(client);
         if ((accountType == marketTypeVar))
         {
             return;
@@ -3442,9 +3440,7 @@ public partial class binance : ccxt.binance
         //   }
         //
         string? messageHash = this.safeString(message, "id");
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string? accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        string? accountType = this.getAccountTypeFromClient(client);
         IDictionary<string, object> result = this.safeDict(message, "result", new Dictionary<string, object>() {});
         Int64? subscriptionId = this.safeInteger(result, "subscriptionId");
         if ((subscriptionId == null))
@@ -4325,13 +4321,11 @@ public partial class binance : ccxt.binance
         //
         string? wallet = this.safeString(this.options, "wallet", "wb"); // cw for cross wallet
         // each account is connected to a different endpoint
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
-        string messageHash = (accountType + ":balance");
-        if (((this.balance != null && accountType != null && this.balance.ContainsKey(accountType) ? this.balance[accountType] : null) == null))
+        object accountType = this.getAccountTypeFromClient(client);
+        string? messageHash = ((string)(((object)(accountType == null ? null : accountType + ":balance"))));
+        if (((this.balance != null && accountType != null && this.balance.ContainsKey((string)accountType) ? this.balance[(string)accountType] : null) == null))
         {
-            this.balance[accountType] = new Dictionary<string, object>() {};
+            this.balance[(string)accountType] = new Dictionary<string, object>() {};
         }
         IDictionary<string, object> balance = this.safeDict(this.balance, accountType, new Dictionary<string, object>() {});
         balance["info"] = message;
@@ -4381,8 +4375,23 @@ public partial class binance : ccxt.binance
         Int64? timestamp = this.safeInteger(balanceMessage, "E");
         balance["timestamp"] = timestamp;
         balance["datetime"] = this.iso8601(timestamp);
-        this.balance[accountType] = this.safeBalance(balance);
-        client.resolve((this.balance != null && accountType != null && this.balance.ContainsKey(accountType) ? this.balance[accountType] : null), messageHash);
+        this.balance[(string)accountType] = this.safeBalance(balance);
+        client.resolve((this.balance != null && accountType != null && this.balance.ContainsKey((string)accountType) ? this.balance[(string)accountType] : null), messageHash);
+    }
+
+    /**
+     * @ignore
+     * @method
+     * @name binance#getAccountTypeFromClient
+     * @description each user data stream client holds exactly one account type among its subscriptions, this returns it
+     * @param {Client} client the websocket client of the user data stream
+     * @returns {string} the account type (spot, margin, linear, inverse or option) or an empty string
+     */
+    public virtual string? getAccountTypeFromClient(WebSocketClient client)
+    {
+        IDictionary<string, object> subscriptions = client.subscriptions;
+        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
+        return this.getAccountTypeFromSubscriptions(subscriptionsKeys);
     }
 
     public virtual string? getAccountTypeFromSubscriptions(IList<object> subscriptions)
@@ -6102,14 +6111,12 @@ public partial class binance : ccxt.binance
         //
         // each account is connected to a different endpoint
         // and has exactly one subscriptionhash which is the account type
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
-        if (!((this.positionsByType != null && this.positionsByType.ContainsKey(accountType))))
+        object accountType = this.getAccountTypeFromClient(client);
+        if (!((this.positionsByType != null && accountType is string inOpKey4 && this.positionsByType.ContainsKey(inOpKey4))))
         {
-            this.positionsByType[accountType] = new ArrayCacheBySymbolBySide();
+            this.positionsByType[(string)accountType] = new ArrayCacheBySymbolBySide();
         }
-        ccxt.pro.ArrayCache cache = (this.positionsByType != null && accountType != null && this.positionsByType.ContainsKey(accountType) ? this.positionsByType[accountType] : null);
+        ccxt.pro.ArrayCache cache = (this.positionsByType != null && accountType != null && this.positionsByType.ContainsKey((string)accountType) ? this.positionsByType[(string)accountType] : null);
         IDictionary<string, object> data = this.safeDict(message, "a", new Dictionary<string, object>() {});
         List<object> rawPositions = this.safeList(data, "P", new List<object>() {});
         List<object> newPositions = new List<object>() {};
@@ -6123,7 +6130,7 @@ public partial class binance : ccxt.binance
             newPositions.Add(position);
             cache.append(position);
         }
-        List<object> messageHashes = this.findMessageHashes(client, (accountType + ":positions::"));
+        List<object> messageHashes = this.findMessageHashes(client, ((object)(accountType == null ? null : accountType + ":positions::")));
         for (int i = 0; i < (messageHashes?.Count ?? 0); i++)
         {
             string? messageHash = ((string)messageHashes[i]);
@@ -6136,7 +6143,7 @@ public partial class binance : ccxt.binance
                 client.resolve(positions, messageHash);
             }
         }
-        client.resolve(newPositions, (accountType + ":positions"));
+        client.resolve(newPositions, ((object)(accountType == null ? null : accountType + ":positions")));
     }
 
     public virtual Dictionary<string, object> parseWsPosition(IDictionary<string, object> position, IDictionary<string, object>? market = null)
@@ -6818,9 +6825,7 @@ public partial class binance : ccxt.binance
         //    }
         //
         string? eventVar = this.safeString(message, "e");
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string? accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        string? accountType = this.getAccountTypeFromClient(client);
         if (eventVar == "eventStreamTerminated")
         {
             ((IDictionary<string,object>)client.subscriptions).Remove(accountType);
@@ -6839,9 +6844,7 @@ public partial class binance : ccxt.binance
         //    }
         //
         // drop the dead key so the next authenticate () fetches a fresh one
-        IDictionary<string, object> subscriptions = client.subscriptions;
-        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
-        string? accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        string? accountType = this.getAccountTypeFromClient(client);
         if (accountType != "")
         {
             ((IDictionary<string,object>)client.subscriptions).Remove(accountType);
