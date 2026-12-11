@@ -640,20 +640,22 @@ export default class bitflyer extends Exchange {
             request['count'] = limit;
         }
         const query: Dict = this.extend (request, params);
-        let page: Dict[] = await this.publicGetGetexecutions (query);
-        let response = page;
-        let pageLength = page.length;
-        while (bounded && (pageLength === pageSize)) {
-            const last = this.safeDict (page, pageLength - 1);
+        let response: List = [];
+        while (true) {
+            const rawPage = await this.publicGetGetexecutions (query);
+            const page: List = this.toArray (rawPage);
+            response = this.arrayConcat (response, page);
+            const pageLength = page.length;
+            if (!bounded || (pageLength !== pageSize)) {
+                break;
+            }
+            const last = this.safeDict (page, pageLength - 1, {});
             const nextBefore = this.safeString (last, 'id');
             if (!Precise.stringLt (after, nextBefore) || !Precise.stringLt (nextBefore, before)) {
                 break;
             }
             before = nextBefore;
             query['before'] = before;
-            page = await this.publicGetGetexecutions (query);
-            response = this.arrayConcat (response, page);
-            pageLength = page.length;
         }
         //
         //    [
