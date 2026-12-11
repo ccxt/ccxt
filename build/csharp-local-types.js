@@ -1405,6 +1405,7 @@ for (const [ name, type ] of Object.entries ({
     'isFuturesMethod': 'bool',
     'isPostOnly': 'bool',
     'isRoundNumber': 'bool',
+    'isSignificantPrecision': 'bool',
     'isSpotUrl': 'bool',
     'isTickPrecision': 'bool',
     'subscriptionExistsForHash': 'bool',
