@@ -118,7 +118,6 @@ dev = [
     "zlib-ng==1.0.0",
     "uvloop==0.22.1; platform_system != \"Windows\" and implementation_name == \"cpython\"",
     "winloop==0.6.3; platform_system == \"Windows\" and implementation_name == \"cpython\" and python_version < \"3.15\" and platform_machine in \"AMD64 ARM64\"",
-    "orjson==3.11.9; implementation_name == \"cpython\" and python_version < \"3.15\" and platform_machine in \"x86_64 AMD64 aarch64 arm64 armv7l i686 ppc64le s390x\"",
     "coincurve==21.0.0; implementation_name == \"cpython\" and python_version < \"3.14\" and platform_machine in \"x86_64 AMD64 aarch64 arm64 ARM64 i686\" and platform_machine != \"x86\"",
     "ruff==0.0.292",
     "tox==4.56.1",
