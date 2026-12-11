@@ -742,7 +742,7 @@ function assertAmountPriceCost (exchange: Exchange, skippedProperties: any, meth
     // if exact calculation is correct
     if (!Precise.stringEq (compareResult, '0')) {
         // todo: only tick precision for now
-        if (exchange.isSignificantPrecision ()) {
+        if (!exchange.isTickPrecision ()) {
             return;
         }
         // else we need to know the amountPrecision, so we would pass the test if the remainder is less than amountPrecision

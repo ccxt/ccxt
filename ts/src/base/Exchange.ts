@@ -7973,10 +7973,6 @@ export class BaseExchange {
         return this.precisionMode === TICK_SIZE;
     }
 
-    isSignificantPrecision (): boolean {
-        return this.precisionMode === SIGNIFICANT_DIGITS;
-    }
-
     safeNumber (obj: any, key: NullableIndexType, defaultNumber: Num = undefined): Num {
         const value = this.safeString (obj, key);
         return this.parseNumber (value, defaultNumber);
