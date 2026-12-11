@@ -81,6 +81,10 @@ public partial class BaseExchange
 
         public int maxPingPongMisses = 3;
 
+        // true when the runtime itself sends PING frames and aborts the socket on a missing
+        // PONG (.NET 9+ KeepAliveTimeout); the ping loop then leaves stale detection to it
+        public bool runtimeDetectsStale = false;
+
         public Int64? connectionEstablished;
 
         public bool decompressBinary = true;
@@ -117,6 +121,7 @@ public partial class BaseExchange
                 if (keepAliveTimeoutProperty != null && keepAliveTimeoutProperty.CanWrite)
                 {
                     keepAliveTimeoutProperty.SetValue(this.webSocket.Options, keepAliveSpan);
+                    this.runtimeDetectsStale = true;
                 }
             }
             else
@@ -752,9 +757,10 @@ public partial class BaseExchange
                     var convertedKeepAlive = Convert.ToInt64(this.keepAlive);
                     // without an application-level ping there is no observable pong to measure
                     // against (ClientWebSocket never surfaces pong frames), so a quiet but healthy
-                    // connection would be killed here; liveness is left to the runtime keepalive
-                    // configured in the constructor
-                    if (this.ping != null && lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
+                    // connection would be killed here; when the runtime does its own PING/PONG
+                    // tracking (see the constructor) stale detection is left to it. older runtimes
+                    // cannot detect a dead peer, so there the inbound-frame window still applies
+                    if (!this.runtimeDetectsStale && lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
                     {
                         // sibling wording (ts/py/php/go) plus the actual numbers — the raw value
                         // is what surfaced this bug in the first place, so keep it, but print the
