@@ -1284,13 +1284,18 @@ export default class bingx extends Exchange {
                 if (price === 'mark') {
                     if ((since !== undefined) && (until !== undefined)) {
                         // Mark klines include endTime, so exclude the next candle from the limit-sized window.
-                        request['endTime'] = Math.min (until, this.sum (since, duration * requestLimit) - 1);
+                        const windowEnd: Int = this.parseToInt (this.sum (since, duration * requestLimit));
+                        const inclusiveEnd: Int = this.parseToInt (this.sum (windowEnd, -1));
+                        if (inclusiveEnd < until) {
+                            request['endTime'] = inclusiveEnd;
+                        }
                     }
                     response = await this.swapV1PublicGetMarketMarkPriceKlines (this.extend (request, paramsPrice));
                 } else {
                     if ((until !== undefined) && (since === undefined) && (duration <= 86400000)) {
                         // For end-only requests, linear klines can round up to the next candle open.
-                        request['endTime'] = until - (until % duration);
+                        const intervals: Int = this.parseToInt (Math.floor (until / duration));
+                        request['endTime'] = intervals * duration;
                     }
                     response = await this.swapV3PublicGetQuoteKlines (this.extend (request, paramsPrice));
                 }
