@@ -731,7 +731,7 @@ function assertAmountPriceCost (exchange: Exchange, skippedProperties: any, meth
     const amount = exchange.safeString (entry, amountKey);
     // let consider contractSize too for non-spot markets
     let amountWithContractSize: Str = amount;
-    if (!market['spot']) {
+    if (market['spot'] === false) {
         const contractSize = exchange.safeString (market, 'contractSize', '1'); // todo: handle missing contractSize better
         amountWithContractSize = Precise.stringMul (amount, contractSize);
     }
