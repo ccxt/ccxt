@@ -1053,7 +1053,7 @@ export default class binance extends binanceRest {
             // unroll the accumulated deltas
             const messages = orderbook.cache;
             orderbook.cache = [];
-            for (let i = 0; i < messages.length; i++) {
+            for (let i = 0; i < (messages as List).length; i++) {
                 const messageItem = this.safeDict (messages, i, {});
                 const U = this.safeInteger (messageItem, 'U');
                 const u = this.safeInteger (messageItem, 'u');

@@ -309,7 +309,7 @@ export default class woo extends wooRest {
             const orderbook = this.safeValue (this.orderbooks, symbol);
             orderbook.reset (snapshot);
             const messages = orderbook.cache;
-            for (let i = 0; i < messages.length; i++) {
+            for (let i = 0; i < (messages as List).length; i++) {
                 const messageItem = this.safeDict (messages, i, {});
                 const ts = this.safeInteger (messageItem, 'ts');
                 if (ts === undefined) {
