@@ -77,6 +77,8 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 	var swap any = marketMap["swap"]
 	var future any = marketMap["future"]
 	var option any = marketMap["option"]
+	var cfd *bool = exchange.SafeBool(market, "cfd") // todo mandatory
+	var isCfd bool = (cfd != nil && *cfd)
 	var index *bool = exchange.SafeBool(market, "index") // todo: unify
 	var isIndex bool = (index != nil && *index)
 	var linear any = marketMap["linear"]
@@ -129,13 +131,15 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 	AssertGreater(exchange, skippedProperties, method, market, "maker", "-100", true)
 	AssertLess(exchange, skippedProperties, method, market, "maker", "100", true)
 	// validate type ('prediction' for prediction-market exchanges)
-	var validTypes []any = []any{"spot", "margin", "swap", "future", "option", "index", "prediction", "other"}
+	var validTypes []any = []any{"spot", "margin", "swap", "future", "option", "index", "prediction", "cfd", "other"}
 	AssertInArray(exchange, skippedProperties, method, market, "type", validTypes, true)
+	var validProducts []any = []any{"crypto", "forex", "stock", "etf", "bond", "commodity", "fiat", "other", nil}
+	AssertInArray(exchange, skippedProperties, method, market, "product", validProducts, true)
 	// validate subTypes
 	var validSubTypes []any = []any{"linear", "inverse", "quanto", nil}
 	AssertInArray(exchange, skippedProperties, method, market, "subType", validSubTypes, true)
 	// check if 'type' is consistent
-	var checkedTypes []string = []string{"spot", "swap", "future", "option"}
+	var checkedTypes []string = []string{"spot", "swap", "future", "option"} // todo: cfd
 	for i := 0; i < len(checkedTypes); i++ {
 		var typeVar string = checkedTypes[i]
 		if IsEqual(marketMap[typeVar], true) {
@@ -164,12 +168,12 @@ func TestMarket(exchange ccxt.ICoreExchange, skippedProperties map[string]any, m
 	var isPrediction bool = (marketMap["type"] == "prediction")
 	if isPrediction {
 		// prediction markets trade outcome shares — neither spot nor a derivative contract
-		Assert((spot != true) && (contract != true) && (future != true) && (swap != true) && (option != true), "for prediction market, none of spot/contract/future/swap/option should be set"+logText)
+		Assert((spot != true) && (contract != true) && (future != true) && (swap != true) && (option != true) && (cfd == nil || *cfd != true), "for prediction market, none of spot/contract/future/swap/option/cfd should be set"+logText)
 	} else if spot == true {
-		Assert((contract != true) && (linear == nil) && (inverse == nil) && (option != true) && (swap != true) && (future != true), "for spot market, none of contract/linear/inverse/option/swap/future should be set"+logText)
+		Assert((contract != true) && (linear == nil) && (inverse == nil) && (option != true) && (swap != true) && (future != true) && (cfd == nil || *cfd != true), "for spot market, none of contract/linear/inverse/option/swap/future should be set"+logText)
 	} else {
 		// if not spot, any of the below should be true
-		Assert((contract == true) && ((future == true) || (swap == true) || (option == true) || (isIndex)), "for non-spot markets, any of (future/swap/option/index) should be set"+logText)
+		Assert((contract == true) && ((future == true) || (swap == true) || (option == true) || isIndex || isCfd), "for non-spot markets, any of (future/swap/option/index/cfd) should be set"+logText)
 	}
 	var contractSize *string = exchange.SafeString(market, "contractSize")
 	// contract fields
