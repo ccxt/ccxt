@@ -1632,6 +1632,158 @@
                 }
             }
         ],
+        "fetchLiquidations": [
+            {
+                "description": "Advance the global liquidation cursor through a page without the requested symbol",
+                "method": "fetchLiquidations",
+                "input": [
+                    "BTC/USD",
+                    null,
+                    3,
+                    {
+                        "until": 1796894640000,
+                        "paginate": true,
+                        "paginationCalls": 3,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "limit=2&end=1796894640000&sort=-1": [
+                        [
+                            ["pos", 195923276, 1796893105323, null, "tETHF0:USTF0", 0.5, 1474.926497176, null, 1, 1, null, 1450.2]
+                        ],
+                        [
+                            ["pos", 195923276, 1796893105318, null, "tETHF0:USTF0", 0.5, 1474.926497176, null, 0, 1, null, null]
+                        ]
+                    ],
+                    "limit=2&end=1796893105317&sort=-1": [
+                        [
+                            ["pos", 195882875, 1796892895066, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 1, 1, null, 47633]
+                        ],
+                        [
+                            ["pos", 195882875, 1796892895064, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 0, 1, null, null]
+                        ]
+                    ],
+                    "limit=2&end=1796892895063&sort=-1": [
+                        [
+                            ["pos", 195929366, 1796892474715, null, "tBTCUSD", 0.08098747, 51256.75716416378, null, 1, 1, null, 47957]
+                        ],
+                        [
+                            ["pos", 195929366, 1796892474714, null, "tBTCUSD", 0.08223747, 51206.64683787085, null, 1, 1, null, 47960]
+                        ]
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": ["pos", 195929366, 1796892474715, null, "tBTCUSD", 0.08098747, 51256.75716416378, null, 1, 1, null, 47957],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.08098747,
+                        "contractSize": null,
+                        "price": 47957,
+                        "side": "buy",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892474715,
+                        "datetime": "2026-12-10T08:47:54.715Z"
+                    },
+                    {
+                        "info": ["pos", 195882875, 1796892895064, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 0, 1, null, null],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.0449,
+                        "contractSize": null,
+                        "price": null,
+                        "side": "sell",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892895064,
+                        "datetime": "2026-12-10T08:54:55.064Z"
+                    },
+                    {
+                        "info": ["pos", 195882875, 1796892895066, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 1, 1, null, 47633],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.0449,
+                        "contractSize": null,
+                        "price": 47633,
+                        "side": "buy",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892895066,
+                        "datetime": "2026-12-10T08:54:55.066Z"
+                    }
+                ]
+            },
+            {
+                "description": "Page forward from since with the same until and apply the final limit",
+                "method": "fetchLiquidations",
+                "input": [
+                    "BTC/USD",
+                    1796892474713,
+                    3,
+                    {
+                        "until": 1796894640000,
+                        "paginate": true,
+                        "paginationCalls": 2,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "limit=2&start=1796892474713&end=1796894640000&sort=1": [
+                        [
+                            ["pos", 195929366, 1796892474714, null, "tBTCUSD", 0.08223747, 51206.64683787085, null, 1, 1, null, 47960]
+                        ],
+                        [
+                            ["pos", 195929366, 1796892474715, null, "tBTCUSD", 0.08098747, 51256.75716416378, null, 1, 1, null, 47957]
+                        ]
+                    ],
+                    "limit=2&start=1796892474716&end=1796894640000&sort=1": [
+                        [
+                            ["pos", 195882875, 1796892895064, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 0, 1, null, null]
+                        ],
+                        [
+                            ["pos", 195882875, 1796892895066, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 1, 1, null, 47633]
+                        ]
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": ["pos", 195929366, 1796892474714, null, "tBTCUSD", 0.08223747, 51206.64683787085, null, 1, 1, null, 47960],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.08223747,
+                        "contractSize": null,
+                        "price": 47960,
+                        "side": "buy",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892474714,
+                        "datetime": "2026-12-10T08:47:54.714Z"
+                    },
+                    {
+                        "info": ["pos", 195929366, 1796892474715, null, "tBTCUSD", 0.08098747, 51256.75716416378, null, 1, 1, null, 47957],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.08098747,
+                        "contractSize": null,
+                        "price": 47957,
+                        "side": "buy",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892474715,
+                        "datetime": "2026-12-10T08:47:54.715Z"
+                    },
+                    {
+                        "info": ["pos", 195882875, 1796892895064, null, "tBTCUSD", 0.0449, 48512.06458797327, null, 0, 1, null, null],
+                        "symbol": "BTC/USD",
+                        "contracts": 0.0449,
+                        "contractSize": null,
+                        "price": null,
+                        "side": "sell",
+                        "baseValue": null,
+                        "quoteValue": null,
+                        "timestamp": 1796892895064,
+                        "datetime": "2026-12-10T08:54:55.064Z"
+                    }
+                ]
+            }
+        ],
         "fetchOpenInterestHistory": [
             {
                 "description": "Return the first records within a bounded range",
