@@ -1318,6 +1318,7 @@ export default class hitbtc extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest trade to fetch
      * @param {int} [limit] the maximum amount of trades to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {int} [params.until] timestamp in ms of the latest trade to fetch
      * @returns {Trade[]} a list of [trade structures]{@link https://docs.ccxt.com/?id=public-trades}
      */
     override async fetchTrades (symbol: string, since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<Trade[]> {
@@ -1331,14 +1332,16 @@ export default class hitbtc extends Exchange {
         }
         if (since !== undefined) {
             request['from'] = since;
+            request['sort'] = 'ASC';
         }
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('till', request, params);
         if (symbol !== undefined) {
             market = this.market (symbol);
-            request['symbol'] = market['id'];
-            const responseInner = await this.publicGetPublicTradesSymbol (this.extend (request, params));
+            const marketRequest: Dict = this.extend (requestUntil, { 'symbol': market['id'] });
+            const responseInner = await this.publicGetPublicTradesSymbol (this.extend (marketRequest, paramsUntil));
             return this.parseTrades (responseInner, market) as Trade[];
         }
-        const response = await this.publicGetPublicTrades (this.extend (request, params));
+        const response = await this.publicGetPublicTrades (this.extend (requestUntil, paramsUntil));
         let trades: Dict[] = [];
         const marketIds = Object.keys (response);
         for (let i = 0; i < marketIds.length; i++) {
@@ -1880,7 +1883,7 @@ export default class hitbtc extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
-     * @param {int} [params.until] timestamp in ms of the latest funding rate
+     * @param {int} [params.until] timestamp in ms of the latest candle to fetch
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [availble parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
@@ -1899,6 +1902,7 @@ export default class hitbtc extends Exchange {
         };
         if (since !== undefined) {
             request['from'] = this.iso8601 (since);
+            request['sort'] = 'ASC';
         }
         if (limit !== undefined) {
             request['limit'] = Math.min (limit, 1000);
