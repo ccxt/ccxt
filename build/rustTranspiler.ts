@@ -1,4 +1,4 @@
-import Transpiler, { rustDispatch, rustDropUnusedMut } from "ast-transpiler";
+import Transpiler, { assertNoForbiddenHelpers, FORBIDDEN_HELPERS_BY_LANG, rustDispatch, rustDropUnusedMut } from "ast-transpiler";
 import path from 'path';
 import errors from "../js/src/base/errors.js";
 import { basename } from 'path';
@@ -8188,9 +8188,21 @@ const RUST_WRITE_PASSES: Array<(content: string) => string> = [
     h145r02SplitLongStringLines,
 ];
 function applyRustWritePasses(content: string): string { return RUST_WRITE_PASSES.reduce((out, pass) => pass(out), content); }
+const RUST_FORBIDDEN_HELPERS = new Set(FORBIDDEN_HELPERS_BY_LANG.rust);
+function isRustGeneratedLibraryPath(filePath: string): boolean {
+    const norm = filePath.replace(/\\/g, '/');
+    return /(?:^|\/)rust\/ccxt-(?:common|base|pro|prediction)\/src\/.+\.rs$/.test(norm)
+        && !/(?:^|\/)rust\/tests\//.test(norm);
+}
+function assertRustLibraryNoForbiddenHelpers(filePath: string, content: string): void {
+    if (isRustGeneratedLibraryPath(filePath)) {
+        assertNoForbiddenHelpers(content, 'rust', RUST_FORBIDDEN_HELPERS, filePath);
+    }
+}
 function overwriteFileAndFolder(filePath: string, content: string) {
     if (!fs.existsSync(filePath)) { checkCreateFolder(filePath); }
     content = applyRustWritePasses(content);
+    assertRustLibraryNoForbiddenHelpers(filePath, content);
     if (filePath === BASE_METHODS_FILE) rustBaseFileCache = content;
     writeFile(filePath, content);
 }
@@ -12206,7 +12218,9 @@ impl std::ops::DerefMut for ${coreName} {
         finalFile = nativeInserts(finalFile);
         // Since the prediction merge, `Exchange.ts` declares TWO classes: `export class BaseExchange { ... }` (holds the transpile marker) `export default class Exchange extends BaseExcha...
         finalFile = finalFile.replace( /\n\}\n(?:#\[derive\([^)]*\)\]\n)?pub struct Exchange \{\s*(?:pub\s+)?fn new\(\) -> Self \{\s*Exchange \{\s*\}\s*\}\n/, '\n', );
-        fs.writeFileSync(outFile, applyRustWritePasses(finalFile));
+        const baseFinal = applyRustWritePasses(finalFile);
+        assertRustLibraryNoForbiddenHelpers(outFile, baseFinal);
+        fs.writeFileSync(outFile, baseFinal);
         log.green('Transpiled base methods to', (outFile as any).yellow);
     }
     // ── error hierarchy ────────────────────────────────────────────────────────
@@ -12954,13 +12968,13 @@ impl std::ops::DerefMut for ${coreName} {
         this.writeRustRegistries();
         this.borrowWsHandlerParams();
         this.nativeContainerOpsCrate();
-        for (const [f, src] of rustTypedDictEndpointsCrate()) fs.writeFileSync(f, src);
+        for (const [f, src] of rustTypedDictEndpointsCrate()) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
     }
     /** Length sites of `impl Into` params proven by every caller in the crate (rest, pro and base files). */
     nativeContainerOpsCrate() {
         const paths = [ BASE_METHODS_FILE, `${RUST_CORE}/exchange.rs` ];
         for (const d of [ EXCHANGES_FOLDER, EXCHANGES_WS_FOLDER ]) if (fs.existsSync(d)) for (const f of fs.readdirSync(d)) if (f.endsWith('.rs') && f !== 'mod.rs' && !f.endsWith('_api.rs')) paths.push(`${d}/${f}`);
-        for (const [f, src] of nativeContainerOpsCrate(paths)) fs.writeFileSync(f, src);
+        for (const [f, src] of nativeContainerOpsCrate(paths)) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
     }
     /** Whole-crate pass over the emitted pro files; reads the other crates only to find foreign callers. */
     borrowWsHandlerParams() {
@@ -12986,7 +13000,7 @@ impl std::ops::DerefMut for ${coreName} {
             borrowed = next;
             if (same) break;
         }
-        for (const [f, src] of borrowed) { if (src !== files.get(f)) fs.writeFileSync(`${EXCHANGES_WS_FOLDER}/${f}`, src); }
+        for (const [f, src] of borrowed) { if (src !== files.get(f)) { const outPath = `${EXCHANGES_WS_FOLDER}/${f}`; assertRustLibraryNoForbiddenHelpers(outPath, src); fs.writeFileSync(outPath, src); } }
     }
     // ── main entry ─────────────────────────────────────────────────────────────
     async transpileEverything(force = false, child = false, baseOnly = false) {
@@ -13010,7 +13024,7 @@ impl std::ops::DerefMut for ${coreName} {
             }
         }
         if (!child) this.writeRustRegistries();
-        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) fs.writeFileSync(f, src);
+        if (!child) for (const [f, src] of rustTypedDictEndpointsCrate()) { assertRustLibraryNoForbiddenHelpers(f, src); fs.writeFileSync(f, src); }
         if (child || exchanges.length > 0 || baseOnly) return;
         this.transpileErrorHierarchy();
         this.transpileTests();
