@@ -18,7 +18,7 @@ public partial class BaseExchange
     {
         public string url; // Replace with your WebSocket server URL
         public ClientWebSocket webSocket = new ClientWebSocket();
-        
+
         // ---- single owner ----
         // futures / subscriptions / rejections / error / the connect latch are plain fields
         // touched by one owner loop only; settlements run on the caller, so the hand-off is it.
@@ -104,7 +104,25 @@ public partial class BaseExchange
             this.futures = new OwnedTable<Future>(this.futuresState);
             this.subscriptions = new OwnedTable<object>(this.subscriptionsState);
             this.rejections = new OwnedTable<object>(this.rejectionsState);
-            this.webSocket.Options.KeepAliveInterval = TimeSpan.Zero; // Disable unsolicited PONG. https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/websockets?#compression
+            if (this.ping == null)
+            {
+                // the exchange has no application-level ping, so let the runtime keep the
+                // connection alive. Options are only read at connect time, hence the constructor.
+                // before .NET 9 this sends unsolicited PONG frames; on .NET 9+ KeepAliveTimeout
+                // (not in netstandard, hence reflection) switches it to real PING frames and the
+                // runtime aborts the socket itself when the PONG does not arrive in time
+                var keepAliveSpan = TimeSpan.FromMilliseconds(Convert.ToInt64(this.keepAlive));
+                this.webSocket.Options.KeepAliveInterval = keepAliveSpan;
+                var keepAliveTimeoutProperty = this.webSocket.Options.GetType().GetProperty("KeepAliveTimeout");
+                if (keepAliveTimeoutProperty != null && keepAliveTimeoutProperty.CanWrite)
+                {
+                    keepAliveTimeoutProperty.SetValue(this.webSocket.Options, keepAliveSpan);
+                }
+            }
+            else
+            {
+                this.webSocket.Options.KeepAliveInterval = TimeSpan.Zero; // Disable unsolicited PONG. https://learn.microsoft.com/en-us/dotnet/fundamentals/networking/websockets?#compression
+            }
             if (proxy != null)
             {
                 var webProxy = new WebProxy(proxy);
@@ -732,7 +750,11 @@ public partial class BaseExchange
 
                     var lastPongConverted = Convert.ToInt64(this.lastPong);
                     var convertedKeepAlive = Convert.ToInt64(this.keepAlive);
-                    if (lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
+                    // without an application-level ping there is no observable pong to measure
+                    // against (ClientWebSocket never surfaces pong frames), so a quiet but healthy
+                    // connection would be killed here; liveness is left to the runtime keepalive
+                    // configured in the constructor
+                    if (this.ping != null && lastPongConverted + convertedKeepAlive * this.maxPingPongMisses < now)
                     {
                         // sibling wording (ts/py/php/go) plus the actual numbers — the raw value
                         // is what surfaced this bug in the first place, so keep it, but print the
@@ -774,11 +796,6 @@ public partial class BaseExchange
 
                                 }
                             }
-                        }
-                        else
-                        {
-                            // this.webSocket.SendPing(); should we send ping here?
-
                         }
                     }
                     await Task.Delay(Convert.ToInt32(convertedKeepAlive));
@@ -1049,16 +1066,16 @@ public partial class BaseExchange
                         bool isGZip = msgBinaryMemory.Length > 1 && msgBinaryMemory[0] == 0x1F && msgBinaryMemory[1] == 0x8B;
 
                         if (isGZip)
-                        using (var compressedStream = new MemoryStream(msgBinaryMemory))
-                        using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
-                        using (var decompressedStream = new MemoryStream())
-                        {
-                            decompressionStream.CopyTo(decompressedStream);
-                            string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
-                            if (this.verbose)
-                                Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
-                            this.TryHandleMessage(decompressedString);
-                        }
+                            using (var compressedStream = new MemoryStream(msgBinaryMemory))
+                            using (var decompressionStream = new GZipStream(compressedStream, CompressionMode.Decompress))
+                            using (var decompressedStream = new MemoryStream())
+                            {
+                                decompressionStream.CopyTo(decompressedStream);
+                                string decompressedString = Encoding.UTF8.GetString(decompressedStream.ToArray());
+                                if (this.verbose)
+                                    Console.WriteLine($"On gzip binary message decompressed {decompressedString}");
+                                this.TryHandleMessage(decompressedString);
+                            }
                         // string json = System.Text.Encoding.UTF8.GetString(buffer, 0, result.Count);
                     }
                     else if (result.MessageType == WebSocketMessageType.Close)
