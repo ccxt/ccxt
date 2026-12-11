@@ -220,7 +220,9 @@ function main() {
     }
     const args = [...new Set(argsRaw)];
     transpileAndGenerateAPI(args)
-    foldersToSearch.forEach(folder => deleteFilesRecursively(folder, args));
+    // The test runner compiles threadSafety tests, which instantiate both Binance adapters directly.
+    const exchangesToKeep = [...args, 'binance'];
+    foldersToSearch.forEach(folder => deleteFilesRecursively(folder, exchangesToKeep));
     createExchangeDynamicFile(args);
     if (WS_SUPPORT) {
         createExchangeDynamicFile(args, true);
