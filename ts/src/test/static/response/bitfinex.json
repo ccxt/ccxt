@@ -1632,6 +1632,200 @@
                 }
             }
         ],
+        "fetchOpenInterestHistory": [
+            {
+                "description": "Return the first records within a bounded range",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796887500000,
+                    2,
+                    {
+                        "until": 1796887860000
+                    }
+                ],
+                "httpResponse": [
+                    [1796887558000, null, 48624.88206783, 48611.5, null, 58075513.48491677, null, 1796889600000, 0.00028695, 8535, null, 3.124e-05, null, null, 48610.8057, null, null, 9317.00655214, null, null, null, 0.0005, 0.0025],
+                    [1796887618000, null, 48580.1750484, 48563.5, null, 58075513.48491677, null, 1796889600000, 0.0002876, 8554, null, 3.124e-05, null, null, 48559.9538, null, null, 9316.92565233, null, null, null, 0.0005, 0.0025],
+                    [1796887678000, null, 48589.12850088, 48575.5, null, 58075513.48491677, null, 1796889600000, 0.00028852, 8573, null, 3.124e-05, null, null, 48561.7406, null, null, 9316.87905916, null, null, null, 0.0005, 0.0025],
+                    [1796887737000, null, 48560.731570945, 48548.5, null, 58075513.48491677, null, 1796889600000, 0.00028944, 8592, null, 3.124e-05, null, null, 48540.2533, null, null, 9316.95831767, null, null, null, 0.0005, 0.0025],
+                    [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025],
+                    [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025],
+                    [1796887916000, null, 48518.16187823, 48507, null, 58075513.48491677, null, 1796889600000, 0.00029182, 8649, null, 3.124e-05, null, null, 48481.3655, null, null, 9316.9886445, null, null, null, 0.0005, 0.0025]
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "openInterestAmount": 9317.00655214,
+                        "timestamp": 1796887558000,
+                        "datetime": "2026-12-10T07:25:58.000Z",
+                        "openInterestValue": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "info": [1796887558000, null, 48624.88206783, 48611.5, null, 58075513.48491677, null, 1796889600000, 0.00028695, 8535, null, 3.124e-05, null, null, 48610.8057, null, null, 9317.00655214, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "openInterestAmount": 9316.92565233,
+                        "timestamp": 1796887618000,
+                        "datetime": "2026-12-10T07:26:58.000Z",
+                        "openInterestValue": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "info": [1796887618000, null, 48580.1750484, 48563.5, null, 58075513.48491677, null, 1796889600000, 0.0002876, 8554, null, 3.124e-05, null, null, 48559.9538, null, null, 9316.92565233, null, null, null, 0.0005, 0.0025]
+                    }
+                ]
+            },
+            {
+                "description": "Return the latest records at or before until",
+                "method": "fetchOpenInterestHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    null,
+                    2,
+                    {
+                        "until": 1796887860000
+                    }
+                ],
+                "httpResponse": [
+                    [1796887916000, null, 48518.16187823, 48507, null, 58075513.48491677, null, 1796889600000, 0.00029182, 8649, null, 3.124e-05, null, null, 48481.3655, null, null, 9316.9886445, null, null, null, 0.0005, 0.0025],
+                    [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025],
+                    [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025]
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "openInterestAmount": 9316.81359467,
+                        "timestamp": 1796887797000,
+                        "datetime": "2026-12-10T07:29:57.000Z",
+                        "openInterestValue": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "info": [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "openInterestAmount": 9316.9906564,
+                        "timestamp": 1796887856000,
+                        "datetime": "2026-12-10T07:30:56.000Z",
+                        "openInterestValue": null,
+                        "baseVolume": null,
+                        "quoteVolume": null,
+                        "info": [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025]
+                    }
+                ]
+            }
+        ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "Walk three pages of derivative status observations",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796887500000,
+                    6,
+                    {
+                        "until": 1796887860000,
+                        "paginate": true,
+                        "paginationCalls": 3,
+                        "maxEntriesPerRequest": 2
+                    }
+                ],
+                "httpResponseByUrl": {
+                    "end=1796887860000&start=1796887500000&sort=1&limit=2": [
+                        [1796887558000, null, 48624.88206783, 48611.5, null, 58075513.48491677, null, 1796889600000, 0.00028695, 8535, null, 3.124e-05, null, null, 48610.8057, null, null, 9317.00655214, null, null, null, 0.0005, 0.0025],
+                        [1796887618000, null, 48580.1750484, 48563.5, null, 58075513.48491677, null, 1796889600000, 0.0002876, 8554, null, 3.124e-05, null, null, 48559.9538, null, null, 9316.92565233, null, null, null, 0.0005, 0.0025]
+                    ],
+                    "end=1796887860000&start=1796887618001&sort=1&limit=2": [
+                        [1796887678000, null, 48589.12850088, 48575.5, null, 58075513.48491677, null, 1796889600000, 0.00028852, 8573, null, 3.124e-05, null, null, 48561.7406, null, null, 9316.87905916, null, null, null, 0.0005, 0.0025],
+                        [1796887737000, null, 48560.731570945, 48548.5, null, 58075513.48491677, null, 1796889600000, 0.00028944, 8592, null, 3.124e-05, null, null, 48540.2533, null, null, 9316.95831767, null, null, null, 0.0005, 0.0025]
+                    ],
+                    "end=1796887860000&start=1796887737001&sort=1&limit=2": [
+                        [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025],
+                        [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025]
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887558000,
+                        "datetime": "2026-12-10T07:25:58.000Z",
+                        "info": [1796887558000, null, 48624.88206783, 48611.5, null, 58075513.48491677, null, 1796889600000, 0.00028695, 8535, null, 3.124e-05, null, null, 48610.8057, null, null, 9317.00655214, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887618000,
+                        "datetime": "2026-12-10T07:26:58.000Z",
+                        "info": [1796887618000, null, 48580.1750484, 48563.5, null, 58075513.48491677, null, 1796889600000, 0.0002876, 8554, null, 3.124e-05, null, null, 48559.9538, null, null, 9316.92565233, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887678000,
+                        "datetime": "2026-12-10T07:27:58.000Z",
+                        "info": [1796887678000, null, 48589.12850088, 48575.5, null, 58075513.48491677, null, 1796889600000, 0.00028852, 8573, null, 3.124e-05, null, null, 48561.7406, null, null, 9316.87905916, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887737000,
+                        "datetime": "2026-12-10T07:28:57.000Z",
+                        "info": [1796887737000, null, 48560.731570945, 48548.5, null, 58075513.48491677, null, 1796889600000, 0.00028944, 8592, null, 3.124e-05, null, null, 48540.2533, null, null, 9316.95831767, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887797000,
+                        "datetime": "2026-12-10T07:29:57.000Z",
+                        "info": [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887856000,
+                        "datetime": "2026-12-10T07:30:56.000Z",
+                        "info": [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025]
+                    }
+                ]
+            },
+            {
+                "description": "Exclude a funding observation above until before applying the limit",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796887860000
+                    }
+                ],
+                "httpResponse": [
+                    [1796887916000, null, 48518.16187823, 48507, null, 58075513.48491677, null, 1796889600000, 0.00029182, 8649, null, 3.124e-05, null, null, 48481.3655, null, null, 9316.9886445, null, null, null, 0.0005, 0.0025],
+                    [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025],
+                    [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025]
+                ],
+                "parsedResponse": [
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887797000,
+                        "datetime": "2026-12-10T07:29:57.000Z",
+                        "info": [1796887797000, null, 48586.821760535, 48568, null, 58075513.48491677, null, 1796889600000, 0.00029055, 8611, null, 3.124e-05, null, null, 48568.7857, null, null, 9316.81359467, null, null, null, 0.0005, 0.0025]
+                    },
+                    {
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 3.124e-05,
+                        "timestamp": 1796887856000,
+                        "datetime": "2026-12-10T07:30:56.000Z",
+                        "info": [1796887856000, null, 48514.23907301, 48502.5, null, 58075513.48491677, null, 1796889600000, 0.00029101, 8630, null, 3.124e-05, null, null, 48476.8803, null, null, 9316.9906564, null, null, null, 0.0005, 0.0025]
+                    }
+                ]
+            }
+        ],
         "fetchOpenInterest": [
             {
                 "description": "Fetch the open interest of a swap trading pair",
