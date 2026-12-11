@@ -3255,9 +3255,9 @@ public partial class binance : ccxt.binance
         List<object> resolvedMessageHashes = new List<object>() {};
         IList<object> rawTickers = new List<object>() {};
         Dictionary<string, object> newTickers = new Dictionary<string, object>() {};
-        if ((message is IList<object> hxList160284))
+        if ((message is IList<object> hxList160298))
         {
-            rawTickers = hxList160284;
+            rawTickers = hxList160298;
         } else
         {
             rawTickers.Add(message);
@@ -6829,6 +6829,32 @@ public partial class binance : ccxt.binance
         }
     }
 
+    public virtual void handleListenKeyExpired(WebSocketClient client, IDictionary<string, object> message)
+    {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        IDictionary<string, object> subscriptions = client.subscriptions;
+        List<object> subscriptionsKeys = new List<object>(subscriptions.Keys);
+        string? accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        if (accountType != "")
+        {
+            ((IDictionary<string,object>)client.subscriptions).Remove(accountType);
+            IDictionary<string, object> options = this.safeDict(this.options, accountType, new Dictionary<string, object>() {});
+            this.options[(string)accountType] = this.extend(options, new Dictionary<string, object>() {
+                { "listenKey", null },
+                { "lastAuthenticatedTime", 0 },
+            });
+        }
+        var error = new NetworkError(((this.id + " user data stream listenKey expired ") + this.json(message)));
+        client.reset(error);
+    }
+
     public override void handleListMessage(WebSocketClient client, IList<object> message)
     {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
@@ -6914,6 +6940,7 @@ public partial class binance : ccxt.binance
             { "ALGO_UPDATE", this.handleOrderUpdate },
             { "forceOrder", this.handleLiquidation },
             { "eventStreamTerminated", this.handleEventStreamTerminated },
+            { "listenKeyExpired", this.handleListenKeyExpired },
             { "externalLockUpdate", this.handleBalance },
         };
         string? eventVar = this.safeString(messageValue, "e");
