@@ -71,17 +71,11 @@ import tempfile
 
 import json
 
-# use orjson if importable, otherwise default to the stdlib json
-try:
-    import orjson as json_parser
+json_parser = json
 
-    def json_dumps(data):
-        return json_parser.dumps(data).decode('utf-8')
-except ImportError:
-    json_parser = json
 
-    def json_dumps(data):
-        return json.dumps(data, separators=(',', ':'))
+def json_dumps(data):
+    return json.dumps(data, separators=(',', ':'))
 
 import math
 import random
