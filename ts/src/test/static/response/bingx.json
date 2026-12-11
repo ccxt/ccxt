@@ -1355,6 +1355,132 @@
                 ]
             }
         ],
+        "fetchFundingRateHistory": [
+            {
+                "description": "funding rate history without since keeps the latest rates",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796716800000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00002500",
+                            "fundingTime": 1796716800000,
+                            "markPrice": "47597.6"
+                        },
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00004500",
+                            "fundingTime": 1796688000000,
+                            "markPrice": "47401.4"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00004500",
+                            "fundingTime": 1796688000000,
+                            "markPrice": "47401.4"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796688000000,
+                        "fundingRate": 4.5e-05,
+                        "datetime": "2026-12-08T00:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00002500",
+                            "fundingTime": 1796716800000,
+                            "markPrice": "47597.6"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "timestamp": 1796716800000,
+                        "fundingRate": 2.5e-05,
+                        "datetime": "2026-12-08T08:00:00.000Z"
+                    }
+                ]
+            },
+            {
+                "description": "bounded single request returns the earliest funding rates",
+                "method": "fetchFundingRateHistory",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1796630400000,
+                    2,
+                    {
+                        "until": 1796716800000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00002500",
+                            "fundingTime": 1796716800000,
+                            "markPrice": "47597.6"
+                        },
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00004500",
+                            "fundingTime": 1796688000000,
+                            "markPrice": "47401.4"
+                        },
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00000000",
+                            "fundingTime": 1796659200000,
+                            "markPrice": "47599.2"
+                        },
+                        {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "-0.00005100",
+                            "fundingTime": 1796630400000,
+                            "markPrice": "47843.4"
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "-0.00005100",
+                            "fundingTime": 1796630400000,
+                            "markPrice": "47843.4"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": -5.1e-05,
+                        "timestamp": 1796630400000,
+                        "datetime": "2026-12-07T08:00:00.000Z"
+                    },
+                    {
+                        "info": {
+                            "symbol": "BTC-USDT",
+                            "fundingRate": "0.00000000",
+                            "fundingTime": 1796659200000,
+                            "markPrice": "47599.2"
+                        },
+                        "symbol": "BTC/USDT:USDT",
+                        "fundingRate": 0.0,
+                        "timestamp": 1796659200000,
+                        "datetime": "2026-12-07T16:00:00.000Z"
+                    }
+                ]
+            }
+        ],
         "fetchFundingRate": [
             {
                 "description": "fetch funding rate linear",
@@ -6082,6 +6208,293 @@
             }
         ],
         "fetchOHLCV": [
+            {
+                "description": "linear swap OHLCV discards any candle beyond until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "open": "46255.1",
+                            "close": "46269.8",
+                            "high": "46295.5",
+                            "low": "46212.7",
+                            "volume": "96.6107",
+                            "time": 1796975700000
+                        },
+                        {
+                            "open": "46288.4",
+                            "close": "46255.1",
+                            "high": "46323.9",
+                            "low": "46175.2",
+                            "volume": "193.4517",
+                            "time": 1796975400000
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975400000,
+                        46288.4,
+                        46323.9,
+                        46175.2,
+                        46255.1,
+                        193.4517
+                    ]
+                ]
+            },
+            {
+                "description": "mark OHLCV limits the window from since without including the next candle",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796975220000,
+                    1,
+                    {
+                        "price": "mark",
+                        "until": 1796975460000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "open": "46470.0",
+                            "close": "46459.8",
+                            "high": "46499.6",
+                            "low": "46450.4",
+                            "volume": "0.0000",
+                            "openTime": 1796975220000,
+                            "closeTime": 1796975279999
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975220000,
+                        46470.0,
+                        46499.6,
+                        46450.4,
+                        46459.8,
+                        0.0
+                    ]
+                ]
+            },
+            {
+                "description": "mark OHLCV uses open time at an inclusive single-candle boundary",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796975220000,
+                    1,
+                    {
+                        "price": "mark",
+                        "until": 1796975220000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "open": "46470.0",
+                            "close": "46459.8",
+                            "high": "46499.6",
+                            "low": "46450.4",
+                            "volume": "0.0000",
+                            "openTime": 1796975220000,
+                            "closeTime": 1796975279999
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975220000,
+                        46470.0,
+                        46499.6,
+                        46450.4,
+                        46459.8,
+                        0.0
+                    ]
+                ]
+            },
+            {
+                "description": "inverse swap OHLCV preserves an off-grid until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USD:BTC",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "timestamp": 1796986075510,
+                    "data": [
+                        {
+                            "open": "46252.4",
+                            "close": "46203.3",
+                            "high": "46256.4",
+                            "low": "46140.2",
+                            "volume": "1094.00",
+                            "time": 1796975400000
+                        },
+                        {
+                            "open": "46455.1",
+                            "close": "46252.4",
+                            "high": "46455.1",
+                            "low": "46212.9",
+                            "volume": "4533.00",
+                            "time": 1796975100000
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975100000,
+                        46455.1,
+                        46455.1,
+                        46212.9,
+                        46252.4,
+                        4533.0
+                    ],
+                    [
+                        1796975400000,
+                        46252.4,
+                        46256.4,
+                        46140.2,
+                        46203.3,
+                        1094.0
+                    ]
+                ]
+            },
+            {
+                "description": "spot OHLCV preserves an off-grid until",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "timestamp": 1796986075138,
+                    "data": [
+                        [
+                            1796975400000,
+                            46318.58,
+                            46348.66,
+                            46215.81,
+                            46283.93,
+                            11.148097,
+                            1796975699999,
+                            515892.52
+                        ],
+                        [
+                            1796975100000,
+                            46527.72,
+                            46539.6,
+                            46278.46,
+                            46318.58,
+                            13.596849,
+                            1796975399999,
+                            631234.98
+                        ]
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975100000,
+                        46527.72,
+                        46539.6,
+                        46278.46,
+                        46318.58,
+                        13.596849
+                    ],
+                    [
+                        1796975400000,
+                        46318.58,
+                        46348.66,
+                        46215.81,
+                        46283.93,
+                        11.148097
+                    ]
+                ]
+            },
+            {
+                "description": "linear swap OHLCV aligns an off-grid until to the previous candle open",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "5m",
+                    null,
+                    2,
+                    {
+                        "until": 1796975460000
+                    }
+                ],
+                "httpResponse": {
+                    "code": 0,
+                    "msg": "",
+                    "data": [
+                        {
+                            "open": "46288.4",
+                            "close": "46255.1",
+                            "high": "46323.9",
+                            "low": "46175.2",
+                            "volume": "193.4517",
+                            "time": 1796975400000
+                        },
+                        {
+                            "open": "46492.5",
+                            "close": "46288.4",
+                            "high": "46508.5",
+                            "low": "46237.1",
+                            "volume": "290.3884",
+                            "time": 1796975100000
+                        }
+                    ]
+                },
+                "parsedResponse": [
+                    [
+                        1796975100000,
+                        46492.5,
+                        46508.5,
+                        46237.1,
+                        46288.4,
+                        290.3884
+                    ],
+                    [
+                        1796975400000,
+                        46288.4,
+                        46323.9,
+                        46175.2,
+                        46255.1,
+                        193.4517
+                    ]
+                ]
+            },
             {
                 "description": "public spot ohlcv",
                 "method": "fetchOHLCV",
