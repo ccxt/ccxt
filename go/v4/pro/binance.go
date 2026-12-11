@@ -7924,6 +7924,39 @@ func (this *Binance) HandleEventStreamTerminated(client ccxt.ClientInterface, me
 		client.Reject(error, accountType)
 	}
 }
+func (this *Binance) HandleListenKeyExpired(client ccxt.ClientInterface, message map[string]any) {
+	//
+	//    {
+	//        "e": "listenKeyExpired",
+	//        "E": 1576653824250,
+	//        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+	//    }
+	//
+	// drop the dead key so the next authenticate () fetches a fresh one
+	var subscriptions map[string]any = client.SubscriptionsSnapshot()
+	var subscriptionsKeys []string = nil
+	if subscriptions != nil {
+		subscriptionsKeys = make([]string, 0, len(subscriptions))
+		for objectKey := range subscriptions {
+			subscriptionsKeys = append(subscriptionsKeys, objectKey)
+		}
+	}
+	var accountType string = this.GetAccountTypeFromSubscriptions(subscriptionsKeys)
+	if accountType != "" {
+		client.SubscriptionDel(accountType)
+		var options map[string]any
+		options, _ = ccxt.SafeMapGet(this.Options, accountType).(map[string]any)
+		if options == nil {
+			options = map[string]any{}
+		}
+		this.Options.Store(accountType, this.Extend(options, map[string]any{
+			"listenKey":             nil,
+			"lastAuthenticatedTime": 0,
+		}))
+	}
+	error := ccxt.NetworkError(this.Id + " user data stream listenKey expired " + this.Json(message))
+	client.Reset(error)
+}
 func (this *Binance) HandleListMessage(client ccxt.ClientInterface, message []any) {
 	// all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
 	// so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
@@ -8026,6 +8059,7 @@ func (this *Binance) HandleMessage(client ccxt.ClientInterface, message map[stri
 		"ALGO_UPDATE":             this.HandleOrderUpdate,
 		"forceOrder":              this.HandleLiquidation,
 		"eventStreamTerminated":   this.HandleEventStreamTerminated,
+		"listenKeyExpired":        this.HandleListenKeyExpired,
 		"externalLockUpdate":      this.HandleBalance,
 	}
 	var event *string = this.SafeString(messageValue, "e")

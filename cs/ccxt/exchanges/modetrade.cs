@@ -2211,7 +2211,7 @@ public partial class modetrade : Exchange
             request["algo_type"] = "STOP";
         } else if (hasStopLoss || hasTakeProfit)
         {
-            request["algo_type"] = "TP_SL";
+            request["algo_type"] = "BRACKET";
             Dictionary<string, object> outterOrder = new Dictionary<string, object>() {
                 { "symbol", (market.ContainsKey("id") ? market["id"] : null) },
                 { "reduce_only", false },
@@ -2226,26 +2226,40 @@ public partial class modetrade : Exchange
             }
             if (hasStopLoss)
             {
-                double? stopLossPrice = this.safeNumber2(stopLoss, "triggerPrice", "price", stopLoss);
+                double? stopLossScalar = this.safeNumber(parameters, "stopLoss"); // the shorthand form passes the trigger directly
+                double? stopLossLimit = this.safeNumber(stopLoss, "price");
+                double? stopLossTrigger = this.safeNumber(stopLoss, "triggerPrice", this.safeNumber(stopLoss, "price", stopLossScalar));
                 Dictionary<string, object> stopLossOrder = new Dictionary<string, object>() {
                     { "side", closeSide },
-                    { "algo_type", "TP_SL" },
-                    { "trigger_price", this.priceToPrecision(symbol, stopLossPrice) },
-                    { "type", "LIMIT" },
+                    { "algo_type", "STOP_LOSS" },
+                    { "trigger_price", this.priceToPrecision(symbol, stopLossTrigger) },
+                    { "type", "CLOSE_POSITION" },
                     { "reduce_only", true },
                 };
+                if ((stopLossLimit != null))
+                {
+                    stopLossOrder["type"] = "LIMIT";
+                    stopLossOrder["price"] = this.priceToPrecision(symbol, stopLossLimit);
+                }
                 childOrders.Add(stopLossOrder);
             }
             if (hasTakeProfit)
             {
-                double? takeProfitPrice = this.safeNumber2(takeProfit, "triggerPrice", "price", takeProfit);
+                double? takeProfitScalar = this.safeNumber(parameters, "takeProfit");
+                double? takeProfitLimit = this.safeNumber(takeProfit, "price");
+                double? takeProfitTrigger = this.safeNumber(takeProfit, "triggerPrice", this.safeNumber(takeProfit, "price", takeProfitScalar));
                 Dictionary<string, object> takeProfitOrder = new Dictionary<string, object>() {
                     { "side", closeSide },
-                    { "algo_type", "TP_SL" },
-                    { "trigger_price", this.priceToPrecision(symbol, takeProfitPrice) },
-                    { "type", "LIMIT" },
+                    { "algo_type", "TAKE_PROFIT" },
+                    { "trigger_price", this.priceToPrecision(symbol, takeProfitTrigger) },
+                    { "type", "CLOSE_POSITION" },
                     { "reduce_only", true },
                 };
+                if ((takeProfitLimit != null))
+                {
+                    takeProfitOrder["type"] = "LIMIT";
+                    takeProfitOrder["price"] = this.priceToPrecision(symbol, takeProfitLimit);
+                }
                 childOrders.Add(takeProfitOrder);
             }
             outterOrder["child_orders"] = childOrders;
@@ -2303,8 +2317,18 @@ public partial class modetrade : Exchange
             response = await this.v1PrivatePostOrder(request);
         }
         IDictionary<string, object> data = this.safeDict(response, "data", new Dictionary<string, object>() {});
-        data["timestamp"] = this.safeInteger(response, "timestamp");
-        ccxt.Order order = this.parseOrder(data, market);
+        List<object> rows = this.safeList(data, "rows");
+        IDictionary<string, object> orderData = data;
+        if ((rows != null))
+        {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, new Dictionary<string, object>() {});
+        }
+        Dictionary<string, object> parsedInput = this.extend(orderData, new Dictionary<string, object>() {
+            { "timestamp", this.safeInteger(response, "timestamp") },
+        });
+        ccxt.Order order = this.parseOrder(parsedInput, market);
         order.type = ccxt.BaseExchange.StructString(type);
         return order;
     }

@@ -13,6 +13,7 @@ from ccxt.base.errors import AuthenticationError
 from ccxt.base.errors import ArgumentsRequired
 from ccxt.base.errors import BadRequest
 from ccxt.base.errors import NotSupported
+from ccxt.base.errors import NetworkError
 from ccxt.base.errors import ChecksumError
 from ccxt.base.precise import Precise
 
@@ -5426,6 +5427,28 @@ class binance(ccxt.async_support.binance):
             error = ExchangeError(self.id + ' user data event stream terminated ' + self.json(message))
             client.reject(error, accountType)
 
+    def handle_listen_key_expired(self, client: Client, message: dict) -> None:
+        #
+        #    {
+        #        "e": "listenKeyExpired",
+        #        "E": 1576653824250,
+        #        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        #    }
+        #
+        # drop the dead key so the next authenticate () fetches a fresh one
+        subscriptions = client.subscriptions
+        subscriptionsKeys = list(subscriptions.keys())
+        accountType = self.get_account_type_from_subscriptions(subscriptionsKeys)
+        if accountType != '':
+            del client.subscriptions[accountType]
+            options = self.safe_dict(self.options, accountType, {})
+            self.options[accountType] = self.extend(options, {
+                'listenKey': None,
+                'lastAuthenticatedTime': 0,
+            })
+        error = NetworkError(self.id + ' user data stream listenKey expired ' + self.json(message))
+        client.reset(error)
+
     def handle_list_message(self, client: Client, message: list):
         # all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         # so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
@@ -5499,6 +5522,7 @@ class binance(ccxt.async_support.binance):
             'ALGO_UPDATE': self.handle_order_update,
             'forceOrder': self.handle_liquidation,
             'eventStreamTerminated': self.handle_event_stream_terminated,
+            'listenKeyExpired': self.handle_listen_key_expired,
             'externalLockUpdate': self.handle_balance,
         }
         event = self.safe_string(messageValue, 'e')
