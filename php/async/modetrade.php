@@ -1891,7 +1891,7 @@ class modetrade extends Exchange {
             $request['trigger_price'] = $this->price_to_precision($symbol, $triggerPrice);
             $request['algo_type'] = 'STOP';
         } elseif ($hasStopLoss || $hasTakeProfit) {
-            $request['algo_type'] = 'TP_SL';
+            $request['algo_type'] = 'BRACKET';
             $outterOrder = array(
                 'symbol' => $market['id'],
                 'reduce_only' => false,
@@ -1904,25 +1904,37 @@ class modetrade extends Exchange {
                 $closeSide = 'SELL';
             }
             if ($hasStopLoss) {
-                $stopLossPrice = $this->safe_number_2($stopLoss, 'triggerPrice', 'price', $stopLoss);
+                $stopLossScalar = $this->safe_number($params, 'stopLoss'); // the shorthand form passes the trigger directly
+                $stopLossLimit = $this->safe_number($stopLoss, 'price');
+                $stopLossTrigger = $this->safe_number($stopLoss, 'triggerPrice', $this->safe_number($stopLoss, 'price', $stopLossScalar));
                 $stopLossOrder = array(
                     'side' => $closeSide,
-                    'algo_type' => 'TP_SL',
-                    'trigger_price' => $this->price_to_precision($symbol, $stopLossPrice),
-                    'type' => 'LIMIT',
+                    'algo_type' => 'STOP_LOSS',
+                    'trigger_price' => $this->price_to_precision($symbol, $stopLossTrigger),
+                    'type' => 'CLOSE_POSITION',
                     'reduce_only' => true,
                 );
+                if ($stopLossLimit !== null) {
+                    $stopLossOrder['type'] = 'LIMIT';
+                    $stopLossOrder['price'] = $this->price_to_precision($symbol, $stopLossLimit);
+                }
                 $childOrders[] = $stopLossOrder;
             }
             if ($hasTakeProfit) {
-                $takeProfitPrice = $this->safe_number_2($takeProfit, 'triggerPrice', 'price', $takeProfit);
+                $takeProfitScalar = $this->safe_number($params, 'takeProfit');
+                $takeProfitLimit = $this->safe_number($takeProfit, 'price');
+                $takeProfitTrigger = $this->safe_number($takeProfit, 'triggerPrice', $this->safe_number($takeProfit, 'price', $takeProfitScalar));
                 $takeProfitOrder = array(
                     'side' => $closeSide,
-                    'algo_type' => 'TP_SL',
-                    'trigger_price' => $this->price_to_precision($symbol, $takeProfitPrice),
-                    'type' => 'LIMIT',
+                    'algo_type' => 'TAKE_PROFIT',
+                    'trigger_price' => $this->price_to_precision($symbol, $takeProfitTrigger),
+                    'type' => 'CLOSE_POSITION',
                     'reduce_only' => true,
                 );
+                if ($takeProfitLimit !== null) {
+                    $takeProfitOrder['type'] = 'LIMIT';
+                    $takeProfitOrder['price'] = $this->price_to_precision($symbol, $takeProfitLimit);
+                }
                 $childOrders[] = $takeProfitOrder;
             }
             $outterOrder['child_orders'] = $childOrders;
@@ -2005,8 +2017,15 @@ class modetrade extends Exchange {
             //
         }
         $data = $this->safe_dict($response, 'data', array());
-        $data['timestamp'] = $this->safe_integer($response, 'timestamp');
-        $order = $this->parse_order($data, $market);
+        $rows = $this->safe_list($data, 'rows');
+        $orderData = $data;
+        if ($rows !== null) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            $orderData = $this->safe_dict($rows, 0, array());
+        }
+        $parsedInput = $this->extend($orderData, array( 'timestamp' => $this->safe_integer($response, 'timestamp') ));
+        $order = $this->parse_order($parsedInput, $market);
         $order['type'] = $type;
         return $order;
     }

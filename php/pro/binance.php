@@ -11,6 +11,7 @@ use ccxt\AuthenticationError;
 use ccxt\ArgumentsRequired;
 use ccxt\BadRequest;
 use ccxt\NotSupported;
+use ccxt\NetworkError;
 use ccxt\ChecksumError;
 use ccxt\Precise;
 use React\Async;
@@ -6206,6 +6207,30 @@ class binance extends \ccxt\async\binance {
         }
     }
 
+    public function handle_listen_key_expired(Client $client, array $message): void {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        $subscriptions = $client->subscriptions;
+        $subscriptionsKeys = is_array($subscriptions) ? array_keys($subscriptions) : array();
+        $accountType = $this->get_account_type_from_subscriptions($subscriptionsKeys);
+        if ($accountType !== '') {
+            unset($client->subscriptions[$accountType]);
+            $options = $this->safe_dict($this->options, $accountType, array());
+            $this->options[$accountType] = $this->extend($options, array(
+                'listenKey' => null,
+                'lastAuthenticatedTime' => 0,
+            ));
+        }
+        $error = new NetworkError($this->id . ' user data stream listenKey expired ' . $this->json($message));
+        $client->reset($error);
+    }
+
     public function handle_list_message(Client $client, array $message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
@@ -6283,6 +6308,7 @@ class binance extends \ccxt\async\binance {
             'ALGO_UPDATE' => array($this, 'handle_order_update'),
             'forceOrder' => array($this, 'handle_liquidation'),
             'eventStreamTerminated' => array($this, 'handle_event_stream_terminated'),
+            'listenKeyExpired' => array($this, 'handle_listen_key_expired'),
             'externalLockUpdate' => array($this, 'handle_balance'),
         );
         $event = $this->safe_string($messageValue, 'e');
