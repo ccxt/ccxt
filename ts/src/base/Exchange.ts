@@ -156,7 +156,6 @@ const {
     DECIMAL_PLACES,
     NO_PADDING,
     TICK_SIZE,
-    SIGNIFICANT_DIGITS,
     sleep,
     readFile, writeFile, existsFile, getTempDir, filePathToFileUrlForWindows,
 } = functions;
@@ -7971,10 +7970,6 @@ export class BaseExchange {
 
     isTickPrecision (): boolean {
         return this.precisionMode === TICK_SIZE;
-    }
-
-    isSignificantPrecision (): boolean {
-        return this.precisionMode === SIGNIFICANT_DIGITS;
     }
 
     safeNumber (obj: any, key: NullableIndexType, defaultNumber: Num = undefined): Num {
