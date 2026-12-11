@@ -1,6 +1,6 @@
 {
     "exchange": "bitfinex",
-    "skipKeys": [],
+    "skipKeys": ["info"],
     "options": {},
     "methods": {
         "fetchOrderBook": [
@@ -125,6 +125,7 @@
             {
                 "description": "default",
                 "method": "fetchMarkets",
+                "forceCheckKeys": ["info"],
                 "input": [],
                 "httpResponse": [
                     [
@@ -714,6 +715,7 @@
         "createOrder": [
             {
                 "description": "createOrder",
+                "forceCheckKeys": ["info"],
                 "method": "createOrder",
                 "input": [
                   "LTC/USDT",
@@ -832,6 +834,7 @@
             },
             {
                 "description": "createOrder",
+                "forceCheckKeys": ["info"],
                 "method": "createOrder",
                 "input": [
                   "LTC/USDT:USDT",
@@ -952,6 +955,7 @@
         "fetchClosedOrders": [
             {
                 "description": "fetch spot closed orders",
+                "forceCheckKeys": ["info"],
                 "method": "fetchClosedOrders",
                 "input": [
                     "LTC/USDT",
@@ -1063,6 +1067,7 @@
         "fetchOpenOrders": [
             {
                 "description": "spot open orders",
+                "forceCheckKeys": ["info"],
                 "method": "fetchOpenOrders",
                 "input": [
                     "LTC/USDT",
@@ -1174,6 +1179,7 @@
         "fetchMyTrades": [
             {
                 "description": "Spot trades",
+                "forceCheckKeys": ["info"],
                 "method": "fetchMyTrades",
                 "input": [
                     "LTC/USDT",
@@ -1240,6 +1246,7 @@
         "cancelOrder": [
             {
                 "description": "cancel spot order",
+                "forceCheckKeys": ["info"],
                 "method": "cancelOrder",
                 "input": [
                     "139472205825",
@@ -1355,6 +1362,7 @@
         "fetchTrades": [
             {
                 "description": "public spot trades",
+                "forceCheckKeys": ["info"],
                 "method": "fetchTrades",
                 "input": [
                     "BTC/USDT",
@@ -1397,6 +1405,7 @@
         "fetchTicker": [
             {
                 "description": "spot ticker",
+                "forceCheckKeys": ["info"],
                 "method": "fetchTicker",
                 "input": [
                     "BTC/USDT"
@@ -1453,6 +1462,7 @@
         "fetchTickers": [
             {
                 "description": "funding ticker, whose DAILY_CHANGE_RELATIVE is a ratio",
+                "forceCheckKeys": ["info"],
                 "method": "fetchTickers",
                 "input": [],
                 "httpResponse": [
@@ -1559,6 +1569,7 @@
         "fetchOpenInterests": [
             {
                 "description": "linear swap fetch open interest with a symbols argument",
+                "forceCheckKeys": ["info"],
                 "method": "fetchOpenInterests",
                 "input": [
                   [
@@ -1787,6 +1798,7 @@
         "fetchOpenInterestHistory": [
             {
                 "description": "Return the first records within a bounded range",
+                "forceCheckKeys": ["info"],
                 "method": "fetchOpenInterestHistory",
                 "input": [
                     "BTC/USDT:USDT",
@@ -1831,6 +1843,7 @@
             },
             {
                 "description": "Return the latest records at or before until",
+                "forceCheckKeys": ["info"],
                 "method": "fetchOpenInterestHistory",
                 "input": [
                     "BTC/USDT:USDT",
@@ -1981,6 +1994,7 @@
         "fetchOpenInterest": [
             {
                 "description": "Fetch the open interest of a swap trading pair",
+                "forceCheckKeys": ["info"],
                 "method": "fetchOpenInterest",
                 "input": [
                   "BTC/USDT:USDT"
