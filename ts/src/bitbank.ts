@@ -609,6 +609,7 @@ export default class bitbank extends Exchange {
      * @param {int} [since] timestamp in ms of the earliest candle to fetch
      * @param {int} [limit] the maximum amount of candles to fetch
      * @param {object} [params] extra parameters specific to the exchange API endpoint
+     * @param {string} [params.yyyymmdd] overrides the segment selected from since
      * @returns {int[][]} A list of candles ordered as timestamp, open, high, low, close, volume
      */
     override async fetchOHLCV (symbol: string, timeframe: string = '1m', since: Int = undefined, limit: Int = undefined, params: Dict = {}): Promise<OHLCV[]> {
@@ -625,10 +626,15 @@ export default class bitbank extends Exchange {
             await this.loadMarkets ();
         }
         const market = this.market (symbol);
+        let date = this.yyyymmdd (sinceResolved, '');
+        const yearly = (timeframe === '4h') || (timeframe === '8h') || (timeframe === '12h') || (timeframe === '1d') || (timeframe === '1w');
+        if (yearly) {
+            date = date.slice (0, 4);
+        }
         const request: Dict = {
             'pair': market['id'],
             'candletype': this.safeString (this.timeframes, timeframe, timeframe),
-            'yyyymmdd': this.yyyymmdd (sinceResolved, ''),
+            'yyyymmdd': date,
         };
         const response = await this.publicGetPairCandlestickCandletypeYyyymmdd (this.extend (request, params));
         //

@@ -1,0 +1,111 @@
+{
+    "exchange": "bitbank",
+    "skipKeys": [],
+    "outputType": "json",
+    "methods": {
+        "fetchOHLCV": [
+            {
+                "description": "4h uses a yearly segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "4h",
+                    1796828400000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/4hour/2026"
+            },
+            {
+                "description": "8h uses a yearly segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "8h",
+                    1796828400000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/8hour/2026"
+            },
+            {
+                "description": "12h uses a yearly segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "12h",
+                    1796828400000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/12hour/2026"
+            },
+            {
+                "description": "1d uses a yearly segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1d",
+                    1796828400000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1day/2026"
+            },
+            {
+                "description": "1w uses a yearly segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1w",
+                    1795392000000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1week/2026"
+            },
+            {
+                "description": "1h uses a daily segment",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1h",
+                    1796828400000,
+                    2
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1hour/20261209"
+            },
+            {
+                "description": "1m returns the last candle of the UTC day",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1m",
+                    1796947140000,
+                    3
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1min/20261210"
+            },
+            {
+                "description": "1m starts a new segment at UTC midnight",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1m",
+                    1796947200000,
+                    3
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1min/20261211"
+            },
+            {
+                "description": "yyyymmdd overrides the date derived from since",
+                "method": "fetchOHLCV",
+                "input": [
+                    "BTC/JPY",
+                    "1h",
+                    1796774399999,
+                    1,
+                    {
+                        "yyyymmdd": "20261209"
+                    }
+                ],
+                "url": "https://public.bitbank.cc/btc_jpy/candlestick/1hour/20261209"
+            }
+        ]
+    }
+}

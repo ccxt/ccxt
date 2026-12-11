@@ -1,0 +1,24 @@
+{
+    "BTC": {
+        "id": "btc",
+        "code": "BTC",
+        "precision": 0.0001,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    },
+    "JPY": {
+        "id": "jpy",
+        "code": "JPY",
+        "precision": 1,
+        "fees": {},
+        "networks": {},
+        "limits": {
+            "deposit": {},
+            "withdraw": {}
+        }
+    }
+}
