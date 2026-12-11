@@ -723,8 +723,7 @@ function validateTickerExceptionForPercentage (ex: any, exchange: Exchange, tick
 function assertAmountPriceCost (exchange: Exchange, skippedProperties: any, method: string, symbol: string, entry: any, amountKey: string | number, priceKey: string | number, costKey: string | number) {
     const logText = logTemplate (exchange, method, entry);
     // check `cost, amount, price` correlation
-    const finalSymbol: string = symbol.toString (); // fix for golang
-    const market = exchange.market (finalSymbol);
+    const market = exchange.market (exchange.safeString ({ 's': symbol }, 's', symbol));
     if (!exchange.inArray (market['type'], [ 'spot', 'swap', 'future' ]) || !exchange.inArray (market['subType'], [ undefined, 'linear' ])) {
         // atm, skip inverse contracts (todo)
         return;
