@@ -58,6 +58,44 @@
                         ]
                     ]
                 }
+            },
+            {
+                "description": "Swap order book without a snapshot timestamp",
+                "method": "fetchOrderBook",
+                "input": [
+                    "BTC/USDT:USDT",
+                    1
+                ],
+                "httpResponse": [
+                    [
+                        46758,
+                        1,
+                        0.0418785
+                    ],
+                    [
+                        46768,
+                        1,
+                        -0.04173014
+                    ]
+                ],
+                "parsedResponse": {
+                    "symbol": "BTC/USDT:USDT",
+                    "timestamp": null,
+                    "datetime": null,
+                    "nonce": null,
+                    "bids": [
+                        [
+                            46758,
+                            0.0418785
+                        ]
+                    ],
+                    "asks": [
+                        [
+                            46768,
+                            0.04173014
+                        ]
+                    ]
+                }
             }
         ],
         "fetchL3OrderBook": [
