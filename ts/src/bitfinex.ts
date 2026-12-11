@@ -74,6 +74,7 @@ export default class bitfinex extends Exchange {
                 'fetchIndexOHLCV': false,
                 'fetchIsolatedBorrowRate': false,
                 'fetchIsolatedBorrowRates': false,
+                'fetchL3OrderBook': true,
                 'fetchLedger': true,
                 'fetchLeverage': false,
                 'fetchLeverageTiers': false,
@@ -93,7 +94,6 @@ export default class bitfinex extends Exchange {
                 'fetchOptionChain': false,
                 'fetchOrder': true,
                 'fetchOrderBook': true,
-                'fetchL3OrderBook': true,
                 'fetchOrderBooks': false,
                 'fetchOrderTrades': true,
                 'fetchPosition': false,
@@ -3354,7 +3354,7 @@ export default class bitfinex extends Exchange {
      * @see https://docs.bitfinex.com/reference/rest-public-derivatives-status-history
      * @param {string} symbol unified market symbol
      * @param {int} [since] timestamp in ms of the earliest funding rate entry
-     * @param {int} [limit] max number of funding rate entrys to return
+     * @param {int} [limit] max number of funding rate entries to return
      * @param {object} [params] extra parameters specific to the exchange API endpoint
      * @param {int} [params.until] timestamp in ms of the latest funding rate
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
@@ -3367,64 +3367,123 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchFundingRateHistory', 'paginate', false);
-        if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchFundingRateHistory', symbol, since, limit, '8h', paramsPaginate, 5000) as FundingRateHistory[];
-        }
         const market = this.market (symbol);
-        const request: Dict = {
-            'symbol': market['id'],
-        };
-        if (since !== undefined) {
-            request['start'] = since;
-        }
-        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        const response = await this.publicGetStatusDerivSymbolHist (this.extend (requestUntil, paramsUntil));
-        //
-        //   [
-        //       [
-        //          "tBTCF0:USTF0",
-        //          1691165059000,
-        //          null,
-        //          29297.851276225,
-        //          29277.5,
-        //          null,
-        //          36950860.76010306,
-        //          null,
-        //          1691193600000,
-        //          0.00000527,
-        //          82,
-        //          null,
-        //          0.00014548,
-        //          null,
-        //          null,
-        //          29278.8925,
-        //          null,
-        //          null,
-        //          9636.07644994,
-        //          null,
-        //          null,
-        //          null,
-        //          0.0005,
-        //          0.0025
-        //       ]
-        //   ]
-        //
-        const rawRatesData: any[][] = this.toArray (response);
+        const history = await this.getDerivativesStatusHistory ('fetchFundingRateHistory', market, since, limit, params);
+        const rows: List = this.toArray (history);
         const rates: FundingRateHistory[] = [];
-        for (let i = 0; i < rawRatesData.length; i++) {
-            const fr = rawRatesData[i];
-            rates.push (this.parseFundingRateHistoryRow (fr, market));
+        for (let i = 0; i < rows.length; i++) {
+            const rate: Dict = this.parseFundingRateHistoryRow (this.safeList (rows, i, []), market);
+            rates.push (rate as FundingRateHistory);
         }
-        const reversedArray: FundingRateHistory[] = [];
-        const rawRates = this.filterBySymbolSinceLimit (rates, symbol, since, limit);
-        const ratesLength = rawRates.length;
-        for (let i = 0; i < ratesLength; i++) {
-            const index = ratesLength - i - 1;
-            const valueAtIndex = rawRates[index];
-            reversedArray.push (valueAtIndex);
+        return this.filterBySinceLimit (this.sortBy (rates, 'timestamp'), since, limit);
+    }
+
+    /**
+     * @ignore
+     * @description retrieves derivative status observations within a timestamp range
+     */
+    async getDerivativesStatusHistory (method: string, market: Market, since: Int, limit: Int, params: Dict): Promise<List> {
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, method, 'paginate', false);
+        const requestedLimit = this.parseToInt (this.safeInteger ({ 'limit': limit }, 'limit', 0));
+        let maxCalls = 1;
+        let maxRetries = 0;
+        let pageLimit = requestedLimit;
+        let query: Dict = paramsPaginate;
+        if (paginate) {
+            const [ paginationCalls, paramsCalls ] = this.handleOptionIntegerAndParams (query, method, 'paginationCalls', 10);
+            const [ retries, paramsRetries ] = this.handleOptionIntegerAndParams (paramsCalls, method, 'maxRetries', 3);
+            const [ maxEntries, paramsEntries ] = this.handleMaxEntriesPerRequestAndParams (method, 5000, paramsRetries);
+            maxCalls = this.parseToInt (paginationCalls);
+            maxRetries = this.parseToInt (retries);
+            pageLimit = this.parseToInt (maxEntries);
+            query = this.omit (paramsEntries, [ 'paginationDirection', 'removeRepeated' ]);
         }
-        return reversedArray as FundingRateHistory[];
+        const request: Dict = { 'symbol': this.safeString (market, 'id') };
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, query);
+        const requestParams: Dict = this.extend (requestUntil, paramsUntil);
+        let pageStart = this.parseToInt (this.safeInteger (requestParams, 'start', -1));
+        if (since !== undefined) {
+            pageStart = this.parseToInt (since);
+        }
+        let pageEnd = this.parseToInt (this.safeInteger (requestParams, 'end', -1));
+        const forward = pageStart >= 0;
+        if (!paginate && !forward && (pageEnd >= 0) && (requestedLimit === 5000)) {
+            // Recover the record displaced by the end boundary row at the API limit.
+            maxCalls = 2;
+        }
+        let errors = 0;
+        let pages = 0;
+        const rows: List = [];
+        while ((pages < maxCalls) && ((limit === undefined) || (requestedLimit > 0))) {
+            if ((pageEnd >= 0) && (pageStart > pageEnd)) {
+                break;
+            }
+            if (forward) {
+                requestParams['start'] = pageStart;
+                requestParams['sort'] = 1;
+            }
+            if (pageEnd >= 0) {
+                // The endpoint rejects equal start and end values.
+                const equalBounds = pageEnd === pageStart;
+                requestParams['end'] = (equalBounds) ? this.sum (pageEnd, 1) : pageEnd;
+            }
+            if (!forward && (paginate || (pageEnd >= 0))) {
+                requestParams['sort'] = -1;
+            }
+            if (pageLimit > 0) {
+                const resultLength = rows.length;
+                const remaining = this.parseToInt (this.sum (requestedLimit, -resultLength));
+                let windowLimit = this.parseToInt (pageLimit);
+                if ((requestedLimit > 0) && (remaining < pageLimit)) {
+                    windowLimit = this.parseToInt (remaining);
+                }
+                // Bitfinex can include one row newer than end in a descending page.
+                const boundaryRows = (!forward && (pageEnd >= 0)) ? 1 : 0;
+                const requestLimit = this.parseToInt (this.sum (windowLimit, boundaryRows));
+                requestParams['limit'] = (requestLimit > 5000) ? 5000 : requestLimit;
+            }
+            let sorted: List = [];
+            try {
+                const response = await this.publicGetStatusDerivSymbolHist (requestParams);
+                sorted = this.sortBy (this.toArray (response), 0, !forward);
+                errors = 0;
+            } catch (e) {
+                errors += 1;
+                if ((e instanceof RateLimitExceeded) || (errors > maxRetries)) {
+                    throw e;
+                }
+            }
+            if (errors > 0) {
+                continue;
+            }
+            pages += 1;
+            let accepted = 0;
+            let timestamp = -1;
+            for (let j = 0; j < sorted.length; j++) {
+                const row = sorted[j];
+                const rowTimestamp = this.parseToInt (this.safeInteger (row, 0, -1));
+                if ((rowTimestamp < 0) || (rowTimestamp < pageStart) || ((pageEnd >= 0) && (rowTimestamp > pageEnd))) {
+                    continue;
+                }
+                rows.push (row);
+                timestamp = rowTimestamp;
+                accepted += 1;
+                const acceptedLength = rows.length;
+                if (((pageLimit > 0) && (accepted >= pageLimit)) || ((requestedLimit > 0) && (acceptedLength >= requestedLimit))) {
+                    break;
+                }
+            }
+            const totalLength = rows.length;
+            if ((timestamp < 0) || ((requestedLimit > 0) && (totalLength >= requestedLimit))) {
+                break;
+            }
+            if (forward) {
+                pageStart = this.parseToInt (this.sum (timestamp, 1));
+            } else {
+                pageEnd = this.parseToInt (timestamp - 1);
+            }
+        }
+        return rows;
     }
 
     parseFundingRateRow (contract: List, market: Market = undefined): FundingRate {
@@ -3481,7 +3540,7 @@ export default class bitfinex extends Exchange {
         } as FundingRate;
     }
 
-    parseFundingRateHistoryRow (contract: any, market: Market = undefined): FundingRateHistory {
+    parseFundingRateHistoryRow (contract: List, market: Market = undefined): FundingRateHistory {
         //
         // [
         //     1691165494000,
@@ -3653,61 +3712,20 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchOpenInterestHistory', 'paginate', false);
-        if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchOpenInterestHistory', symbol, since, limit, '8h', paramsPaginate, 5000) as OpenInterest[];
-        }
         const market = this.market (symbol);
-        const request: Dict = {
-            'symbol': market['id'],
-        };
-        if (since !== undefined) {
-            request['start'] = since;
-        }
-        if (limit !== undefined) {
-            request['limit'] = limit;
-        }
-        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        const response = await this.publicGetStatusDerivSymbolHist (this.extend (requestUntil, paramsUntil));
-        //
-        //     [
-        //         [
-        //             1706295191000,       // timestamp
-        //             null,
-        //             42152.425382,        // derivative mid price
-        //             42133,               // spot mid price
-        //             null,
-        //             37671589.7853521,    // insurance fund balance
-        //             null,
-        //             1706313600000,       // timestamp of next funding
-        //             0.00018734,          // accrued funding for next period
-        //             3343,                // next funding step
-        //             null,
-        //             0.00007587,          // current funding
-        //             null,
-        //             null,
-        //             42134.1,             // mark price
-        //             null,
-        //             null,
-        //             5775.20348804,       // open interest number of contracts
-        //             null,
-        //             null,
-        //             null,
-        //             0.0005,              // average spread without funding payment
-        //             0.0025               // funding payment cap
-        //         ],
-        //     ]
-        //
+        const history = await this.getDerivativesStatusHistory ('fetchOpenInterestHistory', market, since, limit, params);
+        const rows: List = this.toArray (history);
         const interests: OpenInterest[] = [];
-        const historyRows: List = this.toArray (response);
-        for (let i = 0; i < historyRows.length; i++) {
-            const historyRow = this.safeList (historyRows, i, []);
-            interests.push (this.parseOpenInterestRow (historyRow, market));
+        for (let i = 0; i < rows.length; i++) {
+            interests.push (this.parseOpenInterestRow (this.safeList (rows, i, []), market));
         }
-        const sortedInterests = this.sortBy (interests, 'timestamp');
-        return this.filterBySymbolSinceLimit (sortedInterests, this.safeString (market, 'symbol'), since, limit);
+        return this.filterBySymbolSinceLimit (this.sortBy (interests, 'timestamp'), symbol, since, limit);
     }
 
+    /**
+     * @ignore
+     * @description parses a derivative status snapshot or history row
+     */
     parseOpenInterestRow (interest: List, market: Market = undefined): OpenInterest {
         //
         // fetchOpenInterest:
@@ -3767,10 +3785,13 @@ export default class bitfinex extends Exchange {
         //         0.0025               // funding payment cap
         //     ]
         //
+        const historyTimestamp = this.safeInteger (interest, 0);
+        const history = historyTimestamp !== undefined;
         const interestLength = interest.length;
-        const openInterestIndex = (interestLength === 23) ? 17 : 18;
-        const timestamp = this.safeInteger (interest, 1);
-        const marketId = this.safeString (interest, 0);
+        const openInterestIndex = (history || (interestLength === 23)) ? 17 : 18;
+        const timestampIndex = (history) ? 0 : 1;
+        const timestamp = this.safeInteger (interest, timestampIndex);
+        const marketId = (history) ? undefined : this.safeString (interest, 0);
         return this.safeOpenInterest ({
             'symbol': this.safeSymbol (marketId, market, undefined, 'swap'),
             'openInterestAmount': this.safeNumber (interest, openInterestIndex),
@@ -3791,6 +3812,7 @@ export default class bitfinex extends Exchange {
      * @param {int} [limit] the maximum number of liquidation structures to retrieve
      * @param {object} [params] exchange specific parameters
      * @param {int} [params.until] timestamp in ms of the latest liquidation
+     * @param {int} [params.maxEntriesPerRequest] number of rows per request to the global liquidation feed when paginating
      * @param {boolean} [params.paginate] default false, when true will automatically paginate by calling this endpoint multiple times. See in the docs all the [available parameters](https://github.com/ccxt/ccxt/wiki/Manual#pagination-params)
      * @returns {object} an array of [liquidation structures]{@link https://docs.ccxt.com/?id=liquidation-structure}
      */
@@ -3798,20 +3820,24 @@ export default class bitfinex extends Exchange {
         if (this.markets === undefined) {
             await this.loadMarkets ();
         }
-        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchLiquidations', 'paginate', false);
-        if (paginate) {
-            return await this.fetchPaginatedCallDeterministic ('fetchLiquidations', symbol, since, limit, '8h', paramsPaginate, 500) as Liquidation[];
-        }
         const market = this.market (symbol);
-        const request: Dict = {};
-        if (since !== undefined) {
-            request['start'] = since;
+        const [ paginate, paramsPaginate ] = this.handleOptionBoolAndParams (params, 'fetchLiquidations', 'paginate', false);
+        let liquidationRows: List = [];
+        if (paginate) {
+            const response = await this.getPaginatedLiquidations (market, since, limit, paramsPaginate);
+            liquidationRows = this.toArray (response);
+        } else {
+            const request: Dict = {};
+            if (since !== undefined) {
+                request['start'] = since;
+            }
+            if (limit !== undefined) {
+                request['limit'] = limit;
+            }
+            const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
+            const response = await this.publicGetLiquidationsHist (this.extend (requestUntil, paramsUntil));
+            liquidationRows = this.toArray (response);
         }
-        if (limit !== undefined) {
-            request['limit'] = limit;
-        }
-        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsPaginate);
-        const response = await this.publicGetLiquidationsHist (this.extend (requestUntil, paramsUntil));
         //
         //     [
         //         [
@@ -3833,12 +3859,86 @@ export default class bitfinex extends Exchange {
         //     ]
         //
         const liquidationsParsed: Liquidation[] = [];
-        const liquidationRows: List = this.toArray (response);
         for (let i = 0; i < liquidationRows.length; i++) {
             liquidationsParsed.push (this.parseLiquidationRow (this.safeList (liquidationRows, i, []), market));
         }
         const sortedLiquidations = this.sortBy (liquidationsParsed, 'timestamp');
         return this.filterBySymbolSinceLimit (sortedLiquidations, this.safeString (market, 'symbol'), since, limit);
+    }
+
+    /**
+     * @ignore
+     * @description walks the global liquidation feed and collects records for the requested market
+     */
+    async getPaginatedLiquidations (market: Market, since: Int, limit: Int, params: Dict): Promise<List> {
+        const method = 'fetchLiquidations';
+        const [ paginationCalls, paramsCalls ] = this.handleOptionIntegerAndParams (params, method, 'paginationCalls', 10);
+        const [ maxRetries, paramsRetries ] = this.handleOptionIntegerAndParams (paramsCalls, method, 'maxRetries', 3);
+        const [ pageLimit, paramsLimit ] = this.handleMaxEntriesPerRequestAndParams (method, 500, paramsRetries);
+        const request: Dict = { 'limit': pageLimit };
+        if (since !== undefined) {
+            request['start'] = since;
+        }
+        const [ requestUntil, paramsUntil ] = this.handleUntilOption ('end', request, paramsLimit);
+        const requestParams: Dict = this.extend (requestUntil, this.omit (paramsUntil, [ 'paginationDirection', 'removeRepeated' ]));
+        const start = this.parseToInt (this.safeInteger (requestParams, 'start', -1));
+        const endTime = this.parseToInt (this.safeInteger (requestParams, 'end', -1));
+        const forward = start >= 0;
+        const maxCalls = this.parseToInt (paginationCalls);
+        const retries = this.parseToInt (maxRetries);
+        const resultLimit = this.parseToInt (this.safeInteger ({ 'limit': limit }, 'limit', 0));
+        requestParams['sort'] = (forward) ? 1 : -1;
+        const marketId = this.safeString (market, 'id');
+        const liquidations: List = [];
+        let pageStart = this.parseToInt (start);
+        let pageEnd = this.parseToInt (endTime);
+        let errors = 0;
+        let pages = 0;
+        while (pages < maxCalls) {
+            if ((pageEnd >= 0) && (pageStart > pageEnd)) {
+                break;
+            }
+            let rows: List = [];
+            try {
+                const response = await this.publicGetLiquidationsHist (requestParams);
+                rows = this.toArray (response);
+                errors = 0;
+            } catch (e) {
+                errors += 1;
+                if ((e instanceof RateLimitExceeded) || (errors > retries)) {
+                    throw e;
+                }
+            }
+            if (errors > 0) {
+                continue;
+            }
+            pages += 1;
+            let cursor = -1;
+            for (let i = 0; i < rows.length; i++) {
+                const row = rows[i];
+                const entry = this.safeList (row, 0, []);
+                const timestamp = this.parseToInt (this.safeInteger (entry, 2, -1));
+                if ((timestamp < 0) || (timestamp < pageStart) || ((pageEnd >= 0) && (timestamp > pageEnd))) {
+                    continue;
+                }
+                cursor = timestamp;
+                if (this.safeString (entry, 4) === marketId) {
+                    liquidations.push (row);
+                }
+            }
+            const resultLength = liquidations.length;
+            if ((cursor < 0) || ((resultLimit > 0) && (resultLength >= resultLimit))) {
+                break;
+            }
+            if (forward) {
+                pageStart = this.parseToInt (this.sum (cursor, 1));
+                requestParams['start'] = pageStart;
+            } else {
+                pageEnd = this.parseToInt (cursor - 1);
+                requestParams['end'] = pageEnd;
+            }
+        }
+        return liquidations;
     }
 
     parseLiquidationRow (liquidation: List, market: Market = undefined): Liquidation {

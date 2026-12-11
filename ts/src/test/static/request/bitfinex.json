@@ -714,6 +714,20 @@
         ],
         "fetchOpenInterestHistory": [
             {
+                "description": "Request derivative status history in range order",
+                "method": "fetchOpenInterestHistory",
+                "url": "https://api-pub.bitfinex.com/v2/status/deriv/tBTCF0:USTF0/hist?end=1796887860000&start=1796887500000&sort=1&limit=2",
+                "input": [
+                    "BTC/USDT:USDT",
+                    "1m",
+                    1796887500000,
+                    2,
+                    {
+                        "until": 1796887860000
+                    }
+                ]
+            },
+            {
                 "description": "Fetch the open interest history of a swap trading pair",
                 "method": "fetchOpenInterestHistory",
                 "url": "https://api-pub.bitfinex.com/v2/status/deriv/tBTCF0:USTF0/hist",
@@ -860,6 +874,19 @@
             }
         ],
         "fetchFundingRateHistory": [
+            {
+                "description": "Request derivative status history in range order",
+                "method": "fetchFundingRateHistory",
+                "url": "https://api-pub.bitfinex.com/v2/status/deriv/tBTCF0:USTF0/hist?end=1796887860000&sort=-1&limit=3",
+                "input": [
+                    "BTC/USDT:USDT",
+                    null,
+                    2,
+                    {
+                        "until": 1796887860000
+                    }
+                ]
+            },
             {
                 "description": "Swap fetch funding rate history",
                 "method": "fetchFundingRateHistory",
