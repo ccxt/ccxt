@@ -459603,7 +459603,7 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
             request['trigger_price'] = this.priceToPrecision(symbol, triggerPrice);
             request['algo_type'] = 'STOP';
         } else if (hasStopLoss || hasTakeProfit) {
-            request['algo_type'] = 'TP_SL';
+            request['algo_type'] = 'BRACKET';
             const outterOrder = {
                 'symbol': market['id'],
                 'reduce_only': false,
@@ -459616,25 +459616,37 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
                 closeSide = 'SELL';
             }
             if (hasStopLoss) {
-                const stopLossPrice = this.safeNumber2(stopLoss, 'triggerPrice', 'price', stopLoss);
+                const stopLossScalar = this.safeNumber(params, 'stopLoss'); // the shorthand form passes the trigger directly
+                const stopLossLimit = this.safeNumber(stopLoss, 'price');
+                const stopLossTrigger = this.safeNumber(stopLoss, 'triggerPrice', this.safeNumber(stopLoss, 'price', stopLossScalar));
                 const stopLossOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, stopLossPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'STOP_LOSS',
+                    'trigger_price': this.priceToPrecision(symbol, stopLossTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true
                 };
+                if (stopLossLimit !== undefined) {
+                    stopLossOrder['type'] = 'LIMIT';
+                    stopLossOrder['price'] = this.priceToPrecision(symbol, stopLossLimit);
+                }
                 childOrders.push(stopLossOrder);
             }
             if (hasTakeProfit) {
-                const takeProfitPrice = this.safeNumber2(takeProfit, 'triggerPrice', 'price', takeProfit);
+                const takeProfitScalar = this.safeNumber(params, 'takeProfit');
+                const takeProfitLimit = this.safeNumber(takeProfit, 'price');
+                const takeProfitTrigger = this.safeNumber(takeProfit, 'triggerPrice', this.safeNumber(takeProfit, 'price', takeProfitScalar));
                 const takeProfitOrder = {
                     'side': closeSide,
-                    'algo_type': 'TP_SL',
-                    'trigger_price': this.priceToPrecision(symbol, takeProfitPrice),
-                    'type': 'LIMIT',
+                    'algo_type': 'TAKE_PROFIT',
+                    'trigger_price': this.priceToPrecision(symbol, takeProfitTrigger),
+                    'type': 'CLOSE_POSITION',
                     'reduce_only': true
                 };
+                if (takeProfitLimit !== undefined) {
+                    takeProfitOrder['type'] = 'LIMIT';
+                    takeProfitOrder['price'] = this.priceToPrecision(symbol, takeProfitLimit);
+                }
                 childOrders.push(takeProfitOrder);
             }
             outterOrder['child_orders'] = childOrders;
@@ -459726,8 +459738,17 @@ class modetrade extends _abstract_modetrade_js__rspack_import_0/* ["default"] */
         //
         }
         const data = this.safeDict(response, 'data', {});
-        data['timestamp'] = this.safeInteger(response, 'timestamp');
-        const order = this.parseOrder(data, market);
+        const rows = this.safeList(data, 'rows');
+        let orderData = data;
+        if (rows !== undefined) {
+            // an order with an attached stop loss or take profit answers with
+            // one row per leg, the first one is the entry order being created
+            orderData = this.safeDict(rows, 0, {});
+        }
+        const parsedInput = this.extend(orderData, {
+            'timestamp': this.safeInteger(response, 'timestamp')
+        });
+        const order = this.parseOrder(parsedInput, market);
         order['type'] = type;
         return order;
     }
@@ -547457,6 +547478,29 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             client.reject(error, accountType);
         }
     }
+    handleListenKeyExpired(client, message) {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        const subscriptions = client.subscriptions;
+        const subscriptionsKeys = Object.keys(subscriptions);
+        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        if (accountType !== '') {
+            delete client.subscriptions[accountType];
+            const options = this.safeDict(this.options, accountType, {});
+            this.options[accountType] = this.extend(options, {
+                'listenKey': undefined,
+                'lastAuthenticatedTime': 0
+            });
+        }
+        const error = new _base_errors_js__rspack_import_1.NetworkError(this.id + ' user data stream listenKey expired ' + this.json(message));
+        client.reset(error);
+    }
     handleListMessage(client, message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
@@ -547541,6 +547585,7 @@ class binance extends _binance_js__rspack_import_0/* ["default"] */.A {
             'ALGO_UPDATE': this.handleOrderUpdate,
             'forceOrder': this.handleLiquidation,
             'eventStreamTerminated': this.handleEventStreamTerminated,
+            'listenKeyExpired': this.handleListenKeyExpired,
             'externalLockUpdate': this.handleBalance
         };
         let event = this.safeString(messageValue, 'e');

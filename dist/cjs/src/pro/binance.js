@@ -5953,6 +5953,29 @@ class binance extends binance$1["default"] {
             client.reject(error, accountType);
         }
     }
+    handleListenKeyExpired(client, message) {
+        //
+        //    {
+        //        "e": "listenKeyExpired",
+        //        "E": 1576653824250,
+        //        "listenKey": "WsCMN0a4KHUPTQuX6IUnqEZfB1inxmv1qR4kbf1LuEjur5VdbzqvyxqG9TSjVVxv"
+        //    }
+        //
+        // drop the dead key so the next authenticate () fetches a fresh one
+        const subscriptions = client.subscriptions;
+        const subscriptionsKeys = Object.keys(subscriptions);
+        const accountType = this.getAccountTypeFromSubscriptions(subscriptionsKeys);
+        if (accountType !== '') {
+            delete client.subscriptions[accountType];
+            const options = this.safeDict(this.options, accountType, {});
+            this.options[accountType] = this.extend(options, {
+                'listenKey': undefined,
+                'lastAuthenticatedTime': 0,
+            });
+        }
+        const error = new errors.NetworkError(this.id + ' user data stream listenKey expired ' + this.json(message));
+        client.reset(error);
+    }
     handleListMessage(client, message) {
         // all-market streams (!ticker@arr, !miniTicker@arr, !markPrice@arr) push json arrays of events
         // so does the eOptions <underlying>@optionMarkPrice stream, whose elements carry the event markPrice
@@ -6030,6 +6053,7 @@ class binance extends binance$1["default"] {
             'ALGO_UPDATE': this.handleOrderUpdate,
             'forceOrder': this.handleLiquidation,
             'eventStreamTerminated': this.handleEventStreamTerminated,
+            'listenKeyExpired': this.handleListenKeyExpired,
             'externalLockUpdate': this.handleBalance,
         };
         let event = this.safeString(messageValue, 'e');
